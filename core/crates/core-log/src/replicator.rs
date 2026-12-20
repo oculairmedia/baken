@@ -10,21 +10,19 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use core_proto::NodeId;
-use core_store::{EntryHash, LogId, LogStore, PayloadState, SegmentState, StoreError};
+use core_store::{EntryHash, LogId, LogStore, SegmentState, StoreError};
 
-use crate::agent_log::{AgentLog, Evaluation, Incoming, LogError, Received};
+use crate::agent_log::{AgentLog, Evaluation, Incoming, LogError};
 use crate::hashes::log_digest;
-use crate::header::{SIGNED_LEN, SignedEntry};
+use crate::header::SignedEntry;
 use crate::judge::ClaimJudge;
 use crate::payload::kind;
 use crate::value::Pos;
-use crate::wire::{
-    AgentHave, Hello, MAX_HAVE_PER_FRAME, Message, Mode, SegSummary, VERSION, WirePayload,
-};
-use crate::{
-    BACKPRESSURE_RESYNC_MS, MAX_BATCH_BYTES, MAX_BATCH_ENTRIES, MAX_INLINE_PAYLOAD,
-    PENDING_PER_LOG, PING_INTERVAL_MS, UNACKED_PER_CONN, UNACKED_PER_LOG,
-};
+use crate::wire::{AgentHave, Hello, MAX_HAVE_PER_FRAME, Message, Mode, SegSummary, VERSION};
+use crate::{BACKPRESSURE_RESYNC_MS, PING_INTERVAL_MS};
+
+mod receive;
+mod transmit;
 
 /// What this node announces in `hello`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -255,7 +253,11 @@ impl Session {
                 ..
             } => self.on_want(store, log_id, epoch, after, live)?,
             Message::Entries { log_id, entries } => {
-                self.on_entries(store, judge, log_id, entries, &mut events)?;
+                receive::Batch::new(self, &mut events).receive(
+                    store,
+                    &AgentLog::new(log_id, judge),
+                    entries,
+                )?;
             }
             Message::Ack {
                 log_id,
@@ -450,6 +452,45 @@ impl Session {
         Ok(())
     }
 
+    fn announce_head(&mut self, log_id: LogId, segment: &core_store::Segment) {
+        self.control.push_back(Message::Head {
+            log_id,
+            epoch: segment.epoch,
+            pos: Pos {
+                seq: segment.head_seq,
+                hash: segment.head_hash,
+            },
+        });
+    }
+
+    fn changed_epochs<S: LogStore + ?Sized>(
+        store: &S,
+        entries: &[EntryHash],
+    ) -> Result<BTreeSet<core_proto::Epoch>, StoreError> {
+        let mut epochs = BTreeSet::new();
+        for hash in entries {
+            if let Some(entry) = store.entry(hash)? {
+                epochs.insert(entry.epoch);
+            }
+        }
+        Ok(epochs)
+    }
+
+    fn announce_changed_heads<S: LogStore + ?Sized>(
+        &mut self,
+        store: &S,
+        log_id: LogId,
+        entries: &[EntryHash],
+    ) -> Result<(), StoreError> {
+        let epochs = Self::changed_epochs(store, entries)?;
+        for epoch in epochs {
+            if let Some(segment) = store.segment(&log_id, &epoch)? {
+                self.announce_head(log_id, &segment);
+            }
+        }
+        Ok(())
+    }
+
     fn on_want<S: LogStore + ?Sized>(
         &mut self,
         store: &S,
@@ -463,14 +504,7 @@ impl Session {
             // Hint every other segment's head, so the peer can want what it has not seen.
             for segment in store.segments(&log_id)? {
                 if segment.epoch != epoch {
-                    self.control.push_back(Message::Head {
-                        log_id,
-                        epoch: segment.epoch,
-                        pos: Pos {
-                            seq: segment.head_seq,
-                            hash: segment.head_hash,
-                        },
-                    });
+                    self.announce_head(log_id, &segment);
                 }
             }
         }
@@ -585,154 +619,6 @@ impl Session {
         Ok(())
     }
 
-    fn on_entries<S: LogStore + ?Sized, J: ClaimJudge + ?Sized>(
-        &mut self,
-        store: &mut S,
-        judge: &J,
-        log_id: LogId,
-        entries: Vec<(Vec<u8>, WirePayload)>,
-        events: &mut Vec<SessionEvent>,
-    ) -> Result<(), StoreError> {
-        let log = AgentLog::new(log_id, judge);
-        let mut taken: BTreeMap<core_proto::Epoch, Pos> = BTreeMap::new();
-        let mut stored = Vec::new();
-        let mut evaluate = false;
-        for (bytes, payload) in entries {
-            let entry = match SignedEntry::from_bytes(&bytes) {
-                Ok(entry) => entry,
-                Err(error) => {
-                    let error = LogError::Header(error);
-                    self.reject(log_id, &error, events);
-                    continue;
-                }
-            };
-            let header = entry.header();
-            let pos = Pos {
-                seq: header.seq,
-                hash: entry.hash(),
-            };
-            taken
-                .entry(header.epoch)
-                .and_modify(|p| {
-                    if pos.seq > p.seq {
-                        *p = pos;
-                    }
-                })
-                .or_insert(pos);
-            let incoming = match payload {
-                WirePayload::Inline(bytes) => Incoming::Inline(bytes),
-                WirePayload::ByHash => Incoming::ByHash,
-                WirePayload::Pruned => Incoming::Pruned,
-            };
-            self.accept(
-                store,
-                &log,
-                entry,
-                incoming,
-                &mut stored,
-                &mut evaluate,
-                events,
-            )?;
-        }
-        if evaluate {
-            let evaluation = match log.evaluate(store) {
-                Ok(evaluation) => evaluation,
-                Err(LogError::Store(error)) => return Err(error),
-                Err(error) => {
-                    self.reject(log_id, &error, events);
-                    Evaluation::default()
-                }
-            };
-            events.push(SessionEvent::Evaluated {
-                log_id,
-                evaluation: Box::new(evaluation),
-            });
-        }
-        for (epoch, complete) in &taken {
-            self.control.push_back(Message::Ack {
-                log_id,
-                epoch: *epoch,
-                complete: *complete,
-            });
-        }
-        for epoch in taken.keys() {
-            self.recheck(store, log_id, *epoch)?;
-        }
-        if !stored.is_empty() {
-            events.push(SessionEvent::Stored {
-                log_id,
-                entries: stored,
-            });
-        }
-        Ok(())
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn accept<S: LogStore + ?Sized, J: ClaimJudge + ?Sized>(
-        &mut self,
-        store: &mut S,
-        log: &AgentLog<'_, J>,
-        entry: SignedEntry,
-        incoming: Incoming,
-        stored: &mut Vec<EntryHash>,
-        evaluate: &mut bool,
-        events: &mut Vec<SessionEvent>,
-    ) -> Result<(), StoreError> {
-        let log_id = log.log_id();
-        let mut stack = vec![(entry, incoming)];
-        while let Some((entry, incoming)) = stack.pop() {
-            match log.receive(store, &entry, &incoming) {
-                Ok(Received::Stored { simple }) => {
-                    *evaluate |= !simple;
-                    stored.push(entry.hash());
-                    if let Some(children) = self
-                        .pending
-                        .get_mut(&log_id)
-                        .and_then(|p| p.remove(&entry.hash()))
-                    {
-                        stack.extend(children);
-                    }
-                }
-                Ok(Received::PayloadAttached) => {
-                    *evaluate |= entry.header().kind == kind::EPOCH_OPEN
-                        || entry.header().kind == kind::EPOCH_SEAL;
-                }
-                Ok(Received::Duplicate) => {}
-                Ok(Received::Pending { missing }) => {
-                    let buffer = self.pending.entry(log_id).or_default();
-                    let count: usize = buffer.values().map(Vec::len).sum();
-                    if count >= PENDING_PER_LOG {
-                        self.pending.remove(&log_id);
-                        self.rewant_log(store, log_id)?;
-                    } else {
-                        let epoch = entry.header().epoch;
-                        let is_open = entry.header().kind == kind::EPOCH_OPEN;
-                        buffer.entry(missing).or_default().push((entry, incoming));
-                        // The parent sits on a branch this side never asked for: want the whole
-                        // epoch (a plain entry's parent shares its epoch), or, for an open, every
-                        // segment the peer announced.
-                        if is_open {
-                            let epochs: Vec<core_proto::Epoch> = self
-                                .peer_segments
-                                .keys()
-                                .filter(|(log, _)| *log == log_id)
-                                .map(|(_, e)| *e)
-                                .collect();
-                            for epoch in epochs {
-                                self.want_whole(log_id, epoch);
-                            }
-                        } else {
-                            self.want_whole(log_id, epoch);
-                        }
-                    }
-                }
-                Err(LogError::Store(error)) => return Err(error),
-                Err(error) => self.reject(log_id, &error, events),
-            }
-        }
-        Ok(())
-    }
-
     /// Once this side holds the peer's announced head of a segment, compares the two entry sets;
     /// if they still differ (branches below the head), wants the whole segment once.
     fn recheck<S: LogStore + ?Sized>(
@@ -798,14 +684,7 @@ impl Session {
             // segments once; the peer wants them, live.
             if self.announced.insert(log_id) {
                 for segment in store.segments(&log_id)? {
-                    self.control.push_back(Message::Head {
-                        log_id,
-                        epoch: segment.epoch,
-                        pos: Pos {
-                            seq: segment.head_seq,
-                            hash: segment.head_hash,
-                        },
-                    });
+                    self.announce_head(log_id, &segment);
                 }
             }
             return Ok(());
@@ -815,26 +694,17 @@ impl Session {
             .as_ref()
             .is_some_and(|p| p.mode == Mode::HeadsOnly);
         if heads_only {
-            let mut epochs = BTreeSet::new();
-            for hash in entries {
-                if let Some(entry) = store.entry(hash)? {
-                    epochs.insert(entry.epoch);
-                }
-            }
-            for epoch in epochs {
-                if let Some(segment) = store.segment(&log_id, &epoch)? {
-                    self.control.push_back(Message::Head {
-                        log_id,
-                        epoch,
-                        pos: Pos {
-                            seq: segment.head_seq,
-                            hash: segment.head_hash,
-                        },
-                    });
-                }
-            }
-            return Ok(());
+            return self.announce_changed_heads(store, log_id, entries);
         }
+        self.queue_live(store, log_id, entries)
+    }
+
+    fn queue_live<S: LogStore + ?Sized>(
+        &mut self,
+        store: &S,
+        log_id: LogId,
+        entries: &[EntryHash],
+    ) -> Result<(), StoreError> {
         let queue = self.live_queue.entry(log_id).or_default();
         for hash in entries {
             let is_open = store
@@ -886,145 +756,6 @@ impl Session {
             .map(|since| since + BACKPRESSURE_RESYNC_MS)
             .fold(ping_at, u64::min)
     }
-
-    /// The next message to send, if any: control frames first, then live tails, then catch-up,
-    /// within the credit (`UNACKED_PER_LOG`, `UNACKED_PER_CONN`).
-    ///
-    /// # Errors
-    ///
-    /// A store error.
-    #[allow(clippy::too_many_lines)]
-    pub fn poll_transmit<S: LogStore + ?Sized>(
-        &mut self,
-        store: &S,
-        now_ms: u64,
-    ) -> Result<Option<Message>, StoreError> {
-        if let Some(message) = self.control.pop_front() {
-            if let Message::Want {
-                log_id, live: true, ..
-            } = &message
-            {
-                self.subscribed.insert(*log_id);
-            }
-            self.last_sent_ms = now_ms;
-            return Ok(Some(message));
-        }
-        if self.peer.is_none() || self.closing {
-            return Ok(None);
-        }
-        let logs: Vec<LogId> = self
-            .live_queue
-            .iter()
-            .filter(|(_, q)| !q.is_empty())
-            .map(|(l, _)| *l)
-            .collect();
-        for log_id in logs {
-            let budget = self.budget(&log_id);
-            if budget == 0 {
-                self.over_budget_since.entry(log_id).or_insert(now_ms);
-                continue;
-            }
-            self.over_budget_since.remove(&log_id);
-            let mut batch = Vec::new();
-            let mut bytes = 0;
-            while let Some(hash) = self
-                .live_queue
-                .get_mut(&log_id)
-                .and_then(VecDeque::pop_front)
-            {
-                let Some(entry) = store.entry(&hash)? else {
-                    continue;
-                };
-                let (item, size) = wire_entry(store, &entry)?;
-                if !batch.is_empty() && (bytes + size > budget || batch.len() >= MAX_BATCH_ENTRIES)
-                {
-                    if let Some(queue) = self.live_queue.get_mut(&log_id) {
-                        queue.push_front(hash);
-                    }
-                    break;
-                }
-                bytes += size;
-                self.record_sent(log_id, entry.epoch, entry.seq, size);
-                batch.push(item);
-            }
-            if !batch.is_empty() {
-                self.last_sent_ms = now_ms;
-                return Ok(Some(Message::Entries {
-                    log_id,
-                    entries: batch,
-                }));
-            }
-        }
-        for _ in 0..self.cursors.len() {
-            let Some(mut cursor) = self.cursors.pop_front() else {
-                break;
-            };
-            let budget = self.budget(&cursor.log_id);
-            if budget == 0 {
-                self.cursors.push_back(cursor);
-                continue;
-            }
-            let rows = store.segment_entries(
-                &cursor.log_id,
-                &cursor.epoch,
-                cursor.from_seq,
-                MAX_BATCH_ENTRIES + cursor.sent.len() + 1,
-            )?;
-            let mut batch = Vec::new();
-            let mut bytes = 0;
-            let mut exhausted = true;
-            for entry in rows {
-                if cursor.sent.contains(&entry.entry_hash) {
-                    continue;
-                }
-                let (item, size) = wire_entry(store, &entry)?;
-                if !batch.is_empty() && (bytes + size > budget || batch.len() >= MAX_BATCH_ENTRIES)
-                {
-                    exhausted = false;
-                    break;
-                }
-                bytes += size;
-                if entry.seq > cursor.from_seq {
-                    cursor.sent.clear();
-                    cursor.from_seq = entry.seq;
-                }
-                cursor.sent.insert(entry.entry_hash);
-                self.record_sent(cursor.log_id, entry.epoch, entry.seq, size);
-                batch.push(item);
-            }
-            if batch.is_empty() {
-                continue;
-            }
-            let log_id = cursor.log_id;
-            // Kept until a poll finds nothing more: the next round reads past this batch.
-            let _ = exhausted;
-            self.cursors.push_back(cursor);
-            self.last_sent_ms = now_ms;
-            return Ok(Some(Message::Entries {
-                log_id,
-                entries: batch,
-            }));
-        }
-        Ok(None)
-    }
-
-    fn budget(&self, log_id: &LogId) -> usize {
-        let log: usize = self
-            .unacked
-            .get(log_id)
-            .map_or(0, |s| s.iter().map(|x| x.bytes).sum());
-        let per_log = UNACKED_PER_LOG.saturating_sub(log);
-        let per_conn = UNACKED_PER_CONN.saturating_sub(self.unacked_total);
-        per_log.min(per_conn).min(MAX_BATCH_BYTES)
-    }
-
-    fn record_sent(&mut self, log_id: LogId, epoch: core_proto::Epoch, seq: u64, bytes: usize) {
-        self.unacked
-            .entry(log_id)
-            .or_default()
-            .push(Sent { epoch, seq, bytes });
-        self.unacked_total += bytes;
-    }
 }
 
 fn live_want<S: LogStore + ?Sized>(
@@ -1045,28 +776,6 @@ fn live_want<S: LogStore + ?Sized>(
         live: true,
         payloads: true,
     }))
-}
-
-fn wire_entry<S: LogStore + ?Sized>(
-    store: &S,
-    entry: &core_store::StoredEntry,
-) -> Result<((Vec<u8>, WirePayload), usize), StoreError> {
-    let mut signed = entry.header.clone();
-    signed.extend_from_slice(&entry.signature);
-    let payload = match entry.payload_state {
-        PayloadState::Stored if entry.payload_len <= MAX_INLINE_PAYLOAD as u64 => store
-            .blob(&entry.payload_hash)?
-            .map_or(WirePayload::ByHash, WirePayload::Inline),
-        PayloadState::Pruned => WirePayload::Pruned,
-        _ => WirePayload::ByHash,
-    };
-    let size = SIGNED_LEN
-        + 16
-        + match &payload {
-            WirePayload::Inline(bytes) => bytes.len(),
-            _ => 0,
-        };
-    Ok(((signed, payload), size))
 }
 
 /// The hello digest (C1 §4.4), from the store's rows: per log sorted by id,

@@ -426,3 +426,64 @@ fn matching_hellos_keep_the_live_subscription_and_advertise_later_progress() {
         Some((update.pos().seq, update.pos().hash))
     );
 }
+
+#[test]
+fn cursor_sends_one_more_entry_even_when_it_exceeds_remaining_credit() {
+    let genesis = build(1, 1, None, &genesis_payload(), 0);
+    let mut peer = GreetingPeer::new(config(1), &genesis);
+    let hello = peer.hello();
+    let mut last = genesis;
+    let body = "m".repeat(180_000);
+    for n in 0..3 {
+        last = build(
+            1,
+            1,
+            Some(&last),
+            &append_payload("c", n * 180_000, &body),
+            n + 1,
+        );
+        peer.replica.deliver(&last);
+    }
+    let _ = peer.receive(Message::Hello(hello));
+    let _ = peer.next(); // live subscription
+    let _ = peer.next(); // updated inventory
+    let _ = peer.receive(Message::Want {
+        log_id: log(),
+        epoch: last.epoch(),
+        after: None,
+        live: false,
+        payloads: true,
+    });
+    assert!(matches!(peer.next(), Message::Entries { entries, .. } if entries.len() == 3));
+    assert!(matches!(peer.next(), Message::Entries { entries, .. } if entries.len() == 1));
+    assert!(peer.session.unacked_bytes() > core_log::UNACKED_PER_LOG);
+    peer.receive(Message::Ack {
+        log_id: log(),
+        epoch: last.epoch(),
+        complete: last.pos(),
+    });
+    assert_eq!(peer.session.unacked_bytes(), 0);
+}
+
+#[test]
+fn out_of_order_batch_releases_children_before_acknowledging_the_highest_position() {
+    let genesis = build(1, 1, None, &genesis_payload(), 0);
+    let parent = build(1, 1, Some(&genesis), &append_payload("c", 0, "a"), 1);
+    let child = build(1, 1, Some(&parent), &append_payload("c", 1, "b"), 2);
+    let mut peer = GreetingPeer::new(config(2), &genesis);
+    let entries = [&child, &parent].map(|e| {
+        (
+            e.entry.to_bytes(),
+            core_log::wire::WirePayload::Inline(e.payload.clone()),
+        )
+    });
+    let events = peer.receive(Message::Entries {
+        log_id: log(),
+        entries: entries.into(),
+    });
+    assert!(
+        matches!(events.last(), Some(SessionEvent::Stored { entries, .. }) if entries == &[parent.entry.hash(), child.entry.hash()])
+    );
+    assert!(matches!(peer.next(), Message::Want { after: None, .. }));
+    assert!(matches!(peer.next(), Message::Ack { complete, .. } if complete == child.pos()));
+}
