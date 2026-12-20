@@ -119,19 +119,20 @@ class JoinRequestWatcher(
                 // A new connection may be a different host: forget what the last one refused or lacked.
                 refused = false
                 unsupported = false
-                currentDelay = interval
-            } else if (!wasConnected) {
-                currentDelay = interval
             }
+            val connectionChanged = connected != wasConnected
             wasConnected = connected
             dropEnded(connected)
             val looked = !refused && shouldLook(connected)
             if (looked) refused = !lookOnce()
-            val reset = !connected || fastPoll() || _card.value != JoinRequestCard.None || lastFailure != null
+            val reset = connectionChanged || shouldResetBackoff(connected, fastPoll())
             currentDelay = nextDelay(currentDelay, idleLook = looked && !refused, reset = reset)
             waitUntilNextLook(currentDelay, available, fastPoll)
         }
     }
+
+    private fun shouldResetBackoff(connected: Boolean, fast: Boolean): Boolean =
+        !connected || fast || _card.value != JoinRequestCard.None || lastFailure != null
 
     private fun nextDelay(current: Duration, idleLook: Boolean, reset: Boolean): Duration = when {
         reset -> interval
