@@ -476,6 +476,20 @@ mod tests {
     }
 
     #[test]
+    fn a_restored_manifest_path_is_no_longer_a_pending_delete() {
+        let tmp = tempfile::tempdir().expect("backend");
+        let path = layout::agent_record_path("agent-child");
+        write_file(tmp.path(), &path, b"restored").expect("restored file");
+        let line = [(pos(1, 1), Payload::FileDelete { path: path.clone() })];
+        let expected = Materialized {
+            manifest: vec![ManifestEntry { path, sha256: [0; 32], len: 8 }],
+            ..Materialized::default()
+        };
+        check_deleted(tmp.path(), &line, &expected, &[AgentId::new("agent-child")])
+            .expect("the later put supersedes the signed delete");
+    }
+
+    #[test]
     fn registered_subagent_without_a_surviving_record_is_still_in_export_scope() {
         let tmp = tempfile::tempdir().expect("backend");
         let child = AgentId::new("agent-child");
