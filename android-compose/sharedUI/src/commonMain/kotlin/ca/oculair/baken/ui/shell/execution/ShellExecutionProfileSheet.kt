@@ -33,7 +33,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaPanelTone
 import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
 
 /**
- * Host seam for per-agent "Use a profile for this agent" (d0oir.34). Null (the default) means the host offers no
+ * Host seam for per-agent "Use a profile for this agent". Null (the default) means the host offers no
  * profile assignment action on `missing_profiles` refusal rows.
  */
 val LocalAgentProfileActions = staticCompositionLocalOf<AgentProfileActions?> { null }

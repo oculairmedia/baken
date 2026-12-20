@@ -48,7 +48,7 @@ private val Widths = listOf(360.dp, 700.dp, 760.dp, 1200.dp)
 private val Slack = 1.dp
 
 /**
- * Per-agent "Use a profile for this agent" UX (d0oir.34): shown only on `missing_profiles` refusal rows, opens the
+ * Per-agent "Use a profile for this agent" UX: shown only on `missing_profiles` refusal rows, opens the
  * profile pick/create sheet with the raw handle preserved until confirmation, triggers `applyProfile` then `moveNow`
  * on confirm, and fits cleanly inside the window at 360/700/760/1200 dp.
  */

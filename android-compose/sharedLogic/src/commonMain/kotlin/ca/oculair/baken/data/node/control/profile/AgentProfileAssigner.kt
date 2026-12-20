@@ -52,7 +52,7 @@ sealed interface ProfileSelection {
 }
 
 /**
- * Host seam for per-agent profile assignment (d0oir.34): loads the agent's current handle and available profiles,
+ * Host seam for per-agent profile assignment: loads the agent's current handle and available profiles,
  * and on explicit user confirmation persists any newly created profile and updates the agent via letta-code
  * (`agent.update`, never direct file edits).
  */
@@ -112,7 +112,7 @@ data class AgentProfileSheetState(
 }
 
 /**
- * State machine for per-agent "Use a profile for this agent" (d0oir.34): preserves the agent's raw handle until
+ * State machine for per-agent "Use a profile for this agent": preserves the agent's raw handle until
  * [confirm] succeeds, never substitutes silently, and aborts the move on error.
  */
 class AgentProfileAssigner(

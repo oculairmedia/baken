@@ -549,7 +549,7 @@ Manual takeover and the failover setting (`node.agent.takeover`, `docs/reference
 
 # Package ca.oculair.baken.data.node.control.profile
 
-Per-agent model profile assignment offered when a move is refused for `missing_profiles` (`d0oir.34`): loads the agent's current raw model handle and available `profile/<id>` options, preserves the raw handle untouched until explicit user confirmation, updates the agent through letta-code (`agent.update`, never direct file edits), and triggers a retry of the move only after confirmation succeeds.
+Per-agent model profile assignment offered when a move is refused for `missing_profiles`: loads the agent's current raw model handle and available `profile/<id>` options, preserves the raw handle untouched until explicit user confirmation, updates the agent through letta-code (`agent.update`, never direct file edits), and triggers a retry of the move only after confirmation succeeds.
 
 # Package ca.oculair.baken.data.node.control.teleport
 
