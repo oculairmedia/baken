@@ -33,8 +33,27 @@ impl<S: Store + 'static> Actor<S> {
             let _ = reply.send(Err(NodeError::Refused(refusal.code().into())));
             return;
         }
+        let actions = self.begin_source(&record, target, (options, reply));
+        let mut events = VecDeque::new();
+        for action in actions {
+            if let Some(event) = self.perform_source(action).await {
+                events.push_back(event);
+            }
+        }
+        while let Some(event) = events.pop_front() {
+            self.drive_source(event).await;
+        }
+    }
+
+    fn begin_source(
+        &mut self,
+        record: &PlacementRecord,
+        target: core_proto::NodeId,
+        request: (MoveOptions, Reply<Epoch>),
+    ) -> Vec<SourceAction> {
+        let (options, reply) = request;
         let (machine, actions) = MoveSource::start(
-            &record,
+            record,
             target,
             core_log::allowlist::STORE_FORMAT,
             self.inner.parity.clone(),
@@ -48,15 +67,7 @@ impl<S: Store + 'static> Actor<S> {
             target,
             reply: Some(reply),
         });
-        let mut events = VecDeque::new();
-        for action in actions {
-            if let Some(event) = self.perform_source(action).await {
-                events.push_back(event);
-            }
-        }
-        while let Some(event) = events.pop_front() {
-            self.drive_source(event).await;
-        }
+        actions
     }
 
     /// A later failover ends the source's work too. Only a signed move open over
@@ -67,31 +78,44 @@ impl<S: Store + 'static> Actor<S> {
         };
         let prepare = source.machine.prepare();
         let event = match *source.machine.phase() {
-            SourcePhase::Sealing { checkpoint } => {
-                // An error left the seal outcome uncertain. Never infer a rollback from a timeout.
-                let judge = self.inner.judge();
-                let log = AgentLog::new(self.log_id, &judge);
-                self.inner
-                    .store
-                    .read(|txn| move_seal::reconcile(txn, &log, prepare, checkpoint))
-                    .ok()
-                    .flatten()
-            }
+            SourcePhase::Sealing { checkpoint } => self.reconcile_seal(prepare, checkpoint),
             SourcePhase::Committed { seal, .. }
                 if record.epoch >= prepare.proposed || record.max_n_seen > prepare.proposed.n =>
             {
-                let judge = self.inner.judge();
-                let log = AgentLog::new(self.log_id, &judge);
-                self.inner
-                    .store
-                    .read(|txn| move_seal::completion(txn, &log, prepare, seal))
-                    .ok()
+                self.seal_completion(prepare, seal)
             }
             _ => None,
         };
         if let Some(event) = event {
             self.drive_source(event).await;
         }
+    }
+
+    fn reconcile_seal(
+        &self,
+        prepare: &core_placement::pipeline::Prepare,
+        checkpoint: Pos,
+    ) -> Option<SourceEvent> {
+        // An error left the seal outcome uncertain. Never infer a rollback from a timeout.
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
+        self.inner
+            .store
+            .read(|txn| move_seal::reconcile(txn, &log, prepare, checkpoint))
+            .ok()
+            .flatten()
+    }
+    fn seal_completion(
+        &self,
+        prepare: &core_placement::pipeline::Prepare,
+        seal: Pos,
+    ) -> Option<SourceEvent> {
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
+        self.inner
+            .store
+            .read(|txn| move_seal::completion(txn, &log, prepare, seal))
+            .ok()
     }
 
     pub(super) async fn drive_source(&mut self, event: SourceEvent) {

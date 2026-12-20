@@ -67,19 +67,17 @@ impl<S: Store + 'static> Actor<S> {
         let view = self.inner.membership.view();
         let checked = check_prepare(&prepare, &view, &self.me(), &facts)
             .and_then(|complete| self.prepare_receiver(prepare, record.as_ref(), complete));
+        self.inner
+            .send_place(from, &Self::prepare_response(checked));
+    }
+
+    fn prepare_response(checked: Result<Pos, PrepareRefusal>) -> PlaceMessage {
         match checked {
-            Ok(complete) => self
-                .inner
-                .send_place(from, &PlaceMessage::Prepared { complete }),
-            Err(refusal) => {
-                self.inner.send_place(
-                    from,
-                    &PlaceMessage::Refused {
-                        reason: refusal.code().to_owned(),
-                        detail: refusal.detail(),
-                    },
-                );
-            }
+            Ok(complete) => PlaceMessage::Prepared { complete },
+            Err(refusal) => PlaceMessage::Refused {
+                reason: refusal.code().to_owned(),
+                detail: refusal.detail(),
+            },
         }
     }
 

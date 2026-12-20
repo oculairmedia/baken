@@ -165,6 +165,25 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
+    fn peer_facts(&self) -> PeerFacts {
+        let mut facts = PeerFacts {
+            classes: self.inner.config.peer_classes.clone(),
+            complete_seq: BTreeMap::new(),
+        };
+        facts.classes.insert(self.me(), self.inner.config.class);
+        facts
+    }
+
+    fn runtime_parity_matches(&self) -> bool {
+        let line = self.inner.canonical(self.log_id, None).unwrap_or_default();
+        let latest_checkpoint = line.iter().rev().find_map(|(_, p)| match p {
+            Payload::Checkpoint(c) => Some(c.runtime_parity.as_str()),
+            _ => None,
+        });
+
+        parity::matches_latest_checkpoint(latest_checkpoint, &self.inner.parity)
+    }
+
     pub(super) async fn consider_failover(&mut self) {
         let Some(record) = self.record() else {
             return;
@@ -175,18 +194,8 @@ impl<S: Store + 'static> Actor<S> {
             _ => return,
         };
         let view = self.inner.membership.view();
-        let mut facts = PeerFacts {
-            classes: self.inner.config.peer_classes.clone(),
-            complete_seq: BTreeMap::new(),
-        };
-        facts.classes.insert(self.me(), self.inner.config.class);
-        let line = self.inner.canonical(self.log_id, None).unwrap_or_default();
-        let latest_checkpoint = line.iter().rev().find_map(|(_, p)| match p {
-            Payload::Checkpoint(c) => Some(c.runtime_parity.as_str()),
-            _ => None,
-        });
-        let parity_matches =
-            parity::matches_latest_checkpoint(latest_checkpoint, &self.inner.parity);
+        let facts = self.peer_facts();
+        let parity_matches = self.runtime_parity_matches();
         let input = FailoverInput {
             view: &view,
             placement: &record,
