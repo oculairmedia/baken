@@ -257,6 +257,71 @@ class JoinRequestWatcherTest {
         assertTrue(JoinRequestWatcher(host.rpc).lookOnce())
     }
 
+    @Test
+    fun idleAdminDesktopBacksOffToAtMostAFewPollsPerMinute() = runTest {
+        val host = Host().apply { waiting = false }
+        val watcher = JoinRequestWatcher(host.rpc)
+        val watching = backgroundScope.launch { watcher.watch() }
+        // 15 minutes idle with no waiting requests: unthrottled 3s polling would issue ~300 calls;
+        // capping idle backoff at 10s cuts this >3x to ~91 calls (~360/hour) while bounding worst-case latency.
+        testScheduler.advanceTimeBy(15 * 60 * 1_000L)
+        watching.cancel()
+        val requestCalls = host.calls.count { it.first == NearbyJoinAdminWire.REQUESTS }
+        assertTrue(requestCalls in 80..100, "expected bounded 10s idle backoff (~91 calls/15m), got $requestCalls calls")
+        assertEquals(JoinRequestCard.None, watcher.card.value)
+    }
+
+    @Test
+    fun anIdleWatcherSurfacesANewJoinRequestWithinIdleInterval() = runTest {
+        val host = Host().apply { waiting = false }
+        val pollTimes = mutableListOf<Long>()
+        val timedRpc = AdminRpcInvoker { method, params ->
+            if (method == NearbyJoinAdminWire.REQUESTS) pollTimes += testScheduler.currentTime
+            host.rpc.invoke(method, params)
+        }
+        val idleMs = JoinRequestWatcher.IDLE_INTERVAL.inWholeMilliseconds
+        val watcher = JoinRequestWatcher(timedRpc)
+        val watching = backgroundScope.launch { watcher.watch() }
+        // Let the watcher settle at its 10s idle interval and verify consecutive idle polls are exact.
+        testScheduler.advanceTimeBy(60_000L)
+        testScheduler.runCurrent()
+        assertEquals(idleMs, pollTimes.last() - pollTimes[pollTimes.lastIndex - 1])
+        // Advance to the exact moment an empty idle poll completes, then insert the join request immediately after.
+        val emptyPollAt = pollTimes.last() + idleMs
+        testScheduler.advanceTimeBy(emptyPollAt - testScheduler.currentTime)
+        testScheduler.runCurrent()
+        assertEquals(emptyPollAt, pollTimes.last())
+        host.waiting = true
+        // Must not have polled early, and must surface at the exact IDLE_INTERVAL deadline with zero extra slack.
+        testScheduler.advanceTimeBy(idleMs - 1L)
+        testScheduler.runCurrent()
+        assertEquals(JoinRequestCard.None, watcher.card.value)
+        testScheduler.advanceTimeBy(1L)
+        testScheduler.runCurrent()
+        watching.cancel()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
+    }
+
+    @Test
+    fun fastPollSurfacesJoinRequestWithinIntervalEvenAfterIdleBackoff() = runTest {
+        val host = Host().apply { waiting = false }
+        var fastPoll = false
+        val watcher = JoinRequestWatcher(host.rpc)
+        val watching = backgroundScope.launch {
+            watcher.watchWithActivity(available = { true }, fastPoll = { fastPoll })
+        }
+        // Let the watcher back off to its idle ceiling.
+        testScheduler.advanceTimeBy(5 * 60 * 1_000L)
+        val idleCalls = host.calls.count { it.first == NearbyJoinAdminWire.REQUESTS }
+        assertTrue(idleCalls <= 40, "expected idle backoff before activity, got $idleCalls calls")
+        // Approver surface opens or nearby announce arrives; a waiting request must surface within 3s.
+        host.waiting = true
+        fastPoll = true
+        testScheduler.advanceTimeBy(3_500L)
+        watching.cancel()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
+    }
+
     private fun agents(vararg ids: String): JsonElement = JsonArray(ids.map(::JsonPrimitive))
 
     private companion object {

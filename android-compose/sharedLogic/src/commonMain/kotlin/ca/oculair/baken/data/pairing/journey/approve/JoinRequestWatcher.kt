@@ -98,7 +98,21 @@ class JoinRequestWatcher(
      * once [available] goes false and true again (disconnected, or switched to another host) it starts afresh.
      */
     suspend fun watch(available: () -> Boolean = { true }) {
+        watchWithActivity(available = available)
+    }
+
+    /**
+     * Polls at [interval] while [fastPoll] is true or a join card is active, and backs off exponentially up to
+     * [IDLE_INTERVAL] while idle so an open admin desktop stays at a few polls per minute. Wakes within [interval]
+     * whenever [fastPoll] turns true or [available] drops.
+     */
+    internal suspend fun watchWithActivity(
+        available: () -> Boolean = { true },
+        fastPoll: () -> Boolean = { false },
+    ) {
         var refused = false
+        var wasConnected = false
+        var currentDelay = interval
         while (true) {
             val connected = available()
             if (!connected) {
@@ -106,9 +120,37 @@ class JoinRequestWatcher(
                 refused = false
                 unsupported = false
             }
+            val connectionChanged = connected != wasConnected
+            wasConnected = connected
             dropEnded(connected)
-            if (!refused && shouldLook(connected)) refused = !lookOnce()
-            delay(interval)
+            val looked = !refused && shouldLook(connected)
+            if (looked) refused = !lookOnce()
+            val reset = connectionChanged || shouldResetBackoff(connected, fastPoll())
+            currentDelay = nextDelay(currentDelay, idleLook = looked && !refused, reset = reset)
+            waitUntilNextLook(currentDelay, available, fastPoll)
+        }
+    }
+
+    private fun shouldResetBackoff(connected: Boolean, fast: Boolean): Boolean =
+        !connected || fast || _card.value != JoinRequestCard.None || lastFailure != null
+
+    private fun nextDelay(current: Duration, idleLook: Boolean, reset: Boolean): Duration = when {
+        reset -> interval
+        idleLook -> (current * 2).coerceAtMost(maxOf(interval, IDLE_INTERVAL))
+        else -> interval
+    }
+
+    private suspend fun waitUntilNextLook(
+        wait: Duration,
+        available: () -> Boolean,
+        fastPoll: () -> Boolean,
+    ) {
+        var remaining = wait
+        while (remaining > Duration.ZERO) {
+            val step = minOf(remaining, interval)
+            delay(step)
+            remaining -= step
+            if (!available() || fastPoll()) return
         }
     }
 
@@ -203,5 +245,6 @@ class JoinRequestWatcher(
 
     companion object {
         val DEFAULT_INTERVAL: Duration = 3.seconds
+        internal val IDLE_INTERVAL: Duration = 10.seconds
     }
 }
