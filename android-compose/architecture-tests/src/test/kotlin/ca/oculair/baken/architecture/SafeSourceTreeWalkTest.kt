@@ -31,27 +31,30 @@ class SafeSourceTreeWalkTest {
     fun `walk survives a sibling directory disappearing mid-walk`(@TempDir root: Path) {
         val aDir = root.resolve("a")
         val bDir = root.resolve("b")
-        val first = write(aDir.resolve("First.kt"), "object First")
-        val vanishing = write(bDir.resolve("Vanishing.kt"), "object Vanishing")
         val cDir = root.resolve("c")
-        val survivor = write(cDir.resolve("Survivor.kt"), "object Survivor")
+        val files = listOf(
+            write(aDir.resolve("First.kt"), "object First"),
+            write(bDir.resolve("Second.kt"), "object Second"),
+            write(cDir.resolve("Third.kt"), "object Third"),
+        )
 
-        var deleted = false
+        var victim: Path? = null
         val found = walkSourceFilesSafely(
             root = root,
             onVisitFile = { visited ->
-                if (!deleted && visited != vanishing) {
-                    deleted = true
-                    Files.deleteIfExists(vanishing)
-                    Files.deleteIfExists(bDir)
+                if (victim == null) {
+                    val target = files.first { it != visited }
+                    victim = target
+                    Files.deleteIfExists(target)
+                    Files.deleteIfExists(target.parent)
                 }
             },
             accept = { it.name.endsWith(".kt") },
         )
 
-        assertTrue(deleted)
-        assertTrue(first in found || survivor in found)
-        assertTrue(vanishing !in found)
+        val deleted = requireNotNull(victim)
+        assertTrue(deleted !in found)
+        assertEquals(2, found.size)
     }
 
     @Test
