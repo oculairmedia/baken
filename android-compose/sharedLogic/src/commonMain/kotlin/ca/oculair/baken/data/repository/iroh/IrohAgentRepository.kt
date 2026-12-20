@@ -13,7 +13,7 @@ import ca.oculair.baken.data.model.ImportedAgentsResponse
 import ca.oculair.baken.data.model.mergeRosterRows
 import ca.oculair.baken.data.repository.api.IAgentRepository
 import ca.oculair.baken.data.repository.observeAgentUpdates
-import ca.oculair.baken.data.repository.observeReconnectRefresh
+import ca.oculair.baken.data.repository.observeRosterReconnects
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.runCatchingCancellable
@@ -54,7 +54,7 @@ class IrohAgentRepository(
                 )
             }
             scope.launch {
-                observeReconnectRefresh(transport) { runCatchingCancellable { refreshAgents() } }
+                observeRosterReconnects(transport) { runCatchingCancellable { refreshAgents() } }
             }
         }
     }
