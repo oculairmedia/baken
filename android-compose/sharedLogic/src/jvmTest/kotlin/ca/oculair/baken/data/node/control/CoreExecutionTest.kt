@@ -29,6 +29,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -234,6 +235,20 @@ class CoreExecutionTest {
     }
 
     @Test
+    fun initialReadAndRetryWorkWhenReplicationHasNotPublished() = runTest {
+        core.replicationSilent = true
+        core.placementFailure = CoreException.Refused("store unavailable")
+        val picker = picker()
+        runCurrent()
+        assertTrue(picker.state.value.placementUnknown, "a silent replication stream must not leave the picker loading")
+        core.placementFailure = null
+        picker.retryPlacement()
+        runCurrent()
+        assertTrue(picker.state.value.target(CoreNodeId(SELF))!!.isCurrentExecutor)
+        assertEquals(2, core.placementReads)
+    }
+
+    @Test
     fun retryingAFailedReadReadsAgainWithoutAnotherRosterChangeAndRestoresTheMove() = runTest {
         core.placementFailure = CoreException.Refused("store unavailable")
         val picker = picker()
@@ -340,11 +355,12 @@ class CoreExecutionTest {
     private inner class FakeCore : CoreNodeHandle by unused() {
         override val isRunning = true
         var placement: PlacementStatus? = status(SELF)
+        var replicationSilent = false
         val replica = MutableStateFlow(ReplicationStatus(agent.value, SELF, "active", 1u, 1u, 0u))
 
         override fun replication(agent: AgentId): Flow<ReplicationStatus?> {
             check(isRunning && agent.value == replica.value.agentId)
-            return replica
+            return replica.filter { !replicationSilent }
         }
 
         var holdMove: CompletableDeferred<Unit>? = null

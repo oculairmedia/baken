@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
@@ -141,8 +142,9 @@ internal class CoreExecution(
 
     /** Replication wakes even for moves started elsewhere. Ignore ordinary log traffic: it must not trigger peer checks. */
     private fun placementSignals(agent: AgentId) = node.replication(agent)
+        .onStart { emit(null) } // A failed native read is silent. Never make initial placement or retry wait for it.
         .distinctUntilChangedBy { status -> status?.let { Triple(it.holder, it.state, it.epoch) } }
-        .catch { emit(null) } // A failed subscription must not prevent a direct placement read.
+        .catch { }
 
     /** The roster with this node's own presence, and the membership heads it was read under. */
     private fun views(): Flow<Pair<ConstellationRoster, List<String>>> = flow {
