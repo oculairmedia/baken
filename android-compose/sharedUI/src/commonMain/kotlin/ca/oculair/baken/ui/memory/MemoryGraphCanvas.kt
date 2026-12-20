@@ -86,15 +86,13 @@ internal fun MemoryGraphCanvas(
     val hit = remember(viewportState) {
         { point: Offset -> current.nodeAt(point, viewportState.viewport, minTouchPx) }
     }
-    val settled = params.live.settledLayout
-    LaunchedEffect(params.layout, settled) {
-        viewportState.sync(params.layout, viewportState.size)
-        if (settled != null) viewportState.fitIfUntouched(settled)
-    }
     Canvas(
         modifier = modifier
             .clipToBounds()
-            .onSizeChanged { viewportState.sync(current.layout, MemoryGraphSize(it.width.toFloat(), it.height.toFloat())) }
+            .onSizeChanged {
+                val size = MemoryGraphSize(it.width.toFloat(), it.height.toFloat())
+                viewportState.sync(current.live.openingFrame(current.layout), size)
+            }
             .graphGestures(viewportState, onHover = { point -> hoveredId = point?.let(hit) })
             .nodeDrag(viewportState, hit) { current.live }
             // Keyed on the viewport holder and reading [current]: a reload must not restart
