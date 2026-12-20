@@ -7035,6 +7035,19 @@ abstract interface ca.oculair.baken.data.chat.branch/ConversationForkGateway { /
     abstract suspend fun forkConversation(ca.oculair.baken.data.chat.branch/ConversationForkRequest): ca.oculair.baken.data.model/Conversation // ca.oculair.baken.data.chat.branch/ConversationForkGateway.forkConversation|forkConversation(ca.oculair.baken.data.chat.branch.ConversationForkRequest){}[0]
 }
 
+abstract interface ca.oculair.baken.data.chat.branch/ConversationHolder { // ca.oculair.baken.data.chat.branch/ConversationHolder|null[0]
+    abstract val state // ca.oculair.baken.data.chat.branch/ConversationHolder.state|{}state[0]
+        abstract fun <get-state>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.branch/HolderPrompt?> // ca.oculair.baken.data.chat.branch/ConversationHolder.state.<get-state>|<get-state>(){}[0]
+
+    abstract fun detach() // ca.oculair.baken.data.chat.branch/ConversationHolder.detach|detach(){}[0]
+    abstract fun select(kotlin/String) // ca.oculair.baken.data.chat.branch/ConversationHolder.select|select(kotlin.String){}[0]
+    abstract fun send(kotlin/String, kotlin/Function0<kotlin/Unit>) // ca.oculair.baken.data.chat.branch/ConversationHolder.send|send(kotlin.String;kotlin.Function0<kotlin.Unit>){}[0]
+}
+
+abstract interface ca.oculair.baken.data.chat.branch/ConversationHolderSource { // ca.oculair.baken.data.chat.branch/ConversationHolderSource|null[0]
+    abstract fun holder(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.model/ConversationId, kotlinx.coroutines/CoroutineScope): ca.oculair.baken.data.chat.branch/ConversationHolder? // ca.oculair.baken.data.chat.branch/ConversationHolderSource.holder|holder(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.model.ConversationId;kotlinx.coroutines.CoroutineScope){}[0]
+}
+
 abstract interface ca.oculair.baken.data.chat.conversations/ConversationListHost { // ca.oculair.baken.data.chat.conversations/ConversationListHost|null[0]
     abstract val gateway // ca.oculair.baken.data.chat.conversations/ConversationListHost.gateway|{}gateway[0]
         abstract fun <get-gateway>(): ca.oculair.baken.data.chat.runtime/ChatGateway? // ca.oculair.baken.data.chat.conversations/ConversationListHost.gateway.<get-gateway>|<get-gateway>(){}[0]
@@ -41181,6 +41194,21 @@ final class ca.oculair.baken.data.chat.branch/EditBranch { // ca.oculair.baken.d
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.branch/EditBranch.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.branch/EditBranch.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.chat.branch/EditBranch.toString|toString(){}[0]
+}
+
+final class ca.oculair.baken.data.chat.branch/HolderPrompt { // ca.oculair.baken.data.chat.branch/HolderPrompt|null[0]
+    constructor <init>(kotlin.collections/List<kotlin/String>, kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...) // ca.oculair.baken.data.chat.branch/HolderPrompt.<init>|<init>(kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
+
+    final val busy // ca.oculair.baken.data.chat.branch/HolderPrompt.busy|{}busy[0]
+        final fun <get-busy>(): kotlin/Boolean // ca.oculair.baken.data.chat.branch/HolderPrompt.busy.<get-busy>|<get-busy>(){}[0]
+    final val endpoints // ca.oculair.baken.data.chat.branch/HolderPrompt.endpoints|{}endpoints[0]
+        final fun <get-endpoints>(): kotlin.collections/List<kotlin/String> // ca.oculair.baken.data.chat.branch/HolderPrompt.endpoints.<get-endpoints>|<get-endpoints>(){}[0]
+    final val error // ca.oculair.baken.data.chat.branch/HolderPrompt.error|{}error[0]
+        final fun <get-error>(): kotlin/Boolean // ca.oculair.baken.data.chat.branch/HolderPrompt.error.<get-error>|<get-error>(){}[0]
+    final val refusedDraft // ca.oculair.baken.data.chat.branch/HolderPrompt.refusedDraft|{}refusedDraft[0]
+        final fun <get-refusedDraft>(): kotlin/String? // ca.oculair.baken.data.chat.branch/HolderPrompt.refusedDraft.<get-refusedDraft>|<get-refusedDraft>(){}[0]
+    final val selected // ca.oculair.baken.data.chat.branch/HolderPrompt.selected|{}selected[0]
+        final fun <get-selected>(): kotlin/String? // ca.oculair.baken.data.chat.branch/HolderPrompt.selected.<get-selected>|<get-selected>(){}[0]
 }
 
 final class ca.oculair.baken.data.chat.branch/LineageBranch { // ca.oculair.baken.data.chat.branch/LineageBranch|null[0]

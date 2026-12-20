@@ -65,6 +65,7 @@ object CoreNodeModule {
     fun provideExecution(
         activation: Lazy<CoreNodeActivation>,
         sessions: SessionManager,
+        settings: ca.oculair.baken.data.repository.SettingsRepository,
         @ProcessScope scope: CoroutineScope,
     ): PairedExecution = PairedExecution(
         scope,
@@ -73,6 +74,7 @@ object CoreNodeModule {
         },
         lazyExecutionPickerSource({ activation.get() }, reachesPeers = false),
         lazyAgentReplicationSource { activation.get().node },
+        settings.confirmedHosts,
     )
 
     @Provides

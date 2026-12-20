@@ -31,7 +31,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 
 /** One authenticated dial. Never use a retrying channel executor for a mutation. */
 internal class PairedHost private constructor(
-    private val session: PairedPlacementSession,
+    val session: PairedPlacementSession,
     private val handle: IrohConnectionHandle,
     val core: CoreNodeId,
 ) {

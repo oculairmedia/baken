@@ -1,6 +1,11 @@
 package ca.oculair.baken.data.node.control.remote
 
+import ca.oculair.baken.data.chat.branch.ConversationHolder
+import ca.oculair.baken.data.chat.branch.ConversationHolderSource
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.model.resolveConversationReadTarget
+import ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession
 import ca.oculair.baken.data.node.control.ExecutionPicker
 import ca.oculair.baken.data.node.control.ExecutionPickerFactory
 import ca.oculair.baken.data.node.control.ExecutionPickerSource
@@ -34,10 +39,11 @@ class PairedExecution(
     transports: Flow<IChannelTransport?>,
     localPickers: ExecutionPickerSource?,
     localReplication: AgentReplicationSource?,
+    confirmations: ConfirmedHostSession? = null,
 ) {
     private val routes = transports.flatMapLatest { transport ->
         if (transport is IrohChannelTransport) {
-            transport.readyHandle.map { handle -> handle?.let { PairedRoute(transport, it) } }
+            transport.readyHandle.map { handle -> handle?.let { PairedRoute(transport, it, confirmations) } }
         } else {
             flowOf(null)
         }.map { (transport == null) to it }
@@ -60,7 +66,16 @@ class PairedExecution(
 internal class PairedRoute(
     private val transport: IrohChannelTransport,
     private val handle: IrohConnectionHandle,
-) : ExecutionPickerFactory {
+    private val confirmations: ConfirmedHostSession? = null,
+) : ExecutionPickerFactory, ConversationHolderSource {
+    override fun holder(agent: AgentId, conversation: ConversationId, scope: CoroutineScope): ConversationHolder? {
+        val receipts = confirmations ?: return null
+        if (agent.value.isBlank() || conversation.value.isBlank()) return null
+        val owner = resolveConversationReadTarget(conversation)?.second
+        if (owner != null && owner != agent) return null
+        return PairedConversation(scope, HolderOrigin(transport, handle, receipts, agent, conversation), update)
+    }
+
     val update = MutableStateFlow<MoveUpdate?>(null)
 
     suspend fun host() = PairedHost.verify(transport, handle)

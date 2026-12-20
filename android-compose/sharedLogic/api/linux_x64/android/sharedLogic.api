@@ -16776,6 +16776,17 @@ public final class ca/oculair/baken/data/chat/branch/ConversationForkRequest {
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class ca/oculair/baken/data/chat/branch/ConversationHolder {
+	public abstract fun detach ()V
+	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun select (Ljava/lang/String;)V
+	public abstract fun send (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+}
+
+public abstract interface class ca/oculair/baken/data/chat/branch/ConversationHolderSource {
+	public abstract fun holder-SuE7tAc (Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/chat/branch/ConversationHolder;
+}
+
 public final class ca/oculair/baken/data/chat/branch/EditBranch {
 	public fun <init> (Lca/oculair/baken/data/model/Conversation;Lca/oculair/baken/data/chat/branch/BranchDraft;)V
 	public final fun component1 ()Lca/oculair/baken/data/model/Conversation;
@@ -16788,6 +16799,16 @@ public final class ca/oculair/baken/data/chat/branch/EditBranch {
 	public final fun getPrompt ()Lca/oculair/baken/data/chat/branch/BranchDraft;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/chat/branch/HolderPrompt {
+	public fun <init> (Ljava/util/List;Ljava/lang/String;ZZLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;ZZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBusy ()Z
+	public final fun getEndpoints ()Ljava/util/List;
+	public final fun getError ()Z
+	public final fun getRefusedDraft ()Ljava/lang/String;
+	public final fun getSelected ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/data/chat/branch/IrohConversationForkRpc {
@@ -43092,7 +43113,8 @@ public final class ca/oculair/baken/data/node/control/profile/ProfileSelection$E
 }
 
 public final class ca/oculair/baken/data/node/control/remote/PairedExecution {
-	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/node/control/ExecutionPickerSource;Lca/oculair/baken/data/node/placement/AgentReplicationSource;)V
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/node/control/ExecutionPickerSource;Lca/oculair/baken/data/node/placement/AgentReplicationSource;Lca/oculair/baken/data/pairing/confirmed/ConfirmedHostSession;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/node/control/ExecutionPickerSource;Lca/oculair/baken/data/node/placement/AgentReplicationSource;Lca/oculair/baken/data/pairing/confirmed/ConfirmedHostSession;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getPickers ()Lca/oculair/baken/data/node/control/ExecutionPickerSource;
 	public final fun getReplication ()Lca/oculair/baken/data/node/placement/AgentReplicationSource;
 }

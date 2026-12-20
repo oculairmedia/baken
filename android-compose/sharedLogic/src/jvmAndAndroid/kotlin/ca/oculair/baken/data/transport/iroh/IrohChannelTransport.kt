@@ -474,7 +474,7 @@ class IrohChannelTransport(
 
     private fun currentConnectionGeneration(): Long = connectionSession.currentGeneration()
 
-    private val turnDispatcher = IrohTurnDispatcher(
+    internal val turnDispatcher = IrohTurnDispatcher(
         IrohTurnDispatcherDependencies(
             scope = transportScope,
             registry = turnRegistry,
