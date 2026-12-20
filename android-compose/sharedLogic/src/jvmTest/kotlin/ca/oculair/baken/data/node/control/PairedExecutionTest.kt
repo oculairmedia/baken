@@ -12,6 +12,8 @@ import ca.oculair.baken.data.controller.node.iroh.AdminRpcRequestContext
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRouter
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.control.profile.AgentProfileAssigner
+import ca.oculair.baken.data.node.control.profile.ProfileSelection
 import ca.oculair.baken.data.node.control.remote.PairedExecution
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.CoreNodeId
@@ -40,6 +42,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -121,6 +125,44 @@ class PairedExecutionTest {
         assertTrue(picker.state.value.placementUnknown)
     }
 
+    @Test
+    fun confirmedProfileUpdatesOnlyTheOfferedAgentThenRechecksAndMoves() = onHost { host, picker ->
+        host.requiresProfile = true
+        picker.retryPlacement()
+        runCurrent()
+        assertTrue(picker.state.value.target(TARGET)!!.needsProfile)
+        val assigner = AgentProfileAssigner(checkNotNull(picker.profileActions), backgroundScope)
+        assigner.open(AGENT, TARGET, "Windows")
+        runCurrent()
+        val sheet = assigner.state.value
+        assertEquals("provider/raw", sheet.currentHandle)
+        assertEquals("profile/check", sheet.profiles.single().qualifiedHandle)
+        assertEquals(0, host.writes)
+        assigner.selectExisting(sheet.profiles.single())
+        host.open.complete(Unit)
+        assigner.confirm(picker::retryMove)
+        runCurrent()
+        assertEquals(1, host.writes)
+        assertEquals(1, host.moves)
+        assertTrue(picker.state.value.target(TARGET)!!.isCurrentExecutor)
+    }
+
+    @Test
+    fun discardedUpdateDoesNotMoveAndGrantLossCannotWrite() = onHost { host, picker ->
+        host.requiresProfile = true
+        host.discard = true
+        picker.retryPlacement()
+        runCurrent()
+        val actions = checkNotNull(picker.profileActions)
+        actions.loadContext(AGENT, TARGET).getOrThrow()
+        assertTrue(actions.applyProfile(AGENT, ProfileSelection.Existing("check")).isFailure)
+        assertEquals(1, host.writes)
+        host.admin = false
+        assertTrue(actions.applyProfile(AGENT, ProfileSelection.Existing("check")).isFailure)
+        assertEquals(1, host.writes)
+        assertEquals(0, host.moves)
+    }
+
     private fun onHost(check: suspend TestScope.(Host, ExecutionPicker) -> Unit) = runTest {
         val host = Host(this)
         try {
@@ -145,6 +187,15 @@ class PairedExecutionTest {
         private val endpoint = vector["session_endpoint_id"]!!.jsonPrimitive.content
         private val source = vector["core_binding"]!!.jsonObject["core_node_id"]!!.jsonPrimitive.content
         var admin = true
+        var requiresProfile = false
+        var discard = false
+        var writes = 0
+        private var model = "provider/raw"
+        private fun record() = buildJsonObject {
+            put("id", AGENT.value)
+            put("name", "Scratch")
+            put("model", model)
+        }
         var calls = 0
         var moves = 0
         var adoptions = 0
@@ -154,7 +205,24 @@ class PairedExecutionTest {
         private var status = PlacementStatus(AGENT.value, source, 1u, source, "active", null, "active", 1u)
         private val router = AdminRpcRouter().also {
             NodeControlMethods(scope.backgroundScope, { this }) { it == AGENT.value }.install(it)
-            it.register("node.info") { buildJsonObject { put("schema", 1); put("core_binding", vector["core_binding"]!!) } }
+            it.register("node.info") {
+                buildJsonObject {
+                    put("schema", 1)
+                    put("core_binding", vector["core_binding"]!!)
+                    put("models", buildJsonArray { add(JsonPrimitive("provider/raw")); add(JsonPrimitive("profile/check")) })
+                }
+            }
+            it.register("agent.get") { params ->
+                check(admin && params?.get("agent_id") == JsonPrimitive(AGENT.value))
+                record()
+            }
+            it.register("agent.update") { params ->
+                check(admin && isRunning && status.gate == "active")
+                check(params == buildJsonObject { put("agent_id", AGENT.value); put("model", "profile/check") })
+                writes++
+                if (!discard) model = "profile/check"
+                record()
+            }
         }
         val transport = IrohChannelTransport(
             scope = scope.backgroundScope,
@@ -186,11 +254,13 @@ class PairedExecutionTest {
         override suspend fun moveCheck(agent: AgentId, targets: List<CoreNodeId>): List<MoveCheck> {
             check(agent == AGENT && status.gate == "active")
             check(targets == listOf(TARGET))
-            return listOf(MoveCheck(TARGET.hex, true, null, emptyList()))
+            val reason = "missing_profiles".takeIf { requiresProfile && model != "profile/check" }
+            return listOf(MoveCheck(TARGET.hex, true, reason, emptyList()))
         }
         override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong {
             check(isRunning && agent == AGENT && status.gate == "active")
             check(target == TARGET && status.holderNodeId == source)
+            check(!requiresProfile || model == "profile/check")
             moves++
             open.await()
             status = PlacementStatus(agent.value, target.hex, 2u, target.hex, "active", null, "not_holder", 5u)

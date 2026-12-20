@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.control.remote
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.HostId
 import ca.oculair.baken.data.node.control.AdoptResponse
 import ca.oculair.baken.data.node.control.ControlGate
@@ -26,6 +27,8 @@ import ca.oculair.baken.data.transport.iroh.IrohConnectionHandle
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 
@@ -34,7 +37,23 @@ internal class PairedHost private constructor(
     val session: PairedPlacementSession,
     private val handle: IrohConnectionHandle,
     val core: CoreNodeId,
+    val models: List<String>,
 ) {
+    suspend fun currentModel(agent: AgentId): String? {
+        val wire = rpc(session, handle, "agent.get", Json.encodeToString(AgentRequest(agent.value)))
+        return LettaJson.adminRpc.decodeFromJsonElement<Agent>(wire).also { check(it.id == agent) }.model
+    }
+
+    suspend fun assign(agent: AgentId, profile: String) {
+        val body = buildJsonObject {
+            put("agent_id", agent.value)
+            put("model", profile)
+        }
+        val wire = rpc(session, handle, "agent.update", body.toString())
+        val saved = LettaJson.adminRpc.decodeFromJsonElement<Agent>(wire)
+        check(saved.id == agent && saved.model == profile)
+    }
+
     suspend fun placement(agent: AgentId): PlacementResponse {
         val response = read<PlacementResponse>("node.placement.get", Json.encodeToString(AgentRequest(agent.value)))
         check(response.nodeId == core.hex)
@@ -85,7 +104,7 @@ internal class PairedHost private constructor(
             check(session.owns(handle))
             val info = LettaJson.adminRpc.decodeFromJsonElement<NodeInfo>(rpc(session, handle, NodeInfoWire.METHOD, "{}"))
             val id = checkNotNull(verifier.verifiedCoreNodeId(TransportPeerId(endpoint.value), info))
-            return PairedHost(session, handle, CoreNodeId(id))
+            return PairedHost(session, handle, CoreNodeId(id), info.models)
         }
 
         private suspend fun rpc(

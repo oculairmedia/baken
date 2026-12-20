@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.control
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.control.profile.AgentProfileActions
 import ca.oculair.baken.data.node.core.CoreNodeId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,9 @@ class ExecutionPicker(
 ) {
     /** Single-agent adoption is optional and never inferred from missing placement. */
     val adoption: AgentAdoption? get() = actions as? AgentAdoption
+
+    /** Profile updates are available only on the session backing this picker. */
+    val profileActions: AgentProfileActions? get() = actions as? AgentProfileActions
 
     private val failure = MutableStateFlow<ExecutionBlock?>(null)
     private val refusals = MutableStateFlow(MoveRefusals())

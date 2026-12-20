@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -97,7 +98,7 @@ internal fun ShellExecutionModule(modifier: Modifier) {
     val state by picker.state.collectAsState()
     if (picker.adoption?.let { AdoptionPrompt(it, state.agent, close, modifier) } == true) return
     val profileActions = LocalAgentProfileActions.current
-    val scope = rememberCoroutineScope()
+    val scope = key(picker, profileActions) { rememberCoroutineScope() }
     val assigner = remember(profileActions, scope) { profileActions?.let { AgentProfileAssigner(it, scope) } }
     val sheetState = assigner?.state?.collectAsState()?.value
     if (sheetState != null && sheetState.open) {

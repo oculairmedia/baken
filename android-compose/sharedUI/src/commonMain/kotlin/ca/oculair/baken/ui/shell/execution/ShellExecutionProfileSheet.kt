@@ -94,7 +94,14 @@ internal fun UseProfileSheet(
         }
         if (!state.loading) {
             ExistingProfilesSection(state, controls)
-            CreateProfileSection(state, controls)
+            if (state.canCreate) CreateProfileSection(state, controls)
+            if (!state.canCreate && state.error == null) {
+                Text(
+                    if (state.profiles.isEmpty()) "No profiles are available on the paired host."
+                    else "Check the profile is configured on both devices. The model change remains even if the move fails.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
         SheetActionsRow(state, controls)
     }
@@ -127,6 +134,7 @@ private fun ExistingProfilesSection(state: AgentProfileSheetState, controls: Use
             ProfileOptionRow(
                 option = option,
                 selected = !state.creating && state.selectedProfileId == option.id,
+                paired = !state.canCreate,
                 onSelect = { controls.onSelectExisting(option) },
             )
         }
@@ -134,7 +142,7 @@ private fun ExistingProfilesSection(state: AgentProfileSheetState, controls: Use
 }
 
 @Composable
-private fun ProfileOptionRow(option: ModelProfileOption, selected: Boolean, onSelect: () -> Unit) {
+private fun ProfileOptionRow(option: ModelProfileOption, selected: Boolean, paired: Boolean, onSelect: () -> Unit) {
     LettaNestedCard(
         Modifier
             .fillMaxWidth()
@@ -154,10 +162,10 @@ private fun ProfileOptionRow(option: ModelProfileOption, selected: Boolean, onSe
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val (label, tone) = if (option.configuredLocally) {
-                    ProfileSheetCopy.CONFIGURED_HERE to LettaStatusTone.Success
-                } else {
-                    ProfileSheetCopy.NOT_CONFIGURED_HERE to LettaStatusTone.Warning
+                val (label, tone) = when {
+                    paired -> "Binding unknown" to LettaStatusTone.Warning
+                    option.configuredLocally -> ProfileSheetCopy.CONFIGURED_HERE to LettaStatusTone.Success
+                    else -> ProfileSheetCopy.NOT_CONFIGURED_HERE to LettaStatusTone.Warning
                 }
                 LettaStatusLabel(label, tone)
             }
