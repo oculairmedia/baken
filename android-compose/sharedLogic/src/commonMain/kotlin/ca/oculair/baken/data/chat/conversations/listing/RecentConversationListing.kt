@@ -288,12 +288,12 @@ internal class RecentConversationListing(
      * ([visibleConversationsInLists]), preserving hidden-owner and archive exclusions.
      */
     private fun mergeRecent(row: Conversation, roster: List<Agent>) {
-        val hiddenOwner = isHiddenOwner(row.agentId, roster)
-        if (!hiddenOwner && row.archived != true && !HiddenListFilter.isHidden(row)) {
+        val excluded = row.archived == true || isHiddenOwner(row.agentId, roster)
+        if (!excluded && !HiddenListFilter.isHidden(row)) {
             knownVisibleAgents = knownVisibleAgents + row.agentId
         }
         val otherRecents = recents.filterNot { it.id == row.id }
-        val candidate = if (row.archived == true || hiddenOwner) emptyList() else listOf(row)
+        val candidate = if (excluded) emptyList() else listOf(row)
         recents = (candidate + otherRecents)
             .sortedWith(ConversationRecency.newestFirst)
             .visibleConversationsInLists(knownVisibleAgents)
