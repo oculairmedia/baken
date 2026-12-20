@@ -161,7 +161,8 @@ class AgentConversationFleet(
     /** Keeps a targeted row refetch in the same cache used by subsequent agent reads and paging. */
     internal suspend fun record(conversation: Conversation) = mutex.withLock {
         val previous = listed[conversation.agentId] ?: AgentListing()
-        val rows = listOf(conversation).visibleConversationsInLists() + previous.rows.filterNot { it.id == conversation.id }
+        val rows = (listOf(conversation) + previous.rows.filterNot { it.id == conversation.id })
+            .visibleConversationsInLists()
         listed = listed + (conversation.agentId to previous.copy(rows = rows))
     }
 
@@ -246,10 +247,12 @@ private data class AgentListing(
     /** These rows and a page more: only [agent]'s own, visible ones; a [full] page may have more after it. */
     fun plus(agent: AgentId, page: List<Conversation>, full: Boolean): AgentListing {
         val ids = page.mapTo(mutableSetOf()) { it.id }
-        val own = page.filter { it.agentId == agent }.visibleConversationsInLists()
+        val pageOwn = page.filter { it.agentId == agent }
+        val combined = (rows.filterNot { it.id in ids } + pageOwn).visibleConversationsInLists()
+        val own = combined.filter { it.id in ids }
         val confirmed = confirmedIds + own.map { it.id }
         // Cached tails survive a head refresh, but only rows seen in this traversal survive its end.
-        val retained = rows.filterNot { it.id in ids }.filter { full || it.id in confirmed }
+        val retained = combined.filterNot { it.id in ids }.filter { full || it.id in confirmed }
         // The cursor is the page's last row as the server sent it, so a filtered row never stalls paging.
         return AgentListing(
             rows = retained + own, confirmedIds = confirmed,

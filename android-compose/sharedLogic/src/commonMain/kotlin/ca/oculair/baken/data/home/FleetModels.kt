@@ -5,6 +5,7 @@ import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.DisplayNames
 import kotlin.time.Clock
+import ca.oculair.baken.data.model.visibleConversationsInLists
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -334,15 +335,24 @@ fun preferredComposerConversationId(conversations: List<FleetConversation>, pref
 fun Conversation.toFleetConversation(): FleetConversation? = if (hidden == true) {
     null
 } else {
-    FleetConversation(
-        id = id.value,
-        agentId = agentId.value,
-        agentName = agentName.orEmpty(),
-        title = summary?.takeIf { it.isNotBlank() } ?: UNTITLED_CONVERSATION,
-        preview = "",
-        updatedAtLabel = lastMessageAt ?: updatedAt ?: createdAt.orEmpty(),
-    )
+    toFleetConversationRow()
 }
+
+/**
+ * Maps backend [Conversation]s through [visibleConversationsInLists] into [FleetConversation] rows,
+ * keeping a fresh agent's first agent-started conversation visible with its derived title.
+ */
+fun List<Conversation>.toFleetConversations(): List<FleetConversation> =
+    visibleConversationsInLists().map { it.toFleetConversationRow() }
+
+private fun Conversation.toFleetConversationRow(): FleetConversation = FleetConversation(
+    id = id.value,
+    agentId = agentId.value,
+    agentName = agentName.orEmpty(),
+    title = summary?.takeIf { it.isNotBlank() } ?: UNTITLED_CONVERSATION,
+    preview = "",
+    updatedAtLabel = lastMessageAt ?: updatedAt ?: createdAt.orEmpty(),
+)
 
 private const val UNTITLED_CONVERSATION = "Untitled conversation"
 

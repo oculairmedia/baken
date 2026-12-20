@@ -12,7 +12,7 @@ import ca.oculair.baken.data.home.FleetConversation
 import ca.oculair.baken.data.home.FleetOverviewParams
 import ca.oculair.baken.data.home.HomePageController
 import ca.oculair.baken.data.home.buildFleetOverview
-import ca.oculair.baken.data.home.toFleetConversation
+import ca.oculair.baken.data.home.toFleetConversations
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.Conversation
@@ -76,10 +76,8 @@ fun shellHomeFleet(
     runningAgentIds: Set<String> = emptySet(),
 ): ShellHomeFleet {
     val names = roster.associate { it.id.value to it.name }
-    val fleet = conversations.mapNotNull { conversation ->
-        conversation.toFleetConversation()?.let { row ->
-            if (row.agentName.isNotBlank()) row else row.copy(agentName = names[row.agentId].orEmpty())
-        }
+    val fleet = conversations.toFleetConversations().map { row ->
+        if (row.agentName.isNotBlank()) row else row.copy(agentName = names[row.agentId].orEmpty())
     }
     return ShellHomeFleet(conversations = fleet, roster = roster, runningAgentIds = runningAgentIds)
 }

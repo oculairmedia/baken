@@ -10,6 +10,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.ConversationRecency
+import ca.oculair.baken.data.model.HiddenListFilter
 import ca.oculair.baken.data.model.visibleConversationsInLists
 import ca.oculair.baken.data.model.visibleInLists
 import ca.oculair.baken.util.AgentConversationFleet
@@ -95,6 +96,7 @@ internal class RecentConversationListing(
     private val legacy = AgentConversationFleet(gateway.agentConversationReader(), legacyPaging)
     private var recents: List<Conversation> = emptyList()
     private var knownHiddenAgents: Set<AgentId> = emptySet()
+    private var knownVisibleAgents: Set<AgentId> = emptySet()
     var searchFailures: Map<AgentId, Throwable> = emptyMap()
         private set
     var legacyMode: Boolean = false
@@ -168,6 +170,9 @@ internal class RecentConversationListing(
     /** The host answered with a page: it replaces the recents, and a loaded agent's own pages stay authoritative. */
     private suspend fun takeRecents(rows: List<Conversation>) {
         legacyMode = false
+        knownVisibleAgents = rows
+            .filterNot { HiddenListFilter.isHidden(it) || it.archived == true }
+            .mapTo(mutableSetOf()) { it.agentId }
         val (owned, others) = rows.partition { it.agentId in fleet.loadedAgents }
         owned.forEach { fleet.record(it) }
         recents = others
@@ -198,6 +203,7 @@ internal class RecentConversationListing(
         fleet.refreshAgents(restored)
         recents = recents.filterNot { it.agentId in restored }
         knownHiddenAgents = (knownHiddenAgents + hidden) - restored
+        knownVisibleAgents = knownVisibleAgents - hidden
         conversations
     }
 
@@ -277,12 +283,21 @@ internal class RecentConversationListing(
         }
     }
 
-    /** A row of an unloaded agent replaces its recents entry; archived or hidden rows leave the recents. */
+    /**
+     * A row of an unloaded agent replaces its recents entry using the shared visibility rule
+     * ([visibleConversationsInLists]), preserving hidden-owner and archive exclusions.
+     */
     private fun mergeRecent(row: Conversation, roster: List<Agent>) {
-        val hidden = isHiddenOwner(row.agentId, roster)
-        val shown = listOf(row).visibleConversationsInLists().filterNot { it.archived == true || hidden }
-        recents = (shown + recents.filterNot { it.id == row.id })
-            .sortedWith(ConversationRecency.newestFirst).take(RECENTS_LIMIT)
+        val excluded = row.archived == true || isHiddenOwner(row.agentId, roster)
+        if (!excluded && !HiddenListFilter.isHidden(row)) {
+            knownVisibleAgents = knownVisibleAgents + row.agentId
+        }
+        val otherRecents = recents.filterNot { it.id == row.id }
+        val candidate = if (excluded) emptyList() else listOf(row)
+        recents = (candidate + otherRecents)
+            .sortedWith(ConversationRecency.newestFirst)
+            .visibleConversationsInLists(knownVisibleAgents)
+            .take(RECENTS_LIMIT)
     }
 
     private companion object {
