@@ -159,7 +159,7 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
         val selectedAgent = resolveAgent(graph, selectionId, agents)
         ensureCurrent(revision)
         selectedAgentDetail = selectedAgent
-        val projectionAgents = if (selectedAgent != null && agents.none { it.id == selectedAgent.id }) agents + selectedAgent else agents
+        val projectionAgents = withSelectedDetail(agents, selectedAgent)
         val globalTools = readGlobalTools(graph, roster.loaded, selectionId)
         ensureCurrent(revision)
         val skillsLoaded = selectedAgent != null || globalTools.loaded
@@ -199,12 +199,14 @@ class MemoryParityController<Graph : SessionRepositoryGraph>(
     }
 
     private suspend fun resolveAgent(graph: Graph, requested: AgentId?, agents: List<Agent>): Agent? {
+        if (requested == null) return null
+        val rosterRow = agents.firstOrNull { it.id == requested }
         val cached = selectedAgentDetail?.takeIf { it.id == requested }
-        return agents.firstOrNull { it.id == requested } ?: cached ?: requested?.let { id ->
-            sectionReader.read("agent", SessionRoute.AGENTS, graph.capabilities) {
-                graph.agentRepository.getFreshAgent(id)
-            }.value
-        }
+        val existingDetail = cached?.takeUnless { it.isListRow } ?: rosterRow?.takeUnless { it.isListRow }
+        if (existingDetail != null) return existingDetail
+        return sectionReader.read("agent", SessionRoute.AGENTS, graph.capabilities) {
+            graph.agentRepository.getFreshAgent(requested)
+        }.value ?: cached ?: rosterRow
     }
 
     private suspend fun readGlobalTools(
@@ -313,4 +315,10 @@ sealed interface MemoryParitySectionRead<out T> {
         override val loaded = false
         override val value: Nothing? = null
     }
+}
+
+private fun withSelectedDetail(agents: List<Agent>, selected: Agent?): List<Agent> = when {
+    selected == null -> agents
+    agents.any { it.id == selected.id } -> agents.map { if (it.id == selected.id) selected else it }
+    else -> agents + selected
 }
