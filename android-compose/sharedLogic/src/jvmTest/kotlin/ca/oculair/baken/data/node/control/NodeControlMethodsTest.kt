@@ -19,6 +19,7 @@ import ca.oculair.baken.data.controller.node.iroh.AdminRpcRegistry
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRequestContext
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRouter
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
+import ca.oculair.baken.data.controller.node.iroh.IrohNodeConnection
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.CoreNodeId
@@ -58,6 +59,39 @@ class NodeControlMethodsTest {
     private val router = AdminRpcRouter().also {
         NodeControlMethods(host.backgroundScope, { active }) { exists }.install(it)
     }
+
+    @Test
+    fun boundProfilesExposeOnlySafeIdsInBothTheStartupAndRuntimeSets() = host.runTest {
+        assertTrue(BOUND in IrohNodeConnection.advertisedCapabilities(router))
+        assertEquals(IrohPeerCapabilities.ADMIN_FULL, IrohPeerCapabilities.forAdminMethod(BOUND))
+        val private = listOf("provider/secret", "profile/bad/path", "profile/UPPER", "profile/", "profile/${"a".repeat(65)}")
+        core.startupProfileKeys = (private + listOf("profile/z", "profile/a", "profile/startup-only")).toSet()
+        core.models = private + listOf("profile/z", "profile/a", "profile/z", "profile/runtime-only")
+        assertEquals(Json.parseToJsonElement("""{"profile_ids":["a","z"]}"""), bound()["result"])
+        core.startupProfileKeys = emptySet()
+        assertEquals(Json.parseToJsonElement("""{"profile_ids":[]}"""), bound()["result"])
+        core.startupProfileKeys = null
+        assertEquals(JsonPrimitive("bindings_unavailable"), bound()["error"])
+    }
+
+    @Test
+    fun bindingReadsRejectOverridesAndLostAuthority() = host.runTest {
+        val extra = JsonObject(mapOf("path" to JsonPrimitive("private")))
+        assertEquals(JsonPrimitive("invalid_params"), call(BOUND, params = extra)["error"])
+        for (denied in listOf(
+            owner.copy(pairedDevice = false), owner.copy(authenticated = false),
+            owner.copy(authorizedConversationIds = setOf("conversation")), owner.copy(grantedCapabilities = emptySet()),
+        )) assertEquals(JsonPrimitive("permission_denied"), bound(denied)["error"])
+        assertEquals(0, core.infoReads)
+        var live: AdminRpcRequestContext? = owner
+        val session = owner.copy().also { it.refreshFromConnection = { live } }
+        core.duringInfo = { live = null }
+        assertEquals(JsonPrimitive("permission_denied"), bound(session)["error"])
+        core.duringInfo = { active = TestCore() }
+        assertEquals(JsonPrimitive("core_off"), bound()["error"])
+    }
+
+    private suspend fun bound(context: AdminRpcRequestContext = owner) = call(BOUND, context, params = JsonObject(emptyMap()))
 
     @Test
     fun onlyAnUnrestrictedAdminPairingCanControlTheNode() = host.runTest {
@@ -465,6 +499,8 @@ class NodeControlMethodsTest {
         var connects = 0
 
         var infoReads = 0
+        override var startupProfileKeys: Set<String>? = emptySet()
+        var models = listOf("private-model")
         var addressReads = 0
         var sample: EndpointCounters? = EndpointCounters(SOURCE, STARTUP, ULong.MAX_VALUE)
         var duringInfo: () -> Unit = {}
@@ -484,7 +520,7 @@ class NodeControlMethodsTest {
                 lettaCodeVersion = "unknown",
                 storeFormat = StoreFormat(1uL, 0uL),
                 capabilities = emptyList(),
-                models = listOf("private-model"),
+                models = models,
                 runtimePatches = RuntimePatches("unknown", null, null, null),
                 endpointCounters = sample,
             )
@@ -559,6 +595,7 @@ class NodeControlMethodsTest {
         const val MOVE = "node.agent.move"
         const val TAKEOVER = "node.agent.takeover"
         const val TARGETS = "node.move.targets"
+        const val BOUND = "node.profiles.bound"
         val SOURCE = "01".repeat(32)
         val TARGET = "02".repeat(32)
         val OTHER = "07".repeat(32)

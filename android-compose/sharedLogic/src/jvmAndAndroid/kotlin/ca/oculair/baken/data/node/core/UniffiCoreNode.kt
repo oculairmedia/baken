@@ -49,6 +49,7 @@ class UniffiCoreNode internal constructor(
     private val node: CoreNode,
     private val blocking: CoroutineContext,
     private val bootstrap: CoreMembershipBootstrap?,
+    override val startupProfileKeys: Set<String>? = null,
 ) : CoreNodeHandle,
     CoreNodeMembershipControl by UniffiMembershipControl(node, blocking),
     CoreNodeAgentControl by UniffiAgentControl(node, blocking) {

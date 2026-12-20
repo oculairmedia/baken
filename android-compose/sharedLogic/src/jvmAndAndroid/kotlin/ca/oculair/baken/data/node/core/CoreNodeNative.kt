@@ -95,6 +95,7 @@ class BakenCoreNative internal constructor(
             CoreNode(options, transport, spec.runtime?.host ?: NoRuntimeHost(spec.packagedPatches), hooks),
             Dispatchers.IO,
             bootstrap?.let { CoreMembershipBootstrap(options, keys) },
+            options.bindings?.modelProfiles?.map { it.profile }?.toSet(),
         )
     }
 

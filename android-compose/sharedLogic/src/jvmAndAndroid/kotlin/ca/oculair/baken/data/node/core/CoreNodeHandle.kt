@@ -38,6 +38,9 @@ interface CoreNodeHandle : CoreNodeMembershipControl, CoreNodeAgentControl, Auto
     /** Whether the node is running. */
     val isRunning: Boolean
 
+    /** Qualified profile keys installed at startup; null when the node kept an unknown persisted table. */
+    val startupProfileKeys: Set<String>? get() = null
+
     /** Where other nodes dial this one. */
     suspend fun address(): PeerAddress
 

@@ -12,6 +12,7 @@ import ca.oculair.baken.data.controller.node.iroh.errors.AdminRpcClientError
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.IdFormats
+import ca.oculair.baken.data.node.control.profile.isValidProfileId
 import ca.oculair.baken.data.node.control.teleport.TeleportProbeSessions
 import ca.oculair.baken.data.node.control.teleport.TeleportTargetScope
 import ca.oculair.baken.data.node.control.teleport.TeleportTargetsRequest
@@ -50,6 +51,15 @@ internal class NodeControlMethods(
 ) {
     fun install(router: AdminRpcRouter) {
         router.moveCheckCounters = ::moveCheckCounters
+        router.registerScoped(IrohPeerCapabilities.NODE_PROFILES_BOUND) { params, context ->
+            serve(context) { node ->
+                if (params?.isEmpty() != true) adminError("invalid_params")
+                val ids = node.boundProfileIds()
+                requireCurrent(node, context)
+                mapOf("profile_ids" to ids)
+            }
+        }
+        router.featureCapabilities += IrohPeerCapabilities.NODE_PROFILES_BOUND
         router.registerScoped(IrohPeerCapabilities.NODE_PLACEMENT_GET) { params, context ->
             serve(context) { node ->
                 val id = agent(params)
@@ -260,6 +270,14 @@ private fun PlacementStatus.isActiveFor(agent: AgentId): Boolean =
 
 private fun PlacementStatus.isHeldBy(node: CoreNodeId): Boolean =
     holderNodeId == node.hex && epochClaimant == node.hex
+
+/** Only expose keys both installed at startup and still bound in the runtime, never provider handles. */
+private suspend fun CoreNodeHandle.boundProfileIds(): List<String> {
+    val installed = startupProfileKeys ?: adminError("bindings_unavailable")
+    val available = info().models.toSet()
+    return installed.intersect(available).filter { it.startsWith("profile/") }
+        .map { it.removePrefix("profile/") }.filter(::isValidProfileId).sorted()
+}
 
 private fun AdminRpcRequestContext.requireAdmin() {
     val original = unrestrictedAdminEndpoint() ?: adminError("permission_denied")
