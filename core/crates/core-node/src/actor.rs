@@ -11,7 +11,7 @@
 //! aborts the turn, stops the runtime and the exporter, and reports `fenced` to the new holder,
 //! which records the stranded tail as a divergence.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -37,12 +37,13 @@ use core_projection::exporter::StreamingExporter;
 use core_projection::lint::SecretScanner;
 use core_projection::{BackendWatcher, Gitoxide, Materialized};
 use core_proto::{AgentId, ConversationId, Epoch};
-use core_store::{EntryHash, FeedRow, LogId, PayloadState, Store, StoreError, StoredEntry, Txn};
+use core_store::{FeedRow, LogId, PayloadState, Store, StoreError, Txn};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::host::{AgentRuntime, Quiesce, runtime_env};
 use crate::node::{Inner, NodeError};
 
+mod feed_history;
 mod fenced_projection;
 mod install_intent;
 mod move_seal;
@@ -251,213 +252,6 @@ struct Holder {
     since_checkpoint: u64,
     checkpoint_due_ms: Option<u64>,
     _watcher: Option<BackendWatcher>,
-}
-
-fn feed_row(entry_hash: EntryHash, payload: &Payload) -> Option<FeedRow> {
-    let Payload::FeedAppend {
-        conversation_id,
-        feed_seq,
-        ..
-    } = payload
-    else {
-        return None;
-    };
-    Some(FeedRow {
-        conversation_id: conversation_id.clone(),
-        feed_seq: *feed_seq,
-        entry_hash,
-    })
-}
-
-// Conversation keys are global to the store. Only replace an existing mapping
-// after proving it belongs to a discarded branch of this log.
-fn indexed_hash(txn: &dyn Txn, row: &FeedRow) -> Result<Option<EntryHash>, StoreError> {
-    Ok(txn
-        .feed_rows(&row.conversation_id, row.feed_seq.checked_sub(1), 1)?
-        .first()
-        .filter(|old| old.feed_seq == row.feed_seq)
-        .map(|old| old.entry_hash))
-}
-
-fn index_row(txn: &mut dyn Txn, row: &FeedRow) -> Result<(), StoreError> {
-    match indexed_hash(txn, row)? {
-        Some(hash) if hash != row.entry_hash => {
-            Err(StoreError::Conflict("feed row already owned".into()))
-        }
-        Some(_) => Ok(()),
-        None => txn.put_feed_row(row),
-    }
-}
-
-fn history_payload(
-    txn: &dyn Txn,
-    entry: &StoredEntry,
-) -> Result<Option<Payload>, fenced_projection::Failure> {
-    use fenced_projection::Failure;
-
-    match fenced_projection::payload(txn, entry) {
-        // A stored entry is never scheduled for blob fetch. Waiting for it would park the writer forever.
-        Err(Failure::Missing(_)) if entry.payload_state == PayloadState::Stored => {
-            Err(Failure::Invalid)
-        }
-        result => result,
-    }
-}
-
-fn discard_divergent_rows(
-    txn: &mut dyn Txn,
-    log_id: LogId,
-    divergences: &[core_log::Divergence],
-) -> Result<(), fenced_projection::Failure> {
-    use fenced_projection::Failure;
-
-    let mut retired = BTreeSet::new();
-    for hash in divergences.iter().flat_map(|d| &d.tail) {
-        let entry = txn.entry(hash)?.ok_or(Failure::Invalid)?;
-        if entry.log_id != log_id || entry.entry_hash != *hash {
-            return Err(Failure::Invalid);
-        }
-        if entry.kind != kind::FEED_APPEND {
-            continue;
-        }
-        match history_payload(txn, &entry) {
-            Ok(Some(payload)) => {
-                let row = feed_row(*hash, &payload).ok_or(Failure::Invalid)?;
-                if indexed_hash(txn, &row)? == Some(*hash) {
-                    txn.delete_feed_row(&row.conversation_id, row.feed_seq)?;
-                }
-            }
-            // This row may have been compacted while it still belonged to the active line.
-            // The verified losing header identifies its exact mapping without the body.
-            Ok(None) | Err(Failure::Missing(_)) => {
-                retired.insert(*hash);
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    for row in txn.feed_rows_by_entry(&retired)?.values() {
-        txn.delete_feed_row(&row.conversation_id, row.feed_seq)?;
-    }
-    Ok(())
-}
-
-#[derive(Default)]
-struct HolderSeed {
-    payloads: Vec<Payload>,
-    feed_heads: BTreeMap<ConversationId, u64>,
-    unassigned_prunes: u64,
-}
-
-impl HolderSeed {
-    // A compacted header alone does not identify a conversation. Only a later
-    // signed sequence or checkpoint can account for the missing positions.
-    fn advance(
-        &mut self,
-        conversation: &ConversationId,
-        seq: u64,
-        appended: bool,
-    ) -> Result<(), fenced_projection::Failure> {
-        use fenced_projection::Failure::Invalid;
-
-        let head = self.feed_heads.entry(conversation.clone()).or_default();
-        let skipped = seq
-            .checked_sub(*head)
-            .and_then(|n| n.checked_sub(u64::from(appended)))
-            .ok_or(Invalid)?;
-        // Older writers allocated from the local index, so a reclassified tail
-        // could leave a gap on the signed line. A later signed append establishes
-        // its own sequence, never the contents of the gap. Still require proof
-        // for every compacted position and any increase from a checkpoint alone.
-        if !appended || self.unassigned_prunes != 0 {
-            self.unassigned_prunes = self.unassigned_prunes.checked_sub(skipped).ok_or(Invalid)?;
-        }
-        *head = seq;
-        Ok(())
-    }
-
-    // A retained row can identify even a conversation's very first closed
-    // turn. Accept only the next sequence of its verified canonical entry.
-    fn retained_prune(&mut self, row: Option<&FeedRow>) {
-        if let Some(row) = row
-            && self
-                .feed_heads
-                .get(&row.conversation_id)
-                .copied()
-                .unwrap_or(0)
-                .checked_add(1)
-                == Some(row.feed_seq)
-        {
-            self.feed_heads
-                .insert(row.conversation_id.clone(), row.feed_seq);
-        } else {
-            // A later signed sequence or checkpoint may still account for this gap.
-            self.unassigned_prunes += 1;
-        }
-    }
-
-    /// Rebuild the derived index from the same verified snapshot that seeds the
-    /// exporter. A missing blob or failed upsert rolls the entire repair back.
-    fn recover<S: Store + 'static>(
-        inner: &Inner<S>,
-        record: &PlacementRecord,
-    ) -> Result<Option<Self>, NodeError> {
-        use fenced_projection::Failure;
-
-        let judge = inner.judge();
-        let log = AgentLog::new(record.log_id, &judge);
-        let result = inner.store.write(|txn| {
-            let analysis = log.analyze(&*txn)?;
-            let line = analysis.line;
-            if line
-                .last()
-                .is_none_or(|tip| tip.entry_hash != record.tip.hash)
-            {
-                return Err(Failure::Invalid);
-            }
-            discard_divergent_rows(txn, record.log_id, &analysis.divergences)?;
-            let pruned = line
-                .iter()
-                .rev()
-                .take_while(|entry| entry.kind != kind::CHECKPOINT)
-                .filter(|entry| {
-                    entry.kind == kind::FEED_APPEND && entry.payload_state == PayloadState::Pruned
-                })
-                .map(|entry| entry.entry_hash)
-                .collect();
-            let retained = txn.feed_rows_by_entry(&pruned)?;
-            let mut seed = Self::default();
-            for entry in line {
-                let Some(payload) = history_payload(txn, &entry)? else {
-                    if entry.kind == kind::FEED_APPEND {
-                        seed.retained_prune(retained.get(&entry.entry_hash));
-                    }
-                    continue;
-                };
-                if let Some(row) = feed_row(entry.entry_hash, &payload) {
-                    seed.advance(&row.conversation_id, row.feed_seq, true)?;
-                    index_row(txn, &row)?;
-                } else if let Payload::Checkpoint(checkpoint) = &payload {
-                    for (conversation, seq) in &checkpoint.feed_heads {
-                        seed.advance(conversation, *seq, false)?;
-                    }
-                }
-                seed.payloads.push(payload);
-            }
-            if seed.unassigned_prunes != 0 {
-                return Err(Failure::Invalid);
-            }
-            Ok(seed)
-        });
-        match result {
-            Ok(seed) => Ok(Some(seed)),
-            Err(Failure::Missing(_)) => Ok(None),
-            Err(Failure::Invalid) => Err(NodeError::Refused(
-                "incomplete or invalid holder history".into(),
-            )),
-            Err(Failure::Store(error)) => Err(error.into()),
-            Err(Failure::Log(error)) => Err(error.into()),
-        }
-    }
 }
 
 struct SourceMove {
@@ -755,7 +549,7 @@ impl<S: Store + 'static> Actor<S> {
             .inner
             .backend_jobs
             .spawn(move || {
-                let Some(seed) = HolderSeed::recover(&inner, &record)? else {
+                let Some(seed) = feed_history::HolderSeed::recover(&inner, &record)? else {
                     return Ok(None);
                 };
                 let bindings = bindings.into_iter().map(|(_, value)| value);
@@ -1053,27 +847,6 @@ impl<S: Store + 'static> Actor<S> {
             holder.since_checkpoint += 1;
         }
         Ok(seq)
-    }
-
-    /// Reclassify losing rows and index the new line in one snapshot. A replica
-    /// need not become the holder before it can serve the corrected journal.
-    fn index_feed(&self) -> Result<(), fenced_projection::Failure> {
-        let judge = self.inner.judge();
-        let log = AgentLog::new(self.log_id, &judge);
-        self.inner.store.write(|txn| {
-            let analysis = log.analyze(&*txn)?;
-            discard_divergent_rows(txn, self.log_id, &analysis.divergences)?;
-            for entry in analysis.line {
-                if entry.kind == kind::FEED_APPEND && entry.payload_state == PayloadState::Stored {
-                    let payload =
-                        history_payload(txn, &entry)?.ok_or(fenced_projection::Failure::Invalid)?;
-                    let row = feed_row(entry.entry_hash, &payload)
-                        .ok_or(fenced_projection::Failure::Invalid)?;
-                    index_row(txn, &row)?;
-                }
-            }
-            Ok(())
-        })
     }
 
     // ----- replication events -----
