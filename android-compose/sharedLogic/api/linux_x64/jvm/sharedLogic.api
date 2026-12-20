@@ -43301,7 +43301,7 @@ public final class ca/oculair/baken/data/node/control/profile/AgentProfileAssign
 	public static synthetic fun editCreate$default (Lca/oculair/baken/data/node/control/profile/AgentProfileAssigner;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun open-57PmsPY (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-	public final fun selectExisting (Ljava/lang/String;)V
+	public final fun selectExisting (Lca/oculair/baken/data/node/control/profile/ModelProfileOption;)V
 	public final fun setCreating (Z)V
 }
 

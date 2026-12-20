@@ -168,9 +168,9 @@ class AgentProfileAssigner(
         }
     }
 
-    /** Selects an existing profile by [profileId]. */
-    fun selectExisting(profileId: String) {
-        mutableState.update { it.copy(creating = false, selectedProfileId = profileId, error = null) }
+    /** Selects an existing profile from the loaded options. */
+    fun selectExisting(option: ModelProfileOption) {
+        mutableState.update { it.copy(creating = false, selectedProfileId = option.id, error = null) }
     }
 
     /** Switches between picking an existing profile and creating a new one. */

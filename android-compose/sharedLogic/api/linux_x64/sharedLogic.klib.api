@@ -59672,7 +59672,7 @@ final class ca.oculair.baken.data.node.control.profile/AgentProfileAssigner { //
     final fun confirm(kotlin/Function1<ca.oculair.baken.data.node.core/CoreNodeId, kotlin/Unit>) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.confirm|confirm(kotlin.Function1<ca.oculair.baken.data.node.core.CoreNodeId,kotlin.Unit>){}[0]
     final fun editCreate(kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.editCreate|editCreate(kotlin.String?;kotlin.String?;kotlin.String?){}[0]
     final fun open(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.core/CoreNodeId, kotlin/String) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.open|open(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.core.CoreNodeId;kotlin.String){}[0]
-    final fun selectExisting(kotlin/String) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.selectExisting|selectExisting(kotlin.String){}[0]
+    final fun selectExisting(ca.oculair.baken.data.node.control.profile/ModelProfileOption) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.selectExisting|selectExisting(ca.oculair.baken.data.node.control.profile.ModelProfileOption){}[0]
     final fun setCreating(kotlin/Boolean) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.setCreating|setCreating(kotlin.Boolean){}[0]
 }
 

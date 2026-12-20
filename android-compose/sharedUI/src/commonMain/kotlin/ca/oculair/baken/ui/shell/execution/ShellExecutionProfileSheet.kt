@@ -54,7 +54,7 @@ internal object UseProfileSheetTags {
 
 /** Callbacks wired into [UseProfileSheet]. */
 internal class UseProfileSheetControls(
-    val onSelectExisting: (String) -> Unit,
+    val onSelectExisting: (ModelProfileOption) -> Unit,
     val onSetCreating: (Boolean) -> Unit,
     val onEditId: (String) -> Unit,
     val onEditName: (String) -> Unit,
@@ -127,7 +127,7 @@ private fun ExistingProfilesSection(state: AgentProfileSheetState, controls: Use
             ProfileOptionRow(
                 option = option,
                 selected = !state.creating && state.selectedProfileId == option.id,
-                onSelect = { controls.onSelectExisting(option.id) },
+                onSelect = { controls.onSelectExisting(option) },
             )
         }
     }

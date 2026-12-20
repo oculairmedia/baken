@@ -147,7 +147,7 @@ class AgentProfileAssignerTest {
 
     @Test
     fun confirmExistingProfileUpdatesAgentThenMoves() = verifyConfirmedSelection(ProfileSelection.Existing("main")) {
-        selectExisting("main")
+        selectExisting(state.value.profiles.single { it.id == "main" })
     }
 
     @Test
