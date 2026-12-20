@@ -10,10 +10,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import ca.oculair.baken.data.node.reattach.ConversationHolder
-import ca.oculair.baken.data.node.reattach.HolderPrompt
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.chat.branch.ConversationHolder
+import ca.oculair.baken.data.chat.branch.HolderPrompt
 import ca.oculair.baken.ui.chat.session.ChatActions
-import ca.oculair.baken.ui.chat.holder.LocalChatHolder
 
 @Composable
 internal fun rememberConversationHolder(session: ChatSurfaceSession, conversation: String?): ConversationHolder? {
@@ -22,7 +23,7 @@ internal fun rememberConversationHolder(session: ChatSurfaceSession, conversatio
     val route = LocalChatHolder.current ?: return null
     return key(route, agent, id, session.port) {
         val scope = rememberCoroutineScope()
-        remember { route.holder(agent, id, scope) }
+        remember { route.holder(AgentId(agent), ConversationId(id), scope) }
     }
 }
 

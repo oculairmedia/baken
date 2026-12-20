@@ -1,12 +1,14 @@
-package ca.oculair.baken.data.node.reattach
+package ca.oculair.baken.data.chat.branch
 
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 
 /** Optional capability of one authenticated execution picker factory. */
 interface ConversationHolderSource {
     /** No dial until a destination is explicitly selected. */
-    fun holder(agentId: String, conversationId: String, scope: CoroutineScope): ConversationHolder?
+    fun holder(agent: AgentId, conversation: ConversationId, scope: CoroutineScope): ConversationHolder?
 }
 
 /** A conversation-scoped attachment. Selection never submits input. */

@@ -8819,7 +8819,7 @@ public final class ca/oculair/baken/ui/shell/conversations/TimelineConversationP
 }
 
 public final class ca/oculair/baken/ui/shell/execution/ProvidePairedExecutionKt {
-	public static final fun ProvidePairedExecution (Lca/oculair/baken/data/transport/api/IChannelTransport;[Landroidx/compose/runtime/ProvidedValue;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun ProvidePairedExecution (Lca/oculair/baken/data/transport/api/IChannelTransport;[Landroidx/compose/runtime/ProvidedValue;Lca/oculair/baken/data/pairing/confirmed/ConfirmedHostSession;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class ca/oculair/baken/ui/shell/execution/ShellExecutionBindingKt {

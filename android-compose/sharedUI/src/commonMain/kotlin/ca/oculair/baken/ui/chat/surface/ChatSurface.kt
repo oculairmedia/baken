@@ -341,7 +341,7 @@ internal class ChatSurfaceSession(
  */
 @Immutable
 internal data class ChatSurfaceFrame(
-    val holder: ca.oculair.baken.data.node.reattach.ConversationHolder? = null,
+    val holder: ca.oculair.baken.data.chat.branch.ConversationHolder? = null,
     val session: ChatSurfaceSession,
     val presentation: ChatSurfacePresentation,
     val onIntent: (ChatSurfaceIntent) -> Unit,

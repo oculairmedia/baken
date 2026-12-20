@@ -531,7 +531,3 @@ Presentation slots for scoped task rows supplied to the shared composer.
 # Package ca.oculair.baken.ui.mailbox
 
 Shared mailbox views let people browse their inbox, sent items and messages awaiting replies from any supported shell surface.
-
-# Package ca.oculair.baken.ui.chat.holder
-
-Conversation-scoped holder selection and explicit resend for an authenticated paired route.

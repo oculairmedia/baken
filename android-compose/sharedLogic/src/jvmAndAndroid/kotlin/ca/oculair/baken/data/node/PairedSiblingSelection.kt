@@ -149,7 +149,7 @@ internal suspend fun <T : Any> IrohChannelTransport.withPairedSibling(
         choice.attach(
             selected,
             primaryCurrent = current,
-            carrier = { scope -> IrohNodeCarrier(endpoint, scope) },
+            carrier = { scope -> pairedCarrier(endpoint, scope) },
             confirms = { destination -> confirms(choice.agent, source, destination) },
             use = { lease ->
                 // Authentication and the candidate read can span a change of writer on the primary.
@@ -158,3 +158,6 @@ internal suspend fun <T : Any> IrohChannelTransport.withPairedSibling(
         )
     }
 }
+
+/** The node composition owns carrier choice for a session borrowing the selected signing endpoint. */
+internal fun pairedCarrier(endpoint: computer.iroh.Endpoint, scope: CoroutineScope): NodeCarrier = IrohNodeCarrier(endpoint, scope)

@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.node.control.remote
 
-import ca.oculair.baken.data.node.reattach.ConversationHolder
-import ca.oculair.baken.data.node.reattach.HolderPrompt
+import ca.oculair.baken.data.chat.branch.ConversationHolder
+import ca.oculair.baken.data.chat.branch.HolderPrompt
 import ca.oculair.baken.data.node.control.ControlEpoch
 import ca.oculair.baken.data.pairing.confirmed.ConfirmedHost
 import ca.oculair.baken.util.runCatchingCancellable

@@ -5,7 +5,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.IrohServerAddress
 import ca.oculair.baken.data.node.attach.NodeSessionDialer
 import ca.oculair.baken.data.node.carrier.NodeAddress
-import ca.oculair.baken.data.node.carrier.iroh.IrohNodeCarrier
+import ca.oculair.baken.data.node.pairedCarrier
 import ca.oculair.baken.data.node.control.ControlEpoch
 import ca.oculair.baken.data.node.control.redirectedEpoch
 import ca.oculair.baken.data.pairing.confirmed.ConfirmedHost
@@ -58,7 +58,7 @@ internal class HolderOrigin(
             fun live() = valid() && current(primary, destination)
             check(live())
             coroutineScope {
-                val carrier = IrohNodeCarrier(endpoint, this)
+                val carrier = pairedCarrier(endpoint, this)
                 val dialer = NodeSessionDialer(carrier, NodeAddress(destination.dialAddress), this)
                 val once = AtomicBoolean()
                 val secondary = IrohChannelTransport(this, directDialer = DirectAppServerDialer { config ->

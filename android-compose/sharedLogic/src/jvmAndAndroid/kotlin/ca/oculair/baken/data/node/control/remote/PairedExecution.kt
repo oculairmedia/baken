@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.node.control.remote
 
-import ca.oculair.baken.data.node.reattach.ConversationHolder
-import ca.oculair.baken.data.node.reattach.ConversationHolderSource
+import ca.oculair.baken.data.chat.branch.ConversationHolder
+import ca.oculair.baken.data.chat.branch.ConversationHolderSource
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.resolveConversationReadTarget
@@ -68,9 +68,7 @@ internal class PairedRoute(
     private val handle: IrohConnectionHandle,
     private val confirmations: ConfirmedHostSession? = null,
 ) : ExecutionPickerFactory, ConversationHolderSource {
-    override fun holder(agentId: String, conversationId: String, scope: CoroutineScope): ConversationHolder? {
-        val agent = AgentId(agentId)
-        val conversation = ConversationId(conversationId)
+    override fun holder(agent: AgentId, conversation: ConversationId, scope: CoroutineScope): ConversationHolder? {
         val receipts = confirmations ?: return null
         if (agent.value.isBlank() || conversation.value.isBlank()) return null
         val owner = resolveConversationReadTarget(conversation)?.second
