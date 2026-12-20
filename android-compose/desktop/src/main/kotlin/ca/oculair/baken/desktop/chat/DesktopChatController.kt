@@ -588,7 +588,7 @@ class DesktopChatController(
         if (closed) return
         val (listed, startedOn) = pendingDeletes.remove(conversationId) ?: (null to deletionUndo.backendGeneration)
         if (startedOn != deletionUndo.backendGeneration) return
-        activeTurns.delete(ConversationId(conversationId), behavior)
+        ConversationId(conversationId).let { activeTurns.delete(it, behavior); conversationList.forget(it) }
         deletionUndo.offer(conversationId, listed, behavior, startedOn)
         if (behavior == ConversationDeleteBehavior.MovesToArchived) {
             _state.update { current ->
@@ -695,7 +695,7 @@ class DesktopChatController(
         unsentConversationId = null
         val gw = gateway ?: return
         scope.launch {
-            runCatching { gw.deleteConversation(pending) }
+            runCatching { gw.deleteConversation(pending); conversationList.forget(ConversationId(pending)) }
                 .onSuccess {
                     if (!closed && gateway === gw) {
                         _state.update { current ->

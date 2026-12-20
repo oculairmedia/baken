@@ -7,6 +7,7 @@ import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.ConversationRecency
 import ca.oculair.baken.data.model.visibleConversationsInLists
+import ca.oculair.baken.util.READ_THROUGH_PAGES
 import ca.oculair.baken.util.runCatchingCancellable
 
 /** What one read of a [SessionConversationList] listed, and the roster that names its rows' agents. */
@@ -36,6 +37,9 @@ class SessionConversationList<S : ChatConversationStore>(
     /** Conversations this window made or opened, kept listed while the recents page does not carry them. */
     private var heldRows: List<Conversation> = emptyList()
 
+    /** Agents already read through on focus; a later focus of one reads nothing. */
+    private val readThrough = mutableSetOf<AgentId>()
+
     private fun listingFor(source: S): RecentConversationListing = current?.takeIf { it.first === source }?.second
         ?: RecentConversationListing(source).also {
             current = source to it
@@ -43,6 +47,7 @@ class SessionConversationList<S : ChatConversationStore>(
             listedRoster = emptyList()
             pinnedRows = emptyList()
             heldRows = emptyList()
+            readThrough.clear()
         }
 
     /**
@@ -54,11 +59,16 @@ class SessionConversationList<S : ChatConversationStore>(
         val listing = listingFor(source)
         val agents = roster()
         val rows = listing.refresh(agents, emptySet()) {}
-        listedRoster = agents
-        opened = true
-        pinnedRows = pinned().map(::ConversationId).filter { id -> rows.none { it.id == id } }
+        val pinnedIds = pinned().mapTo(mutableSetOf(), ::ConversationId)
+        // Pins the page carries are kept as listed, so a later recents-only reconnect that drops them keeps them.
+        val pins = rows.filter { it.id in pinnedIds } + (pinnedIds - rows.mapTo(mutableSetOf()) { it.id })
             .mapNotNull { id -> runCatchingCancellable { source.getConversation(id) }.getOrNull() }
             .visibleConversationsInLists()
+        // A source replaced while this read was suspended keeps its own state: the stale caller gets only its rows.
+        if (current?.first !== source) return ListedConversations((rows + pins).distinctBy { it.id }.newestFirst(), agents)
+        listedRoster = agents
+        opened = true
+        pinnedRows = pins
         return listed(rows)
     }
 
@@ -66,8 +76,19 @@ class SessionConversationList<S : ChatConversationStore>(
     suspend fun changed(source: S, dirty: Map<ConversationId, AgentId?>): ListedConversations =
         listed(listingFor(source).changed(dirty, listedRoster))
 
-    /** The one agent the person focused, read once per source; every other agent stays unread. */
-    suspend fun focus(source: S, agent: AgentId): ListedConversations = listed(listingFor(source).focus(agent))
+    /**
+     * The one agent the person focused, read through once per source (at most [READ_THROUGH_PAGES] pages, as the
+     * desktop list has no "load more"); every other agent stays unread.
+     */
+    suspend fun focus(source: S, agent: AgentId): ListedConversations {
+        val listing = listingFor(source)
+        if (agent in readThrough) return listed(listing.conversations)
+        var rows = listing.focus(agent)
+        var pages = 1
+        while (listing.hasMore(agent) && pages++ < READ_THROUGH_PAGES) rows = listing.loadMore(agent)
+        if (!listing.legacyMode) readThrough += agent
+        return listed(rows)
+    }
 
     /** Keeps [rows] (a chat this window just made or branched) listed through later reads, without reading their agents. */
     fun hold(source: S, rows: List<Conversation>) {
@@ -76,9 +97,17 @@ class SessionConversationList<S : ChatConversationStore>(
         heldRows = rows + heldRows.filterNot { it.id in ids }
     }
 
+    /** A conversation deleted for good leaves the held and pinned rows, so no later read lists it again. */
+    fun forget(id: ConversationId) {
+        heldRows = heldRows.filterNot { it.id == id }
+        pinnedRows = pinnedRows.filterNot { it.id == id }
+    }
+
     private fun listed(rows: List<Conversation>): ListedConversations {
         val ids = rows.mapTo(mutableSetOf()) { it.id }
         val extra = (heldRows + pinnedRows).distinctBy { it.id }.filterNot { it.id in ids }
-        return ListedConversations((rows + extra).sortedWith(ConversationRecency.newestFirst), listedRoster)
+        return ListedConversations((rows + extra).newestFirst(), listedRoster)
     }
 }
+
+private fun List<Conversation>.newestFirst(): List<Conversation> = sortedWith(ConversationRecency.newestFirst)
