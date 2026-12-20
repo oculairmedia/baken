@@ -139,6 +139,18 @@ pub(crate) struct Checker {
 /// time for a redial and a catch-up after a heal or restart.
 pub(crate) const P1_GRACE_MS: u64 = 30_000;
 
+type LogPair<'a> = ((u8, &'a LogView), (u8, &'a LogView));
+
+fn shared_logs(views: &BTreeMap<u8, NodeView>) -> impl Iterator<Item = LogPair<'_>> {
+    views.iter().flat_map(move |(&a, va)| {
+        views.range(a + 1..).flat_map(move |(&b, vb)| {
+            va.logs
+                .iter()
+                .filter_map(move |(log, la)| vb.logs.get(log).map(|lb| ((a, la), (b, lb))))
+        })
+    })
+}
+
 impl Checker {
     /// Forgets node `name`'s history (its store was restored from a backup).
     pub(crate) fn reset(&mut self, name: u8) {
@@ -154,51 +166,54 @@ impl Checker {
         connected: &dyn Fn(u8, u8) -> bool,
     ) -> Vec<Violation> {
         let mut violations = Vec::new();
-        let mut views = BTreeMap::new();
-        for (name, node) in &world.nodes {
-            let view = snapshot(node);
-            self.node_safety(*name, &view, &mut violations);
-            if node.is_up() {
-                views.insert(*name, view);
-            }
-        }
+        let views = self.check_nodes(world, &mut violations);
         // P1: gate passers at different epochs.
         let mut seen = BTreeSet::new();
-        for (a, va) in &views {
-            for (b, vb) in views.range(a + 1..) {
-                for (log, la) in &va.logs {
-                    let Some(lb) = vb.logs.get(log) else { continue };
-                    if la.passes_gate && lb.passes_gate {
-                        let (ea, eb) = (
-                            la.record.as_ref().map(|r| r.epoch),
-                            lb.record.as_ref().map(|r| r.epoch),
-                        );
-                        if ea == eb {
-                            violations.push(Violation {
-                                invariant: "P1",
-                                detail: format!(
-                                    "nodes {a} and {b} pass the gate at one epoch {ea:?}"
-                                ),
-                            });
-                        } else if connected(*a, *b) {
-                            let since = *self.split_since.entry((*a, *b)).or_insert(now);
-                            seen.insert((*a, *b));
-                            if now.saturating_sub(since) > P1_GRACE_MS {
-                                violations.push(Violation {
-                                    invariant: "P1",
-                                    detail: format!(
-                                        "nodes {a} ({ea:?}) and {b} ({eb:?}) both pass the gate while connected for {} ms",
-                                        now - since
-                                    ),
-                                });
-                            }
-                        }
-                    }
-                }
+        for ((a, la), (b, lb)) in shared_logs(&views) {
+            if !la.passes_gate || !lb.passes_gate {
+                continue;
+            }
+            let ea = la.record.as_ref().map(|r| r.epoch);
+            let eb = lb.record.as_ref().map(|r| r.epoch);
+            if ea == eb {
+                violations.push(Violation {
+                    invariant: "P1",
+                    detail: format!("nodes {a} and {b} pass the gate at one epoch {ea:?}"),
+                });
+            } else if connected(a, b) {
+                seen.insert((a, b));
+                violations.extend(self.split_violation((a, b), (ea, eb), now));
             }
         }
         self.split_since.retain(|pair, _| seen.contains(pair));
         violations
+    }
+
+    fn check_nodes(
+        &mut self,
+        world: &World,
+        violations: &mut Vec<Violation>,
+    ) -> BTreeMap<u8, NodeView> {
+        let mut views = BTreeMap::new();
+        for (name, node) in &world.nodes {
+            let view = snapshot(node);
+            self.node_safety(*name, &view, violations);
+            if node.is_up() {
+                views.insert(*name, view);
+            }
+        }
+        views
+    }
+
+    fn split_violation(
+        &mut self,
+        (a, b): (u8, u8),
+        (ea, eb): (Option<Epoch>, Option<Epoch>),
+        now: u64,
+    ) -> Option<Violation> {
+        let since = *self.split_since.entry((a, b)).or_insert(now);
+        let elapsed = now.saturating_sub(since);
+        (elapsed > P1_GRACE_MS).then(|| Violation {invariant:"P1", detail:format!("nodes {a} ({ea:?}) and {b} ({eb:?}) both pass the gate while connected for {elapsed} ms")})
     }
 
     fn node_safety(&mut self, name: u8, view: &NodeView, violations: &mut Vec<Violation>) {
@@ -347,7 +362,7 @@ pub(crate) fn quiescent(world: &World, component: &[u8]) -> Vec<Violation> {
         return violations;
     };
     for (name, view) in &views[1..] {
-        compare(*first, reference, *name, view, &mut violations);
+        compare((*first, reference), (*name, view), &mut violations);
     }
     let mut passers: BTreeMap<LogId, Vec<u8>> = BTreeMap::new();
     let mut manifests: BTreeMap<LogId, Vec<(u8, Vec<core_log::payload::ManifestEntry>)>> =
@@ -368,6 +383,14 @@ pub(crate) fn quiescent(world: &World, component: &[u8]) -> Vec<Violation> {
             }
         }
     }
+    check_passers(passers, &mut violations);
+    for (log, list) in manifests {
+        compare_manifests(log, &list, &mut violations);
+    }
+    violations
+}
+
+fn check_passers(passers: BTreeMap<LogId, Vec<u8>>, violations: &mut Vec<Violation>) {
     for (log, names) in passers {
         if names.len() > 1 {
             violations.push(Violation {
@@ -376,21 +399,24 @@ pub(crate) fn quiescent(world: &World, component: &[u8]) -> Vec<Violation> {
             });
         }
     }
-    for (log, list) in manifests {
-        if let Some((a, ma)) = list.first() {
-            for (b, mb) in &list[1..] {
-                if ma != mb {
-                    violations.push(Violation {
-                        invariant: "L12",
-                        detail: format!(
-                            "log {log:?}: nodes {a} and {b} materialize different manifests"
-                        ),
-                    });
-                }
-            }
+}
+
+fn compare_manifests(
+    log: LogId,
+    list: &[(u8, Vec<core_log::payload::ManifestEntry>)],
+    violations: &mut Vec<Violation>,
+) {
+    let Some(((a, ma), others)) = list.split_first() else {
+        return;
+    };
+    for (b, mb) in others {
+        if ma != mb {
+            violations.push(Violation {
+                invariant: "L12",
+                detail: format!("log {log:?}: nodes {a} and {b} materialize different manifests"),
+            });
         }
     }
-    violations
 }
 
 /// L9, L8 and L10 on one log of one node; returns the canonical line's fold.
@@ -400,6 +426,42 @@ fn log_checks(
     lv: &LogView,
     violations: &mut Vec<Violation>,
 ) -> core_log::fold::StateFold {
+    check_divergent_tails(name, lv, violations);
+    // L8, L10, L12.
+    let mut fold = core_log::fold::StateFold::new();
+    for entry in &lv.analysis.line {
+        let Some(p) = payload(node, entry) else {
+            continue;
+        };
+        if let Payload::FilePut { path, .. } | Payload::FileAppend { path, .. } = &p
+            && !allowlist::is_replicated(path)
+        {
+            violations.push(Violation {
+                invariant: "L8",
+                detail: format!("node {name}: replicated path {path} is off the allowlist"),
+            });
+        }
+        if let Err(error) = fold.apply(&p) {
+            violations.push(Violation {
+                invariant: "L10",
+                detail: format!(
+                    "node {name}: the canonical line does not fold at seq {}: {error}",
+                    entry.seq
+                ),
+            });
+            break;
+        }
+    }
+    if !fold.alarms().is_empty() {
+        violations.push(Violation {
+            invariant: "L8",
+            detail: format!("node {name}: fold alarms {:?}", fold.alarms()),
+        });
+    }
+    fold
+}
+
+fn check_divergent_tails(name: u8, lv: &LogView, violations: &mut Vec<Violation>) {
     // L9: every entry off the canonical line is in a divergence tail.
     let on_line: BTreeSet<EntryHash> = lv.analysis.line.iter().map(|e| e.entry_hash).collect();
     let in_tails: BTreeSet<EntryHash> = lv
@@ -435,46 +497,12 @@ fn log_checks(
             ),
         });
     }
-    // L8, L10, L12.
-    let mut fold = core_log::fold::StateFold::new();
-    for entry in &lv.analysis.line {
-        let Some(p) = payload(node, entry) else {
-            continue;
-        };
-        if let Payload::FilePut { path, .. } | Payload::FileAppend { path, .. } = &p
-            && !allowlist::is_replicated(path)
-        {
-            violations.push(Violation {
-                invariant: "L8",
-                detail: format!("node {name}: replicated path {path} is off the allowlist"),
-            });
-        }
-        if let Err(error) = fold.apply(&p) {
-            violations.push(Violation {
-                invariant: "L10",
-                detail: format!(
-                    "node {name}: the canonical line does not fold at seq {}: {error}",
-                    entry.seq
-                ),
-            });
-            break;
-        }
-    }
-    if !fold.alarms().is_empty() {
-        violations.push(Violation {
-            invariant: "L8",
-            detail: format!("node {name}: fold alarms {:?}", fold.alarms()),
-        });
-    }
-    fold
 }
 
 /// M7, L4, P2 and D5 between two nodes of one component.
 fn compare(
-    first: u8,
-    reference: &NodeView,
-    name: u8,
-    view: &NodeView,
+    (first, reference): (u8, &NodeView),
+    (name, view): (u8, &NodeView),
     violations: &mut Vec<Violation>,
 ) {
     if view.ops != reference.ops || view.view != reference.view {
@@ -496,57 +524,62 @@ fn compare(
             });
             continue;
         };
-        let ka: BTreeSet<_> = a.entries.keys().collect();
-        let kb: BTreeSet<_> = b.entries.keys().collect();
-        if ka != kb {
-            violations.push(Violation {
-                invariant: "L4",
-                detail: format!(
-                    "nodes {first} and {name} hold different headers ({} vs {})",
-                    ka.len(),
-                    kb.len()
-                ),
-            });
-        }
-        if a.analysis.line.last().map(|e| e.entry_hash)
-            != b.analysis.line.last().map(|e| e.entry_hash)
-        {
-            violations.push(Violation {
-                invariant: "L4",
-                detail: format!("nodes {first} and {name} have different canonical tips"),
-            });
-        }
-        if a.record != b.record {
-            violations.push(Violation {
-                invariant: "P2",
-                detail: format!(
-                    "nodes {first} and {name} derive different placement: {:?} vs {:?}",
-                    a.record, b.record
-                ),
-            });
-        }
-        let da: BTreeMap<DivergenceId, _> = a
-            .analysis
-            .divergences
-            .iter()
-            .map(|d| (d.inputs.id(), &d.inputs))
-            .collect();
-        let db: BTreeMap<DivergenceId, _> = b
-            .analysis
-            .divergences
-            .iter()
-            .map(|d| (d.inputs.id(), &d.inputs))
-            .collect();
-        if da != db {
-            violations.push(Violation {
-                invariant: "D5",
-                detail: format!(
-                    "nodes {first} and {name} compute different divergences ({} vs {})",
-                    da.len(),
-                    db.len()
-                ),
-            });
-        }
+        compare_log((first, a), (name, b), violations);
+    }
+}
+
+fn divergence_inputs(view: &LogView) -> BTreeMap<DivergenceId, &core_log::DivergenceInputs> {
+    view.analysis
+        .divergences
+        .iter()
+        .map(|d| (d.inputs.id(), &d.inputs))
+        .collect()
+}
+
+fn compare_log(
+    (first, a): (u8, &LogView),
+    (name, b): (u8, &LogView),
+    violations: &mut Vec<Violation>,
+) {
+    let ka: BTreeSet<_> = a.entries.keys().collect();
+    let kb: BTreeSet<_> = b.entries.keys().collect();
+    if ka != kb {
+        violations.push(Violation {
+            invariant: "L4",
+            detail: format!(
+                "nodes {first} and {name} hold different headers ({} vs {})",
+                ka.len(),
+                kb.len()
+            ),
+        });
+    }
+    if a.analysis.line.last().map(|e| e.entry_hash) != b.analysis.line.last().map(|e| e.entry_hash)
+    {
+        violations.push(Violation {
+            invariant: "L4",
+            detail: format!("nodes {first} and {name} have different canonical tips"),
+        });
+    }
+    if a.record != b.record {
+        violations.push(Violation {
+            invariant: "P2",
+            detail: format!(
+                "nodes {first} and {name} derive different placement: {:?} vs {:?}",
+                a.record, b.record
+            ),
+        });
+    }
+    let da = divergence_inputs(a);
+    let db = divergence_inputs(b);
+    if da != db {
+        violations.push(Violation {
+            invariant: "D5",
+            detail: format!(
+                "nodes {first} and {name} compute different divergences ({} vs {})",
+                da.len(),
+                db.len()
+            ),
+        });
     }
 }
 
@@ -554,6 +587,41 @@ fn compare(
 mod tests {
     use super::{Analysis, Checker, EntryHash, Epoch, LogId, LogView, NodeView, Segment};
     use core_store::SegmentState;
+
+    #[test]
+    fn membership_mismatch_precedes_log_differences_in_log_order() {
+        let empty = NodeView {
+            ops: std::collections::BTreeSet::new(),
+            view: None,
+            logs: std::collections::BTreeMap::new(),
+        };
+        let mut other = empty.clone();
+        other.ops.insert(core_membership::OpId::from_bytes([1; 32]));
+        for tag in [2, 1] {
+            other.logs.insert(
+                LogId::from_bytes([tag; 32]),
+                LogView {
+                    entries: std::collections::BTreeMap::new(),
+                    segments: Vec::new(),
+                    analysis: Analysis::default(),
+                    record: None,
+                    passes_gate: false,
+                },
+            );
+        }
+        let mut found = Vec::new();
+        super::compare((1, &empty), (2, &other), &mut found);
+        assert_eq!(
+            found.iter().map(|v| v.invariant).collect::<Vec<_>>(),
+            ["M7", "L4", "L4"]
+        );
+        for (violation, log) in found[1..].iter().zip(other.logs.keys()) {
+            assert_eq!(
+                violation.detail,
+                format!("nodes 1 and 2: only one holds log {log:?}")
+            );
+        }
+    }
 
     #[test]
     fn segment_regression_precedes_lost_headers_and_restore_forgets_both() {
