@@ -7614,6 +7614,11 @@ abstract interface ca.oculair.baken.data.node.carrier/NodePeerLink { // ca.ocula
     abstract suspend fun sendControl(ca.oculair.baken.data.node.carrier/NodeFrame) // ca.oculair.baken.data.node.carrier/NodePeerLink.sendControl|sendControl(ca.oculair.baken.data.node.carrier.NodeFrame){}[0]
 }
 
+abstract interface ca.oculair.baken.data.node.control.profile/AgentProfileActions { // ca.oculair.baken.data.node.control.profile/AgentProfileActions|null[0]
+    abstract suspend fun applyProfile(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.control.profile/ProfileSelection): kotlin/Result<kotlin/String> // ca.oculair.baken.data.node.control.profile/AgentProfileActions.applyProfile|applyProfile(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.control.profile.ProfileSelection){}[0]
+    abstract suspend fun loadContext(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.core/CoreNodeId): kotlin/Result<ca.oculair.baken.data.node.control.profile/AgentProfileContext> // ca.oculair.baken.data.node.control.profile/AgentProfileActions.loadContext|loadContext(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.core.CoreNodeId){}[0]
+}
+
 abstract interface ca.oculair.baken.data.node.control/ExecutionPickerActions { // ca.oculair.baken.data.node.control/ExecutionPickerActions|null[0]
     abstract suspend fun moveNow(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.core/CoreNodeId): kotlin/Result<kotlin/Unit> // ca.oculair.baken.data.node.control/ExecutionPickerActions.moveNow|moveNow(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.core.CoreNodeId){}[0]
     abstract suspend fun runNextTurn(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.core/CoreNodeId): kotlin/Result<kotlin/Unit> // ca.oculair.baken.data.node.control/ExecutionPickerActions.runNextTurn|runNextTurn(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.core.CoreNodeId){}[0]
@@ -15678,6 +15683,40 @@ sealed interface ca.oculair.baken.data.node.carrier/NodeCredential { // ca.ocula
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.carrier/NodeCredential.CarrierIdentity.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.carrier/NodeCredential.CarrierIdentity.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.node.carrier/NodeCredential.CarrierIdentity.toString|toString(){}[0]
+    }
+}
+
+sealed interface ca.oculair.baken.data.node.control.profile/ProfileSelection { // ca.oculair.baken.data.node.control.profile/ProfileSelection|null[0]
+    final class Create : ca.oculair.baken.data.node.control.profile/ProfileSelection { // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create|null[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin/String) // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
+
+        final val displayName // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.displayName|{}displayName[0]
+            final fun <get-displayName>(): kotlin/String // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.displayName.<get-displayName>|<get-displayName>(){}[0]
+        final val localBinding // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.localBinding|{}localBinding[0]
+            final fun <get-localBinding>(): kotlin/String // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.localBinding.<get-localBinding>|<get-localBinding>(){}[0]
+        final val profileId // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.profileId|{}profileId[0]
+            final fun <get-profileId>(): kotlin/String // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.profileId.<get-profileId>|<get-profileId>(){}[0]
+
+        final fun component1(): kotlin/String // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.component1|component1(){}[0]
+        final fun component2(): kotlin/String // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.component2|component2(){}[0]
+        final fun component3(): kotlin/String // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.component3|component3(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): ca.oculair.baken.data.node.control.profile/ProfileSelection.Create // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.copy|copy(kotlin.String;kotlin.String;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.node.control.profile/ProfileSelection.Create.toString|toString(){}[0]
+    }
+
+    final class Existing : ca.oculair.baken.data.node.control.profile/ProfileSelection { // ca.oculair.baken.data.node.control.profile/ProfileSelection.Existing|null[0]
+        constructor <init>(kotlin/String) // ca.oculair.baken.data.node.control.profile/ProfileSelection.Existing.<init>|<init>(kotlin.String){}[0]
+
+        final val profileId // ca.oculair.baken.data.node.control.profile/ProfileSelection.Existing.profileId|{}profileId[0]
+            final fun <get-profileId>(): kotlin/String // ca.oculair.baken.data.node.control.profile/ProfileSelection.Existing.profileId.<get-profileId>|<get-profileId>(){}[0]
+
+        final fun component1(): kotlin/String // ca.oculair.baken.data.node.control.profile/ProfileSelection.Existing.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): ca.oculair.baken.data.node.control.profile/ProfileSelection.Existing // ca.oculair.baken.data.node.control.profile/ProfileSelection.Existing.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/ProfileSelection.Existing.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.control.profile/ProfileSelection.Existing.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.node.control.profile/ProfileSelection.Existing.toString|toString(){}[0]
     }
 }
 
@@ -59623,6 +59662,120 @@ final class ca.oculair.baken.data.node.carrier/NodeSession { // ca.oculair.baken
     }
 }
 
+final class ca.oculair.baken.data.node.control.profile/AgentProfileAssigner { // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner|null[0]
+    constructor <init>(ca.oculair.baken.data.node.control.profile/AgentProfileActions, kotlinx.coroutines/CoroutineScope) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.<init>|<init>(ca.oculair.baken.data.node.control.profile.AgentProfileActions;kotlinx.coroutines.CoroutineScope){}[0]
+
+    final val state // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.state|{}state[0]
+        final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.node.control.profile/AgentProfileSheetState> // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.state.<get-state>|<get-state>(){}[0]
+
+    final fun cancel() // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.cancel|cancel(){}[0]
+    final fun confirm(kotlin/Function1<ca.oculair.baken.data.node.core/CoreNodeId, kotlin/Unit>) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.confirm|confirm(kotlin.Function1<ca.oculair.baken.data.node.core.CoreNodeId,kotlin.Unit>){}[0]
+    final fun editCreate(kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.editCreate|editCreate(kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+    final fun open(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.core/CoreNodeId, kotlin/String) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.open|open(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.core.CoreNodeId;kotlin.String){}[0]
+    final fun selectExisting(ca.oculair.baken.data.node.control.profile/ModelProfileOption) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.selectExisting|selectExisting(ca.oculair.baken.data.node.control.profile.ModelProfileOption){}[0]
+    final fun setCreating(kotlin/Boolean) // ca.oculair.baken.data.node.control.profile/AgentProfileAssigner.setCreating|setCreating(kotlin.Boolean){}[0]
+}
+
+final class ca.oculair.baken.data.node.control.profile/AgentProfileContext { // ca.oculair.baken.data.node.control.profile/AgentProfileContext|null[0]
+    constructor <init>(ca.oculair.baken.data.model/AgentId, kotlin/String?, kotlin.collections/List<ca.oculair.baken.data.node.control.profile/ModelProfileOption>) // ca.oculair.baken.data.node.control.profile/AgentProfileContext.<init>|<init>(ca.oculair.baken.data.model.AgentId;kotlin.String?;kotlin.collections.List<ca.oculair.baken.data.node.control.profile.ModelProfileOption>){}[0]
+
+    final val agent // ca.oculair.baken.data.node.control.profile/AgentProfileContext.agent|{}agent[0]
+        final fun <get-agent>(): ca.oculair.baken.data.model/AgentId // ca.oculair.baken.data.node.control.profile/AgentProfileContext.agent.<get-agent>|<get-agent>(){}[0]
+    final val currentHandle // ca.oculair.baken.data.node.control.profile/AgentProfileContext.currentHandle|{}currentHandle[0]
+        final fun <get-currentHandle>(): kotlin/String? // ca.oculair.baken.data.node.control.profile/AgentProfileContext.currentHandle.<get-currentHandle>|<get-currentHandle>(){}[0]
+    final val profiles // ca.oculair.baken.data.node.control.profile/AgentProfileContext.profiles|{}profiles[0]
+        final fun <get-profiles>(): kotlin.collections/List<ca.oculair.baken.data.node.control.profile/ModelProfileOption> // ca.oculair.baken.data.node.control.profile/AgentProfileContext.profiles.<get-profiles>|<get-profiles>(){}[0]
+
+    final fun component1(): ca.oculair.baken.data.model/AgentId // ca.oculair.baken.data.node.control.profile/AgentProfileContext.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // ca.oculair.baken.data.node.control.profile/AgentProfileContext.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<ca.oculair.baken.data.node.control.profile/ModelProfileOption> // ca.oculair.baken.data.node.control.profile/AgentProfileContext.component3|component3(){}[0]
+    final fun copy(ca.oculair.baken.data.model/AgentId = ..., kotlin/String? = ..., kotlin.collections/List<ca.oculair.baken.data.node.control.profile/ModelProfileOption> = ...): ca.oculair.baken.data.node.control.profile/AgentProfileContext // ca.oculair.baken.data.node.control.profile/AgentProfileContext.copy|copy(ca.oculair.baken.data.model.AgentId;kotlin.String?;kotlin.collections.List<ca.oculair.baken.data.node.control.profile.ModelProfileOption>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileContext.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.control.profile/AgentProfileContext.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.node.control.profile/AgentProfileContext.toString|toString(){}[0]
+}
+
+final class ca.oculair.baken.data.node.control.profile/AgentProfileSheetState { // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState|null[0]
+    constructor <init>(kotlin/Boolean = ..., ca.oculair.baken.data.model/AgentId? = ..., ca.oculair.baken.data.node.core/CoreNodeId? = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ..., kotlin.collections/List<ca.oculair.baken.data.node.control.profile/ModelProfileOption> = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String? = ...) // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.<init>|<init>(kotlin.Boolean;ca.oculair.baken.data.model.AgentId?;ca.oculair.baken.data.node.core.CoreNodeId?;kotlin.String;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.collections.List<ca.oculair.baken.data.node.control.profile.ModelProfileOption>;kotlin.String?;kotlin.Boolean;kotlin.String;kotlin.String;kotlin.String;kotlin.String?){}[0]
+
+    final val agent // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.agent|{}agent[0]
+        final fun <get-agent>(): ca.oculair.baken.data.model/AgentId? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.agent.<get-agent>|<get-agent>(){}[0]
+    final val canConfirm // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.canConfirm|{}canConfirm[0]
+        final fun <get-canConfirm>(): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.canConfirm.<get-canConfirm>|<get-canConfirm>(){}[0]
+    final val creating // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.creating|{}creating[0]
+        final fun <get-creating>(): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.creating.<get-creating>|<get-creating>(){}[0]
+    final val currentHandle // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.currentHandle|{}currentHandle[0]
+        final fun <get-currentHandle>(): kotlin/String? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.currentHandle.<get-currentHandle>|<get-currentHandle>(){}[0]
+    final val error // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.error|{}error[0]
+        final fun <get-error>(): kotlin/String? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.error.<get-error>|<get-error>(){}[0]
+    final val loading // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.loading|{}loading[0]
+        final fun <get-loading>(): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.loading.<get-loading>|<get-loading>(){}[0]
+    final val newBinding // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.newBinding|{}newBinding[0]
+        final fun <get-newBinding>(): kotlin/String // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.newBinding.<get-newBinding>|<get-newBinding>(){}[0]
+    final val newId // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.newId|{}newId[0]
+        final fun <get-newId>(): kotlin/String // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.newId.<get-newId>|<get-newId>(){}[0]
+    final val newName // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.newName|{}newName[0]
+        final fun <get-newName>(): kotlin/String // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.newName.<get-newName>|<get-newName>(){}[0]
+    final val open // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.open|{}open[0]
+        final fun <get-open>(): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.open.<get-open>|<get-open>(){}[0]
+    final val profiles // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.profiles|{}profiles[0]
+        final fun <get-profiles>(): kotlin.collections/List<ca.oculair.baken.data.node.control.profile/ModelProfileOption> // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.profiles.<get-profiles>|<get-profiles>(){}[0]
+    final val saving // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.saving|{}saving[0]
+        final fun <get-saving>(): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.saving.<get-saving>|<get-saving>(){}[0]
+    final val selectedProfileId // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.selectedProfileId|{}selectedProfileId[0]
+        final fun <get-selectedProfileId>(): kotlin/String? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.selectedProfileId.<get-selectedProfileId>|<get-selectedProfileId>(){}[0]
+    final val target // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.target|{}target[0]
+        final fun <get-target>(): ca.oculair.baken.data.node.core/CoreNodeId? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.target.<get-target>|<get-target>(){}[0]
+    final val targetName // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.targetName|{}targetName[0]
+        final fun <get-targetName>(): kotlin/String // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.targetName.<get-targetName>|<get-targetName>(){}[0]
+
+    final fun component1(): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component1|component1(){}[0]
+    final fun component10(): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component10|component10(){}[0]
+    final fun component11(): kotlin/String // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component11|component11(){}[0]
+    final fun component12(): kotlin/String // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component12|component12(){}[0]
+    final fun component13(): kotlin/String // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component13|component13(){}[0]
+    final fun component14(): kotlin/String? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component14|component14(){}[0]
+    final fun component2(): ca.oculair.baken.data.model/AgentId? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component2|component2(){}[0]
+    final fun component3(): ca.oculair.baken.data.node.core/CoreNodeId? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component3|component3(){}[0]
+    final fun component4(): kotlin/String // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component4|component4(){}[0]
+    final fun component5(): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component5|component5(){}[0]
+    final fun component6(): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component6|component6(){}[0]
+    final fun component7(): kotlin/String? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component7|component7(){}[0]
+    final fun component8(): kotlin.collections/List<ca.oculair.baken.data.node.control.profile/ModelProfileOption> // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component8|component8(){}[0]
+    final fun component9(): kotlin/String? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.component9|component9(){}[0]
+    final fun copy(kotlin/Boolean = ..., ca.oculair.baken.data.model/AgentId? = ..., ca.oculair.baken.data.node.core/CoreNodeId? = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ..., kotlin.collections/List<ca.oculair.baken.data.node.control.profile/ModelProfileOption> = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String? = ...): ca.oculair.baken.data.node.control.profile/AgentProfileSheetState // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.copy|copy(kotlin.Boolean;ca.oculair.baken.data.model.AgentId?;ca.oculair.baken.data.node.core.CoreNodeId?;kotlin.String;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.collections.List<ca.oculair.baken.data.node.control.profile.ModelProfileOption>;kotlin.String?;kotlin.Boolean;kotlin.String;kotlin.String;kotlin.String;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.hashCode|hashCode(){}[0]
+    final fun selectionOrNull(): ca.oculair.baken.data.node.control.profile/ProfileSelection? // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.selectionOrNull|selectionOrNull(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.node.control.profile/AgentProfileSheetState.toString|toString(){}[0]
+}
+
+final class ca.oculair.baken.data.node.control.profile/ModelProfileOption { // ca.oculair.baken.data.node.control.profile/ModelProfileOption|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String?, kotlin/Boolean? = ...) // ca.oculair.baken.data.node.control.profile/ModelProfileOption.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?;kotlin.Boolean?){}[0]
+
+    final val configuredLocally // ca.oculair.baken.data.node.control.profile/ModelProfileOption.configuredLocally|{}configuredLocally[0]
+        final fun <get-configuredLocally>(): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/ModelProfileOption.configuredLocally.<get-configuredLocally>|<get-configuredLocally>(){}[0]
+    final val configuredOnTarget // ca.oculair.baken.data.node.control.profile/ModelProfileOption.configuredOnTarget|{}configuredOnTarget[0]
+        final fun <get-configuredOnTarget>(): kotlin/Boolean? // ca.oculair.baken.data.node.control.profile/ModelProfileOption.configuredOnTarget.<get-configuredOnTarget>|<get-configuredOnTarget>(){}[0]
+    final val displayName // ca.oculair.baken.data.node.control.profile/ModelProfileOption.displayName|{}displayName[0]
+        final fun <get-displayName>(): kotlin/String // ca.oculair.baken.data.node.control.profile/ModelProfileOption.displayName.<get-displayName>|<get-displayName>(){}[0]
+    final val id // ca.oculair.baken.data.node.control.profile/ModelProfileOption.id|{}id[0]
+        final fun <get-id>(): kotlin/String // ca.oculair.baken.data.node.control.profile/ModelProfileOption.id.<get-id>|<get-id>(){}[0]
+    final val localBinding // ca.oculair.baken.data.node.control.profile/ModelProfileOption.localBinding|{}localBinding[0]
+        final fun <get-localBinding>(): kotlin/String? // ca.oculair.baken.data.node.control.profile/ModelProfileOption.localBinding.<get-localBinding>|<get-localBinding>(){}[0]
+    final val qualifiedHandle // ca.oculair.baken.data.node.control.profile/ModelProfileOption.qualifiedHandle|{}qualifiedHandle[0]
+        final fun <get-qualifiedHandle>(): kotlin/String // ca.oculair.baken.data.node.control.profile/ModelProfileOption.qualifiedHandle.<get-qualifiedHandle>|<get-qualifiedHandle>(){}[0]
+
+    final fun component1(): kotlin/String // ca.oculair.baken.data.node.control.profile/ModelProfileOption.component1|component1(){}[0]
+    final fun component2(): kotlin/String // ca.oculair.baken.data.node.control.profile/ModelProfileOption.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // ca.oculair.baken.data.node.control.profile/ModelProfileOption.component3|component3(){}[0]
+    final fun component4(): kotlin/Boolean? // ca.oculair.baken.data.node.control.profile/ModelProfileOption.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/Boolean? = ...): ca.oculair.baken.data.node.control.profile/ModelProfileOption // ca.oculair.baken.data.node.control.profile/ModelProfileOption.copy|copy(kotlin.String;kotlin.String;kotlin.String?;kotlin.Boolean?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/ModelProfileOption.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.control.profile/ModelProfileOption.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.node.control.profile/ModelProfileOption.toString|toString(){}[0]
+}
+
 final class ca.oculair.baken.data.node.control/ExecutionActionState { // ca.oculair.baken.data.node.control/ExecutionActionState|null[0]
     constructor <init>(ca.oculair.baken.data.node.control/ExecutionAction, ca.oculair.baken.data.node.control/ExecutionBlock?) // ca.oculair.baken.data.node.control/ExecutionActionState.<init>|<init>(ca.oculair.baken.data.node.control.ExecutionAction;ca.oculair.baken.data.node.control.ExecutionBlock?){}[0]
 
@@ -59648,6 +59801,7 @@ final class ca.oculair.baken.data.node.control/ExecutionPicker { // ca.oculair.b
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.node.control/ExecutionPickerState> // ca.oculair.baken.data.node.control/ExecutionPicker.state.<get-state>|<get-state>(){}[0]
 
     final fun choose(ca.oculair.baken.data.node.core/CoreNodeId, ca.oculair.baken.data.node.control/ExecutionAction) // ca.oculair.baken.data.node.control/ExecutionPicker.choose|choose(ca.oculair.baken.data.node.core.CoreNodeId;ca.oculair.baken.data.node.control.ExecutionAction){}[0]
+    final fun retryMove(ca.oculair.baken.data.node.core/CoreNodeId) // ca.oculair.baken.data.node.control/ExecutionPicker.retryMove|retryMove(ca.oculair.baken.data.node.core.CoreNodeId){}[0]
     final fun retryPlacement() // ca.oculair.baken.data.node.control/ExecutionPicker.retryPlacement|retryPlacement(){}[0]
 }
 
@@ -59722,7 +59876,7 @@ final class ca.oculair.baken.data.node.control/ExecutionPickerState { // ca.ocul
 }
 
 final class ca.oculair.baken.data.node.control/ExecutionTarget { // ca.oculair.baken.data.node.control/ExecutionTarget|null[0]
-    constructor <init>(ca.oculair.baken.data.node.core/CoreNodeId, kotlin/String, kotlin/Boolean, kotlin/Boolean, ca.oculair.baken.data.node.control/ExecutionBlock?, kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState>, kotlin/String? = ...) // ca.oculair.baken.data.node.control/ExecutionTarget.<init>|<init>(ca.oculair.baken.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;ca.oculair.baken.data.node.control.ExecutionBlock?;kotlin.collections.List<ca.oculair.baken.data.node.control.ExecutionActionState>;kotlin.String?){}[0]
+    constructor <init>(ca.oculair.baken.data.node.core/CoreNodeId, kotlin/String, kotlin/Boolean, kotlin/Boolean, ca.oculair.baken.data.node.control/ExecutionBlock?, kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState>, kotlin/String? = ..., kotlin/String? = ...) // ca.oculair.baken.data.node.control/ExecutionTarget.<init>|<init>(ca.oculair.baken.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;ca.oculair.baken.data.node.control.ExecutionBlock?;kotlin.collections.List<ca.oculair.baken.data.node.control.ExecutionActionState>;kotlin.String?;kotlin.String?){}[0]
 
     final val actions // ca.oculair.baken.data.node.control/ExecutionTarget.actions|{}actions[0]
         final fun <get-actions>(): kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState> // ca.oculair.baken.data.node.control/ExecutionTarget.actions.<get-actions>|<get-actions>(){}[0]
@@ -59734,10 +59888,14 @@ final class ca.oculair.baken.data.node.control/ExecutionTarget { // ca.oculair.b
         final fun <get-isThisDevice>(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionTarget.isThisDevice.<get-isThisDevice>|<get-isThisDevice>(){}[0]
     final val name // ca.oculair.baken.data.node.control/ExecutionTarget.name|{}name[0]
         final fun <get-name>(): kotlin/String // ca.oculair.baken.data.node.control/ExecutionTarget.name.<get-name>|<get-name>(){}[0]
+    final val needsProfile // ca.oculair.baken.data.node.control/ExecutionTarget.needsProfile|{}needsProfile[0]
+        final fun <get-needsProfile>(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionTarget.needsProfile.<get-needsProfile>|<get-needsProfile>(){}[0]
     final val node // ca.oculair.baken.data.node.control/ExecutionTarget.node|{}node[0]
         final fun <get-node>(): ca.oculair.baken.data.node.core/CoreNodeId // ca.oculair.baken.data.node.control/ExecutionTarget.node.<get-node>|<get-node>(){}[0]
     final val refusal // ca.oculair.baken.data.node.control/ExecutionTarget.refusal|{}refusal[0]
         final fun <get-refusal>(): kotlin/String? // ca.oculair.baken.data.node.control/ExecutionTarget.refusal.<get-refusal>|<get-refusal>(){}[0]
+    final val refusalCode // ca.oculair.baken.data.node.control/ExecutionTarget.refusalCode|{}refusalCode[0]
+        final fun <get-refusalCode>(): kotlin/String? // ca.oculair.baken.data.node.control/ExecutionTarget.refusalCode.<get-refusalCode>|<get-refusalCode>(){}[0]
     final val unavailable // ca.oculair.baken.data.node.control/ExecutionTarget.unavailable|{}unavailable[0]
         final fun <get-unavailable>(): ca.oculair.baken.data.node.control/ExecutionBlock? // ca.oculair.baken.data.node.control/ExecutionTarget.unavailable.<get-unavailable>|<get-unavailable>(){}[0]
 
@@ -59749,7 +59907,8 @@ final class ca.oculair.baken.data.node.control/ExecutionTarget { // ca.oculair.b
     final fun component5(): ca.oculair.baken.data.node.control/ExecutionBlock? // ca.oculair.baken.data.node.control/ExecutionTarget.component5|component5(){}[0]
     final fun component6(): kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState> // ca.oculair.baken.data.node.control/ExecutionTarget.component6|component6(){}[0]
     final fun component7(): kotlin/String? // ca.oculair.baken.data.node.control/ExecutionTarget.component7|component7(){}[0]
-    final fun copy(ca.oculair.baken.data.node.core/CoreNodeId = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., ca.oculair.baken.data.node.control/ExecutionBlock? = ..., kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState> = ..., kotlin/String? = ...): ca.oculair.baken.data.node.control/ExecutionTarget // ca.oculair.baken.data.node.control/ExecutionTarget.copy|copy(ca.oculair.baken.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;ca.oculair.baken.data.node.control.ExecutionBlock?;kotlin.collections.List<ca.oculair.baken.data.node.control.ExecutionActionState>;kotlin.String?){}[0]
+    final fun component8(): kotlin/String? // ca.oculair.baken.data.node.control/ExecutionTarget.component8|component8(){}[0]
+    final fun copy(ca.oculair.baken.data.node.core/CoreNodeId = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., ca.oculair.baken.data.node.control/ExecutionBlock? = ..., kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState> = ..., kotlin/String? = ..., kotlin/String? = ...): ca.oculair.baken.data.node.control/ExecutionTarget // ca.oculair.baken.data.node.control/ExecutionTarget.copy|copy(ca.oculair.baken.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;ca.oculair.baken.data.node.control.ExecutionBlock?;kotlin.collections.List<ca.oculair.baken.data.node.control.ExecutionActionState>;kotlin.String?;kotlin.String?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionTarget.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.control/ExecutionTarget.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.node.control/ExecutionTarget.toString|toString(){}[0]
@@ -93398,6 +93557,8 @@ final const val ca.oculair.baken.data.model/SUBAGENT_ACTIVITY_MAX_LINES // ca.oc
     final fun <get-SUBAGENT_ACTIVITY_MAX_LINES>(): kotlin/Int // ca.oculair.baken.data.model/SUBAGENT_ACTIVITY_MAX_LINES.<get-SUBAGENT_ACTIVITY_MAX_LINES>|<get-SUBAGENT_ACTIVITY_MAX_LINES>(){}[0]
 final const val ca.oculair.baken.data.model/SUBAGENT_ACTIVITY_MAX_LINE_BYTES // ca.oculair.baken.data.model/SUBAGENT_ACTIVITY_MAX_LINE_BYTES|{}SUBAGENT_ACTIVITY_MAX_LINE_BYTES[0]
     final fun <get-SUBAGENT_ACTIVITY_MAX_LINE_BYTES>(): kotlin/Int // ca.oculair.baken.data.model/SUBAGENT_ACTIVITY_MAX_LINE_BYTES.<get-SUBAGENT_ACTIVITY_MAX_LINE_BYTES>|<get-SUBAGENT_ACTIVITY_MAX_LINE_BYTES>(){}[0]
+final const val ca.oculair.baken.data.node.control/MISSING_PROFILES_CODE // ca.oculair.baken.data.node.control/MISSING_PROFILES_CODE|{}MISSING_PROFILES_CODE[0]
+    final fun <get-MISSING_PROFILES_CODE>(): kotlin/String // ca.oculair.baken.data.node.control/MISSING_PROFILES_CODE.<get-MISSING_PROFILES_CODE>|<get-MISSING_PROFILES_CODE>(){}[0]
 final const val ca.oculair.baken.data.node.membership/HELD_AGENTS_SHOWN // ca.oculair.baken.data.node.membership/HELD_AGENTS_SHOWN|{}HELD_AGENTS_SHOWN[0]
     final fun <get-HELD_AGENTS_SHOWN>(): kotlin/Int // ca.oculair.baken.data.node.membership/HELD_AGENTS_SHOWN.<get-HELD_AGENTS_SHOWN>|<get-HELD_AGENTS_SHOWN>(){}[0]
 final const val ca.oculair.baken.data.pairing.join/JOIN_MAX_FRAME_BYTES // ca.oculair.baken.data.pairing.join/JOIN_MAX_FRAME_BYTES|{}JOIN_MAX_FRAME_BYTES[0]
@@ -93918,6 +94079,7 @@ final fun ca.oculair.baken.data.model/lettaJson(kotlin/Function1<kotlinx.seriali
 final fun ca.oculair.baken.data.model/parseAgentTodos(kotlin/String, kotlin/String): kotlin.collections/List<ca.oculair.baken.data.model/SubagentTodo>? // ca.oculair.baken.data.model/parseAgentTodos|parseAgentTodos(kotlin.String;kotlin.String){}[0]
 final fun ca.oculair.baken.data.model/parseSkillEnvelope(kotlin/String?): ca.oculair.baken.data.model/SkillEnvelopeInfo? // ca.oculair.baken.data.model/parseSkillEnvelope|parseSkillEnvelope(kotlin.String?){}[0]
 final fun ca.oculair.baken.data.model/themePresetNamed(kotlin/String?): ca.oculair.baken.data.model/ThemePreset // ca.oculair.baken.data.model/themePresetNamed|themePresetNamed(kotlin.String?){}[0]
+final fun ca.oculair.baken.data.node.control.profile/isValidProfileId(kotlin/String): kotlin/Boolean // ca.oculair.baken.data.node.control.profile/isValidProfileId|isValidProfileId(kotlin.String){}[0]
 final fun ca.oculair.baken.data.node.core/coreNodeOptInSetting(ca.oculair.baken.data.repository.api/ISettingsRepository, kotlinx.coroutines/CoroutineScope): ca.oculair.baken.data.settings/SettingValue<kotlin/Boolean> // ca.oculair.baken.data.node.core/coreNodeOptInSetting|coreNodeOptInSetting(ca.oculair.baken.data.repository.api.ISettingsRepository;kotlinx.coroutines.CoroutineScope){}[0]
 final fun ca.oculair.baken.data.node.membership/heldByNode(kotlin.collections/List<ca.oculair.baken.data.node.membership/AgentHolding>): kotlin.collections/Map<ca.oculair.baken.data.node.core/CoreNodeId, kotlin.collections/List<ca.oculair.baken.data.node.membership/HeldAgent>> // ca.oculair.baken.data.node.membership/heldByNode|heldByNode(kotlin.collections.List<ca.oculair.baken.data.node.membership.AgentHolding>){}[0]
 final fun ca.oculair.baken.data.notify/notificationKeyOnHost(kotlin/String, ca.oculair.baken.data.notify/NotificationHost?): kotlin/String // ca.oculair.baken.data.notify/notificationKeyOnHost|notificationKeyOnHost(kotlin.String;ca.oculair.baken.data.notify.NotificationHost?){}[0]

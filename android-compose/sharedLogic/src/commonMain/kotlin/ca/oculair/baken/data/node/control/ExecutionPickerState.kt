@@ -94,9 +94,13 @@ data class ExecutionTarget(
     val unavailable: ExecutionBlock?,
     val actions: List<ExecutionActionState>,
     val refusal: String? = null,
+    val refusalCode: String? = null,
 ) {
     /** Whether the target can be used at all. */
     val available: Boolean get() = unavailable == null
+
+    /** Whether this target refused the move because the agent needs a model profile (`missing_profiles`). */
+    val needsProfile: Boolean get() = refusalCode == MISSING_PROFILES_CODE
 
     /** The state of [action] on this target. */
     fun action(action: ExecutionAction): ExecutionActionState = actions.first { it.action == action }
