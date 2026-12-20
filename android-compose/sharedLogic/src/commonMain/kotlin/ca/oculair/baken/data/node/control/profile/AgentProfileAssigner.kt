@@ -145,25 +145,14 @@ class AgentProfileAssigner(
             val outcome = actions.loadContext(agent, target)
             outcome.fold(
                 onSuccess = { context ->
-                    val defaultCreate = actions.canCreate && context.profiles.isEmpty()
                     mutableState.update { current ->
-                        if (!current.open || current.agent != agent || current.target != target) return@update current
-                        current.copy(
-                            loading = false,
-                            currentHandle = context.currentHandle,
-                            profiles = context.profiles,
-                            selectedProfileId = context.profiles.firstOrNull { it.configuredLocally }?.id
-                                ?: context.profiles.firstOrNull()?.id?.takeIf { actions.canCreate },
-                            creating = defaultCreate,
-                            newBinding = context.currentHandle.orEmpty(),
-                            error = null,
-                        )
+                        if (current.matches(agent, target)) current.loaded(context) else current
                     }
                 },
                 onFailure = { cause ->
                     if (cause is CancellationException) throw cause
                     mutableState.update { current ->
-                        if (!current.open || current.agent != agent || current.target != target) return@update current
+                        if (!current.matches(agent, target)) return@update current
                         current.copy(
                             loading = false,
                             error = cause.message?.takeIf(String::isNotBlank) ?: "Couldn't load model profiles",
@@ -172,6 +161,23 @@ class AgentProfileAssigner(
                 },
             )
         }
+    }
+
+    private fun AgentProfileSheetState.matches(selected: AgentId, destination: CoreNodeId): Boolean =
+        open && agent == selected && target == destination
+
+    private fun AgentProfileSheetState.loaded(context: AgentProfileContext): AgentProfileSheetState {
+        val configured = context.profiles.firstOrNull { it.configuredLocally }
+        val fallback = context.profiles.firstOrNull()?.takeIf { canCreate }
+        return copy(
+            loading = false,
+            currentHandle = context.currentHandle,
+            profiles = context.profiles,
+            selectedProfileId = (configured ?: fallback)?.id,
+            creating = canCreate && context.profiles.isEmpty(),
+            newBinding = context.currentHandle.orEmpty(),
+            error = null,
+        )
     }
 
     /** Selects an existing profile from the loaded options. */
