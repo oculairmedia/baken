@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.model.RunId
+
 internal fun TimelineEvent.Confirmed.canMergeStreamFrame(
     incoming: TimelineEvent.Confirmed,
 ): Boolean {
@@ -64,7 +66,7 @@ internal fun Timeline.findSameRunAssistantPrefixOrBlankTarget(
     incoming: TimelineEvent.Confirmed,
 ): TimelineEvent.Confirmed? {
     if (incoming.messageType != TimelineMessageType.ASSISTANT) return null
-    val incomingRunId = incoming.runId?.takeIf { it.isNotBlank() } ?: return null
+    val incomingRunId = incoming.runId?.takeIf { it.isNotBlank() }?.let(::RunId) ?: return null
     val incomingText = incoming.content.trim()
     return events
         .asSequence()
@@ -74,13 +76,13 @@ internal fun Timeline.findSameRunAssistantPrefixOrBlankTarget(
 
 private fun TimelineEvent.Confirmed.isReplayTarget(
     incoming: TimelineEvent.Confirmed,
-    incomingRunId: String,
+    incomingRunId: RunId,
     incomingText: String,
 ): Boolean {
     if (messageType != TimelineMessageType.ASSISTANT || serverId == incoming.serverId) return false
     if (hasDifferentStampedLogicalId(incoming)) return false
     val existingRunId = runId?.takeIf { it.isNotBlank() }
-    if (existingRunId != null && !existingRunId.isCompatibleAssistantPrefixRunId(incomingRunId)) return false
+    if (existingRunId != null && !existingRunId.isCompatibleAssistantPrefixRunId(incomingRunId.value)) return false
     // Preserve a one-character first token of a genuine post-tool continuation.
     val continuation = existingRunId != null && incoming.isFirstToken(incomingText)
     return !continuation && content.trim().containsAssistantReplayPrefix(incomingText)

@@ -2,6 +2,7 @@ package ca.oculair.baken.data.timeline
 
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.model.ApprovalResponseMessage
+import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.model.AssistantMessage
 import ca.oculair.baken.data.model.ReasoningMessage
 import ca.oculair.baken.data.model.LettaMessage
@@ -71,7 +72,7 @@ private fun TimelineReducerInput.reduceApproval(message: ApprovalResponseMessage
         )
         return unchanged()
     }
-    return ingested(prev.replaceByServerId(match.decidedBy(message)), match.serverId)
+    return ingested(prev.replaceByServerId(match.decidedBy(message)), MessageId(match.serverId))
 }
 
 private fun TimelineReducerInput.reduceStreamToolReturn(message: ToolReturnMessage): TimelineReducerOutput {
@@ -102,7 +103,7 @@ private fun TimelineReducerInput.reduceStreamToolReturn(message: ToolReturnMessa
         "serverId" attr match.serverId,
         "bodyLen" attr body.length,
     )
-    return ingested(prev.replaceByServerId(updated), match.serverId, notification = message.notificationFor(match, body))
+    return ingested(prev.replaceByServerId(updated), MessageId(match.serverId), notification = message.notificationFor(match, body))
 }
 
 private fun TimelineReducerInput.reduceConversationFrame(): TimelineReducerOutput {
@@ -132,10 +133,10 @@ private fun TimelineReducerInput.growOrAppend(confirmed: TimelineEvent.Confirmed
     // identityKeys always includes the raw otid. After replay filtering there cannot be
     // another assistant with that otid in this immutable timeline.
     applyForwardGrowthMerge(prev, confirmed, prev.conversationId)?.let {
-        return ingested(it.timeline, it.stableServerId)
+        return ingested(it.timeline, MessageId(it.stableServerId))
     }
     applyObserverStreamPromotion(prev, confirmed, prev.conversationId)?.let {
-        return ingested(it.timeline, it.stableServerId)
+        return ingested(it.timeline, MessageId(it.stableServerId))
     }
     return appendFrame(confirmed)
 }
@@ -181,7 +182,7 @@ private fun TimelineReducerInput.appendFrame(confirmed: TimelineEvent.Confirmed)
     val notification = if (mt == "assistant_message" || mt == "tool_return_message") {
         PendingIngestNotification(confirmed.serverId, mt, confirmed.content.take(140).ifBlank { null })
     } else null
-    return ingested(next, confirmed.serverId, pending, notification)
+    return ingested(next, MessageId(confirmed.serverId), pending, notification)
 }
 
 private fun TimelineReducerInput.mergeServerFrame(
@@ -204,7 +205,7 @@ private fun TimelineReducerInput.mergeServerFrame(
     val (merged, pending) = collectParkedReturns(existing.mergeDetails(confirmed, textMerge.text))
     val next = prev.replaceByServerId(merged).copy(liveCursor = confirmed.serverId)
     recordMerge(existing, confirmed, merged, textMerge)
-    return ingested(next, confirmed.serverId, pending)
+    return ingested(next, MessageId(confirmed.serverId), pending)
 }
 
 private fun TimelineReducerInput.mergeFrameText(
@@ -333,7 +334,7 @@ private fun TimelineReducerInput.mergeOtidFrame(
             "mergeBranch" attr merge.branch.name,
             "conversationId" attr prev.conversationId,
         )
-        return ingested(next, otidMatch.serverId)
+        return ingested(next, MessageId(otidMatch.serverId))
     }
     hotPathTelemetry(
         "streamSubscriber.eventDeduped",

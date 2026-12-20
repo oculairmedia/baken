@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.timeline
 
 import ca.oculair.baken.data.model.ApprovalResponseMessage
+import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.ToolReturnMessage
 import kotlinx.collections.immutable.persistentListOf
@@ -9,7 +10,7 @@ import kotlinx.collections.immutable.persistentListOf
 internal fun TimelineReducerInput.reduceApprovalResponse(response: ApprovalResponseMessage): TimelineReducerOutput {
     if (response.approvalRequestId == null) return unchanged()
     val request = prev.matchingApprovalEvent(response)?.takeUnless { it.approvalDecided } ?: return unchanged()
-    return ingested(prev.replaceByServerId(request.decidedBy(response)), request.serverId)
+    return ingested(prev.replaceByServerId(request.decidedBy(response)), MessageId(request.serverId))
 }
 
 internal fun TimelineEvent.Confirmed.decidedBy(response: ApprovalResponseMessage): TimelineEvent.Confirmed =
@@ -26,7 +27,7 @@ internal fun TimelineReducerInput.reduceToolReturn(returned: ToolReturnMessage):
     val answered = call.answeredBy(callId, returned)
     return ingested(
         prev.replaceByLogicalId(answered),
-        call.serverId,
+        MessageId(call.serverId),
         notification = returned.notificationFor(call, answered.toolReturnContentByCallId[callId]),
     )
 }
