@@ -85,12 +85,9 @@ internal object DebugHookScan {
     private fun productionFiles(root: Path): List<Pair<String, Path>> {
         val src = root.resolve(APP_SRC)
         if (!Files.isDirectory(src)) return emptyList()
-        return Files.walk(src).use { walk ->
-            walk.filter { it.isRegularFile() && it.fileName.toString().endsWith(".kt") }
-                .map { root.relativize(it).invariantSeparatorsPathString to it }
-                .filter { (_, path) -> !isTest(root, path) }
-                .toList()
-        }
+        return walkSourceFilesSafely(src) { it.fileName.toString().endsWith(".kt") }
+            .map { root.relativize(it).invariantSeparatorsPathString to it }
+            .filter { (_, path) -> !isTest(root, path) }
     }
 
     private fun isTest(root: Path, file: Path): Boolean =

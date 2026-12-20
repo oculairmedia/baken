@@ -1,10 +1,6 @@
 package ca.oculair.baken.architecture
 
-import java.nio.file.FileVisitResult
-import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.SimpleFileVisitor
-import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.extension
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.readText
@@ -43,22 +39,8 @@ internal object JsonInstanceScan {
      * running beside the test rewrite those trees, so walking them fails with
      * NoSuchFileException when a file vanishes mid-walk.
      */
-    fun kotlinSources(repositoryRoot: Path): List<Path> {
-        val found = mutableListOf<Path>()
-        Files.walkFileTree(
-            repositoryRoot.resolve("android-compose"),
-            object : SimpleFileVisitor<Path>() {
-                override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult =
-                    if (dir.fileName?.toString() in prunedDirectories) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
-
-                override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                    if (attrs.isRegularFile && file.extension == "kt") found.add(file)
-                    return FileVisitResult.CONTINUE
-                }
-            },
-        )
-        return found
-    }
+    fun kotlinSources(repositoryRoot: Path): List<Path> =
+        walkSourceFilesSafely(repositoryRoot.resolve("android-compose")) { it.extension == "kt" }
 
     /** Repo-relative paths (`android-compose/...`) of production files with an ad-hoc [Json]. */
     fun scan(repositoryRoot: Path): List<String> = kotlinSources(repositoryRoot)
