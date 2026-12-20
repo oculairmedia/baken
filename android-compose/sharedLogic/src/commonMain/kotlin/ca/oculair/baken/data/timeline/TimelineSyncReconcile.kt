@@ -3,6 +3,7 @@ package ca.oculair.baken.data.timeline
 import ca.oculair.baken.util.attr
 import androidx.compose.runtime.Immutable
 import ca.oculair.baken.data.model.LettaMessage
+import ca.oculair.baken.data.model.SyntheticSkillEnvelopeDetector
 import ca.oculair.baken.util.Telemetry
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
@@ -66,38 +67,47 @@ fun Timeline.mergeServerMessages(
 ): Pair<Timeline, Int> {
     var timeline = this
     var merged = 0
-    serverMessages.forEach { msg ->
-        val pos = timeline.positionForServerMessageDate(msg)
-        val confirmed = msg.toTimelineEvent(position = pos) ?: return@forEach
-        if (confirmed.messageType == TimelineMessageType.TOOL_RETURN) return@forEach
-        if (timeline.shouldSuppressAbandonedAssistantFragment(confirmed)) {
-            Telemetry.event(
-                "TimelineSync", "recentReconcile.abandonedAssistantSuppressed",
-                "conversationId" attr timeline.conversationId,
-                "serverId" attr confirmed.serverId,
-                "runId" attr (confirmed.runId ?: ""),
-            )
-            return@forEach
+    serverMessages
+        .filterNot(SyntheticSkillEnvelopeDetector::isSyntheticSkillEnvelope)
+        .forEach { msg ->
+            val result = timeline.mergeOneServerMessage(msg)
+            timeline = result.timeline
+            if (result.merged) merged++
         }
-        // A row this device already holds may have kept an image only as a size pointer; the
-        // server copy carries the bytes, so fill them in before skipping it as known.
-        timeline = timeline.withImagePlaceholdersFilledBy(confirmed)
-        if (timeline.containsIdentityFor(confirmed)) return@forEach
-        val existingByServerId = timeline.findByServerId(confirmed.serverId, confirmed.messageType)
-        if (existingByServerId == null && timeline.recentTailContainsEquivalent(confirmed)) {
-            Telemetry.event(
-                "TimelineSync", "recentReconcile.contentDeduped",
-                "conversationId" attr timeline.conversationId,
-                "serverId" attr confirmed.serverId,
-                "messageType" attr confirmed.messageType.name,
-            )
-            return@forEach
-        }
-        val result = timeline.mergeConfirmedServerMessage(confirmed)
-        timeline = result.timeline
-        if (result.merged) merged++
-    }
     return timeline to merged
+}
+
+private fun Timeline.mergeOneServerMessage(msg: LettaMessage): ConfirmedServerMergeResult {
+    val confirmed = msg.toTimelineEvent(position = positionForServerMessageDate(msg))
+        ?.takeUnless { it.messageType == TimelineMessageType.TOOL_RETURN }
+        ?: return ConfirmedServerMergeResult(this, false)
+    if (shouldSuppressAbandonedAssistantFragment(confirmed)) {
+        Telemetry.event(
+            "TimelineSync", "recentReconcile.abandonedAssistantSuppressed",
+            "conversationId" attr conversationId,
+            "serverId" attr confirmed.serverId,
+            "runId" attr (confirmed.runId ?: ""),
+        )
+        return ConfirmedServerMergeResult(this, false)
+    }
+    // A row this device already holds may have kept an image only as a size pointer; the
+    // server copy carries the bytes, so fill them in before skipping it as known.
+    return withImagePlaceholdersFilledBy(confirmed).mergeUnlessAlreadyKnown(confirmed)
+}
+
+private fun Timeline.mergeUnlessAlreadyKnown(confirmed: TimelineEvent.Confirmed): ConfirmedServerMergeResult {
+    if (containsIdentityFor(confirmed)) return ConfirmedServerMergeResult(this, false)
+    val existingByServerId = findByServerId(confirmed.serverId, confirmed.messageType)
+    if (existingByServerId == null && recentTailContainsEquivalent(confirmed)) {
+        Telemetry.event(
+            "TimelineSync", "recentReconcile.contentDeduped",
+            "conversationId" attr conversationId,
+            "serverId" attr confirmed.serverId,
+            "messageType" attr confirmed.messageType.name,
+        )
+        return ConfirmedServerMergeResult(this, false)
+    }
+    return mergeConfirmedServerMessage(confirmed)
 }
 
 private data class ConfirmedServerMergeResult(val timeline: Timeline, val merged: Boolean)
