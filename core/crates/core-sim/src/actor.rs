@@ -26,9 +26,7 @@ use core_log::{
 };
 use core_membership::policy::FailoverPolicy;
 use core_membership::{MemberStatus, MembershipView};
-use core_placement::failover::{
-    self, FailoverDecision, FailoverInput, Liveness, PeerFacts, StartupProbe,
-};
+use core_placement::failover::{self, StartupProbe};
 use core_placement::pipeline::{
     MoveOptions, Prepare, SourceAction, SourceEvent, SourcePhase, TargetAction, TargetEvent,
     TargetFacts, TargetPhase, check_prepare, check_request, recover_target,
@@ -36,10 +34,10 @@ use core_placement::pipeline::{
 use core_placement::voter::{ClaimRequest, VoterView, cast_vote};
 use core_placement::{MoveSource, MoveTarget, PlaceMessage, PlacementRecord, SignedVote, Tally};
 use core_proto::{AgentId, ConversationId, Epoch, NodeId};
-use core_store::{EntryHash, LogId, PayloadState, PlacementState, Store, StoredEntry};
+use core_store::{EntryHash, LogId, PayloadState, Store, StoredEntry};
 
-use crate::model::{PARITY, PROBE_INTERVAL_MS, STARTUP_PROBE_MS, STORE_FORMAT, TICK_MS};
-use crate::world::{AgentState, MovePoint, Node, PendingClaim, World, crash, probe, send_place};
+use crate::model::{PARITY, STARTUP_PROBE_MS, STORE_FORMAT, TICK_MS};
+use crate::world::{AgentState, MovePoint, Node, PendingClaim, World, crash, send_place};
 
 /// Why a node refused a turn (the input gate, C1 §5.6).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1059,6 +1057,8 @@ fn agent_take_source(node: &Node, log: LogId) -> Option<(NodeId, MoveSource)> {
         .and_then(|a| a.source.take())
 }
 
+mod agent_tick;
+
 // ----- the tick -----
 
 /// Runs node `name`'s actor once.
@@ -1087,7 +1087,13 @@ pub(crate) fn tick(world: &Rc<World>, name: u8) {
         if !node.st.borrow().recovered {
             recover(world, name, log);
         }
-        agent_tick(world, name, log, &view, now);
+        agent_tick::Tick {
+            world,
+            name,
+            view: &view,
+            now,
+        }
+        .run(log);
     }
     if node.is_up() {
         let mut st = node.st.borrow_mut();
@@ -1175,166 +1181,6 @@ fn target_tick(world: &World, name: u8, log: LogId) {
         }
     }
     drive_target(world, name, log, mv, events);
-}
-
-#[allow(clippy::too_many_lines)]
-fn agent_tick(world: &Rc<World>, name: u8, log: LogId, view: &MembershipView, now: u64) {
-    let node = world.node(name);
-    let Some(record) = record(node, log) else {
-        return;
-    };
-    let policy = view.policy().clone();
-    let me = node.id;
-
-    // The move source.
-    if let Some((target, source)) = agent_take_source(node, log) {
-        let mut events = VecDeque::new();
-        let proposed = source.prepare().proposed;
-        if source.committed() {
-            if record.max_n_seen >= proposed.n {
-                events.push_back(SourceEvent::TargetOpened);
-            }
-        } else if record.epoch != source.prepare().from || record.max_n_seen > record.epoch.n {
-            events.push_back(SourceEvent::HigherEpochSeen);
-        }
-        events.push_back(SourceEvent::Tick);
-        drive_source(world, name, log, target, source, Vec::new(), events);
-        if !node.is_up() {
-            return;
-        }
-    }
-
-    // A sealed source keeps sending `commit` until the target opens (also after a restart).
-    if let PlacementState::SealedTo(next) = record.state
-        && record.epoch.claimant == me
-        && record.max_n_seen < next.n
-    {
-        let last = node
-            .st
-            .borrow()
-            .agents
-            .get(&log)
-            .and_then(|a| a.last_commit_ms);
-        if last.is_none_or(|t| now >= t + core_placement::pipeline::COMMIT_RESEND_MS) {
-            send_commit(world, name, log, next.claimant, record.tip);
-        }
-    }
-
-    // The move target.
-    target_tick(world, name, log);
-    if !node.is_up() {
-        return;
-    }
-
-    // Holder duties.
-    let holding = record.may_append(&me);
-    let heard = node.st.borrow().heard.clone();
-    let fenced = holding && failover::self_fenced(&policy, &me, &heard, now);
-    agent_mut(node, log, |a| a.self_fenced = fenced);
-    if holding {
-        let ready = {
-            let st = node.st.borrow();
-            st.resumed && !st.agents.get(&log).is_some_and(|a| a.moving)
-        };
-        let dirty = {
-            let mut st = node.st.borrow_mut();
-            st.all_dirty || st.dirty.remove(&log)
-        };
-        if ready && dirty {
-            record_divergences(world, name, log, view);
-        }
-        return;
-    }
-
-    // Quorum claims in flight.
-    let pending_deadline = node
-        .st
-        .borrow()
-        .agents
-        .get(&log)
-        .and_then(|a| a.claim.as_ref().map(|c| c.deadline_ms));
-    if let Some(deadline) = pending_deadline {
-        if now >= deadline {
-            agent_mut(node, log, |a| {
-                a.claim = None;
-                a.claim_attempt += 1;
-                a.claim_retry_at = failover::claim_retry_at(&policy, a.claim_attempt, now)
-                    .unwrap_or(now + policy.after_ms);
-            });
-        }
-        return;
-    }
-    let busy = node
-        .st
-        .borrow()
-        .agents
-        .get(&log)
-        .is_some_and(|a| a.source.is_some() || now < a.claim_retry_at)
-        || node.st.borrow().targets.contains_key(&log);
-    if busy {
-        return;
-    }
-
-    // Failover.
-    let watched = match record.state {
-        PlacementState::SealedTo(next) => next.claimant,
-        _ => record.epoch.claimant,
-    };
-    let facts = PeerFacts {
-        classes: world.nodes.values().map(|n| (n.id, n.spec.class)).collect(),
-        complete_seq: BTreeMap::new(),
-    };
-    let (last_heard_ms, last_dial_failure_ms, connected) = {
-        let st = node.st.borrow();
-        (
-            st.heard.get(&watched).copied().unwrap_or(st.started_ms),
-            st.dial_failures.get(&watched).copied(),
-            st.sessions.keys().copied().collect::<Vec<_>>(),
-        )
-    };
-    let peer_heard_ms = connected
-        .iter()
-        .filter_map(|peer| world.name_of(peer))
-        .filter_map(|peer| world.node(peer).st.borrow().heard.get(&watched).copied())
-        .max();
-    let decision = failover::evaluate(&FailoverInput {
-        view,
-        placement: &record,
-        me,
-        facts: &facts,
-        liveness: Liveness {
-            last_heard_ms,
-            last_dial_failure_ms,
-            peer_heard_ms,
-        },
-        runtime_parity_matches: true,
-        now_ms: now,
-    });
-    match decision {
-        FailoverDecision::Probe { .. } => {
-            let due = node
-                .st
-                .borrow()
-                .last_probe
-                .get(&watched)
-                .is_none_or(|t| now >= t + PROBE_INTERVAL_MS);
-            if due {
-                node.st.borrow_mut().last_probe.insert(watched, now);
-                probe(world, name, watched);
-            }
-        }
-        FailoverDecision::Claim { .. } => {
-            if policy.quorum.is_some() {
-                start_quorum_claim(world, name, log, &record, Reason::Failover, &policy);
-            } else {
-                let open = takeover_open(node, log, &record, Reason::Failover, Vec::new());
-                if let Err(error) = claim(world, name, log, &open, record.tip) {
-                    note(world, name, format!("failover claim refused: {error}"));
-                }
-            }
-        }
-        FailoverDecision::Wait { .. } | FailoverDecision::Idle(_) => {}
-    }
 }
 
 fn record_divergences(world: &World, name: u8, log: LogId, view: &MembershipView) {
