@@ -527,7 +527,7 @@ open class CachedAgentRepository(
         // with ~100 cached agents (mostly ephemeral `agent-local-*` subagents) the
         // per-agent loop serialized ~5s of sequential requests on every reconnect
         // (letta-mobile-vcmin).
-        observeReconnectRefresh(channelTransport) {
+        observeRosterReconnects(channelTransport) {
             runCatchingCancellable { refreshAgents() }
                 .onFailure { e -> Telemetry.event(
                     "CachedAgentRepository",

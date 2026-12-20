@@ -10,7 +10,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -168,6 +170,25 @@ class IrohAgentRepositoryPushTest {
 
         assertNull(repository.getCachedAgent(AgentId("agent-2")))
         assertEquals(emptyList(), transport.calls)
+    }
+
+    @Test
+    fun repeatedDropsShareOneRosterReadAndReconcileTheSettledLink() = runTest(UnconfinedTestDispatcher()) {
+        val transport = PushingTransport()
+        val repository = IrohAgentRepository({ IrohAdminRpcAgentDirectory(transport) }, transport, backgroundScope)
+        repository.refreshAgents()
+        transport.calls.clear()
+        repeat(5) { index ->
+            transport.connection.value = ChannelTransportState.Disconnected(1006, "network")
+            transport.agents["agent-1"] = "Offline $index"
+            transport.connection.value = ChannelTransportState.Connected("server", "session", "device")
+            delay(3.seconds)
+        }
+        assertEquals(1, transport.calls.size, "five rapid reconnects share one leading roster read")
+        assertEquals("Offline 0", repository.getCachedAgent(AgentId("agent-1"))?.name)
+        delay(16.seconds)
+        assertEquals(2, transport.calls.size, "the final connection reconciles missed pushes")
+        assertEquals("Offline 4", repository.getCachedAgent(AgentId("agent-1"))?.name)
     }
 
     @Test
