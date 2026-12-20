@@ -261,16 +261,22 @@ private fun WideHomeLayout(page: HomePageScope) {
     }
 }
 
+private fun homeListModifier(searching: Boolean): Modifier =
+    Modifier.fillMaxSize().then(if (searching) Modifier.testTag(HomePageTags.SEARCH_RESULTS) else Modifier)
+
+private fun homeListTopPadding(searching: Boolean) =
+    if (searching) LettaDimens.Space.xs else LettaDimens.Space.sm
+
 @Composable
 private fun WideHomeList(page: HomePageScope) {
     val searching = page.state.search.isActive
     LazyColumn(
-        modifier = if (searching) Modifier.fillMaxSize().testTag(HomePageTags.SEARCH_RESULTS) else Modifier.fillMaxSize(),
+        modifier = homeListModifier(searching),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
         contentPadding = PaddingValues(
             start = page.horizontalPadding,
             end = page.horizontalPadding,
-            top = if (searching) LettaDimens.Space.xs else LettaDimens.Space.sm,
+            top = homeListTopPadding(searching),
             bottom = LettaDimens.Space.xl,
         ),
     ) {
@@ -294,12 +300,12 @@ private fun CompactHomeLayout(page: HomePageScope) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HomeRefreshable(page, Modifier.fillMaxSize()) {
                 LazyColumn(
-                    modifier = if (searching) Modifier.fillMaxSize().testTag(HomePageTags.SEARCH_RESULTS) else Modifier.fillMaxSize(),
+                    modifier = homeListModifier(searching),
                     verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
                     contentPadding = PaddingValues(
                         start = page.horizontalPadding,
                         end = page.horizontalPadding,
-                        top = if (searching) LettaDimens.Space.xs else LettaDimens.Space.sm,
+                        top = homeListTopPadding(searching),
                         bottom = LettaDimens.Space.lg + if (docked) barHeight else 0.dp,
                     ),
                 ) {
