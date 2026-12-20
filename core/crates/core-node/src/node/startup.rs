@@ -74,6 +74,16 @@ pub(crate) struct Evidence {
     pub(crate) targets: Vec<Target>,
 }
 
+fn eligible_peer(view: &MembershipView, peer: &NodeId) -> bool {
+    view.has_capability(peer, core_membership::Capability::NODE_REPLICATE)
+        && (view.has_capability(peer, core_membership::Capability::STORE)
+            || view
+                .policy()
+                .quorum
+                .as_ref()
+                .is_some_and(|q| q.voters.contains(peer)))
+}
+
 impl Startup {
     /// Register before posting Resume. The actor can be dequeued after a fast inventory.
     pub(crate) fn watch(&self, log: LogId, now_ms: u64) -> u64 {
@@ -119,15 +129,7 @@ impl Startup {
     ) -> Option<Evidence> {
         let book = lock(&self.0);
         let targets = &book.logs.get(&log)?.targets;
-        let eligible = |peer: &NodeId| {
-            view.has_capability(peer, core_membership::Capability::NODE_REPLICATE)
-                && (view.has_capability(peer, core_membership::Capability::STORE)
-                    || view
-                        .policy()
-                        .quorum
-                        .as_ref()
-                        .is_some_and(|q| q.voters.contains(peer)))
-        };
+        let eligible = |peer: &NodeId| eligible_peer(view, peer);
         if book.opening.keys().any(eligible) {
             return None;
         }
@@ -165,7 +167,10 @@ pub(super) struct Opening<'a> {
 
 impl Opening<'_> {
     pub(super) fn answer(&mut self, peer: NodeId, inventory: &[AgentHave], now_ms: u64) {
-        if peer != self.peer || (!self.pending && inventory.is_empty()) {
+        if peer != self.peer {
+            return;
+        }
+        if !self.pending && inventory.is_empty() {
             return;
         }
         let mut book = lock(&self.startup.0);
@@ -219,6 +224,22 @@ impl Drop for Opening<'_> {
 #[cfg(test)]
 mod tests {
     use super::{LogId, NodeId, Startup, lock};
+
+    #[test]
+    fn wrong_peer_and_repeated_empty_answers_do_not_change_revision() {
+        let peers = Startup::default();
+        let peer = NodeId::from_bytes([2; 32]);
+        let mut opening = peers.open(peer);
+        let revision = || super::lock(&peers.0).revision;
+        let before = revision();
+        opening.answer(NodeId::from_bytes([3; 32]), &[], 1);
+        assert_eq!(revision(), before);
+        opening.answer(peer, &[], 2);
+        let answered = revision();
+        assert_ne!(answered, before);
+        opening.answer(peer, &[], 3);
+        assert_eq!(revision(), answered);
+    }
 
     #[test]
     fn inventory_after_a_matching_hello_invalidates_the_probe_without_counting_another_stream() {
