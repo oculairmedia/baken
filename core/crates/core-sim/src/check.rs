@@ -203,93 +203,136 @@ impl Checker {
 
     fn node_safety(&mut self, name: u8, view: &NodeView, violations: &mut Vec<Violation>) {
         let history = self.history.entry(name).or_default();
-        let mut headers = BTreeSet::new();
-        let mut complete = BTreeMap::new();
+        let mut check = NodeSafety {
+            name,
+            previous: history,
+            current: History::default(),
+            violations,
+        };
         for (log, lv) in &view.logs {
-            for (hash, entry) in &lv.entries {
-                headers.insert(*hash);
-                if !history.headers.contains(hash) {
-                    match SignedEntry::from_stored(entry) {
-                        Ok(signed) if signed.header().epoch == entry.epoch => {}
-                        other => violations.push(Violation {
-                            invariant: "L1",
-                            detail: format!(
-                                "node {name}: entry {hash:?} does not verify: {other:?}"
-                            ),
-                        }),
-                    }
-                }
-            }
-            // L2.
-            for (i, entry) in lv.analysis.line.iter().enumerate() {
-                let contiguous = entry.seq == i as u64;
-                let chained = i == 0 && entry.prev == EntryHash::ZERO
-                    || i > 0 && entry.prev == lv.analysis.line[i - 1].entry_hash;
-                if !contiguous || !chained {
-                    violations.push(Violation {
-                        invariant: "L2",
-                        detail: format!("node {name}: canonical line breaks at index {i}"),
-                    });
-                    break;
-                }
-            }
-            // An equivocation (two entries by one claimant at one seq) moves its segment to the
-            // lower-hash branch (C1 §3.8), which may be shorter: L5 is about reconnection, so
-            // such segments are left out of it.
-            let equivocated: BTreeSet<Epoch> = lv
-                .analysis
-                .divergences
-                .iter()
-                .filter(|d| d.inputs.equivocation)
-                .map(|d| d.inputs.stranded_epoch)
-                .collect();
-            for segment in &lv.segments {
-                let Some(seq) = segment.complete_seq else {
-                    continue;
-                };
-                complete.insert((*log, segment.epoch), seq);
-                // L5.
-                if let Some(before) = history.complete.get(&(*log, segment.epoch))
-                    && seq < *before
-                    && !equivocated.contains(&segment.epoch)
-                {
-                    violations.push(Violation {
-                        invariant: "L5",
-                        detail: format!(
-                            "node {name}: complete_seq of {:?} fell from {before} to {seq}",
-                            segment.epoch
-                        ),
-                    });
-                }
-                // L6: the segment's chain from its head back to its start.
-                let mut cursor = lv.entries.get(&segment.head_hash);
-                while let Some(entry) = cursor {
-                    if entry.seq <= seq && !entry.payload_complete() {
-                        violations.push(Violation {
-                            invariant: "L6",
-                            detail: format!(
-                                "node {name}: complete_seq {seq} of {:?} covers seq {} without its payload",
-                                segment.epoch, entry.seq
-                            ),
-                        });
-                        break;
-                    }
-                    if entry.seq <= segment.start_seq {
-                        break;
-                    }
-                    cursor = lv.entries.get(&entry.prev);
-                }
-            }
+            check.headers(lv);
+            check.line(lv);
+            check.segments(*log, lv);
         }
-        // L3.
-        let lost: Vec<&EntryHash> = history.headers.difference(&headers).collect();
-        if !lost.is_empty() {
-            violations.push(Violation {
+        check.finish();
+    }
+}
+
+struct NodeSafety<'a> {
+    name: u8,
+    previous: &'a mut History,
+    current: History,
+    violations: &'a mut Vec<Violation>,
+}
+
+impl NodeSafety<'_> {
+    fn finish(self) {
+        let lost = self
+            .previous
+            .headers
+            .difference(&self.current.headers)
+            .count();
+        if lost != 0 {
+            self.violations.push(Violation {
                 invariant: "L3",
-                detail: format!("node {name}: {} stored headers disappeared", lost.len()),
+                detail: format!("node {}: {lost} stored headers disappeared", self.name),
             });
         }
-        *history = History { headers, complete };
+        *self.previous = self.current;
+    }
+
+    fn headers(&mut self, lv: &LogView) {
+        for (hash, entry) in &lv.entries {
+            self.current.headers.insert(*hash);
+            if self.previous.headers.contains(hash) {
+                continue;
+            }
+            self.verify_header(*hash, entry);
+        }
+    }
+
+    fn verify_header(&mut self, hash: EntryHash, entry: &StoredEntry) {
+        let name = self.name;
+        match SignedEntry::from_stored(entry) {
+            Ok(signed) if signed.header().epoch == entry.epoch => {}
+            other => self.violations.push(Violation {
+                invariant: "L1",
+                detail: format!("node {name}: entry {hash:?} does not verify: {other:?}"),
+            }),
+        }
+    }
+
+    fn line(&mut self, lv: &LogView) {
+        let mut previous = EntryHash::ZERO;
+        for (i, entry) in lv.analysis.line.iter().enumerate() {
+            if entry.seq != i as u64 || entry.prev != previous {
+                self.violations.push(Violation {
+                    invariant: "L2",
+                    detail: format!("node {}: canonical line breaks at index {i}", self.name),
+                });
+                break;
+            }
+            previous = entry.entry_hash;
+        }
+    }
+
+    fn segments(&mut self, log: LogId, lv: &LogView) {
+        let name = self.name;
+        // An equivocation (two entries by one claimant at one seq) moves its segment to the
+        // lower-hash branch (C1 §3.8), which may be shorter: L5 is about reconnection, so
+        // such segments are left out of it.
+        let equivocated: BTreeSet<Epoch> = lv
+            .analysis
+            .divergences
+            .iter()
+            .filter(|d| d.inputs.equivocation)
+            .map(|d| d.inputs.stranded_epoch)
+            .collect();
+        for segment in &lv.segments {
+            let Some(seq) = segment.complete_seq else {
+                continue;
+            };
+            self.current.complete.insert((log, segment.epoch), seq);
+            // L5.
+            if let Some(before) = self
+                .previous
+                .complete
+                .get(&(log, segment.epoch))
+                .filter(|old| seq < **old)
+                && !equivocated.contains(&segment.epoch)
+            {
+                self.violations.push(Violation {
+                    invariant: "L5",
+                    detail: format!(
+                        "node {name}: complete_seq of {:?} fell from {before} to {seq}",
+                        segment.epoch
+                    ),
+                });
+            }
+            self.payloads(lv, segment, seq);
+        }
+    }
+
+    fn payloads(&mut self, lv: &LogView, segment: &Segment, seq: u64) {
+        let name = self.name;
+        // L6: the segment's chain from its head back to its start.
+        let mut cursor = lv.entries.get(&segment.head_hash);
+        while let Some(entry) = cursor {
+            if entry.seq <= seq && !entry.payload_complete() {
+                self.violations.push(Violation {
+                    invariant: "L6",
+                    detail: format!(
+                        "node {name}: complete_seq {seq} of {:?} covers seq {} without its payload",
+                        segment.epoch, entry.seq
+                    ),
+                });
+                break;
+            }
+            if entry.seq <= segment.start_seq {
+                break;
+            }
+            cursor = lv.entries.get(&entry.prev);
+        }
     }
 }
 
@@ -504,5 +547,51 @@ fn compare(
                 ),
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Analysis, Checker, EntryHash, Epoch, LogId, LogView, NodeView, Segment};
+    use core_store::SegmentState;
+
+    #[test]
+    fn segment_regression_precedes_lost_headers_and_restore_forgets_both() {
+        let mut checker = Checker::default();
+        let log = LogId::from_bytes([5; 32]);
+        let epoch = Epoch::genesis(crate::model::node_id(1));
+        let segment = Segment {
+            log_id: log,
+            epoch,
+            start_seq: 0,
+            parent: None,
+            head_seq: 1,
+            head_hash: EntryHash::ZERO,
+            complete_seq: Some(1),
+            state: SegmentState::Open,
+        };
+        let lv = LogView {
+            entries: std::collections::BTreeMap::new(),
+            segments: vec![segment],
+            analysis: Analysis::default(),
+            record: None,
+            passes_gate: false,
+        };
+        let view = NodeView {
+            ops: std::collections::BTreeSet::new(),
+            view: None,
+            logs: [(log, lv)].into(),
+        };
+        let history = checker.history.entry(1).or_default();
+        history.headers.insert(EntryHash::ZERO);
+        history.complete.insert((log, epoch), 2);
+        let mut violations = Vec::new();
+        checker.node_safety(1, &view, &mut violations);
+        assert_eq!(
+            violations.iter().map(|v| v.invariant).collect::<Vec<_>>(),
+            ["L5", "L3"]
+        );
+        checker.reset(1);
+        assert!(!checker.history.contains_key(&1));
     }
 }
