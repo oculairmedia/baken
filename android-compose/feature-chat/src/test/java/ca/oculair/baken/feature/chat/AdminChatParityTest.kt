@@ -238,6 +238,31 @@ class AdminChatParityTest {
     }
 
     @Test
+    fun `a failed reconnect leaves the current transcript rendered until recovery`() = runTest {
+        val harness = Harness(this)
+        harness.routeConversationId = "conversation-1"
+        harness.coordinator.resolveConversationAndLoad()
+        advanceUntilIdle()
+        val cached = persistentListOf(UiMessage(id = "m1", role = "assistant", content = "hello", timestamp = "2026-05-16T00:00:00Z"))
+        harness.uiState.value = harness.uiState.value.copy(messages = cached)
+        harness.updateSessionState { ChatSessionReducer.streamDisconnected(it, it.selectionGeneration, "lost") }
+        val generation = harness.sessionState.value.selectionGeneration
+        every { harness.agentRepository.getCachedAgent(AgentId("agent-1")) } throws IllegalStateException("link lost")
+        harness.coordinator.resolveConversationAndLoad()
+        advanceUntilIdle()
+        assertEquals(cached, harness.uiState.value.messages)
+        assertEquals(ConversationState.Ready("conversation-1"), harness.uiState.value.conversationState)
+        assertEquals(ChatConnectionState.StreamDisconnected, harness.sessionState.value.connectionState)
+        assertEquals("link lost", harness.sessionState.value.errorMessage)
+        assertEquals(generation, harness.sessionState.value.selectionGeneration)
+        every { harness.agentRepository.getCachedAgent(AgentId("agent-1")) } returns null
+        harness.coordinator.resolveConversationAndLoad()
+        advanceUntilIdle()
+        assertEquals(ChatConnectionState.Live, harness.sessionState.value.connectionState)
+        assertEquals(cached, harness.uiState.value.messages)
+    }
+
+    @Test
     fun `already hydrated conversation skips the Loading flash on re-entry`() = runTest {
         val harness = Harness(this)
         harness.routeConversationId = "conversation-1"
