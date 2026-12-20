@@ -120,8 +120,10 @@ object AgentEditorParams {
         (form.toolIds - original.toolIds) to (original.toolIds - form.toolIds)
 
     private fun effortSettings(form: AgentEditorForm, agent: Agent?): ModelSettings {
-        val existing = agent?.modelSettings ?: ModelSettings()
-        val providerType = ModelSettingsProviderTypes.normalize(existing.providerType ?: agent?.llmConfig?.modelEndpointType, form.model)
-        return existing.copy(providerType = providerType, reasoningEffort = form.reasoningEffort)
+        val modelChanged = form.model.isNotBlank() && form.model != agent?.model
+        val base = if (modelChanged) ModelSettings() else (agent?.modelSettings ?: ModelSettings())
+        val existingProvider = if (modelChanged) null else (base.providerType ?: agent?.llmConfig?.modelEndpointType)
+        val providerType = ModelSettingsProviderTypes.normalize(existingProvider, form.model)
+        return base.copy(providerType = providerType, reasoningEffort = form.reasoningEffort)
     }
 }

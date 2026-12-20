@@ -140,6 +140,41 @@ class AgentEditorControllerTest {
     }
 
     @Test
+    fun changingModelSavesOnlyTheNewModelHandleAndClearsDirty() = runTest(UnconfinedTestDispatcher()) {
+        val backend = RecordingBackend(ada)
+        val controller = editor(backend)
+        controller.update { copy(model = "anthropic/claude-sonnet-4") }
+        assertTrue(controller.state.value.dirty)
+        assertTrue(controller.state.value.canSave)
+
+        var saved: AgentCreated? = null
+        controller.save { saved = it }
+
+        assertEquals(AgentCreated("a-1"), saved)
+        val patch = backend.updates.single()
+        assertEquals("anthropic/claude-sonnet-4", patch.model)
+        assertNull(patch.modelSettings)
+        assertFalse(controller.state.value.dirty)
+    }
+
+    @Test
+    fun changingModelAndEffortUsesTheNewModelsProviderTypeNotTheOldOne() = runTest(UnconfinedTestDispatcher()) {
+        val backend = RecordingBackend(ada)
+        val controller = editor(backend)
+        controller.update { copy(model = "anthropic/claude-sonnet-4", reasoningEffort = "high") }
+
+        var saved: AgentCreated? = null
+        controller.save { saved = it }
+
+        assertEquals(AgentCreated("a-1"), saved)
+        val patch = backend.updates.single()
+        assertEquals("anthropic/claude-sonnet-4", patch.model)
+        assertEquals("anthropic", patch.modelSettings?.providerType)
+        assertEquals("high", patch.modelSettings?.reasoningEffort)
+        assertFalse(controller.state.value.dirty)
+    }
+
+    @Test
     fun anInvalidFormIsNotSaved() = runTest(UnconfinedTestDispatcher()) {
         val backend = RecordingBackend(ada)
         val controller = editor(backend)
