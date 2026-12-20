@@ -32,363 +32,122 @@ data class TimelineReducerOutput(
 )
 
 fun reduceStreamFrame(input: TimelineReducerInput): TimelineReducerOutput {
-    var timeline = input.prev
-    val pendingToolReturnsByCallId = LinkedHashMap(input.pendingToolReturnsByCallId)
-    val pendingEvents = mutableListOf<TimelineSyncEvent>()
-    val conversationId = input.prev.conversationId
-    val message = input.frame
-
-    // Loaded skill documents are model-only context emitted as user-shaped
-    // frames. Reject them at ingest so canonical storage, direct incremental
-    // projections, and every host agree that they are not conversation rows.
-    if (SyntheticSkillEnvelopeDetector.isSyntheticSkillEnvelope(message)) {
-        return TimelineReducerOutput(
-            next = timeline,
-            updatedPendingToolReturnsByCallId = pendingToolReturnsByCallId.toTimelinePersistentMap(),
-            emittedEvents = pendingEvents.toTimelinePersistentList(),
-            notification = null,
-        )
+    // Loaded skill documents are model-only context, not conversation rows.
+    if (SyntheticSkillEnvelopeDetector.isSyntheticSkillEnvelope(input.frame)) return input.unchanged()
+    input.recordFrameFlow()
+    return when (val message = input.frame) {
+        is ApprovalResponseMessage -> input.reduceApproval(message)
+        is ToolReturnMessage -> input.reduceStreamToolReturn(message)
+        else -> input.reduceConversationFrame()
     }
+}
 
+private fun TimelineReducerInput.recordFrameFlow() {
     // FrameFlowDiag: content-length at the reducer INGEST gate. Compare against
     // gate1.emit (IrohChannelTransport) to locate where fragment characters are
     // dropped between transport emit and reducer ingest.
     if (ca.oculair.baken.data.transport.iroh.IrohFrameFlowDiagnostics.enabled()) {
-        when (message) {
+        when (val message = frame) {
             is AssistantMessage -> ca.oculair.baken.data.transport.iroh.IrohFrameFlowDiagnostics.record(
-                "gate.reduceIngest.${input.source}", message.otid ?: message.id, "assistant_message", message.content,
+                "gate.reduceIngest.$source", message.otid ?: message.id, "assistant_message", message.content,
             )
             is ReasoningMessage -> ca.oculair.baken.data.transport.iroh.IrohFrameFlowDiagnostics.record(
-                "gate.reduceIngest.${input.source}", message.otid ?: message.id, "reasoning_message", message.reasoning,
+                "gate.reduceIngest.$source", message.otid ?: message.id, "reasoning_message", message.reasoning,
             )
             else -> Unit
         }
     }
+}
 
-    fun output(notification: PendingIngestNotification? = null): TimelineReducerOutput =
-        TimelineReducerOutput(
-            next = timeline,
-            updatedPendingToolReturnsByCallId = pendingToolReturnsByCallId.toTimelinePersistentMap(),
-            emittedEvents = pendingEvents.toTimelinePersistentList(),
-            notification = notification,
-        )
-
-    // Chat stream reducer diagnostics are opt-in because this reducer is called
-    // once per streamed frame. Keep the transformation pure-ish and bounded by
-    // default; enable Telemetry.chatHotPathDebugEnabled while investigating.
-    if (message is ApprovalResponseMessage) {
-        val reqId = message.approvalRequestId ?: return output()
-        val match = timeline.matchingApprovalEvent(message) ?: return output()
-        if (match.approvalDecided) {
-            hotPathTelemetry(
-                "streamSubscriber.eventDeduped",
-                "reason" attr "approvalAlreadyDecided",
-                "approvalRequestId" attr reqId,
-                "conversationId" attr conversationId,
-            )
-            return output()
-        }
-        // letta-mobile-c49of: record the explicit decision so a REJECTED
-        // request projects as Rejected instead of the legacy Approved chip.
-        val updated = match.copy(
-            approvalDecided = true,
-            approvalDecision = message.approvalOutcome() ?: match.approvalDecision,
-        )
-        timeline = timeline.replaceByServerId(updated)
-        pendingEvents += TimelineSyncEvent.StreamEventIngested(match.serverId, message.messageType)
-        return output()
-    }
-
-    if (message is ToolReturnMessage) {
-        val tcid = message.toolCallId
+private fun TimelineReducerInput.reduceApproval(message: ApprovalResponseMessage): TimelineReducerOutput {
+    val reqId = message.approvalRequestId ?: return unchanged()
+    val match = prev.matchingApprovalEvent(message) ?: return unchanged()
+    if (match.approvalDecided) {
         hotPathTelemetry(
-            "toolReturn.observed",
-            "toolCallId" attr (tcid ?: "<null>"),
-            "hasBody" attr (message.toolReturn.funcResponse?.isNotEmpty() == true),
-            "timelineSize" attr timeline.events.size,
+            "streamSubscriber.eventDeduped",
+            "reason" attr "approvalAlreadyDecided",
+            "approvalRequestId" attr reqId,
+            "conversationId" attr prev.conversationId,
         )
-        if (!tcid.isNullOrBlank()) {
-            val match = timeline.events.firstOrNull { ev ->
-                ev is TimelineEvent.Confirmed &&
-                    ev.toolCalls.any { it.effectiveId.takeIf { id -> id.isNotBlank() } == tcid }
-            } as? TimelineEvent.Confirmed
-            if (match != null) {
-                val isError = message.isErr == true || message.status == "error"
-                // letta-mobile-fe51r: shared fold keeps projected previews
-                // from clobbering full bodies and tracks truncation markers.
-                val fold = foldToolReturnBodies(
-                    match.toolReturnContentByCallId,
-                    match.toolReturnTruncationByCallId,
-                    listOf(tcid to message),
-                )
-                // Preserve legacy behavior for returns without a func_response
-                // (fold skips them): still mark the call complete with "".
-                val contentByCallId =
-                    if (tcid in fold.contentByCallId) fold.contentByCallId
-                    else fold.contentByCallId + (tcid to "")
-                val body = contentByCallId.getValue(tcid)
-                val updated = match.copy(
-                    approvalDecided = match.approvalDecided || match.willCompleteWith(tcid),
-                    toolReturnContentByCallId = contentByCallId.toTimelinePersistentMap(),
-                    toolReturnIsErrorByCallId = (match.toolReturnIsErrorByCallId + (tcid to isError)).toTimelinePersistentMap(),
-                    toolReturnTruncationByCallId = fold.truncationByCallId.toTimelinePersistentMap(),
-                    attachments = match.attachments.mergeIncomingImages(message.attachments).toTimelinePersistentList(),
-                ).withRowReturnOfFirstCall(listOf(tcid))
-                timeline = timeline.replaceByServerId(updated)
-                pendingEvents += TimelineSyncEvent.StreamEventIngested(match.serverId, message.messageType)
-                hotPathTelemetry(
-                    "toolReturn.attached",
-                    "serverId" attr match.serverId,
-                    "bodyLen" attr body.length,
-                )
-                val mt = message.messageType
-                if (mt == "tool_return_message" && body.isNotBlank()) {
-                    return output(
-                        PendingIngestNotification(
-                            serverId = match.serverId,
-                            messageType = mt,
-                            contentPreview = body.take(140),
-                        )
-                    )
-                }
-            } else {
-                pendingToolReturnsByCallId[tcid] = message
-                hotPathTelemetry(
-                    "toolReturn.noMatch",
-                    "toolCallId" attr tcid,
-                    "timelineSize" attr timeline.events.size,
-                )
-            }
-        }
-        return output()
+        return unchanged()
     }
+    return ingested(prev.replaceByServerId(match.decidedBy(message)), match.serverId)
+}
 
-    val confirmed = message.toTimelineEvent(position = timeline.nextLocalPosition(), agentId = input.agentId)
+private fun TimelineReducerInput.reduceStreamToolReturn(message: ToolReturnMessage): TimelineReducerOutput {
+    val tcid = message.toolCallId
+    hotPathTelemetry(
+        "toolReturn.observed",
+        "toolCallId" attr (tcid ?: "<null>"),
+        "hasBody" attr (message.toolReturn.funcResponse?.isNotEmpty() == true),
+        "timelineSize" attr prev.events.size,
+    )
+    if (tcid.isNullOrBlank()) return unchanged()
+    val match = prev.events.firstOrNull { event ->
+        event is TimelineEvent.Confirmed && event.toolCalls.any { it.effectiveId == tcid }
+    } as? TimelineEvent.Confirmed
+    if (match == null) {
+        hotPathTelemetry(
+            "toolReturn.noMatch",
+            "toolCallId" attr tcid,
+            "timelineSize" attr prev.events.size,
+        )
+        return parked(tcid, message)
+    }
+    val images = match.attachments.mergeIncomingImages(message.attachments)
+    val updated = match.answeredBy(tcid, message, images)
+    val body = updated.toolReturnContentByCallId.getValue(tcid)
+    hotPathTelemetry(
+        "toolReturn.attached",
+        "serverId" attr match.serverId,
+        "bodyLen" attr body.length,
+    )
+    return ingested(prev.replaceByServerId(updated), match.serverId, notification = message.notificationFor(match, body))
+}
+
+private fun TimelineReducerInput.reduceConversationFrame(): TimelineReducerOutput {
+    val confirmed = frame.toTimelineEvent(position = prev.nextLocalPosition(), agentId = agentId)
     if (confirmed == null) {
         hotPathTelemetry(
             "streamSubscriber.toTimelineEventNull",
-            "messageType" attr message.messageType,
-            "messageId" attr message.id,
-            "conversationId" attr conversationId,
+            "messageType" attr frame.messageType,
+            "messageId" attr frame.id,
+            "conversationId" attr prev.conversationId,
         )
-        return output()
+        return unchanged()
     }
 
-    val existing = timeline.findByServerId(confirmed.serverId, confirmed.messageType)
+    val existing = prev.findByServerId(confirmed.serverId, confirmed.messageType)
         ?.takeIf { it.canMergeStreamFrame(confirmed) }
-    if (existing != null) {
-        val syntheticLiveToRealFinal = existing.hasIrohSyntheticRunId() && !confirmed.hasIrohSyntheticRunId()
-        if (!syntheticLiveToRealFinal && existing.hasAlreadyIngestedStreamFrame(confirmed)) {
-            hotPathTelemetry(
-                "streamSubscriber.duplicateSeqSkipped",
-                "serverId" attr confirmed.serverId,
-                "messageType" attr message.messageType,
-                "existingSeqId" attr existing.seqId,
-                "incomingSeqId" attr confirmed.seqId,
-                "conversationId" attr conversationId,
-            )
-            return output()
-        }
-        val oldText = existing.content
-        val newText = confirmed.content
-        // T5 canonical ids: the transport promotes a synthetic `iroh-run-*` row
-        // to the real server run id mid-stream (letta-mobile P3). A promoted
-        // frame that ALSO carries a strictly-higher seq id than the row we hold
-        // is a genuine forward stream delta — NOT the reconcile snapshot the
-        // synthetic->real path was originally written for. Treating it as a
-        // snapshot keep-longer would drop appended tokens, so route it through
-        // the normal forward-delta merge instead. The message.list reconcile
-        // final carries no seq id, so it stays on the snapshot path unchanged.
-        val promotedForwardDelta = syntheticLiveToRealFinal &&
-            existing.seqId != null && confirmed.seqId != null && confirmed.seqId > existing.seqId
-        val snapshotReplacement = syntheticLiveToRealFinal && !promotedForwardDelta
-        val canUseSnapshotMerge = snapshotReplacement || (existing.seqId != null && confirmed.seqId != null)
-        // letta-mobile-bn008 + letta-mobile-wucn: derive isCumulativeStream from a STREAM-SHAPE
-        // signal. The host stream stamper (letta-mobile-jdcoj) numbers every text frame with
-        // `text_seq` and always carries the full text so far, so a stamped frame is cumulative.
-        // An incremental HTTP-API SSE stream is never stamped (textSeq stays 0). The otid can no
-        // longer tell the two apart: both name the row by one id (letta-mobile-ys9it).
-        val isCumulativeStream = confirmed.textSeq > 0
-        // letta-mobile-k9y5d: a frame is a forward (newer) delta only when its
-        // seq id is strictly greater than the text we already hold. A frame with
-        // a lower-or-equal seq id is a replayed / out-of-order re-delivery and
-        // must never append or drop a prefix of the complete text. When seq ids
-        // are absent we keep the historical append behaviour (treat as forward),
-        // except for the Iroh synthetic-live -> real-final replacement path: the
-        // reconciled final is a snapshot, not another text delta.
-        val incomingIsForwardDelta = !snapshotReplacement &&
-            (existing.seqId == null || confirmed.seqId == null || confirmed.seqId > existing.seqId)
-        val textMerge = if (snapshotReplacement) {
-            // letta-mobile-9lgfu: terminal settlement fence. This branch used to
-            // overwrite the accumulated text unconditionally with the promoted
-            // real-final snapshot. When that snapshot carries a sequence OLDER
-            // than a content delta already folded into the row and its text is
-            // not a superset of what we hold, the overwrite REGRESSED the body
-            // (the reported "final words dropped" symptom). Fold conservatively
-            // instead — mergeStreamText with incomingIsForwardDelta=false only
-            // keeps-or-grows relative to the accumulator, and the id/run-id
-            // promotion below is unaffected (it keys off `confirmed`).
-            mergeTerminalSettlementText(conversationId, existing, confirmed)
-        } else {
-            mergeStreamText(
-                existing = oldText,
-                incoming = newText,
-                canUseSnapshotMerge = canUseSnapshotMerge,
-                incomingIsForwardDelta = incomingIsForwardDelta,
-                isCumulativeStream = isCumulativeStream,
-            )
-        }
-        val mergedText = textMerge.text
-        val oldCalls = existing.toolCalls
-        val newCalls = confirmed.toolCalls
-        val oldScore = oldCalls.count { !it.arguments.isNullOrBlank() }
-        val newScore = newCalls.count { !it.arguments.isNullOrBlank() }
-        val mergedCalls = if (newCalls.isEmpty() && oldCalls.isNotEmpty()) oldCalls
-            else if (oldCalls.isEmpty()) newCalls
-            else if (newScore >= oldScore) preserveSettledToolCalls(oldCalls, newCalls, existing.toolReturnContentByCallId)
-            else oldCalls
-        val merged = applyPendingToolReturns(
-            confirmed.copy(
-                content = mergedText,
-                toolCalls = mergedCalls,
-                approvalDecided = existing.approvalDecided || confirmed.approvalDecided,
-                approvalDecision = existing.approvalDecision ?: confirmed.approvalDecision,
-                toolReturnContent = confirmed.toolReturnContent ?: existing.toolReturnContent,
-                toolReturnIsError = confirmed.toolReturnIsError || existing.toolReturnIsError,
-                toolReturnContentByCallId = (existing.toolReturnContentByCallId + confirmed.toolReturnContentByCallId).toTimelinePersistentMap(),
-                toolReturnIsErrorByCallId = (existing.toolReturnIsErrorByCallId + confirmed.toolReturnIsErrorByCallId).toTimelinePersistentMap(),
-                toolReturnTruncationByCallId = (existing.toolReturnTruncationByCallId + confirmed.toolReturnTruncationByCallId).toTimelinePersistentMap(),
-                approvalRequestId = confirmed.approvalRequestId ?: existing.approvalRequestId,
-                attachments = existing.attachments.mergeIncomingImages(confirmed.attachments).toTimelinePersistentList(),
-                source = existing.source,
-                seqId = latestSeqId(existing.seqId, confirmed.seqId),
-            ),
-            pendingToolReturnsByCallId,
-        )
-        timeline = timeline.replaceByServerId(merged)
-        timeline = timeline.copy(liveCursor = confirmed.serverId)
-        pendingEvents += TimelineSyncEvent.StreamEventIngested(confirmed.serverId, message.messageType)
-        hotPathTelemetry(
-            "streamSubscriber.merged",
-            "serverId" attr confirmed.serverId,
-            "messageType" attr message.messageType,
-            "existingType" attr existing.messageType.name,
-            "oldLen" attr oldText.length,
-            "newLen" attr newText.length,
-            "mergedLen" attr mergedText.length,
-            "mergeBranch" attr textMerge.branch.name,
-            "mergeGarbleRisk" attr textMerge.garbleRisk,
-            "oldToolCalls" attr oldCalls.size,
-            "newToolCalls" attr newCalls.size,
-            "mergedToolCalls" attr mergedCalls.size,
-            "conversationId" attr conversationId,
-        )
-        textMerge.defensiveTelemetryName()?.let { eventName ->
-            hotPathTelemetry(
-                eventName,
-                "serverId" attr confirmed.serverId,
-                "messageType" attr message.messageType,
-                "oldLen" attr oldText.length,
-                "newLen" attr newText.length,
-                "mergedLen" attr mergedText.length,
-                "conversationId" attr conversationId,
-            )
-        }
-        return output()
-    }
+    if (existing != null) return mergeServerFrame(existing, confirmed)
+    val otidMatch = prev.findByOtid(confirmed.otid) as? TimelineEvent.Confirmed
+    if (otidMatch != null) return mergeOtidFrame(otidMatch, confirmed)
 
-    val otidMatch = timeline.findByOtid(confirmed.otid) as? TimelineEvent.Confirmed
-    if (otidMatch != null) {
-        // App Server assistant frames for one logical reply share a stable otid,
-        // while backend server ids may rotate per chunk. The chunk body can be a
-        // cumulative snapshot ("Got" -> "Got it") or an incremental token stream
-        // ("I" -> "'m" -> " Lester"), but seq ids still tell us whether an
-        // incoming frame is forward progress. Merge forward same-otid assistant
-        // text into the existing row instead of dropping it as an otid duplicate;
-        // distinct assistant messages carry distinct otids, so tool-mediated
-        // multi-assistant runs stay separate.
-        val bothAssistant = otidMatch.messageType == TimelineMessageType.ASSISTANT &&
-            confirmed.messageType == TimelineMessageType.ASSISTANT
-        val merge = if (bothAssistant) {
-            // letta-mobile-bn008 + letta-mobile-wucn: this path is reached for
-            // App Server assistant streams whose backend id ROTATES per chunk
-            // (findByServerId above would not match) but whose otid is STABLE
-            // (the Iroh server projects a synthesized per-stream otid onto
-            // every frame). The otid match itself is the stream-shape signal
-            // at this layer — confirmed.otid == otidMatch.otid by construction
-            // (findByOtid matched on confirmed.otid). The canUseSnapshotMerge
-            // here means the original seq-id ordering signal is also set
-            // (or the upstream EQUAL/CUMULATIVE gates would not fire), so the
-            // two gates are still OR'd inside mergeStreamText:
-            // canUseSnapshotMerge picks up the seq-id case; isCumulativeStream
-            // picks up the seq-id-missing case that this same-otid stream still
-            // belongs to as a cumulative stream from the Iroh App Server side.
-            mergeStreamText(
-                existing = otidMatch.content,
-                incoming = confirmed.content,
-                canUseSnapshotMerge = true,
-                incomingIsForwardDelta = otidMatch.seqId == null || confirmed.seqId == null ||
-                    confirmed.seqId > otidMatch.seqId,
-                // h30cy: for monotonic forward incremental tokens, a
-                // prefix/suffix byte coincidence is new text, not a stale resend;
-                // true cumulative snapshots still route to CUMULATIVE above.
-                incrementalForwardAppend = true,
-                isCumulativeStream = true,
-            )
-        } else {
-            null
-        }
-        if (merge != null && merge.text != otidMatch.content) {
-            val merged = otidMatch.copy(
-                content = merge.text,
-                seqId = latestSeqId(otidMatch.seqId, confirmed.seqId),
-                // Codex review P2: per-chunk backend ids route through this otid
-                // path, so the serverId-merge run-id promotion above never runs.
-                // Adopt the incoming frame's real run id when it supersedes a
-                // synthetic iroh-run-* id, so run-scoped grouping/collapse keys
-                // on the real run id.
-                runId = promoteRunId(otidMatch.runId, confirmed.runId),
-            )
-            timeline = timeline.replaceByServerId(merged)
-            // Keep the row's stable serverId as identity, but advance liveCursor
-            // to the just-ingested chunk id (codex review P2): reconcile uses
-            // liveCursor as the `after` cursor, so leaving it on the first chunk
-            // could make a long reply's reconcile miss later messages.
-            timeline = timeline.copy(liveCursor = confirmed.serverId)
-            pendingEvents += TimelineSyncEvent.StreamEventIngested(otidMatch.serverId, message.messageType)
-            hotPathTelemetry(
-                "streamSubscriber.otidCumulativeMerged",
-                "otid" attr confirmed.otid,
-                "serverId" attr otidMatch.serverId,
-                "incomingServerId" attr confirmed.serverId,
-                "oldLen" attr otidMatch.content.length,
-                "newLen" attr confirmed.content.length,
-                "mergedLen" attr merge.text.length,
-                "mergeBranch" attr merge.branch.name,
-                "conversationId" attr conversationId,
-            )
-            return output()
-        }
-        hotPathTelemetry(
-            "streamSubscriber.eventDeduped",
-            "reason" attr "otidSeen",
-            "otid" attr confirmed.otid,
-            "conversationId" attr conversationId,
-        )
-        return output()
+    // identityKeys always includes the raw otid. After this guard there cannot be
+    // another assistant with that otid in this immutable timeline.
+    if (isReplay(confirmed)) return unchanged()
+    applyForwardGrowthMerge(prev, confirmed, prev.conversationId)?.let {
+        return ingested(it.timeline, it.stableServerId)
     }
-    if (timeline.containsIdentityFor(confirmed)) {
+    applyObserverStreamPromotion(prev, confirmed, prev.conversationId)?.let {
+        return ingested(it.timeline, it.stableServerId)
+    }
+    return appendFrame(confirmed)
+}
+
+private fun TimelineReducerInput.isReplay(confirmed: TimelineEvent.Confirmed): Boolean {
+    if (prev.containsIdentityFor(confirmed)) {
         hotPathTelemetry(
             "streamSubscriber.eventDeduped",
             "reason" attr "semanticIdentitySeen",
             "serverId" attr confirmed.serverId,
-            "messageType" attr message.messageType,
-            "conversationId" attr conversationId,
+            "messageType" attr frame.messageType,
+            "conversationId" attr prev.conversationId,
         )
-        return output()
+        return true
     }
 
-    val prefixOrphanTarget = timeline.findSameRunAssistantPrefixOrBlankTarget(confirmed)
+    val prefixOrphanTarget = prev.findSameRunAssistantPrefixOrBlankTarget(confirmed)
     if (prefixOrphanTarget != null) {
         hotPathTelemetry(
             "streamSubscriber.assistantPrefixOrphanSkipped",
@@ -397,119 +156,187 @@ fun reduceStreamFrame(input: TimelineReducerInput): TimelineReducerOutput {
             "runId" attr (confirmed.runId ?: "<null>"),
             "incomingLen" attr confirmed.content.length,
             "existingLen" attr prefixOrphanTarget.content.length,
-            "conversationId" attr conversationId,
+            "conversationId" attr prev.conversationId,
         )
-        return output()
+        return true
     }
+    return false
+}
 
-    // letta-mobile-x1xnl: one-row-per-otid invariant. The App Server streams
-    // assistant deltas with a NEW backend letta-msg-* id per chunk but a STABLE
-    // otid. If — through a fanout/timing race — an increment reaches the append
-    // path while a row for this otid already exists (the earlier findByOtid
-    // merge above having been bypassed on a prior racing frame), appending would
-    // create a SECOND assistant row for the same message that the user sees as a
-    // stranded duplicate. Never let that happen: if a confirmed assistant row
-    // already carries this otid, merge into it (keyed by its stable serverId)
-    // instead of appending a new row. Distinct assistant messages carry distinct
-    // otids, so tool-mediated multi-assistant runs stay separate.
-    val otidRow = confirmed.otid
-        .takeIf { it.isNotBlank() && confirmed.messageType == TimelineMessageType.ASSISTANT }
-        ?.let { otid ->
-            timeline.events.firstOrNull { ev ->
-                ev is TimelineEvent.Confirmed &&
-                    ev.messageType == TimelineMessageType.ASSISTANT &&
-                    ev.otid == otid
-            } as? TimelineEvent.Confirmed
-        }
-    if (otidRow != null) {
-        // letta-mobile-bn008 + letta-mobile-wucn: the otidRow match is the
-        // stream-shape signal at this layer — confirmed.otid == otidRow.otid by
-        // construction (we filtered on it above). Same logic as the findByOtid
-        // merge: pass isCumulativeStream=true so EQUAL/CUMULATIVE still fire
-        // when both seq ids are absent. incrementalForwardAppend stays true
-        // so that monotonic incremental token deltas still APPEND instead of
-        // being dropped by the seq-gated branches below.
-        val merge = mergeStreamText(
-            existing = otidRow.content,
-            incoming = confirmed.content,
-            canUseSnapshotMerge = otidRow.seqId != null && confirmed.seqId != null,
-            incomingIsForwardDelta = otidRow.seqId == null || confirmed.seqId == null ||
-                confirmed.seqId > otidRow.seqId,
-            // h30cy: same-otid monotonic forward tokens must append even when
-            // their bytes coincide with existing prefix/suffix text.
-            incrementalForwardAppend = true,
-            isCumulativeStream = true,
-        )
-        val merged = otidRow.copy(
-            content = merge.text,
-            seqId = latestSeqId(otidRow.seqId, confirmed.seqId),
-        )
-        timeline = timeline.replaceByServerId(merged)
-        timeline = timeline.copy(liveCursor = otidRow.serverId)
-        pendingEvents += TimelineSyncEvent.StreamEventIngested(otidRow.serverId, message.messageType)
-        hotPathTelemetry(
-            "streamSubscriber.otidAppendMerged",
-            "otid" attr confirmed.otid,
-            "serverId" attr otidRow.serverId,
-            "incomingServerId" attr confirmed.serverId,
-            "mergedLen" attr merge.text.length,
-            "mergeBranch" attr merge.branch.name,
-            "conversationId" attr conversationId,
-        )
-        return output()
-    }
-
-    // letta-mobile-h30cy: real-wire forward-GROWTH merge. The App Server streams
-    // assistant deltas with a NEW sequential letta-msg id per fragment AND NO otid
-    // (captured live via app-server-iroh-probe: one reply = N fragments, ids
-    // letta-msg-1312..1334, otid=null, content grows monotonically). serverId
-    // rotates so findByServerId misses; otid is null so the otidRow merge misses;
-    // the same-run prefix target only catches REPLAY prefixes (existing longer).
-    // So each cumulative fragment appends → N rows = the on-device duplicate.
-    //
-    // Merge ONLY on STRICT forward growth: the immediately-preceding (last) event
-    // is a same-run assistant row AND the incoming content EXTENDS it
-    // (incoming.startsWith(existing) && incoming strictly longer). A second,
-    // observer-only fallback below may cross bounded intervening run events, but
-    // only when promoting a recognized synthetic observer run to a real run.
-    // This excludes:
-    //   • post-tool continuations — those START a new message ("Y" after a longer
-    //     prior assistant), where incoming is SHORTER, so existing.startsWith(incoming)
-    //     not incoming.startsWith(existing) → not a forward growth → not merged.
-    //   • distinct same-run assistant messages — no forward-prefix relationship.
-    applyForwardGrowthMerge(timeline, confirmed, conversationId)?.let { growth ->
-        timeline = growth.timeline
-        pendingEvents += TimelineSyncEvent.StreamEventIngested(growth.stableServerId, message.messageType)
-        return output()
-    }
-
-    applyObserverStreamPromotion(timeline, confirmed, conversationId)?.let { promotion ->
-        timeline = promotion.timeline
-        pendingEvents += TimelineSyncEvent.StreamEventIngested(promotion.stableServerId, message.messageType)
-        return output()
-    }
-
-    timeline = timeline.append(applyPendingToolReturns(confirmed, pendingToolReturnsByCallId))
-    timeline = timeline.copy(liveCursor = confirmed.serverId)
-    pendingEvents += TimelineSyncEvent.StreamEventIngested(confirmed.serverId, message.messageType)
+private fun TimelineReducerInput.appendFrame(confirmed: TimelineEvent.Confirmed): TimelineReducerOutput {
+    val (row, pending) = collectParkedReturns(confirmed)
+    val next = prev.append(row).copy(liveCursor = confirmed.serverId)
     hotPathTelemetry(
         "streamSubscriber.ingested",
         "serverId" attr confirmed.serverId,
-        "messageType" attr message.messageType,
-        "conversationId" attr conversationId,
+        "messageType" attr frame.messageType,
+        "conversationId" attr prev.conversationId,
     )
-    val mt = message.messageType
-    return output(
-        if (mt == "assistant_message" || mt == "tool_return_message") {
-            PendingIngestNotification(
-                serverId = confirmed.serverId,
-                messageType = mt,
-                contentPreview = confirmed.content.take(140).ifBlank { null },
-            )
-        } else {
-            null
-        }
+    val mt = frame.messageType
+    val notification = if (mt == "assistant_message" || mt == "tool_return_message") {
+        PendingIngestNotification(confirmed.serverId, mt, confirmed.content.take(140).ifBlank { null })
+    } else null
+    return ingested(next, confirmed.serverId, pending, notification)
+}
+
+private fun TimelineReducerInput.mergeServerFrame(
+    existing: TimelineEvent.Confirmed,
+    confirmed: TimelineEvent.Confirmed,
+): TimelineReducerOutput {
+    val syntheticLiveToRealFinal = existing.hasIrohSyntheticRunId() && !confirmed.hasIrohSyntheticRunId()
+    if (!syntheticLiveToRealFinal && existing.hasAlreadyIngestedStreamFrame(confirmed)) {
+        hotPathTelemetry(
+            "streamSubscriber.duplicateSeqSkipped",
+            "serverId" attr confirmed.serverId,
+            "messageType" attr frame.messageType,
+            "existingSeqId" attr existing.seqId,
+            "incomingSeqId" attr confirmed.seqId,
+            "conversationId" attr prev.conversationId,
+        )
+        return unchanged()
+    }
+    val textMerge = mergeFrameText(existing, confirmed, syntheticLiveToRealFinal)
+    val (merged, pending) = collectParkedReturns(existing.mergeDetails(confirmed, textMerge.text))
+    val next = prev.replaceByServerId(merged).copy(liveCursor = confirmed.serverId)
+    recordMerge(existing, confirmed, merged, textMerge)
+    return ingested(next, confirmed.serverId, pending)
+}
+
+private fun TimelineReducerInput.mergeFrameText(
+    existing: TimelineEvent.Confirmed,
+    confirmed: TimelineEvent.Confirmed,
+    promoted: Boolean,
+): StreamTextMergeResult {
+    val sequenced = existing.seqId != null && confirmed.seqId != null
+    val forward = sequenced && confirmed.seqId > existing.seqId
+    // Promotion with a higher sequence is still a forward delta. Otherwise
+    // fence the terminal snapshot so an older final cannot drop trailing words.
+    if (promoted && !forward) return mergeTerminalSettlementText(prev.conversationId, existing, confirmed)
+    return mergeStreamText(
+        existing = existing.content,
+        incoming = confirmed.content,
+        canUseSnapshotMerge = sequenced,
+        incomingIsForwardDelta = !sequenced || forward,
+        // Only stamped host frames are cumulative; SSE can reuse the same otid.
+        isCumulativeStream = confirmed.textSeq > 0,
     )
+}
+
+private fun TimelineEvent.Confirmed.mergeDetails(
+    confirmed: TimelineEvent.Confirmed,
+    mergedText: String,
+): TimelineEvent.Confirmed = confirmed.copy(
+    content = mergedText,
+    toolCalls = mergeCalls(confirmed.toolCalls),
+    approvalDecided = approvalDecided || confirmed.approvalDecided,
+    approvalDecision = approvalDecision ?: confirmed.approvalDecision,
+    toolReturnContent = confirmed.toolReturnContent ?: toolReturnContent,
+    toolReturnIsError = confirmed.toolReturnIsError || toolReturnIsError,
+    toolReturnContentByCallId =
+        (toolReturnContentByCallId + confirmed.toolReturnContentByCallId).toTimelinePersistentMap(),
+    toolReturnIsErrorByCallId =
+        (toolReturnIsErrorByCallId + confirmed.toolReturnIsErrorByCallId).toTimelinePersistentMap(),
+    toolReturnTruncationByCallId =
+        (toolReturnTruncationByCallId + confirmed.toolReturnTruncationByCallId).toTimelinePersistentMap(),
+    approvalRequestId = confirmed.approvalRequestId ?: approvalRequestId,
+    attachments = attachments.mergeIncomingImages(confirmed.attachments).toTimelinePersistentList(),
+    source = source,
+    seqId = latestSeqId(seqId, confirmed.seqId),
+)
+
+private fun TimelineEvent.Confirmed.mergeCalls(newCalls: PersistentList<ToolCall>): PersistentList<ToolCall> {
+    if (toolCalls.isEmpty()) return newCalls
+    if (newCalls.isEmpty()) return toolCalls
+    val oldScore = toolCalls.count { !it.arguments.isNullOrBlank() }
+    val newScore = newCalls.count { !it.arguments.isNullOrBlank() }
+    if (newScore < oldScore) return toolCalls
+    return preserveSettledToolCalls(toolCalls, newCalls, toolReturnContentByCallId)
+}
+
+private fun TimelineReducerInput.recordMerge(
+    existing: TimelineEvent.Confirmed,
+    confirmed: TimelineEvent.Confirmed,
+    merged: TimelineEvent.Confirmed,
+    textMerge: StreamTextMergeResult,
+) {
+    hotPathTelemetry(
+        "streamSubscriber.merged",
+        "serverId" attr confirmed.serverId,
+        "messageType" attr frame.messageType,
+        "existingType" attr existing.messageType.name,
+        "oldLen" attr existing.content.length,
+        "newLen" attr confirmed.content.length,
+        "mergedLen" attr merged.content.length,
+        "mergeBranch" attr textMerge.branch.name,
+        "mergeGarbleRisk" attr textMerge.garbleRisk,
+        "oldToolCalls" attr existing.toolCalls.size,
+        "newToolCalls" attr confirmed.toolCalls.size,
+        "mergedToolCalls" attr merged.toolCalls.size,
+        "conversationId" attr prev.conversationId,
+    )
+    textMerge.defensiveTelemetryName()?.let { eventName ->
+        hotPathTelemetry(
+            eventName,
+            "serverId" attr confirmed.serverId,
+            "messageType" attr frame.messageType,
+            "oldLen" attr existing.content.length,
+            "newLen" attr confirmed.content.length,
+            "mergedLen" attr merged.content.length,
+            "conversationId" attr prev.conversationId,
+        )
+    }
+}
+
+private fun TimelineReducerInput.mergeOtidFrame(
+    otidMatch: TimelineEvent.Confirmed,
+    confirmed: TimelineEvent.Confirmed,
+): TimelineReducerOutput {
+    // Rotating backend ids with one stable otid are a single assistant stream.
+    // Same-otid snapshots can be cumulative even in the absence of seq ids.
+    val bothAssistant = otidMatch.messageType == TimelineMessageType.ASSISTANT &&
+        confirmed.messageType == TimelineMessageType.ASSISTANT
+    val merge = if (bothAssistant) {
+        mergeStreamText(
+            existing = otidMatch.content,
+            incoming = confirmed.content,
+            canUseSnapshotMerge = true,
+            incomingIsForwardDelta = otidMatch.seqId == null || confirmed.seqId == null ||
+                confirmed.seqId > otidMatch.seqId,
+            // h30cy: for monotonic forward incremental tokens, a
+            // prefix/suffix byte coincidence is new text, not a stale resend;
+            // true cumulative snapshots still route to CUMULATIVE above.
+            incrementalForwardAppend = true,
+            isCumulativeStream = true,
+        )
+    } else null
+    if (merge != null && merge.text != otidMatch.content) {
+        val merged = otidMatch.copy(
+            content = merge.text,
+            seqId = latestSeqId(otidMatch.seqId, confirmed.seqId),
+            runId = promoteRunId(otidMatch.runId, confirmed.runId),
+        )
+        // Retain the row id but advance reconciliation past the incoming chunk.
+        val next = prev.replaceByServerId(merged).copy(liveCursor = confirmed.serverId)
+        hotPathTelemetry(
+            "streamSubscriber.otidCumulativeMerged",
+            "otid" attr confirmed.otid,
+            "serverId" attr otidMatch.serverId,
+            "incomingServerId" attr confirmed.serverId,
+            "oldLen" attr otidMatch.content.length,
+            "newLen" attr confirmed.content.length,
+            "mergedLen" attr merge.text.length,
+            "mergeBranch" attr merge.branch.name,
+            "conversationId" attr prev.conversationId,
+        )
+        return ingested(next, otidMatch.serverId)
+    }
+    hotPathTelemetry(
+        "streamSubscriber.eventDeduped",
+        "reason" attr "otidSeen",
+        "otid" attr confirmed.otid,
+        "conversationId" attr prev.conversationId,
+    )
+    return unchanged()
 }
 
 private fun StreamTextMergeResult.defensiveTelemetryName(): String? = when (branch) {
@@ -608,27 +435,23 @@ private fun Timeline.findSameRunAssistantPrefixOrBlankTarget(
     return events
         .asSequence()
         .filterIsInstance<TimelineEvent.Confirmed>()
-        .firstOrNull { existing ->
-            if (existing.messageType != TimelineMessageType.ASSISTANT) return@firstOrNull false
-            if (existing.serverId == incoming.serverId) return@firstOrNull false
-            val existingRunId = existing.runId?.takeIf { it.isNotBlank() }
-            if (existingRunId != null && !existingRunId.isCompatibleAssistantPrefixRunId(incomingRunId)) return@firstOrNull false
+        .firstOrNull { it.isReplayTarget(incoming, incomingRunId, incomingText) }
+}
 
-            // A stamped text frame belongs to its logical message, even when its
-            // opening text happens to prefix an earlier reply in the same run.
-            // Keep the prefix replay guard for unstamped frames, whose rotating
-            // server ids do not identify separate messages by themselves.
-            if (existing.hasDifferentStampedLogicalId(incoming)) return@firstOrNull false
-            if (!existing.content.trim().containsAssistantReplayPrefix(incomingText)) return@firstOrNull false
-
-            // letta-mobile-ujz3x: preserve the one-character first token of a
-            // genuine post-tool assistant continuation ("Y" -> "Yes ...") even
-            // though it may be a prefix of an earlier same-run assistant. The
-            // post-install replay bug, however, replays multi-character prefixes
-            // like "Got" with seqId=1; those should still be dropped.
-            if (existingRunId != null && incoming.seqId == 1 && incomingText.length <= 1) return@firstOrNull false
-            true
-        }
+private fun TimelineEvent.Confirmed.isReplayTarget(
+    incoming: TimelineEvent.Confirmed,
+    incomingRunId: String,
+    incomingText: String,
+): Boolean {
+    if (messageType != TimelineMessageType.ASSISTANT || serverId == incoming.serverId) return false
+    if (hasDifferentStampedLogicalId(incoming)) return false
+    val existingRunId = runId?.takeIf { it.isNotBlank() }
+    if (existingRunId != null) {
+        if (!existingRunId.isCompatibleAssistantPrefixRunId(incomingRunId)) return false
+        // Preserve a one-character first token of a genuine post-tool continuation.
+        if (incoming.seqId == 1 && incomingText.length <= 1) return false
+    }
+    return content.trim().containsAssistantReplayPrefix(incomingText)
 }
 
 private fun TimelineEvent.Confirmed.hasDifferentStampedLogicalId(incoming: TimelineEvent.Confirmed): Boolean =
@@ -666,7 +489,7 @@ private fun preserveSettledToolCalls(
     newCalls: List<ToolCall>,
     settledByCallId: PersistentMap<String, String>,
 ): PersistentList<ToolCall> {
-    if (oldCalls.isEmpty() || settledByCallId.isEmpty()) return newCalls.toPersistentList()
+    if (settledByCallId.isEmpty()) return newCalls.toPersistentList()
     val newIds = newCalls.mapTo(mutableSetOf()) { it.effectiveId.takeIf(String::isNotBlank) ?: "" }
     val preserved = oldCalls.filter { call ->
         val id = call.effectiveId.takeIf(String::isNotBlank) ?: return@filter false

@@ -57,7 +57,7 @@ private fun TimelineReducerInput.appendRow(incoming: TimelineEvent.Confirmed): T
     val pending = LinkedHashMap(pendingToolReturnsByCallId)
     val row = applyPendingToolReturns(incoming, pending)
     val next = prev.append(row).copy(liveCursor = row.serverId)
-    return ingested(next, row, pending.toTimelinePersistentMap(), row.appendNotification())
+    return ingested(next, row.serverId, pending.toTimelinePersistentMap(), row.appendNotification())
 }
 
 private fun TimelineEvent.Confirmed.appendNotification(): PendingIngestNotification? =
@@ -71,11 +71,11 @@ private fun TimelineReducerInput.updateRow(
     val advanced = existing.advancedBy(incoming) ?: return dropStale(existing, incoming)
     val (updated, pending) = collectParkedReturns(advanced)
     val next = prev.replaceByLogicalId(updated).copy(liveCursor = updated.serverId)
-    return ingested(next, updated, pending, null)
+    return ingested(next, updated.serverId, pending)
 }
 
 /** A later emission can list a call the row did not; a return parked for that call joins the row now. */
-private fun TimelineReducerInput.collectParkedReturns(
+internal fun TimelineReducerInput.collectParkedReturns(
     row: TimelineEvent.Confirmed,
 ): Pair<TimelineEvent.Confirmed, PersistentMap<String, ToolReturnMessage>> {
     val waiting = pendingToolReturnsByCallId
@@ -144,13 +144,13 @@ internal fun TimelineReducerInput.unchanged(): TimelineReducerOutput =
 
 internal fun TimelineReducerInput.ingested(
     next: Timeline,
-    row: TimelineEvent.Confirmed,
-    pending: PersistentMap<String, ToolReturnMessage>,
-    notification: PendingIngestNotification?,
+    serverId: String,
+    pending: PersistentMap<String, ToolReturnMessage> = pendingToolReturnsByCallId,
+    notification: PendingIngestNotification? = null,
 ): TimelineReducerOutput = TimelineReducerOutput(
     next = next,
     updatedPendingToolReturnsByCallId = pending,
-    emittedEvents = persistentListOf(TimelineSyncEvent.StreamEventIngested(row.serverId, frame.messageType)),
+    emittedEvents = persistentListOf(TimelineSyncEvent.StreamEventIngested(serverId, frame.messageType)),
     notification = notification,
 )
 
