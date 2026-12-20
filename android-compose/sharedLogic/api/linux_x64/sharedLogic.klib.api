@@ -31809,6 +31809,16 @@ abstract class ca.oculair.baken.ui.chat.session/ChatExtensionActions : ca.oculai
     open fun updateSearchQuery(kotlin/String) // ca.oculair.baken.ui.chat.session/ChatExtensionActions.updateSearchQuery|updateSearchQuery(kotlin.String){}[0]
 }
 
+final class <#A: ca.oculair.baken.data.chat.runtime/ChatConversationStore> ca.oculair.baken.data.chat.conversations.listing/SessionConversationList { // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList|null[0]
+    constructor <init>(kotlin.coroutines/SuspendFunction0<kotlin.collections/List<ca.oculair.baken.data.model/Agent>>, kotlin/Function0<kotlin.collections/Set<kotlin/String>> = ...) // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.<init>|<init>(kotlin.coroutines.SuspendFunction0<kotlin.collections.List<ca.oculair.baken.data.model.Agent>>;kotlin.Function0<kotlin.collections.Set<kotlin.String>>){}[0]
+
+    final fun forget(ca.oculair.baken.data.model/ConversationId) // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.forget|forget(ca.oculair.baken.data.model.ConversationId){}[0]
+    final fun hold(#A, kotlin.collections/List<ca.oculair.baken.data.model/Conversation>) // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.hold|hold(1:0;kotlin.collections.List<ca.oculair.baken.data.model.Conversation>){}[0]
+    final suspend fun changed(#A, kotlin.collections/Map<ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.model/AgentId?>): ca.oculair.baken.data.chat.conversations.listing/ListedConversations // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.changed|changed(1:0;kotlin.collections.Map<ca.oculair.baken.data.model.ConversationId,ca.oculair.baken.data.model.AgentId?>){}[0]
+    final suspend fun focus(#A, ca.oculair.baken.data.model/AgentId): ca.oculair.baken.data.chat.conversations.listing/ListedConversations // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.focus|focus(1:0;ca.oculair.baken.data.model.AgentId){}[0]
+    final suspend fun open(#A, kotlin/Boolean = ...): ca.oculair.baken.data.chat.conversations.listing/ListedConversations // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.open|open(1:0;kotlin.Boolean){}[0]
+}
+
 final class <#A: ca.oculair.baken.data.document/DocumentOp, #B: kotlin/Any?> ca.oculair.baken.data.document/BoundedHistory { // ca.oculair.baken.data.document/BoundedHistory|null[0]
     constructor <init>(#B, ca.oculair.baken.data.document/HistoryBudget, kotlin/Function1<#A, kotlin/Long>) // ca.oculair.baken.data.document/BoundedHistory.<init>|<init>(1:1;ca.oculair.baken.data.document.HistoryBudget;kotlin.Function1<1:0,kotlin.Long>){}[0]
 
@@ -32121,12 +32131,6 @@ final class <#A: kotlin/Any?> ca.oculair.baken.data.settings/SettingValue { // c
         final fun <get-current>(): kotlinx.coroutines.flow/StateFlow<#A> // ca.oculair.baken.data.settings/SettingValue.current.<get-current>|<get-current>(){}[0]
 
     final fun set(#A) // ca.oculair.baken.data.settings/SettingValue.set|set(1:0){}[0]
-}
-
-final class <#A: kotlin/Any?> ca.oculair.baken.util/ReadThroughConversationFleets { // ca.oculair.baken.util/ReadThroughConversationFleets|null[0]
-    constructor <init>(kotlin/Function1<#A, ca.oculair.baken.util/AgentConversationReader>) // ca.oculair.baken.util/ReadThroughConversationFleets.<init>|<init>(kotlin.Function1<1:0,ca.oculair.baken.util.AgentConversationReader>){}[0]
-
-    final fun fleetFor(#A): ca.oculair.baken.util/AgentConversationFleet // ca.oculair.baken.util/ReadThroughConversationFleets.fleetFor|fleetFor(1:0){}[0]
 }
 
 final class ca.oculair.baken.data.a2ui/A2uiAction { // ca.oculair.baken.data.a2ui/A2uiAction|null[0]
@@ -41166,6 +41170,22 @@ final class ca.oculair.baken.data.chat.branch/PendingDraft { // ca.oculair.baken
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.branch/PendingDraft.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.branch/PendingDraft.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.chat.branch/PendingDraft.toString|toString(){}[0]
+}
+
+final class ca.oculair.baken.data.chat.conversations.listing/ListedConversations { // ca.oculair.baken.data.chat.conversations.listing/ListedConversations|null[0]
+    constructor <init>(kotlin.collections/List<ca.oculair.baken.data.model/Conversation>, kotlin.collections/List<ca.oculair.baken.data.model/Agent>) // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.<init>|<init>(kotlin.collections.List<ca.oculair.baken.data.model.Conversation>;kotlin.collections.List<ca.oculair.baken.data.model.Agent>){}[0]
+
+    final val roster // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.roster|{}roster[0]
+        final fun <get-roster>(): kotlin.collections/List<ca.oculair.baken.data.model/Agent> // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.roster.<get-roster>|<get-roster>(){}[0]
+    final val rows // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.rows|{}rows[0]
+        final fun <get-rows>(): kotlin.collections/List<ca.oculair.baken.data.model/Conversation> // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.rows.<get-rows>|<get-rows>(){}[0]
+
+    final fun component1(): kotlin.collections/List<ca.oculair.baken.data.model/Conversation> // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<ca.oculair.baken.data.model/Agent> // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.component2|component2(){}[0]
+    final fun copy(kotlin.collections/List<ca.oculair.baken.data.model/Conversation> = ..., kotlin.collections/List<ca.oculair.baken.data.model/Agent> = ...): ca.oculair.baken.data.chat.conversations.listing/ListedConversations // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.copy|copy(kotlin.collections.List<ca.oculair.baken.data.model.Conversation>;kotlin.collections.List<ca.oculair.baken.data.model.Agent>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.toString|toString(){}[0]
 }
 
 final class ca.oculair.baken.data.chat.conversations/ClientCommandRoutes { // ca.oculair.baken.data.chat.conversations/ClientCommandRoutes|null[0]

@@ -57,9 +57,9 @@ import ca.oculair.baken.util.Telemetry
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import ca.oculair.baken.data.chat.runtime.agentConversationReader
+import ca.oculair.baken.data.chat.conversations.listing.ListedConversations
+import ca.oculair.baken.data.chat.conversations.listing.SessionConversationList
 import ca.oculair.baken.util.runCatchingCancellable
-import ca.oculair.baken.util.ReadThroughConversationFleets
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -217,7 +217,6 @@ class DesktopChatController(
             .collect { _replyPresence.value = it }
     }
 
-
     /** Per-conversation run phases, reduced from runtime events for shell presence. */
     val runs: StateFlow<Map<String, ConversationRunState>> = runRegistry.runs
 
@@ -272,9 +271,9 @@ class DesktopChatController(
         onEscalateRetryConnection = ::retryConnection,
     )
 
-    /** Reconnecting re-reads the roster, preferring whatever the user was already looking at. */
+    /** A reconnect re-reads the bounded recents page, never one agent at a time, and keeps the selection. */
     private suspend fun onTransportConnected() {
-        runCatching { reloadConversationsAndSelect(preferConversationId = null) }
+        runCatching { reloadConversationsAndSelect(preferConversationId = null, reconnect = true) }
     }
 
     /** Auth failures terminate roster loading; other disconnects may reconnect. */
@@ -347,7 +346,6 @@ class DesktopChatController(
 
     private fun RemoteSendAttempt.turnIdentity() = ActiveTurnIdentity(localMessageId.value, "runtime:${localMessageId.value}")
 
-
     private fun bindGateway(next: DesktopChatGateway?) {
         if (gateway !== next) {
             _deletingConversationIds.value = emptySet()
@@ -398,12 +396,16 @@ class DesktopChatController(
         conversationPushJob = conversationChanges?.let { transport ->
             scope.launch {
                 observeConversationInvalidations(transport.conversationChanges()) { dirty ->
-                    runCatchingCancellable { refreshConversationRoster(dirty) }
+                    runCatchingCancellable { refreshConversationRoster { conversationList.changed(it, dirty) } }
                         .onFailure { Telemetry.error(TELEMETRY_TAG, "roster.refreshFailed", it) }
                 }
             }
         }
     }
+
+    /** The focused agent's own conversations, read once per gateway; the only per-agent read the list makes. */
+    internal fun focusAgent(agentId: String): Job? = if (closed || agentId.isBlank()) null
+    else scope.launch { runCatchingCancellable { refreshConversationRoster { conversationList.focus(it, AgentId(agentId)) } } }
 
     fun retryConnection() {
         if (closed) return
@@ -586,7 +588,7 @@ class DesktopChatController(
         if (closed) return
         val (listed, startedOn) = pendingDeletes.remove(conversationId) ?: (null to deletionUndo.backendGeneration)
         if (startedOn != deletionUndo.backendGeneration) return
-        activeTurns.delete(ConversationId(conversationId), behavior)
+        ConversationId(conversationId).let { activeTurns.delete(it, behavior); conversationList.forget(it) }
         deletionUndo.offer(conversationId, listed, behavior, startedOn)
         if (behavior == ConversationDeleteBehavior.MovesToArchived) {
             _state.update { current ->
@@ -631,7 +633,7 @@ class DesktopChatController(
     private suspend fun restoreAndRelist(target: DesktopChatGateway, offer: DesktopDeletionUndo.Offer) {
         try {
             target.restoreDeletedConversation(offer.conversationId, offer.wasArchived)
-            if (!refreshConversationRoster()) putBackListedRow(offer)
+            if (!refreshConversationRoster { conversationList.open(it) }) putBackListedRow(offer)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (t: Throwable) {
@@ -672,6 +674,7 @@ class DesktopChatController(
                 if (!isCurrent()) return@launch
                 check(created.agentId.value == agentId) { "Created conversation belongs to another agent" }
                 models.picks.seedFromHost(listOf(created))
+                conversationList.hold(source, listOf(created))
                 val row = listOf(created).toChatConversationSummaries().single()
                 _state.update { it.copy(conversations = listOf(row) + it.conversations.filterNot { item -> item.id == row.id }) }
                 unsentConversationId = created.id.value
@@ -692,7 +695,7 @@ class DesktopChatController(
         unsentConversationId = null
         val gw = gateway ?: return
         scope.launch {
-            runCatching { gw.deleteConversation(pending) }
+            runCatching { gw.deleteConversation(pending); conversationList.forget(ConversationId(pending)) }
                 .onSuccess {
                     if (!closed && gateway === gw) {
                         _state.update { current ->
@@ -735,6 +738,7 @@ class DesktopChatController(
         if (closed || gateway !== source) throw CancellationException("Chat source changed")
         check(conversation.agentId == agent.id) { "Created conversation belongs to another agent" }
         models.picks.seedFromHost(listOf(conversation))
+        conversationList.hold(source, listOf(conversation))
         val row = listOf(conversation).toChatConversationSummaries(mapOf(agent.id.value to agent.name)).single()
         _state.update { it.copy(conversations = listOf(row) + it.conversations.filterNot { item -> item.id == row.id }) }
         return ca.oculair.baken.data.agenteditor.AgentCreated(agent.id.value, conversation.id.value)
@@ -777,7 +781,7 @@ class DesktopChatController(
 
         override suspend fun openBranch(branch: OpenedBranch) {
             if (closed) return
-            gateway?.let { inheritWorkingDirectory(it, branch) }
+            gateway?.let { inheritWorkingDirectory(it, branch); conversationList.hold(it, listOf(branch.conversation)) }
             reloadConversationsAndSelect(preferConversationId = branch.conversation.id.value)
             applyBranchDraft(branch.draft)
         }
@@ -1110,12 +1114,15 @@ class DesktopChatController(
         }
     }
 
-    /** Each agent's conversations over the current gateway, read through (the list has no "load more"). */
-    private val fleets = ReadThroughConversationFleets<DesktopChatGateway> { it.agentConversationReader() }
+    /** The shared bounded listing (recents, focused agents, pins; never the roster). A page may omit the open chat: it stays. */
+    private val conversationList =
+        SessionConversationList<DesktopChatGateway>(rosterProvider) { conversationManagement.pinnedConversationIds.value }
 
-    private suspend fun reloadConversationsAndSelect(preferConversationId: String?) {
+    private suspend fun reloadConversationsAndSelect(preferConversationId: String?, reconnect: Boolean = false) {
         val nextGateway = gateway ?: return
-        val summaries = loadConversationSummaries(nextGateway)
+        val summaries = loadConversationSummaries { conversationList.open(nextGateway, reconnect) }.let { rows ->
+            rows + listOfNotNull(_state.value.selectedConversation?.takeIf { s -> rows.none { it.id == s.id } })
+        }
         if (closed || gateway !== nextGateway) return
         val loadedRuntime = _state.updateAndGet { current ->
             val beforeLoad = current.runtimeState
@@ -1128,13 +1135,8 @@ class DesktopChatController(
             ?: loadedRuntime.selectedConversationId
         selectedId?.let { selectRemoteConversation(it, loadedRuntime.selectionGeneration) }
     }
-    private suspend fun loadConversationSummaries(
-        nextGateway: DesktopChatGateway,
-        dirty: Map<ConversationId, AgentId?>? = null,
-    ): List<ChatConversationSummary> {
-        val (conversations, roster) = fleets.fleetFor(nextGateway).refreshForInvalidations(dirty, rosterProvider) {
-            nextGateway.getConversation(it.value)
-        }
+    private suspend fun loadConversationSummaries(read: suspend () -> ListedConversations): List<ChatConversationSummary> {
+        val (conversations, roster) = read()
         models.picks.seedFromHost(conversations) // dxz5s: host overrides, before any selection reads them
         // Every listed conversation is a roster agent's, so the roster names them all.
         val agentNamesById = _state.value.conversations.mapNotNull { row -> row.agentId?.let { it to row.agentName } }.toMap() +
@@ -1143,13 +1145,13 @@ class DesktopChatController(
             .map { if (it.id in locallyArchivedIds) it.copy(archived = true) else it }
     }
 
-    /** Refresh the catalog without selecting a chat or disturbing its active timeline. */
-    private suspend fun refreshConversationRoster(dirty: Map<ConversationId, AgentId?>? = null): Boolean {
+    /** Refresh the catalog without selecting a chat or disturbing its active timeline: a push, a focus or an explicit re-list. */
+    private suspend fun refreshConversationRoster(read: suspend (DesktopChatGateway) -> ListedConversations): Boolean {
         val nextGateway = gateway?.takeUnless { closed } ?: return false
         val runtime = _state.value.runtimeState
         if (!runtime.isRemoteBacked || runtime.connectionState !in ROSTER_REFRESHABLE_STATES) return false
         val deleting = _deletingConversationIds.value
-        val summaries = loadConversationSummaries(nextGateway, dirty).filterNot { it.id in deleting }
+        val summaries = loadConversationSummaries { read(nextGateway) }.filterNot { it.id in deleting }
         if (closed || gateway !== nextGateway) return false
         mergeConversationRoster(summaries)
         return true

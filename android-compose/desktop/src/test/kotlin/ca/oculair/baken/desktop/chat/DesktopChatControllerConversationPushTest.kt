@@ -454,8 +454,9 @@ class DesktopChatControllerConversationPushTest {
         assertEquals(generation, stateAfterPush.selectionGeneration)
         assertEquals("keep draft", stateAfterPush.composerText)
         assertEquals(listOf(AgentId("agent-0")), afterBurst, "one owning-agent read serves the entire queued burst")
-        assertEquals(setOf(AgentId("agent-0"), AgentId("agent-1")), gateway.requests.toSet())
-        assertEquals(2, gateway.requests.size, "reconnect reconciles both agents")
+        // letta-mobile-ca0qw: a reconnect never re-lists the roster agent by agent (it was one read per agent).
+        assertEquals(emptyList(), gateway.requests.toList(), "a reconnect lists no agent")
+        assertEquals("Updated", controller.state.value.conversations.first { it.id == "target" }.title, "a reconnect keeps the list")
         controller.close()
     }
 
