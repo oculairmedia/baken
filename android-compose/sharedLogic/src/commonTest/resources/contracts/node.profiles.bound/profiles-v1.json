@@ -1,0 +1,21 @@
+{
+  "method": "node.profiles.bound",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/node/control/NodeControlMethods.kt",
+  "cases": [
+    {
+      "name": "admin_without_core",
+      "context": {"authenticated":true,"authenticated_endpoint_id":"paired-device","paired_device":true,"granted_capabilities":["admin.full"]},
+      "host_state": {"controller_state":"connected"},
+      "params": {},
+      "expected_response": {"type":"admin_rpc_response","request_id":"contract","success":false,"error":"core_off"}
+    },
+    {
+      "name": "scoped_admin",
+      "context": {"authenticated":true,"authenticated_endpoint_id":"paired-device","paired_device":true,"granted_capabilities":["admin.full"],"authorized_agent_ids":["agent-a"]},
+      "host_state": {"controller_state":"connected"},
+      "params": {},
+      "expected_response": {"type":"admin_rpc_response","request_id":"contract","success":false,"error":"permission_denied"}
+    }
+  ]
+}
