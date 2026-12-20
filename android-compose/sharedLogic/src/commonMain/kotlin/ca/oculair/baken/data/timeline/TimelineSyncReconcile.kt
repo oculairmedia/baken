@@ -92,19 +92,22 @@ private fun Timeline.mergeOneServerMessage(msg: LettaMessage): ConfirmedServerMe
     }
     // A row this device already holds may have kept an image only as a size pointer; the
     // server copy carries the bytes, so fill them in before skipping it as known.
-    val filled = withImagePlaceholdersFilledBy(confirmed)
-    if (filled.containsIdentityFor(confirmed)) return ConfirmedServerMergeResult(filled, false)
-    val existingByServerId = filled.findByServerId(confirmed.serverId, confirmed.messageType)
-    if (existingByServerId == null && filled.recentTailContainsEquivalent(confirmed)) {
+    return withImagePlaceholdersFilledBy(confirmed).mergeUnlessAlreadyKnown(confirmed)
+}
+
+private fun Timeline.mergeUnlessAlreadyKnown(confirmed: TimelineEvent.Confirmed): ConfirmedServerMergeResult {
+    if (containsIdentityFor(confirmed)) return ConfirmedServerMergeResult(this, false)
+    val existingByServerId = findByServerId(confirmed.serverId, confirmed.messageType)
+    if (existingByServerId == null && recentTailContainsEquivalent(confirmed)) {
         Telemetry.event(
             "TimelineSync", "recentReconcile.contentDeduped",
-            "conversationId" attr filled.conversationId,
+            "conversationId" attr conversationId,
             "serverId" attr confirmed.serverId,
             "messageType" attr confirmed.messageType.name,
         )
-        return ConfirmedServerMergeResult(filled, false)
+        return ConfirmedServerMergeResult(this, false)
     }
-    return filled.mergeConfirmedServerMessage(confirmed)
+    return mergeConfirmedServerMessage(confirmed)
 }
 
 private data class ConfirmedServerMergeResult(val timeline: Timeline, val merged: Boolean)
