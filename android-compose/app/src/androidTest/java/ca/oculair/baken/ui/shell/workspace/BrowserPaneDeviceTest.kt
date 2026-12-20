@@ -41,6 +41,17 @@ class BrowserPaneDeviceTest {
         evaluate(web, "document.getElementById('refresh').click()")
         assertEquals("\"updated\"", evaluate(web, "document.getElementById('status').textContent"))
         assertEquals("true", evaluate(web, NO_PLUGIN_BRIDGE))
+        for (storage in listOf("localStorage", "sessionStorage")) {
+            val probe = """
+                (() => {
+                    $storage.setItem('listing-test', 'ready');
+                    const value = $storage.getItem('listing-test');
+                    $storage.removeItem('listing-test');
+                    return value;
+                })()
+            """.trimIndent()
+            assertEquals(storage, "\"ready\"", evaluate(web, probe))
+        }
     }
 
     private fun evaluate(web: WebView, script: String): String? {

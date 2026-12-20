@@ -40,8 +40,9 @@ internal actual fun BrowserPane(
                     WebViewCompat.setProfile(this, "shell-browser")
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
-                    // Dashboards run scripts in this separate profile, without a native plugin bridge.
+                    // Listing and consent scripts need origin storage inside this isolated profile.
                     settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
                     val client = BrowserPaneClient(controls)
                     webViewClient = client
                     webChromeClient = object : WebChromeClient() {
