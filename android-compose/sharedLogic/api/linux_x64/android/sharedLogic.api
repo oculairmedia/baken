@@ -43085,6 +43085,12 @@ public final class ca/oculair/baken/data/node/control/profile/ProfileSelection$E
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/node/control/remote/PairedExecution {
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/node/control/ExecutionPickerSource;Lca/oculair/baken/data/node/placement/AgentReplicationSource;)V
+	public final fun getPickers ()Lca/oculair/baken/data/node/control/ExecutionPickerSource;
+	public final fun getReplication ()Lca/oculair/baken/data/node/placement/AgentReplicationSource;
+}
+
 public final class ca/oculair/baken/data/node/core/AndroidCoreNodeDirs {
 	public static final field INSTANCE Lca/oculair/baken/data/node/core/AndroidCoreNodeDirs;
 	public final fun lightNode (Landroid/content/Context;)Ljava/io/File;
@@ -44275,6 +44281,13 @@ public final class ca/oculair/baken/data/node/placement/ReplicationIndicator$Mov
 
 public final class ca/oculair/baken/data/node/placement/ReplicationIndicator$NoHolder : ca/oculair/baken/data/node/placement/ReplicationIndicator {
 	public static final field INSTANCE Lca/oculair/baken/data/node/placement/ReplicationIndicator$NoHolder;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/node/placement/ReplicationIndicator$RemoteHolder : ca/oculair/baken/data/node/placement/ReplicationIndicator {
+	public static final field INSTANCE Lca/oculair/baken/data/node/placement/ReplicationIndicator$RemoteHolder;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

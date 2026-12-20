@@ -11,4 +11,5 @@
     <string name="shell_replication_this_device">This device</string>
     <string name="shell_replication_side_lane_full">The side area already holds %1$d views. Close one of them to make room for Devices.</string>
     <string name="shell_replication_not_shown">The layout changed before Devices could be shown. Try again.</string>
+    <string name="shell_replication_remote_holder">Runs on %1$s</string>
 </resources>

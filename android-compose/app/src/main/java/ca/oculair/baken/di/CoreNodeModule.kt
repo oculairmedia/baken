@@ -18,6 +18,9 @@ import ca.oculair.baken.data.repository.api.ISettingsRepository
 import ca.oculair.baken.data.security.KeystoreIrohIdentityStore
 import ca.oculair.baken.data.session.ProcessScope
 import ca.oculair.baken.data.settings.CoreNodeSettings
+import ca.oculair.baken.data.node.control.remote.PairedExecution
+import ca.oculair.baken.data.session.SessionManager
+import kotlinx.coroutines.flow.map
 import dagger.Lazy
 import dagger.Module
 import dagger.Provides
@@ -56,23 +59,27 @@ object CoreNodeModule {
         return CoreNodeActivation(scope, KeystoreIrohIdentityStore.forApp(context), config)
     }
 
-    /**
-     * Where the shell reads where an agent runs: the phone's core node, built only once something first reads it. It
-     * is a loopback light node, so it reads placement but starts no move to another device.
-     */
+    /** The remote session or this phone's loopback core, never both for the same picker. */
     @Provides
     @Singleton
-    fun provideExecutionPickers(activation: Lazy<CoreNodeActivation>): ExecutionPickerSource =
-        lazyExecutionPickerSource({ activation.get() }, reachesPeers = false)
+    fun provideExecution(
+        activation: Lazy<CoreNodeActivation>,
+        sessions: SessionManager,
+        @ProcessScope scope: CoroutineScope,
+    ): PairedExecution = PairedExecution(
+        scope,
+        sessions.currentGraph.map { graph ->
+            graph.channelTransport.takeUnless { graph.capturedConfig?.mode == ca.oculair.baken.data.model.LettaConfig.Mode.LOCAL }
+        },
+        lazyExecutionPickerSource({ activation.get() }, reachesPeers = false),
+        lazyAgentReplicationSource { activation.get().node },
+    )
 
-    /**
-     * Where the shell reads where an agent runs and whether the phone's copy is current (replication-v1), over the same
-     * core node, built only once something first reads it.
-     */
     @Provides
-    @Singleton
-    fun provideAgentReplication(activation: Lazy<CoreNodeActivation>): AgentReplicationSource =
-        lazyAgentReplicationSource { activation.get().node }
+    fun provideExecutionPickers(execution: PairedExecution): ExecutionPickerSource = execution.pickers
+
+    @Provides
+    fun provideAgentReplication(execution: PairedExecution): AgentReplicationSource = execution.replication
 
     @Provides
     @Singleton

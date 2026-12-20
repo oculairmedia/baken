@@ -4,7 +4,7 @@ import ca.oculair.baken.data.repository.api.dismissAction
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.CompositionLocalProvider
+import ca.oculair.baken.ui.shell.execution.ProvidePairedExecution
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -80,7 +80,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
     val shortcuts = rememberDesktopShortcuts(context, frame)
     val dialogs = rememberDesktopFileDialogs()
     val onWindowWidthChanged: (Float) -> Unit = { if (phone == null) layout.controller.dispatch(ShellLayoutEvent.WindowWidthChanged(it)) }
-    CompositionLocalProvider(
+    ProvidePairedExecution(context.core.iroh.transport.takeIf { shouldBindIrohTransport(context.core.bootstrap.activeConfig) },
         LocalDesktopPermissionModeSettings provides context.core.bootstrap.dataBindings.permissionModeSettings,
         LocalAttentionPrefs provides context.core.attentionPrefs,
         ca.oculair.baken.ui.runtime.LocalAgentDefaults provides context.core.agentDefaults,

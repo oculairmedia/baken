@@ -30,6 +30,9 @@ sealed interface ReplicationIndicator {
     /** This node holds the agent. */
     data object HeldHere : ReplicationIndicator
 
+    /** A paired host confirmed placement, not replica freshness on the viewing device. */
+    data object RemoteHolder : ReplicationIndicator
+
     /** The agent is moving between nodes. */
     data object Moving : ReplicationIndicator
 
