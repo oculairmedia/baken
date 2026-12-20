@@ -191,7 +191,7 @@ fun highlightToolOutputText(
 ): List<ToolOutputHighlightSpan> = when (mode) {
     ToolOutputHighlightMode.None -> emptyList()
     ToolOutputHighlightMode.Json -> highlightJsonOutput(text)
-    ToolOutputHighlightMode.Code -> highlightCodeOutput(text, languageHint)
+    ToolOutputHighlightMode.Code -> CodeHighlights(text).collect(languageHint)
     ToolOutputHighlightMode.Shell -> highlightShellOutput(text)
     ToolOutputHighlightMode.Log -> highlightLogOutput(text)
     ToolOutputHighlightMode.Table -> highlightTableOutput(text)
@@ -232,125 +232,105 @@ internal fun highlightJsonOutput(text: String): List<ToolOutputHighlightSpan> {
     return spans
 }
 
-internal fun highlightCodeOutput(text: String, languageHint: String?): List<ToolOutputHighlightSpan> {
-    val spans = mutableListOf<ToolOutputHighlightSpan>()
-    val occupied = BooleanArray(text.length)
+private class CodeHighlights(private val text: String) {
+    private val spans = mutableListOf<ToolOutputHighlightSpan>()
+    private val occupied = BooleanArray(text.length)
 
-    fun addTracked(start: Int, end: Int, kind: ToolOutputHighlightKind) {
-        if (spans.addValid(start, end, kind)) {
-            occupied.mark(start, end)
+    // Each pass reserves its matches against all later passes. Keep the order even at the span limit.
+    fun collect(languageHint: String?): List<ToolOutputHighlightSpan> {
+        reserveCommentsAndStrings(languageHint.allowsHashComments())
+        reserveMatches(keywordRegex(languageHint), ToolOutputHighlightKind.Keyword)
+        reserveMatches(codeNumberRegex, ToolOutputHighlightKind.Number)
+        reserveMatches(codeFunctionRegex, ToolOutputHighlightKind.Function)
+        addPunctuation()
+        return spans
+    }
+
+    private fun reserveCommentsAndStrings(hashComments: Boolean) {
+        var index = 0
+        while (index < text.length && spans.hasHighlightBudget()) {
+            index = when {
+                text.startsWith("/*", index) -> {
+                    val end = text.indexOf("*/", index + 2).takeIf { it >= 0 }?.plus(2) ?: text.length
+                    reserve(index, end, ToolOutputHighlightKind.Comment)
+                }
+                text.startsWith("//", index) || (hashComments && text[index] == '#') ->
+                    reserve(index, text.lineEnd(index), ToolOutputHighlightKind.Comment)
+                text[index] in "\"'`" -> reserve(index, scanQuotedString(text, index), ToolOutputHighlightKind.StringLiteral)
+                else -> index + 1
+            }
         }
     }
 
-    var index = 0
-    while (index < text.length) {
-        when {
-            text.startsWith("//", index) -> {
-                val end = text.indexOf('\n', index).takeIf { it >= 0 } ?: text.length
-                addTracked(index, end, ToolOutputHighlightKind.Comment)
-                index = end
-            }
-            text.startsWith("/*", index) -> {
-                val end = text.indexOf("*/", index + 2).takeIf { it >= 0 }?.plus(2) ?: text.length
-                addTracked(index, end, ToolOutputHighlightKind.Comment)
-                index = end
-            }
-            text[index] == '#' && languageHint.allowsHashComments() -> {
-                val end = text.indexOf('\n', index).takeIf { it >= 0 } ?: text.length
-                addTracked(index, end, ToolOutputHighlightKind.Comment)
-                index = end
-            }
-            text[index] == '"' || text[index] == '\'' || text[index] == '`' -> {
-                val end = scanQuotedString(text, index)
-                addTracked(index, end, ToolOutputHighlightKind.StringLiteral)
-                index = end
-            }
-            else -> index++
+    private fun reserveMatches(regex: Regex, kind: ToolOutputHighlightKind) {
+        for (match in regex.findAll(text)) {
+            if (!spans.hasHighlightBudget()) return
+            val range = match.range
+            if (range.none { occupied[it] }) reserve(range.first, range.last + 1, kind)
         }
     }
 
-    for (match in keywordRegex(languageHint).findAll(text)) {
-        if (!spans.hasHighlightBudget()) break
-        addIfClear(spans, occupied, match.range.first, match.range.last + 1, ToolOutputHighlightKind.Keyword)
+    private fun reserve(start: Int, end: Int, kind: ToolOutputHighlightKind): Int {
+        if (spans.addValid(start, end, kind)) occupied.fill(true, start, end)
+        return end
     }
-    for (match in codeNumberRegex.findAll(text)) {
-        if (!spans.hasHighlightBudget()) break
-        addIfClear(spans, occupied, match.range.first, match.range.last + 1, ToolOutputHighlightKind.Number)
-    }
-    for (match in codeFunctionRegex.findAll(text)) {
-        if (!spans.hasHighlightBudget()) break
-        addIfClear(spans, occupied, match.range.first, match.range.last + 1, ToolOutputHighlightKind.Function)
-    }
-    for (position in text.indices) {
-        if (!spans.hasHighlightBudget()) break
-        val char = text[position]
-        if (char in codePunctuation && !occupied[position]) {
-            spans.addValid(position, position + 1, ToolOutputHighlightKind.Punctuation)
+
+    private fun addPunctuation() {
+        for (index in text.indices) {
+            if (!spans.hasHighlightBudget()) return
+            if (!occupied[index] && text[index] in codePunctuation) {
+                spans.addValid(index, index + 1, ToolOutputHighlightKind.Punctuation)
+            }
         }
     }
-    return spans
 }
 
-internal fun highlightShellOutput(text: String): List<ToolOutputHighlightSpan> {
-    val spans = highlightLogOutput(text).toMutableList()
+private fun String.lineEnd(start: Int) = indexOf('\n', start).takeIf { it >= 0 } ?: length
+
+private fun highlightShellOutput(text: String): List<ToolOutputHighlightSpan> {
+    val spans = highlightLogOutput(text)
     var lineStart = 0
-    for (line in text.split('\n')) {
+    for (line in text.splitToSequence('\n')) {
         if (!spans.hasHighlightBudget()) break
-        val promptLength = when {
-            line.startsWith("$ ") -> 2
-            line.startsWith("> ") -> 2
-            line.startsWith("PS> ") -> 4
-            else -> 0
-        }
-        if (promptLength > 0) {
-            spans.addValid(lineStart, lineStart + promptLength, ToolOutputHighlightKind.Prompt)
-            val commandStart = lineStart + promptLength
-            val commandEnd = findShellCommandEnd(text, commandStart, lineStart + line.length)
-            spans.addValid(commandStart, commandEnd, ToolOutputHighlightKind.Keyword)
-            for (match in shellFlagRegex.findAll(line)) {
-                if (!spans.hasHighlightBudget()) break
-                val start = lineStart + match.range.first
-                val end = lineStart + match.range.last + 1
-                if (start >= commandEnd) {
-                    spans.addValid(start, end, ToolOutputHighlightKind.Literal)
-                }
-            }
-        }
+        spans.addShellLine(line, lineStart)
         lineStart += line.length + 1
     }
     return spans
 }
 
-internal fun highlightLogOutput(text: String): List<ToolOutputHighlightSpan> {
-    val spans = mutableListOf<ToolOutputHighlightSpan>()
-    for (match in errorWordRegex.findAll(text)) {
-        if (!spans.hasHighlightBudget()) break
-        spans.addValid(match.range.first, match.range.last + 1, ToolOutputHighlightKind.Error)
+private fun MutableList<ToolOutputHighlightSpan>.addShellLine(line: String, offset: Int) {
+    val prompt = when {
+        line.startsWith("$ ") || line.startsWith("> ") -> 2
+        line.startsWith("PS> ") -> 4
+        else -> return
     }
-    for (match in warningWordRegex.findAll(text)) {
-        if (!spans.hasHighlightBudget()) break
-        spans.addValid(match.range.first, match.range.last + 1, ToolOutputHighlightKind.Warning)
+    addValid(offset, offset + prompt, ToolOutputHighlightKind.Prompt)
+    var commandEnd = prompt
+    while (commandEnd < line.length && !line[commandEnd].isWhitespace()) commandEnd++
+    addValid(offset + prompt, offset + commandEnd, ToolOutputHighlightKind.Keyword)
+    for (match in shellFlagRegex.findAll(line, commandEnd)) {
+        if (!hasHighlightBudget()) break
+        addValid(offset + match.range.first, offset + match.range.last + 1, ToolOutputHighlightKind.Literal)
     }
-    for (match in successWordRegex.findAll(text)) {
-        if (!spans.hasHighlightBudget()) break
-        spans.addValid(match.range.first, match.range.last + 1, ToolOutputHighlightKind.Success)
-    }
-    for (match in codeNumberRegex.findAll(text)) {
-        if (!spans.hasHighlightBudget()) break
-        spans.addValid(match.range.first, match.range.last + 1, ToolOutputHighlightKind.Number)
-    }
-    return spans
 }
 
-internal fun highlightTableOutput(text: String): List<ToolOutputHighlightSpan> {
-    val spans = mutableListOf<ToolOutputHighlightSpan>()
-    val headerEnd = text.indexOf('\n').takeIf { it >= 0 } ?: text.length
-    spans.addValid(0, headerEnd, ToolOutputHighlightKind.Header)
-    for (match in codeNumberRegex.findAll(text)) {
-        if (!spans.hasHighlightBudget()) break
-        spans.addValid(match.range.first, match.range.last + 1, ToolOutputHighlightKind.Number)
+private fun highlightLogOutput(text: String) = mutableListOf<ToolOutputHighlightSpan>().apply {
+    addMatches(text, errorWordRegex, ToolOutputHighlightKind.Error)
+    addMatches(text, warningWordRegex, ToolOutputHighlightKind.Warning)
+    addMatches(text, successWordRegex, ToolOutputHighlightKind.Success)
+    addMatches(text, codeNumberRegex, ToolOutputHighlightKind.Number)
+}
+
+private fun highlightTableOutput(text: String) = mutableListOf<ToolOutputHighlightSpan>().apply {
+    addValid(0, text.lineEnd(0), ToolOutputHighlightKind.Header)
+    addMatches(text, codeNumberRegex, ToolOutputHighlightKind.Number)
+}
+
+private fun MutableList<ToolOutputHighlightSpan>.addMatches(text: String, regex: Regex, kind: ToolOutputHighlightKind) {
+    for (match in regex.findAll(text)) {
+        if (!hasHighlightBudget()) break
+        addValid(match.range.first, match.range.last + 1, kind)
     }
-    return spans
 }
 
 internal fun MutableList<ToolOutputHighlightSpan>.addValid(
@@ -366,26 +346,6 @@ internal fun MutableList<ToolOutputHighlightSpan>.addValid(
 
 internal fun List<ToolOutputHighlightSpan>.hasHighlightBudget(): Boolean =
     size < ToolOutputMaxHighlightSpans
-
-internal fun addIfClear(
-    spans: MutableList<ToolOutputHighlightSpan>,
-    occupied: BooleanArray,
-    start: Int,
-    end: Int,
-    kind: ToolOutputHighlightKind,
-) {
-    if (start < 0 || end > occupied.size || occupied.anyInRange(start, end)) return
-    if (spans.addValid(start, end, kind)) {
-        occupied.mark(start, end)
-    }
-}
-
-internal fun BooleanArray.anyInRange(start: Int, end: Int): Boolean =
-    (start.coerceAtLeast(0) until end.coerceAtMost(size)).any { this[it] }
-
-internal fun BooleanArray.mark(start: Int, end: Int) {
-    (start.coerceAtLeast(0) until end.coerceAtMost(size)).forEach { this[it] = true }
-}
 
 internal fun scanQuotedString(text: String, start: Int): Int {
     val quote = text[start]
@@ -414,20 +374,22 @@ internal fun isJsonObjectKey(text: String, stringEnd: Int): Boolean {
 internal fun Char.isNumberStart(text: String, index: Int): Boolean =
     isDigit() || (this == '-' && text.charOrNull(index + 1)?.isDigit() == true)
 
-internal fun scanNumber(text: String, start: Int): Int {
-    var index = start
-    if (text.charOrNull(index) == '-') index++
-    while (text.charOrNull(index)?.isDigit() == true) index++
-    if (text.charOrNull(index) == '.') {
-        index++
-        while (text.charOrNull(index)?.isDigit() == true) index++
+private fun scanNumber(text: String, start: Int): Int {
+    val firstDigit = if (text.charOrNull(start) == '-') start + 1 else start
+    var end = text.skipDigits(firstDigit)
+    if (text.charOrNull(end) == '.') end = text.skipDigits(end + 1)
+    if (text.charOrNull(end)?.lowercaseChar() != 'e') return end
+    val exponent = when (text.charOrNull(end + 1)) {
+        '+', '-' -> end + 2
+        else -> end + 1
     }
-    if (text.charOrNull(index) == 'e' || text.charOrNull(index) == 'E') {
-        index++
-        if (text.charOrNull(index) == '+' || text.charOrNull(index) == '-') index++
-        while (text.charOrNull(index)?.isDigit() == true) index++
-    }
-    return index
+    return text.skipDigits(exponent)
+}
+
+private fun String.skipDigits(start: Int): Int {
+    var end = start
+    while (charOrNull(end)?.isDigit() == true) end++
+    return end
 }
 
 internal fun String.startsWithJsonLiteral(index: Int): String? =
@@ -441,14 +403,6 @@ internal fun String.charOrNull(index: Int): Char? =
 
 internal fun String?.allowsHashComments(): Boolean =
     this == "bash" || this == "python" || this == "shell" || this == "sh"
-
-internal fun findShellCommandEnd(text: String, start: Int, lineEnd: Int): Int {
-    var index = start
-    while (index < lineEnd && !text[index].isWhitespace()) {
-        index++
-    }
-    return index
-}
 
 // perf/frame-budget-audit: the keyword alternation regex was recompiled on
 // every keywordRegex(...) call (each builds a big `\b(a|b|c|...)\b` pattern via
