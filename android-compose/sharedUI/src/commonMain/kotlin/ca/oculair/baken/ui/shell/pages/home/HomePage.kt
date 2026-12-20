@@ -263,17 +263,18 @@ private fun WideHomeLayout(page: HomePageScope) {
 
 @Composable
 private fun WideHomeList(page: HomePageScope) {
+    val searching = page.state.search.isActive
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = if (searching) Modifier.fillMaxSize().testTag(HomePageTags.SEARCH_RESULTS) else Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
         contentPadding = PaddingValues(
             start = page.horizontalPadding,
             end = page.horizontalPadding,
-            top = LettaDimens.Space.sm,
+            top = if (searching) LettaDimens.Space.xs else LettaDimens.Space.sm,
             bottom = LettaDimens.Space.xl,
         ),
     ) {
-        if (page.state.search.isActive) homeSearchResults(page) else homeGreetingAndSections(page)
+        if (searching) homeSearchResults(page) else homeGreetingAndSections(page)
     }
 }
 
@@ -284,7 +285,8 @@ private fun WideHomeList(page: HomePageScope) {
  */
 @Composable
 private fun CompactHomeLayout(page: HomePageScope) {
-    val docked = !page.state.search.isActive && page.hasComposer
+    val searching = page.state.search.isActive
+    val docked = !searching && page.hasComposer
     var barHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     Column(Modifier.fillMaxSize()) {
@@ -292,16 +294,16 @@ private fun CompactHomeLayout(page: HomePageScope) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HomeRefreshable(page, Modifier.fillMaxSize()) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = if (searching) Modifier.fillMaxSize().testTag(HomePageTags.SEARCH_RESULTS) else Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
                     contentPadding = PaddingValues(
                         start = page.horizontalPadding,
                         end = page.horizontalPadding,
-                        top = LettaDimens.Space.sm,
+                        top = if (searching) LettaDimens.Space.xs else LettaDimens.Space.sm,
                         bottom = LettaDimens.Space.lg + if (docked) barHeight else 0.dp,
                     ),
                 ) {
-                    if (page.state.search.isActive) homeSearchResults(page) else homeGreetingAndSections(page)
+                    if (searching) homeSearchResults(page) else homeGreetingAndSections(page)
                 }
             }
             // The chat composer runs edge to edge at the bottom, as on the compact chat page.

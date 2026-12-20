@@ -78,6 +78,7 @@ import ca.oculair.baken.ui.shell.pages.HomePromptComposer
 import ca.oculair.baken.ui.host.LettaHost
 import ca.oculair.baken.ui.host.ProvideLettaHost
 import ca.oculair.baken.ui.mascot.AgentAvatarTestTag
+import ca.oculair.baken.ui.theme.LettaDimens
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -452,6 +453,23 @@ class HomePageTest {
         onNodeWithTag(HomePageTags.SEARCH).assertDoesNotExist()
         onNodeWithText("Retry").performClick()
         assertEquals(listOf("loadIfStale", "refresh"), actions.events, "entry uses the TTL and error Retry forces refresh")
+    }
+
+    /** letta-mobile-rmfr: global search results sit directly below the search header without a phantom anchor gap. */
+    @Test
+    fun globalSearchHeaderGapStaysTightBelowSearchField() = runComposeUiTest {
+        val catalog = HomeSearchCatalog(agents = listOf(Agent(id = AgentId("a-1"), name = "Planner")))
+        val searching = HomePageReducer.withQuery(HomePageReducer.withCatalog(baseState(), catalog), "plan", awaitMessages = false)
+        show(searching, width = COMPACT)
+
+        onNodeWithTag(HomePageTags.SEARCH_RESULTS).assertExists()
+        val searchBottom = onNodeWithTag(HomePageTags.SEARCH).getUnclippedBoundsInRoot().bottom
+        val firstHeaderTop = onNodeWithText("Agents").getUnclippedBoundsInRoot().top
+        val gap = firstHeaderTop - searchBottom
+        assertTrue(
+            gap <= LettaDimens.Space.md,
+            "expected tight global search header gap (<= ${LettaDimens.Space.md}), was $gap",
+        )
     }
 
     /** Desktop: the header's field searches Home (letta-mobile-xuhmy), so the page draws no field of its own. */
