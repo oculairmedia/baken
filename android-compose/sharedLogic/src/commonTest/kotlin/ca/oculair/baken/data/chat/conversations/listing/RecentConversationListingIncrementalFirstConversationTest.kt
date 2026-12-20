@@ -51,6 +51,40 @@ class RecentConversationListingIncrementalFirstConversationTest {
         assertEquals(listOf("conv-fresh-visible", "conv-existing"), afterVisible.map { it.id.value })
     }
 
+    @Test
+    fun olderIncomingHiddenRowDoesNotReplaceNewerCachedHiddenFallback() = runTest {
+        val freshAgent = AgentId("agent-fresh")
+        val newer = conv("conv-h1", freshAgent, "2026-12-19T11:00:00Z").copy(hidden = true)
+        val older = conv("conv-h2", freshAgent, "2026-12-19T10:00:00Z").copy(hidden = true)
+        val roster = listOf(Agent(id = freshAgent, name = "Fresh"))
+        val store = FakeConversationStore(recents = emptyList(), byId = mutableMapOf(newer.id to newer, older.id to older))
+        val listing = RecentConversationListing(store)
+
+        listing.refresh(roster, pins = emptySet(), publish = {})
+        listing.record(listOf(newer), roster)
+        val afterOlder = listing.record(listOf(older), roster)
+        assertEquals(listOf("conv-h1"), afterOlder.map { it.id.value })
+    }
+
+    @Test
+    fun evictedVisibleConversationStillKeepsLaterHiddenRowsSuppressed() = runTest {
+        val agentA = AgentId("agent-a")
+        val visibleA = conv("conv-a-visible", agentA, "2026-12-19T01:00:00Z").copy(summary = "Owner chat")
+        val hiddenA = conv("conv-a-hidden", agentA, "2026-12-19T23:00:00Z").copy(hidden = true)
+        val filler = (1..30).map { index ->
+            val minute = index.toString().padStart(2, '0')
+            conv("conv-other-$index", AgentId("agent-other-$index"), "2026-12-19T12:$minute:00Z").copy(summary = "Other $index")
+        }
+        val roster = listOf(Agent(id = agentA, name = "A")) + filler.map { Agent(id = it.agentId, name = it.agentId.value) }
+        val store = FakeConversationStore(recents = listOf(visibleA), byId = mutableMapOf())
+        val listing = RecentConversationListing(store)
+
+        listing.refresh(roster, pins = emptySet(), publish = {})
+        listing.record(filler, roster)
+        val afterHidden = listing.record(listOf(hiddenA), roster)
+        assertEquals(emptyList(), afterHidden.filter { it.agentId == agentA })
+    }
+
     private fun conv(id: String, agentId: AgentId, lastMessageAt: String) = Conversation(
         id = ConversationId(id),
         agentId = agentId,

@@ -10,6 +10,7 @@ import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.ConversationCountEstimate
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.ConversationRecency
+import ca.oculair.baken.data.model.visibleConversationsInLists
 import ca.oculair.baken.data.repository.api.AllConversationsLocalCache
 import ca.oculair.baken.data.repository.api.ConversationRemoteSource
 import ca.oculair.baken.data.repository.api.IAllConversationsRepository
@@ -163,7 +164,9 @@ open class CachedAllConversationsRepository(
         // Rows the list gained meanwhile (an optimistic write) stay; the re-read rows are as listed.
         _conversations.update { current ->
             val listedIds = listed.mapTo(mutableSetOf()) { it.id }
-            (listed + current.filterNot { it.id in ids || it.id in listedIds }).sortedWith(ConversationRecency.newestFirst)
+            (listed + current.filterNot { it.id in ids || it.id in listedIds })
+                .sortedWith(ConversationRecency.newestFirst)
+                .visibleConversationsInLists()
         }
         val kept = listed.filter { it.id in ids }
         if (kept.isNotEmpty()) cacheConversations(kept)

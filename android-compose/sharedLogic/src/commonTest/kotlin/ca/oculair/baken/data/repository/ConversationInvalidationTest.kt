@@ -211,7 +211,35 @@ class ConversationInvalidationTest {
         assertNull(fleet.refreshChanged(mapOf(ConversationId("a") to a)))
     }
 
-    private class Backend(var rows: List<Conversation>) : NoOpChannelTransport() {
+    @Test
+    fun publishRowsRetiresSuppressedHiddenFallbackWhenFirstVisibleConversationArrives() = runTest {
+        val hiddenFallback = row("hidden-first", a).copy(summary = null, hidden = true, lastMessageAt = "2026-12-19T10:00:00Z")
+        val firstVisible = row("visible-first", a).copy(summary = "Owner reply", hidden = false, lastMessageAt = "2026-12-19T11:00:00Z")
+        val remote = Backend(listOf(row("b", b)), servesRecents = true)
+        val repository = CachedAllConversationsRepository(
+            listingFactory = repositoryConversationListingFactory(),
+            roster = { roster },
+            remote = RemoteRoute.Absent(SessionRoute.CONVERSATIONS),
+            repositoryScope = backgroundScope,
+            irohConversationListSource = remote.source(),
+            transport = remote,
+        )
+        runCurrent()
+        repository.refresh()
+        remote.rows = listOf(row("b", b), hiddenFallback)
+        remote.events.emit(push(hiddenFallback.id.value, a))
+        advanceTimeBy(SETTLE_MS)
+        runCurrent()
+        assertEquals(setOf("b", "hidden-first"), repository.conversations.value.map { it.id.value }.toSet())
+
+        remote.rows = listOf(row("b", b), hiddenFallback, firstVisible)
+        remote.events.emit(push(firstVisible.id.value, a))
+        advanceTimeBy(SETTLE_MS)
+        runCurrent()
+        assertEquals(setOf("b", "visible-first"), repository.conversations.value.map { it.id.value }.toSet())
+    }
+
+    private class Backend(var rows: List<Conversation>, val servesRecents: Boolean = false) : NoOpChannelTransport() {
         override val events = MutableSharedFlow<ServerFrame>(extraBufferCapacity = 32)
         override val state = MutableStateFlow<ChannelTransportState>(ChannelTransportState.Connected("server", "session", "device"))
         val requests = mutableListOf<AgentId>()
@@ -227,7 +255,14 @@ class ConversationInvalidationTest {
                 "conversation.list" -> {
                     val params = LettaJson.wire.parseToJsonElement(body.orEmpty()).jsonObject
                     // A host without a visibility index refuses visible recents; the list keeps its per-agent reads.
-                    if (params["visible_only"] != null) return noIndex()
+                    if (params["visible_only"] != null) {
+                        if (!servesRecents) return noIndex()
+                        return AppServerInboundFrame.AdminRpcResponse(
+                            "request",
+                            success = true,
+                            result = LettaJson.wire.encodeToJsonElement(rows.filter { it.hidden != true && it.archived != true }),
+                        )
+                    }
                     val agent = AgentId(params.getValue("agent_id").jsonPrimitive.content)
                     requests += agent
                     LettaJson.wire.encodeToJsonElement(rows.filter { it.agentId == agent })

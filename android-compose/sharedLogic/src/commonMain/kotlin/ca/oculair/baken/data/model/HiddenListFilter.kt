@@ -101,10 +101,18 @@ fun List<Agent>.visibleInLists(): List<Agent> = filterNot(HiddenListFilter::isHi
  * (not a worker, subagent, or quick-ask thread), that conversation is surfaced with a derived
  * title when its summary is missing so the owner can see and continue the work.
  */
-fun List<Conversation>.visibleConversationsInLists(): List<Conversation> {
-    val visibleAgents = asSequence()
-        .filterNot(HiddenListFilter::isHidden)
-        .mapTo(mutableSetOf()) { it.agentId }
+fun List<Conversation>.visibleConversationsInLists(): List<Conversation> =
+    visibleConversationsInLists(knownVisibleAgents = emptySet())
+
+internal fun List<Conversation>.visibleConversationsInLists(
+    knownVisibleAgents: Set<AgentId>,
+): List<Conversation> {
+    val visibleAgents = knownVisibleAgents.toMutableSet()
+    forEach { conversation ->
+        if (!HiddenListFilter.isHidden(conversation)) {
+            visibleAgents += conversation.agentId
+        }
+    }
     val surfacedAgents = mutableSetOf<AgentId>()
     return mapNotNull { conversation ->
         when {
