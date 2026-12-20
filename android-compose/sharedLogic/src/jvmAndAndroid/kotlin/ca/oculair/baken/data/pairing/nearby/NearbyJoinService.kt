@@ -16,8 +16,8 @@ object NearbyJoinService {
 
     /** Only a LAN address from the resolved service, never a WAN, loopback or multicast destination. */
     fun resolve(txt: Map<String, ByteArray?>, address: InetAddress?, port: Int): NearbyHost? {
-        if (address !is Inet4Address || !address.isSiteLocalAddress || port !in 1..MAX_PORT) return null
-        if (txt["v"]?.decodeToString() != VERSION) return null
+        if (address !is Inet4Address || !address.isSiteLocalAddress) return null
+        if (port !in 1..MAX_PORT || txt["v"]?.decodeToString() != VERSION) return null
         val raw = txt["id"]?.decodeToString().orEmpty()
         val id = JoinNodeId.parse(raw)?.takeIf { it.hex == raw } ?: return null
         return NearbyHost(TransportPeerId(id.hex), "${address.hostAddress}:$port")
