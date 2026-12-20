@@ -79,10 +79,17 @@ class NodeSessionAppServerTransport(
         session.send(NodeFrame.decode(AppServerProtocol.encodeCommand(command)))
     }
 
-    /** One-shot `admin_rpc` [method] on its own call lane, failing after [ADMIN_RPC_TIMEOUT_MS] without an answer. */
+    private val reads = SessionReads(scope)
+
+    /** One-shot `admin_rpc` [method]. Identical concurrent metadata reads share a lane and its timeout. */
     suspend fun adminRpc(method: String, path: String, body: String?): AppServerInboundFrame.AdminRpcResponse {
+        val params = appServerAdminRpcParams(path, body)
+        return reads.call(method, params) { sendAdminRpc(method, params) }
+    }
+
+    private suspend fun sendAdminRpc(method: String, params: JsonObject): AppServerInboundFrame.AdminRpcResponse {
         val answer = withTimeoutOrNull(ADMIN_RPC_TIMEOUT_MS.milliseconds) {
-            session.adminRpc(method, appServerAdminRpcParams(path, body))
+            session.adminRpc(method, params)
         } ?: error("admin_rpc timed out for method=$method")
         return AppServerProtocol.decodeFrame(answer.encode(), AppServerChannel.Control).frame
             as? AppServerInboundFrame.AdminRpcResponse
