@@ -43008,6 +43008,11 @@ public final class ca/oculair/baken/data/node/carrier/iroh/IrohNodePeerLinkKt {
 	public static final fun serveIrohNodePeer (Lcomputer/iroh/Connection;Lca/oculair/baken/data/node/carrier/NodePeerAcceptor;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public abstract interface class ca/oculair/baken/data/node/control/AgentAdoption {
+	public abstract fun confirm-QPizsas (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getOffered ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
 public final class ca/oculair/baken/data/node/control/CoreExecutionKt {
 	public static final fun executionPickerSource (Lkotlinx/coroutines/flow/Flow;ZLkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/node/control/ExecutionPickerSource;
 	public static final fun lazyExecutionPickerSource (Lkotlin/jvm/functions/Function0;Z)Lca/oculair/baken/data/node/control/ExecutionPickerSource;
@@ -43064,6 +43069,7 @@ public final class ca/oculair/baken/data/node/control/ExecutionBlock : java/lang
 public final class ca/oculair/baken/data/node/control/ExecutionPicker {
 	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/node/control/ExecutionPickerActions;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun choose-uV5Xx9E (Ljava/lang/String;Lca/oculair/baken/data/node/control/ExecutionAction;)V
+	public final fun getAdoption ()Lca/oculair/baken/data/node/control/AgentAdoption;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun retryMove-oB9vvd4 (Ljava/lang/String;)V
 	public final fun retryPlacement ()V

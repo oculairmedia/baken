@@ -40,6 +40,9 @@ class ExecutionPicker(
     private val actions: ExecutionPickerActions,
     private val scope: CoroutineScope,
 ) {
+    /** Single-agent adoption is optional and never inferred from missing placement. */
+    val adoption: AgentAdoption? get() = actions as? AgentAdoption
+
     private val failure = MutableStateFlow<ExecutionBlock?>(null)
     private val refusals = MutableStateFlow(MoveRefusals())
     private val latest = MutableStateFlow<ExecutionPickerInput?>(null)
@@ -103,4 +106,13 @@ class ExecutionPicker(
     }
 
     private fun loading() = ExecutionPickerInput(agent, roster = null, placement = null).toState()
+}
+
+/** The selected paired holder alone can offer adoption for one ungoverned agent. */
+interface AgentAdoption {
+    /** A confirmed ungoverned host, or null when unavailable or submitting. */
+    val offered: StateFlow<CoreNodeId?>
+
+    /** Ask the host the person confirmed to start replicating this picker’s agent. Never starts a move. */
+    suspend fun confirm(host: CoreNodeId): Result<Unit>
 }

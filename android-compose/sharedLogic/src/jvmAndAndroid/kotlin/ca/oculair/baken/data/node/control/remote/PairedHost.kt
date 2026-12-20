@@ -2,6 +2,8 @@ package ca.oculair.baken.data.node.control.remote
 
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.HostId
+import ca.oculair.baken.data.node.control.AdoptResponse
+import ca.oculair.baken.data.node.control.ControlGate
 import ca.oculair.baken.data.node.control.AgentRequest
 import ca.oculair.baken.data.node.control.ControlEpoch
 import ca.oculair.baken.data.node.control.MoveRefusedException
@@ -37,6 +39,14 @@ internal class PairedHost private constructor(
         val response = read<PlacementResponse>("node.placement.get", Json.encodeToString(AgentRequest(agent.value)))
         check(response.nodeId == core.hex)
         return response
+    }
+
+    suspend fun adopt(agent: AgentId) {
+        val current = placement(agent)
+        check(current.placement == null && current.gate == ControlGate.Ungoverned)
+        val result = read<AdoptResponse>("node.agent.adopt", Json.encodeToString(AgentRequest(agent.value)))
+        check(result.nodeId == core.hex && result.epoch.claimant == core.hex)
+        check(placement(agent).confirmsHolder(agent, result.epoch))
     }
 
     suspend fun targets(agent: AgentId, epoch: ControlEpoch): MoveTargetsResponse {

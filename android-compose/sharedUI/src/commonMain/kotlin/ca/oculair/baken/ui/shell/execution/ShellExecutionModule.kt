@@ -95,6 +95,7 @@ internal fun ShellExecutionModule(modifier: Modifier) {
         return
     }
     val state by picker.state.collectAsState()
+    if (picker.adoption?.let { AdoptionPrompt(it, state.agent, close, modifier) } == true) return
     val profileActions = LocalAgentProfileActions.current
     val scope = rememberCoroutineScope()
     val assigner = remember(profileActions, scope) { profileActions?.let { AgentProfileAssigner(it, scope) } }
@@ -159,7 +160,7 @@ internal fun ExecutionPickerContent(
 }
 
 @Composable
-private fun Header(onClose: (() -> Unit)?) {
+internal fun Header(onClose: (() -> Unit)?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             ExecutionCopy.TITLE,

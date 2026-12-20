@@ -31,6 +31,7 @@ import ca.oculair.baken.data.node.membership.ConstellationRoster
 import ca.oculair.baken.data.node.membership.MemberState
 import ca.oculair.baken.data.node.placement.AgentPlacement
 import ca.oculair.baken.data.node.control.ExecutionAction
+import ca.oculair.baken.data.node.control.AgentAdoption
 import ca.oculair.baken.data.node.control.ExecutionBlock
 import ca.oculair.baken.data.node.control.ExecutionPicker
 import ca.oculair.baken.data.node.control.ExecutionPickerActions
@@ -114,6 +115,31 @@ class ShellExecutionModuleTest {
         canMove = true,
         canRunNextTurn = false,
     )
+
+    @Test
+    fun adoptionOnlyRunsOnConfirm() {
+        Widths.forEach { width ->
+            val host = object : ExecutionPickerActions by RecordingHost(), AgentAdoption {
+                override val offered = MutableStateFlow<CoreNodeId?>(Server)
+                var count = 0
+                override suspend fun confirm(host: CoreNodeId): Result<Unit> {
+                    check(host == Server && offered.compareAndSet(Server, null))
+                    count++
+                    return Result.success(Unit)
+                }
+            }
+            val data = input().copy(placement = null, moveTargets = null, canMove = false)
+            module(width, ExecutionPicker(Agent, MutableStateFlow(data), host, scope)) {
+                onNodeWithTag("execution-adopt").performClick()
+                onNodeWithTag("execution-adopt-cancel").performClick()
+                assertEquals(0, host.count)
+                onNodeWithTag("execution-adopt").performClick()
+                onNodeWithTag("execution-adopt-confirm").performClick()
+                waitForIdle()
+                assertEquals(1, host.count)
+            }
+        }
+    }
 
     private class RecordingHost : ExecutionPickerActions {
         val turns = mutableListOf<CoreNodeId>()
