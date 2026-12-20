@@ -94,7 +94,7 @@ class StreamingMarkdownParserTest {
     }
 
     @Test
-    fun `range scan excludes pipes beyond its end`() {
+    fun `containsPipe returns true if text has pipe in range`() {
         assertTrue(lineHasPipe("a | b", 0, 5))
         assertFalse(lineHasPipe("a b", 0, 3))
         assertFalse(lineHasPipe("abc|", 0, 3))
