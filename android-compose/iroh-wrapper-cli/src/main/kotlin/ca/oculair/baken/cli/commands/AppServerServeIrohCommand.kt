@@ -17,6 +17,7 @@ import ca.oculair.baken.cli.commands.records.WrapperStoreOptions
 import ca.oculair.baken.cli.commands.runtime.WrapperCoreBindings
 import ca.oculair.baken.cli.commands.runtime.WrapperCoreOptions
 import ca.oculair.baken.cli.commands.runtime.WrapperHostResources
+import ca.oculair.baken.cli.commands.runtime.announceNearby
 import ca.oculair.baken.cli.meridian.MeridianToolsOptions
 import ca.oculair.baken.cli.meridian.servesCli
 import ca.oculair.baken.cli.process.hostNodePorts
@@ -467,6 +468,7 @@ class AppServerServeIrohCommand : CliktCommand(
 
         // Start the tools socket, then accept connections
         node.start(endpoint, connection)
+        announceNearby(endpoint, pairingService != null)
         println("[iroh-app-server] Listening on Iroh... (Ctrl+C to stop)")
     }
 

@@ -47047,6 +47047,17 @@ public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$CodesDif
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$CodesMatch : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-wSKo8ZM ()Ljava/lang/String;
+	public final fun copy-5FF6sao (Ljava/lang/String;)Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$CodesMatch;
+	public static synthetic fun copy-5FF6sao$default (Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$CodesMatch;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$CodesMatch;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode-wSKo8ZM ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$Forward : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
 	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Forward;
 	public fun equals (Ljava/lang/Object;)Z
@@ -47579,6 +47590,13 @@ public abstract interface class ca/oculair/baken/data/pairing/nearby/NearbyHostD
 	public abstract fun next (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/data/pairing/nearby/NearbyJoinService {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/nearby/NearbyJoinService;
+	public static final field TYPE Ljava/lang/String;
+	public final fun attributes-Kn-Us6M (Ljava/lang/String;)Ljava/util/Map;
+	public final fun resolve (Ljava/util/Map;Ljava/net/InetAddress;I)Lca/oculair/baken/data/pairing/nearby/NearbyHost;
+}
+
 public final class ca/oculair/baken/data/pairing/nearby/join/AdmittedGrant {
 	public fun <init> (Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/util/Set;)V
 	public final fun component1 ()Lca/oculair/baken/data/pairing/join/JoinAccess;
@@ -47766,6 +47784,7 @@ public final class ca/oculair/baken/data/pairing/nearby/join/NearbyApprovalState
 public final class ca/oculair/baken/data/pairing/nearby/join/NearbyRequester {
 	public fun <init> (Lca/oculair/baken/data/pairing/nearby/join/NearbyRequesterDialer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
 	public final fun cancel (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun confirmCode-5FF6sao (Ljava/lang/String;)V
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun request-T8YyIUE (Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

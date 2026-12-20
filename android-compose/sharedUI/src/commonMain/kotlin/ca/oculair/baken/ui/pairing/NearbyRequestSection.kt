@@ -37,6 +37,7 @@ internal fun NearbyRequestSection(host: NearbyHost, requester: NearbyRequester) 
         is NearbyRequesterState.Comparing -> {
             Text("Compare this code on the approving device.")
             Text(current.code.digits, style = MaterialTheme.typography.headlineMedium)
+            Button(onClick = { requester.confirmCode(current.code) }) { Text("The codes match") }
             TextButton(onClick = { scope.launch { requester.cancel() } }) { Text("Codes differ - cancel") }
         }
         is NearbyRequesterState.Admitted -> Text("Connected")

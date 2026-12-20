@@ -391,6 +391,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 ### reference/contracts/nearby-join
 
+- [Baken nearby join discovery v1](reference/contracts/nearby-join/lan-discovery-v1.md)
 - [Nearby Join Request v1](reference/contracts/nearby-join/nearby-join-request-v1.md)
 
 ### reference/contracts/node

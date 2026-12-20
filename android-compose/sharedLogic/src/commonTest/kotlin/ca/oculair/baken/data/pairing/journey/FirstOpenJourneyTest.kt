@@ -11,6 +11,9 @@ import ca.oculair.baken.data.pairing.RedeemOutcome
 import ca.oculair.baken.data.pairing.composition.PairingNetwork
 import ca.oculair.baken.data.pairing.composition.PairingPorts
 import ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession
+import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscoveryEvent
+import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscoveryPort
+import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscoverySubscription
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -29,7 +32,7 @@ import kotlin.test.assertTrue
 class FirstOpenJourneyTest {
     private val nodeId = "ab".repeat(30) + "cdef"
 
-    private class Ports(private val pending: String? = null) : FirstOpenPorts {
+    internal class Ports(private val pending: String? = null) : FirstOpenPorts {
         val saveGate = CompletableDeferred<Unit>()
         val redeemGate = CompletableDeferred<Unit>()
         val saved = mutableListOf<PairedHost>()
@@ -82,6 +85,34 @@ class FirstOpenJourneyTest {
         override val linkArrivals: kotlinx.coroutines.flow.Flow<Int> get() = linkArrivalFlow
 
         override fun takePendingLink(): String? = nextLink.also { pendingTaken = true; nextLink = null }
+    }
+
+    @Test
+    fun stalledDiscoveryStopsAtTenSecondsAndOffersScanOrPaste() = runTest {
+        val stalled = object : NearbyHostDiscoveryPort, NearbyHostDiscoverySubscription {
+            var closed = false
+            override suspend fun startSearch(durationMs: Int) = this
+            override suspend fun next(): NearbyHostDiscoveryEvent = kotlinx.coroutines.awaitCancellation()
+            override suspend fun close() { closed = true }
+        }
+        val base = Ports()
+        val ports = object : FirstOpenPorts by base {
+            override val pairing = object : PairingPorts by base.pairing {
+                override val nearbyHostDiscovery = stalled
+            }
+        }
+        val journey = FirstOpenJourney(ports)
+        journey.send(FirstOpenEvent.AlreadyUseBaken)
+        val listening = backgroundScope.launch { journey.listen() }
+        testScheduler.advanceTimeBy(9_999)
+        assertEquals(FirstOpenStep.Listening, journey.step.value)
+        testScheduler.advanceTimeBy(2)
+        assertEquals(FirstOpenStep.Failed(FirstOpenFailure.NOTHING_NEARBY), journey.step.value)
+        assertTrue(stalled.closed && listening.isCompleted)
+        journey.send(FirstOpenEvent.ScanInstead)
+        assertEquals(FirstOpenStep.ScanCode, journey.step.value)
+        journey.send(FirstOpenEvent.PasteInstead)
+        assertEquals(FirstOpenStep.PasteLink, journey.step.value)
     }
 
     private class FakeModels : SetUpModels {

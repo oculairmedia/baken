@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What a platform gives the first-open journey: whether this is the device's first open, the pairing services it
@@ -76,6 +77,7 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
     private var requester: NearbyRequester? = null
 
     fun send(event: FirstOpenEvent) {
+        if (event is FirstOpenEvent.CodesMatch) requester?.confirmCode(event.code)
         var before: FirstOpenStep = FirstOpenStep.Welcome
         val after = _step.updateAndGet { current ->
             before = current
@@ -104,8 +106,10 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
      */
     suspend fun listen() {
         val search = discovery ?: return
-        val host = firstHost(search)
-        val asking = host?.let(ports.pairing::requesterFor)
+        val host = withTimeoutOrNull(SEARCH_MS.toLong()) { firstHost(search) }
+        val asking = host?.let { candidate ->
+            runCatching { ports.pairing.requesterFor(candidate) }.getOrNull()
+        }
         val target = host?.peer?.value?.let(JoinNodeId::parse)
         if (asking == null || target == null) return send(FirstOpenEvent.NothingNearby)
         requester = asking
@@ -207,7 +211,7 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
 
     private companion object {
         /** How long to look for your devices before saying none answered. */
-        const val SEARCH_MS = 15_000
+        const val SEARCH_MS = 10_000
     }
 }
 

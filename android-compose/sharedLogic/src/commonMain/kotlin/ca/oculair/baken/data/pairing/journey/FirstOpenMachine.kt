@@ -89,6 +89,9 @@ sealed interface FirstOpenEvent {
     /** The person saw a different code on this screen than on the other device. */
     data object CodesDiffer : FirstOpenEvent
 
+    /** The joining person verified this exact code on a trusted device. */
+    data class CodesMatch(val code: ComparisonCode) : FirstOpenEvent
+
     /** A search for your devices ended with none answering. */
     data object NothingNearby : FirstOpenEvent
 

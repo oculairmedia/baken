@@ -4,12 +4,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import ca.oculair.baken.data.controller.node.iroh.join.nearbyRequester
 import ca.oculair.baken.data.pairing.PairedHostStore
 import ca.oculair.baken.data.pairing.QrEncoder
 import ca.oculair.baken.data.pairing.SettingsPairedHostStore
 import ca.oculair.baken.data.pairing.composition.IrohPairingNetwork
 import ca.oculair.baken.data.pairing.composition.PairingNetwork
 import ca.oculair.baken.data.pairing.composition.PairingPorts
+import ca.oculair.baken.data.pairing.nearby.NearbyHost
 import ca.oculair.baken.data.repository.SettingsRepository
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
 import ca.oculair.baken.data.transport.api.IChannelTransport
@@ -45,6 +47,9 @@ class AndroidPairingPorts @Inject constructor(
         IrohAndroidInit.install(context)
         return identity.loadOrCreate()
     }
+
+    override val nearbyHostDiscovery: ca.oculair.baken.data.pairing.nearby.NearbyHostDiscoveryPort = AndroidJoinDiscovery(context)
+    override fun requesterFor(host: NearbyHost) = nearbyRequester(this, host)
 
     override val network: PairingNetwork = IrohPairingNetwork()
 
