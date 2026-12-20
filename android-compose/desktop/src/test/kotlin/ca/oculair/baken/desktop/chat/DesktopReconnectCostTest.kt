@@ -162,15 +162,24 @@ class DesktopReconnectCostTest {
         }
 
         private fun list(params: JsonObject): AppServerInboundFrame.AdminRpcResponse {
-            val agent = params.text("agent_id")
-            val recentsRead = (params["visible_only"] as? JsonPrimitive)?.let { !it.isString && it.booleanOrNull == true } == true &&
-                agent == null
-            if (recentsRead) recents++ else agentLists += requireNotNull(agent) { "the desktop never lists every agent at once" }
-            if (recentsRead && !visibilityIndex) return refused(NO_INDEX)
-            val own = rows.filter { recentsRead || it.text("agent_id") == agent }
-            val limit = params.text("limit")?.toIntOrNull() ?: if (recentsRead) RECENTS_DEFAULT else own.size
-            return AppServerInboundFrame.AdminRpcResponse("request", success = true, result = JsonArray(own.take(limit)))
+            val agent = params.text("agent_id") ?: return listRecents(params)
+            agentLists += agent
+            val own = rows.filter { it.text("agent_id") == agent }
+            return page(own, params.text("limit")?.toIntOrNull() ?: own.size)
         }
+
+        /** Visible recents (`visible_only`); a list with neither an agent nor the opt-in is never asked for. */
+        private fun listRecents(params: JsonObject): AppServerInboundFrame.AdminRpcResponse {
+            check(params.flag("visible_only")) { "the desktop never lists every agent at once" }
+            recents++
+            if (!visibilityIndex) return refused(NO_INDEX)
+            return page(rows, params.text("limit")?.toIntOrNull() ?: RECENTS_DEFAULT)
+        }
+
+        private fun page(rows: List<JsonObject>, limit: Int) =
+            AppServerInboundFrame.AdminRpcResponse("request", success = true, result = JsonArray(rows.take(limit)))
+
+        private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull == true
 
         private fun refused(error: String) = AppServerInboundFrame.AdminRpcResponse("request", success = false, error = error)
 
