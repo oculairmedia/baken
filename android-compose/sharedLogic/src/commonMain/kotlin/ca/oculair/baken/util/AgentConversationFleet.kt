@@ -205,19 +205,6 @@ class AgentConversationFleet(
 private const val LIST_FAILED = "Could not list the conversations"
 
 /**
- * A read-through [AgentConversationFleet] per source (a session's gateway): the same source keeps its
- * fleet, so an agent whose read fails keeps its last rows; a new source starts a new fleet.
- */
-class ReadThroughConversationFleets<S>(private val reader: (S) -> AgentConversationReader) {
-    private var current: Pair<S, AgentConversationFleet>? = null
-
-    fun fleetFor(source: S): AgentConversationFleet =
-        current?.takeIf { it.first === source }?.second
-            ?: AgentConversationFleet(reader(source), AgentConversationFleetPaging(eagerPagesPerAgent = READ_THROUGH_PAGES))
-                .also { current = source to it }
-}
-
-/**
  * One agent's conversations as read so far: [cursor] is where its next page starts (null once
  * read through), [failure] its last read's failure.
  */

@@ -137,6 +137,9 @@ private fun rememberDesktopAgentFocus(context: DesktopShellContext, chatState: D
     val conversations = chatState.conversations
     val railAgents = remember(conversations, rosterAgents) { buildRailAgents(conversations, rosterAgents) }
     val selectedAgentId = context.navigator.currentFocus.agentId?.value
+    // letta-mobile-ca0qw: the focused agent is the only one whose own conversations are listed; never the roster.
+    val chatController = context.core.chatController
+    LaunchedEffect(chatController, selectedAgentId, chatState.connectionState) { selectedAgentId?.let(chatController::focusAgent) }
     // Session overrides win over the cached/backend value so a just-saved icon shows instantly.
     // Every rail and roster agent's identity (metadata, then this machine's cache, else seeded),
     // re-derived on each roster reload so a freshly-saved icon shows on the orbs.
