@@ -28,8 +28,8 @@ use core_membership::policy::FailoverPolicy;
 use core_membership::{MemberStatus, MembershipView};
 use core_placement::failover::{self, StartupProbe};
 use core_placement::pipeline::{
-    MoveOptions, Prepare, SourceAction, SourceEvent, SourcePhase, TargetAction, TargetEvent,
-    TargetFacts, TargetPhase, check_prepare, check_request, recover_target,
+    MoveOptions, Prepare, SourceEvent, TargetEvent, TargetFacts, TargetPhase, check_prepare,
+    check_request, recover_target,
 };
 use core_placement::voter::{ClaimRequest, VoterView, cast_vote};
 use core_placement::{MoveSource, MoveTarget, PlaceMessage, PlacementRecord, SignedVote, Tally};
@@ -441,7 +441,7 @@ pub(crate) fn start_move(
         now,
     );
     note(world, name, format!("move to {target} started at {now}"));
-    drive_source(world, name, log, target, source, actions, VecDeque::new());
+    Handoff::new(world, name, log, target).source(source, actions, VecDeque::new());
     Ok(())
 }
 
@@ -459,134 +459,6 @@ pub(crate) fn checkpoint_payload(node: &Node, log: LogId) -> Payload {
         runtime_parity: PARITY.into(),
         h1_violations: Vec::new(),
     })
-}
-
-#[allow(clippy::too_many_lines)]
-fn drive_source(
-    world: &World,
-    name: u8,
-    log: LogId,
-    target: NodeId,
-    mut source: MoveSource,
-    mut actions: Vec<SourceAction>,
-    mut events: VecDeque<SourceEvent>,
-) {
-    let node = world.node(name);
-    loop {
-        for action in std::mem::take(&mut actions) {
-            match action {
-                SourceAction::SendPrepare(p) => {
-                    send_place(
-                        world,
-                        name,
-                        target,
-                        &PlaceMessage::Prepare {
-                            log_id: p.log_id,
-                            from: p.from,
-                            proposed: p.proposed,
-                            store_format: p.store_format,
-                            runtime_parity: p.runtime_parity,
-                        },
-                    );
-                    if crash_point(world, name, MovePoint::SourceAfterPrepare) {
-                        return;
-                    }
-                }
-                SourceAction::GateMoving => {
-                    agent_mut(node, log, |a| a.moving = true);
-                    if crash_point(world, name, MovePoint::SourceAfterQuiesce) {
-                        return;
-                    }
-                    events.push_back(SourceEvent::TurnIdle);
-                }
-                SourceAction::GateReopen => agent_mut(node, log, |a| a.moving = false),
-                SourceAction::StopTurn => events.push_back(SourceEvent::TurnIdle),
-                SourceAction::WriteCheckpoint => {
-                    // The holder writes through the log directly: its own gate is `moving`.
-                    match append(world, node, log, &[checkpoint_payload(node, log)]) {
-                        Ok(pos) => {
-                            if crash_point(world, name, MovePoint::SourceAfterCheckpoint) {
-                                return;
-                            }
-                            events.push_back(SourceEvent::CheckpointWritten(pos));
-                        }
-                        Err(_) => events.push_back(SourceEvent::HigherEpochSeen),
-                    }
-                }
-                SourceAction::TopUp => {}
-                SourceAction::WriteSeal {
-                    next_epoch,
-                    checkpoint,
-                } => {
-                    let judge = Rc::clone(&node.judge);
-                    let now = world.now_ms();
-                    let sealed = node.store().write(|txn| {
-                        AgentLog::new(log, &*judge).seal(
-                            txn,
-                            &node.key,
-                            Some(next_epoch),
-                            checkpoint,
-                            now,
-                        )
-                    });
-                    match sealed {
-                        Ok(entry) => {
-                            publish(node, log, vec![entry.hash()]);
-                            note(world, name, format!("sealed to {next_epoch:?} at {now}"));
-                            if crash_point(world, name, MovePoint::SourceAfterSeal) {
-                                return;
-                            }
-                            events.push_back(SourceEvent::SealWritten(Pos {
-                                seq: entry.header().seq,
-                                hash: entry.hash(),
-                            }));
-                        }
-                        Err(_) => events.push_back(SourceEvent::HigherEpochSeen),
-                    }
-                }
-                SourceAction::SendCommit { seal } => {
-                    send_commit(world, name, log, target, seal);
-                    if crash_point(world, name, MovePoint::SourceAfterCommit) {
-                        return;
-                    }
-                }
-                SourceAction::SendAbort(reason) => {
-                    note(world, name, format!("move aborted: {}", reason.code()));
-                    send_place(
-                        world,
-                        name,
-                        target,
-                        &PlaceMessage::Abort {
-                            reason: reason.code().into(),
-                        },
-                    );
-                }
-            }
-        }
-        let Some(event) = events.pop_front() else {
-            break;
-        };
-        actions = source.handle(&event, world.now_ms());
-    }
-    let finished = matches!(source.phase(), SourcePhase::Done | SourcePhase::Aborted(_));
-    if !node.is_up() {
-        return;
-    }
-    if finished {
-        note(
-            world,
-            name,
-            format!("move source finished: {:?}", source.phase()),
-        );
-    }
-    agent_mut(node, log, |a| {
-        if finished {
-            a.source = None;
-            a.moving = false;
-        } else {
-            a.source = Some((target, source));
-        }
-    });
 }
 
 fn send_commit(world: &World, name: u8, log: LogId, target: NodeId, seal: Pos) {
@@ -668,79 +540,6 @@ pub(crate) struct TargetMove {
     pub(crate) from: Epoch,
     pub(crate) prepared_seq: u64,
     pub(crate) machine: MoveTarget,
-}
-
-fn drive_target(world: &World, name: u8, log: LogId, mut mv: TargetMove, first: Vec<TargetEvent>) {
-    let node = world.node(name);
-    let mut events: VecDeque<TargetEvent> = first.into();
-    while let Some(event) = events.pop_front() {
-        for action in mv.machine.handle(&event, world.now_ms()) {
-            match action {
-                TargetAction::Materialize { checkpoint } => {
-                    events.push_back(TargetEvent::Materialized {
-                        matches: verify(node, log, checkpoint),
-                    });
-                }
-                TargetAction::SendVerified(checkpoint) => {
-                    send_place(
-                        world,
-                        name,
-                        mv.source,
-                        &PlaceMessage::Verified { checkpoint },
-                    );
-                    if crash_point(world, name, MovePoint::TargetAfterVerified) {
-                        return;
-                    }
-                }
-                TargetAction::SendVerifyFailed => {
-                    note(world, name, "verify failed".into());
-                    send_place(
-                        world,
-                        name,
-                        mv.source,
-                        &PlaceMessage::VerifyFailed {
-                            diffs: Vec::new(),
-                            refs_mismatch: false,
-                        },
-                    );
-                }
-                TargetAction::WriteOpen { prior_epoch, seal } => {
-                    if crash_point(world, name, MovePoint::TargetAfterCommit) {
-                        return;
-                    }
-                    if claim(world, name, log, &move_open(prior_epoch), seal).is_ok() {
-                        if crash_point(world, name, MovePoint::TargetAfterOpen) {
-                            return;
-                        }
-                        events.push_back(TargetEvent::OpenWritten);
-                    }
-                }
-                TargetAction::SendAbort(reason) => send_place(
-                    world,
-                    name,
-                    mv.source,
-                    &PlaceMessage::Abort {
-                        reason: reason.code().into(),
-                    },
-                ),
-                TargetAction::TakeOver | TargetAction::DiscardStaging => {}
-            }
-        }
-    }
-    if !node.is_up() {
-        return;
-    }
-    let finished = matches!(
-        mv.machine.phase(),
-        TargetPhase::Opened | TargetPhase::Aborted(_)
-    );
-    let mut st = node.st.borrow_mut();
-    let agent = st.agents.entry(log).or_default();
-    if finished {
-        agent.pending_commit = None;
-    } else {
-        st.targets.insert(log, mv);
-    }
 }
 
 // ----- quorum claims -----
@@ -962,15 +761,7 @@ fn on_source_event(world: &World, name: u8, peer: NodeId, event: SourceEvent) {
     let Some((target, source)) = agent_take_source(node, log) else {
         return;
     };
-    drive_source(
-        world,
-        name,
-        log,
-        target,
-        source,
-        Vec::new(),
-        VecDeque::from([event]),
-    );
+    Handoff::new(world, name, log, target).source(source, Vec::new(), VecDeque::from([event]));
 }
 
 fn on_prepare(world: &World, name: u8, peer: NodeId, prepare: Prepare, now: u64) {
@@ -1027,7 +818,8 @@ fn abort_target(world: &World, name: u8, peer: NodeId, reason: String) {
     };
     let mv = node.st.borrow_mut().targets.remove(&log);
     if let Some(mv) = mv {
-        drive_target(world, name, log, mv, vec![TargetEvent::PeerAborted(reason)]);
+        Handoff::new(world, name, log, mv.source)
+            .target(mv, vec![TargetEvent::PeerAborted(reason)]);
     }
 }
 
@@ -1058,6 +850,8 @@ fn agent_take_source(node: &Node, log: LogId) -> Option<(NodeId, MoveSource)> {
 }
 
 mod agent_tick;
+mod handoff;
+use handoff::Handoff;
 
 // ----- the tick -----
 
@@ -1102,6 +896,16 @@ pub(crate) fn tick(world: &Rc<World>, name: u8) {
     }
 }
 
+fn probe_answer(majority: bool, answered: bool) -> StartupProbe {
+    if majority {
+        StartupProbe::MajorityAnswered
+    } else if answered {
+        StartupProbe::PeerAnswered
+    } else {
+        StartupProbe::NoAnswer
+    }
+}
+
 fn startup_probe(world: &World, name: u8, view: &MembershipView, now: u64) {
     let node = world.node(name);
     let mut st = node.st.borrow_mut();
@@ -1111,26 +915,18 @@ fn startup_probe(world: &World, name: u8, view: &MembershipView, now: u64) {
     let policy = view.policy();
     let settled = now.saturating_sub(st.started_ms) >= 2 * TICK_MS;
     let answered = settled && !st.sessions.is_empty();
-    let probe = match &policy.quorum {
-        Some(quorum) => {
-            let heard = quorum
-                .voters
-                .iter()
-                .filter(|v| **v == node.id || st.sessions.contains_key(v))
-                .count() as u64;
-            if settled && heard >= quorum.required {
-                StartupProbe::MajorityAnswered
-            } else if answered {
-                StartupProbe::PeerAnswered
-            } else {
-                StartupProbe::NoAnswer
-            }
-        }
-        None if answered => StartupProbe::PeerAnswered,
-        None => StartupProbe::NoAnswer,
-    };
+    let majority = policy.quorum.as_ref().is_some_and(|quorum| {
+        let heard = quorum
+            .voters
+            .iter()
+            .filter(|v| **v == node.id || st.sessions.contains_key(v))
+            .count() as u64;
+        settled && heard >= quorum.required
+    });
+    let probe = probe_answer(majority, answered);
     let timed_out = now.saturating_sub(st.started_ms) >= STARTUP_PROBE_MS;
-    if (probe != StartupProbe::NoAnswer || timed_out) && failover::may_resume(policy, probe) {
+    let ready = probe != StartupProbe::NoAnswer || timed_out;
+    if ready && failover::may_resume(policy, probe) {
         st.resumed = true;
     }
 }
@@ -1180,7 +976,7 @@ fn target_tick(world: &World, name: u8, log: LogId) {
             });
         }
     }
-    drive_target(world, name, log, mv, events);
+    Handoff::new(world, name, log, mv.source).target(mv, events);
 }
 
 fn record_divergences(world: &World, name: u8, log: LogId, view: &MembershipView) {
@@ -1203,31 +999,9 @@ fn record_divergences(world: &World, name: u8, log: LogId, view: &MembershipView
             .iter()
             .filter_map(|h| read(node, |txn| Ok(txn.entry(h)?)).flatten())
             .collect();
-        let mut conversations: BTreeMap<String, TouchedConversation> = BTreeMap::new();
-        for entry in &tail {
-            let conv = match payload(node, entry) {
-                Some(Payload::FeedAppend {
-                    conversation_id, ..
-                }) => Some(conversation_id.as_str().to_owned()),
-                Some(Payload::FileAppend { path, .. } | Payload::FilePut { path, .. }) => path
-                    .strip_prefix("conversations/")
-                    .and_then(|rest| rest.split('/').next())
-                    .map(str::to_owned),
-                _ => None,
-            };
-            if let Some(conv) = conv {
-                conversations
-                    .entry(conv.clone())
-                    .or_insert_with(|| TouchedConversation {
-                        conversation_id: ConversationId::new(conv),
-                        last_common_message_id: None,
-                        owner: agent.clone(),
-                    });
-            }
-        }
         let stranded = divergence.inputs.stranded_epoch.claimant;
         let projection = DivergenceProjection {
-            conversations: conversations.into_values().collect(),
+            conversations: touched_conversations(node, &tail, &agent),
             memfs_branches: Vec::new(),
             uncertain: uncertain(node, &tail),
             from_revoked: view.status(&stranded) == Some(MemberStatus::Revoked),
@@ -1250,4 +1024,34 @@ fn record_divergences(world: &World, name: u8, log: LogId, view: &MembershipView
             Err(error) => note(world, name, format!("divergence not recorded: {error}")),
         }
     }
+}
+
+fn touched_conversations(
+    node: &Node,
+    tail: &[StoredEntry],
+    agent: &AgentId,
+) -> Vec<TouchedConversation> {
+    let mut conversations: BTreeMap<String, TouchedConversation> = BTreeMap::new();
+    for entry in tail {
+        let conv = match payload(node, entry) {
+            Some(Payload::FeedAppend {
+                conversation_id, ..
+            }) => Some(conversation_id.as_str().to_owned()),
+            Some(Payload::FileAppend { path, .. } | Payload::FilePut { path, .. }) => path
+                .strip_prefix("conversations/")
+                .and_then(|rest| rest.split('/').next())
+                .map(str::to_owned),
+            _ => None,
+        };
+        if let Some(conv) = conv {
+            conversations
+                .entry(conv.clone())
+                .or_insert_with(|| TouchedConversation {
+                    conversation_id: ConversationId::new(conv),
+                    last_common_message_id: None,
+                    owner: agent.clone(),
+                });
+        }
+    }
+    conversations.into_values().collect()
 }
