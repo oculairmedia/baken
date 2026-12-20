@@ -34,6 +34,7 @@ import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.withCatalogModelRouting
 import ca.oculair.baken.data.timeline.Timeline
+import ca.oculair.baken.data.timeline.holdTimelinePresentation
 import ca.oculair.baken.desktop.DesktopBootstrapState
 import ca.oculair.baken.ui.chat.render.ChatPresenceSignals
 import ca.oculair.baken.ui.chat.render.ChatTimelinePresenter
@@ -178,9 +179,6 @@ class DesktopChatController(
         val conversation = state.value.conversations.firstOrNull { it.id == conversationId } ?: return null
         return activeTurns.owner(conversation)?.also(runPhases::bindActiveTurn)
     }
-
-    private val _lastPromptedConversationId = MutableStateFlow<String?>(null)
-    val lastPromptedConversationId: StateFlow<String?> = _lastPromptedConversationId.asStateFlow()
 
     /** Cancellation is projected from the same owner as streaming and header activity. */
     val cancellingConversationId: StateFlow<String?> get() = activeTurns.cancellingConversationId
@@ -970,7 +968,6 @@ class DesktopChatController(
 
     /** [draft]'s nextState is the composer after the send: emptied by [send], untouched by [sendText]. */
     private fun dispatchSend(draft: ChatComposerSendDraft, onRefused: (String) -> Unit, onNotConnected: () -> Unit) {
-        _state.value.selectedConversationId?.let { _lastPromptedConversationId.value = it }
         // The canonical route owns its own send. It deliberately runs no legacy loop, so falling
         // through to the loop check below would drop the message on the floor.
         if (_canonicalPresentation.value != null) {
@@ -1244,10 +1241,14 @@ class DesktopChatController(
         _canonicalPresentation.value = null
         liveReply = null
         val canonical = canonicalOpen.takeIf { canonicalEligible(conversationId) }
-        if (canonical != null) {
-            timelineJob = scope.launch {
-                try {
-                    val presentation = canonical(
+        if (canonical == null) {
+            hydrateSnapshotLoop(nextGateway, conversation, generation)
+            return
+        }
+        timelineJob = scope.launch {
+            holdTimelinePresentation(
+                open = {
+                    canonical(
                         DesktopCanonicalOpenRequest(
                             agentId = requireNotNull(conversation.agentId) { "Canonical route requires an agent" },
                             conversationId = conversationId,
@@ -1255,30 +1256,27 @@ class DesktopChatController(
                             scope = this,
                         ),
                     )
-                    try {
-                        if (!isActiveSelection(generation)) return@launch
-                        _canonicalPresentation.value = presentation
-                        launch { presentation.live.filter(List<*>::isNotEmpty).collect { liveReply = conversationId to it } }
-                        _state.update { it.withRuntimeState(ChatSessionReducer.hydrateCompleted(it.runtimeState, generation)) }
-                        kotlinx.coroutines.awaitCancellation()
-                    } finally {
-                        if (_canonicalPresentation.value === presentation) _canonicalPresentation.value = null
-                        presentation.close()
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    if (isActiveSelection(generation)) {
-                        _state.update {
-                            it.withRuntimeState(ChatSessionReducer.hydrateFailed(it.runtimeState, generation,
-                                failure.message ?: "Canonical timeline failed to open"))
-                        }
-                    }
-                }
-            }
-            return
+                },
+                isCurrent = { isActiveSelection(generation) },
+                publish = { presentation ->
+                    _canonicalPresentation.value = presentation
+                    launch { presentation.live.filter(List<*>::isNotEmpty).collect { liveReply = conversationId to it } }
+                    hydrateCompleted(generation)
+                },
+                close = { presentation ->
+                    if (_canonicalPresentation.value === presentation) _canonicalPresentation.value = null
+                    presentation.close()
+                },
+            )?.let { hydrateFailed(generation, it.message ?: "Canonical timeline failed to open") }
         }
+    }
 
+    private suspend fun hydrateSnapshotLoop(
+        nextGateway: DesktopChatGateway,
+        conversation: ChatConversationSummary,
+        generation: Long,
+    ) {
+        val conversationId = conversation.id
         val selectionStart = System.currentTimeMillis()
         val loop = loopFactory(nextGateway, conversation, scope)
         activeLoop = loop
@@ -1312,24 +1310,20 @@ class DesktopChatController(
                 "conversationId" attr conversationId,
                 "durationMs" attr refreshDurationMs,
             )
-            if (!isActiveSelection(generation)) return
-            _state.update {
-                it.withRuntimeState(ChatSessionReducer.hydrateCompleted(it.runtimeState, generation))
-            }
+            if (isActiveSelection(generation)) hydrateCompleted(generation)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (t: Throwable) {
-            if (!isActiveSelection(generation)) return
-            _state.update {
-                it.withRuntimeState(
-                    ChatSessionReducer.hydrateFailed(
-                        state = it.runtimeState,
-                        generation = generation,
-                        errorMessage = t.message ?: t::class.simpleName ?: "Message load failed",
-                    ),
-                )
-            }
+            if (isActiveSelection(generation)) hydrateFailed(generation, t.message ?: t::class.simpleName ?: "Message load failed")
         }
+    }
+
+    private fun hydrateCompleted(generation: Long) = _state.update {
+        it.withRuntimeState(ChatSessionReducer.hydrateCompleted(it.runtimeState, generation))
+    }
+
+    private fun hydrateFailed(generation: Long, message: String) = _state.update {
+        it.withRuntimeState(ChatSessionReducer.hydrateFailed(it.runtimeState, generation, message))
     }
 
     private fun isActiveSelection(generation: Long): Boolean =

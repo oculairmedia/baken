@@ -70011,6 +70011,10 @@ public final class ca/oculair/baken/data/timeline/TimelinePreparedPage {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/timeline/TimelinePresentationLifetimeKt {
+	public static final fun holdTimelinePresentation (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class ca/oculair/baken/data/timeline/TimelineProcessor {
 	public static final field Companion Lca/oculair/baken/data/timeline/TimelineProcessor$Companion;
 	public static final field DEFAULT_MAILBOX_CAPACITY I

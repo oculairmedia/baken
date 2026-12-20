@@ -58,6 +58,8 @@ class DesktopChatControllerSnapshotTest {
         runCurrent()
         controller.selectConversation("conv-1")
         runCurrent()
+        kotlin.test.assertEquals("Canonical unavailable", controller.state.value.errorMessage)
+        kotlin.test.assertFalse(controller.state.value.isLoading)
         kotlin.test.assertFalse(gateway.hydrationStarted.isCompleted)
         controller.close()
     }
