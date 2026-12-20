@@ -17,10 +17,13 @@ import kotlinx.coroutines.coroutineScope
 suspend fun serveIrohCarrierLink(connection: Connection, endpoint: IrohNodeEndpoint) {
     serveIrohNodePeer(connection) { link ->
         coroutineScope {
-            val wire = NodePeerLinkWire(link, this) {
-                recordConnectionClosed("remoteEndpointId" attr link.peer.value, connection)
+            val paths = IncomingPathHistory()
+            paths.watch(connection).use { watcher ->
+                val wire = NodePeerLinkWire(link, this) {
+                    recordConnectionClosed("remoteEndpointId" attr link.peer.value, connection, paths.attributes(watcher != null))
+                }
+                endpoint.serveWire(wire)
             }
-            endpoint.serveWire(wire)
         }
     }
 }

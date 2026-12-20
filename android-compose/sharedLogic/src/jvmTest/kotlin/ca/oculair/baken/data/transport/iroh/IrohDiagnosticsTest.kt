@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.data.node.IncomingPathHistory
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.TelemetryRecorder
 import ca.oculair.baken.util.attr
@@ -7,6 +8,27 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class IrohDiagnosticsTest {
+    @Test
+    fun hostTracksOnlySelectedKindsThroughUpgradeAndTeardown() = kotlinx.coroutines.test.runTest {
+        val history = IncomingPathHistory()
+        val relay = path("private-relay", true, true, false, 80, 2)
+        val direct = path("private-direct", true, false, true, 12, 3)
+        history.onChange(listOf(path("available", false, false, true, 12, 0)))
+        history.onChange(listOf(relay))
+        history.onChange(listOf(direct))
+        history.onChange(listOf(direct))
+        history.onChange(emptyList())
+        assertEquals(
+            mapOf(
+                "initialPathKind" attr "relay",
+                "lastSelectedPathKind" attr "direct",
+                "pathKindChanges" attr 1,
+                "pathWatcherAttached" attr true,
+            ),
+            history.attributes(watching = true).toMap(),
+        )
+    }
+
     @Test
     fun endpointBytesNormalizeToLowercaseHex() {
         assertEquals(

@@ -51,6 +51,7 @@ class IrohWrapperCliWiringTest {
         listOf(
             "--app-server-url",
             "--iroh-port",
+            "--iroh-bind-ipv4",
             "--iroh-secret-key-file",
             "--pairing-store-file",
             // letta-mobile-bn008.6: the a2a receiver flags must register so the
