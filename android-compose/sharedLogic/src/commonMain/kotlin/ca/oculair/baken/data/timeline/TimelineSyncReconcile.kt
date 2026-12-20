@@ -3,6 +3,7 @@ package ca.oculair.baken.data.timeline
 import ca.oculair.baken.util.attr
 import androidx.compose.runtime.Immutable
 import ca.oculair.baken.data.model.LettaMessage
+import ca.oculair.baken.data.model.SyntheticSkillEnvelopeDetector
 import ca.oculair.baken.util.Telemetry
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
@@ -67,6 +68,7 @@ fun Timeline.mergeServerMessages(
     var timeline = this
     var merged = 0
     serverMessages.forEach { msg ->
+        if (SyntheticSkillEnvelopeDetector.isSyntheticSkillEnvelope(msg)) return@forEach
         val pos = timeline.positionForServerMessageDate(msg)
         val confirmed = msg.toTimelineEvent(position = pos) ?: return@forEach
         if (confirmed.messageType == TimelineMessageType.TOOL_RETURN) return@forEach
