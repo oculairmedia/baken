@@ -243,15 +243,19 @@ mod tests {
             },
             Wait::Payload(EntryHash::from_bytes([6; 32])),
         );
+        assert_only_newest_ready(&mut pending, report);
+        assert!(pending.0.contains_key(&report.epoch), "held until settled");
+        pending.finish(report);
+        assert!(pending.0.is_empty());
+    }
+
+    fn assert_only_newest_ready(pending: &mut PendingFences, report: FencedReport) {
         assert!(pending.ready(|_| Ok(false)).is_empty());
         assert_eq!(
             pending.ready(|hash| Ok(*hash == report.head.hash)),
             vec![report]
         );
         assert!(pending.ready(|_| Ok(true)).is_empty());
-        assert!(pending.0.contains_key(&report.epoch), "held until settled");
-        pending.finish(report);
-        assert!(pending.0.is_empty());
     }
 
     fn position(entry: &SignedEntry) -> Pos {

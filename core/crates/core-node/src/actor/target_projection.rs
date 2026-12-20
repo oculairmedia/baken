@@ -53,10 +53,8 @@ pub(super) fn stage_checkpoint<S: Store + 'static>(
     };
     // A sealed move must reach the durable pending-open path. Reporting a new
     // mismatch during rematerialization would keep the target in a rebuild loop.
-    if let Some(subagents) = pre_seal
-        && refusal.is_none()
-        && mismatch.is_none()
-    {
+    let verified = refusal.is_none() && mismatch.is_none();
+    if let Some(subagents) = pre_seal.filter(|_| verified) {
         check_deleted(&inner.config.backend_dir, &line, &materialized, subagents)?;
     }
     Ok(Some(CheckedStage {
@@ -105,8 +103,7 @@ fn prepare_install(
 ) -> Result<Materialized, NodeError> {
     // Rebuild changed files and all Git worktrees from signed data. Local
     // edits in a worktree can leave HEAD and every ref unchanged.
-    if let Some(checked) = prepared
-        && checked.repos.is_empty()
+    if let Some(checked) = prepared.filter(|stage| stage.repos.is_empty())
         && verify_files(staging, &checked).is_ok()
     {
         return Ok(checked);
@@ -156,7 +153,8 @@ fn reject_link(path: &Path) -> Result<(), ProjectionError> {
 }
 
 fn checked_path(root: &Path, relative: &str) -> Result<PathBuf, ProjectionError> {
-    if !core_log::allowlist::is_well_formed(relative) || (cfg!(windows) && relative.contains(':')) {
+    let has_drive = cfg!(windows) && relative.contains(':');
+    if !core_log::allowlist::is_well_formed(relative) || has_drive {
         return Err(ProjectionError::Io("invalid install path".into()));
     }
     let mut path = root.to_owned();
@@ -189,19 +187,7 @@ fn check_deleted(
     expected: &Materialized,
     subagents: &[AgentId],
 ) -> Result<(), ProjectionError> {
-    let mut deleted = BTreeSet::new();
-    let mut owners = BTreeSet::new();
-    for (_, payload) in line {
-        match payload {
-            Payload::FileDelete { path } if core_log::allowlist::is_replicated(path) => {
-                deleted.insert(path.as_str());
-            }
-            Payload::EpochOpen(open) if open.reason == Reason::Genesis => {
-                owners.extend(open.agent_id.iter().map(|agent| agent.as_str().to_owned()));
-            }
-            _ => {}
-        }
-    }
+    let (mut deleted, mut owners) = signed_deletes(line);
     if deleted.is_empty() {
         return Ok(());
     }
@@ -213,25 +199,7 @@ fn check_deleted(
         deleted.remove(file.path.as_str());
         owners.extend(layout::agent_of_record(&file.path));
     }
-    let mut present = BTreeSet::new();
-    for path in deleted {
-        if layout::agent_of_record(path)
-            .or_else(|| layout::settings_owner(path))
-            .is_some_and(|owner| !owners.contains(&owner))
-        {
-            continue;
-        }
-        let file = checked_path(root, path)?;
-        match file.symlink_metadata() {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(ProjectionError::Io(error.to_string())),
-            Ok(_) => {}
-        }
-        if let Some(dir) = layout::conversation_dir(path) {
-            checked_path(root, &format!("conversations/{dir}/conversation.json"))?;
-        }
-        present.insert(path);
-    }
+    let present = surviving_paths(root, deleted, &owners)?;
     if present.is_empty() {
         return Ok(());
     }
@@ -257,6 +225,57 @@ fn check_deleted(
         ));
     }
     Ok(())
+}
+
+fn signed_deletes(line: &[(Pos, Payload)]) -> (BTreeSet<&str>, BTreeSet<String>) {
+    let mut deleted = BTreeSet::new();
+    let mut owners = BTreeSet::new();
+    for (_, payload) in line {
+        match payload {
+            Payload::FileDelete { path } if core_log::allowlist::is_replicated(path) => {
+                deleted.insert(path.as_str());
+            }
+            Payload::EpochOpen(open) if open.reason == Reason::Genesis => {
+                owners.extend(open.agent_id.iter().map(|agent| agent.as_str().to_owned()));
+            }
+            _ => {}
+        }
+    }
+    (deleted, owners)
+}
+
+fn surviving_paths<'a>(
+    root: &Path,
+    deleted: BTreeSet<&'a str>,
+    owners: &BTreeSet<String>,
+) -> Result<BTreeSet<&'a str>, ProjectionError> {
+    let mut present = BTreeSet::new();
+    for path in deleted {
+        if layout::agent_of_record(path)
+            .or_else(|| layout::settings_owner(path))
+            .is_some_and(|owner| !owners.contains(&owner))
+        {
+            continue;
+        }
+        if !deleted_path_exists(root, path)? {
+            continue;
+        }
+        present.insert(path);
+    }
+    Ok(present)
+}
+
+fn deleted_path_exists(root: &Path, path: &str) -> Result<bool, ProjectionError> {
+    let file = checked_path(root, path)?;
+    match file.symlink_metadata() {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(ProjectionError::Io(error.to_string())),
+        Ok(_) => {}
+    }
+    if let Some(dir) = layout::conversation_dir(path) {
+        checked_path(root, &format!("conversations/{dir}/conversation.json"))?;
+    }
+    Ok(true)
 }
 
 fn matches_file(path: &Path, entry: &ManifestEntry) -> std::io::Result<bool> {
@@ -482,7 +501,11 @@ mod tests {
         write_file(tmp.path(), &path, b"restored").expect("restored file");
         let line = [(pos(1, 1), Payload::FileDelete { path: path.clone() })];
         let expected = Materialized {
-            manifest: vec![ManifestEntry { path, sha256: [0; 32], len: 8 }],
+            manifest: vec![ManifestEntry {
+                path,
+                sha256: [0; 32],
+                len: 8,
+            }],
             ..Materialized::default()
         };
         check_deleted(tmp.path(), &line, &expected, &[AgentId::new("agent-child")])
