@@ -43543,6 +43543,7 @@ public abstract interface class ca/oculair/baken/data/node/core/CoreNodeHandle :
 	public abstract fun connect (Lca/oculair/baken/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun coreBinding-GUMo7ek (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getCatalogShell ()Lca/oculair/baken/data/node/core/shell/CoreCatalogShell;
+	public fun getStartupProfileKeys ()Ljava/util/Set;
 	public abstract fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun isRunning ()Z
 	public abstract fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
@@ -43551,6 +43552,7 @@ public abstract interface class ca/oculair/baken/data/node/core/CoreNodeHandle :
 }
 
 public final class ca/oculair/baken/data/node/core/CoreNodeHandle$DefaultImpls {
+	public static fun getStartupProfileKeys (Lca/oculair/baken/data/node/core/CoreNodeHandle;)Ljava/util/Set;
 	public static fun replication-hHMPapI (Lca/oculair/baken/data/node/core/CoreNodeHandle;Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 }
 
@@ -43817,6 +43819,7 @@ public final class ca/oculair/baken/data/node/core/UniffiCoreNode : ca/oculair/b
 	public fun createAgent-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun failoverSetting-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getCatalogShell ()Lca/oculair/baken/data/node/core/shell/CoreCatalogShell;
+	public fun getStartupProfileKeys ()Ljava/util/Set;
 	public fun heldAgentViews ()Lkotlinx/coroutines/flow/Flow;
 	public fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun isRunning ()Z
