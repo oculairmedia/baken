@@ -54,9 +54,9 @@ internal class NodeControlMethods(
         router.registerScoped(IrohPeerCapabilities.NODE_PROFILES_BOUND) { params, context ->
             serve(context) { node ->
                 if (params?.isEmpty() != true) adminError("invalid_params")
-                val ids = node.boundProfileIds()
+                val profiles = node.boundProfiles()
                 requireCurrent(node, context)
-                mapOf("profile_ids" to ids)
+                mapOf("profiles" to profiles)
             }
         }
         router.featureCapabilities += IrohPeerCapabilities.NODE_PROFILES_BOUND
@@ -272,11 +272,12 @@ private fun PlacementStatus.isHeldBy(node: CoreNodeId): Boolean =
     holderNodeId == node.hex && epochClaimant == node.hex
 
 /** Only expose keys both installed at startup and still bound in the runtime, never provider handles. */
-private suspend fun CoreNodeHandle.boundProfileIds(): List<String> {
-    val installed = startupProfileKeys ?: adminError("bindings_unavailable")
+private suspend fun CoreNodeHandle.boundProfiles(): List<BoundProfile> {
+    val installed = startupProfiles ?: adminError("bindings_unavailable")
     val available = info().models.toSet()
-    return installed.intersect(available).filter { it.startsWith("profile/") }
+    return installed.keys.intersect(available).filter { it.startsWith("profile/") }
         .map { it.removePrefix("profile/") }.filter(::isValidProfileId).sorted()
+        .map { id -> BoundProfile(id, BoundProfile.label(id, installed["profile/$id"]), true) }
 }
 
 private fun AdminRpcRequestContext.requireAdmin() {

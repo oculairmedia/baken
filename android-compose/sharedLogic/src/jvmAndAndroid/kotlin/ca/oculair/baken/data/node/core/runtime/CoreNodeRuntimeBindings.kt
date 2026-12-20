@@ -8,6 +8,8 @@ import ca.oculair.baken.data.node.info.RuntimePatchStatusFileSource
 import ca.oculair.baken.data.runtime.host.LocalAppServerHost
 import java.io.File
 import java.io.IOException
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * What a platform binds for its core node's runtime: its [appServer], the [turns] its chat runs
@@ -41,11 +43,21 @@ abstract class CoreNodeRuntimeBindings {
      */
     protected open fun runtimeProfileDirectory(): File? = null
 
-    private fun availableProfiles(): Map<String, String> {
+    private fun <T> fromLaunch(read: (Map<String, String>, (String) -> JsonObject?) -> T): T {
         val running = appServer.runningLaunch
         val directory = if (running == null) launchWorkingDirectory() else running.workingDirectory?.let { File(it) }
         val environment = if (running == null) launchEnvironment() else System.getenv() + running.environment
-        return RuntimeModelProfiles.handles(environment) { path -> readProfileFile(directory, path) }
+        return read(environment) { path -> readProfileFile(directory, path) }
+    }
+
+    private fun availableProfiles() = fromLaunch(RuntimeModelProfiles::handles)
+
+    private fun profileNames() = fromLaunch { environment, read ->
+        val catalog = environment[RuntimeModelProfiles.CATALOG_ENV]?.takeIf(String::isNotBlank)?.let(read)
+        catalog.orEmpty().mapNotNull { (id, entry) ->
+            val name = (entry as? JsonObject)?.get("name") as? JsonPrimitive
+            name?.takeIf { it.isString }?.let { "profile/$id" to it.content }
+        }.toMap()
     }
 
     /**
@@ -89,6 +101,7 @@ abstract class CoreNodeRuntimeBindings {
 
     /** A runtime for one core node. */
     fun create(): CoreNodeRuntime = CoreNodeRuntime(appServer, ::backendDir, turns, info::current).also { runtime ->
+        runtime.profileNames = ::profileNames
         runtime.localBindings = {
             val profiles = availableProfiles().map { (profile, handle) -> ModelProfileBinding(profile, handle) }
             NodeBindings(profiles, emptyList(), null)

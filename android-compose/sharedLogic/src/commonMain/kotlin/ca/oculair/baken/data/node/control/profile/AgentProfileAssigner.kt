@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
  * @property id the profile identifier without the `profile/` prefix (for example `main`).
  * @property displayName the friendly label shown in the picker.
  * @property localBinding the raw provider/model handle bound on this device, or null when unbound here.
+ * @property boundOnHost whether the serving host confirmed its own binding, not the destination’s.
  * @property configuredOnTarget whether the target device has a binding for this profile, or null when unknown.
  */
 data class ModelProfileOption(
@@ -24,6 +25,7 @@ data class ModelProfileOption(
     val displayName: String,
     val localBinding: String?,
     val configuredOnTarget: Boolean? = null,
+    val boundOnHost: Boolean = false,
 ) {
     /** The qualified model handle written to the agent record (`profile/<id>`). */
     val qualifiedHandle: String get() = "$PROFILE_PREFIX$id"

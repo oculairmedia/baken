@@ -24,6 +24,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.CoreNodeId
 import java.lang.reflect.Proxy
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -65,12 +66,19 @@ class NodeControlMethodsTest {
         assertTrue(BOUND in IrohNodeConnection.advertisedCapabilities(router))
         assertEquals(IrohPeerCapabilities.ADMIN_FULL, IrohPeerCapabilities.forAdminMethod(BOUND))
         val private = listOf("provider/secret", "profile/bad/path", "profile/UPPER", "profile/", "profile/${"a".repeat(65)}")
-        core.startupProfileKeys = (private + listOf("profile/z", "profile/a", "profile/startup-only")).toSet()
+        core.startupProfiles = private.associateWith { "private" } + mapOf(
+            "profile/a" to "Assistant", "profile/z" to "https://private.example", "profile/startup-only" to "Hidden",
+        )
         core.models = private + listOf("profile/z", "profile/a", "profile/z", "profile/runtime-only")
-        assertEquals(Json.parseToJsonElement("""{"profile_ids":["a","z"]}"""), bound()["result"])
-        core.startupProfileKeys = emptySet()
-        assertEquals(Json.parseToJsonElement("""{"profile_ids":[]}"""), bound()["result"])
-        core.startupProfileKeys = null
+        val example = generateSequence(File(".").absoluteFile) { it.parentFile }
+            .map { it.resolve("docs/reference/contracts/node.profiles.bound/profiles-v1.json") }
+            .first { it.isFile }.readText().let { Json.parseToJsonElement(it).jsonObject }
+        assertEquals(example.getValue("result"), bound()["result"])
+        core.startupProfiles = mapOf("profile/z" to "sk-secret")
+        assertEquals(JsonPrimitive("z"), bound()["result"]!!.jsonObject.getValue("profiles").jsonArray.single().jsonObject["display_name"])
+        core.startupProfiles = emptyMap()
+        assertEquals(example.getValue("empty"), bound()["result"])
+        core.startupProfiles = null
         assertEquals(JsonPrimitive("bindings_unavailable"), bound()["error"])
     }
 
@@ -499,7 +507,7 @@ class NodeControlMethodsTest {
         var connects = 0
 
         var infoReads = 0
-        override var startupProfileKeys: Set<String>? = emptySet()
+        override var startupProfiles: Map<String, String?>? = emptyMap()
         var models = listOf("private-model")
         var addressReads = 0
         var sample: EndpointCounters? = EndpointCounters(SOURCE, STARTUP, ULong.MAX_VALUE)

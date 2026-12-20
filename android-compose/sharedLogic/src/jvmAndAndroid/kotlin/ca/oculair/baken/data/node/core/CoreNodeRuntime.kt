@@ -26,6 +26,7 @@ class CoreNodeRuntime(
 ) {
     /** Read the launch files when the node starts, off the UI thread. */
     internal var localBindings: (() -> NodeBindings)? = null
+    internal var profileNames: () -> Map<String, String> = { emptyMap() }
 
     /** The fence letta-code's scheduler asks before a cron turn (runtime-host-v1 RH-3b). */
     internal val cronFence: CronPlacementFence = CronPlacementFence()

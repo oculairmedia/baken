@@ -105,7 +105,9 @@ class RuntimeProfileFilesTest {
             ),
             environment,
         )
-        val nodeBindings = bindings.create().localBindings?.invoke()?.modelProfiles
+        val runtime = bindings.create()
+        assertEquals(mapOf("profile/fast" to "Fast", "profile/main" to "Main"), runtime.profileNames())
+        val nodeBindings = runtime.localBindings?.invoke()?.modelProfiles
         val expected = listOf(
             ModelProfileBinding("profile/fast", "openai/gpt-5.3-codex"),
             ModelProfileBinding("profile/main", "lmstudio/x-main"),

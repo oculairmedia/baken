@@ -20,6 +20,7 @@ import ca.oculair.baken.data.node.info.IrohEd25519Verifier
 import ca.oculair.baken.data.node.info.NodeCoreBindingVerifier
 import ca.oculair.baken.data.node.info.NodeInfo
 import ca.oculair.baken.data.node.info.NodeInfoWire
+import ca.oculair.baken.data.node.control.BoundProfile
 import ca.oculair.baken.data.serialization.LettaJson
 import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.transport.iroh.IrohChannelTransport
@@ -39,6 +40,18 @@ internal class PairedHost private constructor(
     val core: CoreNodeId,
     val models: List<String>,
 ) {
+    /** Unknown only for a legacy host. Malformed or rejected reads must not downgrade to unchecked writes. */
+    suspend fun boundProfiles(): Map<String, String>? {
+        val method = "node.profiles.bound"
+        if (method !in handle.serverCapabilities.orEmpty()) return null
+        val reply = read<Map<String, List<BoundProfile>>>(method, "{}")
+        check(reply.keys == setOf("profiles"))
+        val rows = reply.getValue("profiles")
+        val ids = rows.map { it.id }
+        check(ids == ids.distinct().sorted())
+        return rows.associate { it.id to it.displayName }
+    }
+
     suspend fun currentModel(agent: AgentId): String? {
         val wire = rpc(session, handle, "agent.get", Json.encodeToString(AgentRequest(agent.value)))
         return LettaJson.adminRpc.decodeFromJsonElement<Agent>(wire).also { check(it.id == agent) }.model
