@@ -296,6 +296,76 @@ impl GreetingPeer {
 }
 
 #[test]
+fn foreign_constellation_closes_before_accepting_the_peer() {
+    let genesis = build(1, 1, None, &genesis_payload(), 0);
+    let mut reader = GreetingPeer::new(config(1), &genesis);
+    let mut hello = reader.hello();
+    hello.constellation_id = [0; 32];
+    hello.member_heads.clear();
+    assert!(reader.receive(Message::Hello(hello)).is_empty());
+    assert!(reader.session.is_closing());
+    assert!(reader.session.peer().is_none());
+    assert_eq!(
+        reader.next(),
+        Message::Error {
+            code: "constellation_mismatch".into(),
+            message: "different constellation".into(),
+            log_id: None,
+        }
+    );
+}
+
+#[test]
+fn matching_digest_reports_membership_before_versioned_inventory() {
+    let genesis = build(1, 1, None, &genesis_payload(), 0);
+    for version in [VERSION, VERSION + 1] {
+        let mut reader = GreetingPeer::new(config(1), &genesis);
+        let mut hello = reader.hello();
+        hello.node_id = node(2);
+        hello.version = version;
+        hello.member_heads.clear();
+        let mut expected = vec![SessionEvent::MembershipDiffers];
+        if version == VERSION {
+            expected.push(SessionEvent::Inventory {
+                peer: node(2),
+                logs: vec![],
+            });
+        }
+        assert_eq!(reader.receive(Message::Hello(hello)), expected);
+        assert!(matches!(reader.next(), Message::Want { live: true, .. }));
+    }
+}
+
+#[test]
+fn unknown_segments_precede_gaps_and_only_the_last_request_is_live() {
+    let genesis = build(1, 1, None, &genesis_payload(), 0);
+    let update = build(1, 1, Some(&genesis), &append_payload("c1", 0, "m1\n"), 1);
+    let mut reader = GreetingPeer::new(config(1), &genesis);
+    let mut writer = GreetingPeer::new(config(2), &genesis);
+    writer.replica.deliver(&update);
+    let mut agents = writer
+        .replica
+        .store
+        .read(|txn| agent_haves(txn))
+        .expect("inventory");
+    let segments = &mut agents[0].segments;
+    let mut unknown = segments[0].clone();
+    unknown.epoch = common::epoch(2, 2);
+    segments.push(unknown.clone());
+    assert!(
+        reader
+            .receive(Message::Have { agents, last: true })
+            .is_empty()
+    );
+    assert!(
+        matches!(reader.next(), Message::Want {epoch, after: None, live: false, ..} if epoch == unknown.epoch)
+    );
+    assert!(
+        matches!(reader.next(), Message::Want {epoch, after, live: true, ..} if epoch == genesis.epoch() && after == Some(genesis.pos()))
+    );
+}
+
+#[test]
 fn catching_up_between_hellos_still_finishes_both_inventories() {
     let genesis = build(1, 1, None, &genesis_payload(), 0);
     let update = build(1, 1, Some(&genesis), &append_payload("c1", 0, "m1\n"), 1);

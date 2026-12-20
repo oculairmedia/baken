@@ -244,14 +244,7 @@ impl Session {
                 self.peer_have.extend(agents);
                 if last {
                     let logs = self.plan_wants(store)?;
-                    if let Some(hello) = &self.peer
-                        && hello.version == VERSION
-                    {
-                        events.push(SessionEvent::Inventory {
-                            peer: hello.node_id,
-                            logs,
-                        });
-                    }
+                    self.report_inventory(logs, &mut events);
                 }
             }
             Message::Want {
@@ -317,14 +310,9 @@ impl Session {
         // can catch us up after we send ours, while the peer still expects Have.
         let same = self.sent_digest == Some(hello.log_digest);
         let send_inventory = !same || digest(store)? != hello.log_digest;
-        if same && hello.version == VERSION {
-            events.push(SessionEvent::Inventory {
-                peer: hello.node_id,
-                logs: Vec::new(),
-            });
-        }
         self.peer = Some(hello);
         if same {
+            self.report_inventory(Vec::new(), events);
             // Matching greetings establish the subscription even if the local store
             // has since advanced and we must also advertise a newer inventory.
             for log_id in store.logs()? {
@@ -339,6 +327,17 @@ impl Session {
         Ok(())
     }
 
+    fn report_inventory(&self, logs: Vec<AgentHave>, events: &mut Vec<SessionEvent>) {
+        if let Some(hello) = &self.peer
+            && hello.version == VERSION
+        {
+            events.push(SessionEvent::Inventory {
+                peer: hello.node_id,
+                logs,
+            });
+        }
+    }
+
     fn queue_inventory(&mut self, haves: &[AgentHave]) {
         if haves.is_empty() {
             self.control.push_back(Message::Have {
@@ -346,11 +345,12 @@ impl Session {
                 last: true,
             });
         }
-        let chunks: Vec<&[AgentHave]> = haves.chunks(MAX_HAVE_PER_FRAME).collect();
-        for (index, chunk) in chunks.iter().enumerate() {
+        let chunks = haves.chunks(MAX_HAVE_PER_FRAME);
+        let count = chunks.len();
+        for (index, chunk) in chunks.enumerate() {
             self.control.push_back(Message::Have {
                 agents: chunk.to_vec(),
-                last: index + 1 == chunks.len(),
+                last: index + 1 == count,
             });
         }
     }
@@ -370,41 +370,26 @@ impl Session {
             logs.insert(have.log_id);
             let local = store.segments(&have.log_id)?;
             for seg in &have.segments {
+                let key = (have.log_id, seg.epoch);
                 self.requested
-                    .entry((have.log_id, seg.epoch))
+                    .entry(key)
                     .and_modify(|s| *s = (*s).max(seg.head.seq))
                     .or_insert(seg.head.seq);
-                match local.iter().find(|l| l.epoch == seg.epoch) {
-                    None => {
-                        self.peer_segments
-                            .insert((have.log_id, seg.epoch), seg.clone());
-                        unknown.push((seg.epoch, have.log_id, None));
-                    }
-                    Some(mine) => {
-                        let (count, xor) = segment_set(store, &have.log_id, &mine.epoch)?;
-                        if (count, xor) != (seg.entries, seg.set_xor) {
-                            // A pure extension of this side's chain: want from its head. Anything
-                            // else (other branches): the whole segment. After the extension
-                            // arrives the sets are compared again (`recheck`).
-                            let extension = store.entry(&seg.head.hash)?.is_none()
-                                && seg.head.seq > mine.head_seq
-                                && seg.entries.checked_sub(count)
-                                    == Some(seg.head.seq - mine.head_seq);
-                            let after = if extension {
-                                Some(Pos {
-                                    seq: mine.head_seq,
-                                    hash: mine.head_hash,
-                                })
-                            } else {
-                                self.full_requested.insert((have.log_id, seg.epoch));
-                                None
-                            };
-                            self.peer_segments
-                                .insert((have.log_id, seg.epoch), seg.clone());
-                            gaps.push((seg.epoch, have.log_id, after));
-                        }
-                    }
+                let Some(mine) = local.iter().find(|l| l.epoch == seg.epoch) else {
+                    self.peer_segments.insert(key, seg.clone());
+                    unknown.push((seg.epoch, have.log_id, None));
+                    continue;
+                };
+                let (count, xor) = segment_set(store, &have.log_id, &mine.epoch)?;
+                if (count, xor) == (seg.entries, seg.set_xor) {
+                    continue;
                 }
+                let after = Self::extension_point(store, mine, seg, count)?;
+                if after.is_none() {
+                    self.full_requested.insert(key);
+                }
+                self.peer_segments.insert(key, seg.clone());
+                gaps.push((seg.epoch, have.log_id, after));
             }
         }
         unknown.sort_by_key(|(epoch, log, _)| (*epoch, *log));
@@ -423,6 +408,24 @@ impl Session {
         Self::subscribe_tails(store, logs, &mut wants)?;
         self.control.extend(wants);
         Ok(inventory)
+    }
+
+    // Resume a pure extension at our head. For other branches request the whole
+    // segment. After the extension arrives, `recheck` compares the sets again.
+    fn extension_point<S: LogStore + ?Sized>(
+        store: &S,
+        mine: &core_store::Segment,
+        seg: &SegSummary,
+        count: u64,
+    ) -> Result<Option<Pos>, StoreError> {
+        if store.entry(&seg.head.hash)?.is_some() || seg.head.seq <= mine.head_seq {
+            return Ok(None);
+        }
+        let extension = seg.entries.checked_sub(count) == Some(seg.head.seq - mine.head_seq);
+        Ok(extension.then_some(Pos {
+            seq: mine.head_seq,
+            hash: mine.head_hash,
+        }))
     }
 
     fn subscribe_tails<S: LogStore + ?Sized>(
