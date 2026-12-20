@@ -98,11 +98,6 @@ private fun isTableSeparatorCell(cell: String): Boolean {
     return dashEnd > dashStart && cellEnd == trimmed.length
 }
 
-internal fun containsPipe(text: String, start: Int, end: Int): Boolean {
-    for (j in start until end) if (text[j] == '|') return true
-    return false
-}
-
 internal fun splitMarkdownTableRow(line: String): List<String> {
     val trimmed = line.trim()
     val start = if (trimmed.startsWith('|')) 1 else 0
@@ -244,7 +239,7 @@ fun buildStreamingMarkdownRenderPlan(
     if (!isStreaming) {
         val lastIndex = partition.committedBlocks.lastIndex
         val last = partition.committedBlocks.getOrNull(lastIndex)
-        if (last != null && last.text.looksLikeMarkdownTable() && partition.activeTail.looksLikeTableRowTail()) {
+        if (last?.text?.looksLikeMarkdownTable() == true && partition.activeTail.looksLikeTableRowTail()) {
             val combinedText = last.text + partition.activeTail.ensureTrailingNewline()
             return StreamingMarkdownRenderPlan(
                 committedBlocks = partition.committedBlocks.dropLast(1) +
@@ -283,9 +278,7 @@ fun partitionStreamingMarkdown(text: String): StreamingMarkdownPartition {
  *
  * 1. The position is immediately after either:
  *    a. A paragraph break (`\n\n`), or
- *    b. A GFM table that has just structurally ended (the line after
- *       the last `|`-bearing row contains no pipes — see
- *       []).
+ *    b. A completed table row, or the header and separator when the next line begins.
  * 2. The number of unescaped triple-backtick fences in `text[0..pos]`
  *    is even (no unclosed code fence — an unclosed fence would absorb
  *    subsequent content into a code block on the next chunk).
@@ -302,219 +295,83 @@ fun partitionStreamingMarkdown(text: String): StreamingMarkdownPartition {
  * BLOCK-level fences (code fence, display math) need parity tracking
  * because they greedily absorb following content.
  *
- * Single-pass O(N), no allocations beyond the index integer + a small
- * line-window string for the table-close check.
+ * Single-pass O(N) with one table tracker and separator checks.
  */
 internal fun findLastSafeBoundary(text: String): Int {
     if (text.length < 2) return 0
-
+    val table = PipeRun(text)
     var lastSafe = 0
-    var fenceParity = 0 // count of ``` mod 2
-    var displayMathParity = 0 // count of $$ mod 2
-    var i = 0
-    val n = text.length
-
-    // Track recent consecutive non-empty lines for the table-close
-    // detector. We only need to know:
-    //   - how many lines are in the current run
-    //   - whether every line so far in the run contains at least one '|'
-    //   - whether line index 1 (zero-indexed) matches the GFM separator
-    //     row pattern: optional leading |, then dash-runs separated by
-    //     pipes, with optional :alignment colons
-    //
-    // The run resets on every blank line.
-    var runLineCount = 0
-    var runAllHavePipe = true
-    var runSeparatorMatches = false
-    var lineStart = 0
-
-    while (i < n) {
-        // Block-level constructs first — they take precedence over
-        // line bookkeeping because they can contain newlines that don't
-        // count as paragraph breaks for our purposes.
-
-        // Triple backtick fence: ```
-        if (i + 2 < n && text[i] == '`' && text[i + 1] == '`' && text[i + 2] == '`') {
-            fenceParity = fenceParity xor 1
-            i += 3
-            continue
+    var start = 0
+    text.scanFences { end, open ->
+        if (!open) {
+            lastSafe = table.boundaryAfterLine(start, end) ?: lastSafe
         }
-        // Display math fence: $$
-        if (isDisplayMathFenceAt(text, i)) {
-            displayMathParity = displayMathParity xor 1
-            i += 2
-            continue
-        }
-
-        if (text[i] == '\n') {
-            // Inside an open block fence, treat newlines as opaque —
-            // the line-tracking heuristics don't apply to fenced content.
-            if (fenceParity != 0 || displayMathParity != 0) {
-                // Still need to advance lineStart so we don't emit a
-                // stale "line" once the fence eventually closes.
-                lineStart = i + 1
-                i++
-                continue
-            }
-
-            val lineEnd = i
-            val lineLen = lineEnd - lineStart
-            val lineIsBlank = lineLen == 0
-
-            if (lineIsBlank) {
-                // We're sitting on a `\n` that was preceded by another
-                // `\n` (the previous line had length 0). That's the
-                // SECOND `\n` of a paragraph break — commit the boundary
-                // AFTER this `\n` so the prefix ends with `\n\n` and the
-                // tail starts at the next paragraph's first char.
-                //
-                // Both block-level fences are already CLOSED here (the
-                // open-fence branch above returned early before entering
-                // line bookkeeping).
-                lastSafe = i + 1
-                i++
-                // Skip additional blank lines into the boundary so e.g.
-                // "A\n\n\n\nB" still anchors the boundary just before B.
-                while (i < n && text[i] == '\n') {
-                    lastSafe = i + 1
-                    i++
-                }
-                lineStart = i
-                runLineCount = 0
-                runAllHavePipe = true
-                runSeparatorMatches = false
-                continue
-            }
-
-            // Non-blank line just completed. Check pipe presence + (if
-            // it's the second line of a run) the GFM separator pattern.
-            val hasPipe = lineHasPipe(text, lineStart, lineEnd)
-            if (!hasPipe) {
-                // letta-mobile-c8of.6: table-close detector.
-                // The line we just consumed is non-empty AND has no
-                // pipes. If the immediately-preceding run is a complete
-                // table (≥2 lines, all-pipe, line[1] is separator), the
-                // table structurally ended at the previous \n. Commit a
-                // soft boundary right BEFORE this current line — the
-                // table goes into the prefix, this current line starts
-                // the tail.
-                //
-                // Why this is safe: a GFM table is delimited by either a
-                // blank line OR the first subsequent line that doesn't
-                // contain a pipe. mikepenz's renderer has already
-                // committed the table by the time we reach this point.
-                //
-                // Why no false positive on "yes | no | maybe" prose:
-                // we require the SECOND line of the run to match the
-                // separator pattern (| --- | --- |), which is the GFM
-                // table signature. Plain prose with stray pipes will
-                // never match that.
-                if (runLineCount >= 2 && runAllHavePipe && runSeparatorMatches) {
-                    lastSafe = lineStart
-                }
-                // This line is now line 1 of a NEW run (no pipe → can't
-                // ever satisfy the separator condition for *this* run,
-                // but the run continues for accounting purposes).
-                runLineCount = 1
-                runAllHavePipe = false
-                runSeparatorMatches = false
-            } else {
-                // Line has a pipe — extend the current run, or start a new one right after a
-                // prose line: a table header may follow prose with no blank line between.
-                if (!runAllHavePipe) {
-                    runLineCount = 0
-                    runAllHavePipe = true
-                    runSeparatorMatches = false
-                }
-                runLineCount += 1
-                if (runLineCount == 2) {
-                    runSeparatorMatches = lineLooksLikeTableSeparator(text, lineStart, lineEnd)
-                }
-                // runAllHavePipe stays true (already true, this line has pipe)
-
-                // letta-mobile-c8of.6: PROGRESSIVE row-by-row commit.
-                //
-                // As soon as we have header + separator + ≥1 data row
-                // committed (runLineCount >= 3), each subsequent
-                // row-terminating \n produces a VALID truncated GFM
-                // table prefix. mikepenz parses the prefix as a
-                // complete N-row table — so committing the boundary at
-                // i+1 (right after this \n) renders the table grid up
-                // to and including this row.
-                //
-                // Without this branch, the table sits entirely in the
-                // raw-text tail until a non-pipe line arrives —
-                // exactly the bug Emmanuel reported (rows don't render
-                // until the model emits the post-table prose).
-                //
-                // Note: we deliberately do NOT commit at
-                // runLineCount == 2 (after the separator alone) because
-                // a header + separator with no data row is rendered by
-                // some markdown engines as an empty table that flickers
-                // when the first row arrives.
-                if (runAllHavePipe && runSeparatorMatches && runLineCount >= 3) {
-                    lastSafe = i + 1
-                }
-            }
-
-            lineStart = i + 1
-            i++
-            continue
-        }
-
-        i++
+        start = end + 1
     }
-
-    // End-of-text handling for in-flight content (no trailing \n).
-    //
-    // The per-line bookkeeping above only fires on `\n`, so a streaming
-    // chunk that ends mid-line never reaches the line branches. Two
-    // cases matter for the table progressive-render:
-    //
-    //   (A) After a complete table run (header + separator + ≥1 data
-    //       row), the model has just emitted the FIRST non-pipe char of
-    //       a new line — table is structurally closed by the appearance
-    //       of any non-pipe character outside the grid. Commit at
-    //       lineStart so the table goes into the prefix and the prose
-    //       starts the tail.
-    //
-    //   (B) After header + separator (runLineCount == 2 + separator),
-    //       the model is mid-way through emitting the FIRST data row
-    //       (partial line starts with a pipe). Commit at lineStart so
-    //       the header+separator land in the prefix; the partial row
-    //       sits briefly in the tail until its \n lands and the row
-    //       commit branch in the main loop takes over.
-    //
-    //       Note: we DO NOT commit here when runLineCount >= 3 because
-    //       the post-newline branch in the main loop already committed
-    //       at the end of the last completed row (lastSafe was set when
-    //       we processed that \n). The partial in-flight row is the
-    //       tail by construction.
-    //
-    // We only commit when we're sure the in-flight content commits to
-    // a particular shape: at least one non-whitespace char must exist.
-    if (runAllHavePipe && runSeparatorMatches && runLineCount >= 2 && lineStart < n) {
-        var sawNonWs = false
-        for (j in lineStart until n) {
-            val c = text[j]
-            if (c != ' ' && c != '\t' && c != '\n') sawNonWs = true
-        }
-        if (sawNonWs) {
-            // Case A: non-pipe line after complete table → table-close.
-            // Case B: pipe-bearing line right after separator with no
-            // completed data row yet → commit so header+separator render.
-            // Either way, the boundary lives at lineStart.
-            //
-            // When sawPipe AND runLineCount >= 3, the main-loop row
-            // commit already moved lastSafe forward to end of the last
-            // completed row, which equals lineStart for this in-flight
-            // partial. So setting lastSafe = lineStart here is a no-op
-            // in that case (correct).
-            lastSafe = lineStart
-        }
-    }
-
+    // A partial first row (or prose) promotes the header and separator. Whitespace alone must not.
+    if (table.hasSeparator && (start until text.length).any { text[it] !in " \t\n" }) return start
     return lastSafe
+}
+
+// Fence parity is independent, even for markers mid-line. The committed splitter, in contrast,
+// opens atomic blocks only at line starts. A newline inside a fence still advances line offsets.
+private inline fun String.scanFences(onNewline: (Int, Boolean) -> Unit): Boolean {
+    var code = false
+    var math = false
+    var index = 0
+    while (index < length) {
+        when {
+            startsWith("```", index) -> {
+                code = !code
+                index += 3
+            }
+            isDisplayMathFenceAt(this, index) -> {
+                math = !math
+                index += 2
+            }
+            else -> {
+                if (this[index] == '\n') onNewline(index, code || math)
+                index++
+            }
+        }
+    }
+    return code || math
+}
+
+/** Only the second consecutive pipe-bearing line can establish a table. */
+private class PipeRun(private val source: String) {
+    var headerStart = 0
+        private set
+    private var lines = 0
+    var hasSeparator = false
+        private set
+    val hasRows get() = hasSeparator && lines >= 3
+
+    fun reset() {
+        lines = 0
+        hasSeparator = false
+    }
+
+    fun append(start: Int, end: Int) {
+        if (lines == 0) headerStart = start
+        lines++
+        if (lines == 2) hasSeparator = lineLooksLikeTableSeparator(source, start, end)
+    }
+
+    fun boundaryAfterLine(start: Int, end: Int): Int? {
+        if (lineHasPipe(source, start, end)) {
+            append(start, end)
+            // Commit each completed data row, but never just a separator at the end of input.
+            return if (hasRows) end + 1 else null
+        }
+        val boundary = when {
+            start == end -> end + 1
+            hasSeparator -> start
+            else -> null
+        }
+        reset()
+        return boundary
+    }
 }
 
 /**
@@ -542,205 +399,85 @@ internal fun findLastSafeBoundary(text: String): Int {
  * already-committed block (we want the renderer to invalidate, not
  * silently reuse the stale tree).
  *
- * Performance: O(N) over [prefix] length with no allocations beyond the
- * block list itself (substring views into the source string). Called
+ * Performance: O(N) over [prefix] length. Called
  * inside `remember(prefix)` so it runs once per prefix-advance, not
  * per-recompose.
  *
  * Returns an empty list for an empty prefix.
  */
-fun splitMarkdownBlocks(prefix: String): List<MarkdownBlock> {
-    if (prefix.isEmpty()) return emptyList()
+fun splitMarkdownBlocks(prefix: String): List<MarkdownBlock> =
+    if (prefix.isEmpty()) emptyList() else CommittedBlocks(prefix).split()
 
-    val blocks = mutableListOf<MarkdownBlock>()
-    val n = prefix.length
-    var blockStart = 0
-    var i = 0
+private class CommittedBlocks(private val source: String) {
+    private val blocks = mutableListOf<MarkdownBlock>()
+    private val table = PipeRun(source)
+    private var blockStart = 0
 
-    // Per-line state for table detection. Mirrors the bookkeeping in
-    // findLastSafeBoundary so the splitter agrees with the boundary
-    // detector about what counts as a complete table.
-    var lineStart = 0
-    var runStart = -1            // index where current pipe-bearing run started
-    var runLineCount = 0
-    var runAllHavePipe = true
-    var runSeparatorMatches = false
+    fun split(): List<MarkdownBlock> {
+        var start = 0
+        while (start < source.length) {
+            start = when {
+                source.startsWith("```", start) -> emitFence(start, codeEnd(start + 3))
+                isDisplayMathFenceAt(source, start) -> emitFence(start, mathEnd(start + 2))
+                source[start] == '\n' -> emitThroughPadding(start)
+                else -> consumeLine(start)
+            }
+        }
+        emit(source.length)
+        return blocks
+    }
 
-    fun emitBlock(end: Int) {
+    private fun consumeLine(start: Int): Int {
+        val newline = source.indexOf('\n', start)
+        val end = if (newline < 0) source.length else newline
+        if (!lineHasPipe(source, start, end)) {
+            if (table.hasRows) emit(start)
+            table.reset()
+        } else if (newline >= 0) {
+            table.append(start, end)
+            // Split off prose above the header without losing the in-progress table.
+            if (table.hasSeparator) emit(table.headerStart)
+        }
+        return end + 1
+    }
+
+    private fun codeEnd(start: Int): Int {
+        var index = start
+        while (index + 2 <= source.length) {
+            if (source.startsWith("```", index)) return index + 3
+            index++
+        }
+        return index
+    }
+
+    private fun mathEnd(start: Int): Int {
+        var index = start
+        while (index < source.length) {
+            if (isDisplayMathFenceAt(source, index)) return index + 2
+            index++
+        }
+        return index
+    }
+
+    private fun emitFence(start: Int, end: Int): Int {
+        emit(start)
+        return emitThroughPadding(end)
+    }
+
+    private fun emitThroughPadding(start: Int): Int {
+        var end = start
+        while (end < source.length && source[end] == '\n') end++
+        emit(end)
+        table.reset()
+        return end
+    }
+
+    private fun emit(end: Int) {
         if (end <= blockStart) return
-        // Trim only LEADING blank-line padding from the block text;
-        // preserve the trailing \n\n that terminated it so mikepenz
-        // sees a fully-formed paragraph break.
-        val raw = prefix.substring(blockStart, end)
-        if (raw.isEmpty()) return
-        val key = "blk-${blocks.size}-${raw.hashCode()}"
-        blocks.add(MarkdownBlock(key, raw))
+        val raw = source.substring(blockStart, end)
+        blocks.add(MarkdownBlock("blk-${blocks.size}-${raw.hashCode()}", raw))
         blockStart = end
-        // Reset table-run state — block boundary always ends any run.
-        runStart = -1
-        runLineCount = 0
-        runAllHavePipe = true
-        runSeparatorMatches = false
     }
-
-    while (i < n) {
-        // Closed code fence: scan to the matching ``` and treat the
-        // whole span as one atomic block. NB: i must be at line-start
-        // (immediately after a \n or at index 0) for this to be a real
-        // fence — backticks mid-line are inline code and don't open
-        // block-level fences. We approximate "line-start" by checking
-        // i == blockStart after a fresh emit OR i == lineStart.
-        val atLineStart = (i == 0) || (i == lineStart)
-        if (atLineStart && i + 2 < n &&
-            prefix[i] == '`' && prefix[i + 1] == '`' && prefix[i + 2] == '`'
-        ) {
-            // Anything before this fence (a paragraph that ended
-            // without a \n\n terminator) becomes its own block first.
-            if (i > blockStart) {
-                emitBlock(i)
-            }
-            // Find the matching close fence. The boundary detector
-            // guarantees one exists in the committed prefix.
-            var j = i + 3
-            while (j + 2 <= n) {
-                if (prefix[j] == '`' && prefix[j + 1] == '`' && prefix[j + 2] == '`') {
-                    j += 3
-                    break
-                }
-                j++
-            }
-            // Consume any trailing \n\n after the close so the fence
-            // and its paragraph-break go into the same block. (A fence
-            // followed by another fence with no blank line between is
-            // legal but unusual; we handle the common case.)
-            while (j < n && prefix[j] == '\n') j++
-            // Emit the fence (plus its trailing \n\n) as its own block.
-            emitBlock(j)
-            i = j
-            // Update line tracking to start fresh after the fence.
-            lineStart = i
-            continue
-        }
-
-        // Closed display-math fence: same atomic-block treatment.
-        if (atLineStart && isDisplayMathFenceAt(prefix, i)) {
-            if (i > blockStart) {
-                emitBlock(i)
-            }
-            var j = i + 2
-            while (j + 1 <= n) {
-                if (isDisplayMathFenceAt(prefix, j)) {
-                    j += 2
-                    break
-                }
-                j++
-            }
-            while (j < n && prefix[j] == '\n') j++
-            emitBlock(j)
-            i = j
-            lineStart = i
-            continue
-        }
-
-        if (prefix[i] == '\n') {
-            val lineEnd = i
-            val lineLen = lineEnd - lineStart
-            val lineIsBlank = lineLen == 0
-
-            if (lineIsBlank) {
-                // Blank line = paragraph break. Emit everything up to
-                // and including this \n as a block; advance past any
-                // additional blank \n's (collapse them into the
-                // preceding block's terminator).
-                var end = i + 1
-                while (end < n && prefix[end] == '\n') end++
-                emitBlock(end)
-                i = end
-                lineStart = i
-                continue
-            }
-
-            // Non-blank line just completed.
-            val hasPipe = lineHasPipe(prefix, lineStart, lineEnd)
-            if (hasPipe) {
-                if (runStart < 0) {
-                    runStart = lineStart
-                    runLineCount = 1
-                    runAllHavePipe = true
-                } else {
-                    runLineCount += 1
-                }
-                if (runLineCount == 2) {
-                    runSeparatorMatches =
-                        lineLooksLikeTableSeparator(prefix, lineStart, lineEnd)
-                    // Prose directly above the table (no blank line between) becomes its own
-                    // block, so the table block starts at its header row.
-                    if (runSeparatorMatches && runStart > blockStart) {
-                        val tableStart = runStart
-                        emitBlock(tableStart)
-                        runStart = tableStart
-                        runLineCount = 2
-                        runAllHavePipe = true
-                        runSeparatorMatches = true
-                    }
-                }
-            } else {
-                // Non-pipe line ends any in-progress table run. If the
-                // run was a complete table (≥3 lines, separator on
-                // line 2), emit the table as its own block — without
-                // including this current non-pipe line. The non-pipe
-                // line starts a new prose run.
-                if (runLineCount >= 3 && runAllHavePipe && runSeparatorMatches) {
-                    emitBlock(lineStart)
-                }
-                runStart = -1
-                runLineCount = 1
-                runAllHavePipe = false
-                runSeparatorMatches = false
-            }
-
-            lineStart = i + 1
-            i++
-            continue
-        }
-
-        i++
-    }
-
-    // Tail of the prefix: handle the case where a complete table is
-    // followed by a non-pipe prose line that has no terminating \n
-    // (the prose line is the LAST committed line in the prefix). We
-    // need to detect "current line has started but isn't terminated,
-    // and the run before it is a complete table" and split there.
-    //
-    // The boundary detector commits at lineStart for this case, so
-    // the prefix DOES end with a partial-but-committed prose line. We
-    // mirror that here: if there's a complete table run still active
-    // AND there's content past the last \n that doesn't have pipes,
-    // emit the table as its own block before the EOF emit.
-    if (lineStart in (blockStart + 1) until n) {
-        // There's content past the last \n — check if it's pipe-free.
-        var hasPipeInTail = false
-        for (j in lineStart until n) {
-            if (prefix[j] == '|') { hasPipeInTail = true; break }
-            if (prefix[j] == '\n') break
-        }
-        if (!hasPipeInTail &&
-            runLineCount >= 3 && runAllHavePipe && runSeparatorMatches
-        ) {
-            emitBlock(lineStart)
-        }
-    }
-
-    // Tail of the prefix: emit anything left as a final block. The
-    // boundary detector's contract means this is always a complete
-    // paragraph or complete table; we don't need to handle in-flight
-    // partial structures here (those live in the tail, not the prefix).
-    if (blockStart < n) {
-        emitBlock(n)
-    }
-
-    return blocks
 }
 
 /**
@@ -765,26 +502,7 @@ fun splitMarkdownBlocks(prefix: String): List<MarkdownBlock> {
  * content. A single `$` is math only by Pandoc's rule
  * ([PandocDollarMathParser]), so currency never opens anything.
  */
-fun tailHasOpenBlockFence(tail: String): Boolean {
-    var fenceParity = 0
-    var displayMathParity = 0
-    var i = 0
-    val n = tail.length
-    while (i < n) {
-        if (i + 2 < n && tail[i] == '`' && tail[i + 1] == '`' && tail[i + 2] == '`') {
-            fenceParity = fenceParity xor 1
-            i += 3
-            continue
-        }
-        if (isDisplayMathFenceAt(tail, i)) {
-            displayMathParity = displayMathParity xor 1
-            i += 2
-            continue
-        }
-        i++
-    }
-    return fenceParity != 0 || displayMathParity != 0
-}
+fun tailHasOpenBlockFence(tail: String): Boolean = tail.scanFences { _, _ -> }
 
 /**
  * True when [text] has an unescaped `$$` display-math fence at [index]. Only `$$` opens block math;
@@ -792,7 +510,7 @@ fun tailHasOpenBlockFence(tail: String): Boolean {
  * dollar followed by a single one.
  */
 internal fun isDisplayMathFenceAt(text: String, index: Int): Boolean {
-    if (index + 1 >= text.length || text[index] != '$' || text[index + 1] != '$') return false
+    if (!text.startsWith("$$", index)) return false
     var slashes = 0
     var i = index - 1
     while (i >= 0 && text[i] == '\\') {
