@@ -8,6 +8,7 @@ import ca.oculair.baken.core.ffi.MoveCheck
 import ca.oculair.baken.core.ffi.PeerAddress
 import ca.oculair.baken.core.ffi.PeerPresence
 import ca.oculair.baken.core.ffi.PlacementStatus
+import ca.oculair.baken.core.ffi.ReplicationStatus
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.CoreNodeId
@@ -28,6 +29,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -83,6 +85,38 @@ class CoreExecutionTest {
         val after = picker.state.value
         assertTrue(!after.moving && after.failure == null)
         assertTrue(after.target(CoreNodeId(SERVER))!!.isCurrentExecutor, "the target is the holder once the core says so")
+    }
+
+    @Test
+    fun openPickerFollowsAReturnMoveWithoutARosterChangeOrChecksOnLogTraffic() = runTest {
+        val picker = picker()
+        runCurrent()
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertTrue(picker.state.value.target(CoreNodeId(SERVER))!!.isCurrentExecutor)
+        val checks = core.checks
+        val reads = core.placementReads
+
+        core.replica.value = ReplicationStatus(agent.value, SERVER, "active", 2u, 8u, 1u)
+        runCurrent()
+        assertEquals(reads, core.placementReads, "tip and lag alone do not change placement")
+
+        // The seal names this node, but the canonical epoch is still the server's until epoch_open.
+        core.placement = PlacementStatus(agent.value, SELF, 2u, SERVER, "moving", 2_000u, "not_holder", 9u)
+        core.replica.value = ReplicationStatus(agent.value, SELF, "moving", 2u, 9u, 0u)
+        runCurrent()
+        assertTrue(picker.state.value.moving, "the receiving node has not opened its epoch yet")
+        assertEquals(checks, core.checks)
+
+        core.placement = PlacementStatus(agent.value, SELF, 3u, SELF, "active", null, "active", 10u)
+        core.replica.value = ReplicationStatus(agent.value, SELF, "active", 3u, 10u, 0u)
+        runCurrent()
+        assertTrue(picker.state.value.target(CoreNodeId(SELF))!!.isCurrentExecutor)
+        assertTrue(picker.state.value.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW).enabled)
+        assertEquals(checks + 1, core.checks)
+        core.replica.value = ReplicationStatus(agent.value, SELF, "active", 3u, 11u, 0u)
+        runCurrent()
+        assertEquals(checks + 1, core.checks, "no extra peer checks on log appends")
     }
 
     @Test
@@ -201,6 +235,20 @@ class CoreExecutionTest {
     }
 
     @Test
+    fun initialReadAndRetryWorkWhenReplicationHasNotPublished() = runTest {
+        core.replicationSilent = true
+        core.placementFailure = CoreException.Refused("store unavailable")
+        val picker = picker()
+        runCurrent()
+        assertTrue(picker.state.value.placementUnknown, "a silent replication stream must not leave the picker loading")
+        core.placementFailure = null
+        picker.retryPlacement()
+        runCurrent()
+        assertTrue(picker.state.value.target(CoreNodeId(SELF))!!.isCurrentExecutor)
+        assertEquals(2, core.placementReads)
+    }
+
+    @Test
     fun retryingAFailedReadReadsAgainWithoutAnotherRosterChangeAndRestoresTheMove() = runTest {
         core.placementFailure = CoreException.Refused("store unavailable")
         val picker = picker()
@@ -307,6 +355,14 @@ class CoreExecutionTest {
     private inner class FakeCore : CoreNodeHandle by unused() {
         override val isRunning = true
         var placement: PlacementStatus? = status(SELF)
+        var replicationSilent = false
+        val replica = MutableStateFlow(ReplicationStatus(agent.value, SELF, "active", 1u, 1u, 0u))
+
+        override fun replication(agent: AgentId): Flow<ReplicationStatus?> {
+            check(isRunning && agent.value == replica.value.agentId)
+            return replica.filter { !replicationSilent }
+        }
+
         var holdMove: CompletableDeferred<Unit>? = null
         var moveFailure: Throwable? = null
         var placementFailure: Throwable? = null
@@ -364,7 +420,8 @@ class CoreExecutionTest {
             moves += agent to target
             holdMove?.await()
             moveFailure?.let { throw it }
-            placement = status(target.hex)
+            placement = PlacementStatus(agent.value, target.hex, 2u, target.hex, "active", null, "not_holder", 7u)
+            replica.value = ReplicationStatus(agent.value, target.hex, "active", 2u, 7u, 0u)
             afterMoveRead()
             return 2uL
         }
