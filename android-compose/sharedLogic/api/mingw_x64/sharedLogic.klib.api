@@ -7619,6 +7619,13 @@ abstract interface ca.oculair.baken.data.node.control.profile/AgentProfileAction
     abstract suspend fun loadContext(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.core/CoreNodeId): kotlin/Result<ca.oculair.baken.data.node.control.profile/AgentProfileContext> // ca.oculair.baken.data.node.control.profile/AgentProfileActions.loadContext|loadContext(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.core.CoreNodeId){}[0]
 }
 
+abstract interface ca.oculair.baken.data.node.control/AgentAdoption { // ca.oculair.baken.data.node.control/AgentAdoption|null[0]
+    abstract val offered // ca.oculair.baken.data.node.control/AgentAdoption.offered|{}offered[0]
+        abstract fun <get-offered>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.node.core/CoreNodeId?> // ca.oculair.baken.data.node.control/AgentAdoption.offered.<get-offered>|<get-offered>(){}[0]
+
+    abstract suspend fun confirm(ca.oculair.baken.data.node.core/CoreNodeId): kotlin/Result<kotlin/Unit> // ca.oculair.baken.data.node.control/AgentAdoption.confirm|confirm(ca.oculair.baken.data.node.core.CoreNodeId){}[0]
+}
+
 abstract interface ca.oculair.baken.data.node.control/ExecutionPickerActions { // ca.oculair.baken.data.node.control/ExecutionPickerActions|null[0]
     abstract suspend fun moveNow(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.core/CoreNodeId): kotlin/Result<kotlin/Unit> // ca.oculair.baken.data.node.control/ExecutionPickerActions.moveNow|moveNow(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.core.CoreNodeId){}[0]
     abstract suspend fun runNextTurn(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.core/CoreNodeId): kotlin/Result<kotlin/Unit> // ca.oculair.baken.data.node.control/ExecutionPickerActions.runNextTurn|runNextTurn(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.core.CoreNodeId){}[0]
@@ -59803,6 +59810,8 @@ final class ca.oculair.baken.data.node.control/ExecutionActionState { // ca.ocul
 final class ca.oculair.baken.data.node.control/ExecutionPicker { // ca.oculair.baken.data.node.control/ExecutionPicker|null[0]
     constructor <init>(ca.oculair.baken.data.model/AgentId, kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.node.control/ExecutionPickerInput>, ca.oculair.baken.data.node.control/ExecutionPickerActions, kotlinx.coroutines/CoroutineScope) // ca.oculair.baken.data.node.control/ExecutionPicker.<init>|<init>(ca.oculair.baken.data.model.AgentId;kotlinx.coroutines.flow.Flow<ca.oculair.baken.data.node.control.ExecutionPickerInput>;ca.oculair.baken.data.node.control.ExecutionPickerActions;kotlinx.coroutines.CoroutineScope){}[0]
 
+    final val adoption // ca.oculair.baken.data.node.control/ExecutionPicker.adoption|{}adoption[0]
+        final fun <get-adoption>(): ca.oculair.baken.data.node.control/AgentAdoption? // ca.oculair.baken.data.node.control/ExecutionPicker.adoption.<get-adoption>|<get-adoption>(){}[0]
     final val state // ca.oculair.baken.data.node.control/ExecutionPicker.state|{}state[0]
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.node.control/ExecutionPickerState> // ca.oculair.baken.data.node.control/ExecutionPicker.state.<get-state>|<get-state>(){}[0]
 

@@ -88,6 +88,39 @@ class PairedExecutionTest {
         assertEquals(2, host.dials)
     }
 
+    @Test
+    fun adoptionRequiresAnExplicitConfirmationAndNeverStartsAMove() = onHost { host, picker ->
+        host.ungoverned = true
+        picker.retryPlacement()
+        runCurrent()
+        val action = checkNotNull(picker.adoption)
+        val offered = checkNotNull(action.offered.value)
+        assertEquals(0, host.adoptions)
+        assertFalse(action.confirm(TARGET).isSuccess)
+        assertEquals(0, host.adoptions)
+        assertTrue(action.confirm(offered).isSuccess)
+        runCurrent()
+        assertEquals(1, host.adoptions)
+        assertTrue(picker.state.value.target(TARGET)!!.action(ExecutionAction.MOVE_NOW).enabled)
+        assertFalse(action.confirm(offered).isSuccess)
+        assertEquals(1, host.adoptions)
+        assertEquals(0, host.moves)
+    }
+
+    @Test
+    fun grantLossBeforeAdoptionRefusesWithoutWriting() = onHost { host, picker ->
+        host.ungoverned = true
+        picker.retryPlacement()
+        runCurrent()
+        val action = checkNotNull(picker.adoption)
+        val offered = checkNotNull(action.offered.value)
+        host.admin = false
+        assertFalse(action.confirm(offered).isSuccess)
+        runCurrent()
+        assertEquals(0, host.adoptions)
+        assertTrue(picker.state.value.placementUnknown)
+    }
+
     private fun onHost(check: suspend TestScope.(Host, ExecutionPicker) -> Unit) = runTest {
         val host = Host(this)
         try {
@@ -114,11 +147,13 @@ class PairedExecutionTest {
         var admin = true
         var calls = 0
         var moves = 0
+        var adoptions = 0
+        var ungoverned = false
         var dials = 0
         val open = CompletableDeferred<Unit>()
         private var status = PlacementStatus(AGENT.value, source, 1u, source, "active", null, "active", 1u)
         private val router = AdminRpcRouter().also {
-            NodeControlMethods(scope.backgroundScope, { this }) { error("no adoption") }.install(it)
+            NodeControlMethods(scope.backgroundScope, { this }) { it == AGENT.value }.install(it)
             it.register("node.info") { buildJsonObject { put("schema", 1); put("core_binding", vector["core_binding"]!!) } }
         }
         val transport = IrohChannelTransport(
@@ -135,7 +170,12 @@ class PairedExecutionTest {
         val execution = PairedExecution(scope.backgroundScope, flowOf(transport), null, null)
         suspend fun connect() = transport.connect("iroh://$endpoint", "", "device", "test")
         override suspend fun address() = PeerAddress(source, emptyList(), null)
-        override suspend fun placement(agent: AgentId) = status.takeIf { agent == AGENT }
+        override suspend fun placement(agent: AgentId) = status.takeIf { agent == AGENT && !ungoverned }
+        override suspend fun createAgent(agent: AgentId) {
+            check(ungoverned && isRunning && admin && agent == AGENT)
+            adoptions++
+            ungoverned = false
+        }
         override suspend fun membership(): MembershipView {
             val capabilities = listOf("node.execute", "store")
             val holder = Member(source, MemberStatus.ACTIVE, null, "Linux", capabilities)

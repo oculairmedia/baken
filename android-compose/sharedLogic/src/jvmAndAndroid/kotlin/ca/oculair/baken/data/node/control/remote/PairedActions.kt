@@ -1,6 +1,8 @@
 package ca.oculair.baken.data.node.control.remote
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.control.AgentAdoption
+import ca.oculair.baken.data.node.control.ControlGate
 import ca.oculair.baken.data.node.control.ExecutionPickerActions
 import ca.oculair.baken.data.node.control.ExecutionPickerInput
 import ca.oculair.baken.data.node.control.MoveTargetsResponse
@@ -18,7 +20,9 @@ import kotlinx.coroutines.flow.update
 internal data class MoveUpdate(val agent: AgentId, val target: CoreNodeId, val name: String?, val moving: Boolean)
 
 /** An offer is valid only for this agent, this session, these membership heads and this holder epoch. */
-internal class PairedActions(private val route: PairedRoute, private val selected: AgentId) : ExecutionPickerActions {
+internal class PairedActions(private val route: PairedRoute, private val selected: AgentId) : ExecutionPickerActions, AgentAdoption {
+    override val offered = MutableStateFlow<CoreNodeId?>(null)
+    private val adopting = MutableStateFlow(false)
     private val retries = MutableStateFlow(0)
     private var offer: MoveTargetsResponse? = null
     private var latest = unknown(selected)
@@ -30,6 +34,7 @@ internal class PairedActions(private val route: PairedRoute, private val selecte
         if (event?.moving == true) {
             latest.copy(placement = latest.placement?.copy(state = "moving"), canMove = false)
         } else {
+            offered.value = null
             offer = null
             runCatchingCancellable { load(event) }.getOrElse { unknown(selected) }.also { latest = it }
         }
@@ -38,6 +43,10 @@ internal class PairedActions(private val route: PairedRoute, private val selecte
     private suspend fun load(event: MoveUpdate?): ExecutionPickerInput {
         val host = route.host()
         val placement = host.placement(selected)
+        if (placement.placement == null && placement.gate == ControlGate.Ungoverned) {
+            if (!adopting.value) offered.value = host.core
+            return unknown(selected).copy(placementUnknown = false)
+        }
         val epoch = checkNotNull(placement.placement).epoch
         if (placement.confirmsHolder(selected, epoch)) {
             val targets = host.targets(selected, epoch)
@@ -60,6 +69,20 @@ internal class PairedActions(private val route: PairedRoute, private val selecte
             route.host().move(agent, target, offered)
         } finally {
             route.update.value = move.copy(moving = false)
+        }
+    }
+
+    override suspend fun confirm(host: CoreNodeId): Result<Unit> = runCatchingCancellable {
+        check(adopting.compareAndSet(false, true))
+        try {
+            check(offered.compareAndSet(host, null))
+            val paired = route.host()
+            check(paired.core == host)
+            paired.adopt(selected)
+            route.update.value = MoveUpdate(selected, host, null, moving = false)
+        } finally {
+            adopting.value = false
+            refresh(selected)
         }
     }
 
