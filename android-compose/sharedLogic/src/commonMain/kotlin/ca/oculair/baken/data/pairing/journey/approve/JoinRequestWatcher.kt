@@ -245,6 +245,6 @@ class JoinRequestWatcher(
 
     companion object {
         val DEFAULT_INTERVAL: Duration = 3.seconds
-        internal val IDLE_INTERVAL: Duration = 45.seconds
+        internal val IDLE_INTERVAL: Duration = 10.seconds
     }
 }

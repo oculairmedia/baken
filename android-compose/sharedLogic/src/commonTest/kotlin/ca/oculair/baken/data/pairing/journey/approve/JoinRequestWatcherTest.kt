@@ -262,12 +262,27 @@ class JoinRequestWatcherTest {
         val host = Host().apply { waiting = false }
         val watcher = JoinRequestWatcher(host.rpc)
         val watching = backgroundScope.launch { watcher.watch() }
-        // 15 minutes idle with no waiting requests: unthrottled 3s polling would issue ~300 calls.
+        // 15 minutes idle with no waiting requests: unthrottled 3s polling would issue ~300 calls;
+        // capping idle backoff at 10s cuts this >3x to ~91 calls (~360/hour) while bounding worst-case latency.
         testScheduler.advanceTimeBy(15 * 60 * 1_000L)
         watching.cancel()
         val requestCalls = host.calls.count { it.first == NearbyJoinAdminWire.REQUESTS }
-        assertTrue(requestCalls in 10..30, "expected bounded idle backoff (<= 2 calls/min), got $requestCalls calls")
+        assertTrue(requestCalls in 80..100, "expected bounded 10s idle backoff (~91 calls/15m), got $requestCalls calls")
         assertEquals(JoinRequestCard.None, watcher.card.value)
+    }
+
+    @Test
+    fun anIdleWatcherSurfacesANewJoinRequestWithinIdleInterval() = runTest {
+        val host = Host().apply { waiting = false }
+        val watcher = JoinRequestWatcher(host.rpc)
+        val watching = backgroundScope.launch { watcher.watch() }
+        // Let the watcher settle at its 10s idle interval.
+        testScheduler.advanceTimeBy(5 * 60 * 1_000L)
+        // A phone starts "I already use Baken" while the desktop is idle: worst-case latency stays <= 10s.
+        host.waiting = true
+        testScheduler.advanceTimeBy(JoinRequestWatcher.IDLE_INTERVAL.inWholeMilliseconds + 500L)
+        watching.cancel()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
     }
 
     @Test
@@ -281,7 +296,7 @@ class JoinRequestWatcherTest {
         // Let the watcher back off to its idle ceiling.
         testScheduler.advanceTimeBy(5 * 60 * 1_000L)
         val idleCalls = host.calls.count { it.first == NearbyJoinAdminWire.REQUESTS }
-        assertTrue(idleCalls <= 15, "expected idle backoff before activity, got $idleCalls calls")
+        assertTrue(idleCalls <= 40, "expected idle backoff before activity, got $idleCalls calls")
         // Approver surface opens or nearby announce arrives; a waiting request must surface within 3s.
         host.waiting = true
         fastPoll = true
