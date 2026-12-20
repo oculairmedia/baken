@@ -261,11 +261,23 @@ class CanonicalTimelineEngine(
         mutableSettling.value = mutableSettling.value.map { publication ->
             publication.copy(aliases = publication.aliases + publication.adoptionsFrom(ordered))
         }
-        val live = mutableLive.value ?: return
-        if (live.settlementRevision == null) return
-        val adopted = live.adoptionsFrom(ordered)
-        if (adopted.isEmpty()) return
-        mutableLive.value = live.copy(aliases = live.aliases + adopted)
+        mutableLive.value?.takeIf { it.settlementRevision != null }?.let { live ->
+            val adopted = live.adoptionsFrom(ordered)
+            if (adopted.isNotEmpty()) mutableLive.value = live.copy(aliases = live.aliases + adopted)
+        }
+        retireSupersededTurnFailureNotices(committed)
+    }
+
+    private fun retireSupersededTurnFailureNotices(committed: List<CommittedRow>) {
+        val newestAssistantDate = committed
+            .asSequence()
+            .filter { it.isNew && it.event.messageType == TimelineMessageType.ASSISTANT }
+            .map { it.event.date }
+            .maxWithOrNull(::compareTimelineInstants) ?: return
+        mutableSettling.value = mutableSettling.value.map { it.retireNoticesSupersededBy(newestAssistantDate) }
+        mutableLive.value?.takeIf { it.settlementRevision != null }?.let { live ->
+            mutableLive.value = live.retireNoticesSupersededBy(newestAssistantDate)
+        }
     }
 
     private fun TimelineLivePublication.adoptionsFrom(

@@ -221,6 +221,14 @@ data class TimelineLivePublication(
         return if (kept.size == block.events.size) this else copy(block = block.copy(events = kept))
     }
 
+    /** Drops turn-failure notices superseded by a newer durable assistant reply committed on reconcile/reopen. */
+    internal fun retireNoticesSupersededBy(newestAssistantDate: TimelineInstant): TimelineLivePublication {
+        val kept = block.events.filterNot { event ->
+            event.isTurnFailureNotice() && compareTimelineInstants(event.date, newestAssistantDate) <= 0
+        }
+        return if (kept.size == block.events.size) this else copy(block = block.copy(events = kept))
+    }
+
     private fun isEventResident(
         event: TimelineEvent.Confirmed,
         presented: Map<TimelineMessageId, Long>,

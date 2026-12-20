@@ -76,4 +76,59 @@ class CanonicalTurnFailureNoticeRetirementTest {
         assertEquals(listOf(turnFailureNoticeId("turn-local-run-104")), overlayNotices())
         coordinator.detach(screen)
     }
+
+    /**
+     * letta-mobile-21j22: when a conversation had a historical failed turn and later received a
+     * successful assistant reply on the server (without a local clean terminal on this client),
+     * reopening/reconciling must retire the stale failure notice instead of leaving it at the tail,
+     * while still preserving a genuine latest-turn failure whose notice is newer than all replies.
+     */
+    @Test
+    fun reopenReconcileRetiresStaleFailureNoticeSupersededByNewerAssistantReply() = runTest {
+        var serverRows: List<LettaMessage> = emptyList()
+        val coordinator = CanonicalTimelineCoordinator(
+            InMemoryTimelineStore(),
+            StaticPageTransport { serverRows.map { TimelineRemoteRecord(TimelineMessageId(it.id), it, 0) } },
+        )
+        val maintenance = IndexedCanonicalTimelineMaintenance(coordinator, this, { _, _, _ -> }, { })
+        val writer = CanonicalExternalTransportWriter(coordinator, { _, _ -> scope }, maintenance)
+        val owner = coordinator.acquire(scope)
+        val screen = assertNotNull(coordinator.attach(owner))
+        val engine = owner.session.engine
+        fun overlayNotices(): List<String> = (engine.settling.value + listOfNotNull(engine.live.value))
+            .flatMap { it.block.events }.map { it.serverId }.filter(::isTurnFailureNoticeId)
+
+        // Historical turn fails at t=02s and leaves a failure notice in the settled overlay.
+        writer.turn(
+            "local-run-201", clean = false,
+            UserMessage(id = "u-1", contentRaw = JsonPrimitive("first"), date = at(1)),
+            notice("turn-local-run-201", 2),
+        )
+        assertEquals(listOf(turnFailureNoticeId("turn-local-run-201")), overlayNotices())
+
+        // Reconcile with only an OLDER historical assistant reply (t=00s) must keep the latest failure.
+        serverRows = listOf(
+            AssistantMessage(id = "a-0", contentRaw = JsonPrimitive("Earlier."), date = at(0), runId = "local-run-200"),
+            UserMessage(id = "u-1", contentRaw = JsonPrimitive("first"), date = at(1)),
+        )
+        coordinator.reconcileRecent(owner)
+        assertEquals(
+            listOf(turnFailureNoticeId("turn-local-run-201")),
+            overlayNotices(),
+            "older historical assistant reply must not retire a genuine latest failure",
+        )
+
+        // Later turn succeeds on the server (t=04s) without a local turnEnded(clean=true) on this device.
+        serverRows = serverRows + listOf(
+            UserMessage(id = "u-2", contentRaw = JsonPrimitive("second"), date = at(3)),
+            AssistantMessage(id = "a-2", contentRaw = JsonPrimitive("Healthy reply."), date = at(4), runId = "local-run-202"),
+        )
+        coordinator.reconcileRecent(owner)
+        assertEquals(
+            emptyList(),
+            overlayNotices(),
+            "reopen/reconcile committing a newer durable assistant reply must retire the stale failure notice",
+        )
+        coordinator.detach(screen)
+    }
 }
