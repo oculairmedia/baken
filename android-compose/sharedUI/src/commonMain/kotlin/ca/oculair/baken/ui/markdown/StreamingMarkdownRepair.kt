@@ -24,10 +24,27 @@ fun repairIncompleteMarkdownForStreaming(text: String): String {
 }
 
 /** True when [text] still has an unclosed fenced code block (streaming tail). */
-fun hasOpenMarkdownCodeFence(text: String): Boolean = hasOpenCodeFence(text)
+fun hasOpenMarkdownCodeFence(text: String): Boolean {
+    var start = 0
+    var open = false
+    while (start < text.length) {
+        if (text.hasFenceAtLineStart(start)) open = !open
+        val newline = text.indexOf('\n', start)
+        if (newline < 0) break
+        start = newline + 1
+    }
+    return open
+}
+
+private fun String.hasFenceAtLineStart(start: Int): Boolean {
+    // The streaming repair pass accepts up to four spaces (unlike partial inline markers).
+    var index = start
+    while (index - start < 4 && getOrNull(index) == ' ') index++
+    return startsWith("```", index)
+}
 
 private fun repairOpenCodeFence(text: String): String? {
-    if (!hasOpenCodeFence(text)) return null
+    if (!hasOpenMarkdownCodeFence(text)) return null
     val builder = StringBuilder(text)
     if (!text.endsWith('\n')) builder.append('\n')
     builder.append("```")
@@ -53,36 +70,6 @@ private fun repairOpenA2uiJsonTag(text: String): String? {
     return "$text</a2ui-json>"
 }
 
-private fun hasOpenCodeFence(text: String): Boolean {
-    var open = false
-    var lineStart = true
-    var i = 0
-    while (i <= text.length - 3) {
-        val c = text[i]
-        if (lineStart) {
-            var j = i
-            var spaces = 0
-            while (j < text.length && text[j] == ' ' && spaces < 4) {
-                spaces++
-                j++
-            }
-            if (j <= text.length - 3 &&
-                text[j] == '`' &&
-                text[j + 1] == '`' &&
-                text[j + 2] == '`'
-            ) {
-                open = !open
-                i = j + 3
-                lineStart = false
-                continue
-            }
-        }
-        lineStart = c == '\n'
-        i++
-    }
-    return open
-}
-
 private fun hasOpenDisplayMathFence(text: String): Boolean {
     var open = false
     var i = 0
@@ -91,7 +78,7 @@ private fun hasOpenDisplayMathFence(text: String): Boolean {
             i += 2
             continue
         }
-        if (!text.isInsideInlineCodeAt(i) && text[i] == '$' && text[i + 1] == '$') {
+        if (text.startsWith("$$", i) && !text.isInsideInlineCodeAt(i)) {
             open = !open
             i += 2
             continue
@@ -107,31 +94,17 @@ private fun repairOpenInlineCodeSpan(text: String): String? {
 }
 
 private fun findUnclosedInlineCodeMarker(text: String): String? {
-    var i = 0
-    while (i < text.length) {
-        if (text[i] == '\\') {
-            i += 2
-            continue
+    var index = 0
+    while (index < text.length) {
+        val start = findNextUnescaped(text, '`', index).takeIf { it >= 0 } ?: break
+        val marker = "`".repeat(backtickRunLength(text, start))
+        val close = findNextUnescapedBacktickRun(text, marker, start + marker.length)
+        if (close < 0) {
+            // One or two backticks alone may still grow into a block fence.
+            val partialFence = marker.length < 3 && start + marker.length == text.length
+            return if (partialFence && isAtLineStart(text, start)) null else marker
         }
-
-        val backtickRun = backtickRunLength(text, i)
-        if (backtickRun > 0) {
-            val marker = "`".repeat(backtickRun)
-            val close = findNextUnescapedBacktickRun(text, marker, i + backtickRun)
-            if (close < 0) {
-                // If it's 1 or 2 backticks at the very end of the string, and at the start of a line,
-                // it's likely a partial block fence being streamed, NOT an inline code span.
-                // Leave it alone so it renders as plain text without dropping the backticks.
-                if (backtickRun < 3 && i + backtickRun == text.length && isAtLineStart(text, i)) {
-                    return null
-                }
-                return marker
-            }
-            i = close + backtickRun
-            continue
-        }
-
-        i++
+        index = close + marker.length
     }
     return null
 }
@@ -216,104 +189,82 @@ private fun canCloseInlineMathAt(line: String, index: Int): Boolean {
     return index + 1 >= line.length || !line[index + 1].isDigit()
 }
 
-private fun isLikelyInlineMathBody(body: String): Boolean {
-    if (body.isBlank() || body.last().isWhitespace()) return false
-    if (body.any { it == '$' || it == '\n' }) return false
+private fun isLikelyInlineMathBody(body: String): Boolean = when {
+    body.isBlank() || body.last().isWhitespace() -> false
+    body.any { it == '$' || it == '\n' } -> false
+    body.any { it in "\\^_{}=+-*/<>(),[]" } -> true
+    else -> body.isSimpleMathVariable()
+}
 
-    val hasMathSyntax = body.any { it in "\\^_{}=+-*/<>(),[]" }
-    if (hasMathSyntax) return true
-
-    val isShellLikeVariable = body.all { it.isUpperCase() || it.isDigit() || it == '_' }
-    if (isShellLikeVariable) return false
-
-    return body.length <= MAX_SIMPLE_INLINE_MATH_CHARS &&
-        body.all { it.isLetter() } &&
-        (body.length == 1 || body.any { it.isLowerCase() })
+private fun String.isSimpleMathVariable(): Boolean {
+    if (length > MAX_SIMPLE_INLINE_MATH_CHARS || !all { it.isLetter() }) return false
+    if (all { it.isUpperCase() }) return false
+    return length == 1 || any { it.isLowerCase() }
 }
 
 private fun repairDanglingLinkOrImage(text: String): String {
     val lineStart = text.lastIndexOf('\n') + 1
     val line = text.substring(lineStart)
-    val openBracket = findLastUnescapedOutsideInlineCode(line, '[')
-    if (openBracket < 0) return text
+    val open = findLastUnescapedOutsideInlineCode(line, '[')
+    if (open < 0) return text
+    val close = findNextUnescaped(line, ']', open + 1)
+    if (close >= 0 && !line.hasIncompleteDestination(close + 1)) return text
 
-    val absoluteOpen = lineStart + openBracket
-    val isImage = absoluteOpen > 0 && text[absoluteOpen - 1] == '!'
-    val removalStart = if (isImage) absoluteOpen - 1 else absoluteOpen
-    val closeBracket = findNextUnescaped(line, ']', openBracket + 1)
-
-    if (closeBracket < 0) {
-        val visibleText = if (isImage) "" else line.substring(openBracket + 1)
-        return text.substring(0, removalStart) + visibleText
-    }
-
-    val afterBracket = closeBracket + 1
-    if (afterBracket < line.length && line[afterBracket] == '(') {
-        val closeParen = findNextUnescaped(line, ')', afterBracket + 1)
-        if (closeParen < 0) {
-            val visibleText = if (isImage) "" else line.substring(openBracket + 1, closeBracket)
-            return text.substring(0, removalStart) + visibleText
-        }
-    }
-
-    return text
+    val absoluteOpen = lineStart + open
+    if (text.getOrNull(absoluteOpen - 1) == '!') return text.substring(0, absoluteOpen - 1)
+    val labelEnd = if (close < 0) line.length else close
+    return text.substring(0, absoluteOpen) + line.substring(open + 1, labelEnd)
 }
+
+private fun String.hasIncompleteDestination(start: Int): Boolean =
+    getOrNull(start) == '(' && findNextUnescaped(this, ')', start + 1) < 0
 
 private fun inlineMarkdownClosersForLastLine(text: String): String {
-    val lineStart = text.lastIndexOf('\n') + 1
-    val line = text.substring(lineStart)
-    if (line.isEmpty()) return ""
-    if (line.isCodeFenceMarkerLine()) return ""
+    val line = text.substringAfterLast('\n')
+    if (line.isEmpty() || line.isCodeFenceMarkerLine()) return ""
+    return InlineClosers(text, line).scan()
+}
 
-    val stack = mutableListOf<String>()
-    var i = 0
-    while (i < line.length) {
-        if (line[i] == '\\') {
-            i += 2
-            continue
+private class InlineClosers(private val text: String, private val line: String) {
+    private val stack = mutableListOf<String>()
+
+    fun scan(): String {
+        var index = 0
+        while (index < line.length) {
+            index = when (line[index]) {
+                '\\' -> index + 2
+                '`' -> skipCode(index)
+                '*', '_', '~' -> consumeMarker(index)
+                else -> index + 1
+            }
         }
-
-        val backtickRun = backtickRunLength(line, i)
-        if (backtickRun > 0) {
-            if (text.isInsideInlineCodeAt(lineStart + i)) {
-                i += backtickRun
-                continue
-            }
-            val marker = "`".repeat(backtickRun)
-            val close = line.indexOf(marker, startIndex = i + backtickRun)
-            if (close < 0) {
-                stack.add(marker)
-                break
-            }
-            i = close + backtickRun
-            continue
+        return buildString {
+            for (i in stack.lastIndex downTo 0) append(stack[i])
         }
-
-        val marker = markdownMarkerAt(line, i)
-        if (marker != null) {
-            val canClose = stack.lastOrNull() == marker && canCloseMarker(line, i)
-            if (canClose) {
-                stack.removeAt(stack.lastIndex)
-                i += marker.length
-                continue
-            }
-            if (canOpenMarker(line, i, marker)) {
-                stack.add(marker)
-                i += marker.length
-                continue
-            }
-            i += marker.length
-            continue
-        }
-
-        i++
     }
 
-    if (stack.isEmpty()) return ""
-    return buildString {
-        for (i in stack.lastIndex downTo 0) append(stack[i])
+    private fun skipCode(start: Int): Int {
+        val width = backtickRunLength(line, start)
+        if (text.isInsideInlineCodeAt(text.length - line.length + start)) return start + width
+        val marker = "`".repeat(width)
+        val close = line.indexOf(marker, startIndex = start + width)
+        if (close >= 0) return close + width
+        stack.add(marker)
+        return line.length
+    }
+
+    private fun consumeMarker(index: Int): Int {
+        val marker = markers.firstOrNull { line.startsWith(it, index) } ?: return index + 1
+        when {
+            stack.lastOrNull() == marker && canCloseMarker(line, index) -> stack.removeAt(stack.lastIndex)
+            canOpenMarker(line, index, marker) -> stack.add(marker)
+        }
+        return index + marker.length
     }
 }
+
+// Match the longest delimiter first.
+private val markers = listOf("***", "___", "**", "__", "~~", "*", "_")
 
 private fun String.isCodeFenceMarkerLine(): Boolean {
     val leadingSpaces = takeWhile { it == ' ' }.length
@@ -330,35 +281,11 @@ private fun backtickRunLength(line: String, index: Int): Int {
     return end - index
 }
 
-private fun markdownMarkerAt(line: String, index: Int): String? {
-    val remaining = line.length - index
-    if (remaining >= 3) {
-        val triple = line.substring(index, index + 3)
-        if (triple == "***" || triple == "___") return triple
-    }
-    if (remaining >= 2) {
-        val pair = line.substring(index, index + 2)
-        if (pair == "**" || pair == "__" || pair == "~~") return pair
-    }
-    return when (line[index]) {
-        '*' -> "*"
-        '_' -> "_"
-        else -> null
-    }
-}
-
 private fun canOpenMarker(line: String, index: Int, marker: String): Boolean {
-    val next = index + marker.length
-    if (next >= line.length) return false
-    if (line[next].isWhitespace()) return false
-    if ((marker.first() == '_' || marker.first() == '*') &&
-        index > 0 &&
-        line[index - 1].isLetterOrDigit() &&
-        line[next].isLetterOrDigit()
-    ) {
-        return false
-    }
-    return true
+    val next = line.getOrNull(index + marker.length) ?: return false
+    if (next.isWhitespace()) return false
+    val insideWord = line.getOrNull(index - 1)?.isLetterOrDigit() == true && next.isLetterOrDigit()
+    return marker == "~~" || !insideWord
 }
 
 private fun canCloseMarker(line: String, index: Int): Boolean {
@@ -368,11 +295,13 @@ private fun canCloseMarker(line: String, index: Int): Boolean {
 private fun findLastUnescapedOutsideInlineCode(text: String, target: Char): Int {
     var i = text.lastIndex
     while (i >= 0) {
-        if (text[i] == target && !text.isEscapedAt(i) && !text.isInsideInlineCodeAt(i)) return i
+        if (text[i] == target && text.isOutsideCodeAndUnescaped(i)) return i
         i--
     }
     return -1
 }
+
+private fun String.isOutsideCodeAndUnescaped(index: Int) = !isEscapedAt(index) && !isInsideInlineCodeAt(index)
 
 private fun findNextUnescaped(text: String, target: Char, startIndex: Int): Int {
     var i = startIndex

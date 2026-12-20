@@ -58,72 +58,41 @@ object StreamingMarkdownDocumentParser {
         openerMatch: MatchResult,
     ): ParsedStreamingMarkdownBlock {
         val fence = openerMatch.groupValues[2]
-        val fenceChar = fence[0]
-        val fenceLength = fence.length
-        var end = opener.end
-        var closed = false
-
-        while (end < text.length) {
-            val line = readLine(text, end)
+        return parseDelimited(text, opener, StreamingMarkdownBlockKind.CodeFence) { line ->
             val closer = line.fenceMatch
-            end = line.end
-            if (closer != null) {
-                val candidate = closer.groupValues[2]
-                val info = closer.groupValues[3]
-                if (candidate.isNotEmpty() &&
-                    candidate[0] == fenceChar &&
-                    candidate.length >= fenceLength &&
-                    info.isBlank()
-                ) {
-                    closed = true
-                    break
-                }
-            }
+            closer != null && closer.closesFence(fence)
         }
-
-        val finalEnd = if (closed) consumeFollowingBlankLines(text, end) else end
-        return block(
-            kind = StreamingMarkdownBlockKind.CodeFence,
-            text = text,
-            start = opener.start,
-            end = finalEnd,
-            closed = closed,
-        )
     }
+
+    private fun MatchResult.closesFence(fence: String): Boolean =
+        groupValues[2].startsWith(fence) && groupValues[3].isBlank()
 
     private fun parseDisplayMath(
         text: String,
         opener: MarkdownLine,
     ): ParsedStreamingMarkdownBlock {
         val trimmed = opener.content.trim()
-        val closePredicate: (MarkdownLine) -> Boolean = when {
-            trimmed.startsWith("\\[") -> { line -> line.content.trim() == "\\]" }
-            else -> { line -> line.content.trim() == "$$" }
-        }
+        val kind = StreamingMarkdownBlockKind.DisplayMath
+        if (trimmed.hasInlineDisplayMathClose()) return parseSingleLine(text, opener, kind)
+        val marker = if (trimmed.startsWith("\\[")) "\\]" else "$$"
+        return parseDelimited(text, opener, kind) { it.content.trim() == marker }
+    }
 
-        if (trimmed.hasInlineDisplayMathClose()) {
-            return parseSingleLine(text, opener, StreamingMarkdownBlockKind.DisplayMath)
-        }
-
+    private inline fun parseDelimited(
+        text: String,
+        opener: MarkdownLine,
+        kind: StreamingMarkdownBlockKind,
+        closes: (MarkdownLine) -> Boolean,
+    ): ParsedStreamingMarkdownBlock {
         var end = opener.end
-        var closed = false
         while (end < text.length) {
             val line = readLine(text, end)
             end = line.end
-            if (closePredicate(line)) {
-                closed = true
-                break
+            if (closes(line)) {
+                return text.block(kind, opener.start, consumeFollowingBlankLines(text, end), closed = true)
             }
         }
-
-        val finalEnd = if (closed) consumeFollowingBlankLines(text, end) else end
-        return block(
-            kind = StreamingMarkdownBlockKind.DisplayMath,
-            text = text,
-            start = opener.start,
-            end = finalEnd,
-            closed = closed,
-        )
+        return text.block(kind, opener.start, end, closed = false)
     }
 
     private fun parseTable(
@@ -140,9 +109,8 @@ object StreamingMarkdownDocumentParser {
         }
 
         val finalEnd = consumeFollowingBlankLines(text, end)
-        return block(
+        return text.block(
             kind = StreamingMarkdownBlockKind.Table,
-            text = text,
             start = firstLine.start,
             end = finalEnd,
             closed = lineCount >= 2,
@@ -158,23 +126,20 @@ object StreamingMarkdownDocumentParser {
         while (end < text.length) {
             val line = readLine(text, end)
             if (line.isBlank) {
-                val afterBlanks = consumeFollowingBlankLines(text, end)
-                val next = if (afterBlanks < text.length) readLine(text, afterBlanks) else null
-                if (next != null && next.isListContinuation(kind)) {
-                    end = afterBlanks
-                    continue
-                }
-                end = afterBlanks
+                end = consumeFollowingBlankLines(text, end)
+                // Indentation alone continues a list only without an intervening blank line.
+                if (!continuesListAfterBlank(text, end, kind)) break
+            } else if (line.isListContinuation(kind) || line.isIndentedContinuation()) {
+                end = line.end
+            } else {
                 break
             }
-            if (line.isListContinuation(kind) || line.isIndentedContinuation()) {
-                end = line.end
-                continue
-            }
-            break
         }
-        return block(kind = kind, text = text, start = firstLine.start, end = end, closed = true)
+        return text.block(kind, firstLine.start, end, closed = true)
     }
+
+    private fun continuesListAfterBlank(text: String, offset: Int, kind: StreamingMarkdownBlockKind): Boolean =
+        offset < text.length && readLine(text, offset).isListContinuation(kind)
 
     private fun parseRun(
         text: String,
@@ -189,7 +154,7 @@ object StreamingMarkdownDocumentParser {
             end = line.end
         }
         val finalEnd = consumeFollowingBlankLines(text, end)
-        return block(kind = kind, text = text, start = firstLine.start, end = finalEnd, closed = true)
+        return text.block(kind = kind, start = firstLine.start, end = finalEnd, closed = true)
     }
 
     private fun parseSingleLine(
@@ -198,7 +163,7 @@ object StreamingMarkdownDocumentParser {
         kind: StreamingMarkdownBlockKind,
     ): ParsedStreamingMarkdownBlock {
         val end = consumeFollowingBlankLines(text, line.end)
-        return block(kind = kind, text = text, start = line.start, end = end, closed = true)
+        return text.block(kind = kind, start = line.start, end = end, closed = true)
     }
 
     private fun parseParagraph(
@@ -217,25 +182,23 @@ object StreamingMarkdownDocumentParser {
             if (line.startsInterruptingBlock() || line.isTableHeaderCandidate(text)) break
             end = line.end
         }
-        return block(
+        return text.block(
             kind = StreamingMarkdownBlockKind.Paragraph,
-            text = text,
             start = firstLine.start,
             end = end,
             closed = end < text.length || text.endsWith('\n'),
         )
     }
 
-    private fun block(
+    private fun String.block(
         kind: StreamingMarkdownBlockKind,
-        text: String,
         start: Int,
         end: Int,
         closed: Boolean,
     ): ParsedStreamingMarkdownBlock {
         return ParsedStreamingMarkdownBlock(
             kind = kind,
-            source = text.substring(start, end),
+            source = substring(start, end),
             startOffset = start,
             closed = closed,
         )
@@ -248,7 +211,6 @@ object StreamingMarkdownDocumentParser {
         val content = text.substring(start, contentEnd)
         return MarkdownLine(
             start = start,
-            contentEnd = contentEnd,
             end = end,
             content = content,
         )
@@ -320,7 +282,6 @@ object StreamingMarkdownDocumentParser {
 
     private data class MarkdownLine(
         val start: Int,
-        val contentEnd: Int,
         val end: Int,
         val content: String,
     ) {
