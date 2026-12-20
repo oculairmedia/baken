@@ -84,9 +84,7 @@ internal class ChatConversationCoordinator(
     /**
      * letta-mobile-6bqi1: true when the current conversation's messages are
      * already on screen. Reads the VM-level render cache, which survives device
-     * rotation (the VM outlives the Activity) and same-VM re-entry. A fresh VM
-     * (new route key) starts with empty messages, so genuine first loads still
-     * show the loader.
+     * rotation and same-VM re-entry. A new route key starts with an empty cache.
      */
     private val isConversationAlreadyHydrated: Boolean
         get() = uiState.value.messages.isNotEmpty()
@@ -139,25 +137,29 @@ internal class ChatConversationCoordinator(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (focus?.accepts(request) == false || activeConversationId != resolving) return@launch
-                android.util.Log.w("AdminChatViewModel", "Failed to resolve conversation", e)
-                val message = e.message ?: "Failed to load conversation"
-                val rendered = hydratedConversationId?.takeIf { it == resolving && isConversationAlreadyHydrated }
-                if (rendered != null) {
-                    updateSessionState { ChatSessionReducer.streamDisconnected(it, it.selectionGeneration, message) }
-                    return@launch
-                }
-                updateSessionState { ChatSessionReducer.conversationLoadFailed(it, message) }
-                uiState.value = uiState.value.copy(
-                    messages = persistentListOf(),
-                    messageListChange = ChatMessageListChange.Full,
-                    isLoadingOlderMessages = false,
-                    hasMoreOlderMessages = false,
-                    isStreaming = false,
-                    isAgentTyping = false,
-                )
+                if (focus?.accepts(request) != false) resolutionFailed(e, activeConversationId == resolving)
             }
         }
+    }
+
+    private fun resolutionFailed(e: Exception, sameRoute: Boolean) {
+        if (!sameRoute) return
+        android.util.Log.w("AdminChatViewModel", "Failed to resolve conversation", e)
+        val message = e.message ?: "Failed to load conversation"
+        val rendered = hydratedConversationId?.takeIf { it == activeConversationId && isConversationAlreadyHydrated }
+        if (rendered != null) {
+            updateSessionState { ChatSessionReducer.streamDisconnected(it, it.selectionGeneration, message) }
+            return
+        }
+        updateSessionState { ChatSessionReducer.conversationLoadFailed(it, message) }
+        uiState.value = uiState.value.copy(
+            messages = persistentListOf(),
+            messageListChange = ChatMessageListChange.Full,
+            isLoadingOlderMessages = false,
+            hasMoreOlderMessages = false,
+            isStreaming = false,
+            isAgentTyping = false,
+        )
     }
 
     private suspend fun determineTimelineConversationId(isFirstResolve: Boolean): String? {
