@@ -497,11 +497,16 @@ private data class CachedTimelineProjectionSnapshot(
 
     // Empty open/close heartbeats are always full projections. Activity is
     // intentionally not a rendering difference: the transport latch can flip alone.
-    fun rendersSameAs(other: CachedTimelineProjectionSnapshot): Boolean =
-        uiSnapshot.isNotEmpty() && conversationId == other.conversationId &&
-            uiSnapshot == other.uiSnapshot && a2uiMessages == other.a2uiMessages &&
-            anyPending == other.anyPending && anyConfirmed == other.anyConfirmed &&
-            tailIsAssistant == other.tailIsAssistant && totalCards == other.totalCards
+    fun rendersSameAs(other: CachedTimelineProjectionSnapshot): Boolean {
+        if (uiSnapshot.isEmpty() || conversationId != other.conversationId) return false
+        if (uiSnapshot != other.uiSnapshot || a2uiMessages != other.a2uiMessages) return false
+        return sameIndicators(other)
+    }
+
+    private fun sameIndicators(other: CachedTimelineProjectionSnapshot): Boolean {
+        if (anyPending != other.anyPending || anyConfirmed != other.anyConfirmed) return false
+        return tailIsAssistant == other.tailIsAssistant && totalCards == other.totalCards
+    }
 
     private fun active(scope: ProjectionScope): Boolean = liveMessages.groupBy { it.runId }
         .any { (_, messages) -> projectRunActivity(messages, scope.isActiveRunStreaming)?.isActive == true }
@@ -511,21 +516,23 @@ private data class CachedTimelineProjectionSnapshot(
         change: ChatMessageListChange,
         reusable: CachedTimelineProjectionSnapshot? = null,
         fullSurfaces: List<A2uiMessage>? = null,
-    ) = TimelineProjection(
-        ui = reusable?.uiSnapshot ?: uiSnapshot,
-        tailIsAssistant = tailIsAssistant,
-        anyLettaServerLocalPending = anyPending,
-        anyRunActive = active(scope),
-        anyConfirmed = anyConfirmed,
-        a2uiMessages = reusable?.a2uiMessages ?: fullSurfaces ?: a2uiMessages,
-        toolCardCount = totalCards,
-        eventsReused = records.size - scope.eventsProjected,
-        eventsProjected = scope.eventsProjected,
-        prefixEventsChecked = 0,
-        fastPath = fullSurfaces == null,
-        messageListChange = change,
-        noChange = change == ChatMessageListChange.None,
-    )
+    ): TimelineProjection {
+        return TimelineProjection(
+            ui = reusable?.uiSnapshot ?: uiSnapshot,
+            tailIsAssistant = tailIsAssistant,
+            anyLettaServerLocalPending = anyPending,
+            anyRunActive = active(scope),
+            anyConfirmed = anyConfirmed,
+            a2uiMessages = reusable?.a2uiMessages ?: fullSurfaces ?: a2uiMessages,
+            toolCardCount = totalCards,
+            eventsReused = records.size - scope.eventsProjected,
+            eventsProjected = scope.eventsProjected,
+            prefixEventsChecked = 0,
+            fastPath = fullSurfaces == null,
+            messageListChange = change,
+            noChange = change == ChatMessageListChange.None,
+        )
+    }
 }
 
 private data class TimelineProjectionKey(
@@ -551,11 +558,9 @@ private data class CachedTimelineProjectionEvent(
      * that changed nothing visible is treated as a no-op. UiMessage and
      * A2uiMessage are data classes, so == is a deep content compare.
      */
-    fun rendersSameAs(other: CachedTimelineProjectionEvent): Boolean =
-        key == other.key &&
-            uiMessage == other.uiMessage &&
-            toolCardCount == other.toolCardCount &&
-            isLettaServerLocalPending == other.isLettaServerLocalPending &&
-            isConfirmedVisible == other.isConfirmedVisible &&
-            a2uiMessages == other.a2uiMessages
+    fun rendersSameAs(other: CachedTimelineProjectionEvent): Boolean {
+        if (key != other.key || uiMessage != other.uiMessage) return false
+        if (toolCardCount != other.toolCardCount || isLettaServerLocalPending != other.isLettaServerLocalPending) return false
+        return isConfirmedVisible == other.isConfirmedVisible && a2uiMessages == other.a2uiMessages
+    }
 }
