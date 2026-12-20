@@ -37,11 +37,14 @@ internal class PairedPlacementSession private constructor(
         val source = readWhileCurrent(agent, candidate) ?: return null
         val expected = source.redirectedEpoch(agent) ?: return null
         return candidate.takeIf {
-            (offered == null || expected == offered) && (servingCore == null || source.nodeId == servingCore) &&
-            it.readWhileCurrent(agent, this)?.confirmsHolder(agent, expected) == true &&
+            source.matchesOffer(expected, offered, servingCore) &&
+                it.readWhileCurrent(agent, this)?.confirmsHolder(agent, expected) == true &&
                 readWhileCurrent(agent, it)?.reaffirmsRedirect(agent, source) == true
         }
     }
+
+    private fun PlacementResponse.matchesOffer(expected: ControlEpoch, offered: ControlEpoch?, servingCore: String?): Boolean =
+        (offered == null || expected == offered) && (servingCore == null || nodeId == servingCore)
 
     private fun independentOf(other: PairedPlacementSession): Boolean =
         endpoint != other.endpoint && transport !== other.transport && handle !== other.handle
