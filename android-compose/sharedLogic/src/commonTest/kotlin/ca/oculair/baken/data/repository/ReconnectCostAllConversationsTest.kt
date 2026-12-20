@@ -186,6 +186,32 @@ class ReconnectCostAllConversationsTest {
         assertEquals(2, host.recentsReads, "$CONCURRENT_REFRESHES refreshes arriving during one: that one plus a single shared read")
     }
 
+    @Test
+    fun legacyFallbackRecoversToBoundedRecentsOnLaterReconnectAndRefresh() = runTest {
+        val host = Host(hostRows(), visibilityIndex = false)
+        val repository = repository(host)
+        runCurrent()
+        repository.refresh()
+        assertEquals(ROSTER_SIZE, host.agentLists.size, "initial legacy open sweeps each visible agent once")
+
+        host.visibilityIndex = true
+        host.reset()
+        repeat(RECONNECTS) { reconnect(host) }
+
+        assertEquals(
+            Counts(recents = RECONNECTS, agentLists = 0, gets = 0), host.counts(),
+            "reconnects after visibility index returns read only recents, never the roster",
+        )
+
+        host.reset()
+        repository.refresh()
+
+        assertEquals(
+            Counts(recents = 1, agentLists = pins.size, gets = 0), host.counts(),
+            "explicit refresh exits legacy fallback to bounded recents plus pinned agents",
+        )
+    }
+
     private data class Counts(val recents: Int, val agentLists: Int, val gets: Int)
 
     private data class HostRow(val id: ConversationId, val agent: AgentId, val at: Int, val summary: String = id.value) {
@@ -200,7 +226,7 @@ class ReconnectCostAllConversationsTest {
     }
 
     /** The host's `conversation.list` / `conversation.get`, counting every call and refusing what the real one refuses. */
-    private class Host(var rows: List<HostRow>, val visibilityIndex: Boolean = true) : NoOpChannelTransport() {
+    private class Host(var rows: List<HostRow>, var visibilityIndex: Boolean = true) : NoOpChannelTransport() {
         override val events = MutableSharedFlow<ServerFrame>(extraBufferCapacity = 32)
         override val state = MutableStateFlow<ChannelTransportState>(ChannelTransportState.Connected("server", "session", "device"))
         var appServerDown = false
