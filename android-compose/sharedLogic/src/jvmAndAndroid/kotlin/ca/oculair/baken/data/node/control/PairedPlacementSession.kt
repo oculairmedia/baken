@@ -27,11 +27,17 @@ internal class PairedPlacementSession private constructor(
      * The last read catches a changed source or lost grant during the candidate read. It cannot make
      * two hosts atomic. A failed check ends this lookup without redial, retry or a cached result.
      */
-    suspend fun verifiedHolder(agent: AgentId, candidate: PairedPlacementSession): PairedPlacementSession? {
+    suspend fun verifiedHolder(
+        agent: AgentId,
+        candidate: PairedPlacementSession,
+        offered: ControlEpoch? = null,
+        servingCore: String? = null,
+    ): PairedPlacementSession? {
         if (agent.value.isBlank() || !independentOf(candidate)) return null
         val source = readWhileCurrent(agent, candidate) ?: return null
         val expected = source.redirectedEpoch(agent) ?: return null
         return candidate.takeIf {
+            (offered == null || expected == offered) && (servingCore == null || source.nodeId == servingCore) &&
             it.readWhileCurrent(agent, this)?.confirmsHolder(agent, expected) == true &&
                 readWhileCurrent(agent, it)?.reaffirmsRedirect(agent, source) == true
         }

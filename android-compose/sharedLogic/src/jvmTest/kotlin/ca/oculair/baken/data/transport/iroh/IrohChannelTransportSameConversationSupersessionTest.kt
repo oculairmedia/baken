@@ -23,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -77,6 +78,37 @@ class IrohChannelTransportSameConversationSupersessionTest {
             },
             serverTerminalWaitMs = 100L,
         )
+    }
+
+    @Test
+    fun explicitResendStreamsOnlyFromChosenHandleAndNeverRedialsPrimary(): Unit = runBlocking {
+        val primary = ScriptedClient()
+        val holder = ScriptedClient()
+        val transport = transportWith(primary)
+        val destination = transportWith(holder)
+        val frames = CopyOnWriteArrayList<ServerFrame>()
+        val collector = clientScope.async(start = CoroutineStart.UNDISPATCHED) { transport.events.collect { frames.add(it) } }
+        try {
+            destination.connect("iroh://ticket", "", "device", "test")
+            val pinned = assertNotNull(destination.readyHandle.first())
+            assertFalse(holder.firstInputEntered.isCompleted)
+            val input = IrohTurnSubmission(AGENT, CONV_1, TurnInput.UserMessage("otid-1", "first-message"))
+            val send = async { transport.turnDispatcher.attached(input, pinned) }
+            withTimeout(5.seconds) {
+                holder.firstInputEntered.await()
+                assertFalse(transport.turnDispatcher.attached(input, pinned))
+                holder.emitAssistant(CONV_1, FIRST_RUN_ID, seq = 1)
+                holder.emitStopReason(CONV_1, FIRST_RUN_ID, seq = 2)
+                assertTrue(send.await())
+                while (frames.none { it is ServerFrame.TurnDone }) delay(10.milliseconds)
+            }
+            assertFalse(primary.firstInputEntered.isCompleted)
+            assertFalse(holder.secondInputEntered.isCompleted)
+        } finally {
+            collector.cancel()
+            destination.close()
+            transport.close()
+        }
     }
 
     @Test

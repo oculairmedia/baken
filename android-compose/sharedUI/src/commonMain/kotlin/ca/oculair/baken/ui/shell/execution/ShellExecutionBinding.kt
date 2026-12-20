@@ -2,6 +2,8 @@ package ca.oculair.baken.ui.shell.execution
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import ca.oculair.baken.data.node.reattach.ConversationHolderSource
+import ca.oculair.baken.ui.chat.holder.LocalChatHolder
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -49,7 +51,12 @@ internal fun ProvideShellExecution(agent: AgentId?, store: ShellLayoutConfigStor
     // The menu offers the way in only where a picker exists, but a view the layout already shows stays dismissible
     // without one (the core stopped while it was shown, or an agent placed it where no node runs).
     val toggle = rememberSideViewToggle(store, ExecutionPlacement, compact, tell)?.takeIf { picker != null || it.shown }
-    CompositionLocalProvider(LocalShellExecution provides picker, LocalExecutionToggle provides toggle, content = content)
+    CompositionLocalProvider(
+        LocalShellExecution provides picker,
+        LocalExecutionToggle provides toggle,
+        LocalChatHolder provides (factory as? ConversationHolderSource),
+        content = content,
+    )
 }
 
 private const val EXECUTION_REFUSAL_KEY = "shell-execution-refused"

@@ -8,6 +8,9 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.runtime.delivery.ActiveTurnInputSubmission
 import ca.oculair.baken.data.runtime.AppServerTurnEngine
 import ca.oculair.baken.data.runtime.TurnRuntimeKey
+import ca.oculair.baken.data.runtime.TurnInputAcknowledgementListener
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.runtime.BackendId
 import ca.oculair.baken.runtime.ConversationId as RuntimeConversationId
@@ -46,6 +49,22 @@ internal class IrohTurnDispatcher(
         reportConcurrentTurns(turn)
         track(launch(IrohTurnDispatch(turn, submission.input)), turn)
         return true
+    }
+
+    /** Only the explicit resend control uses this path. Never call ready(), redial, steer or drain a queue. */
+    suspend fun attached(submission: IrohTurnSubmission, handle: IrohConnectionHandle): Boolean = coroutineScope {
+        val engine = checkNotNull(handle.turnEngine)
+        val turn = admit(submission) ?: return@coroutineScope false
+        val request = IrohTurnDispatch(turn, submission.input)
+        var accepted = false
+        val listener = TurnInputAcknowledgementListener { accepted = it.accepted }
+        val task = launch(listener, start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            emitStarted(request)
+            collectTurn(request, handle, engine)
+        }
+        track(task, turn)
+        task.join()
+        accepted
     }
 
     fun launch(request: IrohTurnDispatch): Job = scope.launch { dispatch(request) }
@@ -222,7 +241,12 @@ internal class IrohTurnDispatcher(
             return
         }
         emitStarted(request)
-        collectTurn(request, handle, engine)
+        val watch = TurnInputAcknowledgementListener { ack ->
+            if (ack.heldElsewhere != null) {
+                handle.refusedDraft.value = IrohTurnSubmission(request.agentId, request.conversationId, request.input)
+            }
+        }
+        withContext(watch) { collectTurn(request, handle, engine) }
     }
 
     private suspend fun awaitEngineRelease(engine: AppServerTurnEngine, request: IrohTurnDispatch): Boolean =

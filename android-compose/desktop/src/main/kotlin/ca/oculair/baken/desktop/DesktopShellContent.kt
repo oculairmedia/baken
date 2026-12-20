@@ -1,5 +1,4 @@
 package ca.oculair.baken.desktop
-
 import ca.oculair.baken.data.repository.api.dismissAction
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
@@ -88,6 +87,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
         LocalShellTaskRegistry provides context.panels.subagents.repository,
         LocalShellPairing provides desktopPairingBindings(context, frame),
         ca.oculair.baken.ui.shell.workspace.LocalSharedNotebooks provides context.core.bootstrap.dataBindings.sharedNotebooks,
+        confirmations = context.core.confirmedHosts,
     ) {
         PlainContextMenus(enabled = Platform.Current == Platform.Windows && !nativeContextMenusActive()) {
             ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {

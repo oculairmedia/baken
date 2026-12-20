@@ -1505,3 +1505,7 @@ Client access to scoped mailbox RPCs lets the recipient list, read and claim mes
 # Package ca.oculair.baken.data.mailbox.storage
 
 File-backed mailbox persistence uses process locking to protect concurrent writes and preserve reply threads across host restarts.
+
+# Package ca.oculair.baken.data.node.reattach
+
+Conversation-scoped holder selection and explicit resend for an authenticated paired route.

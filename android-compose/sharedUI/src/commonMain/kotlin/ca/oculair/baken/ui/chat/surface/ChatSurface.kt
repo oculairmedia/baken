@@ -179,6 +179,7 @@ fun ChatSurface(
     }
     val frame = ChatSurfaceFrame(
         session = session,
+        holder = rememberConversationHolder(session, conversationId),
         presentation = presentation,
         onIntent = stableOnIntent,
         host = effectiveHost,
@@ -340,6 +341,7 @@ internal class ChatSurfaceSession(
  */
 @Immutable
 internal data class ChatSurfaceFrame(
+    val holder: ca.oculair.baken.data.node.reattach.ConversationHolder? = null,
     val session: ChatSurfaceSession,
     val presentation: ChatSurfacePresentation,
     val onIntent: (ChatSurfaceIntent) -> Unit,
@@ -824,6 +826,7 @@ private fun DockedA2uiStack(frame: ChatSurfaceFrame) {
 
 @Composable
 private fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: Modifier) {
+    val actions = holderActions(frame.session, frame.holder)
     ChatComposerPanel(
         inputs = ComposerInputs(
             // letta-mobile-zxk2n.5: "Token usage" off hides the composer's context meter.
@@ -831,7 +834,7 @@ private fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifi
                 if (frame.appearance.displayOptions.showTokenUsage) it else it.copy(contextUsage = null)
             },
             uiState = frame.session.uiState,
-            actions = rememberSendFlightActions(frame.session.port.actions, frame.session.composer.text),
+            actions = rememberSendFlightActions(actions, frame.session.composer.text),
             capabilities = frame.session.capabilities,
             host = frame.host,
             platform = frame.platform,

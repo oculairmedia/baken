@@ -15,12 +15,15 @@ import kotlinx.coroutines.flow.flowOf
 fun ProvidePairedExecution(
     remote: IChannelTransport?,
     vararg values: ProvidedValue<*>,
+    confirmations: ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession? = null,
     content: @Composable () -> Unit,
 ) {
     val scope = androidx.compose.runtime.key(remote) { rememberCoroutineScope() }
     val pickers = LocalExecutionPickers.current
     val replication = LocalAgentReplicationSource.current
-    val binding = remember(remote, pickers, replication) { PairedExecution(scope, flowOf(remote), pickers, replication) }
+    val binding = remember(remote, pickers, replication, confirmations) {
+        PairedExecution(scope, flowOf(remote), pickers, replication, confirmations)
+    }
     CompositionLocalProvider(
         LocalExecutionPickers provides binding.pickers,
         LocalAgentReplicationSource provides binding.replication,

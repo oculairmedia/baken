@@ -30,6 +30,18 @@ import kotlinx.serialization.json.encodeToJsonElement
 
 class PairedPlacementSessionTest {
     @Test
+    fun aLaterEpochOnBothHostsCannotInheritAnExplicitChoice() = withPair { source, target ->
+        val origin = source.capture()
+        val candidate = target.capture()
+        val offered = ControlEpoch(2uL, TARGET)
+        assertSame(candidate, origin.verifiedHolder(AGENT, candidate, offered, SOURCE))
+        source.epoch = 3uL
+        target.epoch = 3uL
+        assertNull(origin.verifiedHolder(AGENT, candidate, offered, SOURCE))
+        assertNull(origin.verifiedHolder(AGENT, candidate, ControlEpoch(3uL, TARGET), TARGET))
+    }
+
+    @Test
     fun thePairedDestinationMustConfirmItsOwnCoreAndEpoch() = withPair { source, target ->
         val origin = source.capture()
         val candidate = target.capture()
