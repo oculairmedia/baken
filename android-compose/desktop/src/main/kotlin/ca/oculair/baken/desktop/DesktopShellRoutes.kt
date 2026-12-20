@@ -3,7 +3,7 @@ package ca.oculair.baken.desktop
 import androidx.compose.runtime.State
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
-import ca.oculair.baken.data.shell.FocusAvailability
+import ca.oculair.baken.data.shell.chatFocusAvailable
 import ca.oculair.baken.data.shell.ShellChatPort
 import ca.oculair.baken.data.shell.ShellConversationRef
 import ca.oculair.baken.data.shell.ShellDestination
@@ -85,8 +85,7 @@ internal class DesktopShellChatPort(
             val focus = workspace.currentFocus
             val selected = controller.state.value.selectedConversation
             selected != null && focus.conversationId?.value == selected.id && focus.agentId?.value == selected.agentId &&
-                workspace.agentAvailability != FocusAvailability.Unavailable &&
-                workspace.conversationAvailability != FocusAvailability.Unavailable
+                workspace.chatFocusAvailable
         }
     }
 
