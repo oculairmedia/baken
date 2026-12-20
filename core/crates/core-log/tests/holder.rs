@@ -459,6 +459,24 @@ fn a_newer_recording_is_kept_over_an_older_one_whose_payload_is_held() {
 }
 
 #[test]
+fn wrong_log_precedes_payload_mismatch_which_precedes_missing_parent() {
+    let genesis = common::build(1, 1, None, &genesis_payload(), 1);
+    let child = common::build(1, 1, Some(&genesis), &append_payload("c1", 0, "m1\n"), 2);
+    let store = MemoryStore::new();
+    let wrong = AgentLog::new(core_store::LogId::from_bytes([0; 32]), &StructuralJudge);
+    let right = AgentLog::for_agent(&agent(), &StructuralJudge);
+    let invalid = Incoming::Inline(Vec::new());
+    assert_eq!(
+        w(&store, |txn| wrong.receive(txn, &child.entry, &invalid)),
+        Err(LogError::WrongLog)
+    );
+    assert_eq!(
+        w(&store, |txn| right.receive(txn, &child.entry, &invalid)),
+        Err(LogError::PayloadMismatch)
+    );
+}
+
+#[test]
 fn pending_entries_wait_for_their_parent_and_payloads_attach_later() {
     let judge = StructuralJudge;
     let log = AgentLog::for_agent(&agent(), &judge);
