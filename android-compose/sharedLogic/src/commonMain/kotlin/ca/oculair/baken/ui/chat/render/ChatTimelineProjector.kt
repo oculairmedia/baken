@@ -345,10 +345,9 @@ class ChatTimelineProjector {
     private fun UiMessage.toolCardCount(): Int =
         (toolCalls?.size ?: standaloneCardCount()) + artifacts.size
 
-    private fun UiMessage.standaloneCardCount(): Int = when {
-        role == "tool" || generatedUi != null -> 1
-        approvalRequest != null || approvalResponse != null -> 1
-        else -> 0
+    private fun UiMessage.standaloneCardCount(): Int {
+        if (role == "tool" || generatedUi != null) return 1
+        return if (approvalRequest != null || approvalResponse != null) 1 else 0
     }
 
     private fun TimelineEvent.isLettaServerLocalPending(): Boolean =
@@ -362,14 +361,12 @@ class ChatTimelineProjector {
         return copy(content = extraction.content)
     }
 
-    private fun UiMessage.isEmptyAfterA2uiExtraction(): Boolean =
-        content.isBlank() &&
-            generatedUi == null &&
-            toolCalls.isNullOrEmpty() &&
-            approvalRequest == null &&
-            approvalResponse == null &&
-            attachments.isEmpty() &&
-            artifacts.isEmpty()
+    private fun UiMessage.isEmptyAfterA2uiExtraction(): Boolean {
+        if (content.isNotBlank() || generatedUi != null) return false
+        if (!toolCalls.isNullOrEmpty() || approvalRequest != null) return false
+        if (approvalResponse != null || attachments.isNotEmpty()) return false
+        return artifacts.isEmpty()
+    }
 
     private companion object {
         // Sample rate for the deduped no-op telemetry counter so a long
