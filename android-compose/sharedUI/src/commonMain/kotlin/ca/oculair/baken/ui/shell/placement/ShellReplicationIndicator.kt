@@ -15,6 +15,7 @@ import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.shell_replication_behind
 import ca.oculair.baken.sharedui.resources.shell_replication_caught_up
 import ca.oculair.baken.sharedui.resources.shell_replication_held_here
+import ca.oculair.baken.sharedui.resources.shell_replication_remote_holder
 import ca.oculair.baken.sharedui.resources.shell_replication_holder_offline
 import ca.oculair.baken.sharedui.resources.shell_replication_holder_offline_just_now
 import ca.oculair.baken.sharedui.resources.shell_replication_moving
@@ -131,6 +132,7 @@ internal fun confirmedHostName(
     null, ReplicationIndicator.NoHolder -> null
     ReplicationIndicator.Moving -> previousConfirmed
     ReplicationIndicator.HeldHere -> current.holderName?.takeIf(String::isNotBlank) ?: thisDeviceLabel
+    ReplicationIndicator.RemoteHolder,
     ReplicationIndicator.CaughtUp,
     is ReplicationIndicator.Behind,
     is ReplicationIndicator.HolderOffline,
@@ -145,6 +147,7 @@ internal fun replicationLabel(replication: AgentReplication): String {
         ReplicationIndicator.CaughtUp -> stringResource(Res.string.shell_replication_caught_up, holder)
         is ReplicationIndicator.Behind -> stringResource(Res.string.shell_replication_behind, holder, indicator.entries)
         is ReplicationIndicator.HolderOffline -> offlineLabel(holder, indicator.lastSeen)
+        ReplicationIndicator.RemoteHolder -> stringResource(Res.string.shell_replication_remote_holder, holder)
         ReplicationIndicator.HeldHere -> stringResource(Res.string.shell_replication_held_here)
         ReplicationIndicator.Moving -> stringResource(Res.string.shell_replication_moving, holder)
         ReplicationIndicator.NoHolder -> stringResource(Res.string.shell_replication_no_holder)
@@ -164,7 +167,7 @@ private fun offlineLabel(holder: String, lastSeen: Instant): String {
 
 /** The dot's tone: calm when current or here, a warning while behind or moving, idle when nobody can serve it. */
 internal fun ReplicationIndicator.tone(): LettaStatusTone = when (this) {
-    ReplicationIndicator.CaughtUp, ReplicationIndicator.HeldHere -> LettaStatusTone.Success
+    ReplicationIndicator.CaughtUp, ReplicationIndicator.RemoteHolder, ReplicationIndicator.HeldHere -> LettaStatusTone.Success
     is ReplicationIndicator.Behind, ReplicationIndicator.Moving -> LettaStatusTone.Warning
     is ReplicationIndicator.HolderOffline, ReplicationIndicator.NoHolder -> LettaStatusTone.Idle
 }

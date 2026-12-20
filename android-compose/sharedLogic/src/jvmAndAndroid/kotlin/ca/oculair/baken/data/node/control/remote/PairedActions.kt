@@ -1,0 +1,70 @@
+package ca.oculair.baken.data.node.control.remote
+
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.control.ExecutionPickerActions
+import ca.oculair.baken.data.node.control.ExecutionPickerInput
+import ca.oculair.baken.data.node.control.MoveTargetsResponse
+import ca.oculair.baken.data.node.control.confirmsHolder
+import ca.oculair.baken.data.node.control.redirectedEpoch
+import ca.oculair.baken.data.node.core.CoreNodeId
+import ca.oculair.baken.util.runCatchingCancellable
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.update
+
+internal data class MoveUpdate(val agent: AgentId, val target: CoreNodeId, val name: String?, val moving: Boolean)
+
+/** An offer is valid only for this agent, this session, these membership heads and this holder epoch. */
+internal class PairedActions(private val route: PairedRoute, private val selected: AgentId) : ExecutionPickerActions {
+    private val retries = MutableStateFlow(0)
+    private var offer: MoveTargetsResponse? = null
+    private var latest = unknown(selected)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun input(): Flow<ExecutionPickerInput> = combine(route.update, retries) { event, _ ->
+        event?.takeIf { it.agent == selected }
+    }.mapLatest { event ->
+        if (event?.moving == true) {
+            latest.copy(placement = latest.placement?.copy(state = "moving"), canMove = false)
+        } else {
+            offer = null
+            runCatchingCancellable { load(event) }.getOrElse { unknown(selected) }.also { latest = it }
+        }
+    }
+
+    private suspend fun load(event: MoveUpdate?): ExecutionPickerInput {
+        val host = route.host()
+        val placement = host.placement(selected)
+        val epoch = checkNotNull(placement.placement).epoch
+        if (placement.confirmsHolder(selected, epoch)) {
+            val targets = host.targets(selected, epoch)
+            offer = targets
+            return inputFor(selected, epoch, targets, null)
+        }
+        check(placement.redirectedEpoch(selected) == epoch)
+        return inputFor(selected, epoch, null, event?.name?.takeIf { event.target.hex == epoch.claimant })
+    }
+
+    override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> = runCatchingCancellable {
+        check(agent == selected)
+        val offered = checkNotNull(offer)
+        val row = offered.targets.single { it.nodeId == target.hex }
+        check(row.online && row.check?.reason == null)
+        val previous = route.update.value
+        val move = MoveUpdate(agent, target, row.name, moving = true)
+        check(previous?.moving != true && route.update.compareAndSet(previous, move))
+        try {
+            route.host().move(agent, target, offered)
+        } finally {
+            route.update.value = move.copy(moving = false)
+        }
+    }
+
+    override fun refresh(agent: AgentId) = retries.update { it + 1 }
+
+    override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> =
+        Result.failure(UnsupportedOperationException("No temporary placement"))
+}

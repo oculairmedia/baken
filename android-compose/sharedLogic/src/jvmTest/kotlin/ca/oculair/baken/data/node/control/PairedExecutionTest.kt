@@ -1,0 +1,178 @@
+package ca.oculair.baken.data.node.control
+
+import ca.oculair.baken.core.ffi.Member
+import ca.oculair.baken.core.ffi.MemberStatus
+import ca.oculair.baken.core.ffi.MembershipView
+import ca.oculair.baken.core.ffi.MoveCheck
+import ca.oculair.baken.core.ffi.PeerAddress
+import ca.oculair.baken.core.ffi.PeerPresence
+import ca.oculair.baken.core.ffi.PlacementStatus
+import ca.oculair.baken.data.controller.node.iroh.AdminRpcInvocation
+import ca.oculair.baken.data.controller.node.iroh.AdminRpcRequestContext
+import ca.oculair.baken.data.controller.node.iroh.AdminRpcRouter
+import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.control.remote.PairedExecution
+import ca.oculair.baken.data.node.core.CoreNodeHandle
+import ca.oculair.baken.data.node.core.CoreNodeId
+import ca.oculair.baken.data.node.placement.AgentReplication
+import ca.oculair.baken.data.transport.appserver.AppServerChannel
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
+import ca.oculair.baken.data.transport.appserver.AppServerProtocol
+import ca.oculair.baken.data.transport.appserver.appServerAdminRpcParams
+import ca.oculair.baken.data.transport.iroh.IrohChannelTransport
+import ca.oculair.baken.data.transport.iroh.IrohConnectionHandle
+import java.io.File
+import java.lang.reflect.Proxy
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PairedExecutionTest {
+    @Test
+    fun pickerMovesThroughAuthenticatedRouterAndWaitsForEpochOpen() = onHost { host, picker ->
+        val indicators = mutableListOf<AgentReplication?>()
+        host.execution.replication.of(AGENT).onEach { indicators.add(it) }.launchIn(backgroundScope)
+        runCurrent()
+        val row = checkNotNull(picker.state.value.target(TARGET))
+        assertEquals("Windows", row.name)
+        assertTrue(row.action(ExecutionAction.MOVE_NOW).enabled)
+        assertFalse(picker.state.value.targets.any { it.isThisDevice })
+        picker.choose(TARGET, ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals(1, host.moves)
+        assertTrue(picker.state.value.moving)
+        assertFalse(indicators.any { it?.holderName == "Windows" })
+        host.open.complete(Unit)
+        runCurrent()
+        assertTrue(picker.state.value.target(TARGET)!!.isCurrentExecutor)
+        assertEquals("Windows", indicators.last()?.holderName)
+        assertEquals(1, host.moves)
+    }
+
+    @Test
+    fun lostAdminGrantBetweenReadAndClickNeverMoves() = onHost { host, picker ->
+        assertTrue(picker.state.value.target(TARGET)!!.action(ExecutionAction.MOVE_NOW).enabled)
+        host.admin = false
+        picker.choose(TARGET, ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals(0, host.moves)
+        assertEquals(ExecutionBlock.MOVE_FAILED, picker.state.value.failure)
+    }
+
+    @Test
+    fun stalePickerDoesNotRedialOrMoveThroughReplacement() = onHost { host, picker ->
+        host.transport.disconnect()
+        host.connect()
+        picker.choose(TARGET, ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals(0, host.moves)
+        assertEquals(2, host.dials)
+    }
+
+    private fun onHost(check: suspend TestScope.(Host, ExecutionPicker) -> Unit) = runTest {
+        val host = Host(this)
+        try {
+            host.connect()
+            val factory = host.execution.pickers.factories.filterNotNull().first()
+            runCurrent()
+            assertEquals(0, host.calls, "no RPC on connect")
+            val picker = factory.create(AGENT, backgroundScope)
+            picker.state.launchIn(backgroundScope)
+            runCurrent()
+            check(host, picker)
+        } finally {
+            host.transport.close()
+        }
+    }
+
+    private class Host(scope: TestScope) : CoreNodeHandle by unused() {
+        override val isRunning = true
+        private val vector = generateSequence(File(".").absoluteFile) { it.parentFile }
+            .map { it.resolve("docs/reference/contracts/node.info/core-binding-vectors-v1.json") }
+            .first { it.isFile }.readText().let { Json.parseToJsonElement(it).jsonObject["cases"]!!.jsonArray.first().jsonObject }
+        private val endpoint = vector["session_endpoint_id"]!!.jsonPrimitive.content
+        private val source = vector["core_binding"]!!.jsonObject["core_node_id"]!!.jsonPrimitive.content
+        var admin = true
+        var calls = 0
+        var moves = 0
+        var dials = 0
+        val open = CompletableDeferred<Unit>()
+        private var status = PlacementStatus(AGENT.value, source, 1u, source, "active", null, "active", 1u)
+        private val router = AdminRpcRouter().also {
+            NodeControlMethods(scope.backgroundScope, { this }) { error("no adoption") }.install(it)
+            it.register("node.info") { buildJsonObject { put("schema", 1); put("core_binding", vector["core_binding"]!!) } }
+        }
+        val transport = IrohChannelTransport(
+            scope = scope.backgroundScope,
+            livenessProbeIntervalMs = 0L,
+            testDialer = { config ->
+                dials++
+                IrohConnectionHandle(
+                    config = config, ticket = "$endpoint@127.0.0.1:7777", sessionId = "session",
+                    adminRpcCall = ::rpc, connectionAlive = { true }, close = {},
+                )
+            },
+        )
+        val execution = PairedExecution(scope.backgroundScope, flowOf(transport), null, null)
+        suspend fun connect() = transport.connect("iroh://$endpoint", "", "device", "test")
+        override suspend fun address() = PeerAddress(source, emptyList(), null)
+        override suspend fun placement(agent: AgentId) = status.takeIf { agent == AGENT }
+        override suspend fun membership(): MembershipView {
+            val capabilities = listOf("node.execute", "store")
+            val holder = Member(source, MemberStatus.ACTIVE, null, "Linux", capabilities)
+            val target = Member(TARGET.hex, MemberStatus.ACTIVE, null, "Windows", capabilities)
+            return MembershipView("home", null, false, listOf("03".repeat(32)), listOf(holder, target))
+        }
+        override fun presenceViews() = flowOf(listOf(PeerPresence(TARGET.hex, true, null)))
+        override suspend fun moveCheck(agent: AgentId, targets: List<CoreNodeId>): List<MoveCheck> {
+            check(agent == AGENT && status.gate == "active")
+            check(targets == listOf(TARGET))
+            return listOf(MoveCheck(TARGET.hex, true, null, emptyList()))
+        }
+        override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong {
+            check(isRunning && agent == AGENT && status.gate == "active")
+            check(target == TARGET && status.holderNodeId == source)
+            moves++
+            open.await()
+            status = PlacementStatus(agent.value, target.hex, 2u, target.hex, "active", null, "not_holder", 5u)
+            return 2u
+        }
+        private suspend fun rpc(method: String, path: String, body: String?): AppServerInboundFrame.AdminRpcResponse {
+            calls++
+            val grant = if (admin) IrohPeerCapabilities.ADMIN_FULL else IrohPeerCapabilities.CHAT_READ
+            val context = AdminRpcRequestContext(
+                authenticated = true, authenticatedEndpointId = "paired-device", pairedDevice = true,
+                grantedCapabilities = setOf(grant),
+            )
+            val wire = router.dispatch(AdminRpcInvocation("probe", method, appServerAdminRpcParams(path, body), context))
+            return AppServerProtocol.decodeFrame(wire, AppServerChannel.Control).frame as AppServerInboundFrame.AdminRpcResponse
+        }
+    }
+
+    private companion object {
+        val AGENT = AgentId("agent-move-check")
+        val TARGET = CoreNodeId("02".repeat(32))
+        fun unused(): CoreNodeHandle = Proxy.newProxyInstance(
+            CoreNodeHandle::class.java.classLoader, arrayOf(CoreNodeHandle::class.java),
+        ) { _, method, _ -> error(method.name) } as CoreNodeHandle
+    }
+}

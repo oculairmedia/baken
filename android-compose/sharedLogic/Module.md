@@ -551,6 +551,10 @@ Manual takeover and the failover setting (`node.agent.takeover`, `docs/reference
 
 Per-agent model profile assignment offered when a move is refused for `missing_profiles`: loads the agent's current raw model handle and available `profile/<id>` options, preserves the raw handle untouched until explicit user confirmation, updates the agent through letta-code (`agent.update`, never direct file edits), and triggers a retry of the move only after confirmation succeeds.
 
+# Package ca.oculair.baken.data.node.control.remote
+
+Execution control over the selected paired Iroh dial. Signed core identity and unrestricted holder responses are checked before offering or moving an agent. A remote placement does not report local replica freshness.
+
 # Package ca.oculair.baken.data.node.control.teleport
 
 The holder's `node.teleport.targets` discovery (`docs/reference/contracts/node.teleport.targets/targets-v1.md`): eligible members from the verified core view, each probed over an existing authenticated session only (`TeleportProbeSessions`, never a dialled route), with stale or mismatched answers dropped. It keeps its teleport meaning; the execution picker's Move now reads `node.move.targets` instead.

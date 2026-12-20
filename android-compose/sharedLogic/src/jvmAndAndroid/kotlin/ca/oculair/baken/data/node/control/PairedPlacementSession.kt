@@ -50,6 +50,8 @@ internal class PairedPlacementSession private constructor(
         return stillBound() && other.stillBound()
     }
 
+    internal fun owns(candidate: IrohConnectionHandle): Boolean = handle === candidate
+
     /** A reconnect can reuse the endpoint, session label and even the transport. */
     suspend fun isCurrent(): Boolean = ownsReadyHandle() && stillBound()
 

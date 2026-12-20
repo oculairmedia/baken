@@ -1,0 +1,94 @@
+package ca.oculair.baken.data.node.control.remote
+
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.HostId
+import ca.oculair.baken.data.node.control.AgentRequest
+import ca.oculair.baken.data.node.control.ControlEpoch
+import ca.oculair.baken.data.node.control.MoveRefusedException
+import ca.oculair.baken.data.node.control.MoveRequest
+import ca.oculair.baken.data.node.control.MoveResponse
+import ca.oculair.baken.data.node.control.MoveTargetsResponse
+import ca.oculair.baken.data.node.control.PairedPlacementSession
+import ca.oculair.baken.data.node.control.PlacementResponse
+import ca.oculair.baken.data.node.control.confirmsHolder
+import ca.oculair.baken.data.node.control.redirectedEpoch
+import ca.oculair.baken.data.node.core.CoreNodeId
+import ca.oculair.baken.data.node.info.IrohEd25519Verifier
+import ca.oculair.baken.data.node.info.NodeCoreBindingVerifier
+import ca.oculair.baken.data.node.info.NodeInfo
+import ca.oculair.baken.data.node.info.NodeInfoWire
+import ca.oculair.baken.data.serialization.LettaJson
+import ca.oculair.baken.data.transport.identity.TransportPeerId
+import ca.oculair.baken.data.transport.iroh.IrohChannelTransport
+import ca.oculair.baken.data.transport.iroh.IrohConnectionHandle
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+
+/** One authenticated dial. Never use a retrying channel executor for a mutation. */
+internal class PairedHost private constructor(
+    private val session: PairedPlacementSession,
+    private val handle: IrohConnectionHandle,
+    val core: CoreNodeId,
+) {
+    suspend fun placement(agent: AgentId): PlacementResponse {
+        val response = read<PlacementResponse>("node.placement.get", Json.encodeToString(AgentRequest(agent.value)))
+        check(response.nodeId == core.hex)
+        return response
+    }
+
+    suspend fun targets(agent: AgentId, epoch: ControlEpoch): MoveTargetsResponse {
+        val result = read<MoveTargetsResponse>("node.move.targets", Json.encodeToString(AgentRequest(agent.value)))
+        check(result.epoch == epoch)
+        check(result.targets.all { ID.matches(it.nodeId) && it.nodeId != core.hex })
+        check(result.targets.distinctBy { it.nodeId }.size == result.targets.size)
+        return result
+    }
+
+    suspend fun move(agent: AgentId, target: CoreNodeId, offer: MoveTargetsResponse) {
+        check(placement(agent).confirmsHolder(agent, offer.epoch))
+        val current = targets(agent, offer.epoch)
+        check(current.heads == offer.heads)
+        val row = current.targets.single { it.nodeId == target.hex }
+        check(row.online)
+        row.check?.reason?.let { throw MoveRefusedException(it) }
+        val request = Json.encodeToString(MoveRequest(agent.value, target.hex))
+        val opened = read<MoveResponse>("node.agent.move", request).epoch
+        check(opened.claimant == target.hex && opened.n > offer.epoch.n)
+        check(placement(agent).redirectedEpoch(agent) == opened)
+    }
+
+    private suspend inline fun <reified T> read(method: String, body: String): T {
+        val wire = rpc(session, handle, method, body)
+        return Json.decodeFromJsonElement<T>(wire).also { check(Json.encodeToJsonElement(it) == wire) }
+    }
+
+    companion object {
+        private val ID = Regex("[0-9a-f]{64}")
+        private val verifier = NodeCoreBindingVerifier(IrohEd25519Verifier)
+
+        suspend fun verify(transport: IrohChannelTransport, handle: IrohConnectionHandle): PairedHost {
+            val endpoint = HostId(checkNotNull(transport.hostNodeId))
+            val session = checkNotNull(PairedPlacementSession.capture(transport, endpoint))
+            check(session.owns(handle))
+            val info = LettaJson.adminRpc.decodeFromJsonElement<NodeInfo>(rpc(session, handle, NodeInfoWire.METHOD, "{}"))
+            val id = checkNotNull(verifier.verifiedCoreNodeId(TransportPeerId(endpoint.value), info))
+            return PairedHost(session, handle, CoreNodeId(id))
+        }
+
+        private suspend fun rpc(
+            session: PairedPlacementSession,
+            handle: IrohConnectionHandle,
+            method: String,
+            body: String,
+        ): JsonElement {
+            check(session.isCurrent())
+            val reply = handle.adminRpc(method, "", body)
+            check(session.isCurrent())
+            check(reply.requestId.isNotBlank() && reply.success && reply.error == null)
+            return checkNotNull(reply.result)
+        }
+    }
+}

@@ -15883,6 +15883,12 @@ sealed interface ca.oculair.baken.data.node.placement/ReplicationIndicator { // 
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.placement/ReplicationIndicator.NoHolder.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.node.placement/ReplicationIndicator.NoHolder.toString|toString(){}[0]
     }
+
+    final object RemoteHolder : ca.oculair.baken.data.node.placement/ReplicationIndicator { // ca.oculair.baken.data.node.placement/ReplicationIndicator.RemoteHolder|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.placement/ReplicationIndicator.RemoteHolder.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.placement/ReplicationIndicator.RemoteHolder.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.node.placement/ReplicationIndicator.RemoteHolder.toString|toString(){}[0]
+    }
 }
 
 sealed interface ca.oculair.baken.data.notify.heartbeat/HeartbeatNotifiable { // ca.oculair.baken.data.notify.heartbeat/HeartbeatNotifiable|null[0]
