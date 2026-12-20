@@ -48,10 +48,18 @@ class SyntheticSkillProseSurvivalRegressionTest {
                 ),
             ).next
         }
-        val reconciled = liveTimeline.mergeServerMessages(listOf(userMsg, assistantMsg)).first
-        val uiMessages = reconciled.events.mapNotNull { timelineEventToUiMessage(it) }
-        val renderModel = buildChatRenderModel(uiMessages, ChatDisplayMode.Interactive)
+        val liveUiMessages = liveTimeline.events.mapNotNull { timelineEventToUiMessage(it) }
+        assertTrue(liveUiMessages.any { it.id == "msg-prose-user" && it.content == longUserProse })
+        assertTrue(liveUiMessages.any { it.id == "msg-prose-asst" && it.content == longAssistantProse })
 
+        val reconciledFromEmpty = Timeline(conversationId = "conv-ss80n-reconcile")
+            .mergeServerMessages(listOf(userMsg, assistantMsg))
+            .first
+        val reconciledUiMessages = reconciledFromEmpty.events.mapNotNull { timelineEventToUiMessage(it) }
+        assertTrue(reconciledUiMessages.any { it.id == "msg-prose-user" && it.content == longUserProse })
+        assertTrue(reconciledUiMessages.any { it.id == "msg-prose-asst" && it.content == longAssistantProse })
+
+        val renderModel = buildChatRenderModel(reconciledUiMessages, ChatDisplayMode.Interactive)
         assertTrue(renderModel.visibleMessages.any { it.id == "msg-prose-user" && it.content == longUserProse })
         assertTrue(renderModel.visibleMessages.any { it.id == "msg-prose-asst" && it.content == longAssistantProse })
     }
