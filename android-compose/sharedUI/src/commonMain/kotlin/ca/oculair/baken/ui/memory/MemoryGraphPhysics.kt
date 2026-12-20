@@ -39,8 +39,20 @@ internal class MemoryGraphPhysics private constructor(
     private val indexById = ids.withIndex().associate { (index, id) -> id to index }
     private var pinned = MemoryGraphForceField.FREE
     private val centerIndex = ids.indices.singleOrNull { ids[it].startsWith("agent:") }
-    private val outer = ids.indices.filter { ids[it].startsWith("external-memory:") }
+    private val outer = ids.indices.filter { ids[it].startsWith(EXTERNAL_PREFIX) }
+    private var orbitRadius = 0f
     private var ticksSinceHeat = 0
+    private var anchors = emptyMap<Int, MemoryGraphPoint>()
+
+    /** Continue an active bloom across data changes instead of resetting the heat. */
+    val continuingAlpha: Float? get() = alpha.takeIf { isHot && ticksSinceHeat > 0 }
+
+    /** Reserve the file orbit before the first draw, even when paths load after blocks. */
+    fun openingFrame(target: MemoryGraphLayout): MemoryGraphLayout {
+        val center = centerIndex?.let(field::point) ?: return target
+        val r = orbitRadius
+        return target.copy(bounds = MemoryGraphBounds(center.x - r, center.y - r, center.x + r, center.y + r))
+    }
 
     var isHot: Boolean = false
         private set
@@ -55,9 +67,20 @@ internal class MemoryGraphPhysics private constructor(
     /** Wake the simulation, for a bloom, a drag or new nodes. A no-op without [motion]. */
     fun heat() {
         if (!motion || n < 2) return
+        anchors = emptyMap()
         isHot = true
         ticksSinceHeat = 0
         alpha = tuning.alphaStart
+    }
+
+    private fun warmStart(start: MemoryGraphPhysicsStart) {
+        heat()
+        if (start.reheat || start.previous == null) return
+        alpha = maxOf(start.continuingAlpha ?: 0f, tuning.alphaStart * UPDATE_HEAT)
+        if (start.continuingAlpha == null) {
+            // A settled graph admits newcomers without disturbing what the user was reading.
+            anchors = ids.mapIndexedNotNull { index, id -> start.previous[id]?.let { index to it } }.toMap()
+        }
     }
 
     /** Hold [id] at [point] (layout space) until [release]; neighbours follow while it is hot. */
@@ -77,31 +100,34 @@ internal class MemoryGraphPhysics private constructor(
         if (!isHot) return false
         val anchor = centerIndex?.let(field::point)
         val fastest = field.step(pinned, stepping, alpha)
-        if (anchor != null) constrainOrbits(anchor)
-        lastSpeed = fastest
+        val correction = anchor?.let(::constrainOrbits) ?: 0f
+        anchors.forEach { (index, point) -> field.hold(index, point) }
+        lastSpeed = maxOf(fastest, correction)
         alpha = stepping.cool(alpha)
         ticksSinceHeat++
-        isHot = fastest > tuning.settleSpeed && ticksSinceHeat < tuning.maxFramesPerHeat && alpha >= tuning.alphaMin
+        isHot = lastSpeed > tuning.settleSpeed && ticksSinceHeat < tuning.maxFramesPerHeat && alpha >= tuning.alphaMin
         // Stopped means still: no leftover velocity for a later heat to start from.
         if (!isHot) field.rest()
         return isHot
     }
 
-    private fun constrainOrbits(anchor: MemoryGraphPoint) {
+    private fun constrainOrbits(anchor: MemoryGraphPoint): Float {
         field.hold(requireNotNull(centerIndex), anchor)
-        if (outer.isEmpty()) return
-        val radius = tuning.lengthOf(ca.oculair.baken.data.memory.MemoryGraphEdgeKind.Remembers) * 1.55f
+        var correction = 0f
         for (index in outer) {
-            if (index == pinned) continue
+            if (index == pinned || index in anchors) continue
             val point = field.point(index)
             val dx = point.x - anchor.x
             val dy = point.y - anchor.y
             val distance = kotlin.math.hypot(dx, dy).coerceAtLeast(0.01f)
-            if (distance < radius) {
-                val scale = 1f + (radius / distance - 1f) * 0.18f
+            if (distance < orbitRadius) {
+                val move = (orbitRadius - distance) * 0.18f
+                correction = maxOf(correction, move)
+                val scale = 1f + move / distance
                 field.place(index, MemoryGraphPoint(anchor.x + dx * scale, anchor.y + dy * scale))
             }
         }
+        return correction
     }
 
     fun snapshot(): MemoryGraphLayout {
@@ -117,6 +143,7 @@ internal class MemoryGraphPhysics private constructor(
          * and their blocks still moves.
          */
         const val LIVE_NODE_LIMIT = 2000
+        private const val UPDATE_HEAT = 0.2f
 
         /** Where a bloom starts: the target layout shrunk toward its centre by this factor. */
         const val BLOOM_START_SCALE = 0.35f
@@ -147,12 +174,13 @@ internal class MemoryGraphPhysics private constructor(
             field.applyTuning(tuning, elements)
             val motion = MemoryGraphMotion.forGraph(ids.size, springs.size / 2, motionTuning(ids, tuning))
             val physics = MemoryGraphPhysics(ids, field, start, motion)
-            val moved = if (physics.motion && MemoryGraphSeeds.applies(view, tuning)) {
-                physics.seedFleet(view, target, start.previous)
+            physics.orbitRadius = target.fileOrbitRadius()
+            val moved = if (physics.seedsNearOwners(view, start)) {
+                physics.seedLinked(view, target, start.previous)
             } else {
                 physics.seed(target, start)
             }
-            if (moved || start.reheat) physics.heat()
+            if (moved || start.shouldResume) physics.warmStart(start)
             return physics
         }
 
@@ -163,14 +191,19 @@ internal class MemoryGraphPhysics private constructor(
         }
     }
 
+    private fun seedsNearOwners(view: MemoryGraphView, start: MemoryGraphPhysicsStart): Boolean {
+        if (!motion) return false
+        return start.previous != null || MemoryGraphSeeds.applies(view, tuning)
+    }
+
     /**
-     * A graph with several agents: a first open starts from [MemoryGraphSeeds.initial]; an update
+     * Fleets open from [MemoryGraphSeeds.initial]; any live update
      * keeps every shown node and starts a new one near its agents ([target] for one with none shown).
      * Returns whether anything starts away from where it was shown.
      */
-    private fun seedFleet(view: MemoryGraphView, target: MemoryGraphLayout, previous: MemoryGraphLayout?): Boolean {
+    private fun seedLinked(view: MemoryGraphView, target: MemoryGraphLayout, previous: MemoryGraphLayout?): Boolean {
         val seeds = if (previous == null) MemoryGraphSeeds.initial(view, tuning) else null
-        val owners = if (previous != null) MemoryGraphSeeds.ownersOf(view) else emptyMap()
+        val owners = if (previous != null) view.adjacency() else emptyMap()
         var moved = previous == null
         ids.forEachIndexed { index, id ->
             val point = seeds?.get(id) ?: previous?.get(id) ?: run {
@@ -214,4 +247,7 @@ internal data class MemoryGraphPhysicsStart(
     val motion: Boolean,
     val tuning: MemoryGraphTuning = MemoryGraphTuning(),
     val reheat: Boolean = false,
-)
+    val continuingAlpha: Float? = null,
+) {
+    val shouldResume: Boolean get() = reheat || continuingAlpha != null
+}

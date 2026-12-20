@@ -16,6 +16,7 @@ import ca.oculair.baken.data.memory.MemoryGraphNode
 import ca.oculair.baken.data.memory.MemoryGraphNodeKind
 import ca.oculair.baken.data.memory.MemoryParityItem
 import ca.oculair.baken.data.memory.MemoryParityState
+import ca.oculair.baken.data.memory.graph.MemoryGraphBounds
 import ca.oculair.baken.data.memory.graph.MemoryGraphLayout
 import ca.oculair.baken.data.memory.graph.MemoryGraphPoint
 import ca.oculair.baken.data.memory.graph.MemoryGraphTuning
@@ -35,14 +36,14 @@ internal class MemoryGraphLiveLayout(initial: MemoryGraphLayout = MemoryGraphLay
         private set
 
     private var physics: MemoryGraphPhysics? = null
-    var settledLayout by mutableStateOf<MemoryGraphLayout?>(null)
-        private set
+    private val follower = MemoryGraphFollower()
+    private var goal = initial
+    private var steppedAt = NOT_STEPPED
 
-    // Set by a drag: the next frame steps whatever the step rate.
-    private var stepNow = false
+    fun openingFrame(target: MemoryGraphLayout) = physics?.openingFrame(target) ?: target
 
-    /** Nothing is moving: [layout] is where nodes will stay until the next drag or graph change. */
-    val isSettled: Boolean get() = physics?.isHot != true
+    /** Park only once the last physics step has actually reached the display. */
+    val isSettled: Boolean get() = physics?.isHot != true && layout == goal
     private val wakes = Channel<Unit>(Channel.CONFLATED)
 
     // What the simulation was last built over, so a new tuning can rebuild it in place.
@@ -79,26 +80,45 @@ internal class MemoryGraphLiveLayout(initial: MemoryGraphLayout = MemoryGraphLay
 
     private fun rebuild(reheat: Boolean) {
         val shown = view ?: return
-        val previous = layout.takeUnless { it.isEmpty }
+        // A rebuild during the easing tail must not discard its remaining destination.
+        val coast = physics?.isHot == false && motion
+        val previous = (if (coast) goal else layout).takeUnless { it.isEmpty }
         val next = MemoryGraphPhysics.create(
             view = shown,
             target = target,
             radiusOf = { id -> looks[id]?.radius ?: MemoryNodeLooks.SMALL_RADIUS },
-            start = MemoryGraphPhysicsStart(previous = previous, bloom = true, motion = motion, tuning = tuning, reheat = reheat),
+            start = MemoryGraphPhysicsStart(
+                previous = previous,
+                bloom = true,
+                motion = motion,
+                tuning = tuning,
+                reheat = reheat,
+                continuingAlpha = physics?.continuingAlpha,
+            ),
         )
         physics = next
-        layout = next.snapshot()
-        settledLayout = if (next.isHot) null else layout
+        goal = next.snapshot()
+        layout = if (coast && next.motion) displayedStart(goal) else goal
+        follower.retain(layout)
+        steppedAt = NOT_STEPPED
         wake()
+    }
+
+    private fun displayedStart(next: MemoryGraphLayout): MemoryGraphLayout {
+        val points = next.positions.mapValues { (id, seed) -> layout[id] ?: seed }
+        return MemoryGraphLayout(points, MemoryGraphBounds.of(points.values))
     }
 
     /** Hold node [id] at [point] (layout space) while the rest follow. */
     fun drag(id: String, point: MemoryGraphPoint) {
         val sim = physics ?: return
+        if (layout[id] == null) return
         sim.pin(id, point)
-        layout = sim.snapshot()
-        // A drag steps on the next frame, so the dragged node never waits for the step rate.
-        stepNow = true
+        follower.pin(id)
+        val points = layout.positions + (id to point)
+        layout = MemoryGraphLayout(points, MemoryGraphBounds.of(points.values))
+        goal = sim.snapshot()
+        steppedAt = NOT_STEPPED
         wake()
     }
 
@@ -107,48 +127,27 @@ internal class MemoryGraphLiveLayout(initial: MemoryGraphLayout = MemoryGraphLay
         wake()
     }
 
-    /**
-     * Step the simulation at the tuning's steps per second while hot, drawing positions eased between
-     * the last two steps on every frame in between; park between heats. Each step starts from what is
-     * on screen, so a dragged node follows the pointer at once. Runs for the canvas's lifetime.
-     */
+    /** The solver supplies destinations at its own rate; drawing follows them every frame. */
     suspend fun run() {
         while (true) {
             wakes.receive()
-            var from = layout
-            var to = layout
-            var steppedAt = NOT_STEPPED
-            var stepping: MemoryGraphPhysics? = null
-            while (physics?.isHot == true || steppedAt != NOT_STEPPED && layout != to) {
+            while (!isSettled) {
                 val now = withFrameNanos { it }
-                val interval = stepIntervalNanos()
-                val sim = physics
-                if (sim !== stepping) {
-                    // A new simulation (a new graph or tuning) starts from what it put on screen.
-                    stepping = sim
-                    from = layout
-                    to = layout
-                    steppedAt = NOT_STEPPED
-                }
-                val due = stepNow || steppedAt == NOT_STEPPED || now - steppedAt >= interval
-                if (sim != null && sim.isHot && due) {
-                    from = stepOrigin(to)
-                    sim.tick()
-                    to = sim.snapshot()
-                    steppedAt = now
-                }
-                val progress = if (interval <= 0L) 1f else ((now - steppedAt).toFloat() / interval).coerceIn(0f, 1f)
-                layout = from.easedTo(to, progress)
+                stepIfDue(now)
+                layout = follower.advance(layout, goal)
             }
-            settledLayout = layout
         }
     }
 
-    /** Finish the previous step unless a drag has already published a newer pin. */
-    private fun stepOrigin(previousTarget: MemoryGraphLayout): MemoryGraphLayout {
-        if (!stepNow) return previousTarget
-        stepNow = false
-        return layout
+    private fun stepIfDue(now: Long) {
+        val sim = physics ?: return
+        if (!sim.isHot) return
+        val interval = stepIntervalNanos()
+        if (steppedAt != NOT_STEPPED && now - steppedAt < interval) return
+        sim.tick()
+        goal = sim.snapshot()
+        // Carry sub-frame remainder but do not catch up a backlog after a slow frame.
+        steppedAt = if (steppedAt == NOT_STEPPED) now else maxOf(now - interval, steppedAt + interval)
     }
 
     /** Nanoseconds between steps; 0 steps every frame. */
@@ -158,7 +157,7 @@ internal class MemoryGraphLiveLayout(initial: MemoryGraphLayout = MemoryGraphLay
     }
 
     private fun wake() {
-        if (physics?.isHot == true) wakes.trySend(Unit)
+        if (!isSettled) wakes.trySend(Unit)
     }
 }
 
@@ -240,14 +239,3 @@ internal object MemoryNodeLooks {
 
 private const val NOT_STEPPED = Long.MIN_VALUE
 private const val NANOS_PER_SECOND = 1_000_000_000f
-
-/** Positions [fraction] of the way from these to [to]'s; a node only one side has is drawn where that side puts it. */
-private fun MemoryGraphLayout.easedTo(to: MemoryGraphLayout, fraction: Float): MemoryGraphLayout {
-    if (fraction <= 0f) return this
-    if (fraction >= 1f) return to
-    val eased = to.positions.mapValues { (id, end) ->
-        val start = positions[id] ?: return@mapValues end
-        MemoryGraphPoint(start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction)
-    }
-    return MemoryGraphLayout(eased, to.bounds)
-}

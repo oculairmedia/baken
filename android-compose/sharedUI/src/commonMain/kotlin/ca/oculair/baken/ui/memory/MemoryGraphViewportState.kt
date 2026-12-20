@@ -20,7 +20,7 @@ import ca.oculair.baken.ui.theme.graph.GraphDimens
 /**
  * Pan/zoom state for the memory graph canvas. The math lives in sharedLogic
  * ([MemoryGraphViewport]); this holder only makes it observable and decides
- * when to auto-fit (until the user moves the view, and again on a new layout).
+ * when to auto-fit (once per graph session, when measured).
  */
 @Stable
 class MemoryGraphViewportState internal constructor(
@@ -57,37 +57,27 @@ class MemoryGraphViewportState internal constructor(
         beforeSelection?.let { viewport = it }
         beforeSelection = null
     }
-    private var fittedLayout: MemoryGraphLayout? = null
 
-    /** Refit when the layout or the canvas size changes, unless the user has taken over. */
+    private var fitted = false
+
+    /** A data refresh, settle or detail change must not move the camera. */
     fun sync(layout: MemoryGraphLayout, canvasSize: MemoryGraphSize) {
-        val newLayout = layout !== fittedLayout
-        val resized = canvasSize != size
         size = canvasSize
-        if (newLayout && !showDetails && !preserveZoom) userMoved = false
-        if (newLayout) preserveZoom = false
-        if (shouldRefit(newLayout, resized)) fit(layout)
-    }
-
-    /** Something changed under the view and the user has not taken over panning. */
-    private fun shouldRefit(newLayout: Boolean, resized: Boolean): Boolean {
-        val changed = newLayout || resized
-        return changed && !userMoved
+        if (fitted || userMoved) return
+        if (size.width > 0f && size.height > 0f) fit(layout)
     }
 
     internal fun fitIfUntouched(live: MemoryGraphLayout) {
         if (!userMoved && !live.isEmpty) {
+            fitted = true
             viewport = framing(live.bounds)
             fitScale = viewport.scale
         }
     }
 
     fun fit(layout: MemoryGraphLayout) {
-        fittedLayout = layout
         userMoved = false
-        if (layout.isEmpty) return
-        viewport = framing(layout.bounds)
-        fitScale = viewport.scale
+        fitIfUntouched(layout)
         showDetails = false
     }
 
@@ -114,13 +104,9 @@ class MemoryGraphViewportState internal constructor(
         updateDetailLevel()
     }
 
-    private var preserveZoom = false
-
     private fun updateDetailLevel() {
         // Hysteresis prevents small pinch corrections from repeatedly rebuilding the graph.
-        val next = viewport.scale >= fitScale * (if (showDetails) 1.25f else 1.7f)
-        if (next != showDetails) preserveZoom = true
-        showDetails = next
+        showDetails = viewport.scale >= fitScale * (if (showDetails) 1.25f else 1.7f)
     }
 
     /**

@@ -26,12 +26,18 @@ internal fun MemoryPageState.withExternalMemory(paths: List<String>, detail: Boo
     val degrees = view.degreeById + leaves.associate { it.id to 1 } + (root to view.degreeOf(root) + leaves.size)
     val expanded = view.copy(nodes = view.nodes + leaves, edges = view.edges + links, degreeById = degrees)
     val positions = layout.positions.toMutableMap()
-    val radius = maxOf(layout.bounds.width, layout.bounds.height) / 2 + OUTER_GAP
+    val radius = layout.fileOrbitRadius()
     leaves.forEachIndexed { index, leaf ->
         val angle = 2 * PI * index / leaves.size
         positions[leaf.id] = MemoryGraphPoint(center.x + radius * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat())
     }
     return copy(view = expanded, layout = MemoryGraphLayout(positions, MemoryGraphBounds.of(positions.values)))
+}
+
+/** One ring for projection, live constraints and the first fit, even before files arrive. */
+internal fun MemoryGraphLayout.fileOrbitRadius(): Float {
+    val primary = MemoryGraphBounds.of(positions.filterKeys { !it.startsWith(EXTERNAL_PREFIX) }.values)
+    return maxOf(primary.width, primary.height) / 2 + OUTER_GAP
 }
 
 private fun externalLeaves(paths: List<String>, limit: Int): List<MemoryGraphNode> {
