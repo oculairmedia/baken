@@ -182,7 +182,7 @@ class ProductNameDisplayGuardTest {
         if (!dir.isDirectory()) {
             emptyList()
         } else {
-            Files.walk(dir).use { walk -> walk.asSequence().filter { Files.isRegularFile(it) && accept(it) }.toList() }
+            walkSourceFilesSafely(dir, accept = accept)
         }
 
     private fun relative(file: Path): String = compose.relativize(file).invariantSeparatorsPathString

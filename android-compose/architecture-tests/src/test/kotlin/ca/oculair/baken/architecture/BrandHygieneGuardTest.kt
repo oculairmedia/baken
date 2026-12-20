@@ -136,7 +136,7 @@ internal class SourceLineScan(private val extensions: List<String>, private val 
     fun hits(projectRoot: Path, roots: List<String>, allowed: Set<String>): List<String> = roots
         .map(projectRoot::resolve)
         .filter(Files::isDirectory)
-        .flatMap { root -> Files.walk(root).use { walk -> walk.filter { file -> file.hasExtension() }.toList() } }
+        .flatMap { root -> walkSourceFilesSafely(root) { file -> file.hasExtension() } }
         .map { file -> projectRoot.relativize(file).invariantSeparatorsPathString to file }
         .filterNot { (relative, _) -> relative in allowed }
         .sortedBy { it.first }

@@ -141,21 +141,18 @@ internal object ScriptedMicrophoneScan {
 
     fun hits(root: Path): List<String> = buildList {
         val modules = root.resolve("android-compose")
-        Files.walk(modules).use { walk ->
-            walk.filter { it.isRegularFile() && relative(root, it).contains("/src/") && !relative(root, it).contains("/build/") }
-                .forEach { file ->
-                    val path = relative(root, file)
-                    if (isDebugOnly(path) || isTest(path)) return@forEach
-                    scan(path, file)?.let(::add)
-                    if (path.contains("/assets/scripted-mic/")) add("$path: a scripted-microphone asset outside the debug source set")
-                }
-        }
+        walkSourceFilesSafely(modules) { relative(root, it).contains("/src/") }
+            .forEach { file ->
+                val path = relative(root, file)
+                if (isDebugOnly(path) || isTest(path)) return@forEach
+                scan(path, file)?.let(::add)
+                if (path.contains("/assets/scripted-mic/")) add("$path: a scripted-microphone asset outside the debug source set")
+            }
     }.distinct()
 
     /** Files that declare the seam (shared code), for the "scan still finds it" check. */
-    fun seamFiles(root: Path): List<Path> = Files.walk(root.resolve("android-compose")).use { walk ->
-        walk.filter { it.isRegularFile() && it.name == "MicrophoneDecorator.kt" }.toList()
-    }
+    fun seamFiles(root: Path): List<Path> =
+        walkSourceFilesSafely(root.resolve("android-compose")) { it.name == "MicrophoneDecorator.kt" }
 
     private fun scan(path: String, file: Path): String? {
         if (path.substringAfterLast('.') !in SOURCE_EXTENSIONS) return null
