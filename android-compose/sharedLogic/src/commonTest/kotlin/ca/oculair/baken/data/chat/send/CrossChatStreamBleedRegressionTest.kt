@@ -27,7 +27,7 @@ internal class CrossChatStreamBleedRegressionTest : ChatSendCoordinatorConversat
         val streaming: Boolean,
     )
 
-    private fun TestScope.dispatchBackgroundDelta(
+    private suspend fun TestScope.dispatchBackgroundDelta(
         agentId: String,
         messageId: String,
         body: String,
