@@ -1,12 +1,18 @@
 package ca.oculair.baken.data.node.attach
 
+import ca.oculair.baken.data.node.carrier.NodeCarrierException
+import ca.oculair.baken.data.node.carrier.NodeCarrierFailure
+import ca.oculair.baken.data.node.carrier.NodeLinkClosure
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse
 import ca.oculair.baken.util.runCatchingCancellable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -36,6 +42,10 @@ internal class SessionReads(private val scope: CoroutineScope) {
         }
         return try {
             read.answer.await().getOrThrow()
+        } catch (cancelled: CancellationException) {
+            // Dial teardown cancels the shared child, not the independent caller waiting to retry.
+            currentCoroutineContext().ensureActive()
+            throw NodeCarrierException(NodeCarrierFailure.Closed(NodeLinkClosure.LOST))
         } finally {
             withContext(NonCancellable) { release(key, read) }
         }

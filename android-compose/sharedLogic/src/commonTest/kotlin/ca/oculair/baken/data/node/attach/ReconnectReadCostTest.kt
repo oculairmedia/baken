@@ -1,6 +1,8 @@
 package ca.oculair.baken.data.node.attach
 
 import ca.oculair.baken.data.node.carrier.LoopbackNodeCarrier
+import ca.oculair.baken.data.node.carrier.NodeCarrierException
+import ca.oculair.baken.data.node.carrier.NodeCarrierFailure
 import ca.oculair.baken.data.node.carrier.NodeCredential
 import ca.oculair.baken.data.node.carrier.NodeFrame
 import ca.oculair.baken.data.node.carrier.NodeLinkClosure
@@ -10,9 +12,14 @@ import ca.oculair.baken.data.node.carrier.NodePeerLink
 import ca.oculair.baken.data.node.carrier.NodeSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -41,6 +48,20 @@ class ReconnectReadCostTest {
             carrier.sever()
             assertEquals(NodeLinkClosure.LOST, session.closure.value)
         }
+    }
+
+    @Test
+    fun dialTeardownIsCarrierLossForAStillActiveReader() = runTest {
+        val node = CountingNode()
+        val session = NodeSession.open(LoopbackNodeCarrier(node, backgroundScope), request, backgroundScope)
+        val dial = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+        val transport = NodeSessionAppServerTransport(session, dial)
+        val reader = async(start = CoroutineStart.UNDISPATCHED) {
+            assertFailsWith<NodeCarrierException> { transport.adminRpc("agent.list", "/v1/agents", null) }
+        }
+        dial.cancel()
+        assertEquals(NodeCarrierFailure.Closed(NodeLinkClosure.LOST), reader.await().failure)
+        session.close()
     }
 
     @Test
