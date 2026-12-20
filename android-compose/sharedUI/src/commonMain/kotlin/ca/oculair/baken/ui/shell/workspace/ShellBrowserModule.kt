@@ -152,19 +152,28 @@ internal fun ProvideShellBrowserLinks(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
+internal fun browserCloseAction(slot: ModuleSlot): (() -> Unit)? {
     val store = LocalBrowserLayout.current
     val tabs = LocalPlacementTabs.current
+    return store?.let {
+        {
+            val lane = if (slot in store.config.value.mainLane()) ShellLanes.MAIN else ShellLanes.SIDE
+            if (store.editBrowser(ShellLayoutOp.Remove(lane, slot))) tabs?.forget(slot)
+        }
+    }
+}
+
+@Composable
+internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
+    val store = LocalBrowserLayout.current
+    val close = browserCloseAction(slot)
     val url = slot.objectRef?.takeIf(::isBrowserUrl)
     val supportedUrl = if (LocalBrowserSupport.current()) url else null
     val controls = remember(url) { BrowserPaneControls() }
     val external = LocalUriHandler.current
     Column(modifier) {
-        val lane = if (slot in store?.config?.value?.mainLane().orEmpty()) ShellLanes.MAIN else ShellLanes.SIDE
-        val close: (() -> Unit)? = store?.let {
-            { if (it.editBrowser(ShellLayoutOp.Remove(lane, slot))) tabs?.forget(slot) }
-        }
         if (store != null) {
+            val lane = if (slot in store.config.value.mainLane()) ShellLanes.MAIN else ShellLanes.SIDE
             Row {
                 BrowserPlacementActions(store, lane, slot, close)
                 if (supportedUrl != null) BrowserShareButton(controls, supportedUrl)

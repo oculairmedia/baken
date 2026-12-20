@@ -36,6 +36,8 @@ import ca.oculair.baken.data.shell.layout.edit.overCompactPageView
 import ca.oculair.baken.ui.shell.belowFloatingChrome
 import ca.oculair.baken.ui.shell.execution.ShellExecutionModule
 import ca.oculair.baken.ui.host.InspectorFrame
+import ca.oculair.baken.ui.host.LettaResizableSheet
+import ca.oculair.baken.ui.components.LettaSidePane
 import ca.oculair.baken.ui.secrets.SecretRequestModule
 import ca.oculair.baken.ui.secrets.SecretRequestMount
 import ca.oculair.baken.ui.host.InspectorHost
@@ -62,7 +64,7 @@ internal val LocalShellModules = staticCompositionLocalOf { ShellModules() }
  *
  * A window shows as many main modules side by side as it has room for and a compact one shows one;
  * side modules other than the host's own pane are left out of a compact window, except the
- * shared-notes view, which a compact window draws over the page from either lane (the page stays
+ * browser sheet and shared-notes view, which a compact window draws over the page from either lane (the page stays
  * mounted beneath, so the main agent's chat keeps its state) and which closes the navigation drawer
  * as it appears.
  */
@@ -110,12 +112,24 @@ internal fun RowScope.ShellWorkspaceLanes(
                 // The host's pane keeps the size and the dividers it draws for itself.
                 slot.view == ShellViews.SIDE_PANE -> ShellModuleSlot(slot, views)
                 !compact && tabs?.hidden(slot) == true -> PlacementTab(slot, tabs)
-                !compact -> {
-                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ShellModuleSlot(slot, views, Modifier.width(LettaDimens.Pane.sidePanelWidth).fillMaxHeight())
-                }
+                !compact -> WideSideModule(slot, views)
             }
         }
+    }
+}
+
+@Composable
+private fun WideSideModule(slot: ModuleSlot, views: Map<RuntimeViewId, ShellModuleView>) {
+    if (slot.view == ShellViews.BROWSER) {
+        LettaSidePane(
+            title = "Browser",
+            onClose = browserCloseAction(slot) ?: {},
+            initialWidth = LettaDimens.Pane.sidePanelWidth,
+            showHeader = false,
+        ) { ShellModuleSlot(slot, views, Modifier.fillMaxSize()) }
+    } else {
+        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        ShellModuleSlot(slot, views, Modifier.width(LettaDimens.Pane.sidePanelWidth).fillMaxHeight())
     }
 }
 
@@ -142,8 +156,16 @@ private fun CompactDocumentLayer(
     // Keyed by the slot, so a view that replaces another over the page closes the drawer again.
     LaunchedEffect(slot) { if (slot != null) host.drawer.open = false }
     if (slot == null) return
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        key(slot) { ShellModuleSlot(slot, views, Modifier.fillMaxSize().belowFloatingChrome()) }
+    key(slot) {
+        if (browser != null) {
+            LettaResizableSheet("Resize browser", browserCloseAction(slot) ?: {}, Modifier.belowFloatingChrome()) {
+                ShellModuleSlot(slot, views, Modifier.fillMaxSize())
+            }
+        } else {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                ShellModuleSlot(slot, views, Modifier.fillMaxSize().belowFloatingChrome())
+            }
+        }
     }
 }
 

@@ -3,6 +3,14 @@
 package ca.oculair.baken.ui.shell.workspace
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.onRoot
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.remember
@@ -47,6 +55,7 @@ import ca.oculair.baken.ui.shell.sidebar.ShellAgentPanelState
 import ca.oculair.baken.ui.shell.sidebar.ShellPanelAgent
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CompactBrowserSelectionTest {
     @Test
@@ -54,16 +63,26 @@ class CompactBrowserSelectionTest {
         val url = "https://www.kijiji.ca/v-servers/toronto/listing/123"
         val store = ShellLayoutConfigStore.forBackend(InMemorySecureSettingsStore(), null)
         val initial = store.config.value
+        var mounts = 0
+        var disposals = 0
+        var scroll = 0
         val external = object : UriHandler {
             override fun openUri(uri: String) = error("Unexpected external navigation: $uri")
         }
         val host = LettaShellWorkspaceHost(
-            actions = ShellWorkspaceNavigationActions(),
+            actions = ShellWorkspaceNavigationActions(
+                onBack = { error("Browser consumed chat history") },
+                onForward = { error("Browser replayed chat history") },
+            ),
             slots = LettaShellWorkspaceSlots(main = {
                 val draft = remember { mutableStateOf("") }
-                Column {
+                val position = rememberScrollState(initial = 75)
+                scroll = position.value
+                Column(Modifier.verticalScroll(position)) {
+                    Spacer(Modifier.height(160.dp))
                     TextField(draft.value, { draft.value = it }, Modifier.testTag("draft"))
                     SharedMarkdownText("[Server listing]($url)")
+                    Spacer(Modifier.height(900.dp))
                 }
             }, agentCard = {}, sidePane = {}, overlays = {}),
             chrome = ShellWindowChrome.Hoisted {},
@@ -80,20 +99,65 @@ class CompactBrowserSelectionTest {
         }
         setContent {
             CompositionLocalProvider(LocalBrowserShareSheet provides sheet) {
-                CompactBrowserWorkspace(store, host, external, true)
+                CompactBrowserWorkspace(store, host, external, true) { page, modifier, _ ->
+                    DisposableEffect(Unit) {
+                        mounts++
+                        onDispose { disposals++ }
+                    }
+                    Text("Page: $page", modifier)
+                }
             }
         }
         onNodeWithTag("draft").performTextInput("Which one?")
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Server listing")).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Server listing").performTouchInput { click(androidx.compose.ui.geometry.Offset(12f, centerY)) }
+        val listing = onNodeWithText("Server listing")
+        listing.performTouchInput { click(Offset(12f, centerY)) }
         onNodeWithText("Page: $url").assertIsDisplayed()
+        assertEquals(initial.mainLane(), store.config.value.mainLane())
+        assertContinuousResize()
+        assertEquals(1, mounts)
+        assertEquals(0, disposals)
+        assertEquals(75, scroll)
         onNodeWithContentDescription("Browser address").performTextReplacement("https://draft.example")
         onNodeWithText("Share").assertIsDisplayed().performClick()
         runOnIdle { assertEquals(url, shared.single()) }
         onNodeWithText("Close").performClick()
         onNodeWithText("Page: $url").assertDoesNotExist()
         onNodeWithText("Which one?").assertIsDisplayed()
+        assertEquals(1, disposals)
+        assertEquals(75, scroll)
         assertEquals(initial, store.config.value)
+
+        listing.performTouchInput { click(Offset(12f, centerY)) }
+        val grip = onNodeWithContentDescription("Resize browser").fetchSemanticsNode().boundsInRoot.center
+        onRoot().performTouchInput {
+            down(grip)
+            moveTo(Offset(grip.x, bottom - 1f))
+            up()
+        }
+        onNodeWithText("Page: $url").assertDoesNotExist()
+        onNodeWithText("Which one?").assertIsDisplayed()
+        assertEquals(75, scroll)
+        assertEquals(initial, store.config.value)
+    }
+
+    private fun ComposeUiTest.assertContinuousResize() {
+        val handle = onNodeWithContentDescription("Resize browser")
+        val origin = handle.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.center
+        assertTrue(origin.y in 180f..480f, "Browser must reveal the conversation on open")
+        val root = onRoot()
+        root.performTouchInput { down(origin) }
+        fun sample(distance: Float): Float {
+            root.performTouchInput { moveTo(origin + Offset(0f, distance)) }
+            mainClock.advanceTimeByFrame()
+            return handle.fetchSemanticsNode().boundsInRoot.center.y
+        }
+        val up = (1..6).map { sample(-24f * it) }
+        val down = (1..10).map { sample(-144f + 24f * it) }
+        root.performTouchInput { up() }
+        assertTrue(up.zipWithNext().all { (a, b) -> a - b in 22f..26f }, "$up")
+        assertTrue(down.zipWithNext().all { (a, b) -> b - a in 22f..26f }, "$down")
+        assertTrue(down.last() > origin.y)
     }
 
     @Test
@@ -216,12 +280,13 @@ private fun CompactBrowserWorkspace(
     host: LettaShellWorkspaceHost,
     external: UriHandler,
     supported: Boolean,
+    pane: @Composable (String, Modifier, (() -> Unit)?) -> Unit = { url, modifier, _ -> Text("Page: $url", modifier) },
 ) {
         val lanes = store.config.collectAsState().value
         CompositionLocalProvider(
             LocalUriHandler provides external,
             LocalBrowserSupport provides { supported },
-            LocalBrowserPane provides { url, modifier, _ -> Text("Page: $url", modifier) },
+            LocalBrowserPane provides pane,
         ) {
             LettaShellWorkspace(
                 LettaShellWorkspaceState(
