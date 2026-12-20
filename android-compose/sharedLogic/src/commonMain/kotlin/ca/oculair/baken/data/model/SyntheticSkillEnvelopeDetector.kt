@@ -8,7 +8,7 @@ object SyntheticSkillEnvelopeDetector {
     private val nameLine = Regex("""^name\s*:\s*\S+.*$""", RegexOption.IGNORE_CASE)
     private val descriptionLine = Regex("""^description\s*:\s*\S+.*$""", RegexOption.IGNORE_CASE)
     private val literalSkillOpening = Regex("""<skill(?:_content)?(?:\s|[>/])""", RegexOption.IGNORE_CASE)
-    private val literalSkillClosing = Regex("""</skill(?:_content)?>""", RegexOption.IGNORE_CASE)
+    private val standaloneSkillClosing = Regex("""^</skill(?:_content)?>\s*$""", RegexOption.IGNORE_CASE)
 
     fun isSyntheticSkillEnvelope(role: String?, content: String?): Boolean {
         if (role != "user" && role != "assistant") return false
@@ -61,8 +61,12 @@ object SyntheticSkillEnvelopeDetector {
         return tailLines.take(closingIndex).any { it.startsWith("ARGUMENTS:", ignoreCase = true) }
     }
 
-    private fun hasLiteralSkillSignal(text: String): Boolean =
-        literalSkillOpening.containsMatchIn(text) || literalSkillClosing.containsMatchIn(text)
+    private fun hasLiteralSkillSignal(text: String): Boolean {
+        val lines = text.lineSequence().map(String::trim).filter(String::isNotEmpty)
+        val firstLine = lines.firstOrNull() ?: return false
+        if (literalSkillOpening.find(firstLine)?.range?.first == 0) return true
+        return lines.any { standaloneSkillClosing.matches(it) }
+    }
 }
 
 /**
