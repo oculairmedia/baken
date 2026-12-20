@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -43,7 +44,11 @@ class DesktopReconnectCostTest {
         const val RECENTS_DEFAULT = 30
 
         /** The host's refusal of visible recents (`ConversationAdminHandlers.visibleRecents`, no visibility index). */
-        const val NO_INDEX = "capability_unavailable: visible_only requires local agent visibility"
+        val REFUSED_NO_INDEX = refusal("capability_unavailable: visible_only requires local agent visibility")
+        val REFUSED_NOT_FOUND = refusal("conversation not found")
+        val REFUSED_METHOD = refusal("capability_unavailable: unexpected method")
+
+        fun refusal(error: String) = AppServerInboundFrame.AdminRpcResponse("request", success = false, error = error)
 
         fun stamp(n: Int): String = "2026-11-14T${(n / 60).toString().padStart(2, '0')}:${(n % 60).toString().padStart(2, '0')}:00Z"
     }
@@ -151,38 +156,38 @@ class DesktopReconnectCostTest {
         fun counts() = Counts(recents, agentLists.size)
 
         override suspend fun adminRpc(method: String, path: String, body: String?): AppServerInboundFrame.AdminRpcResponse {
-            val params = body?.let { LettaJson.wire.parseToJsonElement(it).jsonObject } ?: JsonObject(emptyMap())
+            val request = Request(body?.let { LettaJson.wire.parseToJsonElement(it).jsonObject } ?: JsonObject(emptyMap()))
             return when (method) {
-                "conversation.list" -> list(params)
-                "conversation.get" -> rows.firstOrNull { it.text("id") == path.substringAfterLast('/') }
-                    ?.let { AppServerInboundFrame.AdminRpcResponse("request", success = true, result = it) }
-                    ?: refused("conversation not found")
-                else -> refused("capability_unavailable: $method")
+                "conversation.list" -> list(request)
+                "conversation.get" -> rows.firstOrNull { Request(it).id == path.substringAfterLast('/') }?.let(::answer)
+                    ?: REFUSED_NOT_FOUND
+                else -> REFUSED_METHOD
             }
         }
 
-        private fun list(params: JsonObject): AppServerInboundFrame.AdminRpcResponse {
-            val agent = params.text("agent_id") ?: return listRecents(params)
+        private fun list(request: Request): AppServerInboundFrame.AdminRpcResponse {
+            val agent = request.agent ?: return listRecents(request)
             agentLists += agent
-            val own = rows.filter { it.text("agent_id") == agent }
-            return page(own, params.text("limit")?.toIntOrNull() ?: own.size)
+            val own = rows.filter { Request(it).agent == agent }
+            return answer(JsonArray(own.take(request.limit ?: own.size)))
         }
 
         /** Visible recents (`visible_only`); a list with neither an agent nor the opt-in is never asked for. */
-        private fun listRecents(params: JsonObject): AppServerInboundFrame.AdminRpcResponse {
-            check(params.flag("visible_only")) { "the desktop never lists every agent at once" }
+        private fun listRecents(request: Request): AppServerInboundFrame.AdminRpcResponse {
+            check(request.visibleOnly) { "the desktop never lists every agent at once" }
             recents++
-            if (!visibilityIndex) return refused(NO_INDEX)
-            return page(rows, params.text("limit")?.toIntOrNull() ?: RECENTS_DEFAULT)
+            if (!visibilityIndex) return REFUSED_NO_INDEX
+            return answer(JsonArray(rows.take(request.limit ?: RECENTS_DEFAULT)))
         }
 
-        private fun page(rows: List<JsonObject>, limit: Int) =
-            AppServerInboundFrame.AdminRpcResponse("request", success = true, result = JsonArray(rows.take(limit)))
+        private fun answer(result: JsonElement) = AppServerInboundFrame.AdminRpcResponse("request", success = true, result = result)
+    }
 
-        private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull == true
-
-        private fun refused(error: String) = AppServerInboundFrame.AdminRpcResponse("request", success = false, error = error)
-
-        private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+    /** The `conversation.list` params (or a row) the fake host reads. */
+    private class Request(private val params: JsonObject) {
+        val id: String? get() = (params["id"] as? JsonPrimitive)?.contentOrNull
+        val agent: String? get() = (params["agent_id"] as? JsonPrimitive)?.contentOrNull
+        val limit: Int? get() = (params["limit"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+        val visibleOnly: Boolean get() = (params["visible_only"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull == true
     }
 }
