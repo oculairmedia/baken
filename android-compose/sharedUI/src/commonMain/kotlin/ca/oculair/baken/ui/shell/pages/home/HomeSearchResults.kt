@@ -38,7 +38,6 @@ import ca.oculair.baken.ui.components.foundation.LettaSpinner
 internal fun LazyListScope.homeSearchResults(page: HomePageScope) {
     val search = page.state.search
     val sections = searchSections(search, page)
-    item(key = "search-anchor") { Spacer(Modifier.testTag(HomePageTags.SEARCH_RESULTS)) }
     sections.forEach { section -> searchSection(section) }
     if (search.searchingMessages && search.messages.isEmpty()) item(key = "search-pending") { PendingMessages() }
     if (!search.searchingMessages && search.isEmpty) {
