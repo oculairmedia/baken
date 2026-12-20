@@ -12,6 +12,7 @@ import ca.oculair.baken.data.pairing.join.JoinRandom
 import ca.oculair.baken.data.pairing.join.JoinRequest
 import ca.oculair.baken.data.pairing.join.NearbyJoinWire
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,6 +61,13 @@ class NearbyRequester(
     private val lifecycle = Mutex()
     private var channel: JoinChannel? = null
     private var generation = 0L
+    private var confirmation = CompletableDeferred<Boolean>()
+
+    /** Discovery is unauthenticated: even an admitted response must not silently activate a stranger's host. */
+    fun confirmCode(code: ComparisonCode) {
+        val pending = confirmation
+        if ((_state.value as? NearbyRequesterState.Comparing)?.code == code) pending.complete(true)
+    }
 
     suspend fun request(host: JoinNodeId, access: JoinAccess) {
         val attempt = begin(host)
@@ -73,6 +81,7 @@ class NearbyRequester(
         val active = lifecycle.withLock {
             val host = hostOf(_state.value)
             if (host == null || !isRunning(_state.value)) return
+            confirmation.complete(false)
             ++generation
             _state.value = NearbyRequesterState.Cancelled(host)
             channel.also { channel = null }
@@ -82,6 +91,7 @@ class NearbyRequester(
 
     private suspend fun begin(host: JoinNodeId): Long = lifecycle.withLock {
         check(!isRunning(_state.value)) { "nearby join already running" }
+        confirmation = CompletableDeferred()
         (++generation).also { _state.value = NearbyRequesterState.Requesting(host) }
     }
 
@@ -175,7 +185,7 @@ class NearbyRequester(
             frame: JoinFrame?,
         ): FramePhase = when {
             phase == FramePhase.AWAITING_WELCOME && frame is JoinFrame.Welcome -> welcome(attempt, request, frame)
-            phase == FramePhase.COMPARING && frame is JoinFrame.Admitted -> admitted(attempt, request.host, frame)
+            phase == FramePhase.COMPARING && frame is JoinFrame.Admitted -> admitted(attempt, request, frame)
             phase == FramePhase.COMPARING && frame == JoinFrame.Refused -> refused(attempt, request.host)
             else -> protocolFailure(attempt, request.host)
         }
@@ -194,8 +204,14 @@ class NearbyRequester(
             return FramePhase.COMPARING
         }
 
-        private suspend fun admitted(attempt: Long, host: JoinNodeId, frame: JoinFrame.Admitted): FramePhase {
-            saveAdmitted(attempt, host, frame)
+        private suspend fun admitted(attempt: Long, request: NearbyJoinWire.Request, frame: JoinFrame.Admitted): FramePhase {
+            val pending = lifecycle.withLock { confirmation.takeIf { generation == attempt } } ?: return FramePhase.DONE
+            val remaining = (request.expiresAtSec - nowSec()).coerceAtLeast(0)
+            if (withTimeoutOrNull(remaining.seconds) { pending.await() } == true) {
+                saveAdmitted(attempt, request.host, frame)
+            } else {
+                publish(attempt, failed(request.host, NearbyRequesterState.Failure.EXPIRED))
+            }
             return FramePhase.DONE
         }
 

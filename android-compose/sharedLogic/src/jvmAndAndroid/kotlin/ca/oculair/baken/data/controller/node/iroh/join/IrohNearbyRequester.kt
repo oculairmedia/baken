@@ -19,7 +19,7 @@ import computer.iroh.presetMinimal
 import java.security.SecureRandom
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -31,7 +31,8 @@ class IrohNearbyRequester(
 ) : NearbyRequesterDialer {
     override suspend fun dial(host: JoinNodeId): JoinChannel {
         require(host == selectedHost) { "selected nearby address names another host" }
-        val connection = withTimeout(timeout) { connect(selectedAddress, NearbyJoinWire.PROTOCOL.encodeToByteArray()) }
+        val connection = withTimeoutOrNull(timeout) { connect(selectedAddress, NearbyJoinWire.PROTOCOL.encodeToByteArray()) }
+            ?: error("nearby join dial timed out")
         return IrohJoinChannel.dialled(connection)
     }
 

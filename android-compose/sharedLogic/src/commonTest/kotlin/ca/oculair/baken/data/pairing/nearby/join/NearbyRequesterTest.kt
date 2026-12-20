@@ -14,6 +14,7 @@ import ca.oculair.baken.data.pairing.join.NearbyJoinWire
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -28,7 +29,11 @@ class NearbyRequesterTest {
         channel.inbound += welcome(request.nonce.text, hostNonce.text)
         channel.inbound += JoinFrame.encode(JoinFrame.Admitted())
 
-        requester.request(host, JoinAccess.CHAT)
+        val joining = async { requester.request(host, JoinAccess.CHAT) }
+        val comparing = requester.state.first { it is NearbyRequesterState.Comparing } as NearbyRequesterState.Comparing
+        assertTrue(saved.isEmpty(), "even an immediate admission cannot save an unverified LAN host")
+        requester.confirmCode(comparing.code)
+        joining.await()
 
         assertEquals(NearbyRequesterState.Admitted(host), requester.state.value)
         assertEquals(listOf(PairedHost(host.hex, host.hex)), saved)
@@ -43,7 +48,10 @@ class NearbyRequesterTest {
         channel.inbound += welcome(request.nonce.text, hostNonce.text)
         channel.inbound += JoinFrame.encode(JoinFrame.Admitted("chat", listOf("a1")))
 
-        requester.request(host, JoinAccess.CHAT)
+        val joining = async { requester.request(host, JoinAccess.CHAT) }
+        val comparing = requester.state.first { it is NearbyRequesterState.Comparing } as NearbyRequesterState.Comparing
+        requester.confirmCode(comparing.code)
+        joining.await()
 
         assertEquals(NearbyRequesterState.Admitted(host, AdmittedGrant(JoinAccess.CHAT, setOf("a1"))), requester.state.value)
     }

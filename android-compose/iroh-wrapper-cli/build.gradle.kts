@@ -68,6 +68,7 @@ application {
 
 dependencies {
     api(project(":sharedLogic"))
+    implementation(libs.jmdns)
     implementation(libs.automerge)
 
     api(libs.clikt)

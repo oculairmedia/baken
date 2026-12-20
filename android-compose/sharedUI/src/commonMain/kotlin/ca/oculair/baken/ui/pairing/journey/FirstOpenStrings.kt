@@ -31,7 +31,7 @@ object FirstOpenStrings {
     // Check the code.
     const val CHECK_TITLE = "Check the code"
     const val CHECK_BODY = "Your other device is asking to add this device. Make sure it shows:"
-    const val CHECK_HINT = "Approve on your other device."
+    const val CHECK_HINT = "Confirm the codes match here and approve on your other device."
     const val CODES_DIFFER = "The codes are different"
 
     // You're in.
@@ -119,7 +119,7 @@ object FirstOpenStrings {
         FirstOpenFailure.CODES_DIFFER -> FailureCopy("Stopped: the codes didn't match", "Nothing was joined.", "Start again")
         FirstOpenFailure.NOTHING_NEARBY -> FailureCopy(
             "Can't find your other device",
-            "Make sure $NAME is open on it and both are on the same Wi-Fi, or scan a code instead.",
+            "On your other device, open $NAME Settings to show a pairing code or share an invite link.",
             "Try again",
             secondary = SCAN_INSTEAD,
         )

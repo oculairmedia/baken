@@ -108,6 +108,7 @@ private fun CheckCode(step: FirstOpenStep.CheckCode, actions: FirstOpenActions) 
     Heading(Copy(FirstOpenStrings.CHECK_TITLE, FirstOpenStrings.CHECK_BODY))
     SixDigits(step.code, Modifier.testTag(FirstOpenTags.CODE))
     Hint(FirstOpenStrings.CHECK_HINT)
+    PrimaryAction(actions.event("The codes match", "first_open_match", FirstOpenEvent.CodesMatch(step.code)))
     QuietAction(Action(FirstOpenStrings.CODES_DIFFER, FirstOpenTags.CODES_DIFFER, onClick = actions.onCodesDiffer))
 }
 
@@ -200,6 +201,9 @@ internal fun FailureScreen(failure: FirstOpenFailure, actions: FirstOpenActions)
     copy.secondary?.let { second ->
         val event = if (failure == FirstOpenFailure.CAMERA_OFF) FirstOpenEvent.PasteInstead else FirstOpenEvent.ScanInstead
         SecondaryAction(actions.event(second, FirstOpenTags.FAILURE_SECONDARY, event))
+    }
+    if (failure == FirstOpenFailure.NOTHING_NEARBY) {
+        QuietAction(actions.event(FirstOpenStrings.PASTE_A_LINK, FirstOpenTags.PASTE_INSTEAD, FirstOpenEvent.PasteInstead))
     }
 }
 
