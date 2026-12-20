@@ -8,6 +8,7 @@ import ca.oculair.baken.core.ffi.MoveCheck
 import ca.oculair.baken.core.ffi.PeerAddress
 import ca.oculair.baken.core.ffi.PeerPresence
 import ca.oculair.baken.core.ffi.PlacementStatus
+import ca.oculair.baken.core.ffi.ReplicationStatus
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.CoreNodeId
@@ -83,6 +84,38 @@ class CoreExecutionTest {
         val after = picker.state.value
         assertTrue(!after.moving && after.failure == null)
         assertTrue(after.target(CoreNodeId(SERVER))!!.isCurrentExecutor, "the target is the holder once the core says so")
+    }
+
+    @Test
+    fun openPickerFollowsAReturnMoveWithoutARosterChangeOrChecksOnLogTraffic() = runTest {
+        val picker = picker()
+        runCurrent()
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertTrue(picker.state.value.target(CoreNodeId(SERVER))!!.isCurrentExecutor)
+        val checks = core.checks
+        val reads = core.placementReads
+
+        core.replica.value = ReplicationStatus(agent.value, SERVER, "active", 2u, 8u, 1u)
+        runCurrent()
+        assertEquals(reads, core.placementReads, "tip and lag alone do not change placement")
+
+        // The seal names this node, but the canonical epoch is still the server's until epoch_open.
+        core.placement = PlacementStatus(agent.value, SELF, 2u, SERVER, "moving", 2_000u, "not_holder", 9u)
+        core.replica.value = ReplicationStatus(agent.value, SELF, "moving", 2u, 9u, 0u)
+        runCurrent()
+        assertTrue(picker.state.value.moving, "the receiving node has not opened its epoch yet")
+        assertEquals(checks, core.checks)
+
+        core.placement = PlacementStatus(agent.value, SELF, 3u, SELF, "active", null, "active", 10u)
+        core.replica.value = ReplicationStatus(agent.value, SELF, "active", 3u, 10u, 0u)
+        runCurrent()
+        assertTrue(picker.state.value.target(CoreNodeId(SELF))!!.isCurrentExecutor)
+        assertTrue(picker.state.value.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW).enabled)
+        assertEquals(checks + 1, core.checks)
+        core.replica.value = ReplicationStatus(agent.value, SELF, "active", 3u, 11u, 0u)
+        runCurrent()
+        assertEquals(checks + 1, core.checks, "no extra peer checks on log appends")
     }
 
     @Test
@@ -307,6 +340,13 @@ class CoreExecutionTest {
     private inner class FakeCore : CoreNodeHandle by unused() {
         override val isRunning = true
         var placement: PlacementStatus? = status(SELF)
+        val replica = MutableStateFlow(ReplicationStatus(agent.value, SELF, "active", 1u, 1u, 0u))
+
+        override fun replication(agent: AgentId): Flow<ReplicationStatus?> {
+            check(isRunning && agent.value == replica.value.agentId)
+            return replica
+        }
+
         var holdMove: CompletableDeferred<Unit>? = null
         var moveFailure: Throwable? = null
         var placementFailure: Throwable? = null
@@ -364,7 +404,8 @@ class CoreExecutionTest {
             moves += agent to target
             holdMove?.await()
             moveFailure?.let { throw it }
-            placement = status(target.hex)
+            placement = PlacementStatus(agent.value, target.hex, 2u, target.hex, "active", null, "not_holder", 7u)
+            replica.value = ReplicationStatus(agent.value, target.hex, "active", 2u, 7u, 0u)
             afterMoveRead()
             return 2uL
         }

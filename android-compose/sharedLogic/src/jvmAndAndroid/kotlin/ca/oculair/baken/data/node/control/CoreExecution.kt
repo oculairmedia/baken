@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -52,11 +53,10 @@ fun lazyExecutionPickerSource(activation: () -> CoreNodeActivation, reachesPeers
 
 /**
  * One core node's pickers. The roster is the node's own membership stream with its own presence. The placement is read
- * when a picker starts to be observed, again after each membership or presence change, once after each move ends and
- * when the person retries a read that failed (the core pushes no placement stream, and nothing here polls). A read that
- * fails is an unknown placement, never "no holder": no move is offered until a read succeeds. When this node holds the
- * agent, its move targets are the node.move.targets answer computed from those same views ([MoveTargets.of]); nothing
- * asks any member anything. Move now is [CoreNodeHandle.moveAgent], and a refusal keeps its code.
+ * on observation, membership or presence changes, placement changes signalled by replication, after a move and on
+ * retry. Nothing polls. A failed read means unknown placement, never "no holder": no move is offered until a read
+ * succeeds. The holder computes the node.move.targets answer from these views ([MoveTargets.of]) and the online
+ * members' checks. Move now is [CoreNodeHandle.moveAgent], and a refusal keeps its code.
  */
 internal class CoreExecution(
     private val node: CoreNodeHandle,
@@ -126,19 +126,23 @@ internal class CoreExecution(
         reachesPeers && node.isRunning && placement?.state == ACTIVE && placement.holderNodeId == roster.self.hex
 
     /**
-     * One read per membership or presence change (and per retry): the roster, the placement and, when this node holds
-     * the agent, its move targets with each online member's move-check answer (placement-v1 A2, MT-5). The check is
-     * driven by the same view changes, never by a timer.
+     * One read per membership, presence or placement change and per retry: the roster, the placement and, when
+     * this node holds the agent, its move targets with each online member's move-check answer (placement-v1 A2, MT-5).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun rosterAndPlacement(agent: AgentId): Flow<HeldRead> =
         // A stopped node ends its stream and leaves the picker as it was; the host then publishes null and the shell drops it.
-        combine(views().catch { }, retries) { view, _ -> view }.mapLatest { (roster, heads) ->
+        combine(views().catch { }, retries, placementSignals(agent)) { view, _, _ -> view }.mapLatest { (roster, heads) ->
             val read = readPlacement(agent)
             afterMove.update { it - agent }
             val targets = MoveTargets.of(roster, heads, read.getOrNull())?.takeIf { reachesPeers }
             HeldRead(roster, read, targets?.withChecks(node.checkOnline(agent, targets)))
         }
+
+    /** Replication wakes even for moves started elsewhere. Ignore ordinary log traffic: it must not trigger peer checks. */
+    private fun placementSignals(agent: AgentId) = node.replication(agent)
+        .distinctUntilChangedBy { status -> status?.let { Triple(it.holder, it.state, it.epoch) } }
+        .catch { emit(null) } // A failed subscription must not prevent a direct placement read.
 
     /** The roster with this node's own presence, and the membership heads it was read under. */
     private fun views(): Flow<Pair<ConstellationRoster, List<String>>> = flow {
