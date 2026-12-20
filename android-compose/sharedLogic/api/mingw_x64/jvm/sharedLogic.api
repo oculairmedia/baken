@@ -43222,6 +43222,13 @@ public final class ca/oculair/baken/data/node/control/MoveTargets$Companion {
 	public final fun of (Lca/oculair/baken/data/node/membership/ConstellationRoster;Ljava/util/Collection;Lca/oculair/baken/data/node/placement/AgentPlacement;)Lca/oculair/baken/data/node/control/MoveTargets;
 }
 
+public final class ca/oculair/baken/data/node/control/RemotePlacementViewBindings {
+	public fun <init> (Lca/oculair/baken/data/node/placement/remote/RemotePlacementViewClient;)V
+	public final fun getExecutionPickers ()Lca/oculair/baken/data/node/control/ExecutionPickerSource;
+	public final fun getReplicationSource ()Lca/oculair/baken/data/node/placement/AgentReplicationSource;
+	public final fun refresh ()V
+}
+
 public final class ca/oculair/baken/data/node/control/TakeoverMappingKt {
 	public static final fun toChoice (Lca/oculair/baken/core/ffi/FailoverSetting;)Lca/oculair/baken/data/node/control/FailoverChoice;
 	public static final fun uncertainCalls (Lca/oculair/baken/core/ffi/TakeoverOutcome;)Ljava/util/List;
@@ -44740,13 +44747,6 @@ public final synthetic class ca/oculair/baken/data/node/placement/remote/RemoteP
 
 public final class ca/oculair/baken/data/node/placement/remote/RemotePlacementTarget$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
-}
-
-public final class ca/oculair/baken/data/node/placement/remote/RemotePlacementViewBindings {
-	public fun <init> (Lca/oculair/baken/data/node/placement/remote/RemotePlacementViewClient;)V
-	public final fun getExecutionPickers ()Lca/oculair/baken/data/node/control/ExecutionPickerSource;
-	public final fun getReplicationSource ()Lca/oculair/baken/data/node/placement/AgentReplicationSource;
-	public final fun refresh ()V
 }
 
 public final class ca/oculair/baken/data/node/placement/remote/RemotePlacementViewClient {

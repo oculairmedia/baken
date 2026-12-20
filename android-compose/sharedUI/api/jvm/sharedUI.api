@@ -11854,6 +11854,10 @@ public final class ca/oculair/baken/ui/shell/workspace/OpenConversationContextSe
 	public final fun getRoutes ()Lca/oculair/baken/data/context/limit/AgentContextRoutes;
 }
 
+public final class ca/oculair/baken/ui/shell/workspace/ProvideRemoteShellServicesKt {
+	public static final fun ProvideRemoteShellServices (Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;Lca/oculair/baken/ui/theme/HighContrastPreference;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class ca/oculair/baken/ui/shell/workspace/ShellCanvasOwner {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V

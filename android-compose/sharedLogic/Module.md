@@ -601,7 +601,7 @@ The placement gate a node reads before an `input` starts a turn (node-protocol-v
 
 # Package ca.oculair.baken.data.node.placement.remote
 
-Read-only host-served placement and target view (`node.placement.view`, `d0oir.133`) for clients without a local core node (the browser). Exposes `RemotePlacementViewClient` and `RemotePlacementViewBindings` to feed `AgentReplicationSource` and a read-only `ExecutionPickerSource` (`canMove = false`) over `AdminRpcInvoker`, authorized at the agent-scoped `CHAT_READ` tier without exposing mutating move controls or secrets.
+Read-only host-served placement and target view (`node.placement.view`) for clients without a local core node (the browser). Exposes `RemotePlacementViewClient` for `data.node.control.RemotePlacementViewBindings` to feed `AgentReplicationSource` and a read-only `ExecutionPickerSource` (`canMove = false`) over `AdminRpcInvoker`, authorized at the agent-scoped `CHAT_READ` tier without exposing mutating move controls or secrets.
 
 # Package ca.oculair.baken.data.push
 

@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * Host handler for read-only [NODE_PLACEMENT_VIEW] (d0oir.133): requires an authenticated session authorized for the
+ * Host handler for read-only [NODE_PLACEMENT_VIEW]: requires an authenticated session authorized for the
  * requested `agent_id`, never dials peers on read, and returns only display names, online flags, and eligibility.
  */
 internal suspend fun serveRemotePlacementView(

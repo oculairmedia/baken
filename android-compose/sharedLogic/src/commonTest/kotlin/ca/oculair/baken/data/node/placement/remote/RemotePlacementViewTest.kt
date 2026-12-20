@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.placement.remote
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.control.RemotePlacementViewBindings
 import ca.oculair.baken.data.node.control.ExecutionAction
 import ca.oculair.baken.data.node.control.ExecutionBlock
 import ca.oculair.baken.data.node.core.CoreNodeId

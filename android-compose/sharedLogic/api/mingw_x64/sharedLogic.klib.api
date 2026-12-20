@@ -59798,6 +59798,17 @@ final class ca.oculair.baken.data.node.control/MoveTargets { // ca.oculair.baken
     }
 }
 
+final class ca.oculair.baken.data.node.control/RemotePlacementViewBindings { // ca.oculair.baken.data.node.control/RemotePlacementViewBindings|null[0]
+    constructor <init>(ca.oculair.baken.data.node.placement.remote/RemotePlacementViewClient) // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.<init>|<init>(ca.oculair.baken.data.node.placement.remote.RemotePlacementViewClient){}[0]
+
+    final val executionPickers // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.executionPickers|{}executionPickers[0]
+        final fun <get-executionPickers>(): ca.oculair.baken.data.node.control/ExecutionPickerSource // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.executionPickers.<get-executionPickers>|<get-executionPickers>(){}[0]
+    final val replicationSource // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.replicationSource|{}replicationSource[0]
+        final fun <get-replicationSource>(): ca.oculair.baken.data.node.placement/AgentReplicationSource // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.replicationSource.<get-replicationSource>|<get-replicationSource>(){}[0]
+
+    final fun refresh() // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.refresh|refresh(){}[0]
+}
+
 final class ca.oculair.baken.data.node.control/TakeoverPrompt { // ca.oculair.baken.data.node.control/TakeoverPrompt|null[0]
     constructor <init>(kotlin/String, kotlin/String, kotlin/String?) // ca.oculair.baken.data.node.control/TakeoverPrompt.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?){}[0]
 
@@ -60336,17 +60347,6 @@ final class ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget { 
     final object Companion { // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.Companion|null[0]
         final fun serializer(): kotlinx.serialization/KSerializer<ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget> // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.Companion.serializer|serializer(){}[0]
     }
-}
-
-final class ca.oculair.baken.data.node.placement.remote/RemotePlacementViewBindings { // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewBindings|null[0]
-    constructor <init>(ca.oculair.baken.data.node.placement.remote/RemotePlacementViewClient) // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewBindings.<init>|<init>(ca.oculair.baken.data.node.placement.remote.RemotePlacementViewClient){}[0]
-
-    final val executionPickers // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewBindings.executionPickers|{}executionPickers[0]
-        final fun <get-executionPickers>(): ca.oculair.baken.data.node.control/ExecutionPickerSource // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewBindings.executionPickers.<get-executionPickers>|<get-executionPickers>(){}[0]
-    final val replicationSource // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewBindings.replicationSource|{}replicationSource[0]
-        final fun <get-replicationSource>(): ca.oculair.baken.data.node.placement/AgentReplicationSource // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewBindings.replicationSource.<get-replicationSource>|<get-replicationSource>(){}[0]
-
-    final fun refresh() // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewBindings.refresh|refresh(){}[0]
 }
 
 final class ca.oculair.baken.data.node.placement.remote/RemotePlacementViewClient { // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewClient|null[0]

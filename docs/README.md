@@ -433,6 +433,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [node.placement.get v1](reference/contracts/node.placement.get/control-v1.md)
 
+### reference/contracts/node.placement.view
+
+- [node.placement.view v1](reference/contracts/node.placement.view/view-v1.md)
+
 ### reference/contracts/node.teleport.targets
 
 - [node.teleport.targets v1](reference/contracts/node.teleport.targets/targets-v1.md)
