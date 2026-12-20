@@ -274,13 +274,30 @@ class JoinRequestWatcherTest {
     @Test
     fun anIdleWatcherSurfacesANewJoinRequestWithinIdleInterval() = runTest {
         val host = Host().apply { waiting = false }
-        val watcher = JoinRequestWatcher(host.rpc)
+        val pollTimes = mutableListOf<Long>()
+        val timedRpc = AdminRpcInvoker { method, params ->
+            if (method == NearbyJoinAdminWire.REQUESTS) pollTimes += testScheduler.currentTime
+            host.rpc.invoke(method, params)
+        }
+        val idleMs = JoinRequestWatcher.IDLE_INTERVAL.inWholeMilliseconds
+        val watcher = JoinRequestWatcher(timedRpc)
         val watching = backgroundScope.launch { watcher.watch() }
-        // Let the watcher settle at its 10s idle interval.
-        testScheduler.advanceTimeBy(5 * 60 * 1_000L)
-        // A phone starts "I already use Baken" while the desktop is idle: worst-case latency stays <= 10s.
+        // Let the watcher settle at its 10s idle interval and verify consecutive idle polls are exact.
+        testScheduler.advanceTimeBy(60_000L)
+        testScheduler.runCurrent()
+        assertEquals(idleMs, pollTimes.last() - pollTimes[pollTimes.lastIndex - 1])
+        // Advance to the exact moment an empty idle poll completes, then insert the join request immediately after.
+        val emptyPollAt = pollTimes.last() + idleMs
+        testScheduler.advanceTimeBy(emptyPollAt - testScheduler.currentTime)
+        testScheduler.runCurrent()
+        assertEquals(emptyPollAt, pollTimes.last())
         host.waiting = true
-        testScheduler.advanceTimeBy(JoinRequestWatcher.IDLE_INTERVAL.inWholeMilliseconds + 500L)
+        // Must not have polled early, and must surface at the exact IDLE_INTERVAL deadline with zero extra slack.
+        testScheduler.advanceTimeBy(idleMs - 1L)
+        testScheduler.runCurrent()
+        assertEquals(JoinRequestCard.None, watcher.card.value)
+        testScheduler.advanceTimeBy(1L)
+        testScheduler.runCurrent()
         watching.cancel()
         assertIs<JoinRequestCard.Asking>(watcher.card.value)
     }
