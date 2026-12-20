@@ -40,8 +40,7 @@ class LiveSkillContentLeakRegressionTest {
                 },
             ),
         )
-        val userProse = "Does <skill_content> stay hidden when loaded by a Skill tool? " +
-            "This is ordinary user-authored documentation prose explaining how skill tags behave across live stream and reconnect reconciliation so it exceeds two hundred characters."
+        val userProse = "Does <skill_content> stay hidden when loaded by a Skill tool?"
 
         val liveFrames: List<LettaMessage> = listOf(
             UserMessage(id = "msg-user-real", contentRaw = JsonPrimitive(userProse), seqId = 1),

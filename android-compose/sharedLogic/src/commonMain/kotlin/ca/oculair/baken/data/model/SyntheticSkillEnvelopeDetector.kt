@@ -61,13 +61,8 @@ object SyntheticSkillEnvelopeDetector {
         return tailLines.take(closingIndex).any { it.startsWith("ARGUMENTS:", ignoreCase = true) }
     }
 
-    private fun hasLiteralSkillSignal(text: String): Boolean {
-        val firstLine = text.lineSequence().map(String::trim).firstOrNull(String::isNotEmpty) ?: return false
-        val lastLine = text.lineSequence().map(String::trim).lastOrNull(String::isNotEmpty) ?: return false
-        val startsWithSkillTag = literalSkillOpening.find(firstLine)?.range?.first == 0
-        val endsWithSkillTag = literalSkillClosing.findAll(lastLine).any { it.range.last == lastLine.lastIndex }
-        return startsWithSkillTag && endsWithSkillTag
-    }
+    private fun hasLiteralSkillSignal(text: String): Boolean =
+        literalSkillOpening.containsMatchIn(text) || literalSkillClosing.containsMatchIn(text)
 }
 
 /**
