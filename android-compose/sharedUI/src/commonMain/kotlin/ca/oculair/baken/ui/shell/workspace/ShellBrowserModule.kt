@@ -16,6 +16,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalClipboard
+import ca.oculair.baken.ui.share.LinkShareLauncher
+import ca.oculair.baken.ui.share.NucleusShareSheet
+import ca.oculair.baken.ui.share.OutgoingShareSheet
+import ca.oculair.baken.ui.text.writePlainText
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -149,6 +156,8 @@ internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
     val store = LocalBrowserLayout.current
     val tabs = LocalPlacementTabs.current
     val url = slot.objectRef?.takeIf(::isBrowserUrl)
+    val supportedUrl = if (LocalBrowserSupport.current()) url else null
+    val controls = remember(url) { BrowserPaneControls() }
     val external = LocalUriHandler.current
     Column(modifier) {
         val lane = if (slot in store?.config?.value?.mainLane().orEmpty()) ShellLanes.MAIN else ShellLanes.SIDE
@@ -156,10 +165,13 @@ internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
             { if (it.editBrowser(ShellLayoutOp.Remove(lane, slot))) tabs?.forget(slot) }
         }
         if (store != null) {
-            Row { BrowserPlacementActions(store, lane, slot, close) }
+            Row {
+                BrowserPlacementActions(store, lane, slot, close)
+                if (supportedUrl != null) BrowserShareButton(controls, supportedUrl)
+            }
         }
-        if (url != null && LocalBrowserSupport.current()) {
-            BrowserPaneWithToolbar(url, external, Modifier.fillMaxWidth().weight(1f), close)
+        if (supportedUrl != null) {
+            BrowserPaneWithToolbar(supportedUrl, controls, Modifier.fillMaxWidth().weight(1f), close)
         } else {
             LettaInlineNotice(
                 notice = LettaNotice("Browser unavailable"),
@@ -171,14 +183,31 @@ internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
     }
 }
 
+internal val LocalBrowserShareSheet = staticCompositionLocalOf<OutgoingShareSheet> { NucleusShareSheet() }
+
+@Composable
+private fun BrowserShareButton(controls: BrowserPaneControls, initialUrl: String) {
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboard.current
+    val sheet = LocalBrowserShareSheet.current
+    val launcher = remember(scope, sheet, clipboard) {
+        LinkShareLauncher(sheet, scope, "Share link") { link ->
+            scope.launch { clipboard.writePlainText(link) }
+        }
+    }
+    TextButton(onClick = {
+        launcher.share(controls.state.currentUrl.takeIf(::isBrowserUrl) ?: initialUrl)
+    }) { Text("Share") }
+}
+
 @Composable
 private fun BrowserPaneWithToolbar(
     url: String,
-    external: UriHandler,
+    controls: BrowserPaneControls,
     modifier: Modifier,
     close: (() -> Unit)?,
 ) {
-    val controls = remember(url) { BrowserPaneControls() }
+    val external = LocalUriHandler.current
     val pane = LocalBrowserPane.current
     Column(modifier) {
         BrowserToolbar(

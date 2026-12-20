@@ -2,7 +2,20 @@
 
 package ca.oculair.baken.ui.shell.workspace
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.platform.testTag
+import ca.oculair.baken.ui.markdown.SharedMarkdownText
+import ca.oculair.baken.ui.share.OutgoingShare
+import ca.oculair.baken.ui.share.OutgoingShareResult
+import ca.oculair.baken.ui.share.OutgoingShareSheet
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,6 +49,53 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class CompactBrowserSelectionTest {
+    @Test
+    fun listingTapShowsShareAndCloseReturnsToDraft() = runDesktopComposeUiTest(width = 360, height = 800) {
+        val url = "https://www.kijiji.ca/v-servers/toronto/listing/123"
+        val store = ShellLayoutConfigStore.forBackend(InMemorySecureSettingsStore(), null)
+        val initial = store.config.value
+        val external = object : UriHandler {
+            override fun openUri(uri: String) = error("Unexpected external navigation: $uri")
+        }
+        val host = LettaShellWorkspaceHost(
+            actions = ShellWorkspaceNavigationActions(),
+            slots = LettaShellWorkspaceSlots(main = {
+                val draft = remember { mutableStateOf("") }
+                Column {
+                    TextField(draft.value, { draft.value = it }, Modifier.testTag("draft"))
+                    SharedMarkdownText("[Server listing]($url)")
+                }
+            }, agentCard = {}, sidePane = {}, overlays = {}),
+            chrome = ShellWindowChrome.Hoisted {},
+            drawer = ShellWorkspaceDrawer(),
+            events = ShellWorkspaceEvents(),
+        )
+        val shared = mutableListOf<String?>()
+        val sheet = object : OutgoingShareSheet {
+            override val isSupported = true
+            override suspend fun share(share: OutgoingShare): OutgoingShareResult {
+                shared += share.text
+                return OutgoingShareResult.Shown
+            }
+        }
+        setContent {
+            CompositionLocalProvider(LocalBrowserShareSheet provides sheet) {
+                CompactBrowserWorkspace(store, host, external, true)
+            }
+        }
+        onNodeWithTag("draft").performTextInput("Which one?")
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Server listing")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Server listing").performTouchInput { click(androidx.compose.ui.geometry.Offset(12f, centerY)) }
+        onNodeWithText("Page: $url").assertIsDisplayed()
+        onNodeWithContentDescription("Browser address").performTextReplacement("https://draft.example")
+        onNodeWithText("Share").assertIsDisplayed().performClick()
+        runOnIdle { assertEquals(url, shared.single()) }
+        onNodeWithText("Close").performClick()
+        onNodeWithText("Page: $url").assertDoesNotExist()
+        onNodeWithText("Which one?").assertIsDisplayed()
+        assertEquals(initial, store.config.value)
+    }
+
     @Test
     fun reopensAnEarlierSideBrowser() = browserSelection(startInMain = false)
 
