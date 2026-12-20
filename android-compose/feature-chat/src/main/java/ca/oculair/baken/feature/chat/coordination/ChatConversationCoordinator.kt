@@ -128,11 +128,8 @@ internal class ChatConversationCoordinator(
         }
         scope.launch {
             if (focus?.accepts(request) == false) return@launch
-            // letta-mobile-6bqi1: skip the eager Loading flash when the
-            // conversation's messages are already on screen (re-entry / device
-            // rotation). The resolve below still runs — conversationsLoaded +
-            // the guarded hydrate keep the session Live — so the background
-            // reconcile still re-fills the conversation.
+            // Re-entry reconciles in the background when the transcript is already visible.
+            val resolving = activeConversationId
             if (!isConversationAlreadyHydrated) {
                 updateSessionState { ChatSessionReducer.beginConversationLoad(it) }
             }
@@ -142,9 +139,15 @@ internal class ChatConversationCoordinator(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (focus?.isCurrent() == false) return@launch
+                if (focus?.accepts(request) == false || activeConversationId != resolving) return@launch
                 android.util.Log.w("AdminChatViewModel", "Failed to resolve conversation", e)
-                updateSessionState { ChatSessionReducer.conversationLoadFailed(it, e.message ?: "Failed to load conversation") }
+                val message = e.message ?: "Failed to load conversation"
+                val rendered = hydratedConversationId?.takeIf { it == resolving && isConversationAlreadyHydrated }
+                if (rendered != null) {
+                    updateSessionState { ChatSessionReducer.streamDisconnected(it, it.selectionGeneration, message) }
+                    return@launch
+                }
+                updateSessionState { ChatSessionReducer.conversationLoadFailed(it, message) }
                 uiState.value = uiState.value.copy(
                     messages = persistentListOf(),
                     messageListChange = ChatMessageListChange.Full,
