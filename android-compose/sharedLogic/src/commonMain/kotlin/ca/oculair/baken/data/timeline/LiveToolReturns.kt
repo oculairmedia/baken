@@ -1,6 +1,8 @@
 package ca.oculair.baken.data.timeline
 
 import ca.oculair.baken.data.model.ApprovalResponseMessage
+import ca.oculair.baken.data.model.MessageId
+import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.ToolReturnMessage
 import kotlinx.collections.immutable.persistentListOf
 
@@ -8,12 +10,11 @@ import kotlinx.collections.immutable.persistentListOf
 internal fun TimelineReducerInput.reduceApprovalResponse(response: ApprovalResponseMessage): TimelineReducerOutput {
     if (response.approvalRequestId == null) return unchanged()
     val request = prev.matchingApprovalEvent(response)?.takeUnless { it.approvalDecided } ?: return unchanged()
-    val decided = request.copy(
-        approvalDecided = true,
-        approvalDecision = response.approvalOutcome() ?: request.approvalDecision,
-    )
-    return ingested(prev.replaceByServerId(decided), request, pendingToolReturnsByCallId, null)
+    return ingested(prev.replaceByServerId(request.decidedBy(response)), MessageId(request.serverId))
 }
+
+internal fun TimelineEvent.Confirmed.decidedBy(response: ApprovalResponseMessage): TimelineEvent.Confirmed =
+    copy(approvalDecided = true, approvalDecision = response.approvalOutcome() ?: approvalDecision)
 
 /**
  * A tool return joins the row that lists its call: the row named `tc-<tool_call_id>`, or the row of a
@@ -26,9 +27,8 @@ internal fun TimelineReducerInput.reduceToolReturn(returned: ToolReturnMessage):
     val answered = call.answeredBy(callId, returned)
     return ingested(
         prev.replaceByLogicalId(answered),
-        call,
-        pendingToolReturnsByCallId,
-        returned.notificationFor(call, answered.toolReturnContentByCallId[callId]),
+        MessageId(call.serverId),
+        notification = returned.notificationFor(call, answered.toolReturnContentByCallId[callId]),
     )
 }
 
@@ -50,7 +50,7 @@ private fun Timeline.rowListing(call: String): TimelineEvent.Confirmed? {
     return null
 }
 
-private fun TimelineReducerInput.parked(callId: String, returned: ToolReturnMessage): TimelineReducerOutput =
+internal fun TimelineReducerInput.parked(callId: String, returned: ToolReturnMessage): TimelineReducerOutput =
     TimelineReducerOutput(
         next = prev,
         updatedPendingToolReturnsByCallId = pendingToolReturnsByCallId.put(callId, returned),
@@ -58,7 +58,11 @@ private fun TimelineReducerInput.parked(callId: String, returned: ToolReturnMess
         notification = null,
     )
 
-private fun TimelineEvent.Confirmed.answeredBy(callId: String, returned: ToolReturnMessage): TimelineEvent.Confirmed {
+internal fun TimelineEvent.Confirmed.answeredBy(
+    callId: String,
+    returned: ToolReturnMessage,
+    images: List<MessageContentPart.Image> = (attachments + returned.attachments).distinct(),
+): TimelineEvent.Confirmed {
     val isError = returned.isErr == true || returned.status == "error"
     val fold = foldToolReturnBodies(toolReturnContentByCallId, toolReturnTruncationByCallId, listOf(callId to returned))
     // A return with no body still completes the call.
@@ -68,12 +72,12 @@ private fun TimelineEvent.Confirmed.answeredBy(callId: String, returned: ToolRet
         toolReturnContentByCallId = bodies.toTimelinePersistentMap(),
         toolReturnIsErrorByCallId = (toolReturnIsErrorByCallId + (callId to isError)).toTimelinePersistentMap(),
         toolReturnTruncationByCallId = fold.truncationByCallId.toTimelinePersistentMap(),
-        attachments = (attachments + returned.attachments).distinct().toTimelinePersistentList(),
+        attachments = images.toTimelinePersistentList(),
     ).withRowReturnOfFirstCall(listOf(callId))
 }
 
 /** The preview is the returning call's own body, not the row's single return (which is its first call's). */
-private fun ToolReturnMessage.notificationFor(
+internal fun ToolReturnMessage.notificationFor(
     call: TimelineEvent.Confirmed,
     body: String?,
 ): PendingIngestNotification? =
