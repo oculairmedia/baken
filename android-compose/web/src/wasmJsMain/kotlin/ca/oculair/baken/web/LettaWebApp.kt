@@ -1,7 +1,6 @@
 package ca.oculair.baken.web
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -28,7 +27,7 @@ import ca.oculair.baken.ui.shell.workspace.rememberShellWorkspaceHost
 import ca.oculair.baken.ui.shell.workspace.rememberShellLayoutController
 import ca.oculair.baken.ui.shell.workspace.rememberShellWorkspaceHeader
 import ca.oculair.baken.ui.theme.HighContrastPreference
-import ca.oculair.baken.ui.theme.LocalHighContrastPreference
+import ca.oculair.baken.ui.shell.workspace.ProvideRemoteShellServices
 import ca.oculair.baken.ui.theme.HostAppearanceTheme
 import ca.oculair.baken.ui.shell.conversations.rememberShellTimelineChat
 import ca.oculair.baken.web.data.WebPairedHostStore
@@ -72,7 +71,7 @@ fun LettaWebApp(telemetry: ca.oculair.baken.util.TelemetryRecorder) {
     val page = WebPageInputs(chat, connection, app.canvas, settings, WebPagesSession(graph, controllers, app.services, onRosterChanged))
     val header = rememberShellWorkspaceHeader(ShellWorkspaceHeaderBinding(shell.navigator, layout, webSearch(shell, page), chat.list::tab))
     val host = rememberShellWorkspaceHost(page, Triple(shell, chat.owner, chat.list.state)) { webWorkspaceHost(shell, it) }
-    CompositionLocalProvider(LocalHighContrastPreference provides highContrastPreference) {
+    ProvideRemoteShellServices(app.gateway.adminRpc, highContrastPreference) {
         HostAppearanceTheme(app.gateway.hostAppearance) {
             ProvideAdaptivePointerHost {
                 ProvideFrameMascots(remember { RiveCanvasRenderer() }, rememberMascotRegistry(backend.agents.value)) {

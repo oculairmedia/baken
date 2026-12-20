@@ -1,0 +1,101 @@
+{
+  "method": "node.placement.view",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/node/placement/remote/RemotePlacementViewHost.kt",
+  "cases": [
+    {
+      "name": "scoped_reader_without_core",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "paired-device",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ],
+        "authorized_agent_ids": [
+          "agent-a"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "agent_id": "agent-a"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "core_off"
+      }
+    },
+    {
+      "name": "different_agent",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "paired-device",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ],
+        "authorized_agent_ids": [
+          "agent-a"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "agent_id": "agent-b"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    },
+    {
+      "name": "missing_agent",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "paired-device",
+        "paired_device": true,
+        "granted_capabilities": [
+          "chat.read"
+        ],
+        "authorized_agent_ids": [
+          "agent-a"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "invalid_params"
+      }
+    },
+    {
+      "name": "unauthenticated",
+      "context": {
+        "authenticated": false
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "agent_id": "agent-a"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "unauthorized"
+      }
+    }
+  ]
+}

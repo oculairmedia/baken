@@ -603,6 +603,10 @@ The shared join flow owns the roster, invites, signed membership changes, and de
 
 The placement gate a node reads before an `input` starts a turn (node-protocol-v1 N-4.6a): the Rust core says whether this node holds the agent, and anything but an active gate starts no turn and answers with placement-v1 P-63's refusal, naming the holder to send to or a retry hint while the agent moves. `AgentPlacementGate` is the port, open on a node with no core; the core's binding lives in `ca.oculair.baken.data.node.core`. No client keeps a lock of its own: the node's answer is the only gate.
 
+# Package ca.oculair.baken.data.node.placement.remote
+
+Read-only host-served placement and target view (`node.placement.view`) for clients without a local core node (the browser). Exposes `RemotePlacementViewClient` for `data.node.control.RemotePlacementViewBindings` to feed `AgentReplicationSource` and a read-only `ExecutionPickerSource` (`canMove = false`) over `AdminRpcInvoker`, authorized at the agent-scoped `CHAT_READ` tier without exposing mutating move controls or secrets.
+
 # Package ca.oculair.baken.data.push
 
 The shared paired-host client wraps Web Push configuration, subscription registration and deletion over the existing admin RPC invoker.

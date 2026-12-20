@@ -59957,6 +59957,17 @@ final class ca.oculair.baken.data.node.control/MoveTargets { // ca.oculair.baken
     }
 }
 
+final class ca.oculair.baken.data.node.control/RemotePlacementViewBindings { // ca.oculair.baken.data.node.control/RemotePlacementViewBindings|null[0]
+    constructor <init>(ca.oculair.baken.data.node.placement.remote/RemotePlacementViewClient) // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.<init>|<init>(ca.oculair.baken.data.node.placement.remote.RemotePlacementViewClient){}[0]
+
+    final val executionPickers // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.executionPickers|{}executionPickers[0]
+        final fun <get-executionPickers>(): ca.oculair.baken.data.node.control/ExecutionPickerSource // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.executionPickers.<get-executionPickers>|<get-executionPickers>(){}[0]
+    final val replicationSource // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.replicationSource|{}replicationSource[0]
+        final fun <get-replicationSource>(): ca.oculair.baken.data.node.placement/AgentReplicationSource // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.replicationSource.<get-replicationSource>|<get-replicationSource>(){}[0]
+
+    final fun refresh() // ca.oculair.baken.data.node.control/RemotePlacementViewBindings.refresh|refresh(){}[0]
+}
+
 final class ca.oculair.baken.data.node.control/TakeoverPrompt { // ca.oculair.baken.data.node.control/TakeoverPrompt|null[0]
     constructor <init>(kotlin/String, kotlin/String, kotlin/String?) // ca.oculair.baken.data.node.control/TakeoverPrompt.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?){}[0]
 
@@ -60407,6 +60418,134 @@ final class ca.oculair.baken.data.node.membership/HeldAgent { // ca.oculair.bake
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.membership/HeldAgent.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.membership/HeldAgent.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.node.membership/HeldAgent.toString|toString(){}[0]
+}
+
+final class ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot { // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot|null[0]
+    constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Long? = ..., kotlin/String, kotlin/Long, kotlin/String, kotlin/Long = ...) // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String?;kotlin.Boolean;kotlin.Long?;kotlin.String;kotlin.Long;kotlin.String;kotlin.Long){}[0]
+
+    final val agentId // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.agentId|{}agentId[0]
+        final fun <get-agentId>(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.agentId.<get-agentId>|<get-agentId>(){}[0]
+    final val behind // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.behind|{}behind[0]
+        final fun <get-behind>(): kotlin/Long // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.behind.<get-behind>|<get-behind>(){}[0]
+    final val epochClaimant // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.epochClaimant|{}epochClaimant[0]
+        final fun <get-epochClaimant>(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.epochClaimant.<get-epochClaimant>|<get-epochClaimant>(){}[0]
+    final val epochN // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.epochN|{}epochN[0]
+        final fun <get-epochN>(): kotlin/Long // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.epochN.<get-epochN>|<get-epochN>(){}[0]
+    final val holderLastSeenMs // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.holderLastSeenMs|{}holderLastSeenMs[0]
+        final fun <get-holderLastSeenMs>(): kotlin/Long? // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.holderLastSeenMs.<get-holderLastSeenMs>|<get-holderLastSeenMs>(){}[0]
+    final val holderName // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.holderName|{}holderName[0]
+        final fun <get-holderName>(): kotlin/String? // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.holderName.<get-holderName>|<get-holderName>(){}[0]
+    final val holderNodeId // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.holderNodeId|{}holderNodeId[0]
+        final fun <get-holderNodeId>(): kotlin/String? // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.holderNodeId.<get-holderNodeId>|<get-holderNodeId>(){}[0]
+    final val holderOnline // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.holderOnline|{}holderOnline[0]
+        final fun <get-holderOnline>(): kotlin/Boolean // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.holderOnline.<get-holderOnline>|<get-holderOnline>(){}[0]
+    final val state // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.state|{}state[0]
+        final fun <get-state>(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.state.<get-state>|<get-state>(){}[0]
+
+    final fun component1(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.component3|component3(){}[0]
+    final fun component4(): kotlin/Boolean // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.component4|component4(){}[0]
+    final fun component5(): kotlin/Long? // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.component5|component5(){}[0]
+    final fun component6(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.component6|component6(){}[0]
+    final fun component7(): kotlin/Long // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.component7|component7(){}[0]
+    final fun component8(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.component8|component8(){}[0]
+    final fun component9(): kotlin/Long // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.component9|component9(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Long? = ..., kotlin/String = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/Long = ...): ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.copy|copy(kotlin.String;kotlin.String?;kotlin.String?;kotlin.Boolean;kotlin.Long?;kotlin.String;kotlin.Long;kotlin.String;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot> { // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.$serializer|null[0]
+        final val descriptor // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot) // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;ca.oculair.baken.data.node.placement.remote.RemotePlacementSnapshot){}[0]
+    }
+
+    final object Companion { // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot> // ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget { // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget|null[0]
+    constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...) // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
+
+    final val eligible // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.eligible|{}eligible[0]
+        final fun <get-eligible>(): kotlin/Boolean // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.eligible.<get-eligible>|<get-eligible>(){}[0]
+    final val name // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.name|{}name[0]
+        final fun <get-name>(): kotlin/String? // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.name.<get-name>|<get-name>(){}[0]
+    final val nodeId // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.nodeId|{}nodeId[0]
+        final fun <get-nodeId>(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.nodeId.<get-nodeId>|<get-nodeId>(){}[0]
+    final val online // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.online|{}online[0]
+        final fun <get-online>(): kotlin/Boolean // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.online.<get-online>|<get-online>(){}[0]
+    final val reason // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.reason|{}reason[0]
+        final fun <get-reason>(): kotlin/String? // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.reason.<get-reason>|<get-reason>(){}[0]
+
+    final fun component1(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.component3|component3(){}[0]
+    final fun component4(): kotlin/Boolean // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.component4|component4(){}[0]
+    final fun component5(): kotlin/String? // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...): ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.copy|copy(kotlin.String;kotlin.String?;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget> { // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.$serializer|null[0]
+        final val descriptor // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget) // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;ca.oculair.baken.data.node.placement.remote.RemotePlacementTarget){}[0]
+    }
+
+    final object Companion { // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget> // ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class ca.oculair.baken.data.node.placement.remote/RemotePlacementViewClient { // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewClient|null[0]
+    constructor <init>(ca.oculair.baken.data.repository.modelcontrol/AdminRpcInvoker, kotlinx.serialization.json/Json = ...) // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewClient.<init>|<init>(ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker;kotlinx.serialization.json.Json){}[0]
+
+    final suspend fun read(ca.oculair.baken.data.model/AgentId): ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse? // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewClient.read|read(ca.oculair.baken.data.model.AgentId){}[0]
+}
+
+final class ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse { // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse|null[0]
+    constructor <init>(kotlin/String, ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot? = ..., kotlin.collections/List<ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget> = ...) // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.<init>|<init>(kotlin.String;ca.oculair.baken.data.node.placement.remote.RemotePlacementSnapshot?;kotlin.collections.List<ca.oculair.baken.data.node.placement.remote.RemotePlacementTarget>){}[0]
+
+    final val hostNodeId // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.hostNodeId|{}hostNodeId[0]
+        final fun <get-hostNodeId>(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.hostNodeId.<get-hostNodeId>|<get-hostNodeId>(){}[0]
+    final val placement // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.placement|{}placement[0]
+        final fun <get-placement>(): ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot? // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.placement.<get-placement>|<get-placement>(){}[0]
+    final val targets // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.targets|{}targets[0]
+        final fun <get-targets>(): kotlin.collections/List<ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget> // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.targets.<get-targets>|<get-targets>(){}[0]
+
+    final fun component1(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.component1|component1(){}[0]
+    final fun component2(): ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot? // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget> // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., ca.oculair.baken.data.node.placement.remote/RemotePlacementSnapshot? = ..., kotlin.collections/List<ca.oculair.baken.data.node.placement.remote/RemotePlacementTarget> = ...): ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.copy|copy(kotlin.String;ca.oculair.baken.data.node.placement.remote.RemotePlacementSnapshot?;kotlin.collections.List<ca.oculair.baken.data.node.placement.remote.RemotePlacementTarget>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse> { // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.$serializer|null[0]
+        final val descriptor // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse) // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;ca.oculair.baken.data.node.placement.remote.RemotePlacementViewResponse){}[0]
+    }
+
+    final object Companion { // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.Companion|null[0]
+        final val $childSerializers // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse> // ca.oculair.baken.data.node.placement.remote/RemotePlacementViewResponse.Companion.serializer|serializer(){}[0]
+    }
 }
 
 final class ca.oculair.baken.data.node.placement/AgentPlacement { // ca.oculair.baken.data.node.placement/AgentPlacement|null[0]
@@ -93561,6 +93700,8 @@ final const val ca.oculair.baken.data.node.control/MISSING_PROFILES_CODE // ca.o
     final fun <get-MISSING_PROFILES_CODE>(): kotlin/String // ca.oculair.baken.data.node.control/MISSING_PROFILES_CODE.<get-MISSING_PROFILES_CODE>|<get-MISSING_PROFILES_CODE>(){}[0]
 final const val ca.oculair.baken.data.node.membership/HELD_AGENTS_SHOWN // ca.oculair.baken.data.node.membership/HELD_AGENTS_SHOWN|{}HELD_AGENTS_SHOWN[0]
     final fun <get-HELD_AGENTS_SHOWN>(): kotlin/Int // ca.oculair.baken.data.node.membership/HELD_AGENTS_SHOWN.<get-HELD_AGENTS_SHOWN>|<get-HELD_AGENTS_SHOWN>(){}[0]
+final const val ca.oculair.baken.data.node.placement.remote/NODE_PLACEMENT_VIEW // ca.oculair.baken.data.node.placement.remote/NODE_PLACEMENT_VIEW|{}NODE_PLACEMENT_VIEW[0]
+    final fun <get-NODE_PLACEMENT_VIEW>(): kotlin/String // ca.oculair.baken.data.node.placement.remote/NODE_PLACEMENT_VIEW.<get-NODE_PLACEMENT_VIEW>|<get-NODE_PLACEMENT_VIEW>(){}[0]
 final const val ca.oculair.baken.data.pairing.join/JOIN_MAX_FRAME_BYTES // ca.oculair.baken.data.pairing.join/JOIN_MAX_FRAME_BYTES|{}JOIN_MAX_FRAME_BYTES[0]
     final fun <get-JOIN_MAX_FRAME_BYTES>(): kotlin/Int // ca.oculair.baken.data.pairing.join/JOIN_MAX_FRAME_BYTES.<get-JOIN_MAX_FRAME_BYTES>|<get-JOIN_MAX_FRAME_BYTES>(){}[0]
 final const val ca.oculair.baken.data.plugin.catalog/PLUGINS_SECTION_KEY // ca.oculair.baken.data.plugin.catalog/PLUGINS_SECTION_KEY|{}PLUGINS_SECTION_KEY[0]
