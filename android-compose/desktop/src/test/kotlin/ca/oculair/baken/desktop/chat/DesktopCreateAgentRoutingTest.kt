@@ -24,6 +24,31 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopCreateAgentRoutingTest {
     @Test
+    fun blankAgentDefaultsAndExplicitChoicesSurviveCreation() = runTest {
+        val gateway = RoutingGateway()
+        val controller = routingController(gateway)
+        try {
+            controller.start()
+            runCurrent()
+            controller.createAgentAndOpen(AgentCreateParams(name = "  "))
+            val defaults = checkNotNull(gateway.createdParams)
+            assertEquals("New agent", defaults.name)
+            assertEquals(true, defaults.includeBaseTools)
+            assertEquals(
+                listOf("human" to "The user has not shared details yet.", "persona" to "I am New agent, a helpful assistant."),
+                defaults.memoryBlocks?.map { it.label to it.value },
+            )
+            val explicit = AgentCreateParams(
+                name = "Agent", includeBaseTools = false, memoryBlocks = kotlinx.collections.immutable.persistentListOf(),
+            )
+            controller.createAgentAndOpen(explicit)
+            assertEquals(explicit, gateway.createdParams)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
     fun createAgentAppliesSharedCatalogRouting() = runTest {
         val gateway = RoutingGateway()
         val controller = routingController(gateway)

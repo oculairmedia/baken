@@ -18178,6 +18178,10 @@ public final class ca/oculair/baken/data/chat/runtime/BackendConfigStore$Default
 	public static fun recentBackendUrls (Lca/oculair/baken/data/chat/runtime/BackendConfigStore;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/data/chat/runtime/ChatAgentCreationKt {
+	public static final fun forChatCreation (Lca/oculair/baken/data/model/AgentCreateParams;Ljava/lang/String;Ljava/util/List;)Lca/oculair/baken/data/model/AgentCreateParams;
+}
+
 public final class ca/oculair/baken/data/chat/runtime/ChatComposerError : java/lang/Enum {
 	public static final field AttachmentLoadFailed Lca/oculair/baken/data/chat/runtime/ChatComposerError;
 	public static final field MaxAttachmentCountExceeded Lca/oculair/baken/data/chat/runtime/ChatComposerError;
@@ -18705,6 +18709,12 @@ public final class ca/oculair/baken/data/chat/runtime/ConversationNavigation {
 	public final fun adjacent (Ljava/util/List;Ljava/lang/Object;Lca/oculair/baken/data/chat/runtime/ConversationStep;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/data/chat/runtime/ConversationRosterChangesKt {
+	public static final fun applyConversationDelete-Foy9YDA (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;Lca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public static final fun withConversationFirst (Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatConversationSummary;)Ljava/util/List;
+	public static final fun withoutUnsentConversation-2IycWNI (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+}
+
 public final class ca/oculair/baken/data/chat/runtime/ConversationStep : java/lang/Enum {
 	public static final field Next Lca/oculair/baken/data/chat/runtime/ConversationStep;
 	public static final field Previous Lca/oculair/baken/data/chat/runtime/ConversationStep;
@@ -18750,6 +18760,11 @@ public final class ca/oculair/baken/data/chat/runtime/EnginePermissionModes : ca
 	public fun getPermissionModes ()Lca/oculair/baken/data/runtime/PermissionModeRegistry;
 	public fun setPermissionMode (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun syncPermissionMode (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/chat/runtime/FocusedConversationCreationKt {
+	public static final fun createFocusedConversation-CAUvC_k (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun replaceUnsentChat-h9ZV6o0 (Lca/oculair/baken/data/chat/runtime/ChatGateway;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/chat/runtime/FocusedConversationSelectionKt {
@@ -63798,6 +63813,11 @@ public final class ca/oculair/baken/data/shell/FocusAvailability : java/lang/Enu
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/shell/FocusAvailability;
 	public static fun values ()[Lca/oculair/baken/data/shell/FocusAvailability;
+}
+
+public final class ca/oculair/baken/data/shell/FocusedConversationOwnershipKt {
+	public static final fun conversationLookupError (Lca/oculair/baken/data/shell/ShellWorkspaceState;Lca/oculair/baken/data/shell/CurrentFocusRequest;Z)Ljava/lang/String;
+	public static final fun reportDeletedConversation-CRuHVps (Lca/oculair/baken/data/shell/ShellWorkspaceState;Lca/oculair/baken/data/shell/CurrentFocusRequest;Ljava/lang/String;)V
 }
 
 public final class ca/oculair/baken/data/shell/SessionShellChatPort : ca/oculair/baken/data/shell/ShellChatPort {
