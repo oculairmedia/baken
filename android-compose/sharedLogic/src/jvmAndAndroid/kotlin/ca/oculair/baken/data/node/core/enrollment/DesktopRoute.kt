@@ -31,7 +31,8 @@ internal class DesktopRoute(private val scope: CoroutineScope, private val withd
     @Synchronized
     fun permits(core: String, record: EnrollmentRecord?, authorized: Boolean): Boolean {
         val session = active ?: return false
-        if (!authorized || session.record != record || !session.connection.live()) {
+        val current = authorized && session.record == record
+        if (!current || !session.connection.live()) {
             clear()
             return false
         }

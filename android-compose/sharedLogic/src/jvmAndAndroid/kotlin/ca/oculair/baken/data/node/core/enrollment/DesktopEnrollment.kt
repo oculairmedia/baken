@@ -64,7 +64,8 @@ internal class DesktopEnrollment(
         val peer = connection.endpoint()
         val redeemed = slot.redeem consume@{ receipt, record ->
             if (!canRedeem(receipt, secret) || !connection.live()) return@consume false
-            pairing.redeemRecordingWinner(secret, peer, record = record) is IrohPairingService.RedeemResult.Paired
+            val hash = PendingPairingInvite.secretHash(secret)
+            pairing.redeemRecordingWinner(hash, peer, record = record) is IrohPairingService.RedeemResult.Paired
         }
         return redeemed && authorized(slot.load())
     }
@@ -120,7 +121,8 @@ internal class DesktopEnrollment(
 
     /** A retired add without a revoke is durable pending work, even after transport removal. */
     private fun finishRetirement() = slot.update { receipt ->
-        if (receipt.add != null && receipt.revoke == null && receipt.genesis == authority.genesis.opId) {
+        if (receipt.genesis != authority.genesis.opId) return@update receipt
+        if (receipt.add != null && receipt.revoke == null) {
             receipt.copy(revoke = authority.revoke(receipt))
         } else receipt
     }
