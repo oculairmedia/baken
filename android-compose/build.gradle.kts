@@ -30,7 +30,6 @@ plugins {
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.kotlin.allopen) apply false
     alias(libs.plugins.aboutlibraries.android) apply false
-    alias(libs.plugins.sentry.android) apply false
     alias(libs.plugins.androidx.baselineprofile) apply false
     // Kotzilla observability — debug builds only (Android app module).
     // See docs/observability/kotzilla.md for the rationale on why we don't

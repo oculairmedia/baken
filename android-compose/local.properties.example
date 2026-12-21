@@ -5,7 +5,3 @@ sdk.dir=/path/to/Android/Sdk
 
 # Linux example:
 # sdk.dir=/usr/lib/android-sdk
-
-# Sentry configuration (get DSN from Sentry project settings)
-sentry.dsn=
-sentry.environment=debug

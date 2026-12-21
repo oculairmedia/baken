@@ -109,13 +109,21 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
-          SENTRY_URL: ${{ secrets.SENTRY_URL }}
           EMBED: ${{ matrix.variant == 'full' }}
           BAKEN_CORE_JNI_LIBS: ${{ steps.core.outputs.jni-libs }}
         run: ./gradlew :app:assemblePlayRelease -PembedLettaCodeNative="$EMBED" -PembedLettaCodeAssets="$EMBED" -PbakenCoreJniLibs="$BAKEN_CORE_JNI_LIBS" --build-cache
+
+      # Artifacts on a public repo are downloadable. Only retain ciphertext, keyed
+      # by the exact keystore backup for this release (recovery: docs/RELEASE.md).
+      - name: Encrypt R8 mapping
+        run: |
+          set -euo pipefail
+          mapping=app/build/outputs/mapping/playRelease/mapping.txt
+          test -s "$mapping"
+          test -s app/letta-release.jks
+          { printf 'baken/r8/v1:'; cat app/letta-release.jks; } | sha256sum | cut -d' ' -f1 |
+            gpg --batch --pinentry-mode loopback --passphrase-fd 0 --no-symkey-cache \
+              --symmetric --cipher-algo AES256 --output mapping.txt.gpg "$mapping"
 
       - name: Remove signing keystore
         # Runner is ephemeral, but don't leave the decoded keystore on disk
@@ -246,6 +254,14 @@ jobs:
           cp -f "$src" "$dest"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "${{ matrix.variant }} APK: $(du -h "$dest" | cut -f1) ($(stat --printf='%s' "$dest") bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Retain encrypted R8 mapping separately from release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8-mapping-${{ matrix.variant }}
+          path: android-compose/mapping.txt.gpg
+          retention-days: 90
+          if-no-files-found: error
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

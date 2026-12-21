@@ -85,18 +85,13 @@ Dynamic rubric areas used here:
       - gap: this is still `timeToInitialDisplayMs` on the canonical API 33
         emulator, not a representative-device TTFD run
     - **Dynamic rendering**: `45 / 100`
-      - good signal exists: release JankStats sampling ships at `1%` and
-        attaches bounded jank measurements to active Sentry spans
+      - release JankStats sampling shipped at `1%` (remote reporting since retired)
       - gap: no deterministic scroll/composer CI benchmark route yet, and this
         quarter does not log a representative-device slow/frozen-frame baseline
 - **Strengths**:
   - release APK ships with a checked-in Baseline Profile and a dedicated
     baseline-profile generator module
   - startup regressions are gated in CI on the canonical API 33 emulator
-  - release builds emit sampled JankStats measurements to Sentry with bounded
-    per-span metrics
-  - crash-free sessions, cold-start regression, and ANR/app-hang fallback are
-    already tracked in the committed Sentry dashboard + alert payloads
 - **Gaps**:
   - no fully-drawn startup completion signal yet
   - no Startup Profile / dex-layout optimization path yet
@@ -121,7 +116,6 @@ Dynamic rubric areas used here:
 - `docs/performance/perf-gate.md`
 - `docs/performance/jankstats-production-sampling.md`
 - `docs/performance/playbook.md`
-- `docs/observability/sentry-anr-crash-budget.md`
 - `android-compose/perf/baselines.json`
 - `android-compose/baselineprofile/build.gradle.kts`
 - `android-compose/baselineprofile/src/main/java/ca/oculair/baken/baselineprofile/BaselineProfileGenerator.kt`

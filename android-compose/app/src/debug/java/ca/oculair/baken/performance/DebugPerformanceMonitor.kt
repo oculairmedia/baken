@@ -9,15 +9,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.StrictMode
 import androidx.metrics.performance.JankStats
-import androidx.metrics.performance.PerformanceMetricsState
 import ca.oculair.baken.util.Telemetry
-import io.sentry.Breadcrumb
-import io.sentry.Sentry
-import io.sentry.SentryLevel
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -25,8 +20,7 @@ import java.util.concurrent.atomic.AtomicLong
  * Debug-only performance monitor.
  *
  * Currently wires up:
- * - JankStats per Activity — frames >FRAME_BUDGET_MS trip a Sentry
- *   breadcrumb (category=performance, level=WARNING) plus a
+ * - JankStats per Activity — frames over budget trigger
  *   Telemetry.event(tag="Jank", name="frame", level=WARN).
  *
  * More subsystems (e.g. StrictMode) are added to this object incrementally
@@ -36,7 +30,6 @@ import java.util.concurrent.atomic.AtomicLong
  * same public API so LettaApplication can call install() unconditionally.
  */
 object DebugPerformanceMonitor {
-    private const val FRAME_BUDGET_MS = 16L
     private const val TAG_STRICT_MODE = "StrictMode"
 
     private val installed = AtomicBoolean(false)
@@ -80,7 +73,7 @@ object DebugPerformanceMonitor {
         // read on those workers — including the timeline idle long-poll
         // subscribers and the vibesync stream — trips the violation,
         // which fires penaltyLog (~30 Log.d binder calls per hit) plus
-        // penaltyListener (Sentry breadcrumb + Telemetry.error). At the
+        // penaltyListener (Telemetry.error). At the
         // typical idle-poll cadence that produces periodic ~150ms Main
         // stalls (visible as dropped taps in Settings). Build the policy
         // with the useful disk/resource detectors explicitly and skip
@@ -98,7 +91,7 @@ object DebugPerformanceMonitor {
 
         // penaltyListener is API 28+. On API 26-27 (our minSdk range
         // supports 26), fall through with penaltyLog() only — violations
-        // still land in logcat, they just won't get mirrored to Sentry.
+        // still land in logcat.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             threadPolicyBuilder.penaltyListener(strictModeExecutor) { violation ->
                 recordStrictModeViolation(policyType = "thread", violation = violation)
@@ -117,18 +110,6 @@ object DebugPerformanceMonitor {
     private fun recordStrictModeViolation(policyType: String, violation: Throwable) {
         val violationType = violation.javaClass.simpleName
         val topFrame = violation.stackTrace.firstOrNull()
-        val breadcrumb = Breadcrumb().apply {
-            category = TAG_STRICT_MODE.lowercase()
-            type = "system"
-            level = SentryLevel.WARNING
-            message = "$policyType violation: $violationType"
-            setData("policyType", policyType)
-            setData("violationType", violationType)
-            topFrame?.className?.let { setData("sourceClass", it) }
-            topFrame?.methodName?.let { setData("sourceMethod", it) }
-            setData("stacktrace", violation.stackTraceToString())
-        }
-        Sentry.addBreadcrumb(breadcrumb)
         Telemetry.error(
             tag = TAG_STRICT_MODE,
             name = "violation",
@@ -147,33 +128,8 @@ object DebugPerformanceMonitor {
             return
         }
 
-        val screenName = activity.javaClass.simpleName
-        val metricsState = PerformanceMetricsState.getHolderForHierarchy(activity.window.decorView).state
-        metricsState?.putState("screen", screenName)
-        metricsState?.putState("activity", screenName)
-
-        val frameListener = JankStats.OnFrameListener { frameData ->
-            if (!frameData.isJank) {
-                return@OnFrameListener
-            }
-
-            val durationMs = TimeUnit.NANOSECONDS.toMillis(frameData.frameDurationUiNanos)
-            if (durationMs <= FRAME_BUDGET_MS) {
-                return@OnFrameListener
-            }
-
+        val stats = trackSlowFrames(activity) { screenName, durationMs ->
             val currentFrameIndex = frameIndex.incrementAndGet()
-            val breadcrumb = Breadcrumb().apply {
-                category = "performance"
-                type = "default"
-                level = SentryLevel.WARNING
-                message = "Slow frame on $screenName"
-                setData("screen", screenName)
-                setData("durationMs", durationMs)
-                setData("frameIndex", currentFrameIndex)
-                setData("isJank", frameData.isJank)
-            }
-            Sentry.addBreadcrumb(breadcrumb)
             Telemetry.event(
                 tag = "Jank",
                 name = "frame",
@@ -183,7 +139,6 @@ object DebugPerformanceMonitor {
                 level = Telemetry.Level.WARN,
             )
         }
-        val stats = JankStats.createAndTrack(activity.window, frameListener)
         jankStatsByActivity[activity] = stats
     }
 

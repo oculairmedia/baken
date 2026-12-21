@@ -16,7 +16,6 @@ plugins {
     id("com.google.dagger.hilt.android")
     id("com.google.devtools.ksp")
     id("io.gitlab.arturbosch.detekt")
-    id("io.sentry.android.gradle")
     id("androidx.baselineprofile")
     id("com.mikepenz.aboutlibraries.plugin.android")
     id("org.jetbrains.kotlinx.kover") // version inherited from root
@@ -63,43 +62,7 @@ composeCompiler {
     metricsDestination = layout.buildDirectory.dir("compose_compiler")
 }
 
-sentry {
-    telemetry.set(false)
-    autoInstallation.enabled.set(true)
-
-    // Gate ProGuard mapping + source-context upload on the auth token being
-    // present. sentry-cli needs SENTRY_AUTH_TOKEN + SENTRY_ORG + SENTRY_PROJECT
-    // (and SENTRY_URL for our self-hosted instance at sentry.oculair.ca) to
-    // push symbols. Without them, the upload tasks abort with
-    // "An organization ID or slug is required" and fail the build. Gating
-    // lets local builds (no secrets) and fork PRs succeed, while main-branch
-    // CI on the oculairmedia/baken repo (which has the secrets) still
-    // ships mapping files so stack traces stay deobfuscated.
-    val hasSentryAuth = providers.environmentVariable("SENTRY_AUTH_TOKEN").orNull?.isNotBlank() == true
-    includeProguardMapping.set(hasSentryAuth)
-    includeSourceContext.set(hasSentryAuth)
-
-    // Org / project / URL come from the environment (populated by CI from
-    // repo secrets — see .github/workflows/android.yml). Hard-defaulting
-    // here would lock us to a single Sentry instance; env-driven keeps the
-    // build portable.
-    providers.environmentVariable("SENTRY_ORG").orNull?.takeIf { it.isNotBlank() }?.let { org.set(it) }
-    providers.environmentVariable("SENTRY_PROJECT").orNull?.takeIf { it.isNotBlank() }?.let { projectName.set(it) }
-    providers.environmentVariable("SENTRY_URL").orNull?.takeIf { it.isNotBlank() }?.let { url.set(it) }
-
-    tracingInstrumentation {
-        enabled.set(true)
-    }
-}
-
 val keystorePropsFile = rootProject.file("keystore.properties")
-val localPropsFile = rootProject.file("local.properties")
-val localProps = Properties().apply {
-    if (localPropsFile.exists()) {
-        load(localPropsFile.inputStream())
-    }
-}
-
 // ───────────────────────── Tag-driven versioning ─────────────────────────
 //
 // versionName comes from the git tag (`vX.Y.Z`) when CI builds a tagged
@@ -253,16 +216,6 @@ android {
         // Keep Play as the conservative dependency target for any future
         // library module that does not declare the distribution dimension.
         missingDimensionStrategy("distribution", "play")
-
-        // Sentry config is read at runtime by [SentryInitializer] from
-        // generated string resources. See letta-mobile-o7ob.7 — manifest
-        // meta-data can't express a float like traces.sample-rate.
-        val sentryDsn = localProps.getProperty("sentry.dsn", "")
-        val sentryEnv = localProps.getProperty("sentry.environment", "development")
-        resValue("string", "sentry_dsn", sentryDsn)
-        resValue("string", "sentry_env", sentryEnv)
-        manifestPlaceholders["SENTRY_DSN"] = sentryDsn
-        manifestPlaceholders["SENTRY_ENV"] = sentryEnv
     }
 
     flavorDimensions += "distribution"
@@ -581,11 +534,6 @@ dependencies {
 
     // Background sync
     implementation(libs.androidx.work.runtime.ktx)
-
-    // Sentry error tracking — initialized programmatically via
-    // androidx.startup in SentryInitializer. See letta-mobile-o7ob.7.
-    implementation(libs.sentry.android)
-    implementation(libs.androidx.startup.runtime)
 
     // Baseline Profile installer — reads the bundled profile and warms
     // AOT compilation on first launch. See letta-mobile-o7ob.2.1 and

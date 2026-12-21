@@ -118,7 +118,6 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### observability
 
 - [Telemetry conventions](observability/conventions.md)
-- [Sentry ANR / crash budget dashboard](observability/sentry-anr-crash-budget.md)
 - [StreamSubscriber observability](observability/stream-subscriber.md)
 
 ### performance

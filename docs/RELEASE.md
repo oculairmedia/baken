@@ -289,11 +289,7 @@ If Grafana is wired:
   is broken for the new build.
 - Watch the **Idle 404 / events ratio** panel. A sudden shift toward 100%
   idle indicates runs are happening but aren't being caught.
-- Watch the **ANR / crash budget** panel (from the performance epic) — a
-  spike within the first 2h of rollout usually means a regression slipped
-  past the pre-release gate.
-  Import path / source of truth:
-  `docs/observability/sentry-anr-crash-budget-dashboard.json`.
+- Check Play vitals and user crash reports for new regressions.
 
 Alert rules under the same dashboard will fire warnings if any open chat
 screen sees zero events for > 10 minutes (likely subscriber dead).
@@ -322,3 +318,22 @@ screen sees zero events for > 10 minutes (likely subscriber dead).
   outstanding counts immediately after bootstrap are therefore expected; the
   HEALTHY threshold intentionally allows bounded lag instead of requiring a
   literal zero-gap cursor.
+
+## Recovering Android R8 mappings
+
+Download `r8-mapping-full` or `r8-mapping-lite` from the matching release workflow run
+within 90 days (or the repository retention limit). These are **not** release assets.
+Anyone with repository read access can download Actions artifacts, so only encrypted
+mappings are retained. Store the original binary signing keystore backup securely:
+repacking it or changing its password changes the bytes needed for recovery.
+
+Unzip the artifact, then on a trusted machine, with `KEYSTORE` pointing at that backup:
+
+```bash
+umask 077
+{ printf 'baken/r8/v1:'; cat "$KEYSTORE"; } | sha256sum | cut -d' ' -f1 |
+  gpg --batch --pinentry-mode loopback --passphrase-fd 0 --no-symkey-cache \
+    --output mapping.txt --decrypt mapping.txt.gpg
+```
+
+Use `retrace mapping.txt stacktrace.txt` locally. Never attach the mapping to an issue or release.

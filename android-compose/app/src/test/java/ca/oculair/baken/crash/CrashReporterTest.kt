@@ -40,6 +40,30 @@ class CrashReporterTest {
     }
 
     @Test
+    fun `replacement record is bounded and readable before delegation`() {
+        var delegated: CrashReporter.LastCrash? = null
+        Thread.setDefaultUncaughtExceptionHandler { _, _ -> delegated = reporter.readDiagnosticRecord() }
+        seedCrash(1L, "old")
+        reporter.install()
+        val handler = requireNotNull(Thread.getDefaultUncaughtExceptionHandler())
+        handler.uncaughtException(Thread.currentThread(), IllegalStateException("x".repeat(5000)))
+
+        assertEquals("x".repeat(512), delegated?.message)
+        assertEquals(4000, delegated?.stackHead?.length)
+    }
+
+    @Test
+    fun `new records contain only local diagnostic fields`() {
+        Thread.setDefaultUncaughtExceptionHandler { _, _ -> }
+        reporter.install()
+        val handler = requireNotNull(Thread.getDefaultUncaughtExceptionHandler())
+        handler.uncaughtException(Thread.currentThread(), IllegalStateException("boom"))
+
+        val expected = setOf("timestamp", "threadName", "type", "message", "stackHead", "schemaVersion")
+        assertEquals(expected, JSONObject(crashFile().readText()).keys().asSequence().toSet())
+    }
+
+    @Test
     fun `install with no prior crash exposes null lastCrash`() {
         reporter.install()
         assertNull(reporter.lastCrash.value)
@@ -81,7 +105,7 @@ class CrashReporterTest {
                 .put("type", "java.lang.IllegalStateException")
                 .put("message", "prior boom")
                 .put("stackHead", "at ca.oculair.baken.Foo.bar")
-                .put("sentryEventId", "abc-123")
+                .put("legacyField", "abc-123")
                 .put("schemaVersion", 1)
                 .toString()
         )
@@ -91,7 +115,6 @@ class CrashReporterTest {
         val loaded = reporter.lastCrash.value
         assertNotNull(loaded)
         assertEquals("prior boom", loaded!!.message)
-        assertEquals("abc-123", loaded.sentryEventId)
     }
 
     @Test
@@ -105,7 +128,6 @@ class CrashReporterTest {
                 .put("type", "X")
                 .put("message", "m")
                 .put("stackHead", "s")
-                .put("sentryEventId", JSONObject.NULL)
                 .put("schemaVersion", 1)
                 .toString()
         )
@@ -164,7 +186,6 @@ class CrashReporterTest {
                 .put("type", "java.lang.IllegalArgumentException")
                 .put("message", message)
                 .put("stackHead", "at ca.oculair.baken.Foo.bar")
-                .put("sentryEventId", JSONObject.NULL)
                 .put("schemaVersion", 1)
                 .toString()
         )
