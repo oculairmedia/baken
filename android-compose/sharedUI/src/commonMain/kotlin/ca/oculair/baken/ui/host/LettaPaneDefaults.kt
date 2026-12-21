@@ -51,6 +51,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.host.purpose.PanePurpose
+import ca.oculair.baken.ui.text.SeparateRootSelection
 
 /** The shared containers every host starts from. Platforms override single entries on [LettaHost]. */
 object LettaPaneDefaults {
@@ -74,9 +75,11 @@ private fun SheetContainer(spec: PaneSpec, content: @Composable ColumnScope.() -
         modifier = spec.modifier.then(LocalPaneWindowSemantics.current).testTag(LettaPaneTags.SHEET),
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = purpose.dismissesOnKey),
     ) {
-        Column(modifier = Modifier.navigationBarsPadding().then(rememberPaneFocus(spec.keyDismiss())).tagged(spec.testTag)) {
-            PaneTitle(spec.title)
-            content()
+        SeparateRootSelection {
+            Column(modifier = Modifier.navigationBarsPadding().then(rememberPaneFocus(spec.keyDismiss())).tagged(spec.testTag)) {
+                PaneTitle(spec.title)
+                content()
+            }
         }
     }
 }
@@ -86,7 +89,7 @@ private fun PopoverContainer(spec: PaneSpec, content: @Composable ColumnScope.()
     val gapPx = with(LocalDensity.current) { LettaDimens.Space.sm.roundToPx() }
     val provider = remember(spec.anchor, gapPx) { AnchoredPanePositionProvider(spec.anchor, gapPx) }
     Popup(popupPositionProvider = provider, onDismissRequest = spec.onDismiss, properties = PopupProperties(focusable = true)) {
-        PaneEnter(LocalPaneWindowSemantics.current) { LettaPopoverFrame(spec, content) }
+        SeparateRootSelection { PaneEnter(LocalPaneWindowSemantics.current) { LettaPopoverFrame(spec, content) } }
     }
 }
 
@@ -98,7 +101,7 @@ private fun DialogContainer(spec: PaneSpec, width: Dp, tag: String, content: @Co
         usePlatformDefaultWidth = false,
     )
     Dialog(onDismissRequest = spec.onDismiss, properties = properties) {
-        PaneEnter(LocalPaneWindowSemantics.current) { LettaDialogFrame(spec, width, tag, content) }
+        SeparateRootSelection { PaneEnter(LocalPaneWindowSemantics.current) { LettaDialogFrame(spec, width, tag, content) } }
     }
 }
 
@@ -110,8 +113,10 @@ private fun MenuContainer(expanded: Boolean, spec: PaneSpec, content: @Composabl
         modifier = spec.modifier.then(LocalPaneWindowSemantics.current),
         shape = MaterialTheme.shapes.medium,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        content = content,
-    )
+    ) {
+        val scope = this
+        SeparateRootSelection { scope.content() }
+    }
 }
 
 /**
