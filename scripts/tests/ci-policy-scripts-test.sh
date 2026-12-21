@@ -241,6 +241,11 @@ test_job="$(
 )"
 assert_contains "$test_job" 'Run Android verification task graph'
 assert_contains "$test_job" 'name: test-workload'
+# Project snapshots are shared from main, never written by PRs or queue refs.
+assert_contains "$test_job" "if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+        uses: actions/cache@v4"
+assert_contains "$test_job" "if: github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/cache/restore@v4"
 shared_ui_job="$(
   awk '
     /^  shared-ui-desktop-tests:$/ { in_job = 1; next }
@@ -654,6 +659,10 @@ assert_contains "$win_api_job" "- name: Check Windows public API contracts
 "
 # The job itself must stay unconditional: required-test reads its result and
 # rejects `skipped`, so the skip rides green steps, never a skipped job.
+# Keep OS fallback (including node-windows-tests) and only publish verified Konan.
+assert_not_contains "$win_api_job" 'gradle-home-cache-strict-match: true'
+assert_contains "$win_api_job" "if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.konan.outputs.cache-hit != 'true' && steps.win_api.outputs.run == 'true'
+        uses: actions/cache/save@v4"
 assert_contains "$win_api_job" "$SCHEDULE_SKIP_LINE"
 assert_not_contains "$(without_schedule_skip "$win_api_job")" $'\n    if:'
 
