@@ -1,0 +1,30 @@
+{
+  "accepted": {
+    "version": 1,
+    "genesis": "18b3f7d491a7ac7223275b146bba8a26cd9f954962a9bbb9cac878009ad5a9f2",
+    "role": "DESKTOP",
+    "proof": "real_node",
+    "cursor": "d4b76a55166b9dc141f1821f9c96dfd1c558122299aaecec23ec0d64cbd303bb"
+  },
+  "cases": [
+    {"name":"accepted", "result":"ACTIVE", "requests":1},
+    {"name":"gate off", "participating":false, "result":"DISABLED", "requests":0},
+    {"name":"legacy", "version":null, "result":"UNSUPPORTED", "requests":0},
+    {"name":"future", "version":2, "result":"UNSUPPORTED", "requests":0},
+    {"name":"browser", "native":false, "result":"UNSUPPORTED", "requests":0},
+    {"name":"scoped", "scope":["a"], "result":"RESTRICTED", "requests":0},
+    {"name":"empty scope", "scope":[], "result":"RESTRICTED", "requests":0},
+    {"name":"restricted", "unrestricted":false, "result":"RESTRICTED", "requests":0},
+    {"name":"existing pair only", "role":null, "result":"CONSENT_REQUIRED", "requests":0},
+    {"name":"missing proof", "proof":"old_node_without_binding", "result":"INVALID_PROOF", "requests":0},
+    {"name":"wrong session", "proof":"bound_to_another_session", "result":"INVALID_PROOF", "requests":0},
+    {"name":"wrong key", "proof":"swapped_core_id", "result":"INVALID_PROOF", "requests":0},
+    {"name":"no signer", "answer":null, "result":"PENDING", "requests":1},
+    {"name":"wrong chain", "answer":"differentGenesis", "result":"CONFLICT", "requests":1},
+    {"name":"other member", "answer":"differentKey", "result":"CONFLICT", "requests":1},
+    {"name":"wrong role", "answer":"differentRole", "result":"CONFLICT", "requests":1},
+    {"name":"revoked", "answer":"REVOKED", "result":"RETIRED", "requests":1},
+    {"name":"rotated", "answer":"ROTATED", "result":"RETIRED", "requests":1},
+    {"name":"stale completion", "current":false, "result":"PENDING", "requests":1}
+  ]
+}
