@@ -151,8 +151,6 @@ class RuntimeProfileFilesTest {
      */
     @Test
     fun theProfileModResolvesTheWrittenBindings() = runTest {
-        val node = ProcessBuilder("node", "--version").runCatching { start().waitFor() == 0 }.getOrDefault(false)
-        assumeTrue(node, "node is not on PATH")
         val written = root.resolve("runtime").toFile()
         val environment = Bindings(idleAppServer(), operatorEnvironment(), written).profileLaunchEnvironment()
         val repo = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
@@ -167,18 +165,34 @@ class RuntimeProfileFilesTest {
             try { resolve("profile/spare", {}); } catch (e) { out.spare = "unbound"; }
             console.log(JSON.stringify(out));
         """.trimIndent()
-        val process = ProcessBuilder("node", "--input-type=module", "-e", script).apply {
-            environment().putAll(environment)
-            redirectErrorStream(true)
-        }.start()
-        val output = process.inputStream.bufferedReader().readText().trim()
-        assertEquals(0, process.waitFor(), output)
-
         assertEquals(
             """{"models":["fast","main","spare"],"main":{"handle":"lmstudio/x-main","modelSettings":{}},""" +
                 """"fast":{"handle":"openai/gpt-5.3-codex","modelSettings":{}},"spare":"unbound"}""",
-            output.lines().last(),
+            runModule(script, environment),
         )
+    }
+
+    @Test
+    fun nodePreservesQuotedImportsAndWindowsPaths() {
+        val script = """
+            const { win32 } = await import("node:path");
+            console.log(win32.basename("C:\\Profile Files\\model bindings.json"));
+        """.trimIndent()
+        assertEquals("model bindings.json", runModule(script, emptyMap()))
+    }
+
+    private fun runModule(script: String, environment: Map<String, String>): String {
+        val node = ProcessBuilder("node", "--version").runCatching { start().waitFor() == 0 }.getOrDefault(false)
+        assumeTrue(node, "node is not on PATH")
+        // Windows command-line parsing strips quotes from inline module source passed with -e.
+        val process = ProcessBuilder("node", "--input-type=module", "-").apply {
+            environment().putAll(environment)
+            redirectErrorStream(true)
+        }.start()
+        process.outputStream.bufferedWriter().use { it.write(script) }
+        val output = process.inputStream.bufferedReader().readText().trim()
+        assertEquals(0, process.waitFor(), output)
+        return output.lines().last()
     }
 
     @Test
