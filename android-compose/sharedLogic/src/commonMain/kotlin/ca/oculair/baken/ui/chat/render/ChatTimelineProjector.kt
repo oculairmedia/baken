@@ -151,26 +151,15 @@ class ChatTimelineProjector {
         val startedAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
         // letta-mobile-bglj6.13: canvas_compose receipts move across events (onto the narrating
         // message), so they are attached once over the whole timeline, after the per-event cache.
-        val scope = ProjectionScope(ownAgentId, CanvasArtifactReceipts.attach(timeline.events))
-        tailProjectionFastPath(
-            timeline = timeline,
-            prefix = prefix,
-            isActiveRunStreaming = isActiveRunStreaming,
-            scope = scope,
-        )?.let { fastProjection ->
-            emitProjectionTelemetry(
-                timeline = timeline,
-                projection = fastProjection,
-                prefix = prefix,
-                previousState = previousState,
-                startedAtMs = startedAtMs,
-            )
-            return fastProjection
-        }
+        val scope = ProjectionScope(ownAgentId, timeline, prefix, isActiveRunStreaming)
+        val result = tailProjectionFastPath(scope) ?: fullProjection(scope)
+        emitProjectionTelemetry(scope, result, previousState, startedAtMs)
+        return result
+    }
 
+    private fun fullProjection(scope: ProjectionScope): TimelineProjection {
+        val timeline = scope.timeline
         val a2uiMessages = mutableListOf<A2uiMessage>()
-        var eventsReused = 0
-        var eventsProjected = 0
         val nextCache = HashMap<TimelineProjectionKey, CachedTimelineProjectionEvent>(timeline.events.size)
         val nextRecords = ArrayList<CachedTimelineProjectionEvent>(timeline.events.size)
         val live = ArrayList<UiMessage>(timeline.events.size)
@@ -179,11 +168,10 @@ class ChatTimelineProjector {
             val key = event.projectionKey()
             val cached = projectionCache[key]?.takeIf { it.event == event }
             val projected = if (cached != null) {
-                eventsReused++
                 cached
             } else {
-                eventsProjected++
-                event.projectForCacheRecord(key, ownAgentId)
+                scope.eventsProjected++
+                event.projectForCacheRecord(key, scope.ownAgentId)
             }
             nextCache[key] = projected
             nextRecords += projected
@@ -192,325 +180,82 @@ class ChatTimelineProjector {
         }
         projectionCache = nextCache
 
-        val combined = combineOlderPrefix(prefix, live)
-        val ui = combined.toImmutableList()
-        val tailIsAssistant = timeline.events.lastOrNull().let {
-            it is TimelineEvent.Confirmed && it.messageType == TimelineMessageType.ASSISTANT
-        }
-        val pendingCount = nextRecords.count { it.isLettaServerLocalPending }
-        val confirmedCount = nextRecords.count { it.isConfirmedVisible }
-        val anyLettaServerLocalPending = pendingCount > 0
-        val anyConfirmed = confirmedCount > 0
-        // letta-mobile-dir4k: the projection layer's view of "any run is still
-        // active." Today this collapses to the same boolean as
-        // [anyLettaServerLocalPending] because `projectRunActivity.isActive`
-        // is true iff a run contains a `isPending=true` message, and only
-        // Local+SENDING events carry `isPending=true` (server-confirmed
-        // messages have it false). Naming the signal at the projection layer
-        // keeps the presence mask's intent explicit and avoids re-deriving
-        // "is the run done?" from the implementation-side Local-pending count
-        // in callers that should be reading projection facts. Group over
-        // `live` (the just-projected UiMessages), not `combined` — the older
-        // prefix is fixed and never carries active runs.
-        val anyRunActive = live
-            .groupBy { it.runId }
-            .any { (_, msgs) -> projectRunActivity(msgs, isActiveRunStreaming)?.isActive == true }
-        val liveToolCardCount = nextRecords.sumOf { it.toolCardCount }
-        val prefixToolCardCount = prefix.sumOf { it.toolCardCount() }
-        val previousSnapshot = lastProjectionSnapshot
-        val renderedNoChange = rendersIdenticallyToSnapshot(
-            previousSnapshot = previousSnapshot,
-            conversationId = timeline.conversationId,
-            ui = ui,
-            a2uiMessages = a2uiMessages,
-            anyLettaServerLocalPending = anyLettaServerLocalPending,
-            anyConfirmed = anyConfirmed,
-            tailIsAssistant = tailIsAssistant,
-            totalToolCardCount = prefixToolCardCount + liveToolCardCount,
-        )
-        val reusedSnapshotUi = if (renderedNoChange) previousSnapshot?.uiSnapshot else null
-        val result = TimelineProjection(
-            ui = reusedSnapshotUi ?: ui,
-            tailIsAssistant = tailIsAssistant,
-            anyLettaServerLocalPending = anyLettaServerLocalPending,
-            anyRunActive = anyRunActive,
-            anyConfirmed = anyConfirmed,
-            a2uiMessages = if (renderedNoChange && previousSnapshot != null) previousSnapshot.a2uiMessages else a2uiMessages,
-            toolCardCount = prefixToolCardCount + liveToolCardCount,
-            eventsReused = eventsReused,
-            eventsProjected = eventsProjected,
-            prefixEventsChecked = 0,
-            fastPath = false,
-            messageListChange = if (renderedNoChange) ChatMessageListChange.None else ChatMessageListChange.Full,
-            noChange = renderedNoChange,
-        )
-        lastProjectionSnapshot = CachedTimelineProjectionSnapshot(
+        val snapshot = CachedTimelineProjectionSnapshot(
             conversationId = timeline.conversationId,
             stablePrefixVersion = timeline.stablePrefixVersion,
             records = nextRecords,
             liveMessages = live,
-            prefix = prefix,
+            prefix = scope.prefix,
             a2uiMessages = a2uiMessages.toList(),
-            anyLettaServerLocalPending = anyLettaServerLocalPending,
-            anyRunActive = anyRunActive,
-            anyConfirmed = anyConfirmed,
-            toolCardCount = liveToolCardCount,
-            prefixToolCardCount = prefixToolCardCount,
-            uiSnapshot = ui,
-            tailIsAssistant = tailIsAssistant,
-            pendingCount = pendingCount,
-            confirmedCount = confirmedCount,
+            toolCardCount = nextRecords.sumOf { it.toolCardCount },
+            prefixToolCardCount = scope.prefix.sumOf { it.toolCardCount() },
+            uiSnapshot = combineOlderPrefix(scope.prefix, live).toImmutableList(),
+            tailIsAssistant = timeline.events.lastOrNull().isAssistant(),
+            pendingCount = nextRecords.count { it.isLettaServerLocalPending },
+            confirmedCount = nextRecords.count { it.isConfirmedVisible },
             receipts = scope.receipts,
         )
-        emitProjectionTelemetry(
-            timeline = timeline,
-            projection = result,
-            prefix = prefix,
-            previousState = previousState,
-            startedAtMs = startedAtMs,
-        )
-        return result
+        val reusable = lastProjectionSnapshot?.takeIf { snapshot.rendersSameAs(it) }
+        lastProjectionSnapshot = snapshot
+        val change = if (reusable == null) ChatMessageListChange.Full else ChatMessageListChange.None
+        return snapshot.result(scope, change, reusable, a2uiMessages)
     }
 
-    /**
-     * Scope guard: full-path no-change suppression exists for
-     * high-frequency streaming churn whose rendered output is identical to the
-     * previous snapshot. Empty timelines (open/close heartbeats) are rare,
-     * carry lifecycle meaning (loading-clear), and stay contractual FULL
-     * projections, so they are excluded here.
-     */
-    private fun rendersIdenticallyToSnapshot(
-        previousSnapshot: CachedTimelineProjectionSnapshot?,
-        conversationId: String,
-        ui: ImmutableList<UiMessage>,
-        a2uiMessages: List<A2uiMessage>,
-        anyLettaServerLocalPending: Boolean,
-        anyConfirmed: Boolean,
-        tailIsAssistant: Boolean,
-        totalToolCardCount: Int,
-    ): Boolean {
-        if (ui.isEmpty() || previousSnapshot == null) return false
-        if (previousSnapshot.conversationId != conversationId) return false
-        val snapshotToolCards = previousSnapshot.prefixToolCardCount + previousSnapshot.toolCardCount
-        return previousSnapshot.uiSnapshot == ui &&
-            previousSnapshot.a2uiMessages == a2uiMessages &&
-            previousSnapshot.anyLettaServerLocalPending == anyLettaServerLocalPending &&
-            previousSnapshot.anyConfirmed == anyConfirmed &&
-            previousSnapshot.tailIsAssistant == tailIsAssistant &&
-            snapshotToolCards == totalToolCardCount
+    private fun tailProjectionFastPath(scope: ProjectionScope): TimelineProjection? {
+        val timeline = scope.timeline
+        val previous = lastProjectionSnapshot ?: return null
+        val change = previous.tailChange(scope) ?: return null
+        val event = timeline.events.last()
+        val key = event.projectionKey()
+        val cached = projectionCache[key]?.takeIf { it.event == event }
+        val record = cached ?: event.projectForCacheRecord(key, scope.ownAgentId)
+        val replaced = previous.records.last().takeIf { change == ChatMessageListChange.ReplaceTail }
+        if (replaced != null && record.rendersSameAs(replaced)) {
+            // An invisible seqId/cursor tick still needs the current streaming latch.
+            return previous.result(scope, ChatMessageListChange.None)
+        }
+        val updated = previous.advanceTail(record, replaced, scope)
+        projectionCache[key] = record
+        lastProjectionSnapshot = updated
+        if (cached == null) scope.eventsProjected++
+        return updated.result(scope, change)
     }
 
-    private fun tailProjectionFastPath(
-        timeline: Timeline,
-        prefix: List<UiMessage>,
-        isActiveRunStreaming: Boolean,
+    private fun CachedTimelineProjectionSnapshot.advanceTail(
+        incoming: CachedTimelineProjectionEvent,
+        replaced: CachedTimelineProjectionEvent?,
         scope: ProjectionScope,
-    ): TimelineProjection? {
-        // A receipt that moved or changed touches a row other than the tail: project in full.
-        val previous = lastProjectionSnapshot?.takeIf { it.receipts == scope.receipts } ?: return null
-        if (previous.conversationId != timeline.conversationId || timeline.events.isEmpty()) return null
-        if (previous.prefix !== prefix) return null
-        // letta-mobile-ixtzn: guard against empty previous.records (e.g. after
-        // reconnect-clear or frame-before-first-message ordering). The fast path
-        // assumes ≥1 existing record to compare/extend the tail against; fall
-        // through to full projection when the list is empty.
-        if (previous.records.isEmpty()) return null
-
-        val replaceTail = timeline.events.size == previous.records.size &&
-            timeline.stablePrefixVersion == previous.stablePrefixVersion
-        val appendTail = timeline.events.size == previous.records.size + 1 &&
-            timeline.stablePrefixVersion == previous.stablePrefixVersion + 1
-        if (!replaceTail && !appendTail) return null
-
-        val tailEvent = timeline.events.last()
-        val tailKey = tailEvent.projectionKey()
-        val tailCached = projectionCache[tailKey]?.takeIf { it.event == tailEvent }
-        val tailRecord = tailCached ?: tailEvent.projectForCacheRecord(tailKey, scope.ownAgentId)
-        val tailUi = tailRecord.uiMessage?.let { scope.receipts.applyTo(tailEvent, it) }
-
-        // letta-mobile-yflpp DEDUPE: during streaming the authoritative Timeline
-        // StateFlow can re-emit ~20x/sec for the SAME visible content. The
-        // reducer (TimelineStreamReducer.replaceByServerId + copy(liveCursor=…))
-        // produces a NEW Timeline instance even when a delta merged to identical
-        // text — e.g. STALE / EQUAL / SUFFIX_DUPLICATE merge branches, or a
-        // frame that only advanced a non-rendered field like seqId/liveCursor.
-        // That makes the Timeline `!=` (so StateFlow emits) while the *rendered*
-        // tail is byte-identical to what's already on screen. Re-projecting it
-        // would allocate a fresh ChatUiState and force a full Compose
-        // recomposition over every tool card, pegging the UI thread so pointer
-        // hit-testing / gesture handling can't get a clean pass — the
-        // intermittent dead-tap-mid-stream bug.
-        //
-        // We compare the *projected* tail (uiMessage + a2ui + tool-card count +
-        // visible flags), NOT the raw event, so a tick that only changed a
-        // non-rendered field is correctly recognised as a no-op. On a match we
-        // return a no-change projection and the collector skips the uiState
-        // write entirely.
-        if (replaceTail) {
-            val previousTailRecord = previous.records.lastOrNull()
-            if (previousTailRecord != null && tailRecord.rendersSameAs(previousTailRecord)) {
-                // letta-mobile-dir4k.1: even when the projected tail is
-                // byte-identical (no rendering change), the caller may have
-                // flipped `isActiveRunStreaming` between calls — the
-                // transport's turn latch fires `Working` between tool calls
-                // and clears it on settle, and this is the seam where the
-                // "no visible diff" optimization would otherwise mask that
-                // flip. Recompute `anyRunActive` against the live+snapshot
-                // input set using the NEW `isActiveRunStreaming` value so
-                // the chip state can move down on settle while leaving
-                // everything else on the no-op fast path.
-                val recomputedAnyRunActive = previous.liveMessages
-                    .groupBy { it.runId }
-                    .any { (_, msgs) -> projectRunActivity(msgs, isActiveRunStreaming)?.isActive == true }
-                return TimelineProjection(
-                    ui = previous.uiSnapshot ?: combineOlderPrefix(prefix, previous.liveMessages).toImmutableList(),
-                    tailIsAssistant = previous.tailIsAssistant,
-                    anyLettaServerLocalPending = previous.anyLettaServerLocalPending,
-                    anyRunActive = recomputedAnyRunActive,
-                    anyConfirmed = previous.anyConfirmed,
-                    a2uiMessages = previous.a2uiMessages,
-                    toolCardCount = previous.prefixToolCardCount + previous.toolCardCount,
-                    eventsReused = previous.records.size,
-                    eventsProjected = 0,
-                    prefixEventsChecked = 0,
-                    fastPath = true,
-                    messageListChange = ChatMessageListChange.None,
-                    noChange = true,
-                )
-            }
+    ): CachedTimelineProjectionSnapshot {
+        val tailUi = incoming.uiMessage?.let { scope.receipts.applyTo(incoming.event, it) }
+        val retained = if (replaced?.uiMessage == null) liveMessages else liveMessages.dropLast(1)
+        val live = if (tailUi == null) retained else retained + tailUi
+        // Only an append can reuse the combined prefix without re-deduplicating ids.
+        val combined = when {
+            replaced != null -> combineOlderPrefix(prefix, live).toImmutableList()
+            tailUi == null -> uiSnapshot.toPersistentList()
+            else -> uiSnapshot.toMutableList().also { it.add(tailUi) }.toPersistentList()
         }
-
-        val records = previous.records.withTail(tailRecord, append = appendTail)
-        val live = if (appendTail) {
-            if (tailUi == null) previous.liveMessages else previous.liveMessages + tailUi
-        } else {
-            // Safe to call .last() here: we've already guarded for isEmpty() above.
-            val previousTailHadUi = previous.records.last().uiMessage != null
-            when {
-                previousTailHadUi && tailUi != null -> previous.liveMessages.dropLast(1) + tailUi
-                previousTailHadUi -> previous.liveMessages.dropLast(1)
-                tailUi != null -> previous.liveMessages + tailUi
-                else -> previous.liveMessages
-            }
-        }
-        val a2uiMessages = if (appendTail) {
-            previous.a2uiMessages + tailRecord.a2uiMessages
-        } else {
-            // letta-mobile-yflpp: avoid the O(history) flatMap rebuild on every
-            // streaming delta. The previous snapshot already holds the combined
-            // a2ui list; strip the previous tail's contribution (a suffix of
-            // known length) and append the new tail's, keeping this O(delta).
-            // Safe to call .last() here: we've already guarded for isEmpty() above.
-            val previousTailA2uiCount = previous.records.last().a2uiMessages.size
-            val prefixA2ui = if (previousTailA2uiCount == 0) {
-                previous.a2uiMessages
-            } else {
-                previous.a2uiMessages.subList(0, previous.a2uiMessages.size - previousTailA2uiCount)
-            }
-            prefixA2ui + tailRecord.a2uiMessages
-        }
-        // letta-mobile-flicker: avoid reallocating the full UI list on every
-        // streaming tick. Reuse the prior immutable snapshot and append only
-        // the new tail's UiMessage so Compose keeps prior keyed children stable
-        // and only the new card recomposes. Falls back to a fresh
-        // combineOlderPrefix walk if the prior snapshot is unavailable.
-        val combined = if (appendTail && previous.uiSnapshot != null) {
-            val appended = if (tailUi == null) {
-                previous.uiSnapshot
-            } else {
-                previous.uiSnapshot.toMutableList().also { it.add(tailUi) }
-            }
-            appended.toPersistentList()
-        } else if (appendTail) {
-            combineOlderPrefix(prefix, live).toPersistentList()
-        } else {
-            null
-        }
-        // letta-mobile-yflpp: track pending/confirmed as counts on the snapshot
-        // so a replaceTail can recompute the aggregate booleans in O(delta)
-        // (subtract the old tail, add the new tail) instead of re-scanning the
-        // whole history per streaming delta.
-        // Safe to call .last() here: we've already guarded for isEmpty() above.
-        val previousTailRecord = previous.records.last()
-        val pendingCount = when {
-            appendTail -> previous.pendingCount + (if (tailRecord.isLettaServerLocalPending) 1 else 0)
-            else -> previous.pendingCount -
-                (if (previousTailRecord.isLettaServerLocalPending) 1 else 0) +
-                (if (tailRecord.isLettaServerLocalPending) 1 else 0)
-        }
-        val confirmedCount = when {
-            appendTail -> previous.confirmedCount + (if (tailRecord.isConfirmedVisible) 1 else 0)
-            else -> previous.confirmedCount -
-                (if (previousTailRecord.isConfirmedVisible) 1 else 0) +
-                (if (tailRecord.isConfirmedVisible) 1 else 0)
-        }
-        val anyLettaServerLocalPending = pendingCount > 0
-        val anyConfirmed = confirmedCount > 0
-        // letta-mobile-dir4k: see full-path note above. Same shape on the
-        // fast/incremental path — group the just-built `live` list by runId
-        // and ask the projection layer whether any run is still active. The
-        // older prefix doesn't contribute (it is fixed state, never carrying
-        // an active run), so looking at `live` is both correct and the
-        // minimum scan.
-        val anyRunActive = live
-            .groupBy { it.runId }
-            .any { (_, msgs) -> projectRunActivity(msgs, isActiveRunStreaming)?.isActive == true }
-        val toolCardCount = if (appendTail) {
-            previous.toolCardCount + tailRecord.toolCardCount
-        } else {
-            // Safe to call .last() here: we've already guarded for isEmpty() above.
-            previous.toolCardCount - previous.records.last().toolCardCount + tailRecord.toolCardCount
-        }
-        val tailIsAssistant = tailEvent is TimelineEvent.Confirmed && tailEvent.messageType == TimelineMessageType.ASSISTANT
-        val ui: ImmutableList<UiMessage> = combined ?: combineOlderPrefix(prefix, live).toImmutableList()
-
-        projectionCache[tailKey] = tailRecord
-        lastProjectionSnapshot = CachedTimelineProjectionSnapshot(
-            conversationId = timeline.conversationId,
-            stablePrefixVersion = timeline.stablePrefixVersion,
-            records = records,
+        return copy(
+            stablePrefixVersion = scope.timeline.stablePrefixVersion,
+            records = records.withTail(incoming, append = replaced == null),
             liveMessages = live,
-            prefix = prefix,
-            a2uiMessages = a2uiMessages,
-            anyLettaServerLocalPending = anyLettaServerLocalPending,
-            anyRunActive = anyRunActive,
-            anyConfirmed = anyConfirmed,
-            toolCardCount = toolCardCount,
-            prefixToolCardCount = previous.prefixToolCardCount,
-            uiSnapshot = ui,
-            tailIsAssistant = tailIsAssistant,
-            pendingCount = pendingCount,
-            confirmedCount = confirmedCount,
+            a2uiMessages = replaceSurfaceSuffix(replaced, incoming),
+            toolCardCount = toolCardCount - (replaced?.toolCardCount ?: 0) + incoming.toolCardCount,
+            uiSnapshot = combined,
+            tailIsAssistant = incoming.event.isAssistant(),
+            pendingCount = pendingCount - replaced.pendingContribution() + incoming.pendingContribution(),
+            confirmedCount = confirmedCount - replaced.confirmedContribution() + incoming.confirmedContribution(),
             receipts = scope.receipts,
-        )
-        val messageListChange = if (appendTail) {
-            ChatMessageListChange.AppendTail
-        } else {
-            ChatMessageListChange.ReplaceTail
-        }
-        return TimelineProjection(
-            ui = ui,
-            tailIsAssistant = tailIsAssistant,
-            anyLettaServerLocalPending = anyLettaServerLocalPending,
-            anyRunActive = anyRunActive,
-            anyConfirmed = anyConfirmed,
-            a2uiMessages = a2uiMessages,
-            toolCardCount = previous.prefixToolCardCount + toolCardCount,
-            eventsReused = records.size - (if (tailCached == null) 1 else 0),
-            eventsProjected = if (tailCached == null) 1 else 0,
-            prefixEventsChecked = 0,
-            fastPath = true,
-            messageListChange = messageListChange,
         )
     }
 
     private fun emitProjectionTelemetry(
-        timeline: Timeline,
+        scope: ProjectionScope,
         projection: TimelineProjection,
-        prefix: List<UiMessage>,
         previousState: ChatUiState,
         startedAtMs: Long,
     ) {
+        val timeline = scope.timeline
         // letta-mobile-yflpp DEDUPE telemetry: a no-op tick never reaches the
         // UI, so don't emit a full uiProjection.snapshot (which is what made
         // the storm look like ~20 real projections/sec in logcat). Emit a
@@ -535,7 +280,8 @@ class ChatTimelineProjector {
         suppressedProjectionTick = 0
 
         projectionTelemetryTick++
-        if (projection.fastPath && timeline.events.size > 128 && projectionTelemetryTick % 16 != 1) return
+        val largeIncremental = projection.fastPath && timeline.events.size > 128
+        if (largeIncremental && projectionTelemetryTick % 16 != 1) return
 
         Telemetry.event(
             "TimelineSync",
@@ -546,7 +292,7 @@ class ChatTimelineProjector {
             "eventsProjected" attr projection.eventsProjected,
             "prefixEventsChecked" attr projection.prefixEventsChecked,
             "messageCount" attr projection.ui.size,
-            "prefixCount" attr prefix.size,
+            "prefixCount" attr scope.prefix.size,
             "toolCardCount" attr projection.toolCardCount,
             "fastPath" attr projection.fastPath,
             "isStreaming" attr previousState.isStreaming,
@@ -597,8 +343,12 @@ class ChatTimelineProjector {
     }
 
     private fun UiMessage.toolCardCount(): Int =
-        (toolCalls?.size ?: if (role == "tool" || generatedUi != null || approvalRequest != null || approvalResponse != null) 1 else 0) +
-            artifacts.size
+        (toolCalls?.size ?: standaloneCardCount()) + artifacts.size
+
+    private fun UiMessage.standaloneCardCount(): Int {
+        if (role == "tool" || generatedUi != null) return 1
+        return if (approvalRequest != null || approvalResponse != null) 1 else 0
+    }
 
     private fun TimelineEvent.isLettaServerLocalPending(): Boolean =
         this is TimelineEvent.Local && deliveryState == DeliveryState.SENDING
@@ -611,14 +361,12 @@ class ChatTimelineProjector {
         return copy(content = extraction.content)
     }
 
-    private fun UiMessage.isEmptyAfterA2uiExtraction(): Boolean =
-        content.isBlank() &&
-            generatedUi == null &&
-            toolCalls.isNullOrEmpty() &&
-            approvalRequest == null &&
-            approvalResponse == null &&
-            attachments.isEmpty() &&
-            artifacts.isEmpty()
+    private fun UiMessage.isEmptyAfterA2uiExtraction(): Boolean {
+        if (content.isNotBlank() || generatedUi != null) return false
+        if (!toolCalls.isNullOrEmpty() || approvalRequest != null) return false
+        if (approvalResponse != null || attachments.isNotEmpty()) return false
+        return artifacts.isEmpty()
+    }
 
     private companion object {
         // Sample rate for the deduped no-op telemetry counter so a long
@@ -683,11 +431,25 @@ data class TimelineProjection(
     val noChange: Boolean = false,
 )
 
+private fun TimelineEvent?.isAssistant(): Boolean =
+    this is TimelineEvent.Confirmed && messageType == TimelineMessageType.ASSISTANT
+
+private fun CachedTimelineProjectionEvent?.pendingContribution(): Int = if (this?.isLettaServerLocalPending == true) 1 else 0
+
+private fun CachedTimelineProjectionEvent?.confirmedContribution(): Int = if (this?.isConfirmedVisible == true) 1 else 0
+
 /** This list with [tail] appended, or in place of its last entry. */
 private fun <T> List<T>.withTail(tail: T, append: Boolean): List<T> = if (append) this + tail else dropLast(1) + tail
 
-/** What a projection reads besides the timeline: whose chat it is, and the compose receipts. */
-private class ProjectionScope(val ownAgentId: String?, val receipts: Map<String, List<CanvasArtifactReceipt>>)
+private class ProjectionScope(
+    val ownAgentId: String?,
+    val timeline: Timeline,
+    val prefix: List<UiMessage>,
+    val isActiveRunStreaming: Boolean,
+) {
+    val receipts = CanvasArtifactReceipts.attach(timeline.events)
+    var eventsProjected = 0
+}
 
 private data class CachedTimelineProjectionSnapshot(
     val conversationId: String,
@@ -696,24 +458,79 @@ private data class CachedTimelineProjectionSnapshot(
     val liveMessages: List<UiMessage>,
     val prefix: List<UiMessage>,
     val a2uiMessages: List<A2uiMessage>,
-    val anyLettaServerLocalPending: Boolean,
-    val anyRunActive: Boolean,
-    val anyConfirmed: Boolean,
     val toolCardCount: Int,
     val prefixToolCardCount: Int,
-    // letta-mobile-yflpp: cache the already-combined immutable UI list and tail
-    // flag so a deduped no-op tick can return the previous projection without
-    // re-running combineOlderPrefix/toImmutableList (O(history)).
-    val uiSnapshot: ImmutableList<UiMessage>? = null,
-    val tailIsAssistant: Boolean = false,
-    // letta-mobile-yflpp: counts of pending/confirmed records so the fast path
-    // can keep aggregate booleans O(delta) instead of re-scanning all records
-    // per streaming tick.
-    val pendingCount: Int = 0,
-    val confirmedCount: Int = 0,
-    /** The receipts applied to [liveMessages], to tell when they move. */
-    val receipts: Map<String, List<CanvasArtifactReceipt>> = emptyMap(),
-)
+    val uiSnapshot: ImmutableList<UiMessage>,
+    val tailIsAssistant: Boolean,
+    val pendingCount: Int,
+    val confirmedCount: Int,
+    val receipts: Map<String, List<CanvasArtifactReceipt>>,
+) {
+    private val totalCards get() = prefixToolCardCount + toolCardCount
+    private val anyPending get() = pendingCount > 0
+    private val anyConfirmed get() = confirmedCount > 0
+
+    fun tailChange(scope: ProjectionScope): ChatMessageListChange? {
+        val timeline = scope.timeline
+        // Receipts can move onto an earlier row. A changed prefix, or a reconnect
+        // with no previous records, also requires a full projection.
+        if (receipts != scope.receipts || prefix !== scope.prefix) return null
+        if (conversationId != timeline.conversationId || records.isEmpty()) return null
+        return when (timeline.events.size) {
+            records.size -> ChatMessageListChange.ReplaceTail.takeIf { timeline.stablePrefixVersion == stablePrefixVersion }
+            records.size + 1 -> ChatMessageListChange.AppendTail.takeIf { timeline.stablePrefixVersion == stablePrefixVersion + 1 }
+            else -> null
+        }
+    }
+
+    fun replaceSurfaceSuffix(
+        replaced: CachedTimelineProjectionEvent?,
+        incoming: CachedTimelineProjectionEvent,
+    ): List<A2uiMessage> {
+        val removed = replaced?.a2uiMessages?.size ?: 0
+        val retained = if (removed == 0) a2uiMessages else a2uiMessages.subList(0, a2uiMessages.size - removed)
+        return retained + incoming.a2uiMessages
+    }
+
+    // Empty open/close heartbeats are always full projections. Activity is
+    // intentionally not a rendering difference: the transport latch can flip alone.
+    fun rendersSameAs(other: CachedTimelineProjectionSnapshot): Boolean {
+        if (uiSnapshot.isEmpty() || conversationId != other.conversationId) return false
+        if (uiSnapshot != other.uiSnapshot || a2uiMessages != other.a2uiMessages) return false
+        return sameIndicators(other)
+    }
+
+    private fun sameIndicators(other: CachedTimelineProjectionSnapshot): Boolean {
+        if (anyPending != other.anyPending || anyConfirmed != other.anyConfirmed) return false
+        return tailIsAssistant == other.tailIsAssistant && totalCards == other.totalCards
+    }
+
+    private fun active(scope: ProjectionScope): Boolean = liveMessages.groupBy { it.runId }
+        .any { (_, messages) -> projectRunActivity(messages, scope.isActiveRunStreaming)?.isActive == true }
+
+    fun result(
+        scope: ProjectionScope,
+        change: ChatMessageListChange,
+        reusable: CachedTimelineProjectionSnapshot? = null,
+        fullSurfaces: List<A2uiMessage>? = null,
+    ): TimelineProjection {
+        return TimelineProjection(
+            ui = reusable?.uiSnapshot ?: uiSnapshot,
+            tailIsAssistant = tailIsAssistant,
+            anyLettaServerLocalPending = anyPending,
+            anyRunActive = active(scope),
+            anyConfirmed = anyConfirmed,
+            a2uiMessages = reusable?.a2uiMessages ?: fullSurfaces ?: a2uiMessages,
+            toolCardCount = totalCards,
+            eventsReused = records.size - scope.eventsProjected,
+            eventsProjected = scope.eventsProjected,
+            prefixEventsChecked = 0,
+            fastPath = fullSurfaces == null,
+            messageListChange = change,
+            noChange = change == ChatMessageListChange.None,
+        )
+    }
+}
 
 private data class TimelineProjectionKey(
     val source: String,
@@ -738,11 +555,9 @@ private data class CachedTimelineProjectionEvent(
      * that changed nothing visible is treated as a no-op. UiMessage and
      * A2uiMessage are data classes, so == is a deep content compare.
      */
-    fun rendersSameAs(other: CachedTimelineProjectionEvent): Boolean =
-        key == other.key &&
-            uiMessage == other.uiMessage &&
-            toolCardCount == other.toolCardCount &&
-            isLettaServerLocalPending == other.isLettaServerLocalPending &&
-            isConfirmedVisible == other.isConfirmedVisible &&
-            a2uiMessages == other.a2uiMessages
+    fun rendersSameAs(other: CachedTimelineProjectionEvent): Boolean {
+        if (key != other.key || uiMessage != other.uiMessage) return false
+        if (toolCardCount != other.toolCardCount || isLettaServerLocalPending != other.isLettaServerLocalPending) return false
+        return isConfirmedVisible == other.isConfirmedVisible && a2uiMessages == other.a2uiMessages
+    }
 }
