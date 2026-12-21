@@ -13,4 +13,5 @@ import javax.inject.Singleton
 @Singleton
 class ChatPushServiceDependencies @Inject constructor(
     val channelNotificationPublisher: ChannelNotificationPublisher,
+    val delivery: AndroidBackgroundPush,
 )
