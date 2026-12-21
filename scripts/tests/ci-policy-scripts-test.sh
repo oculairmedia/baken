@@ -852,7 +852,8 @@ detekt_job="$(
 # The required scan starts independently. Match the executable line exactly:
 # the summary repeats the command, and a suffix such as `|| true` must fail.
 assert_not_contains "$detekt_job" 'needs:'
-assert_not_contains "$detekt_job" $'\n    if:'
+assert_contains "$detekt_job" "$SCHEDULE_SKIP_LINE"
+assert_not_contains "$(without_schedule_skip "$detekt_job")" $'\n    if:'
 assert_contains "$detekt_job" $'\n    name: detekt\n'
 assert_contains "$detekt_job" $'\n          java-version: 21\n'
 assert_contains "$detekt_job" $'\n        run: ./gradlew detekt --continue -Parchitecture.strict=true\n'

@@ -814,6 +814,8 @@ jobs:
     # and web (commonMain, jvmMain, androidMain, wasmJsMain, tests, ...).
     # The changed-file guardrailDetekt rules run inside the required `test` job.
     name: detekt
+    # Keep the nightly run APK-only now that test-workload is not a prerequisite.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
