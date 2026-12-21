@@ -60,6 +60,15 @@ class IrohNodeCarrierCompatibilityTest {
             assertEquals("direct", attrs["lastSelectedPathKind"].toString())
             assertEquals("0", attrs["pathKindChanges"].toString())
             assertTrue("lostPackets" in attrs)
+            for (tag in listOf("IrohNode", "IrohTransport")) {
+                val selected = recorder.snapshot().first { it.tag == tag && it.name == "path.timeline" }
+                assertEquals("direct", selected.attrs["pathKind"].toString())
+                assertEquals("ipv4", selected.attrs["addressType"].toString())
+                val end = recorder.snapshot().first { it.tag == tag && it.name == "path.ended" }
+                assertEquals(selected.attrs.getValue("linkNumber"), end.attrs.getValue("linkNumber"))
+                assertTrue(end.attrs.getValue("elapsedMs").toString().toLong() >= 0)
+                assertTrue(end.attrs.getValue("epochMs").toString().toLong() > 0)
+            }
         }
     }
 
