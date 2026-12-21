@@ -13,6 +13,8 @@ import ca.oculair.baken.data.chat.runtime.ChatGatewayExtras
 import ca.oculair.baken.data.chat.runtime.ChatConnectionState
 import ca.oculair.baken.data.chat.runtime.ChatConversationSummary
 import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
+import ca.oculair.baken.data.chat.runtime.chatFailureMessage
+import ca.oculair.baken.data.chat.runtime.connectionInterrupted
 import ca.oculair.baken.data.chat.runtime.ChatStreamingPresence
 import ca.oculair.baken.data.chat.runtime.ConversationDeleteBehavior
 import ca.oculair.baken.data.chat.runtime.ConversationSummary
@@ -36,7 +38,6 @@ import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.conversationChanges
 import ca.oculair.baken.data.repository.observeConversationInvalidations
-import ca.oculair.baken.data.transport.ChannelTransportState
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.timeline.Timeline
@@ -269,40 +270,17 @@ class DesktopChatController(
 
     private val connectionWatcher = DesktopChatConnectionWatcher(
         scope = scope,
-        onConnected = ::onTransportConnected,
-        onDisconnected = ::onTransportDisconnected,
+        onConnected = { runCatching { reloadConversationsAndSelect(preferConversationId = null, reconnect = true) } },
+        onDisconnected = { failure ->
+            val message = failure.reason.ifBlank { if (failure.isAuthFailure) "Authentication failed" else "Connection lost" }
+            _state.update { current ->
+                current.withRuntimeState(current.runtimeState.connectionInterrupted(
+                    message, retainTranscript = !failure.isAuthFailure, reconnecting = failure.willReconnect,
+                ))
+            }
+        },
         onEscalateRetryConnection = ::retryConnection,
     )
-
-    /** A reconnect re-reads the bounded recents page, never one agent at a time, and keeps the selection. */
-    private suspend fun onTransportConnected() {
-        runCatching { reloadConversationsAndSelect(preferConversationId = null, reconnect = true) }
-    }
-
-    /** Auth failures terminate roster loading; other disconnects may reconnect. */
-    private fun onTransportDisconnected(transportState: ChannelTransportState.Disconnected) {
-        if (transportState.isAuthFailure) {
-            _state.update { current ->
-                current.withRuntimeState(
-                    ChatSessionReducer.conversationLoadFailed(
-                        state = current.runtimeState,
-                        errorMessage = transportState.reason.ifBlank { "Authentication failed" },
-                    ),
-                )
-            }
-        } else {
-            _state.update { current ->
-                current.withRuntimeState(
-                    ChatSessionReducer.streamDisconnected(
-                        state = current.runtimeState,
-                        generation = current.runtimeState.selectionGeneration,
-                        errorMessage = transportState.reason.ifBlank { "Connection lost" },
-                        statusMessage = if (transportState.willReconnect) "Reconnecting…" else "Stream disconnected",
-                    ),
-                )
-            }
-        }
-    }
 
     private val remoteSender = DesktopChatRemoteSender(
         onSendSuccess = ::onRemoteSendSucceeded,
@@ -503,8 +481,11 @@ class DesktopChatController(
         }
     }
 
+    private fun isCurrentGateway(source: DesktopChatGateway, current: () -> Boolean = { true }): Boolean =
+        !closed && gateway === source && current()
+
     private fun lookupStillCurrent(source: DesktopChatGateway, owner: ShellWorkspaceState?, check: () -> Boolean): Boolean =
-        !closed && gateway === source && workspaceOwner === owner && check()
+        isCurrentGateway(source) && workspaceOwner === owner && check()
 
     private fun reportLookupFailure(
         owner: ShellWorkspaceState?, token: CurrentFocusRequest?, error: Throwable, stillCurrent: () -> Boolean,
@@ -612,7 +593,7 @@ class DesktopChatController(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (t: Throwable) {
-            showError(t.message ?: t::class.simpleName ?: "Restore failed")
+            showError(t.chatFailureMessage("Restore failed"))
         }
     }
 
@@ -631,10 +612,10 @@ class DesktopChatController(
     fun createConversationForAgent(agentId: String, stillCurrent: () -> Boolean = { true }, onCreated: (String) -> Unit = {}) {
         if (closed || !stillCurrent()) return
         if (agentId.isBlank()) return
-        val source = gateway ?: return
+        val source = gateway
         if (source !is ChatGatewayExtras) return
         val generation = _state.value.selectionGeneration
-        val isCurrent = { !closed && gateway === source && stillCurrent() }
+        val isCurrent = { isCurrentGateway(source, stillCurrent) }
         createConversationJob?.cancel()
         createConversationJob = scope.launch {
             val failure = source.replaceUnsentChat(
@@ -648,7 +629,7 @@ class DesktopChatController(
                 onCreated(created.id.value)
             } ?: return@launch
             if (isCurrent() && ChatSessionReducer.isCurrentSelection(_state.value.runtimeState, generation)) {
-                showError(failure.message ?: failure::class.simpleName ?: "Could not create chat")
+                showError(failure.chatFailureMessage("Could not create chat"))
             }
         }
     }
@@ -661,7 +642,7 @@ class DesktopChatController(
         scope.launch {
             runCatching { gw.deleteConversation(pending); conversationList.forget(ConversationId(pending)) }
                 .onSuccess {
-                    if (!closed && gateway === gw) {
+                    if (isCurrentGateway(gw)) {
                         _state.update { current ->
                             current.withRuntimeState(current.runtimeState.withoutUnsentConversation(ConversationId(pending)))
                         }
@@ -678,7 +659,7 @@ class DesktopChatController(
         val catalogModel = params.model?.let { models.catalogLoader.requireCatalogModel(backend, models.available.value, it) }
         val agent = gw.createAgent(params.forChatCreation(catalogModel?.selectionValue, catalogModel?.models.orEmpty()))
         val conversation = createFocusedConversation(
-            agent.id, { !closed && gateway === source }, { gw.createConversation(agent.id.value) },
+            agent.id, { isCurrentGateway(source) }, { gw.createConversation(agent.id.value) },
             wrongOwner = { error("Created conversation belongs to another agent") },
         ) ?: throw CancellationException("Chat source changed")
         models.picks.seedFromHost(listOf(conversation))
@@ -1034,26 +1015,15 @@ class DesktopChatController(
             it.withRuntimeState(ChatSessionReducer.beginConversationLoad(it.runtimeState))
         }
 
-        try {
+        runCatchingCancellable {
             val nextGateway = gatewayFactory()
             bindGateway(nextGateway)
-
             ConversationModelBackend.of(nextGateway)?.let(models::load)
-
             reloadConversationsAndSelect(preferConversationId = null)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (t: Throwable) {
+        }.onFailure { failure ->
             if (closed) return
-            val message = t.message ?: t::class.simpleName ?: "Backend unavailable"
-            _state.update {
-                it.withRuntimeState(
-                    ChatSessionReducer.conversationLoadFailed(
-                        state = it.runtimeState,
-                        errorMessage = message,
-                    ),
-                )
-            }
+            val message = failure.chatFailureMessage("Backend unavailable")
+            _state.update { it.withRuntimeState(it.runtimeState.connectionInterrupted(message, retainTranscript = false)) }
         }
     }
 
@@ -1066,7 +1036,7 @@ class DesktopChatController(
         val summaries = loadConversationSummaries { conversationList.open(nextGateway, reconnect) }.let { rows ->
             rows + listOfNotNull(_state.value.selectedConversation?.takeIf { s -> rows.none { it.id == s.id } })
         }
-        if (closed || gateway !== nextGateway) return
+        if (!isCurrentGateway(nextGateway)) return
         val loadedRuntime = _state.updateAndGet { current ->
             val beforeLoad = current.runtimeState
             val loaded = ChatSessionReducer.conversationsLoaded(beforeLoad, summaries)
@@ -1095,7 +1065,7 @@ class DesktopChatController(
         if (!runtime.isRemoteBacked || runtime.connectionState !in ROSTER_REFRESHABLE_STATES) return false
         val deleting = _deletingConversationIds.value
         val summaries = loadConversationSummaries { read(nextGateway) }.filterNot { it.id in deleting }
-        if (closed || gateway !== nextGateway) return false
+        if (!isCurrentGateway(nextGateway)) return false
         mergeConversationRoster(summaries)
         return true
     }
@@ -1260,7 +1230,7 @@ class DesktopChatController(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (t: Throwable) {
-            if (isActiveSelection(generation)) hydrateFailed(generation, t.message ?: t::class.simpleName ?: "Message load failed")
+            if (isActiveSelection(generation)) hydrateFailed(generation, t.chatFailureMessage("Message load failed"))
         }
     }
 
