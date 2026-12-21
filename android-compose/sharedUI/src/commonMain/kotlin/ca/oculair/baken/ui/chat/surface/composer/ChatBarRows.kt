@@ -4,10 +4,9 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,21 +16,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import ca.oculair.baken.sharedui.resources.Res
-import ca.oculair.baken.sharedui.resources.composer_host_connecting
-import ca.oculair.baken.sharedui.resources.composer_host_offline
-import ca.oculair.baken.sharedui.resources.composer_host_online
-import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
 import ca.oculair.baken.sharedui.resources.composer_run_on
 import ca.oculair.baken.sharedui.resources.composer_run_on_busy
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.surface.touchStyle
-import ca.oculair.baken.ui.components.foundation.LettaStatusDot
-import ca.oculair.baken.ui.context.ModelPickerHost
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import ca.oculair.baken.ui.theme.LettaDimens
@@ -71,59 +61,11 @@ internal fun ChatBarRows(
         if (expanded) {
             Row(Modifier.fillMaxWidth().testTag(ComposerTestTags.CONTROLS), verticalAlignment = Alignment.CenterVertically) {
                 leading()
-                Box(Modifier.weight(1f)) { AgentControl(model) }
+                Spacer(Modifier.weight(1f))
                 model.composer.permissionMode?.let { ComposerPermissionModeLine(it, model.actions::setPermissionMode, compact = true) }
                 trailing()
             }
         }
-        model.host.modelPicker?.let { picker ->
-            ModelPickerHost(
-                picker,
-                selectedValue = model.composer.model?.currentHandle,
-                effort = composerEffortSection(model.composer.model, model.actions),
-            )
-        }
-    }
-}
-
-@Composable
-private fun AgentControl(model: ComposerModel) {
-    val current = model.composer.model
-    val usage = model.composer.contextUsage
-    if (current != null && model.showModel) {
-        ComposerModelControl(current, model.host, context = usage, supporting = { ConfirmedChatHost() })
-    } else {
-        Column {
-            val name = model.uiState.agentName
-            if (name.isNotBlank()) Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            usage?.let { ComposerContextIndicator(it, compact = true) }
-            ConfirmedChatHost()
-        }
-    }
-}
-
-@Composable
-private fun ConfirmedChatHost() {
-    val shown = LocalChatExecution.current ?: return
-    val host = shown.host ?: return
-    val tone = shown.tone ?: return
-    Row(Modifier.testTag(ComposerTestTags.HOST_LINE), verticalAlignment = Alignment.CenterVertically) {
-        val status = stringResource(
-            when (tone) {
-                LettaStatusTone.Success -> Res.string.composer_host_online
-                LettaStatusTone.Idle -> Res.string.composer_host_offline
-                else -> Res.string.composer_host_connecting
-            },
-        )
-        LettaStatusDot(tone, Modifier.semantics { contentDescription = status })
-        Text(
-            host,
-            modifier = Modifier.padding(start = LettaDimens.Space.xs),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

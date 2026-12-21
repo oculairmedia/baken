@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
-import ca.oculair.baken.data.context.ContextWindowUsageState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,12 +45,7 @@ import org.jetbrains.compose.resources.stringResource
  * the current model and effort as its state.
  */
 @Composable
-internal fun ComposerModelControl(
-    model: ChatModelUiState,
-    host: ChatSurfaceHost,
-    context: ContextWindowUsageState? = null,
-    supporting: (@Composable () -> Unit)? = null,
-) {
+internal fun ComposerModelControl(model: ChatModelUiState, host: ChatSurfaceHost) {
     val picker = host.modelPicker
     val modelLabel = model.currentLabel.ifBlank { stringResource(Res.string.composer_model_fallback) }
     val effortLabel = currentEffortLabel(model)
@@ -64,8 +58,6 @@ internal fun ComposerModelControl(
             leadingIcon = model.currentHandle?.let { ProviderIcons.forProvider(ModelCatalogNormalizer.providerPrefix(it)) },
             suffix = effortLabel,
         ),
-        trailing = context?.let { reading -> { ComposerContextIndicator(reading, compact = true) } },
-        supporting = supporting,
         onClick = { picker?.open() },
         enabled = !model.isSwitching && picker != null,
         modifier = Modifier

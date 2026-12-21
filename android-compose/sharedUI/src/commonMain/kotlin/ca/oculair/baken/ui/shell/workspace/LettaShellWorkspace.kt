@@ -16,6 +16,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,9 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
+import ca.oculair.baken.data.shell.ShellDestination
+import ca.oculair.baken.ui.chat.AgentIdentityPill
+import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -290,6 +294,7 @@ private fun WorkspaceFrame.onAppWidePage(): Boolean = state.navigation.page?.isA
 private fun WorkspaceFrame.header(): ShellWorkspaceHeaderState {
     val navigation = state.navigation
     val base = state.header.copy(
+        chatPill = chatHeaderPill(),
         history = ShellHistoryControls(navigation.canGoBack, navigation.canGoForward, host.actions.onBack, host.actions.onForward),
     )
     if (!fit.compact) return base.copy(sidebar = base.sidebar.takeIf { fit.panelFits && !onAppWidePage() })
@@ -305,6 +310,27 @@ private fun WorkspaceFrame.header(): ShellWorkspaceHeaderState {
         )
     }
     return base.copy(sidebar = null, tabs = ShellConversationTabs(), minimal = minimal)
+}
+
+@Composable
+private fun WorkspaceFrame.chatHeaderPill(): (@Composable () -> Unit)? {
+    val navigation = state.navigation
+    val page = navigation.page as? ShellDestination.Chat ?: return null
+    val agent = navigation.panel.agent
+    val id = agent.agentId ?: return null
+    if (page.agentId != null && page.agentId != id) return null
+    val execution = LocalChatExecution.current
+    val compact = fit.compact
+    val currentDrawer = drawer
+    val rail = host.actions.rail
+    val verbs = ca.oculair.baken.ui.components.LocalObjectVerbs.current
+    return remember(agent, execution, compact, currentDrawer, rail, verbs, navigation.rail.focus) {
+        val onSwitch = { if (compact) currentDrawer.open = true else rail.onAgentSelected(id) }
+        val identity = navigation.focusedIdentity(rail, onSwitch, verbs)
+        identity?.takeIf { it.agentId == id }?.let { shown ->
+            @Composable { AgentIdentityPill(shown, execution, Modifier.widthIn(max = LettaDimens.Pane.headerIdentityMaxWidth)) }
+        }
+    }
 }
 
 /**

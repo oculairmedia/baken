@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.shell.workspace
 
 import ca.oculair.baken.brand.Brand
+import ca.oculair.baken.data.shell.ShellDestination
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
@@ -52,7 +53,7 @@ internal fun ShellMinimalWorkspaceHeader(
     CompositionLocalProvider(LocalPaneWindowClass provides PaneWindowClass.Compact) {
         ProvideLettaIdiom(compact = true) {
             ShellHeaderWithPersistentControls(
-                title = minimal.identity
+                title = state.chatPill?.let { HeaderTitle.Custom(content = it) } ?: minimal.identity
                     ?.let { identity -> HeaderTitle.Custom { AgentIdentityPill(identity) } }
                     ?: HeaderTitle.Text(state.title ?: Brand.NAME),
                 modifier = modifier,
@@ -95,9 +96,12 @@ internal fun ShellWorkspaceNavigation.focusedIdentity(
     verbs: ca.oculair.baken.ui.components.ObjectVerbMenus? = null,
 ): AgentIdentity? {
     val agentId = rail.focus.selectedAgentId ?: return null
-    val name = rail.agents.firstOrNull { (id, _) -> id == agentId }?.second
-        ?: panel.agent.name.takeIf { panel.agent.agentId == agentId && it.isNotBlank() }
-        ?: agentId
+    val panelName = panel.agent.name.takeIf { panel.agent.agentId == agentId && it.isNotBlank() }
+    val name = if (page is ShellDestination.Chat) {
+        panelName ?: agentId
+    } else {
+        rail.agents.firstOrNull { (id, _) -> id == agentId }?.second ?: panelName ?: agentId
+    }
     val pinned = agentId in rail.focus.pinnedAgentIds
     val pin = verbs?.invoke(ca.oculair.baken.data.objectverbs.ObjectRef("agent", agentId), "rail", null)?.singleOrNull()
     return AgentIdentity(

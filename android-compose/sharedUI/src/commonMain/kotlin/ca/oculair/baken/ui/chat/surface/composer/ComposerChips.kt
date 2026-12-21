@@ -52,8 +52,6 @@ internal fun ComposerActionChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    trailing: (@Composable () -> Unit)? = null,
-    supporting: (@Composable () -> Unit)? = null,
 ) {
     val leadingIcon = label.leadingIcon
     Surface(
@@ -64,45 +62,36 @@ internal fun ComposerActionChip(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        val inset = if (supporting == null) LettaDimens.Space.md else LettaDimens.Space.xs
-        Column(Modifier.padding(horizontal = inset, vertical = LettaDimens.Space.xs)) {
-            ChipHeadline(label, leadingIcon, trailing)
-            supporting?.invoke()
-        }
-    }
-}
-
-@Composable
-private fun ChipHeadline(label: ComposerChipLabel, leadingIcon: ImageVector?, trailing: (@Composable () -> Unit)?) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (leadingIcon != null) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = null,
-                modifier = Modifier.size(LettaDimens.Control.iconSm),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Text(
-            text = label.text,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        label.suffix?.let { suffix ->
+        Row(
+            modifier = Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.xs),
+            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(LettaDimens.Control.iconSm),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
-                text = "$CHIP_SUFFIX_SEPARATOR $suffix",
+                text = label.text,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            label.suffix?.let { suffix ->
+                Text(
+                    text = "$CHIP_SUFFIX_SEPARATOR $suffix",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            LettaMenuIndicator(modifier = Modifier.testTag(ComposerTestTags.CHIP_CHEVRON))
         }
-        trailing?.invoke()
-        LettaMenuIndicator(modifier = Modifier.testTag(ComposerTestTags.CHIP_CHEVRON))
     }
 }
 

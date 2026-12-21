@@ -110,7 +110,8 @@ class DynamicChatBarTest {
         onNodeWithTag(VoiceModeTags.BUTTON).assertExists()
         capture("collapsed")
         input.performClick()
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertExists()
+        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
         assertTrue(plus.getUnclippedBoundsInRoot().top >= input.getUnclippedBoundsInRoot().bottom)
         onNodeWithTag(VoiceModeTags.BUTTON).assertExists()
         onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).assertExists()
@@ -118,23 +119,19 @@ class DynamicChatBarTest {
     }
 
     @Test
-    fun draftShowsOnlyConfirmedPlacementThroughMoveAndDetach() = runDesktopComposeUiTest(width = 360, height = 640) {
+    fun draftNeverDuplicatesTheHeaderPillDuringMoveOrDetach() = runDesktopComposeUiTest(width = 360, height = 640) {
         placement.value = AgentReplication(ReplicationIndicator.CaughtUp, "Server")
         panel("Review this")
-        val model = onNodeWithText("Neon", useUnmergedTree = true)
-        val holder = onNodeWithText("Server", useUnmergedTree = true)
-        assertTrue(holder.getUnclippedBoundsInRoot().top >= model.getUnclippedBoundsInRoot().bottom)
-        capture("confirmed")
+        onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
+        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithText("Server").assertDoesNotExist()
         runOnIdle { placement.value = AgentReplication(ReplicationIndicator.Moving, "Laptop") }
-        holder.assertExists()
         onNodeWithText("Laptop").assertDoesNotExist()
         runOnIdle { placement.value = AgentReplication(ReplicationIndicator.CaughtUp, "Laptop") }
-        holder.assertDoesNotExist()
-        onNodeWithText("Laptop").assertExists()
-        runOnIdle { placement.value = null }
         onNodeWithText("Laptop").assertDoesNotExist()
-        model.assertExists()
-        capture("unknown")
+        runOnIdle { placement.value = null }
+        onNodeWithText("Review this").assertExists()
+        capture("draft")
     }
 
     @Test

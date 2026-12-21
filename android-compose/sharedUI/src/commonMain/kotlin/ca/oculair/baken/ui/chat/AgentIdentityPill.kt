@@ -4,6 +4,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.semantics.contentDescription
+import ca.oculair.baken.ui.chat.placement.ChatExecution
+import ca.oculair.baken.ui.components.foundation.LettaStatusDot
+import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
+import ca.oculair.baken.sharedui.resources.agent_host_online
+import ca.oculair.baken.sharedui.resources.agent_host_offline
+import ca.oculair.baken.sharedui.resources.agent_host_connecting
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +40,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal object AgentIdentityPillTestTags {
     /** The pill's surface: one per screen, wherever it is drawn. */
+    const val HOST_LINE = "agent-identity-host"
     const val PILL = "agent_identity_pill"
 
     /** The tappable identity row inside it (tap: switch agents; long press: pin). */
@@ -46,6 +55,11 @@ internal object AgentIdentityPillTestTags {
  */
 @Composable
 fun AgentPillSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    PillSurface(modifier, compact = false, content)
+}
+
+@Composable
+private fun PillSurface(modifier: Modifier, compact: Boolean, content: @Composable () -> Unit) {
     Surface(
         modifier = modifier,
         shape = CircleShape,
@@ -53,7 +67,8 @@ fun AgentPillSurface(modifier: Modifier = Modifier, content: @Composable () -> U
         contentColor = Color.White,
     ) {
         ProvideTextStyle(MaterialTheme.typography.titleLarge) {
-            Box(Modifier.padding(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.md)) {
+            val vertical = if (compact) LettaDimens.Space.hair else LettaDimens.Space.md
+            Box(Modifier.padding(horizontal = LettaDimens.Space.lg, vertical = vertical)) {
                 content()
             }
         }
@@ -74,13 +89,18 @@ data class AgentIdentity(
  * The agent at a glance - avatar, name and favourite mark in [AgentPillSurface]. The phone canvas
  * mode also keeps this pill where the header was; tap and long-press actions stay available.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
+    AgentIdentityPill(identity, null, modifier)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun AgentIdentityPill(identity: AgentIdentity, placement: ChatExecution?, modifier: Modifier = Modifier) {
     val agentId = identity.agentId
     val name = identity.name
     val switchAgentLabel = stringResource(Res.string.chat_surface_canvas_switch_agent)
-    AgentPillSurface(modifier.testTag(AgentIdentityPillTestTags.PILL)) {
+    PillSurface(modifier.testTag(AgentIdentityPillTestTags.PILL), compact = placement != null) {
         Row(
             modifier = Modifier
                 .testTag(AgentIdentityPillTestTags.TRIGGER)
@@ -105,12 +125,15 @@ fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(end = LettaDimens.Space.xs),
                 live = !mascotAtWork(agentId),
             )
-            Text(
-                text = name,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(
+                    text = name,
+                    style = if (placement == null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (placement != null) ConfirmedChatHost(placement)
+            }
             if (identity.isFavorite) {
                 Icon(
                     LettaIcons.Star,
@@ -120,6 +143,30 @@ fun AgentIdentityPill(identity: AgentIdentity, modifier: Modifier = Modifier) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ConfirmedChatHost(shown: ChatExecution) {
+    val host = shown.host ?: return
+    val tone = shown.tone ?: return
+    Row(Modifier.testTag(AgentIdentityPillTestTags.HOST_LINE), verticalAlignment = Alignment.CenterVertically) {
+        val status = stringResource(
+            when (tone) {
+                LettaStatusTone.Success -> Res.string.agent_host_online
+                LettaStatusTone.Idle -> Res.string.agent_host_offline
+                else -> Res.string.agent_host_connecting
+            },
+        )
+        LettaStatusDot(tone, Modifier.semantics { contentDescription = status })
+        Text(
+            host,
+            modifier = Modifier.padding(start = LettaDimens.Space.xs),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.LightGray,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

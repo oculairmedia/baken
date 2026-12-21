@@ -94,6 +94,8 @@ data class ShellWorkspaceHeaderState(
      */
     val minimal: ShellMinimalHeader? = null,
     val history: ShellHistoryControls = ShellHistoryControls(),
+    /** The focused chat identity, carrying its confirmed placement into inline and hoisted headers. */
+    val chatPill: (@Composable () -> Unit)? = null,
 )
 
 object ShellWorkspaceHeaderTags {
@@ -120,6 +122,7 @@ fun ShellWorkspaceHeader(state: ShellWorkspaceHeaderState, modifier: Modifier = 
         leading = {
             ShellHistoryButtons(state.history)
             state.sidebar?.let { ShellSidebarToggleButton(it) }
+            state.chatPill?.invoke()
         },
         title = headerTitle(state.labelled(), dragLaneWidth),
         modifier = modifier,
@@ -188,7 +191,7 @@ private fun headerTitle(state: ShellWorkspaceHeaderState, dragLaneWidth: Dp): He
                 },
             )
         }
-        identity != null -> HeaderTitle.Custom {
+        identity != null && state.chatPill == null -> HeaderTitle.Custom {
             // A fixed max width, not a weight: the free width stays the window's drag lane.
             NowActiveIdentity(
                 state = identity,

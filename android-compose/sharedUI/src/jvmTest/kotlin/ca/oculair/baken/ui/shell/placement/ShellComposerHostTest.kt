@@ -14,6 +14,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import ca.oculair.baken.ui.chat.AgentIdentityPillTestTags
+import ca.oculair.baken.data.shell.ShellDestination
+import java.io.File
+import javax.imageio.ImageIO
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasAnyAncestor
@@ -115,13 +122,37 @@ class ShellComposerHostTest {
     }
 
     private fun ComposeUiTest.hostLines() =
-        onAllNodesWithTag(ComposerTestTags.HOST_LINE, useUnmergedTree = true).fetchSemanticsNodes()
+        onAllNodesWithTag("agent-identity-host", useUnmergedTree = true).fetchSemanticsNodes()
 
     private fun ComposeUiTest.awaitHostLine() = waitUntil(timeoutMillis = 10_000) { hostLines().isNotEmpty() }
 
     private fun ComposeUiTest.hostHasText(text: String): Boolean =
-        onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag(ComposerTestTags.HOST_LINE)), useUnmergedTree = true)
+        onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("agent-identity-host")), useUnmergedTree = true)
             .fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun headerRendersNameAloneThenConfirmedDeviceThenNameAlone() {
+        val stream = MutableStateFlow<AgentReplication?>(null)
+        window(360.dp, stream) {
+            val pill = onNodeWithTag(AgentIdentityPillTestTags.PILL)
+            val inside = hasAnyAncestor(hasTestTag(AgentIdentityPillTestTags.PILL))
+            val name = onNode(hasText("Ada") and inside, useUnmergedTree = true)
+            val host = onNode(hasText("server") and inside, useUnmergedTree = true)
+            val directory = File("build/reports/dynamic-chat-bar").apply { mkdirs() }
+            name.assertExists()
+            host.assertDoesNotExist()
+            ImageIO.write(pill.captureToImage().toAwtImage(), "png", directory.resolve("unknown.png"))
+            runOnIdle { stream.value = AgentReplication(ReplicationIndicator.CaughtUp, "server") }
+            awaitHostLine()
+            assertTrue(host.getUnclippedBoundsInRoot().top >= name.getUnclippedBoundsInRoot().bottom)
+            onNode(hasText("Neon") and inside, useUnmergedTree = true).assertDoesNotExist()
+            ImageIO.write(pill.captureToImage().toAwtImage(), "png", directory.resolve("confirmed.png"))
+            runOnIdle { stream.value = null }
+            host.assertDoesNotExist()
+            name.assertExists()
+            assertTrue(hostLines().isEmpty())
+        }
+    }
 
     @Test
     fun hostLineShowsConfirmedHostNameAndStaysOnOneLineAtEveryWidth() = Widths.forEach { width ->
@@ -196,6 +227,7 @@ class ShellComposerHostTest {
     private fun workspaceState(layout: ShellWorkspaceLayout) = LettaShellWorkspaceState(
         header = ShellWorkspaceHeaderState(title = "Window title"),
         navigation = ShellWorkspaceNavigation(
+            page = ShellDestination.Chat(OpenAgent),
             rail = ShellLibraryRailState(agents = listOf(OpenAgent to "Ada"), focus = ShellRailFocus(selectedAgentId = OpenAgent)),
             panel = ShellAgentPanelState(agent = ShellPanelAgent(name = "Ada", agentId = OpenAgent)),
         ),
