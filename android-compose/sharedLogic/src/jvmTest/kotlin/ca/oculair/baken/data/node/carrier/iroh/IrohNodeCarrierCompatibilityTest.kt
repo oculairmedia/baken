@@ -16,6 +16,8 @@ import ca.oculair.baken.data.node.serveIrohCarrierLink
 import ca.oculair.baken.data.transport.iroh.bindLoopbackEndpoint
 import ca.oculair.baken.data.transport.iroh.loopbackHostBinding
 import ca.oculair.baken.data.transport.iroh.release
+import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.TelemetryRecorder
 import computer.iroh.Endpoint
 import java.util.UUID
 import kotlin.test.Test
@@ -26,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -43,6 +46,23 @@ import kotlinx.serialization.json.booleanOrNull
  * default `:sharedLogic:jvmTest`.
  */
 class IrohNodeCarrierCompatibilityTest {
+    @Test
+    fun incomingSessionReportsSelectedPathAlongsideFinalPacketStats() = onHost { host, carrier, scope ->
+        val address = NodeAddress("iroh://${host.ticketString()}")
+        val recorder = TelemetryRecorder()
+        Telemetry.installRecorder(recorder).use {
+            val session = NodeSession.open(carrier, NodeOpenRequest(address, NodeCredential.Token(TOKEN)), scope)
+            session.close()
+            fun closed() = recorder.snapshot().firstOrNull { it.tag == "IrohNode" && it.name == "connection.closed" }
+            withTimeout(5.seconds) { while (closed() == null) delay(10) }
+            val attrs = checkNotNull(closed()).attrs
+            assertEquals("direct", attrs["initialPathKind"].toString())
+            assertEquals("direct", attrs["lastSelectedPathKind"].toString())
+            assertEquals("0", attrs["pathKindChanges"].toString())
+            assertTrue("lostPackets" in attrs)
+        }
+    }
+
     @Test
     fun aNodeSessionOverTheIrohCarrierTalksToAnExistingHostUnchanged() = onHost { host, carrier, scope ->
         val address = NodeAddress("iroh://${host.ticketString()}")

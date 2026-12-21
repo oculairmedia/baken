@@ -8,13 +8,17 @@ import ca.oculair.baken.util.attr
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-internal fun recordConnectionClosed(remoteEndpoint: Pair<String, TelemetryValue>, connection: Connection) {
+internal fun recordConnectionClosed(
+    remoteEndpoint: Pair<String, TelemetryValue>,
+    connection: Connection,
+    pathAttributes: List<Pair<String, TelemetryValue>>,
+) {
     Telemetry.event(
         "IrohNode", "connection.closed",
         attrs = arrayOf(
             remoteEndpoint,
             "closeReason" attr IrohDiagnostics.closeReason(connection),
-        ) + IrohDiagnostics.connectionStatsAttributes(runCatching { connection.stats() }.getOrNull()).toTypedArray(),
+        ) + pathAttributes + IrohDiagnostics.connectionStatsAttributes(runCatching { connection.stats() }.getOrNull()),
     )
 }
 

@@ -5,6 +5,7 @@ import com.github.ajalt.clikt.parameters.groups.provideDelegate
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.validate
 import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.int
 import ca.oculair.baken.cli.commands.a2a.MailboxWakePlacement
@@ -130,6 +131,13 @@ class AppServerServeIrohCommand : CliktCommand(
         help = "UDP port to bind the Iroh endpoint on. Pinning a port (plus a persisted " +
             "secret key) keeps the ticket/dial URL STABLE across restarts. 0 = random.",
     ).default("0")
+
+    private val irohBindIpv4 by option(
+        "--iroh-bind-ipv4",
+        envvar = "LETTA_IROH_BIND_IPV4",
+        help = "Local IPv4 address to bind instead of all interfaces. Other local IPv4 paths (including VPNs) " +
+            "will not be advertised. Does not disable IPv6 or relays.",
+    ).default("0.0.0.0").validate { require(isBindIpv4(it)) { "Expected a local dotted-decimal IPv4 address" } }
 
     private val irohSecretKeyPath by option(
         "--iroh-secret-key-file",
@@ -590,7 +598,7 @@ class AppServerServeIrohCommand : CliktCommand(
         modelExposureFile = resolvedModelExposureFile(),
         requestTimeoutMs = requestTimeout.toLong(),
         endpoint = NodeEndpointConfig(
-            bindAddr = "0.0.0.0:$irohPort",
+            bindAddr = "$irohBindIpv4:$irohPort",
             secretKeyPath = irohSecretKeyPath,
             relay = if (coreOptions.directOnly) IrohRelayConfig.Disabled else IrohRelayConfig.Default,
         ),
@@ -866,7 +874,7 @@ class AppServerServeIrohCommand : CliktCommand(
         println("[iroh-app-server] Ticket: ${irohEndpoint.ticketString()}")
         val port = irohPort.toIntOrNull() ?: 0
         if (port <= 0) return
-        val lanAddrs = lanAddresses(port)
+        val lanAddrs = if (irohBindIpv4 == "0.0.0.0") lanAddresses(port) else listOf("$irohBindIpv4:$port")
         if (lanAddrs.isNotEmpty()) {
             println("[iroh-app-server] Short URL: iroh://$nodeId@${lanAddrs.joinToString(",")}")
         }
@@ -885,6 +893,12 @@ class AppServerServeIrohCommand : CliktCommand(
     } catch (_: Exception) {
         emptyList()
     }
+}
+
+/** Accept only canonical IPv4 literals; never resolve a name or permit an embedded port. */
+internal fun isBindIpv4(value: String): Boolean {
+    val parts = value.split('.')
+    return parts.size == 4 && parts.all { it.toUByteOrNull()?.toString() == it }
 }
 
 /** The shutdown drain bound from the CLI option: a negative value clamps to zero (close at once). */

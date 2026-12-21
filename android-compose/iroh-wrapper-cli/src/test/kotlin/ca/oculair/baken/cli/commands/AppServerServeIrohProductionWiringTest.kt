@@ -29,6 +29,15 @@ import kotlin.time.Duration.Companion.hours
 
 class AppServerServeIrohProductionWiringTest {
     @Test
+    fun ipv4BindAcceptsOnlyCanonicalLiterals() {
+        assertTrue(isBindIpv4("0.0.0.0"))
+        assertTrue(isBindIpv4("192.0.2.5"))
+        listOf("host", "::1", "1.2.3.4:4501", "1.2.3.256", "1.2.3.04", "1.2.3").forEach {
+            assertFalse(isBindIpv4(it), it)
+        }
+    }
+
+    @Test
     fun `notebook listener requires a separate explicit peer allowlist`() {
         val peer = "a".repeat(64)
         assertEquals(null, parseNotebookPeers(null, null))
