@@ -123,7 +123,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### performance
 
 - [Chat pinch-to-zoom performance note](performance/chat-pinch-zoom.md)
-- [Production JankStats Sampling](performance/jankstats-production-sampling.md)
+- [Android JankStats sampling](performance/jankstats-production-sampling.md)
 - [Android perf regression gate](performance/perf-gate.md)
 - [Android performance playbook \(v1\)](performance/playbook.md)
 - [App Performance Score History](performance/score-history.md)
