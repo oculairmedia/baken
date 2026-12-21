@@ -89,9 +89,14 @@ class CoreIdentityProcess internal constructor(
     /** Resolves the read-only diagnostics port only while the native handle is bound. */
     val diagnostics: Flow<CoreDiagnosticsSource?> = activation.diagnostics
 
+    /** Fence an isolated owned child before its boot summary is available for native startup. */
+    internal fun announceCronFence() {
+        cronFence.value
+    }
+
     /** Starts after the desktop prewarm without waiting for disk or native code on the UI thread. */
     fun start() {
-        cronFence.value
+        announceCronFence()
         activation.start()
     }
 
