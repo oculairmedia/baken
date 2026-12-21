@@ -84,17 +84,20 @@ private class WriterProbe(private val fault: String) : CoreNodeHandle by unusedC
 
 /** Contract harness, not a claim about a launched child or persisted restart recovery. */
 class ManagedFenceHarnessTest {
+    private val rows = runtimeV2.getValue("admission").jsonArray.map { it.jsonObject }
+
     @Test
     fun unmodifiedV1FailsManagedNoLogCase() = runTest {
         val probe = WriterProbe("missing_log")
         val admission = probe.unprotected().admission(scratchAgent)
         assertEquals(InputAdmission.Admit, admission)
-        assertFailsWith<IllegalStateException> { checkStart("missing_log", "unavailable", admission == InputAdmission.Admit) }
+        val missing = rows.single { it.text("fault") == "missing_log" }
+        assertEquals("unavailable", missing.text("decision"))
+        assertFailsWith<IllegalStateException> { checkStart(missing, admission == InputAdmission.Admit) }
     }
 
     @Test
     fun checksAllStartPaths() = runTest {
-        val rows = runtimeV2.getValue("admission").jsonArray.map { it.jsonObject }
         val faults = rows.map { it.text("fault") }
         assertEquals(faults.size, faults.distinct().size, "each scenario must have exactly one decision")
         assertEquals(
@@ -106,21 +109,22 @@ class ManagedFenceHarnessTest {
         )
         for (row in rows) {
             val fault = row.text("fault")
-            val expected = row.text("decision")
             fun fresh() = WriterProbe(fault).binding()
             val local = fresh().admission(scratchAgent)
-            checkStart(fault, expected, local == InputAdmission.Admit)
+            checkStart(row, local == InputAdmission.Admit)
             val fields = fresh().admission(scratchAgent).refusalFields()
             val dispatch = checkNotNull(fresh().dispatchCheck())(scratchAgent)
-            checkStart(fault, expected, fields == null)
-            checkStart(fault, expected, dispatch == null)
-            checkRefusal(fault, expected, fields, dispatch)
-            checkCron(fault, expected, fresh(), queued = false)
-            checkCron(fault, expected, fresh(), queued = true)
+            checkStart(row, fields == null)
+            checkStart(row, dispatch == null)
+            checkRefusal(row, fields, dispatch)
+            checkCron(row, fresh(), queued = false)
+            checkCron(row, fresh(), queued = true)
         }
     }
 
-    private fun checkRefusal(fault: String, expected: String, fields: JsonObject?, dispatch: String?) {
+    private fun checkRefusal(row: JsonObject, fields: JsonObject?, dispatch: String?) {
+        val fault = row.text("fault")
+        val expected = row.text("decision")
         // RH-3 dispatch carries only the holder hint. The input response also distinguishes moving by state.
         val error = when (expected) {
             "admit" -> return
@@ -139,12 +143,14 @@ class ManagedFenceHarnessTest {
         assertEquals(state, fields["placement"]?.jsonObject?.text("state"), fault)
     }
 
-    private fun checkStart(fault: String, expected: String, admitted: Boolean) {
+    private fun checkStart(row: JsonObject, admitted: Boolean) {
+        val fault = row.text("fault")
+        val expected = row.text("decision")
         if (admitted && expected != "admit") error("old writer ran: $fault")
         assertEquals(expected == "admit", admitted, fault)
     }
 
-    private suspend fun checkCron(fault: String, expected: String, binding: AgentPlacementGate, queued: Boolean) {
+    private suspend fun checkCron(row: JsonObject, binding: AgentPlacementGate, queued: Boolean) {
         val cron = CronPlacementFence()
         val session = CronSession("child")
         val ids = listOf(CronOccurrenceId("probe@0"))
@@ -154,10 +160,11 @@ class ManagedFenceHarnessTest {
         }
         cron.gate = binding
         val answer = cron.ask(session, scratchAgent, ids)
-        checkStart(fault, expected, answer == CronFenceAnswer.Admit)
+        checkStart(row, answer == CronFenceAnswer.Admit)
         if (answer is CronFenceAnswer.Skip) {
+            val expected = row.text("decision")
             val reason = if (expected == "unavailable") AgentPlacementGate.UNAVAILABLE else expected
-            assertEquals(reason, answer.reason.wire, fault)
+            assertEquals(reason, answer.reason.wire, row.text("fault"))
         }
     }
 }
