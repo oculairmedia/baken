@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.model.MessageContentPart
 import kotlin.jvm.JvmInline
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,12 @@ data class QueuedChatSend(
     val text: String,
     val attachments: List<MessageContentPart.Image> = emptyList(),
     val attempt: Long = 0,
+    /** Local operation, distinct from message text. */
+    val kind: QueuedKind = QueuedKind.Message,
+    /** A failed operation remains visible in its original position. */
+    val failure: String? = null,
+    /** True while the move is committed or awaiting reattachment. */
+    val executing: Boolean = false,
 )
 
 /**
@@ -167,7 +174,16 @@ class ChatSendQueue {
         return true
     }
 
-    /** An emptied queue drops its entry, so a later pause cannot latch onto nothing. */
+    /** Update an item in place, atomically pausing on failure. */
+    internal fun replace(item: QueuedChatSend) {
+        updateQueue(item.conversationId) { queue ->
+            queue.copy(
+                items = queue.items.map { if (it.id == item.id) item else it },
+                paused = queue.paused || item.failure != null,
+            )
+        }
+    }
+
     private fun updateQueue(
         conversationId: QueueConversationId,
         transform: (ConversationSendQueue) -> ConversationSendQueue,

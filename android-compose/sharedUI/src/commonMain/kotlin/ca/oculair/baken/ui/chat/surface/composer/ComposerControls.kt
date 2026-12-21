@@ -104,13 +104,18 @@ internal fun ComposerControlRow(model: ComposerModel, onAttachImage: () -> Unit)
             if (narrow && usage != null) WrappedControlsRow { ComposerContextIndicator(usage) }
         }
         // The one model picker: the control, `/models` and a run error's "Switch model" open it.
-        model.host.modelPicker?.let { picker ->
-            ModelPickerHost(
-                picker,
-                selectedValue = model.composer.model?.currentHandle,
-                effort = composerEffortSection(model.composer.model, model.actions),
-            )
-        }
+        ComposerModelPickerHost(model)
+    }
+}
+
+@Composable
+internal fun ComposerModelPickerHost(model: ComposerModel) {
+    model.host.modelPicker?.let { picker ->
+        ModelPickerHost(
+            picker,
+            selectedValue = model.composer.model?.currentHandle,
+            effort = composerEffortSection(model.composer.model, model.actions),
+        )
     }
 }
 

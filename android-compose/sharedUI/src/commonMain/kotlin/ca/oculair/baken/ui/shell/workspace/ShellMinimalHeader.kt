@@ -1,8 +1,7 @@
 package ca.oculair.baken.ui.shell.workspace
 
 import ca.oculair.baken.brand.Brand
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.widthIn
+import ca.oculair.baken.data.shell.ShellDestination
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
@@ -13,7 +12,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import ca.oculair.baken.ui.components.foundation.LettaIcon
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.shell_open_navigation
@@ -28,7 +26,6 @@ import ca.oculair.baken.ui.shell.header.HeaderAction
 import ca.oculair.baken.ui.shell.header.HeaderControls
 import ca.oculair.baken.ui.shell.header.HeaderTitle
 import ca.oculair.baken.ui.shell.header.ShellHeaderWithPersistentControls
-import ca.oculair.baken.ui.shell.placement.ShellHeaderHostChip
 import ca.oculair.baken.ui.shell.rail.ShellAgentRailActions
 import org.jetbrains.compose.resources.stringResource
 
@@ -56,18 +53,13 @@ internal fun ShellMinimalWorkspaceHeader(
     CompositionLocalProvider(LocalPaneWindowClass provides PaneWindowClass.Compact) {
         ProvideLettaIdiom(compact = true) {
             ShellHeaderWithPersistentControls(
-                title = minimal.identity
+                title = state.chatPill?.let { HeaderTitle.Custom(content = it) } ?: minimal.identity
                     ?.let { identity -> HeaderTitle.Custom { AgentIdentityPill(identity) } }
                     ?: HeaderTitle.Text(state.title ?: Brand.NAME),
                 modifier = modifier,
                 search = state.search,
                 controls = HeaderControls(
-                    actions = listOfNotNull(
-                        state.replication?.takeIf { it.confirmedHostName != null }?.let { shown ->
-                            HeaderAction.Custom {
-                                Box(Modifier.widthIn(max = MAX_COMPACT_CHIP_WIDTH)) { ShellHeaderHostChip(shown) }
-                            }
-                        },
+                    actions = listOf(
                         HeaderAction.Custom { ShellDrawerMenuButton(minimal.onOpenNavigation) },
                     ),
                 ),
@@ -75,8 +67,6 @@ internal fun ShellMinimalWorkspaceHeader(
         }
     }
 }
-
-private val MAX_COMPACT_CHIP_WIDTH = 160.dp
 
 /** The phone header's drawer opener: a black round button with a white menu glyph. */
 @Composable
@@ -106,9 +96,12 @@ internal fun ShellWorkspaceNavigation.focusedIdentity(
     verbs: ca.oculair.baken.ui.components.ObjectVerbMenus? = null,
 ): AgentIdentity? {
     val agentId = rail.focus.selectedAgentId ?: return null
-    val name = rail.agents.firstOrNull { (id, _) -> id == agentId }?.second
-        ?: panel.agent.name.takeIf { panel.agent.agentId == agentId && it.isNotBlank() }
-        ?: agentId
+    val panelName = panel.agent.name.takeIf { panel.agent.agentId == agentId && it.isNotBlank() }
+    val name = if (page is ShellDestination.Chat) {
+        panelName ?: agentId
+    } else {
+        rail.agents.firstOrNull { (id, _) -> id == agentId }?.second ?: panelName ?: agentId
+    }
     val pinned = agentId in rail.focus.pinnedAgentIds
     val pin = verbs?.invoke(ca.oculair.baken.data.objectverbs.ObjectRef("agent", agentId), "rail", null)?.singleOrNull()
     return AgentIdentity(

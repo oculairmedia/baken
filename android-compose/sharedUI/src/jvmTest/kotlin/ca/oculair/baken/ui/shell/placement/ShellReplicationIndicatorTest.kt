@@ -30,6 +30,7 @@ import ca.oculair.baken.core.ffi.MembershipView
 import ca.oculair.baken.core.ffi.PeerAddress
 import ca.oculair.baken.core.ffi.PeerPresence
 import ca.oculair.baken.core.ffi.ReplicationStatus
+import ca.oculair.baken.data.desktopshell.ShellLayoutReducer
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.membership.agentReplicationSource
@@ -89,7 +90,7 @@ private val Slack = 1.dp
 /**
  * replication-v1 R-10 through the real path: a core node's replication, membership and presence streams, driven by the
  * shared fixture `replication/replication-v1.json`, fold through the host's source into the workspace, which draws one
- * quiet chip in the agent panel and the header. Caught up, behind by N and holder offline each read as the fixture says;
+ * quiet chip in the agent panel. Caught up, behind by N and holder offline each read as the fixture says;
  * at every checked width the chip stays inside the window and on one line; a wide window's tap shows the members view
  * beside the page, a phone offers no tap; a host with no source shows nothing.
  */
@@ -131,6 +132,9 @@ class ShellReplicationIndicatorTest {
             val store = ShellLayoutConfigStore(InMemorySecureSettingsStore(), "shell.replication.lanes")
             store.commit(ShellLayoutConfig.Default)
             val source = node?.let { flowOf<CoreNodeHandle?>(it).agentReplicationSource() }
+            // The panel is hidden at intermediate widths; exercise its drawer presentation there.
+            val drawer = ShellLayoutReducer.defaultCollapsedForWidth(width.value)
+            val host = shellHost(drawer)
             setContent {
                 val input = if (width < LettaDimens.Pane.wideBreakpoint) LettaHost(input = LettaInput.Touch) else LettaHost.Pointer
                 ProvideLettaHost(input) {
@@ -139,8 +143,12 @@ class ShellReplicationIndicatorTest {
                             LocalAgentReplicationSource provides source,
                             LocalShellMembers provides MutableStateFlow(SettingsSectionModel("members", "Devices", emptyList())),
                         ) {
-                            val layout = ShellWorkspaceLayout(lanes = store.config.collectAsState().value, lanesStore = store)
-                            LettaShellWorkspace(state(layout), shellHost(), Modifier.size(width, WindowHeight))
+                            val layout = ShellWorkspaceLayout(
+                                lanes = store.config.collectAsState().value,
+                                lanesStore = store,
+                                forceCompact = drawer,
+                            )
+                            LettaShellWorkspace(state(layout), host, Modifier.size(width, WindowHeight))
                         }
                     }
                 }
@@ -150,7 +158,7 @@ class ShellReplicationIndicatorTest {
         }
 
     private fun ComposeUiTest.chips() = onAllNodes(
-        hasTestTag(ShellReplicationTags.CHIP) or hasTestTag(ShellReplicationTags.HEADER_CHIP),
+        hasTestTag(ShellReplicationTags.CHIP),
         useUnmergedTree = true,
     ).fetchSemanticsNodes()
 
@@ -232,8 +240,7 @@ class ShellReplicationIndicatorTest {
         layout = layout,
     )
 
-    /** An inline header, so the header's chip is drawn in the window the test sees. */
-    private fun shellHost() = LettaShellWorkspaceHost(
+    private fun shellHost(compact: Boolean) = LettaShellWorkspaceHost(
         actions = ShellWorkspaceNavigationActions(),
         slots = LettaShellWorkspaceSlots(
             main = { modifier -> Box(modifier.testTag(PageTag)) },
@@ -242,7 +249,7 @@ class ShellReplicationIndicatorTest {
             overlays = {},
         ),
         chrome = ShellWindowChrome.Inline,
-        drawer = ShellWorkspaceDrawer(),
+        drawer = ShellWorkspaceDrawer().apply { open = compact },
         events = ShellWorkspaceEvents(),
     )
 

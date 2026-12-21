@@ -795,7 +795,7 @@ class IrohChannelTransport(
         val startedAt = kotlin.time.TimeSource.Monotonic.markNow()
         // 1. Ask the server to abort this turn's run so it emits its own authoritative terminal
         //    (and closes open tool calls). Keyed by this conversation's runtime scope.
-        val outcome = abortTurnWithin(turn, serverTerminalWaitMs, transportScope) { supervisor.ready().turnEngine }
+        val outcome = abortTurnWithin(turn, serverTerminalWaitMs, transportScope, turn::awaitEngineOrEnd)
         // Reported before the terminal wait: a Stop the server did not confirm must reach the
         // caller while the turn is still stopping, not after a synthetic terminal settled it.
         turn.stopOutcome.complete(outcome)

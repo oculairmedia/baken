@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.session
 
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.chat.send.ChatSendQueueControls
 import ca.oculair.baken.data.chat.send.ConversationSendQueue
 import ca.oculair.baken.data.chat.send.QueueConversationId
@@ -23,6 +24,9 @@ interface ChatSendQueueSource {
 
     /** A send during an active run is queued rather than refused. */
     val canQueueWhileStreaming: StateFlow<Boolean>
+
+    /** Returns false when the visible conversation has no bound send queue. */
+    fun move(move: QueuedKind.Move, edit: QueuedSendId?): Boolean = false
 
     fun cancel(id: QueuedSendId)
 
@@ -54,6 +58,12 @@ class CoordinatorSendQueue(
             target?.let { (controls, id) -> controls.state.map { it[id] ?: ConversationSendQueue() } } ?: flowOf(ConversationSendQueue())
         }
         .distinctUntilChanged()
+
+    override fun move(move: QueuedKind.Move, edit: QueuedSendId?): Boolean {
+        val target = current() ?: return false
+        target.controls.move(target.conversationId, move, edit)
+        return true
+    }
 
     override fun cancel(id: QueuedSendId) {
         current()?.controls?.cancel(id)

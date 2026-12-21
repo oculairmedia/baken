@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.TelemetryRecorder
@@ -498,6 +499,57 @@ class QueuedSendDriverTest {
             recording.close()
         }
     }
+
+    @Test
+    fun queuedMoveWaitsForVerificationBeforeDispatchingLaterMessages() = runTest {
+        val rig = rig(busy = true)
+        val attached = CompletableDeferred<Unit>()
+        val order = mutableListOf<String>()
+        rig.enqueue("before")
+        rig.driver.move(CONV, move { order += "move"; attached.await(); order += "verified"; null })
+        rig.enqueue("after")
+        assertTrue(order.isEmpty())
+        rig.finishTurn()
+        assertEquals(listOf("before"), rig.turns.dispatched)
+        rig.finishTurn()
+        assertEquals(listOf("move"), order)
+        assertEquals(listOf("before"), rig.turns.dispatched)
+        attached.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("move", "verified"), order)
+        assertEquals(listOf("before", "after"), rig.turns.dispatched)
+    }
+
+    @Test
+    fun promotingAMoveAbortsAndWaitsForTerminal() = runTest {
+        val rig = rig(busy = true)
+        var moved = false
+        rig.enqueue("first")
+        rig.driver.move(CONV, move { moved = true; null })
+        rig.driver.sendNow(rig.queue.queueFor(CONV).items.last().id)
+        assertEquals(listOf(CONV), rig.turns.aborted)
+        assertFalse(moved)
+        rig.finishTurn()
+        assertTrue(moved)
+        assertEquals(listOf("first"), rig.turns.dispatched)
+    }
+
+    @Test
+    fun refusalPausesWithReasonAndRemovingOnlyTheMovePreservesTheMessages() = runTest {
+        val rig = rig(busy = true)
+        rig.driver.move(CONV, move { "Missing profile" })
+        rig.enqueue("one")
+        rig.enqueue("two")
+        rig.finishTurn()
+        val failed = rig.queue.queueFor(CONV)
+        assertTrue(failed.paused)
+        assertEquals("Missing profile", failed.items.first().failure)
+        assertTrue(rig.driver.cancel(failed.items.first().id))
+        assertEquals(listOf("one", "two"), rig.queuedTexts())
+        assertTrue(rig.turns.dispatched.isEmpty())
+    }
+
+    private fun move(run: suspend () -> String?) = QueuedKind.Move("laptop", "Laptop", run)
 
     private class ScriptedTurns(var busy: Boolean, private val queue: ChatSendQueue) : QueuedSendTurns {
         private val lock = Mutex()

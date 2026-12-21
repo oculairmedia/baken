@@ -18,6 +18,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -113,14 +114,20 @@ internal fun TouchComposerBar(
     val modePicker = remember { TouchModePicker() }
     val baseItems = touchSheetItems(model, onAttachImage, onPermissionMode = { modePicker.open = true })
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val voiceInSlot = touchVoiceModeInSlot(maxWidth, otherControls = listOf(leading != null, baseItems.isNotEmpty()).count { it })
+        val controls = listOf(leading != null, baseItems.isNotEmpty()).count { it }
+        val voiceInSlot = touchVoiceModeInSlot(maxWidth, controls, model.dynamicBar)
         val sheetItems = if (voiceInSlot || !hasVoiceMode()) baseItems else baseItems + listOfNotNull(touchVoiceModeSheetItem())
         Column(Modifier.fillMaxWidth().then(touchBarSwipe(model))) {
             TouchAttachments(model)
             LettaAttachedStatusFrame(statuses, shape = chatBottomBarShape(TouchComposerDimens.cornerReach)) {
                 TouchBarSurface(model) {
+                    val plus = @Composable { TouchPlus(model, sheetItems, modePicker, onOpenSheet = { sheetOpen = true }) }
+                    if (model.dynamicBar) {
+                        ChatBarRows(model, TouchFieldStyle, plus) { TouchTrailingSlot(model, voiceMode = voiceInSlot) }
+                        return@TouchBarSurface
+                    }
                     leading?.invoke()
-                    TouchPlus(model, sheetItems, modePicker, onOpenSheet = { sheetOpen = true })
+                    plus()
                     Box(Modifier.weight(1f).padding(TouchComposerDimens.fieldPadding)) {
                         ComposerTextField(model = model, style = touchFieldStyle(model))
                     }
@@ -138,10 +145,10 @@ internal fun TouchComposerBar(
  * conversation" row ([touchVoiceModeSheetItem]).
  */
 @Composable
-private fun touchVoiceModeInSlot(barWidth: Dp, otherControls: Int): Boolean {
+private fun touchVoiceModeInSlot(barWidth: Dp, otherControls: Int, dynamic: Boolean): Boolean {
     if (!hasVoiceMode()) return false
     // The other controls (the leading one, the "+"), the voice-mode button and the trailing Send or mic.
-    return touchFieldWidth(barWidth, otherControls + 2) >= TouchComposerDimens.minFieldWidth
+    return dynamic || touchFieldWidth(barWidth, otherControls + 2) >= TouchComposerDimens.minFieldWidth
 }
 
 /**
@@ -222,8 +229,8 @@ private fun TouchBarSurface(model: ComposerModel, content: @Composable androidx.
     val scheme = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
     val look = animatedTouchBarLook(model, focused)
-    val padding = touchBarPadding()
-    val shape = chatBottomBarShape(look.corner)
+    val padding = if (model.dynamicBar) LettaDimens.Space.xs to LettaDimens.Space.xs else touchBarPadding()
+    val shape = if (model.dynamicBar) RoundedCornerShape(look.corner) else chatBottomBarShape(look.corner)
     Surface(
         // Voice mode's outline follows the bar's shape: the bar runs flush to the screen's sides and
         // bottom, so what shows is a glowing top edge and its rounded corners.
@@ -279,7 +286,8 @@ private class TouchModePicker {
 @Composable
 private fun TouchPlus(model: ComposerModel, items: List<TouchSheetItem>, modePicker: TouchModePicker, onOpenSheet: () -> Unit) {
     Box {
-        TouchPlusButton(items = items, onClick = { items.singleOrNull()?.let { if (it.enabled) it.onClick() } ?: onOpenSheet() })
+        val direct = items.singleOrNull()?.takeUnless { model.dynamicBar }
+        TouchPlusButton(items = items, single = direct, onClick = { direct?.let { if (it.enabled) it.onClick() } ?: onOpenSheet() })
         model.composer.permissionMode?.let { state ->
             ComposerPermissionModePicker(state, modePicker.open, model.actions::setPermissionMode, onDismiss = { modePicker.open = false })
         }
@@ -292,9 +300,9 @@ private fun TouchPlus(model: ComposerModel, items: List<TouchSheetItem>, modePic
  * the single item's own label ("Attach image") when it does that directly, as legacy.
  */
 @Composable
-private fun TouchPlusButton(items: List<TouchSheetItem>, onClick: () -> Unit) {
+private fun TouchPlusButton(items: List<TouchSheetItem>, single: TouchSheetItem?, onClick: () -> Unit) {
     if (items.isEmpty()) return
-    val description = items.singleOrNull()?.label ?: stringResource(Res.string.composer_actions_open)
+    val description = single?.label ?: stringResource(Res.string.composer_actions_open)
     val haptics = LocalHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -346,7 +354,9 @@ private fun touchSheetItems(model: ComposerModel, onAttachImage: () -> Unit, onP
     val mode = model.composer.permissionMode
         ?.takeIf { model.mode != ChatSurfaceMode.Docked }
         ?.let { permissionModeSheetItem(it, onPermissionMode) }
+    val execution = if (model.dynamicBar) executionSheetItem() else null
     return buildList {
+        execution?.let(::add)
         if (model.capabilities.attachImages) add(TouchSheetItem(attach, LettaIcons.Add, onAttachImage))
         if (model.offersOpenCanvas) add(TouchSheetItem(canvas, LettaIcons.Edit, onClick = { model.onIntent(ChatSurfaceIntent.OpenCanvas) }))
         mode?.let(::add)
@@ -357,7 +367,7 @@ private fun touchSheetItems(model: ComposerModel, onAttachImage: () -> Unit, onP
 @Composable
 private fun TouchTrailingSlot(model: ComposerModel, voiceMode: Boolean) {
     val keyboard = keyboardOpen()
-    val visible = model.streaming || !keyboard
+    val visible = model.dynamicBar || model.streaming || !keyboard
     // The gap before the slot rides inside it, so it comes and goes with Send or Stop.
     val gap = if (voiceMode) TouchComposerDimens.itemSpacing else 0.dp
     Row(

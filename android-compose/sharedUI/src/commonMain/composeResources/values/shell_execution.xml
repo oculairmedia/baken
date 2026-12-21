@@ -1,6 +1,4 @@
 <resources>
-    <string name="shell_execution_show">Where it runs</string>
-    <string name="shell_execution_hide">Hide where it runs</string>
     <string name="shell_execution_close_view">Close where it runs</string>
     <string name="shell_execution_side_lane_full">The side area already holds %1$d views. Close one of them to make room for Where it runs.</string>
     <string name="shell_execution_not_shown">The layout changed before Where it runs could be shown or hidden. Try again.</string>

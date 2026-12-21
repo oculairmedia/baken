@@ -31,7 +31,7 @@ class ExecutionPickerTest {
     private val held = AgentPlacement(agent, phone.hex, 1, phone.hex, "active", null)
     private val targets = MoveTargets(1, phone.hex, setOf("h"), mapOf(server to true))
 
-    private class Host(private val moved: Result<Unit> = Result.success(Unit)) : ExecutionPickerActions {
+    private class Host(var moved: Result<Unit> = Result.success(Unit)) : ExecutionPickerActions {
         val turns = mutableListOf<CoreNodeId>()
         val moves = mutableListOf<CoreNodeId>()
 
@@ -131,6 +131,24 @@ class ExecutionPickerTest {
         runCurrent()
         assertEquals(2, host.moves.size)
         assertEquals(null, picker.state.value.refusal, "a failure without a code shows no reason")
+    }
+
+    @Test
+    fun successfulQueuedMoveClearsPreviousFailureAndRefusal() = runTest {
+        val host = Host(moved = Result.failure(MoveRefusedException("no_replica")))
+        val picker = ExecutionPicker(agent, MutableStateFlow(input()), host, backgroundScope)
+        picker.state.launchIn(backgroundScope)
+        runCurrent()
+        picker.choose(server, ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals("That device has no copy of this agent yet", picker.state.value.refusal)
+
+        host.moved = Result.success(Unit)
+        assertEquals(null, picker.executeMove(server))
+        runCurrent()
+        assertEquals(null, picker.state.value.failure)
+        assertEquals(null, picker.state.value.refusal)
+        assertTrue(picker.state.value.target(server)!!.action(ExecutionAction.MOVE_NOW).enabled)
     }
 
     @Test

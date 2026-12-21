@@ -18,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -97,6 +98,7 @@ internal fun ShellExecutionModule(modifier: Modifier) {
     }
     val state by picker.state.collectAsState()
     if (picker.adoption?.let { AdoptionPrompt(it, state.agent, close, modifier) } == true) return
+    val queue = moveHandler(state, picker, close)
     val profileActions = LocalAgentProfileActions.current
     val scope = key(picker, profileActions) { rememberCoroutineScope() }
     val assigner = remember(profileActions, scope) { profileActions?.let { AgentProfileAssigner(it, scope) } }
@@ -111,7 +113,7 @@ internal fun ShellExecutionModule(modifier: Modifier) {
                 onEditName = { assigner.editCreate(displayName = it) },
                 onEditBinding = { assigner.editCreate(localBinding = it) },
                 onCancel = assigner::cancel,
-                onConfirm = { assigner.confirm(picker::retryMove) },
+                onConfirm = { assigner.confirm { if (!queue(it)) picker.retryMove(it) } },
             ),
             modifier = modifier.verticalScroll(rememberScrollState()),
         )
@@ -122,7 +124,10 @@ internal fun ShellExecutionModule(modifier: Modifier) {
     }
     ExecutionPickerContent(
         state,
-        ExecutionPickerControls(picker::choose, picker::retryPlacement, close, openProfile),
+        ExecutionPickerControls(
+            { node, action -> if (action != ExecutionAction.MOVE_NOW || !queue(node)) picker.choose(node, action) },
+            picker::retryPlacement, close, openProfile,
+        ),
         modifier,
     )
 }
@@ -288,5 +293,18 @@ internal object ExecutionCopy {
     fun reason(action: ExecutionAction, block: ExecutionBlock, sameForAll: Boolean, refusal: String? = null): String {
         val text = refusal?.takeIf { block == ExecutionBlock.MOVE_REFUSED } ?: block.text
         return if (sameForAll) text else "${action.label}: $text"
+    }
+}
+
+@Composable
+private fun moveHandler(state: ExecutionPickerState, picker: ExecutionPicker, close: (() -> Unit)?): (CoreNodeId) -> Boolean {
+    val moves = LocalChatExecution.current?.moves
+    return submit@{ node ->
+        val target = state.target(node) ?: return@submit false
+        val binding = moves?.binding ?: return@submit false
+        if (!binding.submit(node.hex, target.name, moves.edit) { picker.executeMove(node) }) return@submit false
+        moves.edit = null
+        close?.invoke()
+        true
     }
 }
