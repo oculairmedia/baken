@@ -110,11 +110,33 @@ class ManagedFenceHarnessTest {
             fun fresh() = WriterProbe(fault).binding()
             val local = fresh().admission(scratchAgent)
             checkStart(fault, expected, local == InputAdmission.Admit)
-            checkStart(fault, expected, fresh().admission(scratchAgent).refusalFields() == null)
-            checkStart(fault, expected, checkNotNull(fresh().dispatchCheck())(scratchAgent) == null)
+            val fields = fresh().admission(scratchAgent).refusalFields()
+            val dispatch = checkNotNull(fresh().dispatchCheck())(scratchAgent)
+            checkStart(fault, expected, fields == null)
+            checkStart(fault, expected, dispatch == null)
+            checkRefusal(fault, expected, fields, dispatch)
             checkCron(fault, expected, fresh(), queued = false)
             checkCron(fault, expected, fresh(), queued = true)
         }
+    }
+
+    private fun checkRefusal(fault: String, expected: String, fields: JsonObject?, dispatch: String?) {
+        // RH-3 dispatch carries only the holder hint. The input response also distinguishes moving by state.
+        val error = when (expected) {
+            "admit" -> return
+            "unavailable" -> AgentPlacementGate.UNAVAILABLE
+            "moving" -> "not_holder: agent lives on ${"01".repeat(32)}"
+            "not_holder" -> "not_holder: agent lives on ${"02".repeat(32)}"
+            else -> error("Unknown fixture decision: $expected")
+        }
+        assertEquals(error, checkNotNull(fields).text("error"), fault)
+        assertEquals(error, dispatch, fault)
+        val state = when (expected) {
+            "moving" -> "moving"
+            "not_holder" -> "active"
+            else -> null
+        }
+        assertEquals(state, fields["placement"]?.jsonObject?.text("state"), fault)
     }
 
     private fun checkStart(fault: String, expected: String, admitted: Boolean) {
