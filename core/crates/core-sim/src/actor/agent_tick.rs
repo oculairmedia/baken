@@ -1,7 +1,7 @@
 //! One agent step, using the placement snapshot taken before either move machine runs.
 
 use super::{
-    agent_mut, agent_take_source, claim, drive_source, note, record_divergences, send_commit,
+    Handoff, agent_mut, agent_take_source, claim, note, record_divergences, send_commit,
     start_quorum_claim, takeover_open, target_tick,
 };
 use crate::model::PROBE_INTERVAL_MS;
@@ -55,7 +55,7 @@ impl Tick<'_> {
                 events.push_back(SourceEvent::HigherEpochSeen);
             }
             events.push_back(SourceEvent::Tick);
-            drive_source(world, name, log, target, source, Vec::new(), events);
+            Handoff::new(world, name, log, target).source(source, Vec::new(), events);
             if !node.is_up() {
                 return false;
             }
