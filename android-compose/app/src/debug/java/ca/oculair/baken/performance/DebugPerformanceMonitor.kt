@@ -53,6 +53,7 @@ object DebugPerformanceMonitor {
             return
         }
 
+        SingleFlightHeapAnalyzer.install()
         installStrictMode()
         application.registerActivityLifecycleCallbacks(JankStatsLifecycleCallbacks())
         Telemetry.event(
