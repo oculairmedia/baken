@@ -3819,7 +3819,8 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
   const fs = builtins("node:fs");
   const path = builtins("node:path");
   const net = builtins("node:net");
-  const session = builtins("node:crypto").randomUUID();
+  const { BAKEN_SCRATCH_CRON_SESSION: session = builtins("node:crypto").randomUUID() } = env;
+  const missing = env.BAKEN_SCRATCH_CRON_SESSION === undefined ? null : "unavailable";
   const ADMIT = Object.freeze({ decision: "admit" });
   const UNAVAILABLE = Object.freeze({ decision: "skip", reason: "placement_unavailable" });
   const REASONS = new Set(["not_holder", "moving", "placement_unavailable"]);
@@ -3827,12 +3828,13 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
   // The host's announcement and the socket to it. null: no core governs this backend.
   class Host {
     find() {
+      if (missing && !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(session)) return missing;
       const dir = env.LETTA_LOCAL_BACKEND_DIR;
-      if (typeof dir !== "string" || !path.isAbsolute(dir)) return null;
+      if (typeof dir !== "string" || !path.isAbsolute(dir)) return missing;
       const value = this.read(path.join(dir, ".baken-cron-fence.json"));
-      if (value === null || value === "unavailable") return value;
+      if (value === null || value === "unavailable") return value ?? missing;
       if (!Number.isInteger(value.pid) || value.pid <= 0) return "unavailable";
-      return this.alive(value.pid) ? this.endpoint(value) : null;
+      return this.alive(value.pid) ? this.endpoint(value) : missing;
     }
 
     // null only for a missing file. Anything that is not a JSON object, JSON null included,
@@ -3887,11 +3889,8 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
     }
 
     parse(line) {
-      try {
-        return JSON.parse(line);
-      } catch {
-        return null;
-      }
+      try { return JSON.parse(line); }
+      catch { return null; }
     }
   }
 

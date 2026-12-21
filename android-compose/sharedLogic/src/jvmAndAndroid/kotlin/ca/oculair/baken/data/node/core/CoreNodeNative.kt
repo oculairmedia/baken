@@ -76,6 +76,10 @@ class BakenCoreNative internal constructor(
     internal fun create(directory: File, secret: ByteArray, scope: CoroutineScope, transport: Transport): CoreNodeHandle {
         val (constellationId, envelopes) = membership(directory, secret)
         val backend = spec.runtime?.backendDir() ?: directory.resolve("backend")
+        spec.runtime?.scratch?.let {
+            it.verifyBackend(backend)
+            it.verifyStore(directory, constellationId)
+        }
         check(backend.isDirectory || backend.mkdirs()) { "cannot create core node backend" }
         val options = NodeOptions(
             backendDir = backend.path,
@@ -94,7 +98,7 @@ class BakenCoreNative internal constructor(
         return UniffiCoreNode(
             CoreNode(options, transport, spec.runtime?.host ?: NoRuntimeHost(spec.packagedPatches), hooks),
             Dispatchers.IO,
-            bootstrap?.let { CoreMembershipBootstrap(options, keys) },
+            bootstrap?.let { CoreMembershipBootstrap(options, keys, requiresExecution = spec.runtime?.scratch != null) },
             options.startupProfiles(spec.runtime?.profileNames?.invoke().orEmpty()),
         )
     }

@@ -257,6 +257,47 @@ test("no announcement or a dead host admits everything; a broken one fails close
   }
 });
 
+const managed = JSON.parse(readFileSync(new URL("../../../../docs/reference/contracts/node/runtime-host-v2.json", import.meta.url), "utf8")).scheduler;
+
+function managedFence(backend: string, session: string) {
+  return cronFenceFactory({ LETTA_LOCAL_BACKEND_DIR: backend, [managed.variable]: session },
+    (id: string) => process.getBuiltinModule(id));
+}
+
+test("managed scheduler skips missing or dead fences even for a queued start", async () => {
+  const f = await fakeFence(() => ({ decision: "admit" }));
+  const unavailable = { decision: "skip", reason: "placement_unavailable" };
+  try {
+    const child = managedFence(f.backend, managed.current);
+    assert.deepEqual(await child.ask("admit", "agent-alpha", ["t@1"]), { decision: "admit" });
+    f.announce(2 ** 22 + 12345);
+    assert.deepEqual(await child.ask("start", "agent-alpha", ["t@1"]), unavailable);
+    rmSync(join(f.backend, ".baken-cron-fence.json"));
+    assert.deepEqual(await child.ask("admit", "agent-alpha", ["t@2"]), unavailable);
+    assert.deepEqual(await managedFence("", managed.current).ask("start", "agent-alpha", ["t@3"]), unavailable);
+  } finally {
+    await f.close();
+  }
+});
+
+test("managed scheduler pins its host-issued session and rejects malformed input", async () => {
+  const f = await fakeFence(() => ({ decision: "admit" }));
+  try {
+    const child = managedFence(f.backend, managed.current);
+    await child.ask("admit", "agent-alpha", ["t@1"]);
+    await child.ask("start", "agent-alpha", ["t@1"]);
+    await child.settle(["t@1"]);
+    assert.deepEqual(f.requests.map(r => r.session), Array(3).fill(managed.current));
+    for (const invalid of managed.invalid) {
+      assert.deepEqual(await managedFence(f.backend, invalid).ask("admit", "agent-alpha", ["t@2"]),
+        { decision: "skip", reason: "placement_unavailable" });
+    }
+    assert.equal(f.requests.length, 3);
+  } finally {
+    await f.close();
+  }
+});
+
 test("pinned anchors apply once, drift is atomic, and the bundle still parses", () => {
   assert.ok(bundle);
   const raw = readFileSync(bundle, "utf8");

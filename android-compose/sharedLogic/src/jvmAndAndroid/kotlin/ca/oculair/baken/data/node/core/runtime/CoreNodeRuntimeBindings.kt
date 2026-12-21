@@ -4,6 +4,8 @@ import ca.oculair.baken.core.ffi.ModelProfileBinding
 import ca.oculair.baken.core.ffi.NodeBindings
 import ca.oculair.baken.data.node.core.AppServerTurnLedger
 import ca.oculair.baken.data.node.core.CoreNodeRuntime
+import ca.oculair.baken.data.node.core.ScratchWriter
+import ca.oculair.baken.data.node.core.TurnLedgerRegistry
 import ca.oculair.baken.data.node.info.RuntimePatchStatusFileSource
 import ca.oculair.baken.data.runtime.host.LocalAppServerHost
 import java.io.File
@@ -19,6 +21,16 @@ import kotlinx.serialization.json.JsonPrimitive
  * and the profiles that environment binds (runtime-host-v1 RH-9); [create] builds the runtime.
  */
 abstract class CoreNodeRuntimeBindings {
+    /** Supplied only by the isolated JVM trial, before create or spawn. */
+    internal var scratch: ScratchWriter? = null
+        private set
+
+    internal fun reserve(writer: ScratchWriter) {
+        check(scratch == null && appServer.runningLaunch == null && turns is TurnLedgerRegistry)
+        writer.verifyBackend(backendDir())
+        scratch = writer
+    }
+
     /** The platform's App Server. */
     abstract val appServer: LocalAppServerHost
 
@@ -69,6 +81,11 @@ abstract class CoreNodeRuntimeBindings {
      * stale one. Empty when the host writes no files.
      */
     fun profileLaunchEnvironment(): Map<String, String> {
+        val child = scratch?.childEnvironment(backendDir()).orEmpty()
+        return child + profileFiles()
+    }
+
+    private fun profileFiles(): Map<String, String> {
         val directory = runtimeProfileDirectory() ?: return emptyMap()
         val environment = launchEnvironment()
         val workingDirectory = launchWorkingDirectory()
@@ -101,6 +118,8 @@ abstract class CoreNodeRuntimeBindings {
 
     /** A runtime for one core node. */
     fun create(): CoreNodeRuntime = CoreNodeRuntime(appServer, ::backendDir, turns, info::current).also { runtime ->
+        scratch?.bind(backendDir(), runtime.cronFence)
+        runtime.scratch = scratch
         runtime.profileNames = ::profileNames
         runtime.localBindings = {
             val profiles = availableProfiles().map { (profile, handle) -> ModelProfileBinding(profile, handle) }

@@ -73,9 +73,22 @@ class CronPlacementFence(
 
     private class Occurrence(val agent: AgentId, val session: CronSession, val since: TimeMark)
 
+    /** The isolated launch owns a single child generation. A request cannot select or replace it. */
+    private var pinned: CronSession? = null
+
+    internal fun pin(child: CronSession) = synchronized(lock) {
+        check(pinned == null && session == null)
+        pinned = child
+    }
+
+    private fun accepts(child: CronSession): Boolean = pinned == null || pinned == child
+
     /** Answers `admit` or `start` for [ids] of [agent], from the App Server process [session]. */
     suspend fun ask(session: CronSession, agent: AgentId, ids: List<CronOccurrenceId>): CronFenceAnswer {
-        val closedBefore = register(session, agent, ids)
+        val closedBefore = synchronized(lock) {
+            if (!accepts(session)) return CronFenceAnswer.Skip(CronSkipReason.UNAVAILABLE)
+            register(session, agent, ids)
+        }
         val admission = read(agent)
         return synchronized(lock) {
             if (this.session != session) return@synchronized CronFenceAnswer.Skip(CronSkipReason.UNAVAILABLE)
@@ -86,9 +99,15 @@ class CronPlacementFence(
     }
 
     /** The occurrences [ids] are over in the App Server process [session]. */
-    fun settle(session: CronSession, ids: List<CronOccurrenceId>) = synchronized(lock) {
+    fun settle(session: CronSession, ids: List<CronOccurrenceId>) {
+        trySettle(session, ids)
+    }
+
+    internal fun trySettle(session: CronSession, ids: List<CronOccurrenceId>): Boolean = synchronized(lock) {
+        if (!accepts(session)) return@synchronized false
         adopt(session)
         ids.forEach(running::remove)
+        true
     }
 
     /** Closes the fence for [agent]: every later question is answered `moving` (RH-3b.4). */
@@ -121,12 +140,12 @@ class CronPlacementFence(
     }
 
     /** Registers [ids] as in flight and returns the close the agent was under when the read began. */
-    private fun register(session: CronSession, agent: AgentId, ids: List<CronOccurrenceId>): Long? = synchronized(lock) {
+    private fun register(session: CronSession, agent: AgentId, ids: List<CronOccurrenceId>): Long? {
         adopt(session)
         val now = clock.markNow()
         // `start` re-registers a queued occurrence; it keeps the time it was admitted (RH-3b.4).
         ids.forEach { id -> running[id] = Occurrence(agent, session, running[id]?.since ?: now) }
-        closedAt[agent]
+        return closedAt[agent]
     }
 
     /** A new App Server process settles every occurrence of the processes before it (RH-3b.2). */

@@ -24,6 +24,8 @@ class CoreNodeRuntime(
     private val turns: AppServerTurnLedger,
     info: () -> RuntimeInfo,
 ) {
+    internal var scratch: ScratchWriter? = null
+
     /** Read the launch files when the node starts, off the UI thread. */
     internal var localBindings: (() -> NodeBindings)? = null
     internal var profileNames: () -> Map<String, String> = { emptyMap() }
@@ -48,6 +50,7 @@ class CoreNodeRuntime(
     internal fun bindPlacement(gate: CorePlacementGate) {
         cronFence.gate = AgentPlacementGate { agent -> gate.embeddedAdmission(agent) }
         val registry = turns as? TurnLedgerRegistry ?: return
+        if (scratch != null) gate.manage(registry, checkNotNull(gate.runningNode))
         gate.turnRegistry = registry
         registry.placement = gate
     }
