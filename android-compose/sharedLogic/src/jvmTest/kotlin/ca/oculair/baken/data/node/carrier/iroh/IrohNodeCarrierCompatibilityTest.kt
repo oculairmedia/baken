@@ -48,7 +48,8 @@ import kotlinx.serialization.json.booleanOrNull
 class IrohNodeCarrierCompatibilityTest {
     @Test
     fun incomingSessionReportsSelectedPathAlongsideFinalPacketStats() = onHost { host, carrier, scope ->
-        val address = NodeAddress("iroh://${host.ticketString()}")
+        val socket = host.addr().directAddresses().first { it.startsWith("127.0.0.1:") }
+        val address = NodeAddress("iroh://${host.nodeIdHex()}@$socket")
         val recorder = TelemetryRecorder()
         Telemetry.installRecorder(recorder).use {
             val session = NodeSession.open(carrier, NodeOpenRequest(address, NodeCredential.Token(TOKEN)), scope)
@@ -66,7 +67,8 @@ class IrohNodeCarrierCompatibilityTest {
                 assertEquals("ipv4", selected.attrs["addressType"].toString())
                 val end = recorder.snapshot().first { it.tag == tag && it.name == "path.ended" }
                 assertEquals(selected.attrs.getValue("linkNumber"), end.attrs.getValue("linkNumber"))
-                assertTrue(end.attrs.getValue("elapsedMs").toString().toLong() >= 0)
+                val elapsed = end.attrs.getValue("elapsedMs").toString().toLong()
+                assertTrue(elapsed in 0..TEST_TIMEOUT.inWholeMilliseconds)
                 assertTrue(end.attrs.getValue("epochMs").toString().toLong() > 0)
             }
         }
