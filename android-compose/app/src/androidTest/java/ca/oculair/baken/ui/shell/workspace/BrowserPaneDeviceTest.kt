@@ -6,11 +6,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import ca.oculair.baken.ui.host.LettaResizableSheet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -27,7 +34,11 @@ class BrowserPaneDeviceTest {
     @Test
     fun dashboardUpdatesDomWithoutPluginBridgeOrLocalAccess() {
         assumeTrue(compose.runOnIdle { browserPaneSupported() })
-        compose.setContent { BrowserPane("about:blank", Modifier, onClose = null) }
+        compose.setContent {
+            LettaResizableSheet("Resize browser", onDismiss = { error("Unexpected dismissal") }) {
+                BrowserPane("about:blank", Modifier.fillMaxSize(), onClose = null)
+            }
+        }
         val web = compose.runOnIdle {
             requireNotNull(compose.activity.window.decorView.findWebView()).also {
                 assertTrue("Dashboard JavaScript is disabled", it.settings.javaScriptEnabled)
@@ -40,6 +51,7 @@ class BrowserPaneDeviceTest {
         assertEquals("\"ready\"", evaluate(web, "document.getElementById('status').textContent"))
         evaluate(web, "document.getElementById('refresh').click()")
         assertEquals("\"updated\"", evaluate(web, "document.getElementById('status').textContent"))
+        verifyResize(web)
         assertEquals("true", evaluate(web, NO_PLUGIN_BRIDGE))
         for (storage in listOf("localStorage", "sessionStorage")) {
             val probe = """
@@ -51,6 +63,18 @@ class BrowserPaneDeviceTest {
                 })()
             """.trimIndent()
             assertEquals(storage, "\"ready\"", evaluate(web, probe))
+        }
+    }
+
+    private fun verifyResize(web: WebView) {
+        val initialHeight = compose.runOnIdle { web.height }
+        val handle = compose.onNodeWithContentDescription("Resize browser")
+        for (direction in listOf(-1, 1)) {
+            val before = compose.runOnIdle { web.height }
+            handle.performTouchInput { swipe(center, center + Offset(0f, direction * initialHeight / 4f)) }
+            compose.waitUntil(5_000) { (before - web.height) * direction > 0 }
+            compose.runOnIdle { assertSame(web, compose.activity.window.decorView.findWebView()) }
+            assertEquals("\"updated\"", evaluate(web, "document.getElementById('status').textContent"))
         }
     }
 
