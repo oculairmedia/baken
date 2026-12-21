@@ -12,6 +12,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
@@ -127,9 +128,9 @@ private class EnrollmentTrial(case: JsonObject = JsonObject(emptyMap()), private
         endpoint = TransportPeerId(proof.text("session_endpoint_id")),
         info = NodeInfo(coreBinding = Json.decodeFromJsonElement(proof.getValue("core_binding"))),
         version = input.getValue("version").jsonPrimitive.intOrNull,
-        native = enabled("native"),
-        participating = enabled("participating"),
-        unrestricted = enabled("unrestricted"),
+        native = enabled(input["native"]),
+        participating = enabled(input["participating"]),
+        unrestricted = enabled(input["unrestricted"]),
         agentScoped = "scope" in input,
     )
     private val receipt = input.getValue("role").jsonPrimitive.contentOrNull?.let {
@@ -139,7 +140,7 @@ private class EnrollmentTrial(case: JsonObject = JsonObject(emptyMap()), private
     val requests = mutableListOf<Pair<AdmissionKey, String?>>()
     var answer = if ("answer" in input) input.getValue("answer").jsonPrimitive.contentOrNull else "ACTIVE"
     private val admitted = mutableSetOf<AdmissionKey>()
-    var current = enabled("current")
+    var current = enabled(input["current"])
     var routeAvailable = true
     var saved: EnrollmentRecord? = null
     var route: AdmissionKey? = null
@@ -147,7 +148,7 @@ private class EnrollmentTrial(case: JsonObject = JsonObject(emptyMap()), private
     var writes = 0
     var adds = 0
 
-    private fun enabled(name: String) = input[name]?.jsonPrimitive?.boolean ?: true
+    private fun enabled(value: JsonElement?) = value?.jsonPrimitive?.boolean ?: true
 
     suspend fun resume(consent: EnrollmentConsent? = receipt) = PairingEnrollment(verifier, this).resume(session, consent)
 
