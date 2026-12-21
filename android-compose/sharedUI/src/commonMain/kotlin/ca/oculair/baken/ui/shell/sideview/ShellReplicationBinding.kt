@@ -1,5 +1,11 @@
 package ca.oculair.baken.ui.shell.sideview
 
+import ca.oculair.baken.data.node.placement.ReplicationIndicator
+import ca.oculair.baken.ui.shell.placement.tone
+import ca.oculair.baken.sharedui.resources.agent_host_online
+import ca.oculair.baken.sharedui.resources.agent_host_offline
+import ca.oculair.baken.sharedui.resources.agent_host_moving
+import ca.oculair.baken.sharedui.resources.agent_host_behind
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -59,8 +65,10 @@ internal fun ProvideShellReplication(agent: AgentId?, members: MembersWayIn, con
     }
     val badge = remember(provided) { provided?.let { shown -> @Composable { ShellReplicationChip(shown) } } }
     val moves = remember(agent, source) { ChatMoves() }
-    val execution = remember(snapshot, openExecution, moves) {
-        ChatExecution(snapshot.confirmedHost, snapshot.replication?.indicator, openExecution, moves)
+    val indicator = snapshot.replication?.indicator
+    val status = indicator?.hostStatus()
+    val execution = remember(snapshot, status, openExecution, moves) {
+        ChatExecution(snapshot.confirmedHost, indicator?.tone(), status, openExecution, moves)
     }
     CompositionLocalProvider(
         LocalShellAgentReplication provides provided,
@@ -68,6 +76,15 @@ internal fun ProvideShellReplication(agent: AgentId?, members: MembersWayIn, con
         LocalChatExecution provides execution,
         content = content,
     )
+}
+
+@Composable
+private fun ReplicationIndicator.hostStatus(): String = when (this) {
+    is ReplicationIndicator.Behind -> stringResource(Res.string.agent_host_behind, entries)
+    ReplicationIndicator.Moving -> stringResource(Res.string.agent_host_moving)
+    is ReplicationIndicator.HolderOffline, ReplicationIndicator.NoHolder -> stringResource(Res.string.agent_host_offline)
+    ReplicationIndicator.CaughtUp, ReplicationIndicator.RemoteHolder, ReplicationIndicator.HeldHere ->
+        stringResource(Res.string.agent_host_online)
 }
 
 private data class ReplicationSnapshot(val replication: AgentReplication?, val confirmedHost: String?)
