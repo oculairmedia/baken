@@ -1,6 +1,11 @@
 package ca.oculair.baken.feature.chat.screen
 
+import android.content.Context
+import ca.oculair.baken.data.node.core.ProcessPlatformSignals
 import ca.oculair.baken.data.presence.identity
+import ca.oculair.baken.data.push.policy.needsLiveReplyDelivery
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.flowOf
 
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.context.ContextReadingKey
@@ -79,7 +84,7 @@ import ca.oculair.baken.feature.chat.coordination.AdminChatModelCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatScreenLifecycleCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatSendPipeline
 import ca.oculair.baken.feature.chat.coordination.AdminChatSlashCommandsCoordinator
-import ca.oculair.baken.feature.chat.coordination.AdminChatTransportCoordinator
+import ca.oculair.baken.ui.chat.recovery.ChatTransportCoordinator
 import ca.oculair.baken.data.repository.api.ISelfTodoRepository
 import ca.oculair.baken.feature.chat.subagent.SelfTodoSource
 import ca.oculair.baken.feature.chat.subagent.WsSelfTodoSource
@@ -151,6 +156,7 @@ internal class AdminChatViewModel @Inject constructor(
     private val conversationLineage: ca.oculair.baken.data.chat.branch.CatalogLineage? = null,
     /** letta-mobile-bzvro.40: the Iroh host's parked approvals and the permission-mode chip; null leaves both off. */
     internal val approvalRelay: ca.oculair.baken.feature.chat.coordination.ChatApprovalRelay? = null,
+    @param:ApplicationContext applicationContext: Context? = null,
 ) : ViewModel() {
     /** Initialize before startup because cached runtime events can arrive during construction. */
     private val runPhases = ca.oculair.baken.data.presence.ConversationRunPhasePublisher(runRegistry)
@@ -426,13 +432,16 @@ internal class AdminChatViewModel @Inject constructor(
         )
     }
 
-    private val transportCoordinator: AdminChatTransportCoordinator by lazy {
-        AdminChatTransportCoordinator(
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val transportCoordinator: ChatTransportCoordinator by lazy {
+        ChatTransportCoordinator(
             scope = viewModelScope,
             wsChatBridge = wsChatBridge,
             uiState = _uiState,
             updateSessionState = ::updateSessionState,
             onReconnected = ::resolveConversationAndLoad,
+            foreground = applicationContext?.let { ProcessPlatformSignals.of(it).foreground } ?: flowOf(true),
+            liveReply = sessionManager.currentGraph.flatMapLatest { it.needsLiveReplyDelivery() },
         )
     }
 

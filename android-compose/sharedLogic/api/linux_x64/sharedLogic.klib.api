@@ -83222,6 +83222,12 @@ final class ca.oculair.baken.ui.ambient/VisibleAssistantStreamPulseState { // ca
     final fun toString(): kotlin/String // ca.oculair.baken.ui.ambient/VisibleAssistantStreamPulseState.toString|toString(){}[0]
 }
 
+final class ca.oculair.baken.ui.chat.recovery/ChatTransportCoordinator { // ca.oculair.baken.ui.chat.recovery/ChatTransportCoordinator|null[0]
+    constructor <init>(kotlinx.coroutines/CoroutineScope, ca.oculair.baken.data.transport/WsChatBridge, kotlinx.coroutines.flow/MutableStateFlow<ca.oculair.baken.ui.chat.render/ChatUiState>, kotlin/Function1<kotlin/Function1<ca.oculair.baken.data.chat.runtime/ChatSessionState, ca.oculair.baken.data.chat.runtime/ChatSessionState>, kotlin/Unit>, kotlin/Function0<kotlin/Unit>, kotlinx.coroutines.flow/Flow<kotlin/Boolean>, kotlinx.coroutines.flow/Flow<kotlin/Boolean>) // ca.oculair.baken.ui.chat.recovery/ChatTransportCoordinator.<init>|<init>(kotlinx.coroutines.CoroutineScope;ca.oculair.baken.data.transport.WsChatBridge;kotlinx.coroutines.flow.MutableStateFlow<ca.oculair.baken.ui.chat.render.ChatUiState>;kotlin.Function1<kotlin.Function1<ca.oculair.baken.data.chat.runtime.ChatSessionState,ca.oculair.baken.data.chat.runtime.ChatSessionState>,kotlin.Unit>;kotlin.Function0<kotlin.Unit>;kotlinx.coroutines.flow.Flow<kotlin.Boolean>;kotlinx.coroutines.flow.Flow<kotlin.Boolean>){}[0]
+
+    final fun startObserving() // ca.oculair.baken.ui.chat.recovery/ChatTransportCoordinator.startObserving|startObserving(){}[0]
+}
+
 final class ca.oculair.baken.ui.chat.render/A2uiActionSnackbarUi { // ca.oculair.baken.ui.chat.render/A2uiActionSnackbarUi|null[0]
     constructor <init>(kotlin/Long, kotlin/String, kotlin/String? = ..., ca.oculair.baken.ui.chat.render/ChatSnackbarDuration = ..., ca.oculair.baken.data.a2ui/A2uiAction? = ...) // ca.oculair.baken.ui.chat.render/A2uiActionSnackbarUi.<init>|<init>(kotlin.Long;kotlin.String;kotlin.String?;ca.oculair.baken.ui.chat.render.ChatSnackbarDuration;ca.oculair.baken.data.a2ui.A2uiAction?){}[0]
 

@@ -121,6 +121,7 @@ private fun stubSessionManager(session: FixtureSession, agent: Agent) = mockk<Se
     every { currentGraph } returns MutableStateFlow(
         mockk<SessionGraph>(relaxed = true) {
             every { id } returns (session.focus?.sourceGeneration ?: 0L)
+            every { activeTurns } returns null
             every { contextTokenReadings } returns session.contextReadings
             every { slashCommands } returns session.slashCommands
             // A host without `agent.context`: the chip keeps the streamed total.

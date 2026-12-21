@@ -221,7 +221,6 @@ android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordin
 android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordination/AdminChatScreenLifecycleCoordinator.kt 81
 android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordination/AdminChatSendPipeline.kt 173
 android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordination/AdminChatSlashCommandsCoordinator.kt 98
-android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordination/AdminChatTransportCoordinator.kt 101
 android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordination/ChatApprovalController.kt 117
 android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordination/ChatApprovalCoordinator.kt 57
 android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordination/ChatApprovalRelay.kt 104

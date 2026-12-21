@@ -1199,6 +1199,10 @@ Android-only physical initialization for the native Iroh runtime. `IrohAndroidIn
 
 Portable status-to-motion and shader inputs for ambient agent effects. Android/Skia renderers consume shared policy without importing rendering APIs into common logic. Keep renderer objects and OS animation APIs outside portable motion policy; renderers consume [AmbientMotionSpec](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.ambient/-ambient-motion-spec/index.html) and feed activity changes through [AmbientEnvelopeRamp](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.ambient/-ambient-envelope-ramp/index.html).
 
+# Package ca.oculair.baken.ui.chat.recovery
+
+Chat transport presentation during reconnect. Bind process visibility and live reply delivery to [ChatTransportCoordinator] so the chip and session notice share a single grace period.
+
 # Package ca.oculair.baken.ui.chat.render
 
 Chat render models, timeline projection/presentation helpers and streaming-text smoothing. These are UI-facing transformations; composable row painting belongs to sharedUI. Keep composable painting and durable timeline writes outside presentation; bind transport inputs through [ChatTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.render/-chat-transport/index.html) and derive state through [ChatTimelinePresenter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.render/-chat-timeline-presenter/index.html) and [ChatTimelineProjector](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.render/-chat-timeline-projector/index.html).
