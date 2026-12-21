@@ -187,7 +187,7 @@ fun ChatSurface(
         dock = dock.takeIf { dockGeometry != null },
         recents = recents,
     )
-    BindChatMoves(session, frame.holder, conversationId)
+    BindChatMoves(session, frame.holder, conversation)
     val focusHandoff = remember { ComposerFocusHandoff() }
     BindComposerShortcuts(focusHandoff)
     // The thinking glow's shader, compiled once for the page rather than at every run's start.

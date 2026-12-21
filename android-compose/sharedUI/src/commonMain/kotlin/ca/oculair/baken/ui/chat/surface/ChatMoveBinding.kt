@@ -7,14 +7,15 @@ import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.ui.chat.placement.ChatMoveBinding
 import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.render.ConversationState
 
 private fun ChatUiState.canMoveImmediately(): Boolean = !isRunInFlight && runPhase?.isBusy != true && sendQueue.isEmpty
 
 @Composable
-internal fun BindChatMoves(session: ChatSurfaceSession, holder: ConversationHolder?, conversationId: String?) {
+internal fun BindChatMoves(session: ChatSurfaceSession, holder: ConversationHolder?, conversation: ConversationState) {
     val moves = LocalChatExecution.current?.moves ?: return
-    if (!session.canSendStarterPrompts || conversationId == null) return
-    DisposableEffect(moves, session, holder, conversationId) {
+    if (!session.canSendStarterPrompts || conversation !is ConversationState.Ready) return
+    DisposableEffect(moves, session, holder, conversation.conversationId) {
         val binding = moveBinding(session, holder)
         moves.binding = binding
         onDispose {
