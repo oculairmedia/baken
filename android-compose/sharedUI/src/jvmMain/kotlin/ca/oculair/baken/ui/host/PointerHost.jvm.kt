@@ -32,6 +32,7 @@ import ca.oculair.baken.ui.components.foundation.LettaIcon
 import ca.oculair.baken.ui.components.foundation.LettaDivider
 import androidx.compose.ui.semantics.Role
 import ca.oculair.baken.ui.components.foundation.LettaMenuItem
+import ca.oculair.baken.ui.text.SeparateRootSelection
 import ca.oculair.baken.ui.text.nativeContextMenusActive
 import dev.nucleusframework.application.contextmenu.ContextMenuIcon
 import dev.nucleusframework.application.contextmenu.NucleusContextMenuDivider
@@ -94,7 +95,7 @@ private fun AlertWindow(spec: PaneSpec, content: @Composable ColumnScope.() -> U
                 AlertTitleBar(dragArea, spec.title.orEmpty(), close)
                 LettaDivider()
                 Column(Modifier.padding(top = LettaDimens.Space.lg).then(rememberPaneFocus(close)).then(spec.testTag?.let { Modifier.testTag(it) } ?: Modifier)) {
-                    content()
+                    SeparateRootSelection { content() }
                 }
             }
         }

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
+import ca.oculair.baken.ui.text.SeparateRootSelection
 import com.mikepenz.markdown.annotator.AnnotatorSettings
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
@@ -68,10 +69,13 @@ internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background:
         )
         val url = menuUrl
         DropdownMenu(expanded = url != null, onDismissRequest = { menuUrl = null }) {
-            DropdownMenuItem(text = { Text("Open in new tab") }, onClick = {
-                menuUrl = null
-                if (url != null) background(url)
-            })
+            // The menu is its own layout root, inside the reply's SelectionContainer: its label must not join it.
+            SeparateRootSelection {
+                DropdownMenuItem(text = { Text("Open in new tab") }, onClick = {
+                    menuUrl = null
+                    if (url != null) background(url)
+                })
+            }
         }
     }
 }

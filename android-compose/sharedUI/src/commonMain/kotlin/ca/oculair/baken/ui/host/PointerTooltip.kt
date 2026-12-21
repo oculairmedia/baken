@@ -30,6 +30,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
+import ca.oculair.baken.ui.text.SeparateRootSelection
 
 // Tooltips and hover cards for every pointer host: desktop and web share this code. The hover
 // lifecycle mirrors foundation's desktop-only TooltipArea, so desktop looks and behaves as it did.
@@ -102,7 +103,8 @@ fun PointerTooltipArea(
         content()
         if (visible) {
             Popup(popupPositionProvider = rememberTooltipPositionProvider(position, cursor), onDismissRequest = ::hide) {
-                Box(Modifier.onHoverChange(onEnter = ::cancelHide, onExit = ::scheduleHide)) { tooltip() }
+                // Its own layout root: its text must never join a SelectionContainer around the control.
+                SeparateRootSelection { Box(Modifier.onHoverChange(onEnter = ::cancelHide, onExit = ::scheduleHide)) { tooltip() } }
             }
         }
     }
