@@ -109,6 +109,9 @@ pub struct AuthResponse {
     /// The node's capabilities, on success.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capabilities: Option<Vec<String>>,
+    /// Optional grant hints for startup reads. Missing is legacy; an empty list denies all three.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub startup_reads_v1: Option<Vec<String>>,
     /// Why the frame was refused, on failure.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<AuthErrorCode>,
@@ -124,6 +127,7 @@ impl AuthResponse {
             paired: None,
             already_paired: None,
             capabilities: None,
+            startup_reads_v1: None,
             error: Some(error),
         }
     }
@@ -138,6 +142,7 @@ impl AuthResponse {
                 .then_some(true),
             already_paired: matches!(pairing, Pairing::AlreadyPaired).then_some(true),
             capabilities: Some(capabilities),
+            startup_reads_v1: None,
             error: None,
         }
     }
