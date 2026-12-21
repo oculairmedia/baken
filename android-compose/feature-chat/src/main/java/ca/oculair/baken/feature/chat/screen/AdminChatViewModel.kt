@@ -432,6 +432,10 @@ internal class AdminChatViewModel @Inject constructor(
         )
     }
 
+    // Standalone ViewModel tests have no Android process lifecycle.
+    private fun processForeground(context: Context?): Flow<Boolean> =
+        context?.let { ProcessPlatformSignals.of(it).foreground } ?: flowOf(true)
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val transportCoordinator: ChatTransportCoordinator by lazy {
         ChatTransportCoordinator(
@@ -440,7 +444,7 @@ internal class AdminChatViewModel @Inject constructor(
             uiState = _uiState,
             updateSessionState = ::updateSessionState,
             onReconnected = ::resolveConversationAndLoad,
-            foreground = applicationContext?.let { ProcessPlatformSignals.of(it).foreground } ?: flowOf(true),
+            foreground = processForeground(applicationContext),
             liveReply = sessionManager.currentGraph.flatMapLatest { it.needsLiveReplyDelivery() },
         )
     }
