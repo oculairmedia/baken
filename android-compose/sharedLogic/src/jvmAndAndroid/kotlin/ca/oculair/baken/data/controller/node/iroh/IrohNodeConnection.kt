@@ -16,6 +16,8 @@ import ca.oculair.baken.data.controller.ActiveTurnInputController
 import ca.oculair.baken.data.controller.DefaultAppServerController
 import ca.oculair.baken.data.runtime.isTurnAlreadyActiveMessage
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
+import ca.oculair.baken.data.transport.appserver.STARTUP_READS_FIELD
+import ca.oculair.baken.data.transport.appserver.STARTUP_READ_METHODS
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerInputMessage
 import ca.oculair.baken.data.transport.appserver.AppServerInputPayload
@@ -902,6 +904,7 @@ class IrohNodeConnection internal constructor(
             if (decision.newlyPaired || decision.alreadyPaired) put("paired", true)
             if (decision.alreadyPaired) put("already_paired", true)
             put("capabilities", Json.encodeToJsonElement(capabilities))
+            put(STARTUP_READS_FIELD, Json.encodeToJsonElement(startupReads(effectiveCapabilities())))
         }.toString()
     }
 
@@ -1297,6 +1300,10 @@ class IrohNodeConnection internal constructor(
         private val AGENT_ADDRESSED_FRAME_TYPES = setOf(
             "runtime_start", "input", "sync", "abort_message", "remove_queue_item", "resume_queue",
         ) + TeleportWire.COMMAND_TYPES
+
+        internal fun startupReads(grants: Set<String>): List<String> = STARTUP_READ_METHODS.filter { method ->
+            IrohPeerCapabilities.isAllowed(grants, IrohPeerCapabilities.forAdminMethod(method))
+        }
 
         internal fun advertisedCapabilities(router: AdminRpcRouter): List<String> = buildList {
             // letta-mobile-by4vm.50: ordered event_seq is a property of the connection's write path,

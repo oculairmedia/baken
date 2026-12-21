@@ -50,3 +50,7 @@ private fun messageIdIn(segments: List<String>): String? =
     segments.getOrNull(4)?.takeIf { conversationIdIn(segments) != null && segments[3] == "messages" }
 
 private val CONVERSATIONS_PREFIX = listOf("v1", "conversations")
+
+/** Optional per-session method grants in auth_response, separate from transport features. */
+internal const val STARTUP_READS_FIELD = "startup_reads_v1"
+internal val STARTUP_READ_METHODS = setOf("plugins.list", "tool.list", "mailbox.list")

@@ -9,6 +9,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class IrohPeerCapabilitiesTest {
+    @Test
+    fun advertisedStartupReadsFollowRealCapabilityGates() {
+        assertEquals(emptyList(), IrohNodeConnection.startupReads(emptySet()))
+        assertEquals(listOf("tool.list"), IrohNodeConnection.startupReads(setOf(IrohPeerCapabilities.TOOLS_MANAGE)))
+        assertEquals(
+            setOf("plugins.list", "tool.list", "mailbox.list"),
+            IrohNodeConnection.startupReads(setOf(IrohPeerCapabilities.ADMIN_FULL)).toSet(),
+        )
+    }
+
     private object EmptySubagentSource : SubagentRegistrySource {
         override suspend fun list(conversationId: String, includeTerminal: Boolean): List<SubagentEntry> = emptyList()
 
