@@ -814,9 +814,6 @@ jobs:
     # and web (commonMain, jvmMain, androidMain, wasmJsMain, tests, ...).
     # The changed-file guardrailDetekt rules run inside the required `test` job.
     name: detekt
-    # Runs after the other three required checks so they acquire runner
-    # capacity first; it still reports wherever they report.
-    needs: [test, shared-multiplatform, build-apk-pass]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -850,7 +847,7 @@ jobs:
           {
             echo "## detekt"
             echo
-            echo "Ran \`./gradlew detekt --continue -Parchitecture.strict=true\` (non-required)."
+            echo "Ran \`./gradlew detekt --continue -Parchitecture.strict=true\` (required)."
             echo "Findings already in a module's \`detekt-baseline.xml\` are ignored; anything new fails."
             echo "Fix it, or (deliberately) refresh the baseline with \`./gradlew detektBaseline\` on JDK 21."
             echo
