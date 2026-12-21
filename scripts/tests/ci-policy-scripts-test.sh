@@ -849,11 +849,17 @@ detekt_job="$(
     in_job { print }
   ' "$android_workflow"
 )"
-assert_contains "$detekt_job" 'needs: [test, shared-multiplatform, build-apk-pass]'
+# The required scan starts independently. Match the executable line exactly:
+# the summary repeats the command, and a suffix such as `|| true` must fail.
+assert_not_contains "$detekt_job" 'needs:'
+assert_contains "$detekt_job" "$SCHEDULE_SKIP_LINE"
+assert_not_contains "$(without_schedule_skip "$detekt_job")" $'\n    if:'
+assert_contains "$detekt_job" $'\n    name: detekt\n'
+assert_contains "$detekt_job" $'\n          java-version: 21\n'
+assert_contains "$detekt_job" $'\n        run: ./gradlew detekt --continue -Parchitecture.strict=true\n'
 # letta-mobile-by4vm.32: honest gates. detekt fails on findings outside the
 # per-module baselines; main pushes always run sharedUI/desktop tests; the perf
 # gate measures once (no automatic rerun) and the Qodana workflow stays gone.
-assert_contains "$detekt_job" '-Parchitecture.strict=true'
 assert_not_contains "$detekt_job" 'continue-on-error'
 # letta-mobile-l8lcn: the push-only main-module-tests job is gone; the test job runs the
 # full set on push instead, so no module's tests depend on its own files changing.
