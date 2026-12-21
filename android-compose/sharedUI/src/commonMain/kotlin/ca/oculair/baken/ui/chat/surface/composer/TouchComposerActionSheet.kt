@@ -54,6 +54,7 @@ internal class TouchSheetItem(
     val onClick: () -> Unit,
     val enabled: Boolean = true,
     val stateDescription: String? = null,
+    val reason: String? = null,
 )
 
 /**
@@ -109,6 +110,7 @@ private fun TouchSheetRow(item: TouchSheetItem, onClick: () -> Unit) {
     ) {
         ListItem(
             headlineContent = { Text(item.label) },
+            supportingContent = item.reason?.let { reason -> { Text(reason) } },
             leadingContent = {
                 Icon(
                     imageVector = item.icon,

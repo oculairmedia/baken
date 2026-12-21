@@ -829,6 +829,7 @@ private fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifi
     val actions = holderActions(frame.session, frame.holder)
     ChatComposerPanel(
         inputs = ComposerInputs(
+            inChat = true,
             // letta-mobile-zxk2n.5: "Token usage" off hides the composer's context meter.
             composer = frame.session.composer.let {
                 if (frame.appearance.displayOptions.showTokenUsage) it else it.copy(contextUsage = null)

@@ -11,6 +11,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import ca.oculair.baken.ui.chat.surface.LocalChatLaneBounds
 import ca.oculair.baken.ui.chat.surface.LANE_CARD
 import ca.oculair.baken.ui.chat.surface.LANE_ABOVE_CARD
@@ -56,6 +57,7 @@ internal data class ComposerInputs(
     val host: ChatSurfaceHost = ChatSurfaceHost(),
     val platform: ChatSurfacePlatform = ChatSurfacePlatform.Default,
     val mode: ChatSurfaceMode = ChatSurfaceMode.FullScreen,
+    val inChat: Boolean = false,
     val onIntent: (ChatSurfaceIntent) -> Unit = {},
 )
 
@@ -88,11 +90,12 @@ internal fun ChatComposerPanel(inputs: ComposerInputs, modifier: Modifier = Modi
         mode = mode,
         onIntent = inputs.onIntent,
         decisions = decisions,
+        dynamicBar = inputs.inChat && mode != ChatSurfaceMode.Docked,
     )
     val images = rememberComposerImages(composer, actions, modifier)
     val parts = remember { mutableStateMapOf<String, Rect>() }
     PublishLaneBounds(parts, enabled = mode != ChatSurfaceMode.Docked)
-    if (touchStyle()) {
+    if (model.dynamicBar || touchStyle()) {
         TouchComposerPanel(model, images.attach, images.modifier.measuredAs(parts, PART_COMPOSER), parts)
         return
     }
@@ -156,6 +159,13 @@ private fun rememberComposerImages(
  * edges), the companion above the bar while the agent works (full page only), then the flush bar
  * across the whole width. On the canvas the bar leads with a chevron back up to the chat.
  */
+private fun chatBarBounds(model: ComposerModel): Modifier {
+    if (!model.dynamicBar) return Modifier
+    return Modifier.widthIn(max = ChatColumnMaxWidth)
+        .padding(horizontal = LettaDimens.Space.lg)
+        .testTag(ComposerTestTags.CARD)
+}
+
 @Composable
 private fun TouchComposerPanel(model: ComposerModel, attachImage: () -> Unit, modifier: Modifier, parts: SnapshotStateMap<String, Rect>) {
     Column(
@@ -173,7 +183,7 @@ private fun TouchComposerPanel(model: ComposerModel, attachImage: () -> Unit, mo
         TouchComposerBar(
             model = model,
             onAttachImage = attachImage,
-            modifier = Modifier.measuredAs(parts, PART_CARD),
+            modifier = chatBarBounds(model).measuredAs(parts, PART_CARD),
             leading = if (model.mode == ChatSurfaceMode.Docked) {
                 { TouchOpenChatButton(onOpen = { model.onIntent(ChatSurfaceIntent.Expand) }) }
             } else {

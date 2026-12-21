@@ -65,6 +65,12 @@
     <string name="composer_permission_mode_runtime_host_unknown">Host: the connected Iroh host</string>
     <string name="composer_permission_mode_runtime_local">This device’s bundled runtime</string>
     <!-- letta-mobile-bglj6.1.9: the Touch (phone) composer bar and its "+" sheet. -->
+    <string name="composer_host_online">Online</string>
+    <string name="composer_host_offline">Offline</string>
+    <string name="composer_host_connecting">Connecting</string>
+    <string name="composer_chat_placeholder">Steer or ask</string>
+    <string name="composer_run_on">Run on…</string>
+    <string name="composer_run_on_busy">Available when this reply finishes</string>
     <string name="composer_touch_placeholder">Type a message…</string>
     <string name="composer_actions_open">Add to message</string>
     <string name="composer_actions_title">Add to message</string>

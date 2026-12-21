@@ -59,14 +59,15 @@ import ca.oculair.baken.ui.components.foundation.lettaClickable
  * itemised breakdown, which no tooltip could hold.
  */
 @Composable
-internal fun ComposerContextIndicator(reading: ContextWindowUsageState) {
+internal fun ComposerContextIndicator(reading: ContextWindowUsageState, compact: Boolean = false) {
     // Changing numbers travel to their new values, never snap.
     val state = reading.copy(usage = animatedContextUsage(reading.usage))
     var open by remember { mutableStateOf(false) }
     Box {
         LocalLettaHost.current.tooltip(contextSummaryText(state)) {
             ContextIndicator(
-                text = stringResource(Res.string.composer_context_label, contextChipValue(state)),
+                text = if (compact) contextChipValue(state) else stringResource(Res.string.composer_context_label, contextChipValue(state)),
+                compact = compact,
                 onClick = { open = !open },
             )
         }
@@ -84,7 +85,7 @@ internal fun ComposerContextIndicator(reading: ContextWindowUsageState) {
 
 /** The pie and its reading, in the hint line's type; clickable, but drawn as text. */
 @Composable
-private fun ContextIndicator(text: String, onClick: () -> Unit) {
+private fun ContextIndicator(text: String, compact: Boolean, onClick: () -> Unit) {
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier
@@ -100,7 +101,7 @@ private fun ContextIndicator(text: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
+        if (!compact) Icon(
             imageVector = Lucide.ChartPie,
             contentDescription = null,
             modifier = Modifier.size(LettaDimens.Control.iconSm),

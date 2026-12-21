@@ -127,6 +127,7 @@ internal fun ComposerPermissionModeLine(
     state: ChatPermissionModeUiState,
     onSelect: (AppServerPermissionMode) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     val entry = permissionModeEntry(state)
@@ -134,6 +135,7 @@ internal fun ComposerPermissionModeLine(
     Box(modifier) {
         Row(
             modifier = Modifier
+                .then(if (compact) Modifier.size(LettaDimens.Control.iconButton) else Modifier)
                 .clip(MaterialTheme.shapes.small)
                 .lettaClickable(
                     role = Role.Button,
@@ -148,10 +150,10 @@ internal fun ComposerPermissionModeLine(
                 .testTag(ComposerTestTags.PERMISSION_MODE_LINE)
                 .padding(horizontal = LettaDimens.Space.xs, vertical = LettaDimens.Space.hair),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
+            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs, Alignment.CenterHorizontally),
         ) {
             Icon(entry.icon, contentDescription = null, tint = muted, modifier = Modifier.size(LettaDimens.Control.iconSm))
-            Text(
+            if (!compact) Text(
                 text = entry.label,
                 style = MaterialTheme.typography.labelSmall,
                 color = muted,
