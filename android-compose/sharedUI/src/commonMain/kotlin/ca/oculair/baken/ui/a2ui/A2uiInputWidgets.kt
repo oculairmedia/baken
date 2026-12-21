@@ -182,12 +182,7 @@ internal fun A2uiRenderContext.A2uiRadio(
     component: A2uiComponent,
     modifier: Modifier = Modifier,
 ) {
-    val binding = component.raw["value"] ?: component.raw["selected"]
-    val effectivePath = component.inputPath(binding, renderScope)
-    val observedAtPath by surface.dataModel.observe(effectivePath)
-    val defaultValue = component.resolveInputValue(surface, binding, renderScope)
-    val value = observedAtPath?.let(A2uiBindingResolver::displayText) ?: defaultValue
-    val label = component.resolveControlLabel(surface, renderScope)
+    val (effectivePath, value, label) = singleSelection(component)
     val options = component.resolveRadioOptions(surface, renderScope)
     val haptic = LocalHapticFeedback.current
 
@@ -380,3 +375,17 @@ private fun choiceValue(
 
 private fun Set<String>.asChoiceValue(multiple: Boolean) =
     if (multiple) JsonArray(map(::JsonPrimitive)) else JsonPrimitive(firstOrNull().orEmpty())
+
+internal data class A2uiSingleSelection(val path: String, val value: String, val label: String?)
+
+/** Radio and dropdown show the same binding and write their choices to the same path. */
+@Composable
+internal fun A2uiRenderContext.singleSelection(component: A2uiComponent): A2uiSingleSelection {
+    val binding = component.raw["value"] ?: component.raw["selected"]
+    val effectivePath = component.inputPath(binding, renderScope)
+    val observedAtPath by surface.dataModel.observe(effectivePath)
+    val defaultValue = component.resolveInputValue(surface, binding, renderScope)
+    val value = observedAtPath?.let(A2uiBindingResolver::displayText) ?: defaultValue
+    val label = component.resolveControlLabel(surface, renderScope)
+    return A2uiSingleSelection(effectivePath, value, label)
+}

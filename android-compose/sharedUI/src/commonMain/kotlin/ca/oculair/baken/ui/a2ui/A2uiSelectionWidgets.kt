@@ -233,12 +233,7 @@ internal fun A2uiRenderContext.A2uiDropdown(
     component: A2uiComponent,
     modifier: Modifier = Modifier,
 ) {
-    val binding = component.raw["value"] ?: component.raw["selected"]
-    val effectivePath = component.inputPath(binding, renderScope)
-    val observedAtPath by surface.dataModel.observe(effectivePath)
-    val defaultValue = component.resolveInputValue(surface, binding, renderScope)
-    val value = observedAtPath?.let(A2uiBindingResolver::displayText) ?: defaultValue
-    val label = component.resolveControlLabel(surface, renderScope)
+    val (effectivePath, value, label) = singleSelection(component)
     val placeholder = resolveBindingText(component.raw["placeholder"], surface, renderScope)
     val validation = component.raw.stringValue("validationRegexp")
     val options = component.resolveRadioOptions(surface, renderScope)
