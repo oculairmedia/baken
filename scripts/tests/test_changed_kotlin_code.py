@@ -80,6 +80,19 @@ class ChangedKotlinCodeTest(unittest.TestCase):
         self.assertNotEqual(selector.code_tokens(prefix + 'unsafe()'), selector.code_tokens(prefix + 'safe()'))
         self.assertEqual(selector.code_tokens(prefix + '/** old */ safe()'), selector.code_tokens(prefix + '/** new */ safe()'))
 
+    def test_checkout_under_a_build_directory_still_selects_sources(self):
+        # The Windows build box checks out under F:\build\letta-mobile. Only repository-relative build/generated
+        # directories are outputs; an ancestor named "build" must not exclude every source.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "build" / "letta-mobile"
+            source = root / "android-compose/sample/src/Example.kt"
+            output = root / "android-compose/sample/build/generated/Example.kt"
+            for path in (source, output):
+                path.parent.mkdir(parents=True)
+                path.write_text("val x = 1\n", encoding="utf-8")
+            self.assertTrue(selector.candidate_source(root, "android-compose/sample/src/Example.kt"))
+            self.assertFalse(selector.candidate_source(root, "android-compose/sample/build/generated/Example.kt"))
+
     def test_git_selection_includes_staged_untracked_and_literal_changes(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

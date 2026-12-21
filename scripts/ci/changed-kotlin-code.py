@@ -199,10 +199,11 @@ def candidate_source(root, name):
         return False
     if name.startswith(("android-compose/drawbox/", "android-compose/quality/detekt-rules/")):
         return False
-    path = root / name
-    if {"build", "generated"}.intersection(path.parts):
+    # Check the repository-relative parts only: a checkout under a directory named "build" (for example the
+    # Windows build box's F:\build\letta-mobile) must not exclude every source file.
+    if {"build", "generated"}.intersection(Path(name).parts):
         return False
-    return path.is_file()
+    return (root / name).is_file()
 
 
 def code_changed(path, original):
