@@ -215,6 +215,8 @@ Conversation row actions every host runs on its backend: [ConversationManagement
 
 The timeline owner bootstraps one visible recents page (30 rows) plus pinned agents' first pages, then reads agent pages on explicit focus or search demand. Search reads unvisited agents rather than narrowing title matches to recents. Pushes for unloaded agents retrieve only the changed row; loaded owners refresh individually. Reconnect refreshes recents, pins and cached agents only. A partial list is loaded but not globally authoritative, so missing recents never prune tabs or remembered selections. Completed agent page sequences carry an agent-scoped authority set; shell reconciliation prunes only known rows and last-active memories for those owners. A refreshed full first page is not proof of completeness, even when older pages remain cached. Remembered ids for incomplete owners still resolve through the chat port's targeted lookup instead of silently falling back to a newer row. Legacy hosts (unsupported capability or agent-free raw rows proving the flag was ignored) retain eager fleet reads with one fallback telemetry event per owner. Bootstrap telemetry reports start, first published rows, and completion using monotonic elapsed milliseconds. Desktop and Android retain their existing eager fleets until their separate migration.
 
+[ChatTransportCoordinator](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.conversations/-chat-transport-coordinator/index.html) binds process visibility and live reply delivery to the conversation session so its transport chip and outage notice share one reconnect grace period.
+
 # Package ca.oculair.baken.data.chat.conversations.listing
 
 Session-local bounded conversation listing policy used by the timeline owner: visible recents, pinned first pages, focused-agent cursors and explicit search demand. Gateway adapters own wire shapes and raw legacy detection; this package owns bounded refresh and merge behavior. No platform or UI dependencies.
@@ -1198,10 +1200,6 @@ Android-only physical initialization for the native Iroh runtime. `IrohAndroidIn
 # Package ca.oculair.baken.ui.ambient
 
 Portable status-to-motion and shader inputs for ambient agent effects. Android/Skia renderers consume shared policy without importing rendering APIs into common logic. Keep renderer objects and OS animation APIs outside portable motion policy; renderers consume [AmbientMotionSpec](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.ambient/-ambient-motion-spec/index.html) and feed activity changes through [AmbientEnvelopeRamp](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.ambient/-ambient-envelope-ramp/index.html).
-
-# Package ca.oculair.baken.ui.chat.recovery
-
-Chat transport presentation during reconnect. Bind process visibility and live reply delivery to [ChatTransportCoordinator] so the chip and session notice share a single grace period.
 
 # Package ca.oculair.baken.ui.chat.render
 

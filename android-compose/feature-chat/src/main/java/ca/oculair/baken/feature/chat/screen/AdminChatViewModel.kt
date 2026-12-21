@@ -84,7 +84,6 @@ import ca.oculair.baken.feature.chat.coordination.AdminChatModelCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatScreenLifecycleCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatSendPipeline
 import ca.oculair.baken.feature.chat.coordination.AdminChatSlashCommandsCoordinator
-import ca.oculair.baken.ui.chat.recovery.ChatTransportCoordinator
 import ca.oculair.baken.data.repository.api.ISelfTodoRepository
 import ca.oculair.baken.feature.chat.subagent.SelfTodoSource
 import ca.oculair.baken.feature.chat.subagent.WsSelfTodoSource
@@ -106,6 +105,7 @@ import ca.oculair.baken.feature.chat.coordination.ChatRunExpansionState
 import ca.oculair.baken.feature.chat.coordination.ChatSearchCoordinator
 import ca.oculair.baken.feature.chat.coordination.ChatSessionResolver
 import ca.oculair.baken.feature.chat.coordination.retireSelectedGeneration
+import ca.oculair.baken.data.chat.conversations.ChatTransportCoordinator
 import ca.oculair.baken.data.chat.branch.branchHistory
 import ca.oculair.baken.data.chat.projection.ChatMessageListChange
 import ca.oculair.baken.ui.chat.render.ChatUiState

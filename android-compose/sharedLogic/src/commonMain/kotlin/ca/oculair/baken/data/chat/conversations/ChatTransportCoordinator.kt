@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.chat.recovery
+package ca.oculair.baken.data.chat.conversations
 
 import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
 import ca.oculair.baken.data.chat.runtime.ChatSessionState

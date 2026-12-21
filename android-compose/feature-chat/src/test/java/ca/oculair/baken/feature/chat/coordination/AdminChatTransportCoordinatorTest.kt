@@ -1,12 +1,12 @@
 package ca.oculair.baken.feature.chat.coordination
 
+import ca.oculair.baken.data.chat.conversations.ChatTransportCoordinator
 import ca.oculair.baken.data.chat.runtime.ChatConnectionState
 import ca.oculair.baken.data.chat.runtime.ChatSessionState
 import ca.oculair.baken.data.runtime.SESSION_RECONNECT_GRACE_MS
 import ca.oculair.baken.data.transport.ChannelTransportState
 import ca.oculair.baken.data.transport.WsChatBridge
 import ca.oculair.baken.data.transport.api.NoOpChannelTransport
-import ca.oculair.baken.ui.chat.recovery.ChatTransportCoordinator
 import ca.oculair.baken.ui.chat.render.ChatTransport
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
