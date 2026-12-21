@@ -1,7 +1,5 @@
 package ca.oculair.baken.channel
 
-import ca.oculair.baken.platform.push.backgroundPushController
-
 import ca.oculair.baken.util.attr
 import android.Manifest
 import android.app.Notification
@@ -53,7 +51,7 @@ class ChatPushService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!backgroundPushController().needsFallback()) {
+        if (!deps.delivery.needsService()) {
             stopSelf()
             return
         }
@@ -76,7 +74,7 @@ class ChatPushService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // LifecycleService dispatches its lifecycle events from these super calls.
         super.onStartCommand(intent, flags, startId)
-        if (!backgroundPushController().needsFallback()) {
+        if (!deps.delivery.needsService()) {
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
@@ -89,7 +87,7 @@ class ChatPushService : LifecycleService() {
         )
         channelNotificationPublisher.ensureChannel()
         ensureForegroundNotification()
-        return START_STICKY
+        return if (deps.delivery.needsFallback()) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {

@@ -52254,6 +52254,7 @@ public final class ca/oculair/baken/data/push/policy/BackgroundPushPreference : 
 }
 
 public final class ca/oculair/baken/data/push/policy/BackgroundPushPreferenceKt {
+	public static final fun needsLiveReplyDelivery (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/Flow;
 	public static final fun shouldRunForegroundPushService (Lca/oculair/baken/data/push/policy/BackgroundPushPreference;Lca/oculair/baken/data/push/PushTransportStatus;Z)Z
 }
 

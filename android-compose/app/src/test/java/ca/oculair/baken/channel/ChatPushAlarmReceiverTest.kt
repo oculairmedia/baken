@@ -15,6 +15,13 @@ import ca.oculair.baken.data.push.PushTransportStartup
 import ca.oculair.baken.data.clientstore.BackgroundPushPreferences
 import ca.oculair.baken.data.push.PushTransportStatus
 import ca.oculair.baken.data.push.policy.BackgroundPushPreference
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.presence.ActiveTurnIdentity
+import ca.oculair.baken.data.presence.ActiveTurnSession
+import ca.oculair.baken.data.presence.ActiveTurnTerminalKind
+import ca.oculair.baken.data.session.SessionGraph
+import ca.oculair.baken.data.session.SessionManager
 import ca.oculair.baken.data.storage.InMemorySecureSettingsStore
 import ca.oculair.baken.platform.push.backgroundPushController
 import io.mockk.coEvery
@@ -42,9 +49,14 @@ class ChatPushAlarmReceiverTest {
     private val context = mockk<Context>()
     private val alarmManager = mockk<AlarmManager>(relaxed = true)
     private val alarmIntent = mockk<PendingIntent>(relaxed = true)
+    private val graph = mockk<SessionGraph>()
+    private val graphs = MutableStateFlow(graph)
+    private val sessions = mockk<SessionManager>()
 
     @Before
     fun bindAndroidServices() {
+        every { sessions.currentGraph } returns graphs
+        every { graph.activeTurns } returns null
         val notifications = mockk<NotificationManager>()
         every { notifications.areNotificationsEnabled() } returns true
         every { context.applicationContext } returns context
@@ -69,6 +81,52 @@ class ChatPushAlarmReceiverTest {
         unmockkStatic(Context::backgroundPushController)
         unmockkStatic(ContextCompat::class)
         unmockkStatic(PendingIntent::class)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun registeredPushProtectsOnlyTheLiveLocalTurnWithoutSchedulingRecovery() = runTest {
+        val turns = ActiveTurnSession(backgroundScope)
+        val conversation = ConversationId("conv-local")
+        val turn = ActiveTurnIdentity("run-local", "turn-local")
+        every { graph.activeTurns } returns turns
+        every { graph.channelTransport.hasActiveChatTurn(conversation.value) } returns true
+        val delivery = bindDelivery(BackgroundPushPreference.Auto, PushTransportStatus.Active("ntfy", false))
+        delivery.start(backgroundScope)
+        runCurrent()
+        delivery.reconcile(activityResumed = true)
+        verify(exactly = 0) { ContextCompat.startForegroundService(context, any()) }
+
+        turns.start(conversation, AgentId("agent-local"), turn)
+        runCurrent()
+        delivery.reconcile(activityResumed = true)
+        verify(atLeast = 1) { ContextCompat.startForegroundService(context, any()) }
+        verify(exactly = 0) { alarmManager.setAndAllowWhileIdle(any(), any(), any()) }
+
+        io.mockk.clearMocks(context, answers = false)
+        turns.terminate(conversation, turn, ActiveTurnTerminalKind.Finished)
+        runCurrent()
+        verify(exactly = 1) { context.stopService(any()) }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun disabledOrHostOnlyTurnsNeverStartTheService() = runTest {
+        val turns = ActiveTurnSession(backgroundScope)
+        val conversation = ConversationId("conv-other")
+        every { graph.activeTurns } returns turns
+        every { graph.channelTransport.hasActiveChatTurn(conversation.value) } returns false
+        val delivery = bindDelivery(BackgroundPushPreference.Auto, PushTransportStatus.Active("ntfy", false))
+        delivery.start(backgroundScope)
+        turns.start(conversation, AgentId("agent"), ActiveTurnIdentity("run", "turn"))
+        runCurrent()
+        delivery.reconcile(activityResumed = true)
+        delivery.select(BackgroundPushPreference.Disabled)
+        every { graph.channelTransport.hasActiveChatTurn("local") } returns true
+        turns.start(ConversationId("local"), AgentId("agent"), ActiveTurnIdentity("r2", "t2"))
+        runCurrent()
+        delivery.reconcile(activityResumed = true)
+        verify(exactly = 0) { ContextCompat.startForegroundService(context, any()) }
     }
 
     @Test
@@ -161,6 +219,7 @@ class ChatPushAlarmReceiverTest {
         val delivery = AndroidBackgroundPush(
             context, transport, settings, mockk(relaxed = true), mockk(relaxed = true),
             PushTransportStartup { effects += "start" },
+            { sessions },
         )
 
         delivery.start(backgroundScope)
@@ -189,7 +248,9 @@ class ChatPushAlarmReceiverTest {
         every { transport.status } returns status
         coEvery { transport.setEnabled(any()) } returns Unit
         every { context.stopService(any()) } returns false
-        val delivery = AndroidBackgroundPush(context, transport, settings, heartbeat, mockk(relaxed = true), PushTransportStartup { })
+        val delivery = AndroidBackgroundPush(
+            context, transport, settings, heartbeat, mockk(relaxed = true), PushTransportStartup { }, { sessions },
+        )
         every { context.backgroundPushController() } returns delivery
         return delivery
     }

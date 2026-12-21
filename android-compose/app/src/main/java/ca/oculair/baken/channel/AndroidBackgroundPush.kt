@@ -13,7 +13,9 @@ import ca.oculair.baken.data.push.PushTransport
 import ca.oculair.baken.data.push.PushTransportStartup
 import ca.oculair.baken.data.push.policy.PhoneBackgroundDelivery
 import ca.oculair.baken.data.push.policy.BackgroundPushPreference
+import ca.oculair.baken.data.push.policy.needsLiveReplyDelivery
 import ca.oculair.baken.data.push.policy.shouldRunForegroundPushService
+import ca.oculair.baken.data.session.SessionManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @Singleton
@@ -34,6 +37,7 @@ class AndroidBackgroundPush @Inject constructor(
     private val heartbeat: ChannelHeartbeatScheduler,
     private val approvals: AndroidApprovalAttention,
     private val pushStartup: PushTransportStartup,
+    private val sessions: dagger.Lazy<SessionManager>,
 ) : PhoneBackgroundDelivery {
     override val preference = settings.preference
     private val permission = MutableStateFlow(notificationsAllowed())
@@ -45,6 +49,8 @@ class AndroidBackgroundPush @Inject constructor(
     override suspend fun distributors() = withContext(Dispatchers.IO) { transport.availableDistributors() }
 
     private var lastFallback: Boolean? = null
+    private var lastService: Boolean? = null
+    private var liveReply = false
     private var observer: Job? = null
 
     @Synchronized
@@ -53,6 +59,11 @@ class AndroidBackgroundPush @Inject constructor(
         permission.value = notificationsAllowed()
         approvals.start(scope, ::allowsIncomingPush)
         observer = scope.launch {
+            launch {
+                sessions.get().currentGraph.collectLatest { graph ->
+                    graph.needsLiveReplyDelivery().collect { updateReply(it) }
+                }
+            }
             launch {
                 combine(preference, transport.status, permission, ::shouldRunForegroundPushService)
                     .distinctUntilChanged()
@@ -91,6 +102,15 @@ class AndroidBackgroundPush @Inject constructor(
     override fun needsFallback(): Boolean =
         shouldRunForegroundPushService(preference.value, transport.status.value, notificationsAllowed())
 
+    @Synchronized
+    internal fun needsService(): Boolean = needsFallback() || (liveReply && allowsIncomingPush())
+
+    @Synchronized
+    private fun updateReply(active: Boolean) {
+        liveReply = active
+        applyFallback(activityResumed = false)
+    }
+
     override fun reconcile(activityResumed: Boolean) {
         permission.value = notificationsAllowed()
         applyFallback(activityResumed)
@@ -102,23 +122,29 @@ class AndroidBackgroundPush @Inject constructor(
     @Synchronized
     private fun applyFallback(activityResumed: Boolean) {
         val fallback = needsFallback()
-        val changed = lastFallback != fallback
-        lastFallback = fallback
-        if (!fallback) {
-            if (changed) {
-                ChatPushAlarmScheduler.cancel(context)
-                heartbeat.cancel()
-                context.stopService(Intent(context, ChatPushService::class.java))
-            }
+        if (lastFallback != fallback) updateRecovery(fallback)
+        val service = needsService()
+        val changed = lastService != service
+        lastService = service
+        if (!service) {
+            if (changed) context.stopService(Intent(context, ChatPushService::class.java))
             return
-        }
-        if (changed) {
-            heartbeat.schedule()
-            ChatPushAlarmScheduler.schedule(context)
         }
         val enabledWhileForeground = changed && appStarted()
         if (activityResumed || enabledWhileForeground) {
             ChatPushService.start(context, scheduleRecoveryAlarm = false)
+        }
+    }
+
+    /** Only persistent fallback needs periodic recovery. A live turn never starts a new alarm chain. */
+    private fun updateRecovery(fallback: Boolean) {
+        lastFallback = fallback
+        if (fallback) {
+            heartbeat.schedule()
+            ChatPushAlarmScheduler.schedule(context)
+        } else {
+            ChatPushAlarmScheduler.cancel(context)
+            heartbeat.cancel()
         }
     }
 }
