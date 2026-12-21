@@ -593,6 +593,10 @@ The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle
 
 The host's cron fence (runtime-host-v1 RH-3b). letta-code's scheduler asks it, through the `lcp-cron-placement` runtime patch, before it queues a cron occurrence and before the occurrence starts a turn; the answer is the core's placement gate read at that moment. A move's quiesce closes the fence and waits until the scheduler settles every occurrence in flight. CronFenceServer serves the fence on loopback and announces it in the backend directory.
 
+# Package ca.oculair.baken.data.node.core.enrollment
+
+Owner-side native adapter for gated Desktop pairing: persist the selected invite receipt, verify endpoint proof and signed membership, and release the approved route only while authorized.
+
 # Package ca.oculair.baken.data.node.core.shell
 
 The catalog shell document as the shell-state v1 and pins v1 wire, read from and written through the Rust core (catalog-v1 §6.5): `CoreCatalogShell` over the core's exports and `CoreShellWrite`, one write's params and asker. Only the constellation's genesis node writes the shell; host routes pick it over their own files while their core is that node.
