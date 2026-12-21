@@ -123,16 +123,17 @@ class IrohPairingService(
     // A refresh reads pending invites before peers. Keep consumption and peer publication
     // together so that a missing invite cannot look cancelled while the peer is being saved.
     fun redeem(secret: String, nodeId: String, name: String? = null): RedeemResult =
-        redeemRecordingWinner(secret, nodeId, name) { }
+        redeemRecordingWinner(secret, TransportPeerId(nodeId), name) { }
 
     /** Persist the matched launcher's receipt before the winning grant becomes visible. Never called on replay. */
     @Synchronized
     internal fun redeemRecordingWinner(
         secret: String,
-        nodeId: String,
+        endpoint: TransportPeerId,
         name: String? = null,
         record: (PairedPeer) -> Unit,
     ): RedeemResult {
+        val nodeId = endpoint.value
         store.get(nodeId)?.let { existing ->
             Telemetry.event("IrohPairing", "redeem.already_paired", "nodeId" attr nodeId)
             return RedeemResult.AlreadyPaired(existing)

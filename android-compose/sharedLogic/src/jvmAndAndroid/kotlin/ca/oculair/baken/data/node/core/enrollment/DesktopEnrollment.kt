@@ -64,7 +64,7 @@ internal class DesktopEnrollment(
         val peer = connection.endpoint()
         val redeemed = slot.redeem consume@{ receipt, record ->
             if (!canRedeem(receipt, secret) || !connection.live()) return@consume false
-            pairing.redeemRecordingWinner(secret, peer.value, record = record) is IrohPairingService.RedeemResult.Paired
+            pairing.redeemRecordingWinner(secret, peer, record = record) is IrohPairingService.RedeemResult.Paired
         }
         return redeemed && authorized(slot.load())
     }
