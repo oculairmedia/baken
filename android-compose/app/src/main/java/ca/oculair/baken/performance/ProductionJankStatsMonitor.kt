@@ -112,9 +112,11 @@ internal fun trackSlowFrames(activity: Activity, onFrame: (String, Long) -> Unit
     state?.putState("screen", screenName)
     state?.putState("activity", screenName)
     return JankStats.createAndTrack(activity.window) { frame ->
-        if (frame.isJank) {
-            val durationMs = TimeUnit.NANOSECONDS.toMillis(frame.frameDurationUiNanos)
-            if (durationMs > ProductionJankStatsMonitor.FRAME_BUDGET_MS) onFrame(screenName, durationMs)
-        }
+        slowFrameDurationMs(frame.isJank, frame.frameDurationUiNanos)?.let { onFrame(screenName, it) }
     }
+}
+
+internal fun slowFrameDurationMs(isJank: Boolean, durationNanos: Long): Long? {
+    if (!isJank) return null
+    return TimeUnit.NANOSECONDS.toMillis(durationNanos).takeIf { it > ProductionJankStatsMonitor.FRAME_BUDGET_MS }
 }
