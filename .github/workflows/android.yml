@@ -312,7 +312,8 @@ jobs:
           cache-cleanup: on-success
 
       - name: Cache project-local Gradle state
-        if: github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        # Keep the shared quota available for main seeds, including Windows apiCheck.
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
         uses: actions/cache@v4
         with:
           # This complements setup-gradle's Gradle User Home cache with the
@@ -328,10 +329,9 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-project-v1-${{ hashFiles('android-compose/gradle/wrapper/gradle-wrapper.properties', 'android-compose/settings.gradle.kts', 'android-compose/**/*.gradle.kts', 'android-compose/gradle/libs.versions.toml', 'android-compose/gradle.properties') }}-
 
-      - name: Cache project-local Gradle state (merge queue, restore only)
-        # A merge_group run restores the same state but never saves: its cache scope is a
-        # throwaway gh-readonly-queue ref, so a save would only eat the repository quota.
-        if: github.event_name == 'merge_group'
+      - name: Restore project-local Gradle state (PR and merge queue)
+        # Merge refs cannot seed main or other PRs. Fork PRs still skip this cache.
+        if: github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/cache/restore@v4
         with:
           # This complements setup-gradle's Gradle User Home cache with the
