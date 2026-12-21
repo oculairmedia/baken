@@ -23,6 +23,7 @@
 //!   replicated path is on the allowlist, and every node folds the same manifest.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Bound::{Excluded, Unbounded};
 use std::rc::Rc;
 
 use core_log::{AgentLog, Analysis, Payload, SignedEntry, allowlist};
@@ -143,11 +144,13 @@ type LogPair<'a> = ((u8, &'a LogView), (u8, &'a LogView));
 
 fn shared_logs(views: &BTreeMap<u8, NodeView>) -> impl Iterator<Item = LogPair<'_>> {
     views.iter().flat_map(move |(&a, va)| {
-        views.range(a + 1..).flat_map(move |(&b, vb)| {
-            va.logs
-                .iter()
-                .filter_map(move |(log, la)| vb.logs.get(log).map(|lb| ((a, la), (b, lb))))
-        })
+        views
+            .range((Excluded(a), Unbounded))
+            .flat_map(move |(&b, vb)| {
+                va.logs
+                    .iter()
+                    .filter_map(move |(log, la)| vb.logs.get(log).map(|lb| ((a, la), (b, lb))))
+            })
     })
 }
 
@@ -588,6 +591,30 @@ mod tests {
     use super::{Analysis, Checker, EntryHash, Epoch, LogId, LogView, NodeView, Segment};
     use core_store::SegmentState;
 
+    fn empty_log() -> LogView {
+        LogView {
+            entries: std::collections::BTreeMap::new(),
+            segments: Vec::new(),
+            analysis: Analysis::default(),
+            record: None,
+            passes_gate: false,
+        }
+    }
+
+    #[test]
+    fn shared_logs_pairs_the_maximum_node_once_without_wrapping() {
+        let view = NodeView {
+            ops: std::collections::BTreeSet::new(),
+            view: None,
+            logs: [(LogId::from_bytes([1; 32]), empty_log())].into(),
+        };
+        let views = [(0, view.clone()), (u8::MAX, view)].into();
+        let pairs: Vec<_> = super::shared_logs(&views)
+            .map(|((a, _), (b, _))| (a, b))
+            .collect();
+        assert_eq!(pairs, [(0, u8::MAX)]);
+    }
+
     #[test]
     fn membership_mismatch_precedes_log_differences_in_log_order() {
         let empty = NodeView {
@@ -598,16 +625,7 @@ mod tests {
         let mut other = empty.clone();
         other.ops.insert(core_membership::OpId::from_bytes([1; 32]));
         for tag in [2, 1] {
-            other.logs.insert(
-                LogId::from_bytes([tag; 32]),
-                LogView {
-                    entries: std::collections::BTreeMap::new(),
-                    segments: Vec::new(),
-                    analysis: Analysis::default(),
-                    record: None,
-                    passes_gate: false,
-                },
-            );
+            other.logs.insert(LogId::from_bytes([tag; 32]), empty_log());
         }
         let mut found = Vec::new();
         super::compare((1, &empty), (2, &other), &mut found);
