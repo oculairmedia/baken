@@ -159,11 +159,12 @@ private fun rememberComposerImages(
  * edges), the companion above the bar while the agent works (full page only), then the flush bar
  * across the whole width. On the canvas the bar leads with a chevron back up to the chat.
  */
+@Composable
 private fun chatBarBounds(model: ComposerModel): Modifier {
     if (!model.dynamicBar) return Modifier
     return Modifier.widthIn(max = ChatColumnMaxWidth)
         .padding(horizontal = LettaDimens.Space.lg)
-        .testTag(ComposerTestTags.CARD)
+        .then(if (touchStyle()) Modifier else Modifier.testTag(ComposerTestTags.CARD))
 }
 
 @Composable
