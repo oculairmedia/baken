@@ -37,6 +37,22 @@ For the managed scheduler, missing/dead announcements (RH-3b.1), wrong session, 
 patch or unanswered checks must skip, not admit. A stale child cannot replace a live session
 or settle its occurrences. Keep RH-3b's separate admit and start checks and quiesce ordering.
 
+### M2a. Isolated scheduler generation
+
+The isolated launcher pins one fresh lowercase UUID v4 to the host fence before it serves,
+and supplies it **once** to the owned child as `BAKEN_SCRATCH_CRON_SESSION`. This is a
+process generation, not an authorization token. The existing loopback token is still required.
+The child sends that generation as the existing `session` on every request. A mismatched
+`admit` or `start` skips as `placement_unavailable`; a mismatched `settle` is denied without
+modifying live occurrences. The pinned generation cannot roll over; a replacement needs a
+new host fence and a new generation after drain. No generation goes into the announcement,
+profile files, logs or replicated state.
+
+Absent input retains v1 only on the separate unmanaged launch. A present but invalid input,
+missing backend, or absent/dead announcement on a managed launch skips both queue and start.
+The isolated launcher must not spawn without the generation or reuse it on a child restart.
+The `scheduler` vectors supply non-secret example generations for cross-reader tests.
+
 ## M3. Trial evidence
 
 Use the existing unrestricted paired admin methods. Verify the selected pair's endpoint bindings,

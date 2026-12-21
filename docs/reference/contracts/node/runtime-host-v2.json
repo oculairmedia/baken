@@ -54,6 +54,12 @@
       "decision": "admit"
     }
   ],
+  "scheduler": {
+    "variable": "BAKEN_SCRATCH_CRON_SESSION",
+    "current": "17296698-bae1-4c7c-a95b-e1c913730f5d",
+    "stale": "cf9a5a26-92bf-478a-b35a-8e58455b3e18",
+    "invalid": ["", "not-a-session"]
+  },
   "pair": {
     "host": {
       "session_endpoint_id": "02d14c7b170a242cd518ed0a5af614e55963561ae317cd49cb8d319c5a9c4323",
