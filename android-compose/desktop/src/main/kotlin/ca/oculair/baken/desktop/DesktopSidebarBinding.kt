@@ -132,7 +132,7 @@ internal fun desktopSidebarActions(
         onEditAgent = { navigator.editAgentId = frame.value.focus.selectedAgentId?.let(::AgentId) },
         onArchiveFilterChange = { chatController.setArchiveFilter(it.toConversationArchiveFilter()) },
         onConversationSelected = { context.router.openConversation(ConversationId(it)) },
-        onArchiveConversation = chatController::setConversationArchived,
+        onArchiveConversation = { id, archived -> chatController.conversationManagement.setArchived(ConversationId(id), archived) },
         onDeleteConversation = chatController::deleteConversation,
         deleteBehavior = deleteBehavior,
         onRenameConversation = { id, title ->

@@ -31749,6 +31749,34 @@ sealed interface ca.oculair.baken.util/TelemetryValue { // ca.oculair.baken.util
     }
 }
 
+abstract class <#A: kotlin/Any?> ca.oculair.baken.data.chat.conversations/SessionConversationHost : ca.oculair.baken.data.chat.conversations/ConversationListHost { // ca.oculair.baken.data.chat.conversations/SessionConversationHost|null[0]
+    constructor <init>(kotlinx.coroutines.flow/MutableStateFlow<#A>, kotlin/Function1<#A, ca.oculair.baken.data.chat.runtime/ChatSessionState>, kotlin/Function2<#A, ca.oculair.baken.data.chat.runtime/ChatSessionState, #A>) // ca.oculair.baken.data.chat.conversations/SessionConversationHost.<init>|<init>(kotlinx.coroutines.flow.MutableStateFlow<1:0>;kotlin.Function1<1:0,ca.oculair.baken.data.chat.runtime.ChatSessionState>;kotlin.Function2<1:0,ca.oculair.baken.data.chat.runtime.ChatSessionState,1:0>){}[0]
+
+    abstract val workspace // ca.oculair.baken.data.chat.conversations/SessionConversationHost.workspace|{}workspace[0]
+        abstract fun <get-workspace>(): ca.oculair.baken.data.shell/ShellWorkspaceState? // ca.oculair.baken.data.chat.conversations/SessionConversationHost.workspace.<get-workspace>|<get-workspace>(){}[0]
+    final val deleting // ca.oculair.baken.data.chat.conversations/SessionConversationHost.deleting|{}deleting[0]
+        final fun <get-deleting>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Set<kotlin/String>> // ca.oculair.baken.data.chat.conversations/SessionConversationHost.deleting.<get-deleting>|<get-deleting>(){}[0]
+    final val roster // ca.oculair.baken.data.chat.conversations/SessionConversationHost.roster|{}roster[0]
+        final fun <get-roster>(): ca.oculair.baken.data.chat.conversations/SessionConversationRoster<#A> // ca.oculair.baken.data.chat.conversations/SessionConversationHost.roster.<get-roster>|<get-roster>(){}[0]
+    final val undo // ca.oculair.baken.data.chat.conversations/SessionConversationHost.undo|{}undo[0]
+        final fun <get-undo>(): ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo // ca.oculair.baken.data.chat.conversations/SessionConversationHost.undo.<get-undo>|<get-undo>(){}[0]
+    open val gatewayChanges // ca.oculair.baken.data.chat.conversations/SessionConversationHost.gatewayChanges|{}gatewayChanges[0]
+        open fun <get-gatewayChanges>(): kotlinx.coroutines.flow/Flow<kotlin/Unit> // ca.oculair.baken.data.chat.conversations/SessionConversationHost.gatewayChanges.<get-gatewayChanges>|<get-gatewayChanges>(){}[0]
+
+    abstract fun forget(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.chat.runtime/ConversationDeleteBehavior) // ca.oculair.baken.data.chat.conversations/SessionConversationHost.forget|forget(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.chat.runtime.ConversationDeleteBehavior){}[0]
+    abstract fun persistArchive(ca.oculair.baken.data.model/ConversationId, kotlin/Boolean) // ca.oculair.baken.data.chat.conversations/SessionConversationHost.persistArchive|persistArchive(ca.oculair.baken.data.model.ConversationId;kotlin.Boolean){}[0]
+    abstract fun retireSelection(ca.oculair.baken.data.model/ConversationId) // ca.oculair.baken.data.chat.conversations/SessionConversationHost.retireSelection|retireSelection(ca.oculair.baken.data.model.ConversationId){}[0]
+    final fun capture(ca.oculair.baken.data.chat.runtime/ChatGateway, ca.oculair.baken.data.shell/CurrentFocusRequest?): ca.oculair.baken.data.chat.conversations/ConversationListHost // ca.oculair.baken.data.chat.conversations/SessionConversationHost.capture|capture(ca.oculair.baken.data.chat.runtime.ChatGateway;ca.oculair.baken.data.shell.CurrentFocusRequest?){}[0]
+    final fun resetDeletes() // ca.oculair.baken.data.chat.conversations/SessionConversationHost.resetDeletes|resetDeletes(){}[0]
+    open fun beginDelete(ca.oculair.baken.data.model/ConversationId): kotlin/Boolean // ca.oculair.baken.data.chat.conversations/SessionConversationHost.beginDelete|beginDelete(ca.oculair.baken.data.model.ConversationId){}[0]
+    open fun listedTitle(ca.oculair.baken.data.model/ConversationId): kotlin/String? // ca.oculair.baken.data.chat.conversations/SessionConversationHost.listedTitle|listedTitle(ca.oculair.baken.data.model.ConversationId){}[0]
+    open fun origin(): ca.oculair.baken.data.chat.conversations/ConversationOrigin? // ca.oculair.baken.data.chat.conversations/SessionConversationHost.origin|origin(){}[0]
+    open fun showArchived(ca.oculair.baken.data.model/ConversationId, kotlin/Boolean) // ca.oculair.baken.data.chat.conversations/SessionConversationHost.showArchived|showArchived(ca.oculair.baken.data.model.ConversationId;kotlin.Boolean){}[0]
+    open fun showError(kotlin/String) // ca.oculair.baken.data.chat.conversations/SessionConversationHost.showError|showError(kotlin.String){}[0]
+    open fun showTitle(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.chat.runtime/ConversationSummary, ca.oculair.baken.data.chat.runtime/ConversationSummary?) // ca.oculair.baken.data.chat.conversations/SessionConversationHost.showTitle|showTitle(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.chat.runtime.ConversationSummary;ca.oculair.baken.data.chat.runtime.ConversationSummary?){}[0]
+    open suspend fun endDelete(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.chat.runtime/ConversationDeleteBehavior?) // ca.oculair.baken.data.chat.conversations/SessionConversationHost.endDelete|endDelete(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.chat.runtime.ConversationDeleteBehavior?){}[0]
+}
+
 abstract class ca.oculair.baken.data.backend/UnservedStandIn : ca.oculair.baken.data.backend/UnservedRoute { // ca.oculair.baken.data.backend/UnservedStandIn|null[0]
     constructor <init>(ca.oculair.baken.data.backend/SessionRoute, kotlin/String) // ca.oculair.baken.data.backend/UnservedStandIn.<init>|<init>(ca.oculair.baken.data.backend.SessionRoute;kotlin.String){}[0]
 
@@ -32174,6 +32202,12 @@ final class <#A: kotlin/Any?, #B: out kotlin/Any?> ca.oculair.baken.util/AgentFl
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.util/AgentFleetRead.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.util/AgentFleetRead.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.util/AgentFleetRead.toString|toString(){}[0]
+}
+
+final class <#A: kotlin/Any?> ca.oculair.baken.data.chat.conversations/SessionConversationRoster { // ca.oculair.baken.data.chat.conversations/SessionConversationRoster|null[0]
+    final fun installResolved(ca.oculair.baken.data.chat.runtime/ChatConversationSummary, kotlin/Function0<kotlin/Boolean>): kotlin/Boolean // ca.oculair.baken.data.chat.conversations/SessionConversationRoster.installResolved|installResolved(ca.oculair.baken.data.chat.runtime.ChatConversationSummary;kotlin.Function0<kotlin.Boolean>){}[0]
+    final fun report(kotlin/String) // ca.oculair.baken.data.chat.conversations/SessionConversationRoster.report|report(kotlin.String){}[0]
+    final fun titleCandidate(ca.oculair.baken.data.model/ConversationId?, kotlin/String): kotlin/String? // ca.oculair.baken.data.chat.conversations/SessionConversationRoster.titleCandidate|titleCandidate(ca.oculair.baken.data.model.ConversationId?;kotlin.String){}[0]
 }
 
 final class <#A: kotlin/Any?> ca.oculair.baken.data.flow/DerivedStateFlow : kotlinx.coroutines.flow/StateFlow<#A> { // ca.oculair.baken.data.flow/DerivedStateFlow|null[0]
@@ -41360,6 +41394,51 @@ final class ca.oculair.baken.data.chat.conversations/ConversationBranches : ca.o
     final fun runBranchCommand(kotlin/String): kotlin/Boolean // ca.oculair.baken.data.chat.conversations/ConversationBranches.runBranchCommand|runBranchCommand(kotlin.String){}[0]
 }
 
+final class ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo { // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo|null[0]
+    constructor <init>() // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.<init>|<init>(){}[0]
+
+    final val pending // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.pending|{}pending[0]
+        final fun <get-pending>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer?> // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.pending.<get-pending>|<get-pending>(){}[0]
+
+    final var backendGeneration // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.backendGeneration|{}backendGeneration[0]
+        final fun <get-backendGeneration>(): kotlin/Long // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.backendGeneration.<get-backendGeneration>|<get-backendGeneration>(){}[0]
+
+    final fun backendChanged() // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.backendChanged|backendChanged(){}[0]
+    final fun clear(ca.oculair.baken.data.model/ConversationId) // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.clear|clear(ca.oculair.baken.data.model.ConversationId){}[0]
+    final fun isCurrent(ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer): kotlin/Boolean // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.isCurrent|isCurrent(ca.oculair.baken.data.chat.conversations.ConversationDeletionUndo.Offer){}[0]
+    final fun offer(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.chat.runtime/ChatConversationSummary?, ca.oculair.baken.data.chat.runtime/ConversationDeleteBehavior, kotlin/Long) // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.offer|offer(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.chat.runtime.ChatConversationSummary?;ca.oculair.baken.data.chat.runtime.ConversationDeleteBehavior;kotlin.Long){}[0]
+
+    final class Offer { // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer|null[0]
+        constructor <init>(ca.oculair.baken.data.model/ConversationId, kotlin/Boolean, ca.oculair.baken.data.chat.runtime/ConversationDeleteBehavior, kotlin/Long, ca.oculair.baken.data.chat.runtime/ChatConversationSummary? = ...) // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.<init>|<init>(ca.oculair.baken.data.model.ConversationId;kotlin.Boolean;ca.oculair.baken.data.chat.runtime.ConversationDeleteBehavior;kotlin.Long;ca.oculair.baken.data.chat.runtime.ChatConversationSummary?){}[0]
+
+        final val backendGeneration // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.backendGeneration|{}backendGeneration[0]
+            final fun <get-backendGeneration>(): kotlin/Long // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.backendGeneration.<get-backendGeneration>|<get-backendGeneration>(){}[0]
+        final val behavior // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.behavior|{}behavior[0]
+            final fun <get-behavior>(): ca.oculair.baken.data.chat.runtime/ConversationDeleteBehavior // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.behavior.<get-behavior>|<get-behavior>(){}[0]
+        final val conversationId // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.conversationId|{}conversationId[0]
+            final fun <get-conversationId>(): ca.oculair.baken.data.model/ConversationId // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+        final val listed // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.listed|{}listed[0]
+            final fun <get-listed>(): ca.oculair.baken.data.chat.runtime/ChatConversationSummary? // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.listed.<get-listed>|<get-listed>(){}[0]
+        final val wasArchived // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.wasArchived|{}wasArchived[0]
+            final fun <get-wasArchived>(): kotlin/Boolean // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.wasArchived.<get-wasArchived>|<get-wasArchived>(){}[0]
+
+        final fun component1(): ca.oculair.baken.data.model/ConversationId // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.component1|component1(){}[0]
+        final fun component2(): kotlin/Boolean // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.component2|component2(){}[0]
+        final fun component3(): ca.oculair.baken.data.chat.runtime/ConversationDeleteBehavior // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.component3|component3(){}[0]
+        final fun component4(): kotlin/Long // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.component4|component4(){}[0]
+        final fun component5(): ca.oculair.baken.data.chat.runtime/ChatConversationSummary? // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.component5|component5(){}[0]
+        final fun copy(ca.oculair.baken.data.model/ConversationId = ..., kotlin/Boolean = ..., ca.oculair.baken.data.chat.runtime/ConversationDeleteBehavior = ..., kotlin/Long = ..., ca.oculair.baken.data.chat.runtime/ChatConversationSummary? = ...): ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.copy|copy(ca.oculair.baken.data.model.ConversationId;kotlin.Boolean;ca.oculair.baken.data.chat.runtime.ConversationDeleteBehavior;kotlin.Long;ca.oculair.baken.data.chat.runtime.ChatConversationSummary?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.toString|toString(){}[0]
+        final fun undoKey(): kotlin/String // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer.undoKey|undoKey(){}[0]
+    }
+
+    final object Companion { // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Companion|null[0]
+        final fun rosterWithRowPutBack(kotlin.collections/List<ca.oculair.baken.data.chat.runtime/ChatConversationSummary>, ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer): kotlin.collections/List<ca.oculair.baken.data.chat.runtime/ChatConversationSummary>? // ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Companion.rosterWithRowPutBack|rosterWithRowPutBack(kotlin.collections.List<ca.oculair.baken.data.chat.runtime.ChatConversationSummary>;ca.oculair.baken.data.chat.conversations.ConversationDeletionUndo.Offer){}[0]
+    }
+}
+
 final class ca.oculair.baken.data.chat.conversations/ConversationManagement { // ca.oculair.baken.data.chat.conversations/ConversationManagement|null[0]
     constructor <init>(kotlinx.coroutines/CoroutineScope, ca.oculair.baken.data.chat.conversations/ConversationListHost, ca.oculair.baken.data.chat.conversations/ConversationManagementPrefs = ...) // ca.oculair.baken.data.chat.conversations/ConversationManagement.<init>|<init>(kotlinx.coroutines.CoroutineScope;ca.oculair.baken.data.chat.conversations.ConversationListHost;ca.oculair.baken.data.chat.conversations.ConversationManagementPrefs){}[0]
 
@@ -41537,6 +41616,12 @@ final class ca.oculair.baken.data.chat.conversations/TimelineConversationsState 
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.conversations/TimelineConversationsState.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.conversations/TimelineConversationsState.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.chat.conversations/TimelineConversationsState.toString|toString(){}[0]
+}
+
+final class ca.oculair.baken.data.chat.conversations/UnlistedConversationLookup { // ca.oculair.baken.data.chat.conversations/UnlistedConversationLookup|null[0]
+    constructor <init>(ca.oculair.baken.data.chat.runtime/ChatGateway, ca.oculair.baken.data.shell/ShellWorkspaceState?, kotlin/Function0<kotlin/Boolean>, kotlin/Function0<kotlin/Boolean>) // ca.oculair.baken.data.chat.conversations/UnlistedConversationLookup.<init>|<init>(ca.oculair.baken.data.chat.runtime.ChatGateway;ca.oculair.baken.data.shell.ShellWorkspaceState?;kotlin.Function0<kotlin.Boolean>;kotlin.Function0<kotlin.Boolean>){}[0]
+
+    final suspend fun resolve(ca.oculair.baken.data.model/ConversationId, kotlin/Function1<kotlin/String, kotlin/Unit>, kotlin.coroutines/SuspendFunction2<ca.oculair.baken.data.model/Conversation, kotlin/Function0<kotlin/Boolean>, kotlin/Unit>) // ca.oculair.baken.data.chat.conversations/UnlistedConversationLookup.resolve|resolve(ca.oculair.baken.data.model.ConversationId;kotlin.Function1<kotlin.String,kotlin.Unit>;kotlin.coroutines.SuspendFunction2<ca.oculair.baken.data.model.Conversation,kotlin.Function0<kotlin.Boolean>,kotlin.Unit>){}[0]
 }
 
 final class ca.oculair.baken.data.chat.display/BackgroundCommandReport { // ca.oculair.baken.data.chat.display/BackgroundCommandReport|null[0]
@@ -93965,6 +94050,7 @@ final fun (ca.oculair.baken.data.canvas/CanvasDocumentStore).ca.oculair.baken.da
 final fun (ca.oculair.baken.data.canvas/CanvasOp).ca.oculair.baken.data.canvas/withActor(ca.oculair.baken.data.model/CanvasActorId): ca.oculair.baken.data.canvas/CanvasOp // ca.oculair.baken.data.canvas/withActor|withActor@ca.oculair.baken.data.canvas.CanvasOp(ca.oculair.baken.data.model.CanvasActorId){}[0]
 final fun (ca.oculair.baken.data.canvas/CanvasOp).ca.oculair.baken.data.canvas/withStamp(ca.oculair.baken.data.model/CanvasOpId, kotlin/Long): ca.oculair.baken.data.canvas/CanvasOp // ca.oculair.baken.data.canvas/withStamp|withStamp@ca.oculair.baken.data.canvas.CanvasOp(ca.oculair.baken.data.model.CanvasOpId;kotlin.Long){}[0]
 final fun (ca.oculair.baken.data.canvas/CanvasRelayLink).ca.oculair.baken.data.canvas/asRelayConnection(): ca.oculair.baken.data.canvas/CanvasRelayConnection // ca.oculair.baken.data.canvas/asRelayConnection|asRelayConnection@ca.oculair.baken.data.canvas.CanvasRelayLink(){}[0]
+final fun (ca.oculair.baken.data.chat.conversations/SessionConversationHost<*>).ca.oculair.baken.data.chat.conversations/restoreDeletedChat(kotlinx.coroutines/CoroutineScope, ca.oculair.baken.data.chat.conversations/ConversationDeletionUndo.Offer, kotlin.coroutines/SuspendFunction0<kotlin/Boolean>) // ca.oculair.baken.data.chat.conversations/restoreDeletedChat|restoreDeletedChat@ca.oculair.baken.data.chat.conversations.SessionConversationHost<*>(kotlinx.coroutines.CoroutineScope;ca.oculair.baken.data.chat.conversations.ConversationDeletionUndo.Offer;kotlin.coroutines.SuspendFunction0<kotlin.Boolean>){}[0]
 final fun (ca.oculair.baken.data.chat.display/BackgroundCommandReport).ca.oculair.baken.data.chat.display/toInset(): ca.oculair.baken.data.chat.tools/ToolInset.Command? // ca.oculair.baken.data.chat.display/toInset|toInset@ca.oculair.baken.data.chat.display.BackgroundCommandReport(){}[0]
 final fun (ca.oculair.baken.data.chat.projection/ToolTimelineState).ca.oculair.baken.data.chat.projection/toWireStatus(): kotlin/String? // ca.oculair.baken.data.chat.projection/toWireStatus|toWireStatus@ca.oculair.baken.data.chat.projection.ToolTimelineState(){}[0]
 final fun (ca.oculair.baken.data.chat.runtime/ChatComposerError).ca.oculair.baken.ui.chat.session/message(ca.oculair.baken.data.attachment/AttachmentLimits): kotlin/String // ca.oculair.baken.ui.chat.session/message|message@ca.oculair.baken.data.chat.runtime.ChatComposerError(ca.oculair.baken.data.attachment.AttachmentLimits){}[0]

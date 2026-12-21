@@ -17032,6 +17032,42 @@ public final class ca/oculair/baken/data/chat/conversations/ConversationBranches
 	public fun runBranchCommand (Ljava/lang/String;)Z
 }
 
+public final class ca/oculair/baken/data/chat/conversations/ConversationDeletionUndo {
+	public static final field Companion Lca/oculair/baken/data/chat/conversations/ConversationDeletionUndo$Companion;
+	public fun <init> ()V
+	public final fun backendChanged ()V
+	public final fun clear-syS014Q (Ljava/lang/String;)V
+	public final fun getBackendGeneration ()J
+	public final fun getPending ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun isCurrent (Lca/oculair/baken/data/chat/conversations/ConversationDeletionUndo$Offer;)Z
+	public final fun offer-Sq91iwo (Ljava/lang/String;Lca/oculair/baken/data/chat/runtime/ChatConversationSummary;Lca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;J)V
+}
+
+public final class ca/oculair/baken/data/chat/conversations/ConversationDeletionUndo$Companion {
+	public final fun rosterWithRowPutBack (Ljava/util/List;Lca/oculair/baken/data/chat/conversations/ConversationDeletionUndo$Offer;)Ljava/util/List;
+}
+
+public final class ca/oculair/baken/data/chat/conversations/ConversationDeletionUndo$Offer {
+	public synthetic fun <init> (Ljava/lang/String;ZLca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;JLca/oculair/baken/data/chat/runtime/ChatConversationSummary;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;JLca/oculair/baken/data/chat/runtime/ChatConversationSummary;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-EcBLaDw ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Lca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;
+	public final fun component4 ()J
+	public final fun component5 ()Lca/oculair/baken/data/chat/runtime/ChatConversationSummary;
+	public final fun copy-tT4KMAs (Ljava/lang/String;ZLca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;JLca/oculair/baken/data/chat/runtime/ChatConversationSummary;)Lca/oculair/baken/data/chat/conversations/ConversationDeletionUndo$Offer;
+	public static synthetic fun copy-tT4KMAs$default (Lca/oculair/baken/data/chat/conversations/ConversationDeletionUndo$Offer;Ljava/lang/String;ZLca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;JLca/oculair/baken/data/chat/runtime/ChatConversationSummary;ILjava/lang/Object;)Lca/oculair/baken/data/chat/conversations/ConversationDeletionUndo$Offer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBackendGeneration ()J
+	public final fun getBehavior ()Lca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;
+	public final fun getConversationId-EcBLaDw ()Ljava/lang/String;
+	public final fun getListed ()Lca/oculair/baken/data/chat/runtime/ChatConversationSummary;
+	public final fun getWasArchived ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public final fun undoKey ()Ljava/lang/String;
+}
+
 public abstract interface class ca/oculair/baken/data/chat/conversations/ConversationListHost {
 	public abstract fun beginDelete-syS014Q (Ljava/lang/String;)Z
 	public abstract fun endDelete-Y-TR5jE (Ljava/lang/String;Lca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -17120,6 +17156,37 @@ public final class ca/oculair/baken/data/chat/conversations/OpenedBranch {
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract class ca/oculair/baken/data/chat/conversations/SessionConversationHost : ca/oculair/baken/data/chat/conversations/ConversationListHost {
+	public fun <init> (Lkotlinx/coroutines/flow/MutableStateFlow;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
+	public fun beginDelete-syS014Q (Ljava/lang/String;)Z
+	public final fun capture (Lca/oculair/baken/data/chat/runtime/ChatGateway;Lca/oculair/baken/data/shell/CurrentFocusRequest;)Lca/oculair/baken/data/chat/conversations/ConversationListHost;
+	public fun endDelete-Y-TR5jE (Ljava/lang/String;Lca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	protected abstract fun forget-gydx8ho (Ljava/lang/String;Lca/oculair/baken/data/chat/runtime/ConversationDeleteBehavior;)V
+	public final fun getDeleting ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getGatewayChanges ()Lkotlinx/coroutines/flow/Flow;
+	public final fun getRoster ()Lca/oculair/baken/data/chat/conversations/SessionConversationRoster;
+	public final fun getUndo ()Lca/oculair/baken/data/chat/conversations/ConversationDeletionUndo;
+	protected abstract fun getWorkspace ()Lca/oculair/baken/data/shell/ShellWorkspaceState;
+	public fun listedTitle-syS014Q (Ljava/lang/String;)Ljava/lang/String;
+	public fun origin ()Lca/oculair/baken/data/chat/conversations/ConversationOrigin;
+	protected abstract fun persistArchive-gydx8ho (Ljava/lang/String;Z)V
+	public final fun resetDeletes ()V
+	protected abstract fun retireSelection-syS014Q (Ljava/lang/String;)V
+	public fun showArchived-gydx8ho (Ljava/lang/String;Z)V
+	public fun showError (Ljava/lang/String;)V
+	public fun showTitle-49Aplgw (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+}
+
+public final class ca/oculair/baken/data/chat/conversations/SessionConversationHostKt {
+	public static final fun restoreDeletedChat (Lca/oculair/baken/data/chat/conversations/SessionConversationHost;Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/chat/conversations/ConversationDeletionUndo$Offer;Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class ca/oculair/baken/data/chat/conversations/SessionConversationRoster {
+	public final fun installResolved (Lca/oculair/baken/data/chat/runtime/ChatConversationSummary;Lkotlin/jvm/functions/Function0;)Z
+	public final fun report (Ljava/lang/String;)V
+	public final fun titleCandidate-ARoGBbQ (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/data/chat/conversations/TimelineConversationChat {
 	public fun <init> (Lca/oculair/baken/data/chat/conversations/TimelineConversations;Ljava/util/List;)V
 	public final fun getCommands ()Ljava/util/List;
@@ -17197,6 +17264,11 @@ public final class ca/oculair/baken/data/chat/conversations/TimelineConversation
 	public final fun getSelected-wWCd3w0 ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/chat/conversations/UnlistedConversationLookup {
+	public fun <init> (Lca/oculair/baken/data/chat/runtime/ChatGateway;Lca/oculair/baken/data/shell/ShellWorkspaceState;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public final fun resolve-Sq91iwo (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/chat/conversations/listing/ListedConversations {
