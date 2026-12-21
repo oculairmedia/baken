@@ -43412,15 +43412,17 @@ public final class ca/oculair/baken/data/node/control/profile/AgentProfileSheetS
 }
 
 public final class ca/oculair/baken/data/node/control/profile/ModelProfileOption {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/Boolean;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;)Lca/oculair/baken/data/node/control/profile/ModelProfileOption;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/node/control/profile/ModelProfileOption;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/profile/ModelProfileOption;
+	public final fun component5 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Z)Lca/oculair/baken/data/node/control/profile/ModelProfileOption;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/node/control/profile/ModelProfileOption;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;ZILjava/lang/Object;)Lca/oculair/baken/data/node/control/profile/ModelProfileOption;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBoundOnHost ()Z
 	public final fun getConfiguredLocally ()Z
 	public final fun getConfiguredOnTarget ()Ljava/lang/Boolean;
 	public final fun getDisplayName ()Ljava/lang/String;
@@ -43543,7 +43545,7 @@ public abstract interface class ca/oculair/baken/data/node/core/CoreNodeHandle :
 	public abstract fun connect (Lca/oculair/baken/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun coreBinding-GUMo7ek (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getCatalogShell ()Lca/oculair/baken/data/node/core/shell/CoreCatalogShell;
-	public fun getStartupProfileKeys ()Ljava/util/Set;
+	public fun getStartupProfiles ()Ljava/util/Map;
 	public abstract fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun isRunning ()Z
 	public abstract fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
@@ -43552,7 +43554,7 @@ public abstract interface class ca/oculair/baken/data/node/core/CoreNodeHandle :
 }
 
 public final class ca/oculair/baken/data/node/core/CoreNodeHandle$DefaultImpls {
-	public static fun getStartupProfileKeys (Lca/oculair/baken/data/node/core/CoreNodeHandle;)Ljava/util/Set;
+	public static fun getStartupProfiles (Lca/oculair/baken/data/node/core/CoreNodeHandle;)Ljava/util/Map;
 	public static fun replication-hHMPapI (Lca/oculair/baken/data/node/core/CoreNodeHandle;Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 }
 
@@ -43819,7 +43821,7 @@ public final class ca/oculair/baken/data/node/core/UniffiCoreNode : ca/oculair/b
 	public fun createAgent-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun failoverSetting-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getCatalogShell ()Lca/oculair/baken/data/node/core/shell/CoreCatalogShell;
-	public fun getStartupProfileKeys ()Ljava/util/Set;
+	public fun getStartupProfiles ()Ljava/util/Map;
 	public fun heldAgentViews ()Lkotlinx/coroutines/flow/Flow;
 	public fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun isRunning ()Z
