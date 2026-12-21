@@ -710,3 +710,30 @@ fn a_seal_naming_the_last_epoch_is_rejected_rather_than_overflowing() {
         "{error:?}"
     );
 }
+
+#[test]
+fn siblings_of_one_epoch_share_one_sorted_divergent_tail_in_any_arrival_order() {
+    let genesis = common::build(1, 1, None, &genesis_payload(), 1);
+    let mut siblings = ["a", "b", "c"]
+        .map(|text| common::build(1, 1, Some(&genesis), &append_payload("c", 0, text), 2));
+    siblings.sort_by_key(|entry| entry.entry.hash());
+    let hashes = siblings.each_ref().map(|entry| entry.entry.hash());
+    for order in [[0, 1, 2], [2, 1, 0]] {
+        let mut replica = Replica::new();
+        replica.deliver(&genesis);
+        for i in order {
+            replica.deliver(&siblings[i]);
+        }
+        let analysis = replica
+            .store
+            .read(|txn| AgentLog::for_agent(&agent(), &StructuralJudge).analyze(txn))
+            .expect("analysis");
+        assert_eq!(analysis.line[1].entry_hash, hashes[0]);
+        assert_eq!(analysis.divergences.len(), 1);
+        assert_eq!(analysis.divergences[0].tail, hashes[1..]);
+        assert_eq!(
+            analysis.divergences[0].inputs.competing,
+            [hashes[0], hashes[1]]
+        );
+    }
+}
