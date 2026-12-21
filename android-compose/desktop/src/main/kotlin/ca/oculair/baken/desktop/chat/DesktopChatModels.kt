@@ -21,6 +21,7 @@ import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.model.toUiMediaAttachment
 import ca.oculair.baken.data.shell.FocusAvailability
+import ca.oculair.baken.data.shell.chatFocusAvailable
 import ca.oculair.baken.desktop.DesktopBootstrapState
 import ca.oculair.baken.ui.chat.session.ConversationModelFocus
 import ca.oculair.baken.ui.chat.session.ConversationModelUpdate
@@ -94,8 +95,7 @@ internal fun DesktopChatSurfaceState.projectWorkspace(workspace: ca.oculair.bake
     val same = currentTarget && selectedConversationId == target.conversationId?.value &&
         (selectedConversationId == null || selectedConversation?.agentId == target.agentId?.value || selectedConversation == null &&
             workspace.conversationAvailability == FocusAvailability.Unavailable)
-    if (same) return if (workspace.agentAvailability != FocusAvailability.Unavailable &&
-        workspace.conversationAvailability != FocusAvailability.Unavailable) this else copy(isRemoteBacked = false)
+    if (same) return if (workspace.chatFocusAvailable) this else copy(isRemoteBacked = false)
     val lookupError = currentTarget && target.conversationId != null && selectedConversation == null &&
         selectedConversationId == target.conversationId?.value && errorMessage != null
     return copy(selectedConversationId = target.conversationId?.value, messagesByConversationId = emptyMap(),

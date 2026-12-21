@@ -168,10 +168,8 @@ class ShellWorkspaceNavigator(
         if (target == null) {
             chat.stageComposerText(prompt)
         } else {
-            val available = state.agentAvailability != FocusAvailability.Unavailable &&
-                state.conversationAvailability != FocusAvailability.Unavailable
             val ownedTarget = chat.conversations().any { it.id == target && it.agent == focus.agentId && it.lane.canTarget }
-            if (available && ownedTarget) chat.send(target, prompt)
+            if (state.chatFocusAvailable && ownedTarget) chat.send(target, prompt)
         }
     }
 

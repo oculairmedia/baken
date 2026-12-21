@@ -23,6 +23,7 @@ import ca.oculair.baken.data.model.AgentCreateParams
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.BlockCreateParams
 import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.chat.runtime.selectFocusedConversation
 import ca.oculair.baken.data.shell.CurrentFocusRequest
 import ca.oculair.baken.data.shell.FocusAvailability
 import ca.oculair.baken.data.shell.ShellWorkspaceState
@@ -461,33 +462,20 @@ class DesktopChatController(
             return resolveUnlistedConversation(id, stillCurrent)
         }
         var generation: Long? = null
-        var shouldLoadRemote = false
         _state.update { current ->
-            val currentRuntime = current.runtimeState
-            val candidate = if (rebind && currentRuntime.selectedConversationId == conversationId &&
-                currentRuntime.conversations.any { it.id == conversationId }) {
-                currentRuntime.copy(selectedConversationId = null)
-            } else currentRuntime
-            val next = ChatSessionReducer.selectConversation(
-                state = candidate,
-                conversationId = conversationId,
-                remoteBacked = current.isRemoteBacked,
-            )
-            val rebound = if (candidate !== currentRuntime && next.selectedConversationId == conversationId) {
-                next.copy(composer = currentRuntime.composer)
-            } else next
-            shouldLoadRemote = current.isRemoteBacked && rebound != currentRuntime
-            generation = if (shouldLoadRemote) rebound.selectionGeneration else null
-            current.withRuntimeState(rebound)
+            val runtime = current.runtimeState
+            val selected = runtime.selectFocusedConversation(ConversationId(conversationId), rebind)
+            generation = selected.selectionGeneration.takeIf { current.isRemoteBacked && selected != runtime }
+            current.withRuntimeState(selected)
         }
-        if (!shouldLoadRemote) {
+        val loadGeneration = generation ?: run {
             if (_state.value.selectedConversationId == conversationId) selectionStillCurrent = stillCurrent
             return null
         }
         selectionStillCurrent = stillCurrent
         selectJob?.cancel()
         return scope.launch {
-            selectRemoteConversation(conversationId, generation ?: return@launch)
+            selectRemoteConversation(conversationId, loadGeneration)
         }.also { selectJob = it }
     }
 

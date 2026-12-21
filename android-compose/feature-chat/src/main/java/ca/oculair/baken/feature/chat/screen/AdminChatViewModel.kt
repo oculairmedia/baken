@@ -26,6 +26,9 @@ import ca.oculair.baken.data.model.LlmModel
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.SlashCommand
 import ca.oculair.baken.data.model.UiMessage
+import ca.oculair.baken.data.shell.chatFocusAvailable
+import ca.oculair.baken.data.shell.matchesChatRuntime
+import ca.oculair.baken.data.shell.prepareFocusedChat
 import ca.oculair.baken.data.timeline.holdTimelinePresentation
 import ca.oculair.baken.data.repository.api.IAgentRepository
 import ca.oculair.baken.data.repository.api.IConversationRepository
@@ -320,30 +323,24 @@ internal class AdminChatViewModel @Inject constructor(
     }
 
     private fun activateBoundRuntime(): Boolean {
-        val runtime = selectedRuntime
-        val requestedGeneration = routeArgs.requestToken()?.sourceGeneration
-        if (routeArgs.workspaceOwned && runtime != null && runtime.generation != requestedGeneration) return false
+        if (!isRuntimeBound) return false
         replacingSendRuntime = false
         acceptWorkspaceMessage()
-        if (screenSelected && routeArgs.isCurrent() && isRuntimeBound) sendPipeline.wsChatSendCoordinator.selectForEvents()
+        if (screenSelected && hasCurrentRuntime) sendPipeline.wsChatSendCoordinator.selectForEvents()
         return true
     }
 
     private fun newSendOwner(runtime: ca.oculair.baken.feature.chat.coordination.SelectedChatRuntime) =
         ca.oculair.baken.feature.chat.coordination.SelectedChatSendOwner(
             runtime.config, runtime.descriptor, runtime.writer, pipelineLifetime.scope,
-            prepareConversation = {
-                if (!routeArgs.canPrepare(ConversationId(it)) ||
-                    (routeArgs.workspaceOwned && runtime.generation != routeArgs.liveGeneration())
-                ) {
-                    throw CancellationException("Chat focus superseded")
-                }
-                runtime.ready(it)
-                if (!routeArgs.canPrepare(ConversationId(it)) ||
-                    (routeArgs.workspaceOwned && runtime.generation != routeArgs.liveGeneration())
-                ) {
-                    throw CancellationException("Chat focus superseded")
-                }
+            prepareConversation = { id ->
+                prepareFocusedChat(
+                    isCurrent = {
+                        routeArgs.canPrepare(ConversationId(id)) &&
+                            (!routeArgs.workspaceOwned || runtime.generation == routeArgs.liveGeneration())
+                    },
+                    prepare = { runtime.ready(id) },
+                )
             },
         )
 
@@ -910,12 +907,11 @@ internal class AdminChatViewModel @Inject constructor(
     }
 
     private val isRuntimeBound: Boolean
-        get() = !routeArgs.workspaceOwned ||
-            (selectedRuntime?.generation?.let { it == routeArgs.requestToken()?.sourceGeneration } ?: true)
+        get() = !routeArgs.workspaceOwned || routeArgs.requestToken().matchesChatRuntime(selectedRuntime?.generation)
+    private val hasCurrentRuntime: Boolean
+        get() = routeArgs.isCurrent() && isRuntimeBound
     internal val focusCanSend: Boolean
-        get() = routeArgs.isCurrent() && isRuntimeBound &&
-            routeArgs.workspace?.agentAvailability != ca.oculair.baken.data.shell.FocusAvailability.Unavailable &&
-            routeArgs.workspace?.conversationAvailability != ca.oculair.baken.data.shell.FocusAvailability.Unavailable
+        get() = hasCurrentRuntime && routeArgs.workspace.chatFocusAvailable
     val canSendMessages: Boolean
         get() = focusCanSend && ChatSessionReducer.canSend(_sessionState.value)
     fun onScreenPaused() {
@@ -925,7 +921,8 @@ internal class AdminChatViewModel @Inject constructor(
         if (routeArgs.isCurrent()) screenLifecycleCoordinator.onScreenPaused()
     }
     fun onScreenResumed() {
-        if (!routeArgs.isCurrent() || replacingSendRuntime || !isRuntimeBound) return
+        if (!routeArgs.isCurrent() || replacingSendRuntime) return
+        if (!isRuntimeBound) return
         // letta-mobile-ztuog: the chat on screen owns the event selection; every other agent's
         // coordinator stops receiving frames as soon as its in-flight turns settle.
         screenSelected = true
@@ -1045,7 +1042,7 @@ internal class AdminChatViewModel @Inject constructor(
         if (newOwner || refresh || workspaceEntry == null) workspaceEntry = routeArgs.requestToken()
         if (refresh) chatConversationCoordinator.abandonInitialMessage()
         sessionManager.current.takeIf { it.id == workspace.sourceGeneration }?.let { routeArgs.session = it }
-        if (sessionStarted && routeArgs.isCurrent() && isRuntimeBound) {
+        if (sessionStarted && hasCurrentRuntime) {
             if (replacingSendRuntime) activateBoundRuntime()
             if (refresh) resolveConversationAndLoad()
         }

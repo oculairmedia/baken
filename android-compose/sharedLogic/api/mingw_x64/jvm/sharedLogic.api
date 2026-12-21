@@ -18752,6 +18752,10 @@ public final class ca/oculair/baken/data/chat/runtime/EnginePermissionModes : ca
 	public fun syncPermissionMode (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/data/chat/runtime/FocusedConversationSelectionKt {
+	public static final fun selectFocusedConversation-Foy9YDA (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;Z)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+}
+
 public final class ca/oculair/baken/data/chat/runtime/NowActiveStatus : java/lang/Enum {
 	public static final field Error Lca/oculair/baken/data/chat/runtime/NowActiveStatus;
 	public static final field Idle Lca/oculair/baken/data/chat/runtime/NowActiveStatus;
@@ -63633,6 +63637,12 @@ public final class ca/oculair/baken/data/settings/SettingsTone : java/lang/Enum 
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/settings/SettingsTone;
 	public static fun values ()[Lca/oculair/baken/data/settings/SettingsTone;
+}
+
+public final class ca/oculair/baken/data/shell/ChatFocusPolicyKt {
+	public static final fun getChatFocusAvailable (Lca/oculair/baken/data/shell/ShellWorkspaceState;)Z
+	public static final fun matchesChatRuntime (Lca/oculair/baken/data/shell/CurrentFocusRequest;Ljava/lang/Long;)Z
+	public static final fun prepareFocusedChat (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/shell/CurrentFocus {
