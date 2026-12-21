@@ -4,6 +4,7 @@ import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.signGenesisOp
 import ca.oculair.baken.data.controller.node.iroh.FilePairedPeerStore
 import ca.oculair.baken.data.controller.node.iroh.FilePairingInviteStore
+import ca.oculair.baken.data.controller.node.iroh.PairedPeerStore
 import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
 import ca.oculair.baken.data.node.core.CoreGenesisFile
@@ -18,28 +19,38 @@ import ca.oculair.baken.data.transport.iroh.release
 import computer.iroh.Connection
 import java.io.File
 import java.security.SecureRandom
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-/** Only for a fresh two-worker trial. Tear down the preflight endpoints before binding the shells. */
-internal class ScratchEnrollment(private val root: File, private val host: Member, private val desktop: Member) {
-    private val slot = DesktopSlot(root)
+/** Only for a fresh two-worker trial. Keep the approved connection alive while the workers run. */
+internal class ScratchEnrollment(private val root: File, private val host: Member, val desktop: Member) {
+    private val routes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val slot = DesktopSlot(root)
     private lateinit var enrollment: DesktopEnrollment
-    private lateinit var pairing: IrohPairingService
-    private lateinit var authority: DesktopAuthority
+    lateinit var pairing: IrohPairingService
+    lateinit var authority: DesktopAuthority
     private val ownerGenesis = CoreGenesisFile(root)
     private var enabled = true
-    private var signerAvailable = true
-    var withdrawals = 0
+    var signerAvailable = true
+    @Volatile var withdrawals = 0
         private set
 
-    suspend fun pair() {
+    suspend fun prepare(): ByteArray {
         val owner = host.prepare()
         val target = desktop.prepare()
         val genesis = ownerGenesis.loadOrCreate {
             signGenesisOp(owner, GenesisRequest("Host", "scratch", ByteArray(16).also(SecureRandom()::nextBytes), 0uL))
         }
         authority = DesktopAuthority(genesis, host.id, { owner.takeIf { signerAvailable } })
+        return target
+    }
+
+    suspend fun pair(runWorkers: suspend () -> Unit) {
+        val target = prepare()
         session { connection ->
             open().use { first ->
                 check(first.invite { false } == null && pairing.listInvites().isEmpty())
@@ -69,6 +80,11 @@ internal class ScratchEnrollment(private val root: File, private val host: Membe
             check(accepted.committed && accepted.core == desktop.id)
             check(enrollment.resume(connection, proof) == EnrollmentResult.ACTIVE)
             check(slot.load() == accepted)
+            try {
+                runWorkers()
+            } finally {
+                enrollment.close()
+            }
         }
     }
 
@@ -90,12 +106,14 @@ internal class ScratchEnrollment(private val root: File, private val host: Membe
         }
     }
 
-    private fun open(): DesktopEnrollment {
+    val peers = FilePairedPeerStore(root.resolve("peers.json").toPath())
+
+    fun open(store: PairedPeerStore = peers): DesktopEnrollment {
         pairing = IrohPairingService(
-            FilePairedPeerStore(root.resolve("peers.json").toPath()),
+            store,
             FilePairingInviteStore(root.resolve("invites.json").toPath()),
         )
-        return DesktopEnrollment(pairing, slot, authority, { enabled }) {
+        return DesktopEnrollment(pairing, slot, authority, { enabled }, routes) {
             withdrawals++
             desktop.withdraw()
             host.withdraw()
@@ -104,10 +122,10 @@ internal class ScratchEnrollment(private val root: File, private val host: Membe
 
     fun stop() {
         enabled = false
-        if (::enrollment.isInitialized) enrollment.close()
+        routes.cancel()
     }
 
-    private suspend fun session(block: suspend (Connection) -> Unit) = coroutineScope {
+    suspend fun session(block: suspend (Connection) -> Unit) = coroutineScope {
         val protocol = "scratch-local".encodeToByteArray()
         val server = bindLoopbackEndpoint(listOf(protocol), host.shell)
         try {

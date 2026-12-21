@@ -13,6 +13,8 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 
+internal suspend fun withScratchPair(run: suspend (ScratchPair) -> Unit) = ScratchPair().use { it.start(run) }
+
 internal class ScratchPair : AutoCloseable {
     private val trial = Files.createTempDirectory(project.resolve("android-compose/build").toPath(), "scratch-").toFile()
     val host = Member(trial.resolve("host"))
@@ -20,8 +22,7 @@ internal class ScratchPair : AutoCloseable {
 
     val invitation = ScratchEnrollment(trial, host, desktop)
 
-    suspend fun start() {
-        invitation.pair()
+    suspend fun start(run: suspend (ScratchPair) -> Unit) = invitation.pair {
         invitation.requireRoute()
         host.start()
         desktop.start()
@@ -31,6 +32,7 @@ internal class ScratchPair : AutoCloseable {
         host.command("connect ${desktop.dir.resolve("core.peer").readText()}")
         host.command("online ${desktop.id}")
         desktop.command("online ${host.id}")
+        run(this)
     }
 
     override fun close() {

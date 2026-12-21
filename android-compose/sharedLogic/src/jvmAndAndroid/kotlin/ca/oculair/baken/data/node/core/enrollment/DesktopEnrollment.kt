@@ -7,7 +7,6 @@ import ca.oculair.baken.data.node.info.IrohEd25519Verifier
 import ca.oculair.baken.data.node.info.NodeCoreBinding
 import ca.oculair.baken.data.node.info.NodeCoreBindingVerifier
 import ca.oculair.baken.data.node.info.NodeInfo
-import ca.oculair.baken.data.node.membership.EnrollmentRecord
 import ca.oculair.baken.data.node.membership.EnrollmentResult
 import ca.oculair.baken.data.node.membership.EnrollmentSession
 import ca.oculair.baken.data.node.membership.MemberRole
@@ -15,6 +14,7 @@ import ca.oculair.baken.data.node.membership.PairingEnrollment
 import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.transport.iroh.IrohDiagnostics
 import computer.iroh.Connection
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -31,11 +31,12 @@ internal class DesktopEnrollment(
     private val slot: DesktopSlot,
     private val authority: DesktopAuthority,
     private val participating: () -> Boolean,
-    private val withdraw: () -> Unit,
+    scope: CoroutineScope,
+    withdraw: () -> Unit,
 ) : AutoCloseable {
     private val revoked: (String) -> Unit = ::retire
     private val verifier = NodeCoreBindingVerifier(IrohEd25519Verifier)
-    @Volatile private var active: EnrollmentRecord? = null
+    private val route = DesktopRoute(scope, withdraw)
     @Volatile private var closed = false
 
     init {
@@ -61,14 +62,11 @@ internal class DesktopEnrollment(
     /** Only a winning redemption receives consent; AlreadyPaired must not acquire this invitation. */
     fun redeem(connection: Connection, secret: String): Boolean {
         val peer = connection.endpoint()
-        var redeemed = false
-        val result = slot.update { receipt ->
-            if (!canRedeem(receipt, secret) || connection.closeReason() != null) return@update receipt
-            val paired = pairing.redeem(secret, peer.value) as? IrohPairingService.RedeemResult.Paired ?: return@update receipt
-            redeemed = true
-            receipt.redeemed(paired.peer)
+        val redeemed = slot.redeem consume@{ receipt, record ->
+            if (!canRedeem(receipt, secret) || !connection.live()) return@consume false
+            pairing.redeemRecordingWinner(secret, peer.value, record = record) is IrohPairingService.RedeemResult.Paired
         }
-        return redeemed && authorized(result) && result.endpoint == peer.value
+        return redeemed && authorized(slot.load())
     }
 
     private fun canRedeem(receipt: DesktopReceipt, secret: String) = enabled() && authority.available() &&
@@ -78,21 +76,27 @@ internal class DesktopEnrollment(
     suspend fun resume(connection: Connection, proof: NodeCoreBinding): EnrollmentResult = withContext(Dispatchers.IO) {
         if (!enabled()) return@withContext EnrollmentResult.DISABLED
         val receipt = slot.load()
+        if (receipt.retired) {
+            finishRetirement()
+            return@withContext EnrollmentResult.RESTRICTED
+        }
         val endpoint = connection.endpoint()
         val peer = pairing.peer(endpoint.value)
         val session = EnrollmentSession(
             endpoint, NodeInfo(coreBinding = proof), version = 1, native = true, participating = enabled(),
-            unrestricted = authorized(receipt) && connection.closeReason() == null, agentScoped = peer?.agentIds != null,
+            unrestricted = authorized(receipt) && connection.live(), agentScoped = peer?.agentIds != null,
         )
-        val port = DesktopAdmission(slot, authority, { authorized(it) && connection.closeReason() == null }) { active = it }
-        PairingEnrollment(verifier, port).resume(session, receipt.consent())
+        val port = DesktopAdmission(slot, authority, { authorized(it) && connection.live() }) {
+            route.activate(connection, it)
+        }
+        val result = PairingEnrollment(verifier, port).resume(session, receipt.consent())
+        if (port.pinConflict) EnrollmentResult.CONFLICT else result
     }
 
     /** Recheck on handoff to the managed worker, and again before dialing its core address. */
     fun permits(core: String): Boolean {
-        val record = active ?: return false
         val receipt = slot.load()
-        return record.key.core.hex == core && record == receipt.record() && authorized(receipt)
+        return route.permits(core, receipt.record(), authorized(receipt))
     }
 
     private fun enabled() = !closed && participating()
@@ -109,23 +113,22 @@ internal class DesktopEnrollment(
         try {
             slot.update { it.copy(retired = true) }
         } finally {
-            clearRoute()
+            route.clear()
         }
-        slot.update { it.copy(revoke = it.revoke ?: authority.revoke(it)) }
+        finishRetirement()
     }
 
-    @Synchronized
-    private fun clearRoute() {
-        if (active != null) {
-            active = null
-            withdraw()
-        }
+    /** A retired add without a revoke is durable pending work, even after transport removal. */
+    private fun finishRetirement() = slot.update { receipt ->
+        if (receipt.add != null && receipt.revoke == null && receipt.genesis == authority.genesis.opId) {
+            receipt.copy(revoke = authority.revoke(receipt))
+        } else receipt
     }
 
     override fun close() {
         closed = true
         pairing.removeRevocationListener(revoked)
-        clearRoute()
+        route.close()
     }
 }
 

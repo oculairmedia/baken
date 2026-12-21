@@ -62,6 +62,12 @@ internal class DesktopSlot(directory: File) {
         return receipt
     }
 
+    /** The transport may publish its grant only after this exact winner is durable. */
+    fun redeem(consume: (DesktopReceipt, (PairedPeer) -> Unit) -> Boolean): Boolean = AtomicJsonFile.withProcessLock(path) {
+        val receipt = load()
+        consume(receipt) { winner -> write(receipt.redeemed(winner)) }
+    }
+
     fun update(change: (DesktopReceipt) -> DesktopReceipt): DesktopReceipt = AtomicJsonFile.withProcessLock(path) {
         val before = load()
         val after = change(before)

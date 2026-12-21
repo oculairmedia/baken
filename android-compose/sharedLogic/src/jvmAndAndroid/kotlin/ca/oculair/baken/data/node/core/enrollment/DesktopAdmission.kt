@@ -10,14 +10,17 @@ internal class DesktopAdmission(
     private val slot: DesktopSlot,
     private val authority: DesktopAuthority,
     private val current: (DesktopReceipt) -> Boolean,
-    private val activate: (EnrollmentRecord) -> Unit,
+    private val activate: (EnrollmentRecord) -> Boolean,
 ) : EnrollmentPort {
     private var checked: DesktopReceipt? = null
+    var pinConflict = false
+        private set
 
     override suspend fun previous() = slot.load().record()
 
     override suspend fun ensure(key: AdmissionKey, cursor: String?): EnrollmentRecord? {
         val pinned = pin(key)
+        pinConflict = pinned.core != null && pinned.core != key.core.hex
         if (!matches(pinned, key) || pinned.record()?.cursor != cursor) return null
         val signed = admit(pinned, key)
         val add = signed.add ?: return null
@@ -57,8 +60,7 @@ internal class DesktopAdmission(
             if (receipt.record() == active && current(receipt)) {
                 slot.publish(authority.genesis, checkNotNull(receipt.add))
                 if (current(receipt)) {
-                    activate(active)
-                    routed = true
+                    routed = activate(active)
                 }
             }
             receipt

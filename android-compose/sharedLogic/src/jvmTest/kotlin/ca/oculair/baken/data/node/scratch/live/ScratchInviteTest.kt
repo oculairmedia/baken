@@ -21,8 +21,7 @@ class ScratchInviteTest {
     @Test
     fun durableAdmission() = runBlocking {
         withTimeout(3.minutes) {
-            ScratchPair().use { pair ->
-                pair.start()
+            withScratchPair { pair ->
                 val root = pair.host.dir.parentFile
                 val devices = FilePairedPeerStore(root.resolve("peers.json").toPath())
                 assertEquals(1, devices.list().size)
