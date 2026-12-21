@@ -14,6 +14,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import ca.oculair.baken.data.chat.projection.ChatMessageListChange
 import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
+import ca.oculair.baken.data.chat.runtime.connectionInterrupted
 import ca.oculair.baken.data.chat.runtime.ChatConversationSummary
 import ca.oculair.baken.data.chat.runtime.ChatSessionState
 import ca.oculair.baken.data.timeline.SequentialAcquisitionIdGenerator
@@ -147,11 +148,8 @@ internal class ChatConversationCoordinator(
         android.util.Log.w("AdminChatViewModel", "Failed to resolve conversation", e)
         val message = e.message ?: "Failed to load conversation"
         val rendered = hydratedConversationId?.takeIf { it == activeConversationId && isConversationAlreadyHydrated }
-        if (rendered != null) {
-            updateSessionState { ChatSessionReducer.streamDisconnected(it, it.selectionGeneration, message) }
-            return
-        }
-        updateSessionState { ChatSessionReducer.conversationLoadFailed(it, message) }
+        updateSessionState { it.connectionInterrupted(message, retainTranscript = rendered != null) }
+        if (rendered != null) return
         uiState.value = uiState.value.copy(
             messages = persistentListOf(),
             messageListChange = ChatMessageListChange.Full,

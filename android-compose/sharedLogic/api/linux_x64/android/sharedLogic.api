@@ -18135,6 +18135,12 @@ public final class ca/oculair/baken/data/chat/runtime/ChatComposerState {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/chat/runtime/ChatConnectionFailureKt {
+	public static final fun chatFailureMessage (Ljava/lang/Throwable;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun connectionInterrupted (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;ZZ)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public static synthetic fun connectionInterrupted$default (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;ZZILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+}
+
 public final class ca/oculair/baken/data/chat/runtime/ChatConnectionState : java/lang/Enum {
 	public static final field ConfigNeeded Lca/oculair/baken/data/chat/runtime/ChatConnectionState;
 	public static final field Demo Lca/oculair/baken/data/chat/runtime/ChatConnectionState;
