@@ -13,6 +13,9 @@ import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.shell_replication_not_shown
 import ca.oculair.baken.sharedui.resources.shell_replication_side_lane_full
 import ca.oculair.baken.sharedui.resources.shell_replication_this_device
+import ca.oculair.baken.ui.chat.placement.ChatExecution
+import ca.oculair.baken.ui.chat.placement.LocalChatExecution
+import ca.oculair.baken.ui.shell.placement.tone
 import ca.oculair.baken.ui.shell.placement.LocalAgentReplicationSource
 import ca.oculair.baken.ui.shell.placement.LocalShellAgentReplication
 import ca.oculair.baken.ui.shell.placement.ShellAgentReplication
@@ -55,7 +58,15 @@ internal fun ProvideShellReplication(agent: AgentId?, members: MembersWayIn, con
         snapshot.replication?.let { ShellAgentReplication(it, openMembers, snapshot.confirmedHost, openExecution) }
     }
     val badge = remember(provided) { provided?.let { shown -> @Composable { ShellReplicationChip(shown) } } }
-    CompositionLocalProvider(LocalShellAgentReplication provides provided, LocalAgentPlacementBadge provides badge, content = content)
+    val execution = remember(provided, openExecution) {
+        ChatExecution(provided?.confirmedHostName, provided?.replication?.indicator?.tone(), openExecution)
+    }
+    CompositionLocalProvider(
+        LocalShellAgentReplication provides provided,
+        LocalAgentPlacementBadge provides badge,
+        LocalChatExecution provides execution,
+        content = content,
+    )
 }
 
 private data class ReplicationSnapshot(val replication: AgentReplication?, val confirmedHost: String?)

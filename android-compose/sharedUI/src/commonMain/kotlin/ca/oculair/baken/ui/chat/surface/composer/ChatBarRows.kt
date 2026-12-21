@@ -33,9 +33,7 @@ import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.components.foundation.LettaStatusDot
 import ca.oculair.baken.ui.context.ModelPickerHost
 import ca.oculair.baken.ui.icons.LettaIcons
-import ca.oculair.baken.ui.shell.placement.LocalShellAgentReplication
-import ca.oculair.baken.ui.shell.placement.tone
-import ca.oculair.baken.ui.shell.sidebar.LocalExecutionToggle
+import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.TouchComposerDimens
 import org.jetbrains.compose.resources.stringResource
@@ -106,9 +104,9 @@ private fun AgentControl(model: ComposerModel) {
 
 @Composable
 private fun ConfirmedChatHost() {
-    val shown = LocalShellAgentReplication.current ?: return
-    val host = shown.confirmedHostName ?: return
-    val tone = shown.replication.indicator.tone()
+    val shown = LocalChatExecution.current ?: return
+    val host = shown.host ?: return
+    val tone = shown.tone ?: return
     Row(verticalAlignment = Alignment.CenterVertically) {
         val status = stringResource(
             when (tone) {
@@ -131,12 +129,12 @@ private fun ConfirmedChatHost() {
 
 @Composable
 internal fun executionSheetItem(state: ChatUiState): TouchSheetItem? {
-    val execution = LocalExecutionToggle.current ?: return null
+    val open = LocalChatExecution.current?.open ?: return null
     val busy = state.isRunInFlight || state.runPhase?.isBusy == true
     return TouchSheetItem(
         label = stringResource(Res.string.composer_run_on),
         icon = LettaIcons.Server,
-        onClick = { if (!busy && !execution.shown) execution.toggle() },
+        onClick = { if (!busy) open() },
         enabled = !busy,
         reason = if (busy) stringResource(Res.string.composer_run_on_busy) else null,
     )
