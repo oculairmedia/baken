@@ -147,6 +147,10 @@ class ShellComposerHostTest {
             assertTrue(host.getUnclippedBoundsInRoot().top >= name.getUnclippedBoundsInRoot().bottom)
             onNode(hasText("Neon") and inside, useUnmergedTree = true).assertDoesNotExist()
             ImageIO.write(pill.captureToImage().toAwtImage(), "png", directory.resolve("confirmed.png"))
+            runOnIdle { stream.value = AgentReplication(ReplicationIndicator.Moving, "desktop") }
+            waitForIdle()
+            host.assertExists()
+            ImageIO.write(pill.captureToImage().toAwtImage(), "png", directory.resolve("moving.png"))
             runOnIdle { stream.value = null }
             host.assertDoesNotExist()
             name.assertExists()

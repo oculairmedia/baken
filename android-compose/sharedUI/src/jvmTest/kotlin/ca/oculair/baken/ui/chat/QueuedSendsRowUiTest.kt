@@ -71,6 +71,22 @@ class QueuedSendsRowUiTest {
     }
 
     @Test
+    fun refusedMoveKeepsItsTargetAndControlsAboveTheWaitingMessage() = runComposeUiTest {
+        val target = ca.oculair.baken.data.chat.send.kinds.QueuedKind.Move("laptop", "Laptop") { null }
+        val move = send("move", "").copy(kind = target, failure = "Missing profile")
+        show(ConversationSendQueue(items = listOf(move, send("b", "after")), paused = true))
+        onNodeWithText("Missing profile").assertExists()
+        onNodeWithText("Run on Laptop").assertExists()
+        onNodeWithTag(QueuedSendsPanelTestTags.SEND_NOW + "move").assertContentDescriptionEquals("Send queued move now").performClick()
+        onNodeWithTag(QueuedSendsPanelTestTags.EDIT + "move").assertContentDescriptionEquals("Edit queued move").performClick()
+        onNodeWithTag(QueuedSendsPanelTestTags.CANCEL + "move").assertContentDescriptionEquals("Remove queued move").performClick()
+        waitForIdle()
+        assertEquals(listOf("move"), sentNow)
+        assertEquals(listOf("move"), edited)
+        assertEquals(listOf("move"), cancelled)
+    }
+
+    @Test
     fun threeQueuedOpenTheRestUnderTheRowWithTheSameButtons() = runComposeUiTest {
         show(ConversationSendQueue(items = listOf(send("a", "first"), send("b", "second"), send("c", "third"))))
         onNodeWithText("3 messages queued").assertExists()

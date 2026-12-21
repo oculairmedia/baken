@@ -143,7 +143,9 @@ class DynamicChatBarTest {
         runOnIdle { streaming.value = true }
         runOn.assertIsEnabled()
         onNodeWithText("Available when this reply finishes").assertDoesNotExist()
-        runOnIdle { streaming.value = false }
+        val directory = File("build/reports/dynamic-chat-bar").apply { mkdirs() }
+        val sheet = onNodeWithTag(ComposerTestTags.TOUCH_SHEET)
+        ImageIO.write(sheet.captureToImage().toAwtImage(), "png", directory.resolve("run-on.png"))
         runOnIdle { assertEquals(0, opens) }
         runOn.assertIsEnabled().performClick()
         runOnIdle { assertEquals(1, opens) }

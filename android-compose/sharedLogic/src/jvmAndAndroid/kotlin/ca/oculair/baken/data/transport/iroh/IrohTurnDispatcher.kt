@@ -78,7 +78,7 @@ internal class IrohTurnDispatcher(
     }
 
     fun launch(request: IrohTurnDispatch): Job {
-        val route = verified[request.agentId to request.conversationId]
+        val route = verified.getOrDefault(request.agentId to request.conversationId, ready)
         return scope.launch { dispatch(request, route) }
     }
 
@@ -242,7 +242,7 @@ internal class IrohTurnDispatcher(
         }
     }
 
-    private suspend fun dispatch(request: IrohTurnDispatch, route: (suspend () -> IrohConnectionHandle)?) {
+    private suspend fun dispatch(request: IrohTurnDispatch, route: suspend () -> IrohConnectionHandle) {
         Telemetry.event("IrohTrace", "transport.send.job_start", "turnId" attr request.turn.turnId, "runId" attr request.turn.runId)
         val handle = readyHandle(request, route) ?: return
         val engine = handle.turnEngine ?: error("Iroh send requested without turn engine")
@@ -268,8 +268,8 @@ internal class IrohTurnDispatcher(
             true
         } ?: false
 
-    private suspend fun readyHandle(request: IrohTurnDispatch, route: (suspend () -> IrohConnectionHandle)?): IrohConnectionHandle? =
-        runCatching { if (route == null) ready() else route() }.getOrElse { error ->
+    private suspend fun readyHandle(request: IrohTurnDispatch, route: suspend () -> IrohConnectionHandle): IrohConnectionHandle? =
+        runCatching { route() }.getOrElse { error ->
             Telemetry.event(
                 "IrohTransport", "turn.ready_failed",
                 "error" attr (error.message ?: error.toString()),
