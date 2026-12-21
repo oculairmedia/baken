@@ -71047,6 +71047,13 @@ final class ca.oculair.baken.data.shell/ShellWorkspaceState { // ca.oculair.bake
     final fun snapshotOrPending(): ca.oculair.baken.data.shell/CurrentFocusSnapshot? // ca.oculair.baken.data.shell/ShellWorkspaceState.snapshotOrPending|snapshotOrPending(){}[0]
 }
 
+final class ca.oculair.baken.data.shell/WorkspaceChatEntry { // ca.oculair.baken.data.shell/WorkspaceChatEntry|null[0]
+    constructor <init>(ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.shell/WorkspaceChatEntry.<init>|<init>(ca.oculair.baken.data.model.AgentId){}[0]
+
+    final fun reconcile(ca.oculair.baken.data.shell/ShellWorkspaceState?, ca.oculair.baken.data.shell/CurrentFocusRequest?, ca.oculair.baken.data.shell/ShellWorkspaceState) // ca.oculair.baken.data.shell/WorkspaceChatEntry.reconcile|reconcile(ca.oculair.baken.data.shell.ShellWorkspaceState?;ca.oculair.baken.data.shell.CurrentFocusRequest?;ca.oculair.baken.data.shell.ShellWorkspaceState){}[0]
+    final fun remember(ca.oculair.baken.data.shell/CurrentFocusRequest?, kotlin/Boolean) // ca.oculair.baken.data.shell/WorkspaceChatEntry.remember|remember(ca.oculair.baken.data.shell.CurrentFocusRequest?;kotlin.Boolean){}[0]
+}
+
 final class ca.oculair.baken.data.shellstate.appearance/SharedShellAppearance : ca.oculair.baken.data.shellstate/HostAppearance { // ca.oculair.baken.data.shellstate.appearance/SharedShellAppearance|null[0]
     constructor <init>(ca.oculair.baken.data.shellstate.shared/SharedShellState, ca.oculair.baken.data.shellstate/ShellStateSnapshotCache = ..., ca.oculair.baken.data.shellstate/LegacyAppearance = ...) // ca.oculair.baken.data.shellstate.appearance/SharedShellAppearance.<init>|<init>(ca.oculair.baken.data.shellstate.shared.SharedShellState;ca.oculair.baken.data.shellstate.ShellStateSnapshotCache;ca.oculair.baken.data.shellstate.LegacyAppearance){}[0]
 

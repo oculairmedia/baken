@@ -1781,6 +1781,24 @@ abstract class <#A: ca.oculair.baken.ui.mascot.frame/RiveFrameScene> ca.oculair.
     open fun createScene(): ca.oculair.baken.ui.mascot.frame/RiveFrameScene // ca.oculair.baken.ui.mascot.frame/BundledRiveFrameRenderer.createScene|createScene(){}[0]
 }
 
+abstract class <#A: kotlin/Any> ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner { // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner|null[0]
+    constructor <init>(kotlinx.coroutines/CoroutineScope) // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.<init>|<init>(kotlinx.coroutines.CoroutineScope){}[0]
+
+    final val presentation // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.presentation|{}presentation[0]
+        final fun <get-presentation>(): kotlinx.coroutines.flow/StateFlow<#A?> // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.presentation.<get-presentation>|<get-presentation>(){}[0]
+
+    abstract fun capture(ca.oculair.baken.data.model/ConversationId): ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineOpening<#A> // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.capture|capture(ca.oculair.baken.data.model.ConversationId){}[0]
+    abstract fun close(#A) // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.close|close(1:0){}[0]
+    abstract fun isBound(#A): kotlin/Boolean // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.isBound|isBound(1:0){}[0]
+    abstract fun needsFreshCollection(#A?): kotlin/Boolean // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.needsFreshCollection|needsFreshCollection(1:0?){}[0]
+    abstract fun resetBinding() // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.resetBinding|resetBinding(){}[0]
+    abstract fun status(ca.oculair.baken.data.model/ConversationId, kotlin/String?): #A // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.status|status(ca.oculair.baken.data.model.ConversationId;kotlin.String?){}[0]
+    final fun abandon() // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.abandon|abandon(){}[0]
+    final fun requestReplacement() // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.requestReplacement|requestReplacement(){}[0]
+    final suspend fun select(kotlin/Function0<ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection>) // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.select|select(kotlin.Function0<ca.oculair.baken.ui.chat.surface.timeline.opening.TimelineSelection>){}[0]
+    final suspend fun stop() // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelinePresentationOwner.stop|stop(){}[0]
+}
+
 abstract class ca.oculair.baken.ui.mascot.frame/RiveFrameScene { // ca.oculair.baken.ui.mascot.frame/RiveFrameScene|null[0]
     constructor <init>() // ca.oculair.baken.ui.mascot.frame/RiveFrameScene.<init>|<init>(){}[0]
 
@@ -1881,6 +1899,15 @@ final class <#A: kotlin/Any, #B: kotlin/Any?> ca.oculair.baken.ui.secrets/Restor
 
     final fun acquire(#A, #B): kotlin/Boolean // ca.oculair.baken.ui.secrets/RestoreLedger.acquire|acquire(1:0;1:1){}[0]
     final fun release(#A): ca.oculair.baken.ui.secrets/LedgerRelease<#B> // ca.oculair.baken.ui.secrets/RestoreLedger.release|release(1:0){}[0]
+}
+
+final class <#A: kotlin/Any> ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineOpening { // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineOpening|null[0]
+    constructor <init>(kotlin.coroutines/SuspendFunction1<kotlinx.coroutines/CoroutineScope, #A>, kotlin/Function1<#A, kotlin/Unit>) // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineOpening.<init>|<init>(kotlin.coroutines.SuspendFunction1<kotlinx.coroutines.CoroutineScope,1:0>;kotlin.Function1<1:0,kotlin.Unit>){}[0]
+
+    final val bind // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineOpening.bind|{}bind[0]
+        final fun <get-bind>(): kotlin/Function1<#A, kotlin/Unit> // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineOpening.bind.<get-bind>|<get-bind>(){}[0]
+    final val open // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineOpening.open|{}open[0]
+        final fun <get-open>(): kotlin.coroutines/SuspendFunction1<kotlinx.coroutines/CoroutineScope, #A> // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineOpening.open.<get-open>|<get-open>(){}[0]
 }
 
 final class <#A: kotlin/Any> ca.oculair.baken.ui.chat.surface/LayoutPrefStorage { // ca.oculair.baken.ui.chat.surface/LayoutPrefStorage|null[0]
@@ -3280,6 +3307,22 @@ final class ca.oculair.baken.ui.chat.surface.sendflight/SendFlightState { // ca.
         final fun <get-flight>(): ca.oculair.baken.ui.chat.surface.sendflight/SendFlight? // ca.oculair.baken.ui.chat.surface.sendflight/SendFlightState.flight.<get-flight>|<get-flight>(){}[0]
 
     final fun launch(kotlin/String): kotlin/Boolean // ca.oculair.baken.ui.chat.surface.sendflight/SendFlightState.launch|launch(kotlin.String){}[0]
+}
+
+final class ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection { // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection|null[0]
+    constructor <init>(ca.oculair.baken.data.model/ConversationId, kotlin/Long) // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.<init>|<init>(ca.oculair.baken.data.model.ConversationId;kotlin.Long){}[0]
+
+    final val conversation // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.conversation|{}conversation[0]
+        final fun <get-conversation>(): ca.oculair.baken.data.model/ConversationId // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.conversation.<get-conversation>|<get-conversation>(){}[0]
+    final val generation // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.generation|{}generation[0]
+        final fun <get-generation>(): kotlin/Long // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.generation.<get-generation>|<get-generation>(){}[0]
+
+    final fun component1(): ca.oculair.baken.data.model/ConversationId // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.component1|component1(){}[0]
+    final fun component2(): kotlin/Long // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.component2|component2(){}[0]
+    final fun copy(ca.oculair.baken.data.model/ConversationId = ..., kotlin/Long = ...): ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.copy|copy(ca.oculair.baken.data.model.ConversationId;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.ui.chat.surface.timeline.opening/TimelineSelection.toString|toString(){}[0]
 }
 
 final class ca.oculair.baken.ui.chat.surface/ChatCanvasActions { // ca.oculair.baken.ui.chat.surface/ChatCanvasActions|null[0]
@@ -14411,6 +14454,9 @@ final val ca.oculair.baken.ui.chat.surface.status/ca_oculair_baken_ui_chat_surfa
 final val ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Date$stableprop // ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Date$stableprop|#static{}ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Date$stableprop[0]
 final val ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Today$stableprop // ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Today$stableprop|#static{}ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Today$stableprop[0]
 final val ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Yesterday$stableprop // ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Yesterday$stableprop|#static{}ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Yesterday$stableprop[0]
+final val ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineOpening$stableprop // ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineOpening$stableprop|#static{}ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineOpening$stableprop[0]
+final val ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelinePresentationOwner$stableprop // ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelinePresentationOwner$stableprop|#static{}ca_oculair_baken_ui_chat_surface_timeline_opening_TimelinePresentationOwner$stableprop[0]
+final val ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineSelection$stableprop // ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineSelection$stableprop|#static{}ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineSelection$stableprop[0]
 final val ca.oculair.baken.ui.chat.surface.timeline.rows/LocalMemoryPreview // ca.oculair.baken.ui.chat.surface.timeline.rows/LocalMemoryPreview|{}LocalMemoryPreview[0]
     final fun <get-LocalMemoryPreview>(): androidx.compose.runtime/ProvidableCompositionLocal<ca.oculair.baken.ui.shell.pages.workspace/MemoryPreview<ca.oculair.baken.data.model/UiToolCall>?> // ca.oculair.baken.ui.chat.surface.timeline.rows/LocalMemoryPreview.<get-LocalMemoryPreview>|<get-LocalMemoryPreview>(){}[0]
 final val ca.oculair.baken.ui.chat.surface.timeline.rows/ca_oculair_baken_ui_chat_surface_timeline_rows_RunStep_Message$stableprop // ca.oculair.baken.ui.chat.surface.timeline.rows/ca_oculair_baken_ui_chat_surface_timeline_rows_RunStep_Message$stableprop|#static{}ca_oculair_baken_ui_chat_surface_timeline_rows_RunStep_Message$stableprop[0]
@@ -15551,6 +15597,9 @@ final fun ca.oculair.baken.ui.chat.surface.status/ca_oculair_baken_ui_chat_surfa
 final fun ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Date$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Date$stableprop_getter|ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Date$stableprop_getter(){}[0]
 final fun ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Today$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Today$stableprop_getter|ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Today$stableprop_getter(){}[0]
 final fun ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Yesterday$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.chat.surface.timeline.days/ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Yesterday$stableprop_getter|ca_oculair_baken_ui_chat_surface_timeline_days_DayLabel_Yesterday$stableprop_getter(){}[0]
+final fun ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineOpening$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineOpening$stableprop_getter|ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineOpening$stableprop_getter(){}[0]
+final fun ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelinePresentationOwner$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelinePresentationOwner$stableprop_getter|ca_oculair_baken_ui_chat_surface_timeline_opening_TimelinePresentationOwner$stableprop_getter(){}[0]
+final fun ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineSelection$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.chat.surface.timeline.opening/ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineSelection$stableprop_getter|ca_oculair_baken_ui_chat_surface_timeline_opening_TimelineSelection$stableprop_getter(){}[0]
 final fun ca.oculair.baken.ui.chat.surface.timeline.rows/CompactionDividerRow(kotlin/String, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // ca.oculair.baken.ui.chat.surface.timeline.rows/CompactionDividerRow|CompactionDividerRow(kotlin.String;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun ca.oculair.baken.ui.chat.surface.timeline.rows/ca_oculair_baken_ui_chat_surface_timeline_rows_RunStep_Message$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.chat.surface.timeline.rows/ca_oculair_baken_ui_chat_surface_timeline_rows_RunStep_Message$stableprop_getter|ca_oculair_baken_ui_chat_surface_timeline_rows_RunStep_Message$stableprop_getter(){}[0]
 final fun ca.oculair.baken.ui.chat.surface.timeline.rows/ca_oculair_baken_ui_chat_surface_timeline_rows_RunStep_ToolCalls$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.chat.surface.timeline.rows/ca_oculair_baken_ui_chat_surface_timeline_rows_RunStep_ToolCalls$stableprop_getter|ca_oculair_baken_ui_chat_surface_timeline_rows_RunStep_ToolCalls$stableprop_getter(){}[0]

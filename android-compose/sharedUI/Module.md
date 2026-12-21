@@ -140,6 +140,10 @@ Live run status and retry-line presentation. Consume RunStatusLine with supplied
 
 Chat timeline, paged/resident lists, viewport behavior and page overlays. Supply timeline/session state, row bindings and deferred-body readers; persistence, paging authority and history reconciliation remain in sharedLogic.
 
+# Package ca.oculair.baken.ui.chat.surface.timeline.opening
+
+Timeline presentation handoff. Bind the captured backend opener and its viewport under the same selection generation. The owner keeps visible rows until the replacement publishes and releases the presentation without retiring the session writer.
+
 # Package ca.oculair.baken.ui.chat.surface.timeline.days
 
 Day labels and the timeline's per-list date cache. Each message timestamp is parsed to a local date once, and day dividers and paged boundaries read the cached dates; formatting only, no time-zone or clock authority beyond the supplied current date.

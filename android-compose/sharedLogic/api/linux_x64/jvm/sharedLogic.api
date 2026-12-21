@@ -64425,6 +64425,12 @@ public final class ca/oculair/baken/data/shell/ShellWorkspaceTabsKt {
 	public static final fun unpinConversationTab-2IycWNI (Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;Ljava/lang/String;)V
 }
 
+public final class ca/oculair/baken/data/shell/WorkspaceChatEntry {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun reconcile (Lca/oculair/baken/data/shell/ShellWorkspaceState;Lca/oculair/baken/data/shell/CurrentFocusRequest;Lca/oculair/baken/data/shell/ShellWorkspaceState;)V
+	public final fun remember (Lca/oculair/baken/data/shell/CurrentFocusRequest;Z)V
+}
+
 public final class ca/oculair/baken/data/shell/layout/ModuleSlot {
 	public static final field Companion Lca/oculair/baken/data/shell/layout/ModuleSlot$Companion;
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

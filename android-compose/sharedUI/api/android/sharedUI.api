@@ -2083,6 +2083,43 @@ public final class ca/oculair/baken/ui/chat/surface/timeline/TimelineListProbeKt
 	public static final fun getLocalTimelineListProbe ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
+public final class ca/oculair/baken/ui/chat/surface/timeline/opening/TimelineOpening {
+	public static final field $stable I
+	public fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
+	public final fun getBind ()Lkotlin/jvm/functions/Function1;
+	public final fun getOpen ()Lkotlin/jvm/functions/Function2;
+}
+
+public abstract class ca/oculair/baken/ui/chat/surface/timeline/opening/TimelinePresentationOwner {
+	public static final field $stable I
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;)V
+	public final fun abandon ()V
+	protected abstract fun capture-syS014Q (Ljava/lang/String;)Lca/oculair/baken/ui/chat/surface/timeline/opening/TimelineOpening;
+	protected abstract fun close (Ljava/lang/Object;)V
+	public final fun getPresentation ()Lkotlinx/coroutines/flow/StateFlow;
+	protected abstract fun isBound (Ljava/lang/Object;)Z
+	protected abstract fun needsFreshCollection (Ljava/lang/Object;)Z
+	public final fun requestReplacement ()V
+	protected abstract fun resetBinding ()V
+	public final fun select (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	protected abstract fun status-gydx8ho (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+	public final fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/ui/chat/surface/timeline/opening/TimelineSelection {
+	public static final field $stable I
+	public synthetic fun <init> (Ljava/lang/String;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-EcBLaDw ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun copy-gydx8ho (Ljava/lang/String;J)Lca/oculair/baken/ui/chat/surface/timeline/opening/TimelineSelection;
+	public static synthetic fun copy-gydx8ho$default (Lca/oculair/baken/ui/chat/surface/timeline/opening/TimelineSelection;Ljava/lang/String;JILjava/lang/Object;)Lca/oculair/baken/ui/chat/surface/timeline/opening/TimelineSelection;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConversation-EcBLaDw ()Ljava/lang/String;
+	public final fun getGeneration ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/ui/chat/surface/timeline/rows/ChatRowCompactionKt {
 	public static final fun CompactionDividerRow (Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
