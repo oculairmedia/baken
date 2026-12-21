@@ -115,7 +115,7 @@ internal fun TouchComposerBar(
     val baseItems = touchSheetItems(model, onAttachImage, onPermissionMode = { modePicker.open = true })
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val controls = listOf(leading != null, baseItems.isNotEmpty()).count { it }
-        val voiceInSlot = if (model.dynamicBar) hasVoiceMode() else touchVoiceModeInSlot(maxWidth, controls)
+        val voiceInSlot = touchVoiceModeInSlot(maxWidth, controls, model.dynamicBar)
         val sheetItems = if (voiceInSlot || !hasVoiceMode()) baseItems else baseItems + listOfNotNull(touchVoiceModeSheetItem())
         Column(Modifier.fillMaxWidth().then(touchBarSwipe(model))) {
             TouchAttachments(model)
@@ -145,10 +145,10 @@ internal fun TouchComposerBar(
  * conversation" row ([touchVoiceModeSheetItem]).
  */
 @Composable
-private fun touchVoiceModeInSlot(barWidth: Dp, otherControls: Int): Boolean {
+private fun touchVoiceModeInSlot(barWidth: Dp, otherControls: Int, dynamic: Boolean): Boolean {
     if (!hasVoiceMode()) return false
     // The other controls (the leading one, the "+"), the voice-mode button and the trailing Send or mic.
-    return touchFieldWidth(barWidth, otherControls + 2) >= TouchComposerDimens.minFieldWidth
+    return dynamic || touchFieldWidth(barWidth, otherControls + 2) >= TouchComposerDimens.minFieldWidth
 }
 
 /**
