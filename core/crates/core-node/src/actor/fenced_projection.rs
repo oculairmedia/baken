@@ -33,6 +33,19 @@ pub(super) fn recording_update<S: LogStore + ?Sized>(
     {
         return Err(Failure::Invalid);
     }
+    let tail = divergent_payloads(store, divergence)?;
+    let canonical = canonical_payloads(store, prefix)?;
+    let projection = diff_lines(&divergence.inputs, &canonical, &tail, false);
+    let proposed = divergence
+        .inputs
+        .to_payload(divergence.tail_head, &projection);
+    Ok(needs_recording(store, line, divergence, &proposed)?.then_some(projection))
+}
+
+fn divergent_payloads<S: LogStore + ?Sized>(
+    store: &S,
+    divergence: &Divergence,
+) -> Result<Vec<(Pos, Payload)>, Failure> {
     let mut tail = Vec::with_capacity(divergence.tail.len());
     for hash in &divergence.tail {
         let entry = store.entry(hash)?.ok_or(Failure::Missing(*hash))?;
@@ -46,12 +59,7 @@ pub(super) fn recording_update<S: LogStore + ?Sized>(
         // Divergent tails retain every payload, even for a compactable kind.
         tail.push((pos, payload(store, &entry)?.ok_or(Failure::Invalid)?));
     }
-    let canonical = canonical_payloads(store, prefix)?;
-    let projection = diff_lines(&divergence.inputs, &canonical, &tail, false);
-    let proposed = divergence
-        .inputs
-        .to_payload(divergence.tail_head, &projection);
-    Ok(needs_recording(store, line, divergence, &proposed)?.then_some(projection))
+    Ok(tail)
 }
 
 /// The index tracks the latest observed sequence even when its recording names
@@ -73,38 +81,37 @@ fn needs_recording<S: LogStore + ?Sized>(
         if previous.as_ref() == proposed {
             return Ok(false);
         }
-        // A holder catching up must never replace a longer recording with
-        // its partial view. Equal heights can have different sibling hashes.
-        let prior = previous.tail_head;
-        let old_head = store
-            .entry(&prior.hash)?
-            .ok_or(Failure::Missing(prior.hash))?;
-        if old_head.seq != prior.seq || !covers(&previous, proposed, divergence) {
-            return Err(Failure::Invalid);
-        }
+        validate_replacement(store, &previous, proposed, divergence)?;
         return Ok(true);
     }
     Ok(true)
 }
 
+fn validate_replacement<S: LogStore + ?Sized>(
+    store: &S,
+    previous: &DivergencePayload,
+    proposed: &DivergencePayload,
+    divergence: &Divergence,
+) -> Result<(), Failure> {
+    // A holder catching up must never replace a longer recording with
+    // its partial view. Equal heights can have different sibling hashes.
+    let prior = previous.tail_head;
+    let old_head = store
+        .entry(&prior.hash)?
+        .ok_or(Failure::Missing(prior.hash))?;
+    if old_head.seq != prior.seq || !covers(previous, proposed, divergence) {
+        return Err(Failure::Invalid);
+    }
+    Ok(())
+}
+
 /// A sibling can arrive behind an unchanged head. Keep its conversations and
 /// refs, and only reconsider an uncertain action when we have its start.
 fn covers(old: &DivergencePayload, new: &DivergencePayload, divergence: &Divergence) -> bool {
-    old.fork == new.fork
-        && old.losing_epoch == new.losing_epoch
-        && old.agent_id == new.agent_id
+    same_fork(old, new)
         && !old.from_revoked
         && divergence.tail.contains(&old.tail_head.hash)
-        && old.conversations.iter().all(|prior| {
-            new.conversations
-                .binary_search_by(|current| {
-                    current
-                        .conversation_id
-                        .as_str()
-                        .cmp(prior.conversation_id.as_str())
-                })
-                .is_ok()
-        })
+        && preserves_conversations(old, new)
         && old
             .memfs_branches
             .iter()
@@ -115,11 +122,33 @@ fn covers(old: &DivergencePayload, new: &DivergencePayload, divergence: &Diverge
             .all(|a| divergence.tail.contains(&a.started_at.hash))
 }
 
+fn same_fork(old: &DivergencePayload, new: &DivergencePayload) -> bool {
+    old.fork == new.fork && old.losing_epoch == new.losing_epoch && old.agent_id == new.agent_id
+}
+
+fn preserves_conversations(old: &DivergencePayload, new: &DivergencePayload) -> bool {
+    old.conversations.iter().all(|prior| {
+        new.conversations
+            .binary_search_by(|current| {
+                current
+                    .conversation_id
+                    .as_str()
+                    .cmp(prior.conversation_id.as_str())
+            })
+            .is_ok()
+    })
+}
+
 fn follows(parent: &StoredEntry, child: &StoredEntry) -> bool {
     let contiguous =
         parent.seq.checked_add(1) == Some(child.seq) && parent.entry_hash == child.prev;
     let boundary = (child.kind == kind::EPOCH_OPEN) == (child.epoch != parent.epoch);
     parent.log_id == child.log_id && contiguous && boundary
+}
+
+fn linked_prefix(prefix: &[StoredEntry]) -> bool {
+    let genesis = prefix[0].seq == 0 && prefix[0].kind == kind::EPOCH_OPEN;
+    genesis && prefix.windows(2).all(|pair| follows(&pair[0], &pair[1]))
 }
 
 /// R-61 proves the final manifest, but the fork may predate the replacement.
@@ -138,10 +167,8 @@ fn compaction_proof(prefix: &[StoredEntry]) -> Result<Option<EntryHash>, Failure
     let retained = after[..checkpoint]
         .iter()
         .any(|entry| entry.kind == kind::FILE_PUT);
-    let linked = prefix[0].seq == 0
-        && prefix[0].kind == kind::EPOCH_OPEN
-        && prefix.windows(2).all(|pair| follows(&pair[0], &pair[1]));
-    if !retained || !linked || after[checkpoint].is_compactable() {
+    let anchored = linked_prefix(prefix) && retained;
+    if !anchored || after[checkpoint].is_compactable() {
         return Err(Failure::Invalid);
     }
     Ok(Some(after[checkpoint].entry_hash))
@@ -199,15 +226,20 @@ pub(super) fn payload<S: LogStore + ?Sized>(
         PayloadState::Pruned => return Err(Failure::Invalid),
         PayloadState::Stored => {}
     }
+    stored_payload(store, entry).map(Some)
+}
+
+fn stored_payload<S: LogStore + ?Sized>(
+    store: &S,
+    entry: &StoredEntry,
+) -> Result<Payload, Failure> {
     let bytes = store
         .blob(&entry.payload_hash)?
         .ok_or(Failure::Missing(entry.entry_hash))?;
     if bytes.len() as u64 != entry.payload_len || payload_hash(&bytes) != entry.payload_hash {
         return Err(Failure::Invalid);
     }
-    Payload::decode(entry.kind, &bytes)
-        .map(Some)
-        .map_err(|_| Failure::Invalid)
+    Payload::decode(entry.kind, &bytes).map_err(|_| Failure::Invalid)
 }
 
 #[cfg(test)]
