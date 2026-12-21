@@ -1,0 +1,73 @@
+{
+  "version": 2,
+  "admission": [
+    {
+      "fault": "active",
+      "decision": "admit"
+    },
+    {
+      "fault": "moving",
+      "decision": "moving"
+    },
+    {
+      "fault": "not_holder",
+      "decision": "not_holder"
+    },
+    {
+      "fault": "missing_core",
+      "decision": "unavailable"
+    },
+    {
+      "fault": "missing_log",
+      "decision": "unavailable"
+    },
+    {
+      "fault": "stale_session",
+      "decision": "unavailable"
+    },
+    {
+      "fault": "replaced_core",
+      "decision": "unavailable"
+    },
+    {
+      "fault": "crash_during_move",
+      "decision": "unavailable"
+    },
+    {
+      "fault": "missing_fence",
+      "decision": "unavailable"
+    },
+    {
+      "fault": "dead_fence",
+      "decision": "unavailable"
+    },
+    {
+      "fault": "old_peer",
+      "decision": "unavailable"
+    },
+    {
+      "fault": "managed_off",
+      "decision": "unavailable"
+    },
+    {
+      "fault": "legacy_off",
+      "decision": "admit"
+    }
+  ],
+  "pair": {
+    "host": {
+      "session_endpoint_id": "02d14c7b170a242cd518ed0a5af614e55963561ae317cd49cb8d319c5a9c4323",
+      "core_binding": {
+        "core_node_id": "181db899e400d3edc8e357bcebeebb5fbe68c7e791029ea8c201760592a248f6",
+        "signature": "f303b29331097049a6563ff620923dd317f98de06f23cc72f5a1b9be2f29fbb6f46c54c294e4478375d289edb151596edc205e07935bc0f8b916ac0e2ec72a03"
+      }
+    },
+    "desktop": {
+      "session_endpoint_id": "c8cadc93011f01596840c25d4dba241c0bbd65fe09872a0dd41f348e890fbcfb",
+      "core_binding": {
+        "core_node_id": "3c3ceb4f28678931cecd0ac3bc68606555e586fcf34ba7dcb893e51eb67afcda",
+        "signature": "636503adea10e217f45c0b4220623b796f014f9474c16c22044b00540ea6623c2d891570650088370b5e75b351a46057a5f06ed486fa9aff0f8b4a69ae74940b"
+      }
+    }
+  }
+}
