@@ -83,6 +83,11 @@ internal object KotlinSourcePolicy {
     /** Whether [path] is generated output (build, generated or KSP directories), which no source policy covers. */
     fun isGenerated(path: Path): Boolean {
         val normalized = "/${path.toAbsolutePath().normalize().invariantSeparatorsPathString}/"
-        return generatedPathSegments.any(normalized::contains)
+        // Judge only the part inside the Gradle tree: a checkout under a directory named `build` (the Windows
+        // build box's F:\build\letta-mobile) must not make every source look like build output.
+        val inTree = normalized.lastIndexOf(COMPOSE_SEGMENT).let { if (it < 0) normalized else normalized.substring(it) }
+        return generatedPathSegments.any(inTree::contains)
     }
+
+    private const val COMPOSE_SEGMENT = "/android-compose/"
 }

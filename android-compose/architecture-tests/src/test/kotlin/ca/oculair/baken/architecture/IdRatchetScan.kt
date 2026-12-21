@@ -66,7 +66,7 @@ internal object IdRatchetScan {
             src.listFiles().orEmpty().asSequence()
                 .filter { it.isDirectory && !it.name.contains("test", ignoreCase = true) }
                 .flatMap { set -> set.walkTopDown().filter { it.isFile && it.extension == "kt" } }
-                .filterNot { file -> excludedSegments.any { file.invariantPath().contains(it) } }
+                .filterNot { file -> excludedSegments.any { file.pathWithin(compose).contains(it) } }
         }
 
     /** Every module directory under [compose] that has a `src` folder, as `a` or `a/b`. */
@@ -86,7 +86,11 @@ internal object IdRatchetScan {
             trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")
         }
 
-    private fun File.invariantPath(): String = "/${toPath().invariantSeparatorsPathString}/"
+    /**
+     * Repository-relative, so a checkout under a directory named `build` (the Windows build box's
+     * `F:\build\letta-mobile`) does not exclude every source as a build output.
+     */
+    internal fun File.pathWithin(compose: Path): String = "/${toPath().relativeTo(compose).invariantSeparatorsPathString}/"
 
     private val excludedSegments = listOf("/build/", "/generated/", "/ksp/")
 }
