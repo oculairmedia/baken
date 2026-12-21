@@ -6,6 +6,12 @@
     "proof": "real_node",
     "cursor": "d4b76a55166b9dc141f1821f9c96dfd1c558122299aaecec23ec0d64cbd303bb"
   },
+  "desktop": {
+    "role": "DESKTOP",
+    "capabilities": ["approve", "catalog", "catalog.write", "node.execute", "node.replicate", "node.takeover", "store", "ui"],
+    "states": ["redeemed", "pinned", "admitted", "retired"],
+    "bootstrapLines": 3
+  },
   "cases": [
     {"name":"accepted", "result":"ACTIVE", "requests":1},
     {"name":"gate off", "participating":false, "result":"DISABLED", "requests":0},
