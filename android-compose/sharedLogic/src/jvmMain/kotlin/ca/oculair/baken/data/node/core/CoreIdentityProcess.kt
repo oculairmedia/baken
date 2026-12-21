@@ -42,7 +42,7 @@ class CoreIdentityProcess internal constructor(
         processScope,
         signingKeys(keys),
         CoreNodeActivationConfig(
-            directory = directory,
+            directory = runtime.scratch?.store ?: directory,
             native = BakenCoreNative(
                 CoreNodeSpec(
                     NodeClass.DESKTOP,
@@ -53,6 +53,8 @@ class CoreIdentityProcess internal constructor(
                 ),
                 bindAddress = if (networked) "0.0.0.0:0" else "127.0.0.1:0",
                 locateLibrary = { CoreSliceLaunch.fromSystem().library },
+                bootstrap = runtime.scratch?.membership,
+                relays = if (runtime.scratch != null) listOf("none") else emptyList(),
             ),
             tag = TAG,
         ),
@@ -78,7 +80,8 @@ class CoreIdentityProcess internal constructor(
      * opens no socket and writes nothing. Until the node runs, its gate admits, as an ungoverned backend does.
      */
     private val cronFence = lazy {
-        runCatching { runtime.serveCronFence(processScope, ProcessHandle.current().pid()) }
+        if (runtime.scratch != null) runtime.serveCronFence(processScope, ProcessHandle.current().pid())
+        else runCatching { runtime.serveCronFence(processScope, ProcessHandle.current().pid()) }
             .onFailure { System.err.println("[$TAG] cron fence unavailable (${it.javaClass.simpleName})") }
             .getOrNull()
     }

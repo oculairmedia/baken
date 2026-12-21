@@ -24,7 +24,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Check the entire signed bootstrap in a disposable, in-process store first. This carrier has
  * no sockets or discovery and closes before the host binds its actual transport.
  */
-internal class CoreMembershipBootstrap(private val options: NodeOptions, private val keys: IrohSecretKeyStore) {
+internal class CoreMembershipBootstrap(
+    private val options: NodeOptions,
+    private val keys: IrohSecretKeyStore,
+    private val requiresExecution: Boolean = false,
+) {
     suspend fun start(host: CoreNodeHandle, nativeStart: suspend () -> String): String = withContext(Dispatchers.IO) {
         val expected = nodeIdOfSecretKey(keys.loadOrCreate())
         val genesis = verifyBootstrap(expected)
@@ -71,9 +75,9 @@ internal class CoreMembershipBootstrap(private val options: NodeOptions, private
     private suspend fun requireActiveMember(node: CoreNodeHandle, expected: String) {
         val view = node.membership()
         require(view.constellation == options.constellation)
-        require(view.members.any { it.nodeId == expected && it.status == MemberStatus.ACTIVE }) {
-            "Core membership does not admit this host"
-        }
+        val member = view.members.singleOrNull { it.nodeId == expected && it.status == MemberStatus.ACTIVE }
+        requireNotNull(member) { "Core membership does not admit this host" }
+        if (requiresExecution) require(member.capabilities.containsAll(listOf("node.execute", "store")))
     }
 
     private fun acceptedGenesis(accepted: List<SignedMembershipOp>): SignedMembershipOp {

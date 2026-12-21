@@ -171,8 +171,7 @@ internal class CronFenceResponder(private val fence: CronPlacementFence, private
     suspend fun reply(line: String): JsonObject {
         val request = CronFenceRequest.parse(line, token) ?: return decision("denied")
         if (request.action == CronFenceAction.SETTLE) {
-            fence.settle(request.session, request.ids)
-            return decision("ok")
+            return decision(if (fence.trySettle(request.session, request.ids)) "ok" else "denied")
         }
         return when (val answer = fence.ask(request.session, request.agent, request.ids)) {
             CronFenceAnswer.Admit -> decision("admit")

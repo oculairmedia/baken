@@ -54,24 +54,16 @@ private class WriterProbe(private val fault: String) : CoreNodeHandle by unusedC
     fun binding(): AgentPlacementGate = when (fault) {
         "legacy_off" -> EmbeddedTurnBindings(AgentPlacementGate.Open)
         "missing_fence", "dead_fence", "old_peer", "managed_off" -> unavailable
-        // The managed model has a different no-log rule from v1. Use the result of the same
-        // placement read, not a second check that could race a handoff.
-        else -> AgentPlacementGate { agent ->
-            val result = turns.admission(agent)
-            if (result == InputAdmission.Admit && !hasPlacement) InputAdmission.Unavailable else result
-        }
+        else -> turns.also { network.manage(TurnLedgerRegistry()) { running } }
     }
 
     fun unprotected() = turns
 
     private val unavailable = AgentPlacementGate { InputAdmission.Unavailable }
 
-    private var hasPlacement = false
-
     override suspend fun placement(agent: AgentId): PlacementStatus? {
         check(agent == scratchAgent)
-        hasPlacement = fault != "missing_log"
-        if (!hasPlacement) return null
+        if (fault == "missing_log") return null
         if (fault == "stale_session") turns.gate = unavailable
         if (fault == "replaced_core") running = unusedCore()
         if (fault == "crash_during_move") running = null

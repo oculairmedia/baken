@@ -89,7 +89,9 @@ class AlwaysOnCore internal constructor(
     suspend fun peerText(): String? = if (network == null) null else checkNotNull(activation.node.value).address().toShareText()
 
     private var ledger: AutoCloseable? = null
-    private val gate = CorePlacementGate { activation.node.value }
+    private val gate = CorePlacementGate { activation.node.value }.also {
+        if (cron?.managed == true) it.manage(turns) { activation.node.value }
+    }
 
     /** An opted-in host cannot silently switch to ungoverned execution during shutdown. */
     val placement: AgentPlacementGate = AgentPlacementGate { agent ->
@@ -190,8 +192,11 @@ class AlwaysOnCore internal constructor(
 
 /** The runtime whose cron fence an owned host serves, and the scope that serves it. */
 internal class CronFenceBinding(private val runtime: CoreNodeRuntime, private val scope: CoroutineScope) {
+    val managed: Boolean = runtime.scratch != null
+
     fun serve(placement: AgentPlacementGate): AutoCloseable? {
         runtime.cronFence.gate = placement
+        if (managed) return runtime.serveCronFence(scope, ProcessHandle.current().pid())
         return runCatching { runtime.serveCronFence(scope, ProcessHandle.current().pid()) }
             .onFailure { System.err.println("[BakenAlwaysOnCore] cron fence unavailable (${it.javaClass.simpleName})") }
             .getOrNull()
@@ -205,8 +210,11 @@ private class HostLaunch(
     private val signals: PlatformSignals,
     val network: HeadlessCoreNetwork?,
 ) {
-    fun activation(scope: CoroutineScope, runtime: CoreNodeRuntime) =
-        CoreNodeActivation(
+    fun activation(scope: CoroutineScope, runtime: CoreNodeRuntime): CoreNodeActivation {
+        runtime.scratch?.let { writer ->
+            require(network?.membership == writer.membership && network.directOnly && directory == writer.store)
+        }
+        return CoreNodeActivation(
             scope,
             network?.let { FileIrohSecretKeyStore(it.endpointKey.path).forCoreEndpoint(true) }
                 ?: FileIrohSecretKeyStore(directory.resolve("iroh-core.key").path),
@@ -222,4 +230,5 @@ private class HostLaunch(
                 "BakenAlwaysOnCore",
             ),
         )
+    }
 }
