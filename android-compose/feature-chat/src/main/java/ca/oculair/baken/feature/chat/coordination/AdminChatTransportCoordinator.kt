@@ -45,7 +45,7 @@ internal class AdminChatTransportCoordinator(
                     )
                     is WsConnectionState.Disconnected -> ChatTransport.WsDisconnected(
                         code = wsState.code,
-                        reason = wsState.reason,
+                        reason = if (wsState.willReconnect && !wsState.isAuthFailure) "Reconnecting…" else wsState.reason,
                     )
                 }
             }.distinctUntilChanged().collect { transport ->
@@ -80,11 +80,12 @@ internal class AdminChatTransportCoordinator(
                         // redialing), so it must not be dressed up as a transient
                         // reconnect.
                         sawDisconnect = !transportState.isAuthFailure
+                        val reconnecting = transportState.willReconnect && !transportState.isAuthFailure
                         update { current ->
                             ChatSessionReducer.streamDisconnected(
                                 state = current,
                                 generation = current.selectionGeneration,
-                                errorMessage = transportState.reason.ifBlank { "Connection lost" },
+                                errorMessage = if (reconnecting) null else transportState.reason.ifBlank { "Connection lost" },
                                 statusMessage = when {
                                     transportState.isAuthFailure -> "Authentication failed"
                                     transportState.willReconnect -> "Reconnecting…"

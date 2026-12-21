@@ -290,7 +290,7 @@ object ChatSessionReducer {
     fun streamDisconnected(
         state: ChatSessionState,
         generation: Long,
-        errorMessage: String,
+        errorMessage: String?,
         statusMessage: String = "Stream disconnected",
     ): ChatSessionState =
         if (!isCurrentSelection(state, generation)) {
