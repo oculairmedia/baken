@@ -68,7 +68,7 @@ internal class SessionReads(private val scope: CoroutineScope) {
     private companion object {
         // Never collapse writes, health checks or reads that register a viewer on the host.
         val SHARED_READS = setOf(
-            "agent.list", "agent.count", "plugins.list", "tool.list", "permission_mode.get", "voice.setup.get",
+            "agent.list", "agent.count", "plugins.list", "tool.list", "mailbox.list", "permission_mode.get", "voice.setup.get",
         )
     }
 }

@@ -166,6 +166,17 @@ anonymous test mode, or a static allowlist policy that lists it) or the NodeId i
 
 ### 3.4 Capabilities in `auth_response`
 
+An accepted `auth_response` MAY additionally include `startup_reads_v1`, an exhaustive array of
+method names granted to this session among `plugins.list`, `tool.list` and `mailbox.list`. This
+is separate from feature capabilities and never authorizes a request: the host still applies the
+current grant and scope at dispatch. It is a negative hint only. A client skips absent methods
+in that set, returning `success:false,error:"forbidden"` locally, and ignores unknown names.
+An empty or malformed present field grants no startup reads. With the field absent (legacy
+host), probe as before. A method-level `forbidden` reply naming a required `capability` suppresses
+further requests for that method on this authenticated session. Scope errors and transient failures
+do not. Reconnect obtains new hints and clears cached denials; a new grant takes effect on redial.
+
+
 - **N-3.12** An accepted `auth_response` lists, first and in this order, `conversation_activity_v1`, `frame_part`,
   `event_seq_ordered_v1`; then the node's feature capabilities; then `app_tool_relay_v1` while an app-tool relay is
   attached to the session. The ordered-`event_seq` capability is spelled exactly `event_seq_ordered_v1`. The feature

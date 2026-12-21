@@ -81,6 +81,8 @@ class NodeSession private constructor(
     private val requestIds: () -> String,
     answer: NodeFrame,
 ) {
+    private val startupReads = StartupReadGrants(answer.json)
+
     /** What the node advertised when it accepted this session. */
     val capabilities: NodeCapabilities = capabilitiesOf(answer)
 
@@ -125,10 +127,13 @@ class NodeSession private constructor(
      */
     suspend fun adminRpc(method: String, params: JsonObject?): NodeFrame {
         val requestId = RequestId(requestIds())
+        startupReads.refusal(method, requestId)?.let { return it }
         val lane = link.openCall(adminRpcFrame(requestId, method, params))
         lane.finishSending()
-        return lane.incoming.firstOrNull { it.endsAdminCall(requestId, method) }
+        val answer = lane.incoming.firstOrNull { it.endsAdminCall(requestId, method) }
             ?: throw NodeCarrierException(NodeCarrierFailure.Closed(link.closure.value ?: NodeLinkClosure.LOST))
+        startupReads.observe(method, answer.json)
+        return answer
     }
 
     /**
