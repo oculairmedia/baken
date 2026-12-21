@@ -21,11 +21,17 @@ import ca.oculair.baken.data.chat.runtime.toChatConversationSummaries
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.AgentCreateParams
 import ca.oculair.baken.data.model.AgentId
-import ca.oculair.baken.data.model.BlockCreateParams
+import ca.oculair.baken.data.chat.runtime.applyConversationDelete
+import ca.oculair.baken.data.chat.runtime.forChatCreation
+import ca.oculair.baken.data.chat.runtime.withConversationFirst
+import ca.oculair.baken.data.chat.runtime.withoutUnsentConversation
+import ca.oculair.baken.data.shell.conversationLookupError
+import ca.oculair.baken.data.chat.runtime.createFocusedConversation
+import ca.oculair.baken.data.chat.runtime.replaceUnsentChat
+import ca.oculair.baken.data.shell.reportDeletedConversation
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.chat.runtime.selectFocusedConversation
 import ca.oculair.baken.data.shell.CurrentFocusRequest
-import ca.oculair.baken.data.shell.FocusAvailability
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.conversationChanges
@@ -33,7 +39,6 @@ import ca.oculair.baken.data.repository.observeConversationInvalidations
 import ca.oculair.baken.data.transport.ChannelTransportState
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.data.model.MessageContentPart
-import ca.oculair.baken.data.model.withCatalogModelRouting
 import ca.oculair.baken.data.timeline.Timeline
 import ca.oculair.baken.data.timeline.holdTimelinePresentation
 import ca.oculair.baken.desktop.DesktopBootstrapState
@@ -56,7 +61,6 @@ import ca.oculair.baken.ui.chat.session.ConversationModelHost
 import ca.oculair.baken.ui.chat.session.ConversationModelUpdate
 import ca.oculair.baken.ui.chat.session.ConversationModels
 import ca.oculair.baken.util.Telemetry
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import ca.oculair.baken.data.chat.conversations.listing.ListedConversations
@@ -507,11 +511,8 @@ class DesktopChatController(
     ) {
         val missing = error is ca.oculair.baken.data.timeline.TimelineTransportHttpException &&
             error.code == io.ktor.http.HttpStatusCode.NotFound.value
-        if (missing && owner != null && (token == null ||
-            !owner.reportAvailability(token, conversation = FocusAvailability.Unavailable))) return
-        if (stillCurrent()) showError(
-            if (missing) "This conversation is unavailable." else "Could not load this conversation. Try again.",
-        )
+        val message = owner.conversationLookupError(token, missing) ?: return
+        if (stillCurrent()) showError(message)
     }
 
     private suspend fun finishUnlistedLookup(
@@ -528,7 +529,7 @@ class DesktopChatController(
         val row = listOf(resolved).toChatConversationSummaries().single()
         val updated = _state.updateAndGet { state ->
             if (!current() || state.selectedConversationId != id.value) state else state.copy(
-                conversations = listOf(row) + state.conversations.filterNot { it.id == id.value },
+                conversations = state.conversations.withConversationFirst(row),
                 selectedConversationId = null,
             )
         }
@@ -574,28 +575,16 @@ class DesktopChatController(
         if (closed) return
         val (listed, startedOn) = pendingDeletes.remove(conversationId) ?: (null to deletionUndo.backendGeneration)
         if (startedOn != deletionUndo.backendGeneration) return
-        ConversationId(conversationId).let { activeTurns.delete(it, behavior); conversationList.forget(it) }
+        val target = ConversationId(conversationId)
+        activeTurns.delete(target, behavior)
+        conversationList.forget(target)
         deletionUndo.offer(conversationId, listed, behavior, startedOn)
-        if (behavior == ConversationDeleteBehavior.MovesToArchived) {
-            _state.update { current ->
-                current.copy(conversations = current.conversations.map { row ->
-                    if (row.id == conversationId) row.copy(archived = true) else row
-                })
-            }
-            return
-        }
         var deletedGeneration: Long? = null
         _state.update { current ->
             val runtime = current.runtimeState
-            val removed = ChatSessionReducer.conversationDeleted(runtime, conversationId)
-            deletedGeneration = if (runtime.selectedConversationId == conversationId) runtime.selectionGeneration + 1 else null
-            current.withRuntimeState(deletedGeneration?.let { generation ->
-                removed.copy(
-                    selectedConversationId = conversationId, selectionGeneration = generation, isLoading = false, isSending = false,
-                    connectionState = if (removed.conversations.isEmpty()) ChatConnectionState.NoConversations
-                    else ChatConnectionState.Live, errorMessage = "This conversation is unavailable.",
-                )
-            } ?: removed)
+            val removed = runtime.applyConversationDelete(target, behavior)
+            deletedGeneration = removed.selectionGeneration.takeUnless { it == runtime.selectionGeneration }
+            current.withRuntimeState(removed)
         }
         if (deletedGeneration == null || _state.value.selectionGeneration != deletedGeneration) return
         sendJob?.cancel()
@@ -643,34 +632,23 @@ class DesktopChatController(
         if (closed || !stillCurrent()) return
         if (agentId.isBlank()) return
         val source = gateway ?: return
-        val creator = source as? ChatGatewayExtras ?: return
+        if (source !is ChatGatewayExtras) return
         val generation = _state.value.selectionGeneration
         val isCurrent = { !closed && gateway === source && stillCurrent() }
         createConversationJob?.cancel()
         createConversationJob = scope.launch {
-            try {
-                if (!isCurrent()) return@launch
-                val priorUnsent = unsentConversationId
-                unsentConversationId = null
-                if (priorUnsent != null) {
-                    runCatchingCancellable { source.deleteConversation(priorUnsent) }
-                }
-                if (!isCurrent()) return@launch
-                val created = creator.createConversation(agentId)
-                if (!isCurrent()) return@launch
-                check(created.agentId.value == agentId) { "Created conversation belongs to another agent" }
+            val failure = source.replaceUnsentChat(
+                AgentId(agentId), isCurrent, takeUnsent = { unsentConversationId.also { unsentConversationId = null } },
+            ) { created ->
                 models.picks.seedFromHost(listOf(created))
                 conversationList.hold(source, listOf(created))
                 val row = listOf(created).toChatConversationSummaries().single()
-                _state.update { it.copy(conversations = listOf(row) + it.conversations.filterNot { item -> item.id == row.id }) }
+                _state.update { it.copy(conversations = it.conversations.withConversationFirst(row)) }
                 unsentConversationId = created.id.value
                 onCreated(created.id.value)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (t: Throwable) {
-                if (isCurrent() && ChatSessionReducer.isCurrentSelection(_state.value.runtimeState, generation)) {
-                    _state.update { it.copy(errorMessage = t.message ?: t::class.simpleName ?: "Could not create chat") }
-                }
+            } ?: return@launch
+            if (isCurrent() && ChatSessionReducer.isCurrentSelection(_state.value.runtimeState, generation)) {
+                showError(failure.message ?: failure::class.simpleName ?: "Could not create chat")
             }
         }
     }
@@ -685,16 +663,7 @@ class DesktopChatController(
                 .onSuccess {
                     if (!closed && gateway === gw) {
                         _state.update { current ->
-                            val before = current.runtimeState
-                            val removed = ChatSessionReducer.conversationDeleted(before, pending)
-                            val retained = if (before.selectedConversationId == pending) removed.copy(
-                                selectedConversationId = pending,
-                                selectionGeneration = before.selectionGeneration + 1,
-                                isLoading = false,
-                                isSending = false,
-                                errorMessage = "This conversation is unavailable.",
-                            ) else removed
-                            current.withRuntimeState(retained)
+                            current.withRuntimeState(current.runtimeState.withoutUnsentConversation(ConversationId(pending)))
                         }
                     }
                 }
@@ -706,27 +675,16 @@ class DesktopChatController(
         val source = gateway.takeUnless { closed } ?: error("Not connected to a backend")
         val gw = source as? ChatGatewayExtras ?: error("Not connected to a backend")
         val backend = ConversationModelBackend.of(source) ?: error("Not connected to a backend")
-        val agentName = params.name?.ifBlank { null } ?: "New agent"
         val catalogModel = params.model?.let { models.catalogLoader.requireCatalogModel(backend, models.available.value, it) }
-        val agent = gw.createAgent(
-            params.copy(
-                name = agentName,
-                model = catalogModel?.selectionValue ?: params.model,
-                includeBaseTools = params.includeBaseTools ?: true,
-                memoryBlocks = params.memoryBlocks ?: persistentListOf(
-                    BlockCreateParams(label = "human", value = "The user has not shared details yet."),
-                    BlockCreateParams(label = "persona", value = "I am $agentName, a helpful assistant."),
-                ),
-            ).withCatalogModelRouting(catalogModel?.models.orEmpty()),
-        )
-        if (closed || gateway !== source) throw CancellationException("Chat source changed")
-        val conversation = gw.createConversation(agent.id.value)
-        if (closed || gateway !== source) throw CancellationException("Chat source changed")
-        check(conversation.agentId == agent.id) { "Created conversation belongs to another agent" }
+        val agent = gw.createAgent(params.forChatCreation(catalogModel?.selectionValue, catalogModel?.models.orEmpty()))
+        val conversation = createFocusedConversation(
+            agent.id, { !closed && gateway === source }, { gw.createConversation(agent.id.value) },
+            wrongOwner = { error("Created conversation belongs to another agent") },
+        ) ?: throw CancellationException("Chat source changed")
         models.picks.seedFromHost(listOf(conversation))
         conversationList.hold(source, listOf(conversation))
         val row = listOf(conversation).toChatConversationSummaries(mapOf(agent.id.value to agent.name)).single()
-        _state.update { it.copy(conversations = listOf(row) + it.conversations.filterNot { item -> item.id == row.id }) }
+        _state.update { it.copy(conversations = it.conversations.withConversationFirst(row)) }
         return ca.oculair.baken.data.agenteditor.AgentCreated(agent.id.value, conversation.id.value)
     }
 
@@ -793,10 +751,10 @@ class DesktopChatController(
         override suspend fun endDelete(conversation: ConversationId, behavior: ConversationDeleteBehavior?) {
             if (!sourceMatches()) return
             try {
-                if (behavior != null) onConversationDeleted(conversation.value, behavior)
-                if (behavior != null && behavior != ConversationDeleteBehavior.MovesToArchived &&
-                    deleteToken?.exactConversation == conversation) {
-                    workspaceOwner?.reportAvailability(deleteToken, conversation = FocusAvailability.Unavailable)
+                if (behavior == null) return
+                onConversationDeleted(conversation.value, behavior)
+                if (behavior != ConversationDeleteBehavior.MovesToArchived) {
+                    workspaceOwner?.reportDeletedConversation(deleteToken, conversation)
                 }
             } finally {
                 pendingDeletes.remove(conversation.value)

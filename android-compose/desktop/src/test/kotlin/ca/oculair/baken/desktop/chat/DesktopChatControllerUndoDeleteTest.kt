@@ -69,9 +69,12 @@ class DesktopChatControllerUndoDeleteTest {
         controller.selectConversation("conv-2")
         runCurrent()
 
+        val generation = controller.state.value.selectionGeneration
         controller.deleteConversation("conv-2")
         runCurrent()
 
+        assertEquals(generation + 1, controller.state.value.selectionGeneration)
+        assertEquals("This conversation is unavailable.", controller.state.value.errorMessage)
         assertEquals("conv-2", controller.state.value.selectedConversationId)
         assertFalse(controller.state.value.canSend)
         assertNotNull(controller.state.value.errorMessage)

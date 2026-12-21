@@ -2,6 +2,7 @@ package ca.oculair.baken.feature.chat.route
 
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.chat.runtime.createFocusedConversation
 import ca.oculair.baken.data.model.IdFormats
 import android.os.Bundle
 import androidx.core.os.bundleOf
@@ -39,10 +40,10 @@ internal fun ChatRouteArgs.focusedCreation(
             val token = requestToken()
             val captured = session?.conversationRepository ?: repository
             require(agentId.value == this@focusedCreation.agentId) { "Creation names another agent" }
-            if (!accepts(token)) throw kotlinx.coroutines.CancellationException("Chat focus superseded")
-            val created = captured.createConversation(agentId, summary)
-            if (!accepts(token)) throw kotlinx.coroutines.CancellationException("Chat focus superseded")
-            require(created.agentId == agentId) { "Conversation owner differs from the requested agent" }
+            val created = createFocusedConversation(
+                agentId, { accepts(token) }, { captured.createConversation(agentId, summary) },
+                wrongOwner = { throw IllegalArgumentException("Conversation owner differs from the requested agent") },
+            ) ?: throw kotlinx.coroutines.CancellationException("Chat focus superseded")
             if (token != null && token.mode != ca.oculair.baken.data.shell.CurrentFocusChatMode.Exact && !complete(token, created.id)) {
                 throw kotlinx.coroutines.CancellationException("Chat focus superseded")
             }
@@ -54,11 +55,10 @@ internal fun ChatRouteArgs.focusedCreation(
             val token = requestToken()
             val captured = session?.conversationRepository ?: repository
             require(agentId.value == this@focusedCreation.agentId) { "Fork names another agent" }
-            if (!accepts(token)) throw kotlinx.coroutines.CancellationException("Chat focus superseded")
-            val fork = captured.forkConversation(id, agentId, throughMessageId)
-            if (!accepts(token)) throw kotlinx.coroutines.CancellationException("Chat focus superseded")
-            require(fork.agentId == agentId) { "Fork owner differs from the requested agent" }
-            return fork
+            return createFocusedConversation(
+                agentId, { accepts(token) }, { captured.forkConversation(id, agentId, throughMessageId) },
+                wrongOwner = { throw IllegalArgumentException("Fork owner differs from the requested agent") },
+            ) ?: throw kotlinx.coroutines.CancellationException("Chat focus superseded")
         }
     }
 
