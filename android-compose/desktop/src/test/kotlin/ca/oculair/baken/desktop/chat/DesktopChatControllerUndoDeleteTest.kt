@@ -1,5 +1,7 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.chat.conversations.ConversationDeletionUndo
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.chat.runtime.ConversationDeleteBehavior
 import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.desktop.defaultDesktopBootstrapState
@@ -87,13 +89,13 @@ class DesktopChatControllerUndoDeleteTest {
         val original = DesktopConversationSummary(
             id = "conv-1", title = "Original", agentName = "Agent", updatedAtLabel = "Remote", lastMessagePreview = "",
         )
-        val offer = DesktopDeletionUndo.Offer(
-            conversationId = "conv-1", wasArchived = false, behavior = ConversationDeleteBehavior.MovesToArchived,
+        val offer = ConversationDeletionUndo.Offer(
+            conversationId = ConversationId("conv-1"), wasArchived = false, behavior = ConversationDeleteBehavior.MovesToArchived,
             backendGeneration = 1, listed = original,
         )
         val retained = original.copy(title = "Renamed", archived = true)
 
-        val result = assertNotNull(DesktopDeletionUndo.rosterWithRowPutBack(listOf(retained), offer))
+        val result = assertNotNull(ConversationDeletionUndo.rosterWithRowPutBack(listOf(retained), offer))
         assertEquals(listOf(retained.copy(archived = false)), result)
     }
 
@@ -194,7 +196,7 @@ class DesktopChatControllerUndoDeleteTest {
         controller.deleteConversation("conv-2")
         runCurrent()
         val offer = assertNotNull(controller.deletionUndo.pending.value)
-        assertEquals("conv-2", offer.conversationId)
+        assertEquals("conv-2", offer.conversationId.value)
         assertEquals(false, offer.wasArchived)
         assertEquals(setOf("conv-1", "conv-3"), controller.listed().keys)
 
@@ -258,7 +260,7 @@ class DesktopChatControllerUndoDeleteTest {
         controller.deleteConversation("conv-2")
         runCurrent()
         // The bar timing out is the shell clearing the spent offer; nothing else happens.
-        controller.deletionUndo.clear("conv-2")
+        controller.deletionUndo.clear(ConversationId("conv-2"))
         runCurrent()
 
         assertNull(controller.deletionUndo.pending.value)
@@ -281,13 +283,13 @@ class DesktopChatControllerUndoDeleteTest {
         controller.deleteConversation("conv-3")
         runCurrent()
         val second = assertNotNull(controller.deletionUndo.pending.value)
-        assertEquals("conv-3", second.conversationId, "the newer delete replaces the offer")
+        assertEquals("conv-3", second.conversationId.value, "the newer delete replaces the offer")
 
         controller.undoDeleteConversation(second)
         runCurrent()
         assertEquals(listOf("conv-3" to false), gateway.restored)
         assertEquals(setOf("conv-1", "conv-3"), controller.listed().keys, "the first delete stands")
-        assertEquals("conv-2", first.conversationId)
+        assertEquals("conv-2", first.conversationId.value)
         controller.close()
     }
 
