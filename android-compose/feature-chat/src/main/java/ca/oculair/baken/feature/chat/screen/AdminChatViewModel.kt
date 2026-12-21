@@ -21,7 +21,9 @@ import ca.oculair.baken.data.repository.routedBackendKind
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
-import ca.oculair.baken.ui.chat.surface.timeline.releaseOpeningPresentation
+import ca.oculair.baken.ui.chat.surface.timeline.opening.TimelineOpening
+import ca.oculair.baken.ui.chat.surface.timeline.opening.TimelinePresentationOwner
+import ca.oculair.baken.ui.chat.surface.timeline.opening.TimelineSelection
 import ca.oculair.baken.data.model.LlmModel
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.SlashCommand
@@ -29,7 +31,7 @@ import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.shell.chatFocusAvailable
 import ca.oculair.baken.data.shell.matchesChatRuntime
 import ca.oculair.baken.data.shell.prepareFocusedChat
-import ca.oculair.baken.data.timeline.holdTimelinePresentation
+import ca.oculair.baken.data.shell.WorkspaceChatEntry
 import ca.oculair.baken.data.repository.api.IAgentRepository
 import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.repository.MessageRepository
@@ -52,9 +54,7 @@ import ca.oculair.baken.runtime.RuntimeEventOutbox
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,10 +68,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import ca.oculair.baken.feature.chat.coordination.AdminChatAgentSelectionCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatA2uiCoordinator
@@ -165,9 +163,19 @@ internal class AdminChatViewModel @Inject constructor(
         private const val LIVE_STATUS_STOP_TIMEOUT_MS = 5_000L
     }
 
-    private val _pagingPresentation = MutableStateFlow<ChatPagingPresentation?>(null)
-    val pagingPresentation: StateFlow<ChatPagingPresentation?> = _pagingPresentation
     private val pagingBinding = ChatPagingBinding()
+    private val canonicalViewports = mutableMapOf<ConversationId, ChatPagingViewport>()
+    private val timeline = object : TimelinePresentationOwner<ChatPagingPresentation>(viewModelScope) {
+        override fun needsFreshCollection(current: ChatPagingPresentation?) =
+            pagingBinding.needsFreshCollection(routeArgs.scrollToMessageId, current?.routeTarget)
+
+        override fun isBound(current: ChatPagingPresentation) = current.hasBoundRoute
+        override fun close(value: ChatPagingPresentation) = value.close()
+        override fun resetBinding() = pagingBinding.close()
+        override fun status(conversation: ConversationId, error: String?) = openingStatus(conversation, error)
+        override fun capture(conversation: ConversationId) = captureTimelineOpening(conversation)
+    }
+    val pagingPresentation: StateFlow<ChatPagingPresentation?> = timeline.presentation
 
     val agentId: AgentId = AgentId(routeArgs.agentId)
     /** The selected parent conversation's per-socket subagent registry. */
@@ -204,7 +212,6 @@ internal class AdminChatViewModel @Inject constructor(
         get() = routeArgs.explicitConversationId
     private val isFreshRoute: Boolean
         get() = routeArgs.isFreshRoute
-    val scrollToMessageId: String? = routeArgs.scrollToMessageId
 
     private val backendKind: StateFlow<BackendKind> = settingsRepository.activeConfig
         .map { it.routedBackendKind() }
@@ -309,7 +316,7 @@ internal class AdminChatViewModel @Inject constructor(
         replacingSendRuntime = true
         activeTurnPresentation.value = null
         retireSelectedGeneration(
-            stopPresentation = ::stopTimelineObserver,
+            stopPresentation = timeline::stop,
             pipeline = pipelineLifetime,
             owner = selectedSendOwner,
             runtime = selectedRuntime,
@@ -647,7 +654,7 @@ internal class AdminChatViewModel @Inject constructor(
             currentConversationTracker = currentConversationTracker,
             uiState = _uiState,
             updateSessionState = ::updateSessionState,
-            observer = TimelineObserverConfig(::startTimelineObserver, ::stopTimelineObserver),
+            observer = TimelineObserverConfig(::startTimelineObserver, timeline::stop),
             reconcileLauncher = RecentMessagesReconcileLauncher(
                 scope = viewModelScope,
                 reconcile = { request ->
@@ -716,94 +723,37 @@ internal class AdminChatViewModel @Inject constructor(
 
     fun removeAttachment(index: Int) = composerCoordinator.removeAttachment(index)
 
-    private var canonicalPresentationJob: Job? = null
-    private var visiblePresentationJob: Job? = null
-    private var canonicalRoute: Triple<String, Long, String?>? = null
-    private val canonicalViewports = mutableMapOf<String, ChatPagingViewport>()
-
-    private val presentationSwitch = kotlinx.coroutines.sync.Mutex()
-
-    private var replacePresentation = false
-
     private fun startTimelineObserver(conversationId: String) {
         if (!isRuntimeBound) return
         adminChatA2uiCoordinator.ensureA2uiConversation(conversationId)
         // letta-mobile-bzvro.16 / 7mys7: an "Edit and resend" or "Rerun" left its prompt for the fork it opened.
         ca.oculair.baken.data.chat.branch.PendingComposerDrafts.shared.take(conversationId)?.let(::applyBranchDraft)
-        viewModelScope.launch { beginTimelineObserver(conversationId) }
-    }
-
-    private suspend fun beginTimelineObserver(conversationId: String) {
-        presentationSwitch.withLock {
-            val generation = _sessionState.value.selectionGeneration
-            val force = replacePresentation.also { replacePresentation = false }
-            val sameSelection = canonicalRoute?.first == conversationId && canonicalRoute?.second == generation
-            val collecting = sameSelection && canonicalPresentationJob?.isActive == true
-            val fresh = pagingBinding.needsFreshCollection(scrollToMessageId, _pagingPresentation.value?.routeTarget)
-            val restart = force || fresh
-            if (collecting && !restart) return
-            val retained = ca.oculair.baken.ui.chat.surface.timeline.retainOpeningPresentation(
-                _pagingPresentation.value?.takeIf { it.hasBoundRoute },
-                canonicalRoute?.first,
-                conversationId,
-            )
-            val retainedJob = visiblePresentationJob.takeIf { retained != null }
-            val previousOpening = canonicalPresentationJob
-            if (retained == null) stopTimelineObserverLocked()
-            bindActiveTurn(null, conversationId)
-            val open = captureTimelineOpener(conversationId)
-            val route = Triple(conversationId, generation, scrollToMessageId)
-            canonicalRoute = route
-            val target = pagingBinding.effectiveRoute(route.third)
-            pagingBinding.rememberRoute(target)
-            val conversation = ConversationId(conversationId)
-            if (retained == null) _pagingPresentation.value = openingStatus(conversation)
-            canonicalPresentationJob = createOpeningJob(conversation, target, retainedJob, open)
-            ca.oculair.baken.ui.chat.surface.timeline.cancelSupersededOpening(previousOpening, visiblePresentationJob)
+        viewModelScope.launch {
+            timeline.select { TimelineSelection(ConversationId(conversationId), _sessionState.value.selectionGeneration) }
         }
-        canonicalPresentationJob?.start()
     }
 
-    private fun captureTimelineOpener(id: String): suspend CoroutineScope.(String?) -> ChatPagingPresentation {
+    private fun captureTimelineOpening(conversation: ConversationId): TimelineOpening<ChatPagingPresentation> {
+        bindActiveTurn(null, conversation)
+        val open = captureTimelineOpener(conversation)
+        val target = pagingBinding.effectiveRoute(routeArgs.scrollToMessageId)
+        pagingBinding.rememberRoute(target)
+        // Read the viewport at job start, not while the replacement waits for the switch lock.
+        val viewport by lazy(LazyThreadSafetyMode.NONE) { canonicalViewports[conversation] }
+        return TimelineOpening(
+            open = { open(target ?: viewport?.takeUnless { it.following }?.messageId) },
+            bind = { configureOpeningPresentation(it, conversation, target, viewport) },
+        )
+    }
+
+    private fun captureTimelineOpener(conversation: ConversationId): suspend CoroutineScope.(String?) -> ChatPagingPresentation {
         val runtime = selectedRuntime
         val hostOpen = pagingHost.openCanonical
         return { seek ->
             when {
-                runtime != null -> runtime.open(id, seek, this)
-                hostOpen != null -> hostOpen(agentId.value, id, seek, this)
+                runtime != null -> runtime.open(conversation.value, seek, this)
+                hostOpen != null -> hostOpen(agentId.value, conversation.value, seek, this)
                 else -> error("No chat runtime is captured for this backend")
-            }
-        }
-    }
-
-    private fun createOpeningJob(
-        conversation: ConversationId,
-        target: String?,
-        retainedJob: Job?,
-        open: suspend CoroutineScope.(String?) -> ChatPagingPresentation,
-    ): Job {
-        return viewModelScope.launch(start = CoroutineStart.LAZY) {
-            val openingJob = coroutineContext[Job]
-            val current = { canonicalPresentationJob === openingJob }
-            try {
-                val viewport = canonicalViewports[conversation.value]
-                holdTimelinePresentation(
-                    open = {
-                        open(target ?: viewport?.takeUnless { it.following }?.messageId)
-                    },
-                    isCurrent = current,
-                    publish = { presentation ->
-                        configureOpeningPresentation(presentation, conversation, target, viewport)
-                        _pagingPresentation.value = presentation
-                        visiblePresentationJob = openingJob
-                        releaseOpeningPresentation(retainedJob)
-                    },
-                    close = { it.close() },
-                )?.let { failure ->
-                    _pagingPresentation.value = openingStatus(conversation, failure.message ?: "Could not open conversation")
-                }
-            } finally {
-                if (current()) releaseOpeningPresentation(retainedJob)
             }
         }
     }
@@ -814,65 +764,46 @@ internal class AdminChatViewModel @Inject constructor(
         target: String?,
         viewport: ChatPagingViewport?,
     ) {
-        bindActiveTurn(presentation, conversation.value)
+        bindActiveTurn(presentation, conversation)
         presentation.hasBoundRoute = true
         presentation.routeTarget = target
         presentation.viewport = if (target == null) viewport else null
         presentation.saveViewport = {
-            if (_pagingPresentation.value === presentation) canonicalViewports[conversation.value] = it
+            if (pagingPresentation.value === presentation) canonicalViewports[conversation] = it
         }
-        presentation.clearViewport = { canonicalViewports.remove(conversation.value) }
+        presentation.clearViewport = { canonicalViewports.remove(conversation) }
         presentation.requestTail = {
-            if (_pagingPresentation.value === presentation) {
-                canonicalViewports.remove(conversation.value)
-                replacePresentation = true
+            if (pagingPresentation.value === presentation) {
+                canonicalViewports.remove(conversation)
+                timeline.requestReplacement()
                 startTimelineObserver(conversation.value)
             }
         }
     }
 
-    private fun openingStatus(conversationId: ConversationId, error: String? = null) = ChatPagingPresentation(
+    private fun openingStatus(
+        conversationId: ConversationId,
+        error: String?,
+    ): ChatPagingPresentation = ChatPagingPresentation(
         settled = kotlinx.coroutines.flow.flowOf(androidx.paging.PagingData.empty()),
         live = MutableStateFlow(emptyList()), close = {}, opening = error == null, openError = error,
         retryOpen = {
-            replacePresentation = true
+            timeline.requestReplacement()
             startTimelineObserver(conversationId.value)
         },
     )
 
-    private fun bindActiveTurn(presentation: ChatPagingPresentation?, conversationId: String) {
+    private fun bindActiveTurn(presentation: ChatPagingPresentation?, conversation: ConversationId) {
         val turn = presentation?.activeTurnCoordinator?.state?.value
         if (turn != null) {
-            require(turn.conversationId.value == conversationId && turn.agentId == agentId) {
+            require(turn.conversationId == conversation && turn.agentId == agentId) {
                 "Active turn owner must match the captured Android target"
             }
             runPhases.bindActiveTurn(checkNotNull(presentation.activeTurnCoordinator))
             activeTurnPresentation.value = presentation
-        } else if (activeTurnPresentation.value?.activeTurnCoordinator?.state?.value?.conversationId?.value != conversationId) {
+        } else if (activeTurnPresentation.value?.activeTurnCoordinator?.state?.value?.conversationId != conversation) {
             activeTurnPresentation.value = null
         }
-    }
-    private suspend fun stopTimelineObserver() = presentationSwitch.withLock { stopTimelineObserverLocked() }
-
-    private suspend fun stopTimelineObserverLocked() {
-        canonicalRoute = null
-        val job = canonicalPresentationJob
-        canonicalPresentationJob = null
-        _pagingPresentation.value = null
-        pagingBinding.close()
-        job?.cancelAndJoin()
-        releaseOpeningPresentation(visiblePresentationJob)
-        visiblePresentationJob = null
-    }
-
-    private fun abandonTimelineObserver() {
-        canonicalRoute = null
-        canonicalPresentationJob?.cancel()
-        visiblePresentationJob?.cancel()
-        visiblePresentationJob = null
-        canonicalPresentationJob = null
-        _pagingPresentation.value = null
-        pagingBinding.close()
     }
 
     fun submitApproval(
@@ -931,7 +862,7 @@ internal class AdminChatViewModel @Inject constructor(
     }
     override fun onCleared() {
         publishedRunKey?.let(runPhases::clear)
-        abandonTimelineObserver()
+        timeline.abandon()
         if (routeArgs.isCurrent()) screenLifecycleCoordinator.onCleared()
     }
     fun handleComposerTextChanged(newText: String): ChatComposerEffect? =
@@ -1022,7 +953,7 @@ internal class AdminChatViewModel @Inject constructor(
     fun markA2uiActionSnackbarShown(id: Long) = adminChatA2uiCoordinator.markA2uiActionSnackbarShown(id)
     // Main.immediate can resolve and observe synchronously: start after all backing fields.
     private var sessionStarted = false
-    private var workspaceEntry: ca.oculair.baken.data.shell.CurrentFocusRequest? = null
+    private val workspaceEntry = WorkspaceChatEntry(agentId)
     internal fun acceptWorkspaceMessage(message: String? = null) =
         routeArgs.takeWorkspaceMessage(message, !replacingSendRuntime && focusCanSend)?.let(::sendInitialMessage)
     internal fun bindWorkspace(
@@ -1034,12 +965,12 @@ internal class AdminChatViewModel @Inject constructor(
     ) {
         val newOwner = routeArgs.workspace !== workspace
         if (open != null) branchOpener = open
-        if (retainRequest) reconcileSavedPendingFocus(workspace)
+        if (retainRequest) workspaceEntry.reconcile(routeArgs.workspace, routeArgs.requestToken(), workspace)
         routeArgs.isOwnerCurrent = isOwnerCurrent
         routeArgs.onSettled = onSettled
         routeArgs.liveGeneration = { sessionManager.current.id }
         val refresh = routeArgs.bindWorkspace(workspace, retainRequest)
-        if (newOwner || refresh || workspaceEntry == null) workspaceEntry = routeArgs.requestToken()
+        workspaceEntry.remember(routeArgs.requestToken(), changed = newOwner || refresh)
         if (refresh) chatConversationCoordinator.abandonInitialMessage()
         sessionManager.current.takeIf { it.id == workspace.sourceGeneration }?.let { routeArgs.session = it }
         if (sessionStarted && hasCurrentRuntime) {
@@ -1049,18 +980,7 @@ internal class AdminChatViewModel @Inject constructor(
         if (routeArgs.isCurrent()) startSession()
         acceptWorkspaceMessage()
     }
-    private fun reconcileSavedPendingFocus(owner: ca.oculair.baken.data.shell.ShellWorkspaceState) {
-        val old = routeArgs.workspace ?: return
-        val entry = workspaceEntry ?: return
-        val token = routeArgs.requestToken()
-        val sameEpoch = token != null && old.accepts(token) && old.focusRevision == entry.focusRevision
-        val sameSource = old.sourceKey == owner.sourceKey && old.sourceGeneration == owner.sourceGeneration
-        val samePendingMode = entry.mode != ca.oculair.baken.data.shell.CurrentFocusChatMode.Exact &&
-            entry.mode == owner.currentFocus.chatMode
-        if (old !== owner && sameEpoch && sameSource && samePendingMode) {
-            old.currentFocus.conversationId?.let { owner.completeFocus(owner.requestToken(), it, agentId) }
-        }
-    }
+
     private fun startSession() {
         if (sessionStarted) return
         sessionStarted = true
