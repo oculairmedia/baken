@@ -64,7 +64,9 @@ class IrohNodeCarrierCompatibilityTest {
             for (tag in listOf("IrohNode", "IrohTransport")) {
                 val selected = recorder.snapshot().first { it.tag == tag && it.name == "path.timeline" }
                 assertEquals("direct", selected.attrs["pathKind"].toString())
-                assertEquals("ipv4", selected.attrs["addressType"].toString())
+                // Iroh can migrate to its IPv6 socket even after an IPv4-only dial.
+                val family = selected.attrs.getValue("addressType").toString()
+                assertTrue(family in setOf("ipv4", "ipv6"), "direct link must report an IP family: $family")
                 val end = recorder.snapshot().first { it.tag == tag && it.name == "path.ended" }
                 assertEquals(selected.attrs.getValue("linkNumber"), end.attrs.getValue("linkNumber"))
                 val elapsed = end.attrs.getValue("elapsedMs").toString().toLong()
