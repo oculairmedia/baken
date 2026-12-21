@@ -51,15 +51,10 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.components.foundation.LettaCard
 import androidx.compose.ui.semantics.Role
 
-
 @Composable
-internal fun A2uiChip(
+internal fun A2uiRenderContext.A2uiChip(
     component: A2uiComponent,
-    surface: A2uiSurfaceState,
     modifier: Modifier = Modifier,
-    onAction: (A2uiAction) -> Unit,
-    surfaceSubmitting: Boolean,
-    renderScope: A2uiRenderScope,
 ) {
     val label = component.resolveControlLabel(surface, renderScope)
     val action = component.action(surface, renderScope)
@@ -83,12 +78,9 @@ internal fun A2uiChip(
 }
 
 @Composable
-internal fun A2uiFilterChip(
+internal fun A2uiRenderContext.A2uiFilterChip(
     component: A2uiComponent,
-    surface: A2uiSurfaceState,
     modifier: Modifier = Modifier,
-    surfaceSubmitting: Boolean,
-    renderScope: A2uiRenderScope,
 ) {
     val binding = component.raw["value"] ?: component.raw["checked"] ?: component.raw["selected"]
     val effectivePath = component.inputPath(binding, renderScope)
@@ -119,11 +111,9 @@ internal fun A2uiFilterChip(
 }
 
 @Composable
-internal fun A2uiBadge(
+internal fun A2uiRenderContext.A2uiBadge(
     component: A2uiComponent,
-    surface: A2uiSurfaceState,
     modifier: Modifier = Modifier,
-    renderScope: A2uiRenderScope,
 ) {
     val text = resolveBindingText(
         component.raw["count"] ?: component.raw["text"] ?: component.raw["label"] ?: component.raw["value"],
@@ -142,16 +132,9 @@ internal fun A2uiBadge(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun A2uiTabs(
+internal fun A2uiRenderContext.A2uiTabs(
     component: A2uiComponent,
-    surface: A2uiSurfaceState,
     modifier: Modifier = Modifier,
-    visited: Set<String>,
-    onAction: (A2uiAction) -> Unit,
-    surfaceSubmitting: Boolean,
-    onPendingActionDelta: (Int) -> Unit,
-    actionResolutionToken: Int,
-    renderScope: A2uiRenderScope,
 ) {
     val items = component.resolveTabs(surface, renderScope)
     if (items.isEmpty()) {
@@ -182,31 +165,15 @@ internal fun A2uiTabs(
             }
         }
         Crossfade(targetState = selectedIndex, label = "a2ui-tab-content") { index ->
-            A2uiFirstChild(
-                items[index].childId,
-                surface,
-                visited,
-                onAction,
-                surfaceSubmitting,
-                onPendingActionDelta,
-                actionResolutionToken,
-                renderScope,
-            )
+            A2uiChild(items[index].childId)
         }
     }
 }
 
 @Composable
-internal fun A2uiAccordion(
+internal fun A2uiRenderContext.A2uiAccordion(
     component: A2uiComponent,
-    surface: A2uiSurfaceState,
     modifier: Modifier = Modifier,
-    visited: Set<String>,
-    onAction: (A2uiAction) -> Unit,
-    surfaceSubmitting: Boolean,
-    onPendingActionDelta: (Int) -> Unit,
-    actionResolutionToken: Int,
-    renderScope: A2uiRenderScope,
 ) {
     val items = component.resolveAccordionItems(surface, renderScope)
     if (items.isEmpty()) {
@@ -251,16 +218,7 @@ internal fun A2uiAccordion(
                     }
                     AnimatedVisibility(visible = expandedState.value) {
                         Column(modifier = Modifier.padding(start = LettaDimens.Space.lg, end = LettaDimens.Space.lg, bottom = LettaDimens.Space.lg)) {
-                            A2uiFirstChild(
-                                item.childId,
-                                surface,
-                                visited,
-                                onAction,
-                                surfaceSubmitting,
-                                onPendingActionDelta,
-                                actionResolutionToken,
-                                renderScope,
-                            )
+                            A2uiChild(item.childId)
                         }
                     }
                 }
@@ -271,19 +229,11 @@ internal fun A2uiAccordion(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun A2uiDropdown(
+internal fun A2uiRenderContext.A2uiDropdown(
     component: A2uiComponent,
-    surface: A2uiSurfaceState,
     modifier: Modifier = Modifier,
-    surfaceSubmitting: Boolean,
-    renderScope: A2uiRenderScope,
 ) {
-    val binding = component.raw["value"] ?: component.raw["selected"]
-    val effectivePath = component.inputPath(binding, renderScope)
-    val observedAtPath by surface.dataModel.observe(effectivePath)
-    val defaultValue = component.resolveInputValue(surface, binding, renderScope)
-    val value = observedAtPath?.let(A2uiBindingResolver::displayText) ?: defaultValue
-    val label = component.resolveControlLabel(surface, renderScope)
+    val (effectivePath, value, label) = singleSelection(component)
     val placeholder = resolveBindingText(component.raw["placeholder"], surface, renderScope)
     val validation = component.raw.stringValue("validationRegexp")
     val options = component.resolveRadioOptions(surface, renderScope)
@@ -333,31 +283,15 @@ internal fun A2uiDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
-            if (options.isEmpty()) {
-                DropdownMenuItem(
-                    text = { Text("No options", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    onClick = {},
-                    enabled = false,
-                )
-            } else {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option.label) },
-                        onClick = { update(option.key) },
-                    )
-                }
-            }
+            DropdownOptions(options, ::update)
         }
     }
 }
 
 @Composable
-internal fun A2uiSlider(
+internal fun A2uiRenderContext.A2uiSlider(
     component: A2uiComponent,
-    surface: A2uiSurfaceState,
     modifier: Modifier = Modifier,
-    surfaceSubmitting: Boolean,
-    renderScope: A2uiRenderScope,
 ) {
     val binding = component.raw["value"]
     val effectivePath = component.inputPath(binding, renderScope)
@@ -381,25 +315,7 @@ internal fun A2uiSlider(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            label?.let {
-                Text(
-                    text = it,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = value.numericDisplay(range.integralStep),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        SliderLabel(label, value.numericDisplay(range.integralStep))
         LettaSlider(
             value = range.coerce(value).toFloat(),
             onValueChange = {
@@ -438,12 +354,9 @@ private fun A2uiComponent.observeNumericInput(
 }
 
 @Composable
-internal fun A2uiStepper(
+internal fun A2uiRenderContext.A2uiStepper(
     component: A2uiComponent,
-    surface: A2uiSurfaceState,
     modifier: Modifier = Modifier,
-    surfaceSubmitting: Boolean,
-    renderScope: A2uiRenderScope,
 ) {
     val binding = component.raw["value"]
     val effectivePath = component.inputPath(binding, renderScope)
@@ -497,13 +410,10 @@ internal fun A2uiStepper(
     }
 }
 
-
 @Composable
-internal fun A2uiLinearProgress(
+internal fun A2uiRenderContext.A2uiLinearProgress(
     component: A2uiComponent,
-    surface: A2uiSurfaceState,
     modifier: Modifier = Modifier,
-    renderScope: A2uiRenderScope,
 ) {
     val binding = component.raw["progress"]
     val path = binding.bindingPath()?.let(renderScope::resolvePath)
@@ -562,11 +472,9 @@ internal fun A2uiLinearProgress(
 }
 
 @Composable
-internal fun A2uiCircularProgress(
+internal fun A2uiRenderContext.A2uiCircularProgress(
     component: A2uiComponent,
-    surface: A2uiSurfaceState,
     modifier: Modifier = Modifier,
-    renderScope: A2uiRenderScope,
 ) {
     val binding = component.raw["progress"]
     val path = binding.bindingPath()?.let(renderScope::resolvePath)
@@ -617,5 +525,46 @@ internal fun A2uiCircularProgress(
                     .testTag(A2uiTestTags.CIRCULAR_PROGRESS),
             )
         }
+    }
+}
+
+@Composable
+private fun DropdownOptions(options: List<A2uiRadioOption>, update: (String) -> Unit) {
+    if (options.isEmpty()) {
+        DropdownMenuItem(
+            text = { Text("No options", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            onClick = {},
+            enabled = false,
+        )
+    } else {
+        options.forEach { option ->
+            DropdownMenuItem(
+                text = { Text(option.label) },
+                onClick = { update(option.key) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SliderLabel(label: String?, display: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        label?.let {
+            Text(
+                text = it,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            text = display,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

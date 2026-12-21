@@ -66,12 +66,10 @@ android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/trans
 android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohFrameFlowContent.kt|android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohTransportSupport.kt 5
 android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohObserverIngestor.kt|android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohTransportSupport.kt 6
 android-compose/sharedLogic/src/jvmMain/kotlin/ca/oculair/baken/data/timeline/TimelinePlatform.jvm.kt|android-compose/sharedLogic/src/wasmJsMain/kotlin/ca/oculair/baken/data/timeline/TimelinePlatform.wasmJs.kt 11
-android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiBasicWidgets.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiBasicWidgets.kt 31
-android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiBasicWidgets.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiSelectionWidgets.kt 14
 android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiRendererSupport.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiScheduleWidgets.kt 20
 android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiRendererSupport.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiToolApprovalWidgets.kt 6
 android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiScheduleWidgets.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiToolApprovalWidgets.kt 23
-android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiSelectionWidgets.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiSelectionWidgets.kt 26
+android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiSelectionWidgets.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/A2uiSelectionWidgets.kt 21
 android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/CanvasChromeRegions.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/WheelZoomRegions.kt 10
 android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/CanvasCompactToolbar.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/CanvasSelectionBar.kt 10
 android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/CanvasNotesLayer.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/plugin/CanvasPluginLayer.kt 18
