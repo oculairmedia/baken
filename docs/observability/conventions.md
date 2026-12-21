@@ -120,7 +120,6 @@ in-app inspector.
 | `ChatComposerAttach` | app/ui/screens/chat/ChatComposerAttach.kt | attachment decoding |
 | `AdminChatVM`        | feature-chat/.../screen/AdminChatViewModel.kt | chat screen actions |
 | `ChatHydration`      | feature-chat/coordination/ChatHydrationTrace.kt | debug-only initial chat-open ordering |
-| `Sentry`             | app/crash/SentryInitializer.kt            | upload lifecycle and transport outcomes |
 | `Perf`               | app/performance/DebugPerformanceMonitor.kt | debug instrumentation enabled state |
 | `Jank`               | app/performance/DebugPerformanceMonitor.kt | frame jank warnings |
 | `StrictMode`         | app/performance/DebugPerformanceMonitor.kt | StrictMode violations |

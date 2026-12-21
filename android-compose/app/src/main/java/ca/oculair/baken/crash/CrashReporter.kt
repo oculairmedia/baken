@@ -3,7 +3,6 @@ package ca.oculair.baken.crash
 import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.sentry.Sentry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,10 +20,8 @@ import javax.inject.Singleton
  *  - Install a global uncaught-exception handler that writes a compact
  *    summary to app-private storage **before** delegating to the default
  *    handler (so we still die, but leave a breadcrumb for next launch).
- *  - Capture the Sentry `lastEventId` at crash time so users can reference
- *    the event in the self-hosted Sentry UI.
  *  - On app start, read any prior record and expose it as a StateFlow for
- *    the UI to surface (e.g. via a Snackbar with a "Copy id" action).
+ *    the UI to surface via a Snackbar with a "Details" action.
  *  - Surface each crash at most once: dismissal records the crash's
  *    timestamp in a sidecar marker so later launches stay quiet until a
  *    newer crash is persisted. The diagnostic record itself stays on disk
@@ -45,7 +42,6 @@ class CrashReporter @Inject constructor(
         val type: String,
         val message: String,
         val stackHead: String,
-        val sentryEventId: String?,
     )
 
     private val _lastCrash = MutableStateFlow<LastCrash?>(null)
@@ -62,10 +58,7 @@ class CrashReporter @Inject constructor(
         get() = File(crashDir, SURFACED_FILE)
 
     /**
-     * Install the global uncaught-exception handler. Chains the previous
-     * handler (typically Sentry's, which chains Android's default), so the
-     * process still dies and Sentry still uploads — we just persist a local
-     * fallback summary on the way out.
+     * Persist a local summary before chaining to the previous uncaught-exception handler.
      */
     fun install() {
         // Publish a prior record synchronously so the UI can show it as soon
@@ -113,10 +106,6 @@ class CrashReporter @Inject constructor(
             .getOrNull() ?: Long.MIN_VALUE
 
     private fun persistCrash(thread: Thread, throwable: Throwable) {
-        val sentryId = runCatching { Sentry.getLastEventId().toString() }
-            .getOrNull()
-            ?.takeIf { it.isNotBlank() && it != EMPTY_SENTRY_ID }
-
         val stackHead = StringWriter().use { sw ->
             PrintWriter(sw).use { pw -> throwable.printStackTrace(pw) }
             sw.toString()
@@ -128,7 +117,6 @@ class CrashReporter @Inject constructor(
             type = throwable.javaClass.name,
             message = throwable.message.orEmpty().take(MAX_MESSAGE_LEN),
             stackHead = stackHead.take(MAX_STACK_LEN),
-            sentryEventId = sentryId,
         )
 
         val json = JSONObject().apply {
@@ -137,7 +125,6 @@ class CrashReporter @Inject constructor(
             put("type", record.type)
             put("message", record.message)
             put("stackHead", record.stackHead)
-            put("sentryEventId", record.sentryEventId ?: JSONObject.NULL)
             put("schemaVersion", SCHEMA_VERSION)
         }
         crashFile.writeText(json.toString())
@@ -149,8 +136,6 @@ class CrashReporter @Inject constructor(
         type = json.optString("type"),
         message = json.optString("message"),
         stackHead = json.optString("stackHead"),
-        sentryEventId = json.optString("sentryEventId", "")
-            .takeIf { it.isNotBlank() && it != "null" },
     )
 
     private companion object {
@@ -162,7 +147,5 @@ class CrashReporter @Inject constructor(
         const val STACK_HEAD_LINES = 20
         const val MAX_MESSAGE_LEN = 512
         const val MAX_STACK_LEN = 4_000
-        // Sentry's SentryId returns this zero-UUID when no event has been captured.
-        const val EMPTY_SENTRY_ID = "00000000-0000-0000-0000-000000000000"
     }
 }

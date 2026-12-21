@@ -34,7 +34,7 @@ on:
   # gh-readonly-queue/main/... ref) must report the required contexts before it lands.
   # A merge_group run follows pull_request semantics: path gates diff the group head
   # against github.event.merge_group.base_sha (an unresolvable base runs in full), caches
-  # stay read-only, nothing deploys, signs or uploads to Sentry. The PR-description gate
+  # stay read-only, nothing deploys or signs. The PR-description gate
   # is skipped: the body was already gated on the PR, and required `test` accepts the skip.
   merge_group:
     types: [checks_requested]
@@ -1618,7 +1618,7 @@ jobs:
       # upload but the matrix leg still reports success, so the build-apk-pass required aggregator
       # stays satisfied. The same compile surface is covered by root-debug on every run; the
       # shipped release is size/R8-validated in release.yml before it is published. A merge_group
-      # run is treated as a PR here: no signing secrets, no Sentry uploads for a queue commit that
+      # run is treated as a PR here: no signing secrets for a queue commit that
       # may never land.
       - name: Build the Rust core for the release APK (arm64-v8a, ffi-release)
         # A release APK without libbaken_core.so fails its build (app/build.gradle.kts,
@@ -1640,16 +1640,6 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-          # Self-hosted Sentry config. The Sentry Gradle plugin's upload
-          # tasks (uploadSentryProguardMappingsRelease, sentryBundleSources*)
-          # read these from the environment. PR builds validate that the APK
-          # assembles, but they must not depend on remote Sentry uploads or on
-          # a non-expired production token. Main-branch builds still receive
-          # the secrets and upload mappings/source context.
-          SENTRY_AUTH_TOKEN: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_AUTH_TOKEN || '' }}
-          SENTRY_ORG: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_ORG || '' }}
-          SENTRY_PROJECT: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_PROJECT || '' }}
-          SENTRY_URL: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_URL || '' }}
           BAKEN_CORE_JNI_LIBS: ${{ steps.core.outputs.jni-libs }}
         run: ./gradlew ${{ matrix.gradle_task }} ${BAKEN_CORE_JNI_LIBS:+-PbakenCoreJniLibs="$BAKEN_CORE_JNI_LIBS"} --build-cache
 

@@ -169,11 +169,9 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(lastCrashState.value) {
             val crash = lastCrashState.value ?: return@LaunchedEffect
             HapticEffects.reject(haptic, view)
-            val label = if (crash.sentryEventId != null) "Copy id" else "Details"
             val summary = "App crashed last run (${crash.type.substringAfterLast('.')}). Tap to copy."
-            val copy = OverlayAction(label) {
-                val payload = crash.sentryEventId
-                    ?: "${crash.type}: ${crash.message}\n${crash.stackHead}"
+            val copy = OverlayAction("Details") {
+                val payload = "${crash.type}: ${crash.message}\n${crash.stackHead}"
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
                 clipboard?.setPrimaryClip(ClipData.newPlainText("Baken crash", payload))
                 Toast.makeText(this@MainActivity, "Copied to clipboard", Toast.LENGTH_SHORT).show()

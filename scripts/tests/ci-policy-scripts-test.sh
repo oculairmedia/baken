@@ -505,7 +505,7 @@ assert_contains "$core_workflow_text" $'\n  merge_group:\n    types: [checks_req
 assert_contains "$core_workflow_text" 'group: core-${{ github.event.pull_request.number || github.event.merge_group.head_ref || github.ref }}'
 assert_contains "$core_workflow_text" "cancel-in-progress: \${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}"
 assert_contains "$core_workflow_text" 'base="${{ github.event.merge_group.base_sha }}"'
-# A queue commit may never land: no signing secrets, Sentry uploads or release build in merge_group.
+# A queue commit may never land: no signing secrets or release build in merge_group.
 # letta-mobile-viidn: signing, the build, size/R8 validation, keystore removal and upload run only for
 # the nightly schedule and workflow_dispatch -- never on main pushes, PRs or merge_group -- while the
 # matrix leg itself still runs and succeeds everywhere (build-apk-pass rejects anything but success).
@@ -513,7 +513,6 @@ assert_contains "$build_apk_job" "if: matrix.variant == 'play-release' && (githu
 assert_contains "$build_apk_job" "if: always() && matrix.variant == 'play-release' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
 assert_contains "$build_apk_job" "if: matrix.variant != 'play-release' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
 assert_not_contains "$build_apk_job" "matrix.variant == 'play-release' && github.event_name != 'pull_request'"
-assert_contains "$build_apk_job" "SENTRY_AUTH_TOKEN: \${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_AUTH_TOKEN || '' }}"
 # Path gates diff a queue entry against its parent, merge_group.base_sha.
 assert_eq "$(grep -c 'github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"' "$android_workflow")" '4'
 # letta-mobile-2frn5: CI runner throughput. Every workflow that can run on a PR
@@ -1086,6 +1085,10 @@ assert_contains "$readme" 'signed Android APK'
 assert_contains "$readme" '.exe'
 assert_contains "$readme" '.msi'
 release_workflow="$(<"$SOURCE_ROOT/.github/workflows/release.yml")"
+assert_contains "$release_workflow" 'name: r8-mapping-${{ matrix.variant }}'
+assert_contains "$release_workflow" 'path: android-compose/mapping.txt.gpg'
+assert_contains "$release_workflow" 'pattern: android-apk-*'
+
 assert_contains "$release_workflow" 'release-assets/*.apk'
 # The release publishes the native desktop installers only (no JVM packages since 2026-12-19).
 assert_contains "$release_workflow" 'release-assets/native/*.exe'
