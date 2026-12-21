@@ -24,7 +24,8 @@ import kotlinx.coroutines.launch
 internal fun IrohLinkCore.observeOutbound(connection: Connection) {
     val lifetime = scope.coroutineContext.job
     startKeepAlive { connection.sendDatagram(it) }
-    scope.launch { connection.observePaths(lifetime) }
+    val timeline = LinkPathTimeline("IrohTransport")
+    scope.launch { connection.observePaths(lifetime, timeline) }
     whenEnded {
         val reason = when (closure.value) {
             NodeLinkClosure.NORMAL -> "closed"
@@ -33,6 +34,7 @@ internal fun IrohLinkCore.observeOutbound(connection: Connection) {
             NodeLinkClosure.AUTH_FAILURES -> "auth_failures"
             else -> "other"
         }
+        timeline.end(connection, reason)
         Telemetry.event("IrohTransport", "connection.closed", "reason" attr reason)
     }
 }
@@ -49,15 +51,17 @@ internal fun IrohLinkCore.startKeepAlive(send: suspend (ByteArray) -> Unit) = sc
     }
 }
 
-private suspend fun Connection.observePaths(lifetime: Job) {
+private suspend fun Connection.observePaths(lifetime: Job, timeline: LinkPathTimeline) {
     val selection = IrohSelectedPathTelemetry()
     val initial = runCatching { paths() }.getOrDefault(emptyList())
+    timeline.observe(initial)
     selection.onConnect(initial)
     reportPaths("connect.ok", initial)
     val snapshots = attachWatcher("paths") {
         watchPaths(object : PathChangeCallback {
             override suspend fun onChange(paths: List<PathSnapshot>) {
                 if (!lifetime.isActive) return
+                timeline.observe(paths)
                 selection.onPathsChanged(paths)
                 reportPaths("paths.changed", paths)
             }

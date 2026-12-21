@@ -48,7 +48,8 @@ import kotlinx.serialization.json.booleanOrNull
 class IrohNodeCarrierCompatibilityTest {
     @Test
     fun incomingSessionReportsSelectedPathAlongsideFinalPacketStats() = onHost { host, carrier, scope ->
-        val address = NodeAddress("iroh://${host.ticketString()}")
+        val socket = host.addr().directAddresses().first { it.startsWith("127.0.0.1:") }
+        val address = NodeAddress("iroh://${host.nodeIdHex()}@$socket")
         val recorder = TelemetryRecorder()
         Telemetry.installRecorder(recorder).use {
             val session = NodeSession.open(carrier, NodeOpenRequest(address, NodeCredential.Token(TOKEN)), scope)
@@ -60,6 +61,18 @@ class IrohNodeCarrierCompatibilityTest {
             assertEquals("direct", attrs["lastSelectedPathKind"].toString())
             assertEquals("0", attrs["pathKindChanges"].toString())
             assertTrue("lostPackets" in attrs)
+            for (tag in listOf("IrohNode", "IrohTransport")) {
+                val selected = recorder.snapshot().first { it.tag == tag && it.name == "path.timeline" }
+                assertEquals("direct", selected.attrs["pathKind"].toString())
+                // Iroh can migrate to its IPv6 socket even after an IPv4-only dial.
+                val family = selected.attrs.getValue("addressType").toString()
+                assertTrue(family in setOf("ipv4", "ipv6"), "direct link must report an IP family: $family")
+                val end = recorder.snapshot().first { it.tag == tag && it.name == "path.ended" }
+                assertEquals(selected.attrs.getValue("linkNumber"), end.attrs.getValue("linkNumber"))
+                val elapsed = end.attrs.getValue("elapsedMs").toString().toLong()
+                assertTrue(elapsed in 0..TEST_TIMEOUT.inWholeMilliseconds)
+                assertTrue(end.attrs.getValue("epochMs").toString().toLong() > 0)
+            }
         }
     }
 

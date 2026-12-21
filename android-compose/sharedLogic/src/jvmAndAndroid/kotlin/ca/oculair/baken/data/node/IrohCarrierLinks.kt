@@ -20,6 +20,7 @@ suspend fun serveIrohCarrierLink(connection: Connection, endpoint: IrohNodeEndpo
             val paths = IncomingPathHistory()
             paths.watch(connection).use { watcher ->
                 val wire = NodePeerLinkWire(link, this) {
+                    paths.timeline.end(connection, if (link.closure.value?.code == 1L) "lost" else "closed")
                     recordConnectionClosed("remoteEndpointId" attr link.peer.value, connection, paths.attributes(watcher != null))
                 }
                 endpoint.serveWire(wire)

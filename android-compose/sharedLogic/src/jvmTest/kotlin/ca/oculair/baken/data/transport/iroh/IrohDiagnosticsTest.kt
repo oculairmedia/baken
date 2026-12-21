@@ -1,6 +1,9 @@
 package ca.oculair.baken.data.transport.iroh
 
 import ca.oculair.baken.data.node.IncomingPathHistory
+import ca.oculair.baken.data.node.carrier.iroh.LinkPathTimeline
+import kotlin.time.TestTimeSource
+import kotlin.time.Duration.Companion.seconds
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.TelemetryRecorder
 import ca.oculair.baken.util.attr
@@ -8,6 +11,32 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class IrohDiagnosticsTest {
+    @Test
+    fun timelineTimesSelectedSegmentsWithoutExposingRemoteAddresses() {
+        val clock = TestTimeSource()
+        val recorder = TelemetryRecorder()
+        val timeline = LinkPathTimeline("IrohNode", clock)
+        val direct = path("private-direct", true, false, true, 12, 0)
+        val relay = path("private-relay", true, true, false, 80, 2)
+        val ipv6 = direct.copy(remoteAddr = "[2001:db8::1]:443")
+        Telemetry.installRecorder(recorder).use {
+            timeline.observe(listOf(direct))
+            clock += 2.seconds
+            timeline.observe(listOf(direct))
+            clock += 1.seconds
+            timeline.observe(listOf(relay))
+            clock += 5.seconds
+            timeline.observe(listOf(ipv6))
+        }
+        val rows = recorder.snapshot().asReversed().filter { it.name == "path.timeline" }
+        fun column(key: String) = rows.map { it.attrs.getValue(key).toString() }
+        assertEquals(listOf("ipv4", "relay", "ipv6"), column("addressType"))
+        assertEquals(listOf("0", "3000", "5000"), column("previousDurationMs"))
+        assertEquals(listOf("0", "3000", "8000"), column("elapsedMs"))
+        assertEquals(1, column("linkNumber").distinct().size)
+        assertEquals(false, rows.any { "private" in it.attrs.toString() || "2001:db8" in it.attrs.toString() })
+    }
+
     @Test
     fun hostTracksOnlySelectedKindsThroughUpgradeAndTeardown() = kotlinx.coroutines.test.runTest {
         val history = IncomingPathHistory()
