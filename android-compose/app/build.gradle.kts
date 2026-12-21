@@ -365,6 +365,10 @@ android {
         getByName("test") {
             kotlin.directories += "src/test/java"
         }
+        // Keep debug-only dependencies out of release tests; source scanners recognize *UnitTest roots.
+        getByName("testDebug") {
+            kotlin.directories += "src/debugUnitTest/kotlin"
+        }
         getByName("main") {
             // Adaptive launcher (background, foreground, monochrome) and notification icon from the brand source.
             res.directories.add(rootProject.file(brand.androidRes).absolutePath)

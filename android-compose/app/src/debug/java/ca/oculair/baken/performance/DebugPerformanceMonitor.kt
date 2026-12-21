@@ -16,19 +16,13 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
-/**
- * Debug-only performance monitor.
- *
- * Currently wires up:
- * - JankStats per Activity — frames over budget trigger
- *   Telemetry.event(tag="Jank", name="frame", level=WARN).
- *
- * More subsystems (e.g. StrictMode) are added to this object incrementally
- * so that install() remains the single entry point from LettaApplication.
- *
- * The release variant ships a no-op twin in app/src/release/... with the
- * same public API so LettaApplication can call install() unconditionally.
- */
+import leakcanary.BackgroundThreadHeapAnalyzer
+import leakcanary.EventListener
+import leakcanary.EventListener.Event
+import leakcanary.LeakCanary
+import leakcanary.WorkManagerHeapAnalyzer
+
+/** Debug-only JankStats, StrictMode and LeakCanary configuration. Release ships a no-op twin. */
 object DebugPerformanceMonitor {
     private const val TAG_STRICT_MODE = "StrictMode"
 
@@ -168,6 +162,56 @@ object DebugPerformanceMonitor {
 
         override fun onActivityDestroyed(activity: Activity) {
             jankStatsByActivity.remove(activity)?.isTrackingEnabled = false
+        }
+    }
+}
+
+/**
+ * Keep the analysis and its admission gate in the same process lifetime. WorkManager can
+ * replay pending analyses after process death, when the in-memory gate would be open again.
+ * A handler thread alone would still queue every dump and include live Shark indexes in the next one.
+ */
+internal class SingleFlightHeapAnalyzer private constructor() : EventListener {
+    private var activeId: String? = null
+    private var restoreDumpHeap = false
+
+    // Dumps and analysis results arrive on different threads. Never let an old result release a newer dump.
+    @Synchronized
+    override fun onEvent(event: Event) {
+        when (event) {
+            is Event.HeapDump -> if (activeId == null) start(event)
+            is Event.HeapAnalysisDone<*> -> if (event.uniqueId == activeId) finish()
+            else -> Unit
+        }
+    }
+
+    private fun start(dump: Event.HeapDump) {
+        activeId = dump.uniqueId
+        restoreDumpHeap = LeakCanary.config.dumpHeap
+        runCatching {
+            LeakCanary.config = LeakCanary.config.copy(dumpHeap = false)
+            BackgroundThreadHeapAnalyzer.onEvent(dump)
+        }.onFailure { finish() }.getOrThrow()
+    }
+
+    private fun finish() {
+        activeId = null
+        LeakCanary.config = LeakCanary.config.copy(dumpHeap = restoreDumpHeap)
+    }
+
+    companion object {
+        fun install() {
+            val config = LeakCanary.config
+            val gate = SingleFlightHeapAnalyzer()
+            LeakCanary.config = config.copy(
+                computeRetainedHeapSize = false,
+                eventListeners = config.eventListeners.map { listener ->
+                    when (listener) {
+                        WorkManagerHeapAnalyzer, BackgroundThreadHeapAnalyzer -> gate
+                        else -> listener
+                    }
+                },
+            )
         }
     }
 }
