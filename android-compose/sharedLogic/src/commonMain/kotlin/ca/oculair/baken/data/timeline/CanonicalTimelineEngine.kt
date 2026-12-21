@@ -6,7 +6,6 @@ import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.data.timeline.snapshot.TimelineSnapshotCodec
 import ca.oculair.baken.data.timeline.snapshot.StoredTimelineEvent
 import ca.oculair.baken.data.timeline.snapshot.toStoredTimelineEvent
-import ca.oculair.baken.data.timeline.snapshot.toConfirmedTimelineEvent
 import ca.oculair.baken.data.timeline.snapshot.toConfirmedTimelineEventWithImageBodies
 import ca.oculair.baken.data.timeline.snapshot.TimelineImageBodyReader
 import kotlinx.coroutines.currentCoroutineContext
@@ -88,9 +87,7 @@ class CanonicalTimelineEngine(
     }
 
     suspend fun ingest(fence: TimelineLiveFence, frame: TimelineStreamFrame): Boolean = mutex.withLock {
-        if (liveFence !== fence || fence.selection !== mutablePublication.value.selection ||
-            mutableLive.value?.settlementRevision != null
-        ) return@withLock false
+        if (!ownsLive(fence) || mutableLive.value?.settlementRevision != null) return@withLock false
         val previous = checkNotNull(liveReduction)
         val next = when (frame) {
             is TimelineStreamFrame.Message -> previous.reduceLive(frame.message, fence.selection.scope.agentId)
@@ -170,7 +167,7 @@ class CanonicalTimelineEngine(
     }
 
     suspend fun publishLive(fence: TimelineLiveFence, block: TimelineLiveBlock): Boolean = mutex.withLock {
-        if (liveFence !== fence || fence.selection !== mutablePublication.value.selection) return@withLock false
+        if (!ownsLive(fence)) return@withLock false
         if (mutableLive.value?.block?.terminal == true) return@withLock false
         validate(TimelineRemotePageResult.Page(
             fence.requestId, fence.selection.generation, block.records, null, false,
@@ -178,11 +175,7 @@ class CanonicalTimelineEngine(
         ))
         val revision = if (block.terminal) store.transaction(fence.selection.scope) {
             val before = checkpoint()
-            var changed = false
-            for (record in block.records) {
-                currentCoroutineContext().ensureActive()
-                changed = writer.merge(this, record) || changed
-            }
+            val changed = mergeRecords(block.records)
             currentCoroutineContext().ensureActive()
             if (changed) nextRevision() else before.revision
         } else null
@@ -243,19 +236,6 @@ class CanonicalTimelineEngine(
      * settling turn, which is the narrowest join available - never across turns, and never on a
      * turn that is still streaming.
      */
-    /**
-     * A row this page committed, and whether the page is what put it there. Position may pair only
-     * against rows the page appended: a reconcile page is a window of recent history, not a turn,
-     * so a row that was already resident would shift the count and pair the wrong two together.
-     */
-    private data class CommittedRow(
-        val event: TimelineEvent.Confirmed,
-        val identity: TimelineMessageId,
-        val isNew: Boolean,
-        val orderDate: String,
-        val orderOtid: String,
-    )
-
     private fun adoptCommittedIdentities(committed: List<CommittedRow>) {
         val ordered = committed.sortedWith(compareBy({ it.orderDate }, { it.orderOtid }))
         mutableSettling.value = mutableSettling.value.map { publication ->
@@ -266,113 +246,6 @@ class CanonicalTimelineEngine(
         val adopted = live.adoptionsFrom(ordered)
         if (adopted.isEmpty()) return
         mutableLive.value = live.copy(aliases = live.aliases + adopted)
-    }
-
-    private fun TimelineLivePublication.adoptionsFrom(
-        committed: List<CommittedRow>,
-    ): Map<String, TimelineMessageId> {
-        val unclaimed = committed.filterTo(mutableListOf()) { it.event.adoptionKey() != null }
-        if (unclaimed.isEmpty()) return emptyMap()
-        val adopted = linkedMapOf<String, TimelineMessageId>()
-        val unpaired = mutableListOf<TimelineEvent.Confirmed>()
-        for (event in block.events) {
-            // The ledger may name the row exactly as the stream did (0.32.17 message.list returns
-            // the streamed ui-msg ids). That row is this event; it must never be offered to the
-            // positional fallback as someone else's.
-            when (val claim = event.claimAdoption(unclaimed, aliases)) {
-                is Adoption.Alias -> adopted[claim.streamedId] = claim.identity
-                Adoption.AlreadyNamed -> Unit
-                null -> if (event.messageType == TimelineMessageType.ASSISTANT) unpaired += event
-            }
-        }
-        return adopted + positionalAdoptions(unpaired, unclaimed, adopted)
-    }
-
-    /**
-     * The last honest join: what is left, in the order it happened.
-     *
-     * Both sides describe the same turn in the same order — the k-th streamed reply is the k-th
-     * reply that turn committed — so when the two share no id and their text does not match,
-     * position still pairs them. That is the case content cannot survive: a dropped tail delta
-     * leaves the streamed row short of the stored one, the texts stop matching, and both render.
-     * Measured on device 2026-09-11 at 368 characters against a stored 369.
-     *
-     * Deliberately narrow. Assistant rows only, rows this page appended only, inside one settling
-     * turn, and only after every id and text match has been taken. Pairing stops at the shorter of
-     * the two lists, so an unequal count leaves the remainder unadopted instead of guessing.
-     */
-    private fun positionalAdoptions(
-        unpaired: List<TimelineEvent.Confirmed>,
-        unclaimed: List<CommittedRow>,
-        alreadyAdopted: Map<String, TimelineMessageId>,
-    ): Map<String, TimelineMessageId> {
-        if (unpaired.isEmpty()) return emptyMap()
-        val taken = alreadyAdopted.values.toSet()
-        val candidates = unclaimed.filter {
-            it.isNew && it.event.messageType == TimelineMessageType.ASSISTANT && it.identity !in taken
-        }
-        if (candidates.isEmpty()) return emptyMap()
-        // A page can append an EARLIER turn's rows too (its own repair never ran), so this turn's
-        // replies are the newest candidates: align the two lists at their newest ends.
-        val count = minOf(unpaired.size, candidates.size)
-        return unpaired.takeLast(count).zip(candidates.takeLast(count))
-            .filter { (event, row) -> row.identity.value != event.serverId }
-            .associate { (event, row) -> event.serverId to row.identity }
-    }
-
-    /**
-     * What names the same message on both sides of the boundary. A tool call and its return are
-     * named by the call, which the stream and the ledger agree on exactly. Assistant replies and
-     * reasoning frames have no shared id: the stream and server each derive their otid from their
-     * own name, so exact turn-local content is the remaining adoption evidence.
-     */
-    private fun TimelineEvent.Confirmed.adoptionKey(): String? = when (messageType) {
-        TimelineMessageType.TOOL_CALL -> toolCalls.firstNotNullOfOrNull { it.effectiveId.takeIf(String::isNotBlank) }
-        TimelineMessageType.TOOL_RETURN -> toolReturnContentByCallId.keys.firstOrNull { it.isNotBlank() }
-        TimelineMessageType.ASSISTANT, TimelineMessageType.REASONING -> content.takeIf { it.isNotBlank() }
-        else -> null
-    }
-
-    /**
-     * The types must agree, or a tool call could claim the assistant row it belongs to.
-     *
-     * A content match is consumed, because two replies that happen to read the same are still two
-     * replies and must not collapse onto one row. An id match is not: one call can reach the
-     * overlay under several names - a stream emits a synthetic return before the real one - and
-     * every one of them is the same message as the single committed row, so all of them adopt it.
-     */
-    /** Paired under a new name, paired under the name it already has, or not paired at all. */
-    private sealed interface Adoption {
-        data class Alias(val streamedId: String, val identity: TimelineMessageId) : Adoption
-        data object AlreadyNamed : Adoption
-    }
-
-    private fun TimelineEvent.Confirmed.claimAdoption(
-        unclaimed: MutableList<CommittedRow>,
-        aliases: Map<String, TimelineMessageId>,
-    ): Adoption? {
-        if (serverId in aliases) return Adoption.AlreadyNamed
-        // The ledger may name the row exactly as the stream did (0.32.17 message.list returns the
-        // streamed ui-msg ids). That row is this event; it must never be offered to the positional
-        // fallback as someone else's.
-        if (unclaimed.removeFirstMatching { it.identity.value == serverId && it.event.messageType == messageType }) {
-            return Adoption.AlreadyNamed
-        }
-        val match = contentMatch(unclaimed) ?: return null
-        return if (match.identity.value == serverId) Adoption.AlreadyNamed
-        else Adoption.Alias(serverId, match.identity)
-    }
-
-    /** The committed row with this event's type and adoption key, consumed when it is a reply. */
-    private fun TimelineEvent.Confirmed.contentMatch(unclaimed: MutableList<CommittedRow>): CommittedRow? {
-        val key = adoptionKey() ?: return null
-        val match = unclaimed.firstOrNull {
-            it.event.messageType == messageType && it.event.adoptionKey() == key
-        } ?: return null
-        if (messageType == TimelineMessageType.ASSISTANT || messageType == TimelineMessageType.REASONING) {
-            unclaimed.remove(match)
-        }
-        return match
     }
 
     /**
@@ -451,35 +324,33 @@ class CanonicalTimelineEngine(
 
     suspend fun applyPage(request: TimelineEngineRequest, page: TimelineRemotePageResult.Page): TimelineEnginePageOutcome =
         mutex.withLock {
-            if (pending !== request || request.selection !== mutablePublication.value.selection ||
-                page.requestId != request.remote.requestId || page.selectionGeneration != request.selection.generation
-            ) return@withLock TimelineEnginePageOutcome.Stale
+            if (!accepts(pending, request, page)) return@withLock TimelineEnginePageOutcome.Stale
             validate(page)
             // Refuse an unadvanced cursor even for empty pages; never persist false exhaustion.
             if (page.hasMore && page.nextContinuation == request.remote.continuation) {
                 pending = null
                 return@withLock TimelineEnginePageOutcome.NoProgress
             }
-            val revision = store.transaction(request.selection.scope) {
-                val before = checkpoint()
-                check((before.continuation ?: TimelineContinuation.Initial) == request.remote.continuation) {
-                    "Durable cursor changed during request"
-                }
-                var changed = false
-                for (record in page.records) {
-                    currentCoroutineContext().ensureActive()
-                    changed = writer.merge(this, record) || changed
-                }
-                val cursorChanged = before.continuation != page.nextContinuation || before.hasMore != page.hasMore
-                if (cursorChanged) cursor(page.nextContinuation, page.hasMore)
-                currentCoroutineContext().ensureActive()
-                if (changed || cursorChanged) nextRevision() else before.revision
-            }
+            val revision = commitHistoryPage(request, page)
             // No suspension after commit: cancellation cannot strand the in-memory watermark.
             mutablePublication.value = TimelineEnginePublication(request.selection, revision)
             pending = null
             TimelineEnginePageOutcome.Applied
         }
+
+    private suspend fun commitHistoryPage(request: TimelineEngineRequest, page: TimelineRemotePageResult.Page): Long {
+        return store.transaction(request.selection.scope) {
+            val before = checkpoint()
+            check((before.continuation ?: TimelineContinuation.Initial) == request.remote.continuation) {
+                "Durable cursor changed during request"
+            }
+            val changed = mergeRecords(page.records)
+            val cursorChanged = before.continuation != page.nextContinuation || before.hasMore != page.hasMore
+            if (cursorChanged) cursor(page.nextContinuation, page.hasMore)
+            currentCoroutineContext().ensureActive()
+            if (changed || cursorChanged) nextRevision() else before.revision
+        }
+    }
 
     suspend fun beginReconcile(selection: TimelineEngineSelection): TimelineEngineRequest = mutex.withLock {
         check(selection === mutablePublication.value.selection) { "Stale selection" }
@@ -504,9 +375,7 @@ class CanonicalTimelineEngine(
         page: TimelineRemotePageResult.Page,
         catchUp: Boolean,
     ): TimelineEngineReconcileResult = mutex.withLock {
-        val requestMismatch = pendingReconcile !== request || request.selection !== mutablePublication.value.selection
-        val generationMismatch = page.requestId != request.remote.requestId || page.selectionGeneration != request.selection.generation
-        if (requestMismatch || generationMismatch) {
+        if (!accepts(pendingReconcile, request, page)) {
             return@withLock TimelineEngineReconcileResult(TimelineEnginePageOutcome.Stale)
         }
         if (shouldDeferLiveReconcile(catchUp)) {
@@ -514,43 +383,54 @@ class CanonicalTimelineEngine(
         }
         validate(page)
         val committed = mutableListOf<CommittedRow>()
-        val (revision, appended) = store.transaction(request.selection.scope) {
-            var changed = false
-            var appended = 0
-            for (record in page.records) {
-                currentCoroutineContext().ensureActive()
-                val event = record.message.toTimelineEvent(0.0)
-                val exact = (writer as? TimelineExactCanonicalWriter)?.takeIf { event != null }
-                val identity = if (exact != null) {
-                    exact.canonicalIdentity(this, event!!.serverId, event.otid)
-                } else {
-                    record.identity
-                }
-                val existed = locate(identity) != null
-                val merged = writer.merge(this, record)
-                if (merged && !existed) appended++
-                changed = merged || changed
-                // After the merge: a tool call's stored key is its group owner, which the tool
-                // index only knows once this record has been written.
-                if (exact != null) {
-                    committed += CommittedRow(
-                        event = event!!,
-                        identity = exact.canonicalEventIdentity(this, event),
-                        isNew = !existed,
-                        orderDate = record.message.date.orEmpty(),
-                        orderOtid = record.message.otid ?: record.message.id,
-                    )
-                }
-            }
-            currentCoroutineContext().ensureActive()
-            (if (changed) nextRevision() else checkpoint().revision) to appended
-        }
+        val (revision, appended) = reconcileRecords(request, page, committed)
         mutablePublication.value = TimelineEnginePublication(request.selection, revision)
         adoptCommittedIdentities(committed)
         attachResolvedAliases(request.selection.scope)
         pendingReconcile = null
         TimelineEngineReconcileResult(TimelineEnginePageOutcome.Applied, appended,
             page.records.mapNotNull { it.message.seqId?.toLong() }.maxOrNull())
+    }
+
+    private suspend fun reconcileRecords(
+        request: TimelineEngineRequest,
+        page: TimelineRemotePageResult.Page,
+        committed: MutableList<CommittedRow>,
+    ): Pair<Long, Int> {
+        return store.transaction(request.selection.scope) {
+            var changed = false
+            var appended = 0
+            val exact = writer as? TimelineExactCanonicalWriter
+            for (record in page.records) {
+                currentCoroutineContext().ensureActive()
+                val event = record.message.toTimelineEvent(0.0)
+                val identity = canonicalRecordIdentity(record, event, exact)
+                val existed = locate(identity) != null
+                val merged = writer.merge(this, record)
+                if (merged) {
+                    changed = true
+                    if (!existed) appended++
+                }
+                // Tool group ownership is known only after the merge.
+                if (exact != null && event != null) {
+                    committed += CommittedRow(
+                        event, exact.canonicalEventIdentity(this, event), !existed,
+                        record.message.date.orEmpty(), record.message.otid ?: record.message.id,
+                    )
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            (if (changed) nextRevision() else checkpoint().revision) to appended
+        }
+    }
+
+    private suspend fun TimelineStoreReader.canonicalRecordIdentity(
+        record: TimelineRemoteRecord,
+        event: TimelineEvent.Confirmed?,
+        exact: TimelineExactCanonicalWriter?,
+    ): TimelineMessageId {
+        if (exact == null || event == null) return record.identity
+        return exact.canonicalIdentity(this, event.serverId, event.otid)
     }
 
     private fun shouldDeferLiveReconcile(catchUp: Boolean): Boolean {
@@ -653,41 +533,9 @@ class CanonicalTimelineEngine(
         check(selection === mutablePublication.value.selection) { "Stale selection" }
         check(liveFence == null || mutableLive.value?.settlementRevision != null) { "Turn still active" }
         val (revision, count) = store.transaction(selection.scope) {
-            val metadata = metadata(TimelineReadPosition.Tail, budget.maxMetadataRows)
-            var remaining = budget.maxDecodedBodyBytes
-            val events = mutableListOf<TimelineEvent.Confirmed>()
-            for (row in metadata.rows.asReversed()) {
-                if (row.contentType != TIMELINE_EVENT_CONTENT_TYPE) break
-                require(row.body.encodedBytes <= remaining && row.body.encodedBytes <= Int.MAX_VALUE) { "Cleanup body budget exceeded" }
-                val bytes = ByteArray(row.body.encodedBytes.toInt())
-                var offset = 0
-                while (offset < bytes.size) {
-                    val requested = minOf(64 * 1024, bytes.size - offset)
-                    val chunk = body(row.body, offset.toLong(), requested)
-                    check(chunk.isNotEmpty() && chunk.size <= requested)
-                    chunk.copyInto(bytes, offset)
-                    offset += chunk.size
-                }
-                remaining -= bytes.size
-                val event = TimelineSnapshotCodec.json.decodeFromString(StoredTimelineEvent.serializer(), bytes.decodeToString())
-                val confirmed = event.toConfirmedTimelineEvent()
-                if (confirmed.messageType != TimelineMessageType.ASSISTANT) break
-                events.add(confirmed)
-            }
-            // A truncated assistant-only tail could hide the longest prefix owner. Fail closed.
-            check(events.size < budget.maxMetadataRows || metadata.older == null) { "Cleanup tail exceeds bounded window" }
-            val timeline = Timeline(conversationId = selection.scope.conversationId, events = events.asReversed().toTimelinePersistentList())
+            val timeline = readAssistantTail(selection.scope, budget)
             val result = timeline.cleanupAbandonedAssistantFragments(runId, turnId, reason, candidateRunIds)
-            var changed = 0
-            for (decision in result.suppressions) {
-                val id = decision.serverId ?: continue
-                val key = "suppression/server/$id"
-                val bytes = TimelineSnapshotCodec.json.encodeToString(AbandonedAssistantFragmentSuppression.serializer(), decision).encodeToByteArray()
-                if (evidence(key, 64 * 1024)?.contentEquals(bytes) != true) {
-                    putEvidence(key, bytes)
-                    changed++
-                }
-            }
+            val changed = persistSuppressions(result.suppressions)
             (if (changed > 0) nextRevision() else checkpoint().revision) to changed
         }
         mutablePublication.value = TimelineEnginePublication(selection, revision)
@@ -721,36 +569,7 @@ class CanonicalTimelineEngine(
         check(selection === mutablePublication.value.selection)
         val (revision, count) = store.transaction(selection.scope) {
             if (toolSweepGeneration() != generation) return@transaction checkpoint().revision to 0
-            val entries = unresolvedTools(null, budget.maxMetadataRows)
-            var remaining = budget.maxDecodedBodyBytes
-            var count = 0
-            for (entry in entries) {
-                val identity = checkNotNull(entry.owner)
-                if (!CanonicalToolIndex.stillUnresolved(this, generation, entry.callId, identity)) continue
-                val key = checkNotNull(locate(identity)) { "Missing unresolved tool owner" }
-                val row = metadata(TimelineReadPosition.Around(key), 1).rows.single { it.key == key }
-                require(row.body.encodedBytes <= remaining && row.body.encodedBytes <= Int.MAX_VALUE) { "Tool settlement budget exceeded" }
-                val bytes = ByteArray(row.body.encodedBytes.toInt())
-                var offset = 0
-                while (offset < bytes.size) {
-                    val limit = minOf(64 * 1024, bytes.size - offset)
-                    val chunk = body(row.body, offset.toLong(), limit)
-                    check(chunk.isNotEmpty() && chunk.size <= limit)
-                    chunk.copyInto(bytes, offset)
-                    offset += chunk.size
-                }
-                remaining -= bytes.size
-                val event = TimelineSnapshotCodec.json.decodeFromString(StoredTimelineEvent.serializer(), bytes.decodeToString()).toConfirmedTimelineEvent()
-                check(event.toolCalls.any { it.effectiveId == entry.callId }) { "Tool index owner mismatch" }
-                val repaired = event.copy(
-                    toolReturnContent = event.toolReturnContent ?: DanglingToolCallResolver.NO_RESULT_MESSAGE,
-                    toolReturnIsError = if (event.toolReturnContent == null) true else event.toolReturnIsError,
-                    toolReturnContentByCallId = (event.toolReturnContentByCallId + (entry.callId to DanglingToolCallResolver.NO_RESULT_MESSAGE)).toTimelinePersistentMap(),
-                    toolReturnIsErrorByCallId = (event.toolReturnIsErrorByCallId + (entry.callId to true)).toTimelinePersistentMap(),
-                )
-                (writer as TimelineExactCanonicalWriter).mergeEvent(this, repaired)
-                count++
-            }
+            val count = settleUnresolvedTools(generation, writer, budget)
             (if (count > 0) nextRevision() else checkpoint().revision) to count
         }
         mutablePublication.value = TimelineEnginePublication(selection, revision)
@@ -769,9 +588,7 @@ class CanonicalTimelineEngine(
         request: TimelineEngineRequest,
         response: TimelineRemotePageResult.NoProgress,
     ): TimelineEnginePageOutcome = mutex.withLock {
-        if (pendingReconcile !== request || request.selection !== mutablePublication.value.selection ||
-            response.requestId != request.remote.requestId || response.selectionGeneration != request.selection.generation
-        ) return@withLock TimelineEnginePageOutcome.Stale
+        if (!accepts(pendingReconcile, request, response)) return@withLock TimelineEnginePageOutcome.Stale
         require(response.continuation == request.remote.continuation)
         pendingReconcile = null
         TimelineEnginePageOutcome.NoProgress
@@ -781,9 +598,7 @@ class CanonicalTimelineEngine(
         request: TimelineEngineRequest,
         response: TimelineRemotePageResult.NoProgress,
     ): TimelineEnginePageOutcome = mutex.withLock {
-        if (pending !== request || mutablePublication.value.selection !== request.selection ||
-            response.requestId != request.remote.requestId || response.selectionGeneration != request.selection.generation
-        ) return@withLock TimelineEnginePageOutcome.Stale
+        if (!accepts(pending, request, response)) return@withLock TimelineEnginePageOutcome.Stale
         require(response.continuation == request.remote.continuation)
         pending = null
         TimelineEnginePageOutcome.NoProgress
@@ -852,6 +667,27 @@ class CanonicalTimelineEngine(
             mutableLive.value = null
             mutablePublication.value = TimelineEnginePublication()
         }
+    }
+
+    private fun ownsLive(fence: TimelineLiveFence): Boolean =
+        liveFence === fence && fence.selection === mutablePublication.value.selection
+
+    private fun accepts(
+        expected: TimelineEngineRequest?,
+        request: TimelineEngineRequest,
+        response: TimelineRemotePageResult,
+    ): Boolean {
+        if (expected !== request || request.selection !== mutablePublication.value.selection) return false
+        return response.requestId == request.remote.requestId && response.selectionGeneration == request.selection.generation
+    }
+
+    private suspend fun TimelineStoreTransaction.mergeRecords(records: List<TimelineRemoteRecord>): Boolean {
+        var changed = false
+        for (record in records) {
+            currentCoroutineContext().ensureActive()
+            if (writer.merge(this, record)) changed = true
+        }
+        return changed
     }
 
     private fun validate(page: TimelineRemotePageResult.Page) {
