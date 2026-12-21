@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.onRoot
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.TextField
@@ -58,76 +59,94 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CompactBrowserSelectionTest {
-    @Test
-    fun listingTapShowsShareAndCloseReturnsToDraft() = runDesktopComposeUiTest(width = 360, height = 800) {
-        val url = "https://www.kijiji.ca/v-servers/toronto/listing/123"
+    /** What the compact listing journey observes: pane mounts/disposals, chat scroll and shared links. */
+    private class ListingJourney(val url: String) {
         val store = ShellLayoutConfigStore.forBackend(InMemorySecureSettingsStore(), null)
-        val initial = store.config.value
+        val initial: ShellLayoutConfig = store.config.value
         var mounts = 0
         var disposals = 0
         var scroll = 0
+        val shared = mutableListOf<String?>()
+    }
+
+    @Test
+    fun listingTapShowsShareAndCloseReturnsToDraft() = runDesktopComposeUiTest(width = 360, height = 800) {
+        val journey = ListingJourney("https://www.kijiji.ca/v-servers/toronto/listing/123")
+        showListingJourney(journey)
+        onNodeWithTag("draft").performTextInput("Which one?")
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Server listing")).fetchSemanticsNodes().isNotEmpty() }
+        val listing = onNodeWithText("Server listing")
+        openShareAndClose(journey, listing)
+        dragToDismiss(journey, listing)
+    }
+
+    private fun ComposeUiTest.showListingJourney(journey: ListingJourney) {
         val external = object : UriHandler {
             override fun openUri(uri: String) = error("Unexpected external navigation: $uri")
         }
-        val host = LettaShellWorkspaceHost(
-            actions = ShellWorkspaceNavigationActions(
-                onBack = { error("Browser consumed chat history") },
-                onForward = { error("Browser replayed chat history") },
-            ),
-            slots = LettaShellWorkspaceSlots(main = {
-                val draft = remember { mutableStateOf("") }
-                val position = rememberScrollState(initial = 75)
-                scroll = position.value
-                Column(Modifier.verticalScroll(position)) {
-                    Spacer(Modifier.height(160.dp))
-                    TextField(draft.value, { draft.value = it }, Modifier.testTag("draft"))
-                    SharedMarkdownText("[Server listing]($url)")
-                    Spacer(Modifier.height(900.dp))
-                }
-            }, agentCard = {}, sidePane = {}, overlays = {}),
-            chrome = ShellWindowChrome.Hoisted {},
-            drawer = ShellWorkspaceDrawer(),
-            events = ShellWorkspaceEvents(),
-        )
-        val shared = mutableListOf<String?>()
         val sheet = object : OutgoingShareSheet {
             override val isSupported = true
             override suspend fun share(share: OutgoingShare): OutgoingShareResult {
-                shared += share.text
+                journey.shared += share.text
                 return OutgoingShareResult.Shown
             }
         }
+        val host = listingChatHost(journey)
         setContent {
             CompositionLocalProvider(LocalBrowserShareSheet provides sheet) {
-                CompactBrowserWorkspace(store, host, external, true) { page, modifier, _ ->
+                CompactBrowserWorkspace(journey.store, host, external, true) { page, modifier, _ ->
                     DisposableEffect(Unit) {
-                        mounts++
-                        onDispose { disposals++ }
+                        journey.mounts++
+                        onDispose { journey.disposals++ }
                     }
                     Text("Page: $page", modifier)
                 }
             }
         }
-        onNodeWithTag("draft").performTextInput("Which one?")
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Server listing")).fetchSemanticsNodes().isNotEmpty() }
-        val listing = onNodeWithText("Server listing")
+    }
+
+    private fun listingChatHost(journey: ListingJourney) = LettaShellWorkspaceHost(
+        actions = ShellWorkspaceNavigationActions(
+            onBack = { error("Browser consumed chat history") },
+            onForward = { error("Browser replayed chat history") },
+        ),
+        slots = LettaShellWorkspaceSlots(main = {
+            val draft = remember { mutableStateOf("") }
+            val position = rememberScrollState(initial = 75)
+            journey.scroll = position.value
+            Column(Modifier.verticalScroll(position)) {
+                Spacer(Modifier.height(160.dp))
+                TextField(draft.value, { draft.value = it }, Modifier.testTag("draft"))
+                SharedMarkdownText("[Server listing](${journey.url})")
+                Spacer(Modifier.height(900.dp))
+            }
+        }, agentCard = {}, sidePane = {}, overlays = {}),
+        chrome = ShellWindowChrome.Hoisted {},
+        drawer = ShellWorkspaceDrawer(),
+        events = ShellWorkspaceEvents(),
+    )
+
+    private fun ComposeUiTest.openShareAndClose(journey: ListingJourney, listing: SemanticsNodeInteraction) {
+        val url = journey.url
         listing.performTouchInput { click(Offset(12f, centerY)) }
         onNodeWithText("Page: $url").assertIsDisplayed()
-        assertEquals(initial.mainLane(), store.config.value.mainLane())
+        assertEquals(journey.initial.mainLane(), journey.store.config.value.mainLane())
         assertContinuousResize()
-        assertEquals(1, mounts)
-        assertEquals(0, disposals)
-        assertEquals(75, scroll)
+        assertEquals(1, journey.mounts)
+        assertEquals(0, journey.disposals)
+        assertEquals(75, journey.scroll)
         onNodeWithContentDescription("Browser address").performTextReplacement("https://draft.example")
         onNodeWithText("Share").assertIsDisplayed().performClick()
-        runOnIdle { assertEquals(url, shared.single()) }
+        runOnIdle { assertEquals(url, journey.shared.single()) }
         onNodeWithText("Close").performClick()
         onNodeWithText("Page: $url").assertDoesNotExist()
         onNodeWithText("Which one?").assertIsDisplayed()
-        assertEquals(1, disposals)
-        assertEquals(75, scroll)
-        assertEquals(initial, store.config.value)
+        assertEquals(1, journey.disposals)
+        assertEquals(75, journey.scroll)
+        assertEquals(journey.initial, journey.store.config.value)
+    }
 
+    private fun ComposeUiTest.dragToDismiss(journey: ListingJourney, listing: SemanticsNodeInteraction) {
         listing.performTouchInput { click(Offset(12f, centerY)) }
         val grip = onNodeWithContentDescription("Resize browser").fetchSemanticsNode().boundsInRoot.center
         onRoot().performTouchInput {
@@ -135,10 +154,10 @@ class CompactBrowserSelectionTest {
             moveTo(Offset(grip.x, bottom - 1f))
             up()
         }
-        onNodeWithText("Page: $url").assertDoesNotExist()
+        onNodeWithText("Page: ${journey.url}").assertDoesNotExist()
         onNodeWithText("Which one?").assertIsDisplayed()
-        assertEquals(75, scroll)
-        assertEquals(initial, store.config.value)
+        assertEquals(75, journey.scroll)
+        assertEquals(journey.initial, journey.store.config.value)
     }
 
     private fun ComposeUiTest.assertContinuousResize() {
