@@ -397,6 +397,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [Move check v1 and node control methods v1](reference/contracts/node/move-check-v1.md)
 - [Node v1: the composition root \(core-node\)](reference/contracts/node/node-v1.md)
+- [Pairing enrollment v1](reference/contracts/node/pairing-enrollment-v1.md)
 - [Remote actions v1](reference/contracts/node/remote-action-v1.md)
 - [Runtime host v1: a real App Server under the core \(amends node-v1 section 6\)](reference/contracts/node/runtime-host-v1.md)
 - [Runtime host v2: managed scratch admission](reference/contracts/node/runtime-host-v2.md)
