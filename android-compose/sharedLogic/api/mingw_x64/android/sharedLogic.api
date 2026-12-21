@@ -16777,10 +16777,15 @@ public final class ca/oculair/baken/data/chat/branch/ConversationForkRequest {
 }
 
 public abstract interface class ca/oculair/baken/data/chat/branch/ConversationHolder {
+	public fun awaitQueueAttachment (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun detach ()V
 	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun select (Ljava/lang/String;)V
 	public abstract fun send (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+}
+
+public final class ca/oculair/baken/data/chat/branch/ConversationHolder$DefaultImpls {
+	public static fun awaitQueueAttachment (Lca/oculair/baken/data/chat/branch/ConversationHolder;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class ca/oculair/baken/data/chat/branch/ConversationHolderSource {
@@ -19114,6 +19119,8 @@ public final class ca/oculair/baken/data/chat/send/ChatSendQueue {
 public final class ca/oculair/baken/data/chat/send/ChatSendQueueControls {
 	public final fun cancel-P14jOYk (Ljava/lang/String;)Lkotlinx/coroutines/Job;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun move-2lu1duc (Ljava/lang/String;Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;)Lkotlinx/coroutines/Job;
+	public static synthetic fun move-2lu1duc$default (Lca/oculair/baken/data/chat/send/ChatSendQueueControls;Ljava/lang/String;Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
 	public final fun resume-8h_EYVw (Ljava/lang/String;)Lkotlinx/coroutines/Job;
 	public final fun sendNow-P14jOYk (Ljava/lang/String;)Lkotlinx/coroutines/Job;
 }
@@ -19195,20 +19202,26 @@ public final class ca/oculair/baken/data/chat/send/QueueConversationId {
 }
 
 public final class ca/oculair/baken/data/chat/send/QueuedChatSend {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;JLca/oculair/baken/data/chat/send/kinds/QueuedKind;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;JLca/oculair/baken/data/chat/send/kinds/QueuedKind;Ljava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-wiklB8o ()Ljava/lang/String;
 	public final fun component2-KSpS9L4 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()J
-	public final fun copy-nQUNZNs (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;J)Lca/oculair/baken/data/chat/send/QueuedChatSend;
-	public static synthetic fun copy-nQUNZNs$default (Lca/oculair/baken/data/chat/send/QueuedChatSend;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;JILjava/lang/Object;)Lca/oculair/baken/data/chat/send/QueuedChatSend;
+	public final fun component6 ()Lca/oculair/baken/data/chat/send/kinds/QueuedKind;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Z
+	public final fun copy-Ds1dg7c (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;JLca/oculair/baken/data/chat/send/kinds/QueuedKind;Ljava/lang/String;Z)Lca/oculair/baken/data/chat/send/QueuedChatSend;
+	public static synthetic fun copy-Ds1dg7c$default (Lca/oculair/baken/data/chat/send/QueuedChatSend;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;JLca/oculair/baken/data/chat/send/kinds/QueuedKind;Ljava/lang/String;ZILjava/lang/Object;)Lca/oculair/baken/data/chat/send/QueuedChatSend;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAttachments ()Ljava/util/List;
 	public final fun getAttempt ()J
 	public final fun getConversationId-KSpS9L4 ()Ljava/lang/String;
+	public final fun getExecuting ()Z
+	public final fun getFailure ()Ljava/lang/String;
 	public final fun getId-wiklB8o ()Ljava/lang/String;
+	public final fun getKind ()Lca/oculair/baken/data/chat/send/kinds/QueuedKind;
 	public final fun getText ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -19252,6 +19265,23 @@ public final class ca/oculair/baken/data/chat/send/ServerQueueBlocker : java/lan
 
 public final class ca/oculair/baken/data/chat/send/TurnStopReportingKt {
 	public static final fun stoppedOrReport (Lca/oculair/baken/data/transport/api/TurnStopOutcome;Ljava/lang/String;Ljava/util/List;)Z
+}
+
+public abstract interface class ca/oculair/baken/data/chat/send/kinds/QueuedKind {
+}
+
+public final class ca/oculair/baken/data/chat/send/kinds/QueuedKind$Message : ca/oculair/baken/data/chat/send/kinds/QueuedKind {
+	public static final field INSTANCE Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Message;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/chat/send/kinds/QueuedKind$Move : ca/oculair/baken/data/chat/send/kinds/QueuedKind {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun getExecute ()Lkotlin/jvm/functions/Function1;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getTarget ()Ljava/lang/String;
 }
 
 public abstract interface class ca/oculair/baken/data/chat/sentruns/IdentifiedChatSend {
@@ -42856,6 +42886,7 @@ public final class ca/oculair/baken/data/node/control/ExecutionBlock : java/lang
 public final class ca/oculair/baken/data/node/control/ExecutionPicker {
 	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/node/control/ExecutionPickerActions;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun choose-uV5Xx9E (Ljava/lang/String;Lca/oculair/baken/data/node/control/ExecutionAction;)V
+	public final fun executeMove-uV5Xx9E (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAdoption ()Lca/oculair/baken/data/node/control/AgentAdoption;
 	public final fun getProfileActions ()Lca/oculair/baken/data/node/control/profile/AgentProfileActions;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
@@ -91079,6 +91110,7 @@ public final class ca/oculair/baken/ui/chat/session/ChatActions$DefaultImpls {
 	public static fun dismissRecompileStatus (Lca/oculair/baken/ui/chat/session/ChatActions;)V
 	public static fun editAndResend (Lca/oculair/baken/ui/chat/session/ChatActions;Lca/oculair/baken/data/model/UiMessage;)V
 	public static fun forkFromMessage (Lca/oculair/baken/ui/chat/session/ChatActions;Lca/oculair/baken/data/model/UiMessage;Ljava/lang/String;)V
+	public static fun queueMove-xORz6bg (Lca/oculair/baken/ui/chat/session/ChatActions;Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;)Z
 	public static fun rerunInFork (Lca/oculair/baken/ui/chat/session/ChatActions;Lca/oculair/baken/data/model/UiMessage;)V
 	public static fun setPermissionMode (Lca/oculair/baken/ui/chat/session/ChatActions;Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;)V
 	public static fun stopBackgroundProcess-AfEqVkY (Lca/oculair/baken/ui/chat/session/ChatActions;Ljava/lang/String;)V
@@ -91489,6 +91521,7 @@ public abstract class ca/oculair/baken/ui/chat/session/ChatExtensionActions : ca
 	protected final fun getBackgroundProcessErrorClear ()Lkotlin/jvm/functions/Function0;
 	public fun loadOlderMessages ()V
 	public fun markA2uiSnackbarShown--wuxSuc (J)V
+	public fun queueMove-xORz6bg (Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;)Z
 	public fun refreshGoalStatus ()V
 	public fun releaseOlderMessages ()V
 	public fun rerun (Lca/oculair/baken/data/model/UiMessage;)V
@@ -91758,16 +91791,28 @@ public final class ca/oculair/baken/ui/chat/session/ChatRunId {
 
 public abstract interface class ca/oculair/baken/ui/chat/session/ChatSendQueueActions {
 	public abstract fun cancelQueuedSend-P14jOYk (Ljava/lang/String;)V
+	public fun queueMove-xORz6bg (Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;)Z
+	public static synthetic fun queueMove-xORz6bg$default (Lca/oculair/baken/ui/chat/session/ChatSendQueueActions;Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;ILjava/lang/Object;)Z
 	public abstract fun resumeSendQueue ()V
 	public abstract fun sendQueuedNow-P14jOYk (Ljava/lang/String;)V
+}
+
+public final class ca/oculair/baken/ui/chat/session/ChatSendQueueActions$DefaultImpls {
+	public static fun queueMove-xORz6bg (Lca/oculair/baken/ui/chat/session/ChatSendQueueActions;Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;)Z
+	public static synthetic fun queueMove-xORz6bg$default (Lca/oculair/baken/ui/chat/session/ChatSendQueueActions;Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;ILjava/lang/Object;)Z
 }
 
 public abstract interface class ca/oculair/baken/ui/chat/session/ChatSendQueueSource {
 	public abstract fun cancel-P14jOYk (Ljava/lang/String;)V
 	public abstract fun getCanQueueWhileStreaming ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun getQueue ()Lkotlinx/coroutines/flow/Flow;
+	public fun move-xORz6bg (Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;)Z
 	public abstract fun resume ()V
 	public abstract fun sendNow-P14jOYk (Ljava/lang/String;)V
+}
+
+public final class ca/oculair/baken/ui/chat/session/ChatSendQueueSource$DefaultImpls {
+	public static fun move-xORz6bg (Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;)Z
 }
 
 public final class ca/oculair/baken/ui/chat/session/ChatSendQueueTarget {
@@ -92154,6 +92199,7 @@ public final class ca/oculair/baken/ui/chat/session/CoordinatorSendQueue : ca/oc
 	public fun cancel-P14jOYk (Ljava/lang/String;)V
 	public fun getCanQueueWhileStreaming ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getQueue ()Lkotlinx/coroutines/flow/Flow;
+	public fun move-xORz6bg (Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;)Z
 	public fun resume ()V
 	public fun sendNow-P14jOYk (Ljava/lang/String;)V
 }

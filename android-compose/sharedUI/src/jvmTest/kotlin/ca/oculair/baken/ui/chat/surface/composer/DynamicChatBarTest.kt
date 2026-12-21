@@ -9,7 +9,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -142,8 +141,8 @@ class DynamicChatBarTest {
         val runOn = onNode(hasTestTag(ComposerTestTags.TOUCH_SHEET_ROW) and hasAnyDescendant(hasText("Run on…")))
         runOn.assertIsEnabled()
         runOnIdle { streaming.value = true }
-        runOn.assertIsNotEnabled()
-        onNodeWithText("Available when this reply finishes").assertExists()
+        runOn.assertIsEnabled()
+        onNodeWithText("Available when this reply finishes").assertDoesNotExist()
         runOnIdle { streaming.value = false }
         runOnIdle { assertEquals(0, opens) }
         runOn.assertIsEnabled().performClick()

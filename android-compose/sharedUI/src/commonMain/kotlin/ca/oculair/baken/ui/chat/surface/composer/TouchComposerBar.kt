@@ -354,7 +354,7 @@ private fun touchSheetItems(model: ComposerModel, onAttachImage: () -> Unit, onP
     val mode = model.composer.permissionMode
         ?.takeIf { model.mode != ChatSurfaceMode.Docked }
         ?.let { permissionModeSheetItem(it, onPermissionMode) }
-    val execution = if (model.dynamicBar) executionSheetItem(model.uiState) else null
+    val execution = if (model.dynamicBar) executionSheetItem() else null
     return buildList {
         execution?.let(::add)
         if (model.capabilities.attachImages) add(TouchSheetItem(attach, LettaIcons.Add, onAttachImage))

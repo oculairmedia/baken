@@ -3,6 +3,16 @@
 package ca.oculair.baken.ui.shell.execution
 
 import androidx.compose.foundation.layout.Box
+import ca.oculair.baken.data.chat.send.QueuedSendId
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
+import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.render.ConversationState
+import ca.oculair.baken.ui.chat.session.ChatActions
+import ca.oculair.baken.ui.chat.session.ChatSessionPort
+import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
+import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
+import ca.oculair.baken.ui.chat.surface.ChatSurface
+import ca.oculair.baken.ui.chat.surface.ChatSurfaceUiTest
 import ca.oculair.baken.ui.chat.session.ChatComposerUiState
 import ca.oculair.baken.ui.chat.session.ChatModelUiState
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
@@ -90,6 +100,7 @@ private const val TimeoutMillis = 10_000L
  */
 class ShellExecutionOpenPathTest {
     private val host = FakeHost()
+    private var chatPort: ChatSessionPort? = null
 
     /** A core node's picker source: it builds a picker only for an agent that exists, over the roster and placement it holds. */
     private class FakeHost(var moveResult: Result<Unit> = Result.success(Unit)) : ExecutionPickerFactory, ExecutionPickerActions {
@@ -139,7 +150,12 @@ class ShellExecutionOpenPathTest {
             main = { modifier ->
                 Box(modifier.testTag(PageTag)) {
                     val draft = ChatComposerUiState(text = "ready", model = ChatModelUiState("m", "Neon"))
-                    ChatComposerPanel(ComposerInputs(draft, RecordingChatActions(), inChat = true))
+                    val port = chatPort
+                    if (port == null) {
+                        ChatComposerPanel(ComposerInputs(draft, RecordingChatActions(), inChat = true))
+                    } else {
+                        ChatSurface(port, ChatSurfacePresentation.ChatFirst, onIntent = {}, host = ChatSurfaceHost())
+                    }
                 }
             },
             agentCard = {},
@@ -227,6 +243,30 @@ class ShellExecutionOpenPathTest {
             onNodeWithTag(PageTag).assertExists()
             assertTrue(exists(ExecutionPickerTags.CLOSE), "over a phone's page the module carries its own way back")
         }
+
+    @Test
+    fun midTurnSelectionGoesToTheConversationQueueNotDirectlyToTheHost() {
+        val queued = mutableListOf<QueuedKind.Move>()
+        val live = ChatUiState(conversationState = ConversationState.Ready("c1"), agentId = OpenAgent, isStreaming = true)
+        val port = ChatSurfaceUiTest.TestPort(live)
+        chatPort = object : ChatSessionPort by port {
+            override val actions = object : ChatActions by port.actions {
+                override fun queueMove(move: QueuedKind.Move, edit: QueuedSendId?): Boolean {
+                    queued += move
+                    return true
+                }
+            }
+        }
+        window(wide(sourceOf(flowOf(host)))) {
+            openFromComposer()
+            val move = ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)
+            waitUntil(timeoutMillis = TimeoutMillis) { exists(move) }
+            onNodeWithTag(move, useUnmergedTree = true).performClick()
+            waitForIdle()
+            assertEquals(Server.hex, queued.single().target)
+            assertTrue(host.moves.isEmpty())
+        }
+    }
 
     @Test
     fun moveNowFromTheMountedModuleReachesTheHostsMoveOnceWithTheOpenAgentAndTheTarget() =

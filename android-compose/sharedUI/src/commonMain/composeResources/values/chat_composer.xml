@@ -70,7 +70,6 @@
     <string name="agent_host_connecting">Connecting</string>
     <string name="composer_chat_placeholder">Steer or ask</string>
     <string name="composer_run_on">Run on…</string>
-    <string name="composer_run_on_busy">Available when this reply finishes</string>
     <string name="composer_touch_placeholder">Type a message…</string>
     <string name="composer_actions_open">Add to message</string>
     <string name="composer_actions_title">Add to message</string>

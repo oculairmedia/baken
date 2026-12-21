@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +19,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.composer_run_on
-import ca.oculair.baken.sharedui.resources.composer_run_on_busy
-import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.icons.LettaIcons
@@ -70,14 +69,27 @@ internal fun ChatBarRows(
 }
 
 @Composable
-internal fun executionSheetItem(state: ChatUiState): TouchSheetItem? {
-    val open = LocalChatExecution.current?.open ?: return null
-    val busy = state.isRunInFlight || state.runPhase?.isBusy == true
+internal fun executionSheetItem(): TouchSheetItem? {
+    val execution = LocalChatExecution.current ?: return null
+    val open = execution.open ?: return null
     return TouchSheetItem(
         label = stringResource(Res.string.composer_run_on),
         icon = LettaIcons.Server,
-        onClick = { if (!busy) open() },
-        enabled = !busy,
-        reason = if (busy) stringResource(Res.string.composer_run_on_busy) else null,
+        onClick = { execution.moves.edit = null; open() },
     )
+}
+
+@Composable
+internal fun rememberMoveEditor(): (QueuedKind, String) -> Boolean {
+    val execution = LocalChatExecution.current
+    return remember(execution) {
+        { kind, id ->
+            val move = kind is QueuedKind.Move
+            if (move) {
+                execution?.moves?.edit = id
+                execution?.open?.invoke()
+            }
+            move
+        }
+    }
 }

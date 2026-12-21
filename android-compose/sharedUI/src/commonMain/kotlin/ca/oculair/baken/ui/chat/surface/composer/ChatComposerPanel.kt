@@ -238,15 +238,24 @@ private fun ComposerAboveCard(model: ComposerModel, parts: SnapshotStateMap<Stri
     }
     ComposerSuggestions(model.composer, model.decisions.autocomplete, actions)
     // Keep the queue and task disclosure in the standard above-card stack.
+    ComposerQueue(model)
+    ComposerRunningTasks(model, Modifier.measuredAs(parts, PART_SHELF)) { parts.remove(PART_SHELF) }
+}
+
+@Composable
+private fun ComposerQueue(model: ComposerModel) {
+    val actions = model.actions
+    val editMove = rememberMoveEditor()
     QueuedSendsPanel(
         queue = model.uiState.sendQueue,
-        actions = remember(actions, model.composer.text) {
+        actions = remember(actions, model.composer.text, editMove) {
             QueuedSendActions(
                 onCancel = actions::cancelQueuedSend,
                 onSendNow = actions::sendQueuedNow,
                 onResume = { actions.resumeSendQueue() },
                 // Edit: out of the queue, its words into the draft (after what is typed), its images back on it.
-                onEdit = { item ->
+                onEdit = edit@{ item ->
+                    if (editMove(item.kind, item.id.value)) return@edit
                     val draft = model.composer.text
                     actions.cancelQueuedSend(item.id)
                     actions.updateComposerText(if (draft.isBlank()) item.text else "$draft\n${item.text}")
@@ -256,7 +265,6 @@ private fun ComposerAboveCard(model: ComposerModel, parts: SnapshotStateMap<Stri
         },
         modifier = Modifier.widthIn(max = ChatColumnMaxWidth),
     )
-    ComposerRunningTasks(model, Modifier.measuredAs(parts, PART_SHELF)) { parts.remove(PART_SHELF) }
 }
 
 private const val PART_COMPOSER = "composer"

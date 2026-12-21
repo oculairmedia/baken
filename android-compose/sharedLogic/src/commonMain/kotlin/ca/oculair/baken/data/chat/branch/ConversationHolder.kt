@@ -14,6 +14,8 @@ interface ConversationHolderSource {
 /** A conversation-scoped attachment. Selection never submits input. */
 interface ConversationHolder {
     val state: StateFlow<HolderPrompt?>
+    /** Waits for an explicit attachment to [target] before queued messages may follow a move. */
+    suspend fun awaitQueueAttachment(target: String): String? = "Verify the destination before sending"
     fun select(endpoint: String)
     fun detach()
     fun send(text: String, accepted: () -> Unit)

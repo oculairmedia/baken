@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.session
 
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.model.process.ProcessId
 
 import androidx.compose.runtime.Immutable
@@ -124,6 +125,9 @@ interface ChatBranchActions {
 
 /** Sends queued behind a run. */
 interface ChatSendQueueActions {
+    /** Append a move, or edit an existing move without changing its position. */
+    fun queueMove(move: QueuedKind.Move, edit: QueuedSendId? = null): Boolean = false
+
     fun cancelQueuedSend(id: QueuedSendId)
 
     fun sendQueuedNow(id: QueuedSendId)

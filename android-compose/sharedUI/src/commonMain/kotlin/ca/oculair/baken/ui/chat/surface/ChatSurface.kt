@@ -172,8 +172,6 @@ fun ChatSurface(
     // Picked images encode in the page's scope: a mode switch composes a different composer
     // panel, and the encode must outlive the one that started it.
     val imageAttacher = rememberComposerImageAttacher()
-    // The page's one composer-companion seat; the composers only say where it should stand.
-    val companionAnchors = remember { CompanionSeatAnchors() }
     val session = remember(viewedPort, uiState, composer, capabilities, pagedTimeline, listState) {
         ChatSurfaceSession(viewedPort, uiState, composer, capabilities, pagedTimeline, listState)
     }
@@ -185,10 +183,11 @@ fun ChatSurface(
         host = effectiveHost,
         appearance = appearance,
         platform = stablePlatform,
-        companionAnchors = companionAnchors,
+        companionAnchors = remember { CompanionSeatAnchors() },
         dock = dock.takeIf { dockGeometry != null },
         recents = recents,
     )
+    BindChatMoves(session, frame.holder, conversationId)
     val focusHandoff = remember { ComposerFocusHandoff() }
     BindComposerShortcuts(focusHandoff)
     // The thinking glow's shader, compiled once for the page rather than at every run's start.
@@ -200,7 +199,7 @@ fun ChatSurface(
         // letta-mobile-cc25e: a sent prompt flies from the composer into its row over the whole page.
         CompositionLocalProvider(
             LocalComposerImageAttacher provides imageAttacher,
-            LocalCompanionSeatAnchors provides companionAnchors,
+            LocalCompanionSeatAnchors provides frame.companionAnchors,
             LocalComposerFocusHandoff provides focusHandoff,
             LocalAmbientGlowShaders provides glowShaders,
             LocalThinkingGlowStyle provides appearance.displayOptions.thinkingGlow,

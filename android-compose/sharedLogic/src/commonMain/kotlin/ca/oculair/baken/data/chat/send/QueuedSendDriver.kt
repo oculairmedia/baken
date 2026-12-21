@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.util.Telemetry
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -11,6 +12,9 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlin.time.Duration.Companion.milliseconds
 
 /** What [QueuedSendDriver] needs from the coordinator that owns the turn state. */
@@ -91,11 +95,26 @@ internal class QueuedSendDriver(
         return outcome
     }
 
-    /** Queues [item] (caller holds the turn lock); returns its 1-based position. */
+    /** Move and edit requests use the same lock and FIFO as submitted messages. */
+    @OptIn(ExperimentalUuidApi::class)
+    suspend fun move(conversation: QueueConversationId, move: QueuedKind.Move, edit: QueuedSendId? = null) {
+        turns.serialized {
+            if (edit == null) {
+                val item = QueuedChatSend(QueuedSendId("move-${Uuid.random()}"), conversation, "", kind = move)
+                queue.enqueue(item)
+            } else {
+                val old = queue.queueFor(conversation).items.singleOrNull { it.id == edit } ?: return@serialized
+                if (old.executing || old.kind !is QueuedKind.Move) return@serialized
+                queue.replace(old.copy(kind = move, failure = null))
+            }
+            if (!turns.hasActiveTurn(conversation)) drainLocked(conversation)
+        }
+    }
+
     suspend fun enqueueLocked(item: QueuedChatSend): Int {
         val position = queue.enqueue(item)
         // A new send is the "next input" that releases a paused queue on the App Server too.
-        queue.resume(item.conversationId)
+        if (queue.queueFor(item.conversationId).items.firstOrNull()?.failure == null) queue.resume(item.conversationId)
         if (!turns.hasActiveTurn(item.conversationId)) drainLocked(item.conversationId)
         return position
     }
@@ -159,6 +178,8 @@ internal class QueuedSendDriver(
     }
 
     suspend fun cancel(id: QueuedSendId): Boolean = turns.serialized {
+        val conversation = queue.conversationOf(id) ?: return@serialized false
+        if (queue.queueFor(conversation).items.any { it.id == id && it.executing }) return@serialized false
         val removed = queue.remove(id) ?: return@serialized false
         if (queue.queueFor(removed.conversationId).items.isEmpty()) {
             cancelDrain(removed.conversationId)
@@ -181,6 +202,9 @@ internal class QueuedSendDriver(
      */
     suspend fun sendNow(id: QueuedSendId): Boolean = turns.serialized {
         val conversationId = queue.conversationOf(id) ?: return@serialized false
+        val head = queue.queueFor(conversationId).items.firstOrNull()
+        if (head?.executing == true) return@serialized false
+        if (head?.failure != null && head.id != id) return@serialized false
         queue.promote(id)
         queue.resume(conversationId)
         queue.releaseOtherClientHold(conversationId)
@@ -242,8 +266,16 @@ internal class QueuedSendDriver(
 
     /** True when the drain is finished (dispatched, or nothing runnable); false to retry. */
     private suspend fun drainOnceLocked(conversationId: QueueConversationId): Boolean {
-        val next = runnableHead(conversationId) ?: return true
+        val next = runnableHead(conversationId)?.takeUnless { it.executing } ?: return true
         if (turns.hasActiveTurn(conversationId)) return false
+        if (next.kind is QueuedKind.Move) {
+            startMove(next, next.kind)
+            return true
+        }
+        return dispatchMessage(conversationId, next)
+    }
+
+    private suspend fun dispatchMessage(conversationId: QueueConversationId, next: QueuedChatSend): Boolean {
         // The queue owns presentation until dispatch has published the transcript row. Keeping
         // the head here also avoids a disappear/reappear pulse when the transport rejects a retry.
         val dispatched = runCatching { turns.dispatch(next) }.getOrElse { failure ->
@@ -253,6 +285,29 @@ internal class QueuedSendDriver(
         if (!dispatched) return false
         completeDispatch(conversationId, next)
         return true
+    }
+
+    private fun startMove(item: QueuedChatSend, move: QueuedKind.Move) {
+        queue.replace(item.copy(executing = true, failure = null))
+        // The user may need to verify the destination. Never hold the turn mutex across that wait.
+        scope.launch {
+            val reason = try {
+                move.execute()
+            } catch (failure: CancellationException) {
+                if (!kotlinx.coroutines.currentCoroutineContext().isActive) throw failure
+                "Move interrupted"
+            } catch (_: Exception) {
+                "Move failed"
+            }
+            turns.serialized {
+                if (reason != null) {
+                    queue.replace(item.copy(failure = reason))
+                } else {
+                    completeDispatch(item.conversationId, item)
+                    drainLocked(item.conversationId)
+                }
+            }
+        }
     }
 
     private fun completeDispatch(conversationId: QueueConversationId, next: QueuedChatSend) {

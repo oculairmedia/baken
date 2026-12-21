@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat
 
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,7 +85,8 @@ fun queuedOnServerLabel(behind: ServerQueueBlocker): String = when (behind) {
 /** The row's header: how many wait, and what holds them (a Stop, or another device's turn). */
 fun queuedSendsHeader(queue: ConversationSendQueue): String {
     val count = queue.items.size + if (queue.queuedOnServer != null) 1 else 0
-    val noun = if (count == 1) "message" else "messages"
+    val mixed = queue.items.any { it.kind is QueuedKind.Move }
+    val noun = if (mixed) { if (count == 1) "item" else "items" } else if (count == 1) "message" else "messages"
     return when {
         queue.paused -> "Queue paused · $count $noun"
         queue.heldByOtherClient -> "Waiting for another device · $count $noun"
@@ -128,6 +130,7 @@ fun QueuedSendsPanel(
             ),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
         ) {
+            next?.failure?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium) }
             SummaryRow(displayed, next, actions) {
                 if (more > 0) MoreToggle(more, expanded) { expanded = !expanded }
             }
@@ -235,14 +238,16 @@ private fun QueuedSendRow(item: QueuedChatSend, position: Int, actions: QueuedSe
 @Composable
 private fun QueuedSendButtons(item: QueuedChatSend, actions: QueuedSendActions) {
     val id = item.id.value
-    QuietButton(LettaIcons.SendNow, "Send queued message now", QueuedSendsPanelTestTags.SEND_NOW + id) {
+    if (item.executing) return
+    val noun = if (item.kind is QueuedKind.Move) "move" else "message"
+    QuietButton(LettaIcons.SendNow, "Send queued $noun now", QueuedSendsPanelTestTags.SEND_NOW + id) {
         actions.onSendNow(item.id)
     }
     val edit = actions.onEdit
-    QuietButton(LettaIcons.Edit, "Edit queued message", QueuedSendsPanelTestTags.EDIT + id, enabled = edit != null) {
+    QuietButton(LettaIcons.Edit, "Edit queued $noun", QueuedSendsPanelTestTags.EDIT + id, enabled = edit != null) {
         edit?.invoke(item)
     }
-    QuietButton(LettaIcons.Close, "Remove queued message", QueuedSendsPanelTestTags.CANCEL + id) {
+    QuietButton(LettaIcons.Close, "Remove queued $noun", QueuedSendsPanelTestTags.CANCEL + id) {
         actions.onCancel(item.id)
     }
 }
@@ -287,6 +292,7 @@ private fun OnServerLine(item: QueuedChatSend, behind: ServerQueueBlocker) {
 }
 
 private fun QueuedChatSend.previewText(): String = when {
+    kind is QueuedKind.Move -> "Run on ${(kind as QueuedKind.Move).name}"
     text.isNotBlank() -> text.lineSequence().first { it.isNotBlank() }
     attachments.size == 1 -> "1 image"
     else -> "${attachments.size} images"

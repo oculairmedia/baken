@@ -103,6 +103,15 @@ class ExecutionPicker(
     }
 
     /** A refused move keeps its code (and blocks its row while [scope] holds); any other failure is generic. */
+    /** Recheck and execute a queued move through the same authenticated host and refusal handling. */
+    suspend fun executeMove(node: CoreNodeId): String? {
+        val scopeAtChoice = latest.value?.moveTargets?.scope(node)
+        val cause = actions.moveNow(agent, node).exceptionOrNull() ?: return null
+        if (cause is CancellationException) throw cause
+        failed(node, ExecutionAction.MOVE_NOW, cause, scopeAtChoice)
+        return (cause as? MoveRefusedException)?.let { refusalText(it.code) } ?: ExecutionBlock.MOVE_FAILED.text
+    }
+
     private fun failed(node: CoreNodeId, action: ExecutionAction, cause: Throwable, scope: MoveScope?) {
         val refused = (cause as? MoveRefusedException)?.takeIf { action == ExecutionAction.MOVE_NOW }
         if (refused != null) refusals.update { it.with(node, scope, refused.code) }
