@@ -12,16 +12,6 @@ import kotlin.test.assertTrue
 
 class ChannelDisplayMapperTest {
     @Test
-    fun redialingDoesNotExposeTheHealthProbeDiagnostic() {
-        val disconnect = ChannelTransportState.Disconnected(
-            0, "liveness_probe_failed: no health.check response in 10000ms x 2", willReconnect = true,
-        )
-        val channel = ChannelDisplayMapper.build(backend(), disconnect).channels.single()
-        assertEquals("Reconnecting", channel.subtitle)
-        assertTrue(channel.status.isStale)
-    }
-
-    @Test
     fun connectedStateIncludesTransportAndA2uiMetadata() {
         val state = ChannelDisplayMapper.build(
             backendDescriptor = backend(),

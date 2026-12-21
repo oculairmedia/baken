@@ -89,7 +89,7 @@ object ChannelDisplayMapper {
             canonicalLiveTransport?.takeIf { it.isNotBlank() }?.let { append(" via $it") }
         }
         is ChannelTransportState.Disconnected ->
-            if (willReconnect && !isAuthFailure) "Reconnecting"
+            if (willReconnect) "Reconnecting${reason.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()}"
             else reason.ifBlank { "Disconnected" }
     }
 
@@ -108,7 +108,7 @@ object ChannelDisplayMapper {
             }
         }
         is ChannelTransportState.Disconnected ->
-            if (willReconnect && !isAuthFailure) {
+            if (willReconnect) {
                 "Live channel transport lost its connection and is reconnecting. " +
                     "Anything shown may be stale."
             } else {
