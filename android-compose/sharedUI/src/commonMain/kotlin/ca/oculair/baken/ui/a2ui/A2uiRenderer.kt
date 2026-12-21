@@ -77,16 +77,14 @@ fun A2uiSurfaceRenderer(
         LocalA2uiLocalState provides localStateScope,
         LocalA2uiRenderBudget provides renderBudget,
     ) {
-        A2uiComponentNode(
-            component = root,
+        val context = A2uiRenderContext(
             surface = surface,
-            modifier = modifier,
-            visited = emptySet(),
             onAction = onAction,
             surfaceSubmitting = submitting,
             onPendingActionDelta = ::updatePendingActionCount,
             actionResolutionToken = actionResolutionToken,
         )
+        context.A2uiComponentNode(root, modifier)
     }
 }
 
@@ -136,18 +134,19 @@ internal object A2uiTestTags {
     const val MEDIA_PLAY_PAUSE = "a2ui_media_play_pause"
 }
 
+/** Per-branch render state. Siblings share the parent path; template items replace only their binding scope. */
+internal data class A2uiRenderContext(
+    val surface: A2uiSurfaceState,
+    val onAction: (A2uiAction) -> Unit,
+    val surfaceSubmitting: Boolean,
+    val onPendingActionDelta: (Int) -> Unit,
+    val actionResolutionToken: Int,
+    val visited: Set<String> = emptySet(),
+    val renderScope: A2uiRenderScope = A2uiRenderScope.Root,
+)
+
 @Composable
-internal fun A2uiComponentNode(
-    component: A2uiComponent,
-    surface: A2uiSurfaceState,
-    modifier: Modifier = Modifier,
-    visited: Set<String>,
-    onAction: (A2uiAction) -> Unit,
-    surfaceSubmitting: Boolean,
-    onPendingActionDelta: (Int) -> Unit,
-    actionResolutionToken: Int,
-    renderScope: A2uiRenderScope = A2uiRenderScope.Root,
-) {
+internal fun A2uiRenderContext.A2uiComponentNode(component: A2uiComponent, modifier: Modifier = Modifier) {
     if (component.id in visited || visited.size > MaxRenderDepth) {
         A2uiSkeletonLine(modifier = modifier.testTag(A2uiTestTags.MISSING_COMPONENT))
         return
@@ -163,172 +162,30 @@ internal fun A2uiComponentNode(
             defaults = component.localStateDefaults(),
         )
     }
+    val childContext = copy(visited = visited + component.id)
     if (componentLocalState != null) {
         CompositionLocalProvider(LocalA2uiLocalState provides componentLocalState) {
-            A2uiComponentNodeContent(
-                component = component,
-                surface = surface,
-                modifier = modifier,
-                visited = visited,
-                onAction = onAction,
-                surfaceSubmitting = surfaceSubmitting,
-                onPendingActionDelta = onPendingActionDelta,
-                actionResolutionToken = actionResolutionToken,
-                renderScope = renderScope,
-            )
+            childContext.A2uiComponentNodeContent(component, modifier)
         }
     } else {
-        A2uiComponentNodeContent(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            visited = visited,
-            onAction = onAction,
-            surfaceSubmitting = surfaceSubmitting,
-            onPendingActionDelta = onPendingActionDelta,
-            actionResolutionToken = actionResolutionToken,
-            renderScope = renderScope,
-        )
+        childContext.A2uiComponentNodeContent(component, modifier)
     }
 }
 
 @Composable
-private fun A2uiComponentNodeContent(
-    component: A2uiComponent,
-    surface: A2uiSurfaceState,
-    modifier: Modifier = Modifier,
-    visited: Set<String>,
-    onAction: (A2uiAction) -> Unit,
-    surfaceSubmitting: Boolean,
-    onPendingActionDelta: (Int) -> Unit,
-    actionResolutionToken: Int,
-    renderScope: A2uiRenderScope,
-) {
-    val nextVisited = visited + component.id
+private fun A2uiRenderContext.A2uiComponentNodeContent(component: A2uiComponent, modifier: Modifier) {
     androidx.compose.runtime.SideEffect {
         logA2uiRender(A2uiSurfaceId(surface.surfaceId), A2uiComponentId(component.id), component.component)
     }
     when (component.component) {
-        "Text" -> A2uiText(component = component, surface = surface, modifier = modifier, renderScope = renderScope)
-        "TextField" -> A2uiTextField(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            surfaceSubmitting = surfaceSubmitting,
-            renderScope = renderScope,
-        )
-        "DateTimeInput" -> A2uiDateTimeInput(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            renderScope = renderScope,
-        )
-        "Checkbox", "CheckBox" -> A2uiBooleanInput(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            surfaceSubmitting = surfaceSubmitting,
-            renderScope = renderScope,
-            kind = A2uiBooleanInputKind.Checkbox,
-        )
-        "Switch" -> A2uiBooleanInput(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            surfaceSubmitting = surfaceSubmitting,
-            renderScope = renderScope,
-            kind = A2uiBooleanInputKind.Switch,
-        )
-        "Radio" -> A2uiRadio(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            surfaceSubmitting = surfaceSubmitting,
-            renderScope = renderScope,
-        )
-        "ChoicePicker" -> A2uiChoicePicker(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            surfaceSubmitting = surfaceSubmitting,
-            renderScope = renderScope,
-        )
-        "Slider" -> A2uiSlider(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            surfaceSubmitting = surfaceSubmitting,
-            renderScope = renderScope,
-        )
-        "Stepper" -> A2uiStepper(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            surfaceSubmitting = surfaceSubmitting,
-            renderScope = renderScope,
-        )
-        "LinearProgress" -> A2uiLinearProgress(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            renderScope = renderScope,
-        )
-        "CircularProgress" -> A2uiCircularProgress(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            renderScope = renderScope,
-        )
-        "Dropdown", "Select" -> A2uiDropdown(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            surfaceSubmitting = surfaceSubmitting,
-            renderScope = renderScope,
-        )
-        "Chip" -> A2uiChip(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            onAction = onAction,
-            surfaceSubmitting = surfaceSubmitting,
-            renderScope = renderScope,
-        )
-        "FilterChip" -> A2uiFilterChip(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            surfaceSubmitting = surfaceSubmitting,
-            renderScope = renderScope,
-        )
-        "Badge" -> A2uiBadge(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            renderScope = renderScope,
-        )
-        "Tabs" -> A2uiTabs(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            visited = nextVisited,
-            onAction = onAction,
-            surfaceSubmitting = surfaceSubmitting,
-            onPendingActionDelta = onPendingActionDelta,
-            actionResolutionToken = actionResolutionToken,
-            renderScope = renderScope,
-        )
-        "Accordion" -> A2uiAccordion(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            visited = nextVisited,
-            onAction = onAction,
-            surfaceSubmitting = surfaceSubmitting,
-            onPendingActionDelta = onPendingActionDelta,
-            actionResolutionToken = actionResolutionToken,
-            renderScope = renderScope,
-        )
+        "Tabs" -> A2uiTabs(component, modifier)
+        "Accordion" -> A2uiAccordion(component, modifier)
+        "Modal" -> A2uiModal(component)
+        A2UI_LIST_VIEW_WIDGET_ID, "List" -> A2uiListView(component, modifier)
+        "Column" -> A2uiColumn(component, modifier)
+        "Row" -> A2uiRow(component, modifier)
+        "Card" -> A2uiCard(component, modifier)
+        "Button" -> A2uiButton(component, modifier)
         LETTA_SCHEDULE_CARD_WIDGET_ID -> A2uiScheduleCard(
             component = component,
             surface = surface,
@@ -344,92 +201,41 @@ private fun A2uiComponentNodeContent(
             surfaceSubmitting = surfaceSubmitting,
             renderScope = renderScope,
         )
-        "Image" -> A2uiImage(component = component, surface = surface, modifier = modifier, renderScope = renderScope)
-        "Icon" -> A2uiIcon(component = component, surface = surface, modifier = modifier, renderScope = renderScope)
+        "ToolApprovalCard" -> A2uiToolApprovalCard(component = component, surface = surface, modifier = modifier, onAction = onAction)
+        else -> A2uiLeaf(component, modifier)
+    }
+}
+
+@Composable
+private fun A2uiRenderContext.A2uiLeaf(component: A2uiComponent, modifier: Modifier) {
+    when (component.component) {
+        "Text" -> A2uiText(component, modifier)
+        "LinearProgress" -> A2uiLinearProgress(component, modifier)
+        "CircularProgress" -> A2uiCircularProgress(component, modifier)
+        "Badge" -> A2uiBadge(component, modifier)
+        "Image" -> A2uiImage(component, modifier)
+        "Icon" -> A2uiIcon(component, modifier)
         "Divider" -> A2uiDivider(component = component, modifier = modifier)
-        "Video" -> A2uiMedia(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            renderScope = renderScope,
-            kind = A2uiMediaKind.Video,
-        )
-        "AudioPlayer" -> A2uiMedia(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            renderScope = renderScope,
-            kind = A2uiMediaKind.Audio,
-        )
-        "Modal" -> A2uiModal(
-            component = component,
-            surface = surface,
-            visited = nextVisited,
-            onAction = onAction,
-            surfaceSubmitting = surfaceSubmitting,
-            onPendingActionDelta = onPendingActionDelta,
-            actionResolutionToken = actionResolutionToken,
-            renderScope = renderScope,
-        )
-        A2UI_LIST_VIEW_WIDGET_ID, "List" -> A2uiListView(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            visited = nextVisited,
-            onAction = onAction,
-            surfaceSubmitting = surfaceSubmitting,
-            onPendingActionDelta = onPendingActionDelta,
-            actionResolutionToken = actionResolutionToken,
-            renderScope = renderScope,
-        )
-        "ToolApprovalCard" -> A2uiToolApprovalCard(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            onAction = onAction,
-        )
-        "Column" -> A2uiColumn(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            visited = nextVisited,
-            onAction = onAction,
-            surfaceSubmitting = surfaceSubmitting,
-            onPendingActionDelta = onPendingActionDelta,
-            actionResolutionToken = actionResolutionToken,
-            renderScope = renderScope,
-        )
-        "Row" -> A2uiRow(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            visited = nextVisited,
-            onAction = onAction,
-            surfaceSubmitting = surfaceSubmitting,
-            onPendingActionDelta = onPendingActionDelta,
-            actionResolutionToken = actionResolutionToken,
-            renderScope = renderScope,
-        )
-        "Card" -> A2uiCard(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            visited = nextVisited,
-            onAction = onAction,
-            surfaceSubmitting = surfaceSubmitting,
-            onPendingActionDelta = onPendingActionDelta,
-            actionResolutionToken = actionResolutionToken,
-            renderScope = renderScope,
-        )
-        "Button" -> A2uiButton(
-            component = component,
-            surface = surface,
-            modifier = modifier,
-            onAction = onAction,
-            onPendingActionDelta = onPendingActionDelta,
-            actionResolutionToken = actionResolutionToken,
-            renderScope = renderScope,
-        )
+        "Video" -> A2uiMedia(component, modifier, A2uiMediaKind.Video)
+        "AudioPlayer" -> A2uiMedia(component, modifier, A2uiMediaKind.Audio)
+        else -> A2uiInput(component, modifier)
+    }
+}
+
+@Composable
+private fun A2uiRenderContext.A2uiInput(component: A2uiComponent, modifier: Modifier) {
+    when (component.component) {
+        "TextField" -> A2uiTextField(component, modifier)
+        "DateTimeInput" -> A2uiDateTimeInput(component, modifier)
+        "Checkbox", "CheckBox" -> A2uiBooleanInput(component, modifier, A2uiBooleanInputKind.Checkbox)
+        "Switch" -> A2uiBooleanInput(component, modifier, A2uiBooleanInputKind.Switch)
+        "Radio" -> A2uiRadio(component, modifier)
+        "ChoicePicker" -> A2uiChoicePicker(component, modifier)
+        "Slider" -> A2uiSlider(component, modifier)
+        "Stepper" -> A2uiStepper(component, modifier)
+        "Dropdown", "Select" -> A2uiDropdown(component, modifier)
+        "Chip" -> A2uiChip(component, modifier)
+        "FilterChip" -> A2uiFilterChip(component, modifier)
         else -> A2uiSkeletonLine(modifier = modifier.testTag(A2uiTestTags.MISSING_COMPONENT))
     }
 }
