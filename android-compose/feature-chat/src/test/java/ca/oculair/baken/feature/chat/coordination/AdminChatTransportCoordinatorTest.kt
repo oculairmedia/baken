@@ -9,7 +9,9 @@ import ca.oculair.baken.data.transport.api.NoOpChannelTransport
 import ca.oculair.baken.ui.chat.render.ChatTransport
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -84,6 +86,39 @@ class AdminChatTransportCoordinatorTest {
         assertEquals(drop.reason, (transport.state.value as ChannelTransportState.Disconnected).reason)
         emit(connected)
         assertEquals(1, reloads)
+    }
+
+    @Test
+    fun terminalDropDuringGraceReportsItsOwnReasonAndCodeImmediately() = runTest {
+        start()
+        emit(drop)
+        advanceTimeBy(500)
+        emit(ChannelTransportState.Disconnected(4003, "Session closed"))
+        assertEquals(listOf("Session closed"), errors)
+        assertEquals(ChatTransport.WsDisconnected(4003, "Session closed"), ui.value.transport)
+        advanceTimeBy(SESSION_RECONNECT_GRACE_MS)
+        assertEquals(listOf("Session closed"), errors)
+    }
+
+    @Test
+    fun connectedAtDeadlineButConflatedBeforeCollectionAllowsANewGrace() = runTest {
+        start()
+        // Queue both writes at the deadline, with the timer between them. Only the timer sees Connected.
+        launch {
+            delay(SESSION_RECONNECT_GRACE_MS)
+            transport.state.value = connected
+        }
+        emit(drop)
+        launch {
+            delay(SESSION_RECONNECT_GRACE_MS)
+            transport.state.value = drop.copy(code = 1006)
+        }
+        advanceTimeBy(2 * SESSION_RECONNECT_GRACE_MS)
+        assertEquals(0, reloads)
+        assertEquals(emptyList<String>(), errors)
+        runCurrent()
+        assertEquals(listOf("Connection lost. Check your network and try again."), errors)
+        assertEquals(ChatTransport.WsDisconnected(1006, errors.single()), ui.value.transport)
     }
 
     @Test

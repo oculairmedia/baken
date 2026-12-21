@@ -22,28 +22,27 @@ internal class AdminChatTransportCoordinator(
     private val updateSessionState: ((reducer: (ChatSessionState) -> ChatSessionState) -> Unit)? = null,
     private val onReconnected: (() -> Unit)? = null,
 ) {
+    private var grace: Job? = null
+    private var reported = false
+
     fun startObserving() {
         scope.launch {
             var sawDisconnect = false
-            // Keep even a completed job until recovery: repeated attempts are one outage.
-            var grace: Job? = null
             wsChatBridge.state.collect { state ->
                 when (state) {
                     is ChannelTransportState.Connected -> {
-                        grace?.cancel()
-                        grace = null
+                        resetOutage()
                         show(ChatTransport.WsConnected(state.a2uiEnabled, state.a2uiCatalog))
                         if (sawDisconnect) onReconnected?.invoke()
                         sawDisconnect = false
                     }
                     is ChannelTransportState.Disconnected -> {
                         sawDisconnect = !state.isAuthFailure
-                        grace = handleDisconnect(state, grace)
+                        handleDisconnect(state)
                     }
                     is ChannelTransportState.Connecting -> if (grace == null) show(ChatTransport.WsConnecting)
                     ChannelTransportState.Idle -> {
-                        grace?.cancel()
-                        grace = null
+                        resetOutage()
                         show(ChatTransport.WsIdle)
                     }
                 }
@@ -51,20 +50,26 @@ internal class AdminChatTransportCoordinator(
         }
     }
 
-    private fun CoroutineScope.handleDisconnect(state: ChannelTransportState.Disconnected, grace: Job?): Job? =
+    private fun resetOutage() {
+        grace?.cancel()
+        grace = null
+        reported = false
+    }
+
+    private fun CoroutineScope.handleDisconnect(state: ChannelTransportState.Disconnected) {
         when {
             state.isAuthFailure -> {
-                grace?.cancel()
+                resetOutage()
                 report(state.code, state.reason.ifBlank { "Authentication failed" }, "Authentication failed")
-                null
             }
-            grace != null -> grace
-            state.willReconnect -> waitForRecovery(state.code)
-            else -> {
+            reported -> Unit
+            !state.willReconnect -> {
+                resetOutage()
                 report(state.code, state.reason.ifBlank { "Connection lost" }, "Stream disconnected")
-                null
             }
+            grace == null -> grace = waitForRecovery(state.code)
         }
+    }
 
     private fun CoroutineScope.waitForRecovery(code: Int): Job {
         // Resume recovery reads StreamDisconnected immediately, even while presentation is quiet.
@@ -74,11 +79,14 @@ internal class AdminChatTransportCoordinator(
         }
         return launch {
             delay(SESSION_RECONNECT_GRACE_MS)
+            // The bridge may see Connected even if StateFlow conflates it before collection.
+            grace = null
             if (!wsChatBridge.isConnected()) report(code, "Connection lost. Check your network and try again.", null)
         }
     }
 
     private fun report(code: Int, message: String, status: String?) {
+        reported = true
         show(ChatTransport.WsDisconnected(code, message))
         updateSessionState?.invoke { current ->
             ChatSessionReducer.streamDisconnected(current, current.selectionGeneration, message).copy(statusMessage = status)
