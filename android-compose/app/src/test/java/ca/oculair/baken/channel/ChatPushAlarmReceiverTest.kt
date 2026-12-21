@@ -18,6 +18,10 @@ import ca.oculair.baken.data.push.policy.BackgroundPushPreference
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.presence.ActiveTurnIdentity
+import ca.oculair.baken.data.presence.ActiveTurnRuntimeEvent
+import ca.oculair.baken.runtime.RunId
+import ca.oculair.baken.runtime.RuntimeEventPayload
+import ca.oculair.baken.runtime.RuntimeRunStatus
 import ca.oculair.baken.data.presence.ActiveTurnSession
 import ca.oculair.baken.data.presence.ActiveTurnTerminalKind
 import ca.oculair.baken.data.session.SessionGraph
@@ -37,6 +41,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,6 +105,8 @@ class ChatPushAlarmReceiverTest {
 
         turns.start(conversation, AgentId("agent-local"), turn)
         runCurrent()
+        assertTrue(delivery.needsService())
+        assertFalse(delivery.needsFallback())
         delivery.reconcile(activityResumed = true)
         verify(atLeast = 1) { ContextCompat.startForegroundService(context, any()) }
         verify(exactly = 0) { alarmManager.setAndAllowWhileIdle(any(), any(), any()) }
@@ -106,6 +114,33 @@ class ChatPushAlarmReceiverTest {
         io.mockk.clearMocks(context, answers = false)
         turns.terminate(conversation, turn, ActiveTurnTerminalKind.Finished)
         runCurrent()
+        assertFalse(delivery.needsService())
+        verify(exactly = 1) { context.stopService(any()) }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun existingIdleTimeoutTerminalReleasesLiveServiceWithoutAnotherTimer() = runTest {
+        val turns = ActiveTurnSession(backgroundScope)
+        val conversation = ConversationId("conv-timeout")
+        every { graph.activeTurns } returns turns
+        every { graph.channelTransport.hasActiveChatTurn(conversation.value) } returns true
+        val delivery = bindDelivery(BackgroundPushPreference.Auto, PushTransportStatus.Active("ntfy", false))
+        delivery.start(backgroundScope)
+        fun lifecycle(status: RuntimeRunStatus, reason: String? = null) = turns.onEvent(
+            ActiveTurnRuntimeEvent(
+                conversation, AgentId("agent"), RuntimeEventPayload.RunLifecycleChanged(status, reason = reason), RunId("local"),
+            ),
+        )
+        lifecycle(RuntimeRunStatus.Started)
+        runCurrent()
+        assertTrue(delivery.needsService())
+        delivery.reconcile(activityResumed = true)
+        verify(atLeast = 1) { ContextCompat.startForegroundService(context, any()) }
+        io.mockk.clearMocks(context, answers = false)
+        lifecycle(RuntimeRunStatus.Failed, "App Server turn idle for 300000ms (no terminal stop_reason)")
+        runCurrent()
+        assertFalse(delivery.needsService())
         verify(exactly = 1) { context.stopService(any()) }
     }
 
