@@ -2,6 +2,7 @@
 
 package ca.oculair.baken.ui.shell.placement
 
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.foundation.layout.Box
 import ca.oculair.baken.ui.chat.session.ChatComposerUiState
 import ca.oculair.baken.ui.chat.session.ChatModelUiState
@@ -129,6 +130,16 @@ class ShellComposerHostTest {
     private fun ComposeUiTest.hostHasText(text: String): Boolean =
         onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("agent-identity-host")), useUnmergedTree = true)
             .fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun behindHostAnnouncesReplicationLagInsteadOfConnecting() {
+        val stream = MutableStateFlow<AgentReplication?>(AgentReplication(ReplicationIndicator.Behind(3), "server"))
+        window(360.dp, stream) {
+            awaitHostLine()
+            val inside = hasAnyAncestor(hasTestTag(AgentIdentityPillTestTags.PILL))
+            onNode(hasContentDescription("3 behind") and inside, useUnmergedTree = true).assertExists()
+        }
+    }
 
     @Test
     fun headerRendersNameAloneThenConfirmedDeviceThenNameAlone() {

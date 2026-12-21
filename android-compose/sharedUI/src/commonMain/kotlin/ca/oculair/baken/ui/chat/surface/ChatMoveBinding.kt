@@ -35,8 +35,10 @@ private fun moveBinding(session: ChatSurfaceSession, holder: ConversationHolder?
             return@ChatMoveBinding false
         }
         val operation = queuedMove(target, name, holder, execute)
-        val editing = edit?.let { id -> chat.sendQueue.items.firstOrNull { it.id.value == id }?.id ?: return@ChatMoveBinding true }
-        if (!actions.queueMove(operation, editing)) {
+        val editing = chat.sendQueue.items.firstOrNull { it.id.value == edit && it.kind is QueuedKind.Move }?.id
+        if (edit != null && editing == null) {
+            actions.reportComposerError("This queued move can no longer be edited")
+        } else if (!actions.queueMove(operation, editing)) {
             actions.reportComposerError("This conversation cannot queue a move")
         }
         true

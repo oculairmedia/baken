@@ -2,6 +2,9 @@
 
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
+import ca.oculair.baken.ui.modelcontrol.ModelPickerTags
+import ca.oculair.baken.ui.modelcontrol.testModelPicker
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,7 +63,7 @@ class DynamicChatBarTest {
     private val streaming = MutableStateFlow(false)
     private var opens = 0
 
-    private fun ComposeUiTest.panel(text: String = "") {
+    private fun ComposeUiTest.panel(text: String = "", host: ChatSurfaceHost = ChatSurfaceHost()) {
         val source = AgentReplicationSource { id ->
             assertEquals(agent, id)
             placement
@@ -91,11 +94,20 @@ class DynamicChatBarTest {
                 ) {
                     ProvideShellReplication(agent, MembersWayIn(null, true, false)) {
                         val state = ChatUiState(isStreaming = streaming.collectAsState().value)
-                        ChatComposerPanel(ComposerInputs(composer, actions, state, inChat = true))
+                        ChatComposerPanel(ComposerInputs(composer, actions, state, host = host, inChat = true))
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun desktopModelsActionOpensOnePickerWithoutAComposerChip() = runComposeUiTest {
+        val picker = testModelPicker()
+        panel(host = ChatSurfaceHost(modelPicker = picker))
+        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        runOnIdle { picker.open() }
+        onNodeWithTag(ModelPickerTags.PANE).assertExists()
     }
 
     @Test

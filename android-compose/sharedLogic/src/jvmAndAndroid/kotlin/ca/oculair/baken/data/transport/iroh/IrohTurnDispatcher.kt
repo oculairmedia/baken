@@ -255,7 +255,7 @@ internal class IrohTurnDispatcher(
         }
         emitStarted(request)
         val watch = TurnInputAcknowledgementListener { ack ->
-            if (ack.heldElsewhere != null) {
+            ack.heldElsewhere?.let {
                 handle.refusedDraft.value = IrohTurnSubmission(request.agentId, request.conversationId, request.input)
             }
         }
@@ -320,6 +320,7 @@ internal class IrohTurnDispatcher(
         handle: IrohConnectionHandle,
         engine: AppServerTurnEngine,
     ) {
+        request.turn.dispatchEngine.complete(engine)
         runCatching {
             engine.runTurn(request.command(handle.sessionId)).collect { draft ->
                 draft.runId?.value?.let { realRunId -> publishRunPromotion(request, realRunId) }

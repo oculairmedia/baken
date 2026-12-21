@@ -35,6 +35,7 @@ internal fun ChatBarRows(
     plus: @Composable () -> Unit,
     trailing: @Composable () -> Unit,
 ) {
+    ComposerModelPickerHost(model)
     var focused by remember { mutableStateOf(false) }
     val expanded = focused || model.composer.text.isNotEmpty() || model.composer.hasPayload
     // Align a multiline draft to the inset of the controls on the row below.

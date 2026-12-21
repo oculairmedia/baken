@@ -84,6 +84,24 @@ class QueuedSendsRowUiTest {
         assertEquals(listOf("move"), sentNow)
         assertEquals(listOf("move"), edited)
         assertEquals(listOf("move"), cancelled)
+        checkBlockedRow()
+    }
+
+    @Test
+    fun executingMoveBlocksOnlySendNowOnLaterRows() = runComposeUiTest {
+        val target = ca.oculair.baken.data.chat.send.kinds.QueuedKind.Move("laptop", "Laptop") { null }
+        val move = send("move", "").copy(kind = target, executing = true)
+        show(ConversationSendQueue(items = listOf(move, send("b", "after"))))
+        checkBlockedRow()
+    }
+
+    private fun ComposeUiTest.checkBlockedRow() {
+        onNodeWithTag(QueuedSendsPanelTestTags.MORE).performClick()
+        onNodeWithTag(QueuedSendsPanelTestTags.SEND_NOW + "b").assertIsNotEnabled()
+        onNodeWithTag(QueuedSendsPanelTestTags.EDIT + "b").performClick()
+        onNodeWithTag(QueuedSendsPanelTestTags.CANCEL + "b").performClick()
+        assertEquals("b", edited.last())
+        assertEquals("b", cancelled.last())
     }
 
     @Test

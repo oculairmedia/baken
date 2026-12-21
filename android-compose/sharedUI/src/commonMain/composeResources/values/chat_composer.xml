@@ -67,7 +67,8 @@
     <!-- letta-mobile-bglj6.1.9: the Touch (phone) composer bar and its "+" sheet. -->
     <string name="agent_host_online">Online</string>
     <string name="agent_host_offline">Offline</string>
-    <string name="agent_host_connecting">Connecting</string>
+    <string name="agent_host_moving">Moving</string>
+    <string name="agent_host_behind">%1$d behind</string>
     <string name="composer_chat_placeholder">Steer or ask</string>
     <string name="composer_run_on">Run on…</string>
     <string name="composer_touch_placeholder">Type a message…</string>

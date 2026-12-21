@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.semantics.contentDescription
 import ca.oculair.baken.ui.chat.placement.ChatExecution
 import ca.oculair.baken.ui.components.foundation.LettaStatusDot
-import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
+import ca.oculair.baken.data.node.placement.ReplicationIndicator
+import ca.oculair.baken.ui.shell.placement.tone
 import ca.oculair.baken.sharedui.resources.agent_host_online
 import ca.oculair.baken.sharedui.resources.agent_host_offline
-import ca.oculair.baken.sharedui.resources.agent_host_connecting
+import ca.oculair.baken.sharedui.resources.agent_host_moving
+import ca.oculair.baken.sharedui.resources.agent_host_behind
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -149,16 +151,16 @@ internal fun AgentIdentityPill(identity: AgentIdentity, placement: ChatExecution
 @Composable
 private fun ConfirmedChatHost(shown: ChatExecution) {
     val host = shown.host ?: return
-    val tone = shown.tone ?: return
+    val indicator = shown.indicator ?: return
     Row(Modifier.testTag(AgentIdentityPillTestTags.HOST_LINE), verticalAlignment = Alignment.CenterVertically) {
-        val status = stringResource(
-            when (tone) {
-                LettaStatusTone.Success -> Res.string.agent_host_online
-                LettaStatusTone.Idle -> Res.string.agent_host_offline
-                else -> Res.string.agent_host_connecting
-            },
-        )
-        LettaStatusDot(tone, Modifier.semantics { contentDescription = status })
+        val status = when (indicator) {
+            is ReplicationIndicator.Behind -> stringResource(Res.string.agent_host_behind, indicator.entries)
+            ReplicationIndicator.Moving -> stringResource(Res.string.agent_host_moving)
+            is ReplicationIndicator.HolderOffline, ReplicationIndicator.NoHolder -> stringResource(Res.string.agent_host_offline)
+            ReplicationIndicator.CaughtUp, ReplicationIndicator.RemoteHolder, ReplicationIndicator.HeldHere ->
+                stringResource(Res.string.agent_host_online)
+        }
+        LettaStatusDot(indicator.tone(), Modifier.semantics { contentDescription = status })
         Text(
             host,
             modifier = Modifier.padding(start = LettaDimens.Space.xs),

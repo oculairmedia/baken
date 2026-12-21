@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.data.runtime.AppServerTurnEngine
 import ca.oculair.baken.data.transport.api.RedialWhileTurnActive
 import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import kotlinx.atomicfu.atomic
@@ -64,6 +65,14 @@ class IrohActiveTurn(request: IrohTurnRequest) {
     internal suspend fun awaitServerRunIdOrEnd(): IrohRunId? = select {
         serverRunBound.onAwait { it }
         terminalReached.onAwait { null }
+    }
+
+    // Stop follows the engine that actually starts this turn, even if its route is later replaced.
+    internal val dispatchEngine = CompletableDeferred<AppServerTurnEngine>()
+
+    internal suspend fun awaitEngineOrEnd(): AppServerTurnEngine? = select {
+        terminalReached.onAwait { null }
+        dispatchEngine.onAwait { it }
     }
 
     private val outputHidden = atomic(false)

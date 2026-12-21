@@ -2,6 +2,10 @@
 
 package ca.oculair.baken.ui.shell.execution
 
+import ca.oculair.baken.data.chat.send.ConversationSendQueue
+import ca.oculair.baken.data.chat.send.QueueConversationId
+import ca.oculair.baken.data.chat.send.QueuedChatSend
+import ca.oculair.baken.ui.chat.QueuedSendsPanelTestTags
 import androidx.compose.foundation.layout.Box
 import ca.oculair.baken.data.chat.send.QueuedSendId
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
@@ -243,6 +247,33 @@ class ShellExecutionOpenPathTest {
             onNodeWithTag(PageTag).assertExists()
             assertTrue(exists(ExecutionPickerTags.CLOSE), "over a phone's page the module carries its own way back")
         }
+
+    @Test
+    fun editingARemovedMoveReportsTheErrorWithoutMovingDirectly() {
+        val item = QueuedChatSend(
+            QueuedSendId("q1"), QueueConversationId("c1"), "", kind = QueuedKind.Move(Server.hex, "server") { null },
+        )
+        val ready = ChatUiState(conversationState = ConversationState.Ready("c1"), agentId = OpenAgent)
+        val port = ChatSurfaceUiTest.TestPort(ready.copy(sendQueue = ConversationSendQueue(items = listOf(item))))
+        val errors = mutableListOf<String>()
+        chatPort = object : ChatSessionPort by port {
+            override val actions = object : ChatActions by port.actions {
+                override fun reportComposerError(message: String) { errors += message }
+                override fun queueMove(move: QueuedKind.Move, edit: QueuedSendId?): Boolean = error("stale edit")
+            }
+        }
+        window(wide(sourceOf(flowOf(host)))) {
+            onNodeWithTag(QueuedSendsPanelTestTags.EDIT + "q1", useUnmergedTree = true).performClick()
+            val move = ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)
+            waitUntil(timeoutMillis = TimeoutMillis) { exists(move) }
+            port.ui.value = ready
+            waitForIdle()
+            onNodeWithTag(move, useUnmergedTree = true).performClick()
+            waitForIdle()
+            assertEquals(listOf("This queued move can no longer be edited"), errors)
+            assertTrue(host.moves.isEmpty())
+        }
+    }
 
     @Test
     fun midTurnSelectionGoesToTheConversationQueueNotDirectlyToTheHost() {

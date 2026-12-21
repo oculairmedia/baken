@@ -68,7 +68,7 @@ appId: ca.oculair.baken.dev
     timeout: 90000
 - assertVisible: "DONE"
 # Idle again: no Stop button once the run settles, and the composer's draft is empty (the input
-# shows its "Type a message" placeholder only when empty) and no longer holds the typed line.
+# shows its "Steer or ask" placeholder only when empty) and no longer holds the typed line.
 - extendedWaitUntil:
     notVisible:
       id: "composer-stop"
@@ -76,7 +76,7 @@ appId: ca.oculair.baken.dev
 - assertVisible:
     id: "composer-input"
 - assertVisible:
-    text: "Type a message…"
+    text: "Steer or ask"
     childOf:
       id: "composer-input"
 - assertNotVisible:

@@ -136,7 +136,8 @@ fun QueuedSendsPanel(
             }
             if (next == null) displayed.queuedOnServer?.let { OnServerLine(it, displayed.queuedOnServerBehind) }
             if (expanded && more > 0) {
-                rest.forEachIndexed { index, item -> QueuedSendRow(item, position = index + 2, actions) }
+                val blocked = next?.kind is QueuedKind.Move && (next.executing || next.failure != null)
+                rest.forEachIndexed { index, item -> QueuedSendRow(item, position = index + 2, actions, canSendNow = !blocked) }
                 displayed.queuedOnServer?.let { OnServerLine(it, displayed.queuedOnServerBehind) }
             }
         }
@@ -210,7 +211,7 @@ private fun MoreToggle(more: Int, expanded: Boolean, onToggle: () -> Unit) {
 
 /** One more queued message under the row: its place in line, its first line, its buttons. */
 @Composable
-private fun QueuedSendRow(item: QueuedChatSend, position: Int, actions: QueuedSendActions) {
+private fun QueuedSendRow(item: QueuedChatSend, position: Int, actions: QueuedSendActions, canSendNow: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth().testTag(QueuedSendsPanelTestTags.ROW + item.id.value),
         verticalAlignment = Alignment.CenterVertically,
@@ -230,17 +231,17 @@ private fun QueuedSendRow(item: QueuedChatSend, position: Int, actions: QueuedSe
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        QueuedSendButtons(item, actions)
+        QueuedSendButtons(item, actions, canSendNow)
     }
 }
 
 /** Send now, Edit and Remove for [item], as quiet icon buttons. */
 @Composable
-private fun QueuedSendButtons(item: QueuedChatSend, actions: QueuedSendActions) {
+private fun QueuedSendButtons(item: QueuedChatSend, actions: QueuedSendActions, canSendNow: Boolean = true) {
     val id = item.id.value
     if (item.executing) return
     val noun = if (item.kind is QueuedKind.Move) "move" else "message"
-    QuietButton(LettaIcons.SendNow, "Send queued $noun now", QueuedSendsPanelTestTags.SEND_NOW + id) {
+    QuietButton(LettaIcons.SendNow, "Send queued $noun now", QueuedSendsPanelTestTags.SEND_NOW + id, enabled = canSendNow) {
         actions.onSendNow(item.id)
     }
     val edit = actions.onEdit

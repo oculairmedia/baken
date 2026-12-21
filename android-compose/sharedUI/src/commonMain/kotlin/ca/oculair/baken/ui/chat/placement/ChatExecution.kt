@@ -1,12 +1,12 @@
 package ca.oculair.baken.ui.chat.placement
 
 import androidx.compose.runtime.compositionLocalOf
-import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
+import ca.oculair.baken.data.node.placement.ReplicationIndicator
 
 /** The focused chat's confirmed host and picker entry point are independent: placement may still be unknown. */
 internal data class ChatExecution(
     val host: String?,
-    val tone: LettaStatusTone?,
+    val indicator: ReplicationIndicator?,
     val open: (() -> Unit)?,
     val moves: ChatMoves,
 )

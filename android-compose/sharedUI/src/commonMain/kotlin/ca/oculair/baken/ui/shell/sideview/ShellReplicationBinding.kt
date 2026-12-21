@@ -16,7 +16,6 @@ import ca.oculair.baken.sharedui.resources.shell_replication_this_device
 import ca.oculair.baken.ui.chat.placement.ChatExecution
 import ca.oculair.baken.ui.chat.placement.ChatMoves
 import ca.oculair.baken.ui.chat.placement.LocalChatExecution
-import ca.oculair.baken.ui.shell.placement.tone
 import ca.oculair.baken.ui.shell.placement.LocalAgentReplicationSource
 import ca.oculair.baken.ui.shell.placement.LocalShellAgentReplication
 import ca.oculair.baken.ui.shell.placement.ShellAgentReplication
@@ -61,7 +60,7 @@ internal fun ProvideShellReplication(agent: AgentId?, members: MembersWayIn, con
     val badge = remember(provided) { provided?.let { shown -> @Composable { ShellReplicationChip(shown) } } }
     val moves = remember(agent, source) { ChatMoves() }
     val execution = remember(snapshot, openExecution, moves) {
-        ChatExecution(snapshot.confirmedHost, snapshot.replication?.indicator?.tone(), openExecution, moves)
+        ChatExecution(snapshot.confirmedHost, snapshot.replication?.indicator, openExecution, moves)
     }
     CompositionLocalProvider(
         LocalShellAgentReplication provides provided,
