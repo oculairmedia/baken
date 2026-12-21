@@ -4,6 +4,9 @@ import ca.oculair.baken.core.ffi.Member
 import ca.oculair.baken.core.ffi.MemberStatus
 import ca.oculair.baken.core.ffi.MembershipView
 import ca.oculair.baken.core.ffi.MoveCheck
+import ca.oculair.baken.core.ffi.NodeInfo
+import ca.oculair.baken.core.ffi.RuntimePatches
+import ca.oculair.baken.core.ffi.StoreFormat
 import ca.oculair.baken.core.ffi.PeerAddress
 import ca.oculair.baken.core.ffi.PeerPresence
 import ca.oculair.baken.core.ffi.PlacementStatus
@@ -137,6 +140,8 @@ class PairedExecutionTest {
         val sheet = assigner.state.value
         assertEquals("provider/raw", sheet.currentHandle)
         assertEquals("profile/check", sheet.profiles.single().qualifiedHandle)
+        assertFalse(sheet.profiles.single().boundOnHost)
+        assertEquals(0, host.bindingReads)
         assertEquals(0, host.writes)
         assigner.selectExisting(sheet.profiles.single())
         host.open.complete(Unit)
@@ -163,8 +168,27 @@ class PairedExecutionTest {
         assertEquals(0, host.moves)
     }
 
-    private fun onHost(check: suspend TestScope.(Host, ExecutionPicker) -> Unit) = runTest {
-        val host = Host(this)
+    @Test
+    fun advertisedBindingsFilterAndRevalidateTheHolderBeforeAnyWrite() = onHost(advertise = true) { host, picker ->
+        host.requiresProfile = true
+        picker.retryPlacement()
+        runCurrent()
+        val actions = checkNotNull(picker.profileActions)
+        val option = actions.loadContext(AGENT, TARGET).getOrThrow().profiles.single()
+        assertEquals("check", option.id)
+        assertTrue(option.boundOnHost)
+        assertEquals("Check Model", option.displayName)
+        host.startupProfiles = emptyMap()
+        assertTrue(actions.applyProfile(AGENT, ProfileSelection.Existing("check")).isFailure)
+        assertTrue(actions.loadContext(AGENT, TARGET).getOrThrow().profiles.isEmpty())
+        host.startupProfiles = null
+        assertTrue(actions.loadContext(AGENT, TARGET).isFailure)
+        assertEquals(0, host.writes)
+        assertEquals(0, host.moves)
+    }
+
+    private fun onHost(advertise: Boolean = false, check: suspend TestScope.(Host, ExecutionPicker) -> Unit) = runTest {
+        val host = Host(this, advertise)
         try {
             host.connect()
             val factory = host.execution.pickers.factories.filterNotNull().first()
@@ -179,7 +203,7 @@ class PairedExecutionTest {
         }
     }
 
-    private class Host(scope: TestScope) : CoreNodeHandle by unused() {
+    private class Host(scope: TestScope, advertise: Boolean) : CoreNodeHandle by unused() {
         override val isRunning = true
         private val vector = generateSequence(File(".").absoluteFile) { it.parentFile }
             .map { it.resolve("docs/reference/contracts/node.info/core-binding-vectors-v1.json") }
@@ -187,6 +211,12 @@ class PairedExecutionTest {
         private val endpoint = vector["session_endpoint_id"]!!.jsonPrimitive.content
         private val source = vector["core_binding"]!!.jsonObject["core_node_id"]!!.jsonPrimitive.content
         var admin = true
+        var bindingReads = 0
+        override var startupProfiles: Map<String, String?>? = mapOf("profile/check" to "Check Model", "profile/hidden" to null)
+        override suspend fun info(): NodeInfo = NodeInfo(
+            1u, "linux", "test", "unknown", StoreFormat(1uL, 0uL), emptyList(),
+            listOf("profile/check", "profile/hidden"), RuntimePatches("unknown", null, null, null), null,
+        )
         var requiresProfile = false
         var discard = false
         var writes = 0
@@ -231,6 +261,7 @@ class PairedExecutionTest {
                 dials++
                 IrohConnectionHandle(
                     config = config, ticket = "$endpoint@127.0.0.1:7777", sessionId = "session",
+                    serverCapabilities = if (advertise) setOf("node.profiles.bound") else null,
                     adminRpcCall = ::rpc, connectionAlive = { true }, close = {},
                 )
             },
@@ -268,6 +299,7 @@ class PairedExecutionTest {
         }
         private suspend fun rpc(method: String, path: String, body: String?): AppServerInboundFrame.AdminRpcResponse {
             calls++
+            if (method == "node.profiles.bound") bindingReads++
             val grant = if (admin) IrohPeerCapabilities.ADMIN_FULL else IrohPeerCapabilities.CHAT_READ
             val context = AdminRpcRequestContext(
                 authenticated = true, authenticatedEndpointId = "paired-device", pairedDevice = true,

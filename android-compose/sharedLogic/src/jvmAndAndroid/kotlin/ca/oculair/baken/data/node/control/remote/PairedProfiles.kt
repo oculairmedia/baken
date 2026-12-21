@@ -36,9 +36,10 @@ internal class PairedProfiles(
     override suspend fun applyProfile(agent: AgentId, selection: ProfileSelection): Result<String> = guarded {
         check(agent == selected && selection is ProfileSelection.Existing)
         val choice = checkNotNull(prompt)
-        val handle = choice.context.profiles.single { it.id == selection.profileId }.qualifiedHandle
+        val option = choice.context.profiles.single { it.id == selection.profileId }
+        val handle = option.qualifiedHandle
         val host = currentHost(choice.target, choice.offered)
-        check(host.options().any { it.qualifiedHandle == handle })
+        check(option in host.options())
         check(host.currentModel(agent) == choice.context.currentHandle)
         check(prompt === choice && offer() == choice.offered)
         host.assign(agent, handle)
@@ -56,13 +57,17 @@ internal class PairedProfiles(
         return host
     }
 
-    private fun PairedHost.options() = models.asSequence()
-        .filter { it.startsWith("profile/") }
-        .map { it.removePrefix("profile/") }
-        .filter(::isValidProfileId)
-        .distinct()
-        .map { ModelProfileOption(it, it, null) }
-        .toList()
+    private suspend fun PairedHost.options(): List<ModelProfileOption> {
+        val bound = boundProfiles()
+        return models.asSequence()
+            .filter { it.startsWith("profile/") }
+            .map { it.removePrefix("profile/") }
+            .filter(::isValidProfileId)
+            .distinct()
+            .filter { bound == null || it in bound }
+            .map { ModelProfileOption(it, bound?.getValue(it) ?: it, null, boundOnHost = bound != null) }
+            .toList()
+    }
 
     private suspend fun <T> guarded(block: suspend () -> T): Result<T> = runCatchingCancellable { block() }
         .recoverCatching { throw IllegalStateException("Could not verify this profile on the current host. Reopen the picker.") }

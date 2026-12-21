@@ -163,6 +163,7 @@ private fun ProfileOptionRow(option: ModelProfileOption, selected: Boolean, pair
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val (label, tone) = when {
+                    paired && option.boundOnHost -> "Bound on paired host" to LettaStatusTone.Success
                     paired -> "Binding unknown" to LettaStatusTone.Warning
                     option.configuredLocally -> ProfileSheetCopy.CONFIGURED_HERE to LettaStatusTone.Success
                     else -> ProfileSheetCopy.NOT_CONFIGURED_HERE to LettaStatusTone.Warning

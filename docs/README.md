@@ -438,6 +438,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [node.placement.view v1](reference/contracts/node.placement.view/view-v1.md)
 
+### reference/contracts/node.profiles.bound
+
+- [node.profiles.bound v1](reference/contracts/node.profiles.bound/profiles-v1.md)
+
 ### reference/contracts/node.teleport.targets
 
 - [node.teleport.targets v1](reference/contracts/node.teleport.targets/targets-v1.md)

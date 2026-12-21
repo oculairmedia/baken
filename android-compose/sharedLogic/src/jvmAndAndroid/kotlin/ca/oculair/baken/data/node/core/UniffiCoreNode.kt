@@ -49,6 +49,7 @@ class UniffiCoreNode internal constructor(
     private val node: CoreNode,
     private val blocking: CoroutineContext,
     private val bootstrap: CoreMembershipBootstrap?,
+    override val startupProfiles: Map<String, String?>? = null,
 ) : CoreNodeHandle,
     CoreNodeMembershipControl by UniffiMembershipControl(node, blocking),
     CoreNodeAgentControl by UniffiAgentControl(node, blocking) {
@@ -124,7 +125,9 @@ class UniffiCoreNode internal constructor(
             transport: Transport,
             host: RuntimeHost,
             hooks: PlatformHooks,
-        ): UniffiCoreNode = UniffiCoreNode(CoreNode(options, transport, host, hooks))
+        ): UniffiCoreNode = UniffiCoreNode(
+            CoreNode(options, transport, host, hooks), Dispatchers.IO, null, options.startupProfiles(),
+        )
     }
 }
 
@@ -215,3 +218,7 @@ private fun <T> coreStream(blocking: CoroutineContext, subscribe: (ProducerScope
             handle?.close()
         }
     }
+
+/** A snapshot of the keys passed to the core, distinguishing an empty table from an unknown one. */
+internal fun NodeOptions.startupProfiles(names: Map<String, String> = emptyMap()): Map<String, String?>? =
+    bindings?.modelProfiles?.associate { it.profile to names[it.profile] }

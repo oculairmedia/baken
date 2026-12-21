@@ -1,0 +1,13 @@
+{
+  "method": "node.profiles.bound",
+  "capability": "node.profiles.bound",
+  "params": {},
+  "result": {
+    "profiles": [
+      {"id":"a","display_name":"Assistant","bound":true},
+      {"id":"z","display_name":"z","bound":true}
+    ]
+  },
+  "empty": {"profiles":[]},
+  "denied": {"success":false,"error":"permission_denied"}
+}

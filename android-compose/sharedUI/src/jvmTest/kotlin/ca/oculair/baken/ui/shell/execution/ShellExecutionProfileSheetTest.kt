@@ -9,6 +9,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -56,7 +57,11 @@ private val Slack = 1.dp
  * on confirm, and fits cleanly inside the window at 360/700/760/1200 dp.
  */
 class ShellExecutionProfileSheetTest {
-    private class Harness(private val refusalCode: String = MISSING_PROFILES_CODE, override val canCreate: Boolean = true) :
+    private class Harness(
+        private val refusalCode: String = MISSING_PROFILES_CODE,
+        override val canCreate: Boolean = true,
+        private val verified: Boolean = false,
+    ) :
         ExecutionPickerActions, AgentProfileActions {
         val applied = mutableListOf<ProfileSelection>()
         val moved = mutableListOf<CoreNodeId>()
@@ -101,8 +106,11 @@ class ShellExecutionProfileSheetTest {
                 agent = agent,
                 currentHandle = "anthropic/claude-sonnet-4-5",
                 profiles = listOf(
-                    ModelProfileOption("main", "Main", "anthropic/claude-sonnet-4-5".takeIf { canCreate }, configuredOnTarget = true),
-                    ModelProfileOption("fast", "Fast", null, configuredOnTarget = false),
+                    ModelProfileOption(
+                        "main", "Main", "anthropic/claude-sonnet-4-5".takeIf { canCreate },
+                        configuredOnTarget = true, boundOnHost = verified,
+                    ),
+                    ModelProfileOption("fast", "Fast", null, configuredOnTarget = false, boundOnHost = verified),
                 ),
             ),
         )
@@ -128,6 +136,19 @@ class ShellExecutionProfileSheetTest {
             waitForIdle()
             block()
         }
+
+    @Test
+    fun onlyVerifiedHostsShowBoundAndNeitherHostPreselectsAProfile() {
+        for (verified in listOf(false, true)) {
+            mount(760.dp, Harness(canCreate = false, verified = verified)) {
+                onNodeWithTag(ExecutionPickerTags.useProfile(TargetNode), useUnmergedTree = true).performClick()
+                waitForIdle()
+                val expected = if (verified) "Bound on paired host" else "Binding unknown"
+                onNodeWithTag(UseProfileSheetTags.CONFIRM).assertIsNotEnabled()
+                assertEquals(2, onAllNodesWithText(expected, useUnmergedTree = true).fetchSemanticsNodes().size)
+            }
+        }
+    }
 
     @Test
     fun pairedPickerProvidesExistingProfilesOnlyAndRequiresAChoice() = runDesktopComposeUiTest(width = 760, height = 900) {
