@@ -8,6 +8,9 @@ import ca.oculair.baken.data.node.control.ExecutionPickerInput
 import ca.oculair.baken.data.node.control.MoveTargetsResponse
 import ca.oculair.baken.data.node.control.confirmsHolder
 import ca.oculair.baken.data.node.control.redirectedEpoch
+import ca.oculair.baken.data.node.control.profile.AgentProfileActions
+import ca.oculair.baken.data.node.control.profile.ProfileSelection
+import ca.oculair.baken.data.node.control.MISSING_PROFILES_CODE
 import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,11 +23,21 @@ import kotlinx.coroutines.flow.update
 internal data class MoveUpdate(val agent: AgentId, val target: CoreNodeId, val name: String?, val moving: Boolean)
 
 /** An offer is valid only for this agent, this session, these membership heads and this holder epoch. */
-internal class PairedActions(private val route: PairedRoute, private val selected: AgentId) : ExecutionPickerActions, AgentAdoption {
+internal class PairedActions(
+    private val route: PairedRoute,
+    private val selected: AgentId,
+) : ExecutionPickerActions, AgentAdoption, AgentProfileActions {
     override val offered = MutableStateFlow<CoreNodeId?>(null)
     private val adopting = MutableStateFlow(false)
     private val retries = MutableStateFlow(0)
     private var offer: MoveTargetsResponse? = null
+    private val profiles = PairedProfiles(route, selected) { offer }
+    override val canCreate: Boolean get() = false
+
+    override suspend fun loadContext(agent: AgentId, target: CoreNodeId) = profiles.loadContext(agent, target)
+
+    override suspend fun applyProfile(agent: AgentId, selection: ProfileSelection) = profiles.applyProfile(agent, selection)
+
     private var latest = unknown(selected)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,7 +74,9 @@ internal class PairedActions(private val route: PairedRoute, private val selecte
         check(agent == selected)
         val offered = checkNotNull(offer)
         val row = offered.targets.single { it.nodeId == target.hex }
-        check(row.online && row.check?.reason == null)
+        // After explicit profile assignment the cached row may still have the old refusal.
+        // PairedHost.move always rechecks the live holder and refuses any remaining blocker.
+        check(row.online && row.check?.reason in setOf(null, MISSING_PROFILES_CODE))
         val previous = route.update.value
         val move = MoveUpdate(agent, target, row.name, moving = true)
         check(previous?.moving != true && route.update.compareAndSet(previous, move))

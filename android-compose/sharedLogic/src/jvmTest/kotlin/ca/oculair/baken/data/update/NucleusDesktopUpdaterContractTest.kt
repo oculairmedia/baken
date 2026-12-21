@@ -14,6 +14,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -75,7 +76,12 @@ class NucleusDesktopUpdaterContractTest {
             updater.checkForUpdates()
             val failed = updater.awaitPhase(DesktopUpdatePhase.Failed, feed)
             assertTrue(failed.message.orEmpty().contains("503"))
-            assertTrue(feed.requests.any { it.status == 503 && it.path.endsWith(".yml") })
+            // The feed sends the status before appending to its request log on the server thread.
+            val recorded = withTimeoutOrNull(5.seconds) {
+                while (feed.requests.none { it.status == 503 && it.path.endsWith(".yml") }) delay(10)
+                true
+            }
+            assertTrue(recorded == true, "Expected a 503 manifest request. Feed requests: ${feed.requests}")
         }
     }
 

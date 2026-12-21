@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,6 +20,8 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.control.ExecutionPicker
 import ca.oculair.baken.data.node.control.ExecutionPickerActions
 import ca.oculair.baken.data.node.control.ExecutionPickerInput
+import ca.oculair.baken.data.node.control.ExecutionPickerSource
+import ca.oculair.baken.data.node.control.ExecutionPickerFactory
 import ca.oculair.baken.data.node.control.MISSING_PROFILES_CODE
 import ca.oculair.baken.data.node.control.MoveTargets
 import ca.oculair.baken.data.node.control.TargetCheck
@@ -53,7 +56,7 @@ private val Slack = 1.dp
  * on confirm, and fits cleanly inside the window at 360/700/760/1200 dp.
  */
 class ShellExecutionProfileSheetTest {
-    private class Harness(private val refusalCode: String = MISSING_PROFILES_CODE) :
+    private class Harness(private val refusalCode: String = MISSING_PROFILES_CODE, override val canCreate: Boolean = true) :
         ExecutionPickerActions, AgentProfileActions {
         val applied = mutableListOf<ProfileSelection>()
         val moved = mutableListOf<CoreNodeId>()
@@ -98,7 +101,7 @@ class ShellExecutionProfileSheetTest {
                 agent = agent,
                 currentHandle = "anthropic/claude-sonnet-4-5",
                 profiles = listOf(
-                    ModelProfileOption("main", "Main", "anthropic/claude-sonnet-4-5", configuredOnTarget = true),
+                    ModelProfileOption("main", "Main", "anthropic/claude-sonnet-4-5".takeIf { canCreate }, configuredOnTarget = true),
                     ModelProfileOption("fast", "Fast", null, configuredOnTarget = false),
                 ),
             ),
@@ -125,6 +128,31 @@ class ShellExecutionProfileSheetTest {
             waitForIdle()
             block()
         }
+
+    @Test
+    fun pairedPickerProvidesExistingProfilesOnlyAndRequiresAChoice() = runDesktopComposeUiTest(width = 760, height = 900) {
+        val harness = Harness(canCreate = false)
+        val source = ExecutionPickerSource(flowOf(ExecutionPickerFactory { _, _ -> harness.picker }))
+        setContent {
+            SharedMaterialTheme(darkTheme = true) {
+                CompositionLocalProvider(LocalExecutionPickers provides source) {
+                    ProvideShellExecution(Agent, store = null, compact = false) {
+                        ShellExecutionModule(Modifier.size(760.dp, WindowHeight))
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag(ExecutionPickerTags.useProfile(TargetNode), useUnmergedTree = true).performClick()
+        waitForIdle()
+        assertTrue(onAllNodesWithTag(UseProfileSheetTags.CREATE_TOGGLE).fetchSemanticsNodes().isEmpty())
+        onNodeWithTag(UseProfileSheetTags.CONFIRM).assertIsNotEnabled()
+        onNodeWithTag(UseProfileSheetTags.PROFILE_PREFIX + "main").performClick()
+        onNodeWithTag(UseProfileSheetTags.CONFIRM).performClick()
+        waitForIdle()
+        assertEquals(listOf<ProfileSelection>(ProfileSelection.Existing("main")), harness.applied)
+        assertEquals(listOf(TargetNode), harness.moved)
+    }
 
     @Test
     fun refusalActionAndProfileSheetFitWithinEveryWidth() = Widths.forEach { width ->

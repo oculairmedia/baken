@@ -57,6 +57,9 @@ sealed interface ProfileSelection {
  * (`agent.update`, never direct file edits).
  */
 interface AgentProfileActions {
+    /** False when this session can select exposed profiles but cannot persist new host bindings. */
+    val canCreate: Boolean get() = true
+
     /** Loads the current handle and available profiles for [agent] ahead of moving to [target]. */
     suspend fun loadContext(agent: AgentId, target: CoreNodeId): Result<AgentProfileContext>
 
@@ -83,6 +86,7 @@ data class AgentProfileSheetState(
     val newName: String = "",
     val newBinding: String = "",
     val error: String? = null,
+    val canCreate: Boolean = true,
 ) {
     /** The validated selection ready to apply, or null while incomplete or invalid. */
     fun selectionOrNull(): ProfileSelection? {
@@ -93,6 +97,7 @@ data class AgentProfileSheetState(
     }
 
     private fun createSelectionOrNull(): ProfileSelection? {
+        if (!canCreate) return null
         val id = newId.trim()
         val binding = newBinding.trim()
         if (!isValidProfileId(id)) return null
@@ -134,30 +139,20 @@ class AgentProfileAssigner(
             target = target,
             targetName = targetName,
             loading = true,
+            canCreate = actions.canCreate,
         )
         activeJob = scope.launch {
             val outcome = actions.loadContext(agent, target)
             outcome.fold(
                 onSuccess = { context ->
-                    val defaultCreate = context.profiles.isEmpty()
                     mutableState.update { current ->
-                        if (!current.open || current.agent != agent || current.target != target) return@update current
-                        current.copy(
-                            loading = false,
-                            currentHandle = context.currentHandle,
-                            profiles = context.profiles,
-                            selectedProfileId = context.profiles.firstOrNull { it.configuredLocally }?.id
-                                ?: context.profiles.firstOrNull()?.id,
-                            creating = defaultCreate,
-                            newBinding = context.currentHandle.orEmpty(),
-                            error = null,
-                        )
+                        if (current.matches(agent, target)) current.loaded(context) else current
                     }
                 },
                 onFailure = { cause ->
                     if (cause is CancellationException) throw cause
                     mutableState.update { current ->
-                        if (!current.open || current.agent != agent || current.target != target) return@update current
+                        if (!current.matches(agent, target)) return@update current
                         current.copy(
                             loading = false,
                             error = cause.message?.takeIf(String::isNotBlank) ?: "Couldn't load model profiles",
@@ -166,6 +161,23 @@ class AgentProfileAssigner(
                 },
             )
         }
+    }
+
+    private fun AgentProfileSheetState.matches(selected: AgentId, destination: CoreNodeId): Boolean =
+        open && agent == selected && target == destination
+
+    private fun AgentProfileSheetState.loaded(context: AgentProfileContext): AgentProfileSheetState {
+        val configured = context.profiles.firstOrNull { it.configuredLocally }
+        val fallback = context.profiles.firstOrNull()?.takeIf { canCreate }
+        return copy(
+            loading = false,
+            currentHandle = context.currentHandle,
+            profiles = context.profiles,
+            selectedProfileId = (configured ?: fallback)?.id,
+            creating = canCreate && context.profiles.isEmpty(),
+            newBinding = context.currentHandle.orEmpty(),
+            error = null,
+        )
     }
 
     /** Selects an existing profile from the loaded options. */

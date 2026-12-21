@@ -53,6 +53,7 @@ internal fun ProvideShellExecution(agent: AgentId?, store: ShellLayoutConfigStor
     val toggle = rememberSideViewToggle(store, ExecutionPlacement, compact, tell)?.takeIf { picker != null || it.shown }
     CompositionLocalProvider(
         LocalShellExecution provides picker,
+        LocalAgentProfileActions provides if (source == null) LocalAgentProfileActions.current else picker?.profileActions,
         LocalExecutionToggle provides toggle,
         LocalChatHolder provides (factory as? ConversationHolderSource),
         content = content,
