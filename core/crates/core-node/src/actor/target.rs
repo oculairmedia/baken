@@ -1,0 +1,388 @@
+//! Receiver-side move progression, checkpoint verification and installation.
+use super::{
+    Actor, NodeError, TargetMove, fenced_projection, install_intent, owes_install,
+    target_projection,
+};
+use core_log::payload::kind;
+use core_log::{AgentLog, EpochOpen, Payload, Pos, Reason};
+use core_placement::pipeline::{
+    MoveTarget, Prepare, PrepareRefusal, TargetAction, TargetEvent, TargetFacts, TargetPhase,
+    check_prepare, recover_target,
+};
+use core_placement::{PlaceMessage, PlacementRecord, TargetRecovery};
+use core_proto::Epoch;
+use core_store::{PayloadState, Store};
+use std::collections::VecDeque;
+use std::sync::Arc;
+
+impl<S: Store + 'static> Actor<S> {
+    /// The signed seal is the commit point, even if its writer died before sending
+    /// the control message. Verify the canonical tip and the exact checkpoint it extends.
+    pub(super) fn sealed_checkpoint(&self, record: &PlacementRecord) -> Option<Pos> {
+        let TargetRecovery::WriteOpen {
+            epoch,
+            prior_epoch,
+            seal,
+        } = recover_target(record, &self.me())
+        else {
+            return None;
+        };
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
+        self.inner
+            .store
+            .read(|txn| -> Result<_, NodeError> {
+                if PlacementRecord::derive(&log, txn)?.as_ref() != Some(record) {
+                    return Ok(None);
+                }
+                let Some(entry) = txn.entry(&seal.hash)? else {
+                    return Ok(None);
+                };
+                let Ok(Some(Payload::EpochSeal(value))) = fenced_projection::payload(txn, &entry)
+                else {
+                    return Ok(None);
+                };
+                let linked = seal_links_checkpoint(&entry, seal, prior_epoch, &value);
+                let addressed = entry.log_id == self.log_id && value.next_epoch == Some(epoch);
+                Ok((linked && addressed).then_some(value.checkpoint))
+            })
+            .ok()
+            .flatten()
+    }
+
+    pub(super) fn on_prepare(&mut self, from: core_proto::NodeId, prepare: Prepare) {
+        if prepare.from.claimant != from {
+            return;
+        }
+        let record = self.record();
+        let Ok(facts) = self.target_facts(record.as_ref().map(|r| r.tip)) else {
+            self.inner.send_place(
+                from,
+                &PlaceMessage::Abort {
+                    reason: "target_unavailable".into(),
+                },
+            );
+            return;
+        };
+        let view = self.inner.membership.view();
+        let checked = check_prepare(&prepare, &view, &self.me(), &facts)
+            .and_then(|complete| self.prepare_receiver(prepare, record.as_ref(), complete));
+        self.inner
+            .send_place(from, &Self::prepare_response(checked));
+    }
+
+    fn prepare_response(checked: Result<Pos, PrepareRefusal>) -> PlaceMessage {
+        match checked {
+            Ok(complete) => PlaceMessage::Prepared { complete },
+            Err(refusal) => PlaceMessage::Refused {
+                reason: refusal.code().to_owned(),
+                detail: refusal.detail(),
+            },
+        }
+    }
+
+    fn prepare_receiver(
+        &mut self,
+        prepare: Prepare,
+        record: Option<&PlacementRecord>,
+        complete: Pos,
+    ) -> Result<Pos, PrepareRefusal> {
+        if !record.is_some_and(|r| {
+            r.epoch == prepare.from
+                && r.may_append(&prepare.from.claimant)
+                && r.max_n_seen.checked_add(1) == Some(prepare.proposed.n)
+        }) {
+            return Err(PrepareRefusal::BadEpoch);
+        }
+        // A repeated prepare must not rewind verification or replace its staging.
+        if let Some(target) = &self.target {
+            return (target.source == prepare.from && target.proposed == prepare.proposed)
+                .then_some(target.complete)
+                .ok_or(PrepareRefusal::BadEpoch);
+        }
+        self.inner.note_move(prepare.from.claimant, self.log_id);
+        self.target = Some(TargetMove {
+            source: prepare.from,
+            proposed: prepare.proposed,
+            machine: MoveTarget::new(prepare, self.now()),
+            complete,
+            staging: self.staging_dir(),
+            materialized: None,
+            mismatch: None,
+        });
+        Ok(complete)
+    }
+
+    fn target_facts(&self, replica: Option<Pos>) -> Result<TargetFacts, NodeError> {
+        self.inner.target_facts(self.log_id, replica)
+    }
+
+    /// A prepared stage belongs to one source, proposed epoch and verified checkpoint.
+    /// A canonical seal that overtook a stale preparation recovers from the log instead.
+    pub(super) async fn advance_target(&mut self, record: &PlacementRecord) {
+        if let Some(target) = &self.target {
+            if record.epoch == target.source && record.may_append(&target.source.claimant) {
+                let seq = match target.machine.phase() {
+                    TargetPhase::AwaitingCheckpoint { .. } => target.complete.seq,
+                    TargetPhase::AwaitingCommit { checkpoint } => checkpoint.seq,
+                    _ => return,
+                };
+                if let Some(checkpoint) = self.tip_checkpoint(record, seq) {
+                    self.drive_target(TargetEvent::CheckpointComplete(checkpoint))
+                        .await;
+                }
+                return;
+            }
+            if let Some(checkpoint) = self.prepared_commit(record, target) {
+                self.drive_target(TargetEvent::Commit {
+                    seal: record.tip,
+                    checkpoint,
+                })
+                .await;
+                return;
+            }
+            self.inner.end_move(&target.source.claimant);
+            self.target = None;
+        }
+        if self.probe.is_none() {
+            self.open_if_sealed_to_me(record, None).await;
+        }
+    }
+
+    fn prepared_commit(&self, record: &PlacementRecord, target: &TargetMove) -> Option<Pos> {
+        if record.epoch != target.source
+            || record.state != core_store::PlacementState::SealedTo(target.proposed)
+        {
+            return None;
+        }
+        let TargetPhase::AwaitingCommit { checkpoint } = target.machine.phase() else {
+            return None;
+        };
+        self.sealed_checkpoint(record)
+            .filter(|pos| pos == checkpoint)
+    }
+
+    /// The tip, when it is a checkpoint of the current epoch stored with its payload, after `seq`.
+    fn tip_checkpoint(&self, record: &PlacementRecord, seq: u64) -> Option<Pos> {
+        let tip_is_checkpoint = self
+            .inner
+            .store
+            .read(|txn| txn.entry(&record.tip.hash))
+            .ok()
+            .flatten()
+            .is_some_and(|e| {
+                e.kind == kind::CHECKPOINT
+                    && e.payload_state == PayloadState::Stored
+                    && e.epoch == record.epoch
+            });
+        (tip_is_checkpoint && record.tip.seq > seq).then_some(record.tip)
+    }
+
+    pub(super) async fn drive_target(&mut self, event: TargetEvent) {
+        let mut events = VecDeque::from([event]);
+        while let Some(event) = events.pop_front() {
+            let now = self.now();
+            let Some(target) = &mut self.target else {
+                return;
+            };
+            let actions = target.machine.handle(&event, now);
+            for action in actions {
+                if let Some(next) = self.perform_target(action).await {
+                    events.push_back(next);
+                }
+            }
+        }
+        self.finish_target_if_done();
+        // A commit that arrived before verify finished is acted on now.
+        if self.target.is_some()
+            && let Some(record) = self.record()
+        {
+            Box::pin(self.advance_target(&record)).await;
+        }
+    }
+
+    fn finish_target_if_done(&mut self) {
+        if let Some(target) = &self.target
+            && matches!(
+                target.machine.phase(),
+                TargetPhase::Opened | TargetPhase::Aborted(_)
+            )
+        {
+            let source = target.source.claimant;
+            self.target = None;
+            self.inner.end_move(&source);
+        }
+    }
+
+    async fn perform_target(&mut self, action: TargetAction) -> Option<TargetEvent> {
+        let source = self.target.as_ref()?.source.claimant;
+        match action {
+            TargetAction::Materialize { checkpoint } => Some(
+                self.materialize_staging(checkpoint)
+                    .await
+                    .unwrap_or(TargetEvent::Materialized { matches: false }),
+            ),
+            TargetAction::SendVerified(checkpoint) => {
+                self.inner
+                    .send_place(source, &PlaceMessage::Verified { checkpoint });
+                None
+            }
+            TargetAction::SendVerifyFailed => {
+                self.send_verify_failed(source);
+                None
+            }
+            TargetAction::WriteOpen { prior_epoch, seal } => {
+                Some(self.write_move_open(prior_epoch, seal))
+            }
+            TargetAction::TakeOver => {
+                self.install_verified_target().await;
+                None
+            }
+            TargetAction::DiscardStaging => {
+                if let Some(target) = &self.target {
+                    target_projection::discard_stage(
+                        &self.inner.backend_jobs,
+                        target.staging.clone(),
+                    )
+                    .await;
+                }
+                None
+            }
+            TargetAction::SendAbort(reason) => {
+                self.inner.send_place(
+                    source,
+                    &PlaceMessage::Abort {
+                        reason: reason.code().to_owned(),
+                    },
+                );
+                None
+            }
+        }
+    }
+
+    fn send_verify_failed(&self, source: core_proto::NodeId) {
+        let mismatch = self
+            .target
+            .as_ref()
+            .and_then(|t| t.mismatch.clone())
+            .unwrap_or_default();
+        self.inner.send_place(
+            source,
+            &PlaceMessage::VerifyFailed {
+                diffs: mismatch.diffs,
+                refs_mismatch: mismatch.refs_mismatch,
+            },
+        );
+    }
+
+    pub(super) fn write_move_open(&self, prior_epoch: Epoch, seal: Pos) -> TargetEvent {
+        let open = EpochOpen {
+            agent_id: None,
+            reason: Reason::Move,
+            prior_epoch: Some(prior_epoch),
+            votes: Vec::new(),
+            store_format: core_log::allowlist::STORE_FORMAT,
+            runtime_parity: Some(self.inner.parity.clone()),
+            prior_head_seen: None,
+            uncertain: Vec::new(),
+        };
+        match install_intent::claim(&self.inner, self.log_id, &open, seal) {
+            Ok(()) => TargetEvent::OpenWritten,
+            Err(error) => TargetEvent::PeerAborted(error.to_string()),
+        }
+    }
+
+    async fn install_verified_target(&mut self) {
+        let Some(checked) = self
+            .target
+            .as_mut()
+            .and_then(|target| target.materialized.take())
+        else {
+            return;
+        };
+        // A missing payload resumes through LogChanged. Any other failure leaves the
+        // claimed open pending, and staged sources may already have moved, so a retry
+        // rematerializes the line.
+        if self.install_pending(Some(checked), None).await.is_err() && !self.awaiting_install_blob {
+            self.pending_install = true;
+        }
+    }
+
+    /// Retries a failed takeover install while the record still names this node's open epoch
+    /// and the claim's install marker is still unfinished.
+    pub(super) async fn retry_install(&mut self) {
+        let Some(record) = self.record() else {
+            return;
+        };
+        if !owes_install(&record, &self.me()) {
+            self.pending_install = false;
+            return;
+        }
+        match install_intent::pending(self.inner.store.as_ref(), self.log_id) {
+            Ok(true) => {}
+            Ok(false) => {
+                self.pending_install = false;
+                return;
+            }
+            Err(_) => return,
+        }
+        if self.install_pending(None, None).await.is_ok() {
+            self.pending_install = false;
+        }
+    }
+
+    /// Materializes the canonical line through its checkpoint while the actor awaits the result.
+    async fn materialize_staging(&mut self, checkpoint: Pos) -> Result<TargetEvent, NodeError> {
+        let target = self.target.as_ref().ok_or(NodeError::Stopped)?;
+        let staging = target.staging.clone();
+        let reversible = !matches!(target.machine.phase(), TargetPhase::Rematerializing { .. });
+        let inner = Arc::clone(&self.inner);
+        let log_id = self.log_id;
+        let pre_seal = reversible.then(|| self.subagents.clone());
+        let checked = self
+            .inner
+            .backend_jobs
+            .spawn(move || {
+                target_projection::stage_checkpoint(
+                    &inner,
+                    log_id,
+                    &staging,
+                    checkpoint,
+                    pre_seal.as_deref(),
+                )
+            })?
+            .await
+            .map_err(|_| NodeError::Stopped)??;
+        let Some(checked) = checked else {
+            return Ok(TargetEvent::Materialized { matches: false });
+        };
+        let target = self.target.as_mut().ok_or(NodeError::Stopped)?;
+        // A seal is irrevocable. Only verification of a still-pending move can refuse.
+        if reversible && let Some(refusal) = checked.refusal {
+            self.inner.send_place(
+                target.source.claimant,
+                &PlaceMessage::Refused {
+                    reason: refusal.code().to_owned(),
+                    detail: refusal.detail(),
+                },
+            );
+            return Ok(TargetEvent::PeerAborted(refusal.code().to_owned()));
+        }
+        target.materialized = Some(checked.materialized);
+        let matches = checked.mismatch.is_none();
+        target.mismatch = checked.mismatch;
+        Ok(TargetEvent::Materialized { matches })
+    }
+}
+
+fn seal_links_checkpoint(
+    entry: &core_store::StoredEntry,
+    seal: Pos,
+    prior_epoch: Epoch,
+    value: &core_log::EpochSeal,
+) -> bool {
+    let checkpoint = value.checkpoint;
+    let follows = entry.prev == checkpoint.hash && checkpoint.seq.checked_add(1) == Some(seal.seq);
+    let same_position = entry.epoch == prior_epoch && entry.seq == seal.seq;
+    same_position && follows
+}
