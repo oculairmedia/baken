@@ -462,6 +462,20 @@ tasks.named<Test>("jvmTest") {
 // Offline reference tooling reuses the two parity tests and their authoritative renderers.
 // Normal jvmTest keeps check mode; only the explicit write task changes Markdown bodies.
 val contractReferenceJvmTests = tasks.named<Test>("jvmTest")
+// Explicit Linux-only gate. The two JVMs must load the same native library and the same pinned runtime.
+tasks.register<Test>("scratchMoveTest") {
+    group = "verification"
+    dependsOn("jvmTestClasses")
+    val tests = contractReferenceJvmTests.get()
+    testClassesDirs = tests.testClassesDirs
+    classpath = tests.classpath
+    filter { includeTestsMatching("ca.oculair.baken.data.node.scratch.live.*") }
+    systemProperty("scratch.classpath", classpath.asPath)
+    systemProperty("scratch.root", rootProject.projectDir.parentFile.absolutePath)
+    systemProperty("scratch.node", providers.gradleProperty("scratchNode").orElse("").get())
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+}
 val contractReferenceDocuments = files(
     "../../docs/reference/canvas-compose-v1.md",
     "../../docs/reference/canvas-plugin-wire-v1.md",
