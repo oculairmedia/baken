@@ -41318,6 +41318,12 @@ final class ca.oculair.baken.data.chat.conversations.listing/ListedConversations
     final fun toString(): kotlin/String // ca.oculair.baken.data.chat.conversations.listing/ListedConversations.toString|toString(){}[0]
 }
 
+final class ca.oculair.baken.data.chat.conversations/ChatTransportCoordinator { // ca.oculair.baken.data.chat.conversations/ChatTransportCoordinator|null[0]
+    constructor <init>(kotlinx.coroutines/CoroutineScope, ca.oculair.baken.data.transport/WsChatBridge, kotlinx.coroutines.flow/MutableStateFlow<ca.oculair.baken.ui.chat.render/ChatUiState>, kotlin/Function1<kotlin/Function1<ca.oculair.baken.data.chat.runtime/ChatSessionState, ca.oculair.baken.data.chat.runtime/ChatSessionState>, kotlin/Unit>, kotlin/Function0<kotlin/Unit>, kotlinx.coroutines.flow/Flow<kotlin/Boolean>, kotlinx.coroutines.flow/Flow<kotlin/Boolean>) // ca.oculair.baken.data.chat.conversations/ChatTransportCoordinator.<init>|<init>(kotlinx.coroutines.CoroutineScope;ca.oculair.baken.data.transport.WsChatBridge;kotlinx.coroutines.flow.MutableStateFlow<ca.oculair.baken.ui.chat.render.ChatUiState>;kotlin.Function1<kotlin.Function1<ca.oculair.baken.data.chat.runtime.ChatSessionState,ca.oculair.baken.data.chat.runtime.ChatSessionState>,kotlin.Unit>;kotlin.Function0<kotlin.Unit>;kotlinx.coroutines.flow.Flow<kotlin.Boolean>;kotlinx.coroutines.flow.Flow<kotlin.Boolean>){}[0]
+
+    final fun startObserving() // ca.oculair.baken.data.chat.conversations/ChatTransportCoordinator.startObserving|startObserving(){}[0]
+}
+
 final class ca.oculair.baken.data.chat.conversations/ClientCommandRoutes { // ca.oculair.baken.data.chat.conversations/ClientCommandRoutes|null[0]
     constructor <init>(kotlin/Function0<kotlin/Unit>? = ..., kotlin/Function0<kotlin/Unit>? = ..., kotlin/Function0<kotlin/Unit>? = ..., kotlin/Function0<kotlin/Unit>? = ..., kotlin/Function0<kotlin/Unit>? = ..., kotlin/Function0<kotlin/Unit>? = ..., kotlin/Function0<kotlin/Unit>? = ..., kotlin/Function0<kotlin/Unit>? = ...) // ca.oculair.baken.data.chat.conversations/ClientCommandRoutes.<init>|<init>(kotlin.Function0<kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?;kotlin.Function0<kotlin.Unit>?){}[0]
 

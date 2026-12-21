@@ -16867,6 +16867,11 @@ public final class ca/oculair/baken/data/chat/branch/PendingDraft {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/chat/conversations/ChatTransportCoordinator {
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/transport/WsChatBridge;Lkotlinx/coroutines/flow/MutableStateFlow;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlinx/coroutines/flow/Flow;Lkotlinx/coroutines/flow/Flow;)V
+	public final fun startObserving ()V
+}
+
 public final class ca/oculair/baken/data/chat/conversations/ClientCommandRoutes {
 	public fun <init> ()V
 	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V

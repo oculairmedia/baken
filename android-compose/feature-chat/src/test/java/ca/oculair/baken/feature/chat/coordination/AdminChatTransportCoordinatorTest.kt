@@ -1,5 +1,6 @@
 package ca.oculair.baken.feature.chat.coordination
 
+import ca.oculair.baken.data.chat.conversations.ChatTransportCoordinator
 import ca.oculair.baken.data.chat.runtime.ChatConnectionState
 import ca.oculair.baken.data.chat.runtime.ChatSessionState
 import ca.oculair.baken.data.runtime.SESSION_RECONNECT_GRACE_MS
@@ -33,15 +34,109 @@ class AdminChatTransportCoordinatorTest {
     private val ui = MutableStateFlow(ChatUiState())
     private val errors = mutableListOf<String>()
     private var reloads = 0
+    private val foreground = MutableStateFlow(true)
+    private val liveReply = MutableStateFlow(false)
+
+    @Test
+    fun idleBackgroundDropStaysSilentThroughForegroundRecovery() = runTest {
+        foreground.value = false
+        start()
+        emit(drop)
+        assertEquals(ChatConnectionState.StreamDisconnected, session.connectionState)
+        advanceTimeBy(60_000)
+        assertEquals(emptyList<String>(), errors)
+        foreground.value = true
+        runCurrent()
+        emit(connected)
+        advanceTimeBy(SESSION_RECONNECT_GRACE_MS + 1)
+        assertEquals(emptyList<String>(), errors)
+        assertEquals(1, reloads)
+    }
+
+    @Test
+    fun connectedClearsReportedOutage() = runTest {
+        start()
+        emit(drop)
+        advanceTimeBy(SESSION_RECONNECT_GRACE_MS + 1)
+        assertEquals("Connection lost. Check your network and try again.", session.errorMessage)
+        emit(connected)
+        assertNull(session.errorMessage)
+        assertNull(session.statusMessage)
+    }
+
+    @Test
+    fun foregroundStartsFullGraceEvenWhenRedialAlreadyConnecting() = runTest {
+        foreground.value = false
+        start()
+        emit(drop)
+        emit(ChannelTransportState.Connecting(reconnecting = true))
+        advanceTimeBy(60_000)
+        foreground.value = true
+        advanceTimeBy(SESSION_RECONNECT_GRACE_MS - 1)
+        emit(drop.copy(reconnectAttempt = 2))
+        assertEquals(emptyList<String>(), errors)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(listOf("Connection lost. Check your network and try again."), errors)
+    }
+
+    @Test
+    fun losingLiveReplyInBackgroundCancelsExistingGrace() = runTest {
+        liveReply.value = true
+        start()
+        emit(drop)
+        advanceTimeBy(10_000)
+        foreground.value = false
+        runCurrent()
+        liveReply.value = false
+        advanceTimeBy(60_000)
+        assertEquals(emptyList<String>(), errors)
+    }
+
+    @Test
+    fun backgroundWithLiveReplyKeepsOriginalDeadline() = runTest {
+        liveReply.value = true
+        start()
+        emit(drop)
+        advanceTimeBy(10_000)
+        foreground.value = false
+        advanceTimeBy(SESSION_RECONNECT_GRACE_MS - 10_000)
+        runCurrent()
+        assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun reconnectPreservesUnrelatedSessionFailure() = runTest {
+        start()
+        emit(drop.copy(willReconnect = false, reason = "Session closed"))
+        session = session.copy(errorMessage = "Save failed", statusMessage = "Retry save")
+        emit(connected)
+        assertEquals("Save failed", session.errorMessage)
+        assertEquals("Retry save", session.statusMessage)
+    }
+
+    @Test
+    fun terminalBackgroundDropIsImmediateAndClearedOnRecovery() = runTest {
+        foreground.value = false
+        start()
+        emit(drop.copy(willReconnect = false, reason = "Session closed"))
+        assertEquals("Session closed", session.errorMessage)
+        assertEquals("Stream disconnected", session.statusMessage)
+        emit(connected)
+        assertNull(session.errorMessage)
+        assertNull(session.statusMessage)
+    }
 
     private fun TestScope.start() {
-        AdminChatTransportCoordinator(
+        ChatTransportCoordinator(
             backgroundScope, WsChatBridge(transport), ui,
             updateSessionState = { reduce ->
                 session = reduce(session)
                 session.errorMessage?.let(errors::add)
             },
             onReconnected = { reloads++ },
+            foreground = foreground,
+            liveReply = liveReply,
         ).startObserving()
         runCurrent()
     }
