@@ -3,6 +3,12 @@
 package ca.oculair.baken.ui.shell.placement
 
 import androidx.compose.foundation.layout.Box
+import ca.oculair.baken.ui.chat.session.ChatComposerUiState
+import ca.oculair.baken.ui.chat.session.ChatModelUiState
+import ca.oculair.baken.ui.chat.surface.RecordingChatActions
+import ca.oculair.baken.ui.chat.surface.composer.ChatComposerPanel
+import ca.oculair.baken.ui.chat.surface.composer.ComposerInputs
+import ca.oculair.baken.ui.chat.surface.composer.ComposerTestTags
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -77,12 +83,8 @@ private val Slack = 1.dp
 private val PhoneId = CoreNodeId("a".repeat(64))
 private val ServerId = CoreNodeId("c".repeat(64))
 
-/**
- * Dec 15 header chip UX (d0oir.121): the workspace header shows a device icon plus the confirmed host name, stays on
- * the previously confirmed host while a move is in flight until confirmed, opens the "Run [agent] on" picker when
- * tapped, and fits cleanly inside the window on one line at 360/700/760/1200 dp.
- */
-class ShellHeaderHostChipTest {
+/** The confirmed host in the composer and the picker opened through + at phone through desktop widths. */
+class ShellComposerHostTest {
     private val pickerSource = ExecutionPickerSource(flowOf(StubPickerFactory))
 
     private fun window(
@@ -91,7 +93,7 @@ class ShellHeaderHostChipTest {
         withPicker: Boolean = true,
         block: ComposeUiTest.() -> Unit,
     ) = runDesktopComposeUiTest(width = width.value.toInt(), height = WindowHeight.value.toInt()) {
-        val store = ShellLayoutConfigStore(InMemorySecureSettingsStore(), "shell.header.host.lanes")
+        val store = ShellLayoutConfigStore(InMemorySecureSettingsStore(), "shell.composer.host.lanes")
         store.commit(ShellLayoutConfig.Default)
         val source = AgentReplicationSource { agent -> if (agent.value == OpenAgent) stream else flowOf(null) }
         setContent {
@@ -112,38 +114,39 @@ class ShellHeaderHostChipTest {
         block()
     }
 
-    private fun ComposeUiTest.headerChips() =
-        onAllNodesWithTag(ShellReplicationTags.HEADER_CHIP, useUnmergedTree = true).fetchSemanticsNodes()
+    private fun ComposeUiTest.hostLines() =
+        onAllNodesWithTag(ComposerTestTags.HOST_LINE, useUnmergedTree = true).fetchSemanticsNodes()
 
-    private fun ComposeUiTest.awaitHeaderChip() = waitUntil(timeoutMillis = 10_000) { headerChips().isNotEmpty() }
+    private fun ComposeUiTest.awaitHostLine() = waitUntil(timeoutMillis = 10_000) { hostLines().isNotEmpty() }
 
-    private fun ComposeUiTest.headerHasText(text: String): Boolean =
-        onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag(ShellReplicationTags.HEADER_CHIP)), useUnmergedTree = true)
+    private fun ComposeUiTest.hostHasText(text: String): Boolean =
+        onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag(ComposerTestTags.HOST_LINE)), useUnmergedTree = true)
             .fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    fun headerChipShowsConfirmedHostNameAndStaysOnOneLineAtEveryWidth() = Widths.forEach { width ->
+    fun hostLineShowsConfirmedHostNameAndStaysOnOneLineAtEveryWidth() = Widths.forEach { width ->
         val stream = MutableStateFlow<AgentReplication?>(AgentReplication(ReplicationIndicator.CaughtUp, "server"))
         window(width, stream) {
-            awaitHeaderChip()
-            assertTrue(headerHasText("server"), "header chip should show confirmed host name at $width")
-            val bounds = headerChips().single().boundsInRoot.toDp(this)
+            awaitHostLine()
+            assertTrue(hostHasText("server"), "host line should show confirmed host name at $width")
+            val bounds = hostLines().single().boundsInRoot.toDp(this)
             val inside = bounds.left >= -Slack && bounds.right <= width + Slack
-            assertTrue(inside, "header chip $bounds leaves the window at $width")
-            assertTrue(bounds.bottom - bounds.top <= LettaDimens.Control.minTouchTarget, "header chip stays one line at $width")
+            assertTrue(inside, "host line $bounds leaves the window at $width")
+            assertTrue(bounds.bottom - bounds.top <= LettaDimens.Control.minTouchTarget, "host line stays one line at $width")
         }
     }
 
     @Test
-    fun tappingHeaderChipOpensExecutionPickerAtEveryWidth() = Widths.forEach { width ->
+    fun tappingRunOnOpensExecutionPickerAtEveryWidth() = Widths.forEach { width ->
         val stream = MutableStateFlow<AgentReplication?>(AgentReplication(ReplicationIndicator.CaughtUp, "server"))
         window(width, stream) {
-            awaitHeaderChip()
+            awaitHostLine()
             assertTrue(
                 onAllNodesWithTag(ExecutionPickerTags.MODULE, useUnmergedTree = true).fetchSemanticsNodes().isEmpty(),
                 "picker should not mount before tap at $width",
             )
-            onNodeWithTag(ShellReplicationTags.HEADER_CHIP, useUnmergedTree = true).performClick()
+            onNodeWithTag(ComposerTestTags.TOUCH_PLUS).performClick()
+            onNode(hasText("Run on…")).performClick()
             waitUntil(timeoutMillis = 10_000) {
                 onAllNodesWithTag(ExecutionPickerTags.MODULE, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
@@ -151,22 +154,22 @@ class ShellHeaderHostChipTest {
     }
 
     @Test
-    fun headerChipChangesHostOnlyAfterMoveIsConfirmed() {
+    fun hostLineChangesHostOnlyAfterMoveIsConfirmed() {
         val stream = MutableStateFlow<AgentReplication?>(AgentReplication(ReplicationIndicator.CaughtUp, "server"))
         window(1200.dp, stream) {
-            awaitHeaderChip()
-            assertTrue(headerHasText("server"), "initial confirmed host should be server")
+            awaitHostLine()
+            assertTrue(hostHasText("server"), "initial confirmed host should be server")
 
-            // Move begins toward desktop: header must keep showing server until confirmed.
+            // Move begins toward desktop: host line must keep showing server until confirmed.
             stream.value = AgentReplication(ReplicationIndicator.Moving, "desktop")
             waitForIdle()
-            assertTrue(headerHasText("server"), "header must stay on server while moving")
-            assertTrue(!headerHasText("desktop"), "header must not switch to unconfirmed target desktop")
+            assertTrue(hostHasText("server"), "host line must stay on server while moving")
+            assertTrue(!hostHasText("desktop"), "host line must not switch to unconfirmed target desktop")
 
-            // Move completes on desktop: header updates to desktop.
+            // Move completes on desktop: host line updates to desktop.
             stream.value = AgentReplication(ReplicationIndicator.CaughtUp, "desktop")
-            waitUntil(timeoutMillis = 10_000) { headerHasText("desktop") }
-            assertTrue(!headerHasText("server"), "header should no longer show previous host server")
+            waitUntil(timeoutMillis = 10_000) { hostHasText("desktop") }
+            assertTrue(!hostHasText("server"), "host line should no longer show previous host server")
         }
     }
 
@@ -202,7 +205,12 @@ class ShellHeaderHostChipTest {
     private fun workspaceHost() = LettaShellWorkspaceHost(
         actions = ShellWorkspaceNavigationActions(),
         slots = LettaShellWorkspaceSlots(
-            main = { modifier -> Box(modifier.testTag(PageTag)) },
+            main = { modifier ->
+                Box(modifier.testTag(PageTag)) {
+                    val draft = ChatComposerUiState(text = "ready", model = ChatModelUiState("m", "Neon"))
+                    ChatComposerPanel(ComposerInputs(draft, RecordingChatActions(), inChat = true))
+                }
+            },
             agentCard = {},
             sidePane = {},
             overlays = {},

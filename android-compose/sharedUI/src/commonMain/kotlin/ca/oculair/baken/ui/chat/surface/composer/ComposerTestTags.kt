@@ -27,6 +27,7 @@ internal object ComposerTestTags {
     const val COMMAND_ROW = "composer-command-"
     const val ATTACHMENTS = "composer-attachments"
     /** The one model control: the model, with its effort as a suffix; it opens the picker. */
+    const val HOST_LINE = "composer-host-line"
     const val MODEL_CHIP = "composer-model"
     /** The context indicator: a plain reading (no chip, no chevron) that opens its breakdown. */
     const val CONTEXT_CHIP = "composer-context"

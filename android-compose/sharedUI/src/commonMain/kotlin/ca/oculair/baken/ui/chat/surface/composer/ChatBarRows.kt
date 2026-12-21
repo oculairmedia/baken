@@ -107,7 +107,7 @@ private fun ConfirmedChatHost() {
     val shown = LocalChatExecution.current ?: return
     val host = shown.host ?: return
     val tone = shown.tone ?: return
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.testTag(ComposerTestTags.HOST_LINE), verticalAlignment = Alignment.CenterVertically) {
         val status = stringResource(
             when (tone) {
                 LettaStatusTone.Success -> Res.string.composer_host_online

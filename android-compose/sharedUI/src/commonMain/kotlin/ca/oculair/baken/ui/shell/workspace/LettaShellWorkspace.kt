@@ -66,7 +66,6 @@ import ca.oculair.baken.ui.mascot.DriveMascotStage
 import ca.oculair.baken.ui.mascot.MascotTransportLayer
 import ca.oculair.baken.ui.shell.LocalShellFloatingChromeInset
 import ca.oculair.baken.ui.shell.execution.ProvideShellExecution
-import ca.oculair.baken.ui.shell.placement.LocalShellAgentReplication
 import ca.oculair.baken.ui.shell.sideview.MembersWayIn
 import ca.oculair.baken.ui.shell.sideview.ProvideShellReplication
 import ca.oculair.baken.ui.shell.ShellNavDrawerSheet
@@ -292,7 +291,6 @@ private fun WorkspaceFrame.header(): ShellWorkspaceHeaderState {
     val navigation = state.navigation
     val base = state.header.copy(
         history = ShellHistoryControls(navigation.canGoBack, navigation.canGoForward, host.actions.onBack, host.actions.onForward),
-        replication = LocalShellAgentReplication.current,
     )
     if (!fit.compact) return base.copy(sidebar = base.sidebar.takeIf { fit.panelFits && !onAppWidePage() })
     val railActions = host.actions.rail

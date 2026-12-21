@@ -28,7 +28,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Binds the open [agent]'s indicator from the host's [LocalAgentReplicationSource] for [content]: one core subscription
  * while the agent is in view, closed when it changes or leaves. Tapping the agent panel chip shows the members view
- * beside the page in [members]' layout; tapping the header chip opens the "Run [agent] on" picker via
+ * beside the page in [members]' layout; the chat bar’s Run on action opens the "Run [agent] on" picker via
  * [LocalExecutionToggle].
  */
 @Composable
@@ -54,12 +54,12 @@ internal fun ProvideShellReplication(agent: AgentId?, members: MembersWayIn, con
     val openExecution = remember(executionToggle) {
         executionToggle?.let { toggle -> { if (!toggle.shown) toggle.toggle() } }
     }
-    val provided = remember(snapshot, openMembers, openExecution) {
-        snapshot.replication?.let { ShellAgentReplication(it, openMembers, snapshot.confirmedHost, openExecution) }
+    val provided = remember(snapshot, openMembers) {
+        snapshot.replication?.let { ShellAgentReplication(it, openMembers) }
     }
     val badge = remember(provided) { provided?.let { shown -> @Composable { ShellReplicationChip(shown) } } }
-    val execution = remember(provided, openExecution) {
-        ChatExecution(provided?.confirmedHostName, provided?.replication?.indicator?.tone(), openExecution)
+    val execution = remember(snapshot, openExecution) {
+        ChatExecution(snapshot.confirmedHost, snapshot.replication?.indicator?.tone(), openExecution)
     }
     CompositionLocalProvider(
         LocalShellAgentReplication provides provided,
