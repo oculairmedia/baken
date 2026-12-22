@@ -20,6 +20,9 @@ import ca.oculair.baken.runtime.TurnInput
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -92,6 +95,18 @@ internal class HolderOrigin(
             check(to.core.hex == epoch.claimant && from.core != to.core)
             check(from.session.verifiedHolder(agent, to.session, epoch, from.core.hex) === to.session)
             check(live())
+        }
+
+        suspend fun routeQueuedMessages(target: String, owner: CoroutineScope) {
+            check(epoch.claimant == target && owner.isActive)
+            verify()
+            val release = transport.turnDispatcher.routeVerified(agent.value, conversation.value) {
+                check(owner.isActive)
+                verify()
+                check(owner.isActive)
+                candidate
+            }
+            owner.coroutineContext.job.invokeOnCompletion { release() }
         }
 
         suspend fun awaitLoss() = secondary.readyHandle.first { it !== candidate }

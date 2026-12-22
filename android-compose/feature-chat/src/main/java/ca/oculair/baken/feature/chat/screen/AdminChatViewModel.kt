@@ -1,5 +1,6 @@
 package ca.oculair.baken.feature.chat.screen
 
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import android.content.Context
 import ca.oculair.baken.data.node.core.ProcessPlatformSignals
 import ca.oculair.baken.data.presence.identity
@@ -947,6 +948,13 @@ internal class AdminChatViewModel @Inject constructor(
                 uiState.map { true },
                 { true },
             )
+            override fun move(move: QueuedKind.Move, edit: QueuedSendId?): Boolean {
+                val id = (uiState.value.conversationState as? ConversationState.Ready)?.conversationId ?: return false
+                if (replacingSendRuntime) return false
+                val target = ca.oculair.baken.data.chat.send.QueueConversationId(id)
+                sendPipeline.wsChatSendCoordinator.sendQueue.move(target, move, edit)
+                return true
+            }
             override fun cancel(id: QueuedSendId) {
                 if (!replacingSendRuntime) sendPipeline.wsChatSendCoordinator.sendQueue.cancel(id)
             }

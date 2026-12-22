@@ -1,0 +1,48 @@
+# Pixel 2 XL, root debug, paired to the Iroh mini with mini-bench. No turn or move is submitted.
+# Run explicitly: scripts/maestro/run-pixel2xl-smokes.sh chat-bar.yaml
+appId: ca.oculair.baken.dev
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "home_page"
+    timeout: 20000
+- tapOn:
+    id: "shell-header-menu"
+- tapOn:
+    id: "shell-agent-rail-orb-mini-bench"
+- extendedWaitUntil:
+    visible:
+      id: "composer-input"
+    timeout: 20000
+- tapOn:
+    id: "shell-header-menu"
+- tapOn: "New chat"
+- extendedWaitUntil:
+    visible:
+      id: "chat-timeline-welcome"
+    timeout: 10000
+- assertVisible: "Steer or ask"
+- assertNotVisible:
+    id: "composer-controls"
+- takeScreenshot: chat-bar-rest
+- tapOn:
+    id: "composer-input"
+- assertVisible:
+    id: "composer-controls"
+- takeScreenshot: chat-bar-focus
+- inputText: "Draft only"
+- hideKeyboard
+- assertVisible:
+    id: "composer-controls"
+- tapOn:
+    id: "composer-touch-plus"
+- assertVisible:
+    text: "Run on…"
+    enabled: true
+- takeScreenshot: chat-bar-run-on
+- back
+- tapOn:
+    id: "composer-input"
+- eraseText
+- hideKeyboard

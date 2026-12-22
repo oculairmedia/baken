@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import ca.oculair.baken.sharedui.resources.composer_touch_placeholder
+import ca.oculair.baken.sharedui.resources.composer_chat_placeholder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -110,7 +111,8 @@ internal data class ComposerFieldStyle(
     }
 
     /** The placeholder copy when the owner gives none. */
-    fun placeholderRes(): StringResource {
+    fun placeholderRes(inChat: Boolean = false): StringResource {
+        if (inChat) return Res.string.composer_chat_placeholder
         return if (touchPlaceholder) Res.string.composer_touch_placeholder else Res.string.chat_surface_placeholder
     }
 }
@@ -335,7 +337,7 @@ private fun composerFieldTextColor(enabled: Boolean): Color {
 private fun FieldPlaceholder(model: ComposerModel, style: ComposerFieldStyle, textStyle: TextStyle) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Text(
-        text = model.composer.placeholder ?: stringResource(style.placeholderRes()),
+        text = model.composer.placeholder ?: stringResource(style.placeholderRes(model.dynamicBar)),
         style = textStyle,
         color = if (model.composer.acceptsInput) color else color.copy(alpha = LettaDimens.Alpha.disabled),
         maxLines = 1,

@@ -19,6 +19,7 @@ import ca.oculair.baken.runtime.RuntimeId
 import ca.oculair.baken.runtime.TurnCommand
 import ca.oculair.baken.runtime.TurnInput
 import ca.oculair.baken.util.Telemetry
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -42,6 +43,15 @@ internal class IrohTurnDispatcher(
     private val emitTurnFrame get() = dependencies.emitTurnFrame
     private val emitDraft get() = dependencies.emitDraft
     private val currentGeneration get() = dependencies.currentGeneration
+
+    private val verified = ConcurrentHashMap<Pair<String, String>, suspend () -> IrohConnectionHandle>()
+
+    /** Only an explicitly verified holder may install this route. An old attachment cannot remove a newer one. */
+    fun routeVerified(agent: String, conversation: String, resolve: suspend () -> IrohConnectionHandle): () -> Unit {
+        val key = agent to conversation
+        verified[key] = resolve
+        return { verified.remove(key, resolve) }
+    }
 
     /** Busy admission remains a coordinator-owned queue decision. */
     fun submit(submission: IrohTurnSubmission): Boolean {
@@ -67,7 +77,10 @@ internal class IrohTurnDispatcher(
         accepted
     }
 
-    fun launch(request: IrohTurnDispatch): Job = scope.launch { dispatch(request) }
+    fun launch(request: IrohTurnDispatch): Job {
+        val route = verified.getOrDefault(request.agentId to request.conversationId, ready)
+        return scope.launch { dispatch(request, route) }
+    }
 
     private fun admit(submission: IrohTurnSubmission): IrohActiveTurn? {
         val turnId = IrohTurnId("iroh-turn-${java.util.UUID.randomUUID()}")
@@ -229,9 +242,9 @@ internal class IrohTurnDispatcher(
         }
     }
 
-    private suspend fun dispatch(request: IrohTurnDispatch) {
+    private suspend fun dispatch(request: IrohTurnDispatch, route: suspend () -> IrohConnectionHandle) {
         Telemetry.event("IrohTrace", "transport.send.job_start", "turnId" attr request.turn.turnId, "runId" attr request.turn.runId)
-        val handle = readyHandle(request) ?: return
+        val handle = readyHandle(request, route) ?: return
         val engine = handle.turnEngine ?: error("Iroh send requested without turn engine")
         // letta-mobile-1n5py: the registry retires a turn as its terminal is published, a moment
         // before the engine releases that turn's lease. A queued send drained on that terminal
@@ -242,7 +255,7 @@ internal class IrohTurnDispatcher(
         }
         emitStarted(request)
         val watch = TurnInputAcknowledgementListener { ack ->
-            if (ack.heldElsewhere != null) {
+            ack.heldElsewhere?.let {
                 handle.refusedDraft.value = IrohTurnSubmission(request.agentId, request.conversationId, request.input)
             }
         }
@@ -255,8 +268,8 @@ internal class IrohTurnDispatcher(
             true
         } ?: false
 
-    private suspend fun readyHandle(request: IrohTurnDispatch): IrohConnectionHandle? =
-        runCatching { ready() }.getOrElse { error ->
+    private suspend fun readyHandle(request: IrohTurnDispatch, route: suspend () -> IrohConnectionHandle): IrohConnectionHandle? =
+        runCatching { route() }.getOrElse { error ->
             Telemetry.event(
                 "IrohTransport", "turn.ready_failed",
                 "error" attr (error.message ?: error.toString()),
@@ -307,6 +320,7 @@ internal class IrohTurnDispatcher(
         handle: IrohConnectionHandle,
         engine: AppServerTurnEngine,
     ) {
+        request.turn.dispatchEngine.complete(engine)
         runCatching {
             engine.runTurn(request.command(handle.sessionId)).collect { draft ->
                 draft.runId?.value?.let { realRunId -> publishRunPromotion(request, realRunId) }

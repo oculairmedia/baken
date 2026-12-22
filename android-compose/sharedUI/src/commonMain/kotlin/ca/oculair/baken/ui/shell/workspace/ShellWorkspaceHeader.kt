@@ -41,8 +41,6 @@ import ca.oculair.baken.ui.shell.nowactive.NowActiveBarActions
 import ca.oculair.baken.ui.shell.nowactive.NowActiveBarState
 import ca.oculair.baken.ui.shell.nowactive.NowActiveIdentity
 import ca.oculair.baken.ui.shell.nowactive.NowActiveRunControls
-import ca.oculair.baken.ui.shell.placement.ShellAgentReplication
-import ca.oculair.baken.ui.shell.placement.ShellHeaderHostChip
 import ca.oculair.baken.ui.theme.LettaDimens
 import org.jetbrains.compose.resources.stringResource
 
@@ -96,12 +94,8 @@ data class ShellWorkspaceHeaderState(
      */
     val minimal: ShellMinimalHeader? = null,
     val history: ShellHistoryControls = ShellHistoryControls(),
-    /**
-     * Where the agent in view runs and whether this device's copy is current (replication-v1 R-10), drawn as a quiet
-     * chip after the identity; null draws nothing. The workspace fills it, so a hoisted header (the desktop's title bar)
-     * draws it too.
-     */
-    val replication: ShellAgentReplication? = null,
+    /** The focused chat identity, carrying its confirmed placement into inline and hoisted headers. */
+    val chatPill: (@Composable () -> Unit)? = null,
 )
 
 object ShellWorkspaceHeaderTags {
@@ -128,6 +122,7 @@ fun ShellWorkspaceHeader(state: ShellWorkspaceHeaderState, modifier: Modifier = 
         leading = {
             ShellHistoryButtons(state.history)
             state.sidebar?.let { ShellSidebarToggleButton(it) }
+            state.chatPill?.invoke()
         },
         title = headerTitle(state.labelled(), dragLaneWidth),
         modifier = modifier,
@@ -141,9 +136,8 @@ fun ShellWorkspaceHeader(state: ShellWorkspaceHeaderState, modifier: Modifier = 
     )
 }
 
-/** The wide header's trailing controls: the confirmed-host chip, then the run controls while an identity shows. */
+/** The wide header's trailing controls: run controls while an identity shows. */
 private fun headerActions(state: ShellWorkspaceHeaderState): List<HeaderAction> = listOfNotNull(
-    state.replication?.takeIf { it.confirmedHostName != null }?.let { shown -> HeaderAction.Custom { ShellHeaderHostChip(shown) } },
     state.identity?.let { identity -> HeaderAction.Custom { NowActiveRunControls(state = identity, actions = state.identityActions) } },
 )
 
@@ -197,7 +191,7 @@ private fun headerTitle(state: ShellWorkspaceHeaderState, dragLaneWidth: Dp): He
                 },
             )
         }
-        identity != null -> HeaderTitle.Custom {
+        identity != null && state.chatPill == null -> HeaderTitle.Custom {
             // A fixed max width, not a weight: the free width stays the window's drag lane.
             NowActiveIdentity(
                 state = identity,

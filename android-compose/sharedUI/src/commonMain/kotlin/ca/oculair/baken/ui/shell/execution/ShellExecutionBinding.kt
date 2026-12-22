@@ -28,14 +28,14 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Where a host's execution pickers come from. Null (the default) is a host without a core node (the browser): its
- * execution modules show as unavailable and the agent menu offers no way to open one.
+ * execution modules show as unavailable and the chat bar offers no way to open one.
  */
 val LocalExecutionPickers = staticCompositionLocalOf<ExecutionPickerSource?> { null }
 
 /**
  * Binds the open [agent]'s execution picker from the host's [LocalExecutionPickers] for [content], and the
  * person's way to show or hide the module over this workspace's layout [store]. The picker lives while the agent is
- * open and the host runs a core node; with none, [content] sees no picker and the agent menu offers no way in, while a
+ * open and the host runs a core node; with none, [content] sees no picker and the chat bar offers no way in, while a
  * view the layout already shows keeps its close. A host that bound no source is left as it was, so a picker provided
  * directly (a test's) is not replaced.
  */

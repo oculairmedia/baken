@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 
@@ -80,6 +83,16 @@ internal class PairedConversation(
             attachedScope = null
             active = null
         }
+    }
+
+    override suspend fun awaitQueueAttachment(target: String): String? {
+        // Selecting a core is not consent to dial a transport endpoint. Wait for explicit Verify.
+        val prompt = withTimeoutOrNull(2.minutes) { state.first { it?.selected != null || it?.error == true } }
+        if (prompt?.selected == null) return "Verify the paired destination before resuming"
+        val turn = active ?: return "The paired destination disconnected"
+        val owner = attachedScope ?: return "The paired destination disconnected"
+        turn.routeQueuedMessages(target, owner)
+        return null
     }
 
     override fun detach() {

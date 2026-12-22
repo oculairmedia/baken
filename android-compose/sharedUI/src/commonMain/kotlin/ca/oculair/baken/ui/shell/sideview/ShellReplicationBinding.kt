@@ -1,5 +1,11 @@
 package ca.oculair.baken.ui.shell.sideview
 
+import ca.oculair.baken.data.node.placement.ReplicationIndicator
+import ca.oculair.baken.ui.shell.placement.tone
+import ca.oculair.baken.sharedui.resources.agent_host_online
+import ca.oculair.baken.sharedui.resources.agent_host_offline
+import ca.oculair.baken.sharedui.resources.agent_host_moving
+import ca.oculair.baken.sharedui.resources.agent_host_behind
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -13,6 +19,9 @@ import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.shell_replication_not_shown
 import ca.oculair.baken.sharedui.resources.shell_replication_side_lane_full
 import ca.oculair.baken.sharedui.resources.shell_replication_this_device
+import ca.oculair.baken.ui.chat.placement.ChatExecution
+import ca.oculair.baken.ui.chat.placement.ChatMoves
+import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import ca.oculair.baken.ui.shell.placement.LocalAgentReplicationSource
 import ca.oculair.baken.ui.shell.placement.LocalShellAgentReplication
 import ca.oculair.baken.ui.shell.placement.ShellAgentReplication
@@ -25,7 +34,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Binds the open [agent]'s indicator from the host's [LocalAgentReplicationSource] for [content]: one core subscription
  * while the agent is in view, closed when it changes or leaves. Tapping the agent panel chip shows the members view
- * beside the page in [members]' layout; tapping the header chip opens the "Run [agent] on" picker via
+ * beside the page in [members]' layout; the chat bar’s Run on action opens the "Run [agent] on" picker via
  * [LocalExecutionToggle].
  */
 @Composable
@@ -51,11 +60,31 @@ internal fun ProvideShellReplication(agent: AgentId?, members: MembersWayIn, con
     val openExecution = remember(executionToggle) {
         executionToggle?.let { toggle -> { if (!toggle.shown) toggle.toggle() } }
     }
-    val provided = remember(snapshot, openMembers, openExecution) {
-        snapshot.replication?.let { ShellAgentReplication(it, openMembers, snapshot.confirmedHost, openExecution) }
+    val provided = remember(snapshot, openMembers) {
+        snapshot.replication?.let { ShellAgentReplication(it, openMembers) }
     }
     val badge = remember(provided) { provided?.let { shown -> @Composable { ShellReplicationChip(shown) } } }
-    CompositionLocalProvider(LocalShellAgentReplication provides provided, LocalAgentPlacementBadge provides badge, content = content)
+    val moves = remember(agent, source) { ChatMoves() }
+    val indicator = snapshot.replication?.indicator
+    val status = indicator?.hostStatus()
+    val execution = remember(snapshot, status, openExecution, moves) {
+        ChatExecution(snapshot.confirmedHost, indicator?.tone(), status, openExecution, moves)
+    }
+    CompositionLocalProvider(
+        LocalShellAgentReplication provides provided,
+        LocalAgentPlacementBadge provides badge,
+        LocalChatExecution provides execution,
+        content = content,
+    )
+}
+
+@Composable
+private fun ReplicationIndicator.hostStatus(): String = when (this) {
+    is ReplicationIndicator.Behind -> stringResource(Res.string.agent_host_behind, entries)
+    ReplicationIndicator.Moving -> stringResource(Res.string.agent_host_moving)
+    is ReplicationIndicator.HolderOffline, ReplicationIndicator.NoHolder -> stringResource(Res.string.agent_host_offline)
+    ReplicationIndicator.CaughtUp, ReplicationIndicator.RemoteHolder, ReplicationIndicator.HeldHere ->
+        stringResource(Res.string.agent_host_online)
 }
 
 private data class ReplicationSnapshot(val replication: AgentReplication?, val confirmedHost: String?)

@@ -25,6 +25,7 @@ internal data class ComposerModel(
     val mode: ChatSurfaceMode,
     val onIntent: (ChatSurfaceIntent) -> Unit,
     val decisions: ComposerDecisions,
+    val dynamicBar: Boolean = false,
 ) {
     val streaming: Boolean get() = uiState.isStreaming
 

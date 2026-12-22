@@ -7042,6 +7042,7 @@ abstract interface ca.oculair.baken.data.chat.branch/ConversationHolder { // ca.
     abstract fun detach() // ca.oculair.baken.data.chat.branch/ConversationHolder.detach|detach(){}[0]
     abstract fun select(kotlin/String) // ca.oculair.baken.data.chat.branch/ConversationHolder.select|select(kotlin.String){}[0]
     abstract fun send(kotlin/String, kotlin/Function0<kotlin/Unit>) // ca.oculair.baken.data.chat.branch/ConversationHolder.send|send(kotlin.String;kotlin.Function0<kotlin.Unit>){}[0]
+    open suspend fun awaitQueueAttachment(kotlin/String): kotlin/String? // ca.oculair.baken.data.chat.branch/ConversationHolder.awaitQueueAttachment|awaitQueueAttachment(kotlin.String){}[0]
 }
 
 abstract interface ca.oculair.baken.data.chat.branch/ConversationHolderSource { // ca.oculair.baken.data.chat.branch/ConversationHolderSource|null[0]
@@ -9580,6 +9581,7 @@ abstract interface ca.oculair.baken.ui.chat.session/ChatSendQueueActions { // ca
     abstract fun cancelQueuedSend(ca.oculair.baken.data.chat.send/QueuedSendId) // ca.oculair.baken.ui.chat.session/ChatSendQueueActions.cancelQueuedSend|cancelQueuedSend(ca.oculair.baken.data.chat.send.QueuedSendId){}[0]
     abstract fun resumeSendQueue() // ca.oculair.baken.ui.chat.session/ChatSendQueueActions.resumeSendQueue|resumeSendQueue(){}[0]
     abstract fun sendQueuedNow(ca.oculair.baken.data.chat.send/QueuedSendId) // ca.oculair.baken.ui.chat.session/ChatSendQueueActions.sendQueuedNow|sendQueuedNow(ca.oculair.baken.data.chat.send.QueuedSendId){}[0]
+    open fun queueMove(ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move, ca.oculair.baken.data.chat.send/QueuedSendId? = ...): kotlin/Boolean // ca.oculair.baken.ui.chat.session/ChatSendQueueActions.queueMove|queueMove(ca.oculair.baken.data.chat.send.kinds.QueuedKind.Move;ca.oculair.baken.data.chat.send.QueuedSendId?){}[0]
 }
 
 abstract interface ca.oculair.baken.ui.chat.session/ChatSendQueueSource { // ca.oculair.baken.ui.chat.session/ChatSendQueueSource|null[0]
@@ -9591,6 +9593,7 @@ abstract interface ca.oculair.baken.ui.chat.session/ChatSendQueueSource { // ca.
     abstract fun cancel(ca.oculair.baken.data.chat.send/QueuedSendId) // ca.oculair.baken.ui.chat.session/ChatSendQueueSource.cancel|cancel(ca.oculair.baken.data.chat.send.QueuedSendId){}[0]
     abstract fun resume() // ca.oculair.baken.ui.chat.session/ChatSendQueueSource.resume|resume(){}[0]
     abstract fun sendNow(ca.oculair.baken.data.chat.send/QueuedSendId) // ca.oculair.baken.ui.chat.session/ChatSendQueueSource.sendNow|sendNow(ca.oculair.baken.data.chat.send.QueuedSendId){}[0]
+    open fun move(ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move, ca.oculair.baken.data.chat.send/QueuedSendId?): kotlin/Boolean // ca.oculair.baken.ui.chat.session/ChatSendQueueSource.move|move(ca.oculair.baken.data.chat.send.kinds.QueuedKind.Move;ca.oculair.baken.data.chat.send.QueuedSendId?){}[0]
 }
 
 abstract interface ca.oculair.baken.ui.chat.session/ChatSessionPort { // ca.oculair.baken.ui.chat.session/ChatSessionPort|null[0]
@@ -12918,6 +12921,25 @@ sealed interface ca.oculair.baken.data.chat.runtime/SubagentProvenance { // ca.o
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.runtime/SubagentProvenance.Unknown.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.runtime/SubagentProvenance.Unknown.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.chat.runtime/SubagentProvenance.Unknown.toString|toString(){}[0]
+    }
+}
+
+sealed interface ca.oculair.baken.data.chat.send.kinds/QueuedKind { // ca.oculair.baken.data.chat.send.kinds/QueuedKind|null[0]
+    final class Move : ca.oculair.baken.data.chat.send.kinds/QueuedKind { // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move|null[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin.coroutines/SuspendFunction0<kotlin/String?>) // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move.<init>|<init>(kotlin.String;kotlin.String;kotlin.coroutines.SuspendFunction0<kotlin.String?>){}[0]
+
+        final val execute // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move.execute|{}execute[0]
+            final fun <get-execute>(): kotlin.coroutines/SuspendFunction0<kotlin/String?> // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move.execute.<get-execute>|<get-execute>(){}[0]
+        final val name // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move.name|{}name[0]
+            final fun <get-name>(): kotlin/String // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move.name.<get-name>|<get-name>(){}[0]
+        final val target // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move.target|{}target[0]
+            final fun <get-target>(): kotlin/String // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move.target.<get-target>|<get-target>(){}[0]
+    }
+
+    final object Message : ca.oculair.baken.data.chat.send.kinds/QueuedKind { // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Message|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Message.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Message.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Message.toString|toString(){}[0]
     }
 }
 
@@ -31900,6 +31922,7 @@ abstract class ca.oculair.baken.ui.chat.session/ChatExtensionActions : ca.oculai
     open fun forkFromMessage(ca.oculair.baken.data.model/UiMessage, kotlin/String?) // ca.oculair.baken.ui.chat.session/ChatExtensionActions.forkFromMessage|forkFromMessage(ca.oculair.baken.data.model.UiMessage;kotlin.String?){}[0]
     open fun loadOlderMessages() // ca.oculair.baken.ui.chat.session/ChatExtensionActions.loadOlderMessages|loadOlderMessages(){}[0]
     open fun markA2uiSnackbarShown(ca.oculair.baken.ui.chat.session/A2uiSnackbarId) // ca.oculair.baken.ui.chat.session/ChatExtensionActions.markA2uiSnackbarShown|markA2uiSnackbarShown(ca.oculair.baken.ui.chat.session.A2uiSnackbarId){}[0]
+    open fun queueMove(ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move, ca.oculair.baken.data.chat.send/QueuedSendId?): kotlin/Boolean // ca.oculair.baken.ui.chat.session/ChatExtensionActions.queueMove|queueMove(ca.oculair.baken.data.chat.send.kinds.QueuedKind.Move;ca.oculair.baken.data.chat.send.QueuedSendId?){}[0]
     open fun refreshGoalStatus() // ca.oculair.baken.ui.chat.session/ChatExtensionActions.refreshGoalStatus|refreshGoalStatus(){}[0]
     open fun releaseOlderMessages() // ca.oculair.baken.ui.chat.session/ChatExtensionActions.releaseOlderMessages|releaseOlderMessages(){}[0]
     open fun rerun(ca.oculair.baken.data.model/UiMessage) // ca.oculair.baken.ui.chat.session/ChatExtensionActions.rerun|rerun(ca.oculair.baken.data.model.UiMessage){}[0]
@@ -42868,6 +42891,7 @@ final class ca.oculair.baken.data.chat.send/ChatSendQueueControls { // ca.oculai
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Map<ca.oculair.baken.data.chat.send/QueueConversationId, ca.oculair.baken.data.chat.send/ConversationSendQueue>> // ca.oculair.baken.data.chat.send/ChatSendQueueControls.state.<get-state>|<get-state>(){}[0]
 
     final fun cancel(ca.oculair.baken.data.chat.send/QueuedSendId): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendQueueControls.cancel|cancel(ca.oculair.baken.data.chat.send.QueuedSendId){}[0]
+    final fun move(ca.oculair.baken.data.chat.send/QueueConversationId, ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move, ca.oculair.baken.data.chat.send/QueuedSendId? = ...): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendQueueControls.move|move(ca.oculair.baken.data.chat.send.QueueConversationId;ca.oculair.baken.data.chat.send.kinds.QueuedKind.Move;ca.oculair.baken.data.chat.send.QueuedSendId?){}[0]
     final fun resume(ca.oculair.baken.data.chat.send/QueueConversationId): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendQueueControls.resume|resume(ca.oculair.baken.data.chat.send.QueueConversationId){}[0]
     final fun sendNow(ca.oculair.baken.data.chat.send/QueuedSendId): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendQueueControls.sendNow|sendNow(ca.oculair.baken.data.chat.send.QueuedSendId){}[0]
 }
@@ -42926,7 +42950,7 @@ final class ca.oculair.baken.data.chat.send/OutboundMessageCreate { // ca.oculai
 }
 
 final class ca.oculair.baken.data.chat.send/QueuedChatSend { // ca.oculair.baken.data.chat.send/QueuedChatSend|null[0]
-    constructor <init>(ca.oculair.baken.data.chat.send/QueuedSendId, ca.oculair.baken.data.chat.send/QueueConversationId, kotlin/String, kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image> = ..., kotlin/Long = ...) // ca.oculair.baken.data.chat.send/QueuedChatSend.<init>|<init>(ca.oculair.baken.data.chat.send.QueuedSendId;ca.oculair.baken.data.chat.send.QueueConversationId;kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>;kotlin.Long){}[0]
+    constructor <init>(ca.oculair.baken.data.chat.send/QueuedSendId, ca.oculair.baken.data.chat.send/QueueConversationId, kotlin/String, kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image> = ..., kotlin/Long = ..., ca.oculair.baken.data.chat.send.kinds/QueuedKind = ..., kotlin/String? = ..., kotlin/Boolean = ...) // ca.oculair.baken.data.chat.send/QueuedChatSend.<init>|<init>(ca.oculair.baken.data.chat.send.QueuedSendId;ca.oculair.baken.data.chat.send.QueueConversationId;kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>;kotlin.Long;ca.oculair.baken.data.chat.send.kinds.QueuedKind;kotlin.String?;kotlin.Boolean){}[0]
 
     final val attachments // ca.oculair.baken.data.chat.send/QueuedChatSend.attachments|{}attachments[0]
         final fun <get-attachments>(): kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image> // ca.oculair.baken.data.chat.send/QueuedChatSend.attachments.<get-attachments>|<get-attachments>(){}[0]
@@ -42934,8 +42958,14 @@ final class ca.oculair.baken.data.chat.send/QueuedChatSend { // ca.oculair.baken
         final fun <get-attempt>(): kotlin/Long // ca.oculair.baken.data.chat.send/QueuedChatSend.attempt.<get-attempt>|<get-attempt>(){}[0]
     final val conversationId // ca.oculair.baken.data.chat.send/QueuedChatSend.conversationId|{}conversationId[0]
         final fun <get-conversationId>(): ca.oculair.baken.data.chat.send/QueueConversationId // ca.oculair.baken.data.chat.send/QueuedChatSend.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+    final val executing // ca.oculair.baken.data.chat.send/QueuedChatSend.executing|{}executing[0]
+        final fun <get-executing>(): kotlin/Boolean // ca.oculair.baken.data.chat.send/QueuedChatSend.executing.<get-executing>|<get-executing>(){}[0]
+    final val failure // ca.oculair.baken.data.chat.send/QueuedChatSend.failure|{}failure[0]
+        final fun <get-failure>(): kotlin/String? // ca.oculair.baken.data.chat.send/QueuedChatSend.failure.<get-failure>|<get-failure>(){}[0]
     final val id // ca.oculair.baken.data.chat.send/QueuedChatSend.id|{}id[0]
         final fun <get-id>(): ca.oculair.baken.data.chat.send/QueuedSendId // ca.oculair.baken.data.chat.send/QueuedChatSend.id.<get-id>|<get-id>(){}[0]
+    final val kind // ca.oculair.baken.data.chat.send/QueuedChatSend.kind|{}kind[0]
+        final fun <get-kind>(): ca.oculair.baken.data.chat.send.kinds/QueuedKind // ca.oculair.baken.data.chat.send/QueuedChatSend.kind.<get-kind>|<get-kind>(){}[0]
     final val text // ca.oculair.baken.data.chat.send/QueuedChatSend.text|{}text[0]
         final fun <get-text>(): kotlin/String // ca.oculair.baken.data.chat.send/QueuedChatSend.text.<get-text>|<get-text>(){}[0]
 
@@ -42944,7 +42974,10 @@ final class ca.oculair.baken.data.chat.send/QueuedChatSend { // ca.oculair.baken
     final fun component3(): kotlin/String // ca.oculair.baken.data.chat.send/QueuedChatSend.component3|component3(){}[0]
     final fun component4(): kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image> // ca.oculair.baken.data.chat.send/QueuedChatSend.component4|component4(){}[0]
     final fun component5(): kotlin/Long // ca.oculair.baken.data.chat.send/QueuedChatSend.component5|component5(){}[0]
-    final fun copy(ca.oculair.baken.data.chat.send/QueuedSendId = ..., ca.oculair.baken.data.chat.send/QueueConversationId = ..., kotlin/String = ..., kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image> = ..., kotlin/Long = ...): ca.oculair.baken.data.chat.send/QueuedChatSend // ca.oculair.baken.data.chat.send/QueuedChatSend.copy|copy(ca.oculair.baken.data.chat.send.QueuedSendId;ca.oculair.baken.data.chat.send.QueueConversationId;kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>;kotlin.Long){}[0]
+    final fun component6(): ca.oculair.baken.data.chat.send.kinds/QueuedKind // ca.oculair.baken.data.chat.send/QueuedChatSend.component6|component6(){}[0]
+    final fun component7(): kotlin/String? // ca.oculair.baken.data.chat.send/QueuedChatSend.component7|component7(){}[0]
+    final fun component8(): kotlin/Boolean // ca.oculair.baken.data.chat.send/QueuedChatSend.component8|component8(){}[0]
+    final fun copy(ca.oculair.baken.data.chat.send/QueuedSendId = ..., ca.oculair.baken.data.chat.send/QueueConversationId = ..., kotlin/String = ..., kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image> = ..., kotlin/Long = ..., ca.oculair.baken.data.chat.send.kinds/QueuedKind = ..., kotlin/String? = ..., kotlin/Boolean = ...): ca.oculair.baken.data.chat.send/QueuedChatSend // ca.oculair.baken.data.chat.send/QueuedChatSend.copy|copy(ca.oculair.baken.data.chat.send.QueuedSendId;ca.oculair.baken.data.chat.send.QueueConversationId;kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>;kotlin.Long;ca.oculair.baken.data.chat.send.kinds.QueuedKind;kotlin.String?;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.send/QueuedChatSend.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.send/QueuedChatSend.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.chat.send/QueuedChatSend.toString|toString(){}[0]
@@ -59961,6 +59994,7 @@ final class ca.oculair.baken.data.node.control/ExecutionPicker { // ca.oculair.b
     final fun choose(ca.oculair.baken.data.node.core/CoreNodeId, ca.oculair.baken.data.node.control/ExecutionAction) // ca.oculair.baken.data.node.control/ExecutionPicker.choose|choose(ca.oculair.baken.data.node.core.CoreNodeId;ca.oculair.baken.data.node.control.ExecutionAction){}[0]
     final fun retryMove(ca.oculair.baken.data.node.core/CoreNodeId) // ca.oculair.baken.data.node.control/ExecutionPicker.retryMove|retryMove(ca.oculair.baken.data.node.core.CoreNodeId){}[0]
     final fun retryPlacement() // ca.oculair.baken.data.node.control/ExecutionPicker.retryPlacement|retryPlacement(){}[0]
+    final suspend fun executeMove(ca.oculair.baken.data.node.core/CoreNodeId): kotlin/String? // ca.oculair.baken.data.node.control/ExecutionPicker.executeMove|executeMove(ca.oculair.baken.data.node.core.CoreNodeId){}[0]
 }
 
 final class ca.oculair.baken.data.node.control/ExecutionPickerInput { // ca.oculair.baken.data.node.control/ExecutionPickerInput|null[0]
@@ -84519,6 +84553,7 @@ final class ca.oculair.baken.ui.chat.session/CoordinatorSendQueue : ca.oculair.b
         final fun <get-queue>(): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.chat.send/ConversationSendQueue> // ca.oculair.baken.ui.chat.session/CoordinatorSendQueue.queue.<get-queue>|<get-queue>(){}[0]
 
     final fun cancel(ca.oculair.baken.data.chat.send/QueuedSendId) // ca.oculair.baken.ui.chat.session/CoordinatorSendQueue.cancel|cancel(ca.oculair.baken.data.chat.send.QueuedSendId){}[0]
+    final fun move(ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move, ca.oculair.baken.data.chat.send/QueuedSendId?): kotlin/Boolean // ca.oculair.baken.ui.chat.session/CoordinatorSendQueue.move|move(ca.oculair.baken.data.chat.send.kinds.QueuedKind.Move;ca.oculair.baken.data.chat.send.QueuedSendId?){}[0]
     final fun resume() // ca.oculair.baken.ui.chat.session/CoordinatorSendQueue.resume|resume(){}[0]
     final fun sendNow(ca.oculair.baken.data.chat.send/QueuedSendId) // ca.oculair.baken.ui.chat.session/CoordinatorSendQueue.sendNow|sendNow(ca.oculair.baken.data.chat.send.QueuedSendId){}[0]
 }

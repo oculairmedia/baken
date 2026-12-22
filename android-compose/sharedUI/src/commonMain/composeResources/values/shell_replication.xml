@@ -7,7 +7,6 @@
     <string name="shell_replication_moving">Moving to %1$s</string>
     <string name="shell_replication_no_holder">Not running anywhere</string>
     <string name="shell_replication_open_members">Open devices</string>
-    <string name="shell_replication_open_execution">Change where this agent runs</string>
     <string name="shell_replication_this_device">This device</string>
     <string name="shell_replication_side_lane_full">The side area already holds %1$d views. Close one of them to make room for Devices.</string>
     <string name="shell_replication_not_shown">The layout changed before Devices could be shown. Try again.</string>

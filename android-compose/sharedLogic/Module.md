@@ -255,6 +255,10 @@ Target-conversation selection when following an inter-agent message. Sender and 
 
 Chat-session state, reducers and host-facing runtime contracts. Backend selection, conversation loading, composer gates, interruption and viewport-follow policy live outside platform screen implementations. Keep platform ViewModels and composable rendering outside session state; provide backend effects through [ChatGateway](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.runtime/-chat-gateway/index.html), [BackendConfigStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.runtime/-backend-config-store/index.html) and [ChatRunInterruptHost](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.runtime/-chat-run-interrupt-host/index.html).
 
+# Package ca.oculair.baken.data.chat.send.kinds
+
+Local message and placement operations held by the per-conversation chat queue.
+
 # Package ca.oculair.baken.data.chat.send
 
 Portable chat send orchestration shared by Android and Desktop. `ChatSendCoordinator` owns lifecycle serialization, agent/generation gates and ordered routing. `ConversationTurnRegistry` is the sole conversation/alias index; `ConversationTurnState` retains each conversation's identity, replay fences and delivery evidence. Incoming ownership and delivery policies operate on those existing objects, and `IncomingTurnProjection` writes transport content and retains the existing pre-conversation delta buffer. `ConversationChatUi` applies the single dynamic foreground rule at each effect, after suspending writes; no active selection remains permissive, while global disconnect callbacks retain their global semantics.

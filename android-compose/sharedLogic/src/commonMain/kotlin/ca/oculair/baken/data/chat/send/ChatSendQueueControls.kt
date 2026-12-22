@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.transport.WsChatBridge
 import ca.oculair.baken.data.transport.api.TurnStopOutcome
@@ -24,7 +25,11 @@ class ChatSendQueueControls internal constructor(
     /** Every conversation's queued messages, in run order. */
     val state: StateFlow<SendQueues>,
 ) {
-    /** Drops one queued message; it never reached the server, so nothing else needs undoing. */
+    /** Queues a placement change in the same conversation as ordinary messages. */
+    fun move(conversation: QueueConversationId, move: QueuedKind.Move, edit: QueuedSendId? = null): Job =
+        scope.launch { driver.move(conversation, move, edit) }
+
+    /** Removes an item that has not begun execution. */
     fun cancel(id: QueuedSendId): Job = scope.launch { driver.cancel(id) }
 
     /** Aborts the running turn and runs [id] next, ahead of anything queued before it. */

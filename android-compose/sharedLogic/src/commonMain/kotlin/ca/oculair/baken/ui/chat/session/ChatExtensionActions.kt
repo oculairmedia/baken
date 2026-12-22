@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.session
 
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.model.process.ProcessId
 
 import ca.oculair.baken.data.a2ui.A2uiAction
@@ -97,6 +98,8 @@ private class BranchExtensions(
 }
 
 private class SendQueueExtensions(private val queue: ChatSendQueueSource?) : ChatSendQueueActions {
+    override fun queueMove(move: QueuedKind.Move, edit: QueuedSendId?): Boolean = queue?.move(move, edit) == true
+
     override fun cancelQueuedSend(id: QueuedSendId) = queue?.cancel(id) ?: Unit
 
     override fun sendQueuedNow(id: QueuedSendId) = queue?.sendNow(id) ?: Unit

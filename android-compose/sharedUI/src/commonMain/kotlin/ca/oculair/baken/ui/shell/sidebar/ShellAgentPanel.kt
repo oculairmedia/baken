@@ -45,10 +45,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -305,7 +305,6 @@ private fun ShellAgentOverflowMenu(frame: ShellPanelFrame) {
     val actions = frame.actions
     var menuOpen by remember { mutableStateOf(false) }
     val sharedNotes = sharedNotesMenuItem()
-    val execution = executionMenuItem()
     Box {
         LettaIconButton(
             icon = LettaButtonIcon(
@@ -327,7 +326,6 @@ private fun ShellAgentOverflowMenu(frame: ShellPanelFrame) {
                 LettaMenuItem(label = "Archived chats") { frame.onOpenDialog(ShellPanelDialog.Archived) },
                 state.chatOptions?.let { LettaMenuItem(label = "Chat options") { frame.onOpenDialog(ShellPanelDialog.ChatOptions) } },
                 sharedNotes,
-                execution,
                 LettaMenuItem(label = "Settings", onClick = actions.onOpenSettings),
             ),
         )
