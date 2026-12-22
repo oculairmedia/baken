@@ -2,6 +2,7 @@ package ca.oculair.baken.data.node.core.enrollment
 
 import ca.oculair.baken.core.ffi.SignedMembershipOp
 import ca.oculair.baken.data.controller.node.iroh.AtomicJsonFile
+import ca.oculair.baken.data.controller.node.iroh.FilePairedPeerStore
 import ca.oculair.baken.data.controller.node.iroh.PairedPeer
 import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.data.node.membership.AdmissionKey
@@ -48,6 +49,7 @@ internal data class DesktopEnvelope(val id: String, val hex: String) {
 /** One exclusive slot, including during signer calls. Never recreate missing state on resume. */
 internal class DesktopSlot(directory: File) {
     private val path = directory.resolve("receipt.json").toPath()
+    private val peers = directory.resolve("peers.json").toPath()
     private val bootstrap = directory.resolve("membership").toPath()
 
     fun create(issue: () -> DesktopReceipt) = AtomicJsonFile.withProcessLock(path) {
@@ -73,6 +75,12 @@ internal class DesktopSlot(directory: File) {
         val after = change(before)
         if (before != after) write(after)
         after
+    }
+
+    /** The exclusive launcher's file store returns null for missing or blank storage too. Only a
+     * readable inventory with the selected endpoint absent confirms removal after a lost callback. */
+    fun confirmsRemoval(endpoint: String): Boolean = AtomicJsonFile.withProcessLock(peers) {
+        AtomicJsonFile.readOrNull(peers) != null && FilePairedPeerStore(peers).get(endpoint) == null
     }
 
     fun publish(genesis: SignedMembershipOp, add: DesktopEnvelope) {

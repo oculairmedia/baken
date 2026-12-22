@@ -40,8 +40,9 @@ internal class DesktopRoute(private val scope: CoroutineScope, private val withd
     }
 
     @Synchronized
-    fun clear() {
+    fun clear(endpoint: String? = null) {
         val session = active ?: return
+        if (endpoint != null && session.record.key.consent.endpoint.value != endpoint) return
         active = null
         session.watcher.cancel()
         withdraw()

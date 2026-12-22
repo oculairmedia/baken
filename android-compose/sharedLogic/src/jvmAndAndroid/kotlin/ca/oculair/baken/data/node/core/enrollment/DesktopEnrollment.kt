@@ -2,6 +2,7 @@ package ca.oculair.baken.data.node.core.enrollment
 
 import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
+import ca.oculair.baken.data.controller.node.iroh.PairedPeer
 import ca.oculair.baken.data.controller.node.iroh.PendingPairingInvite
 import ca.oculair.baken.data.node.info.IrohEd25519Verifier
 import ca.oculair.baken.data.node.info.NodeCoreBinding
@@ -14,9 +15,11 @@ import ca.oculair.baken.data.node.membership.PairingEnrollment
 import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.transport.iroh.IrohDiagnostics
 import computer.iroh.Connection
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 
 /** The owner must approve both grants. Neither follows from merely scanning a pair link. */
 internal data class DesktopOffer(
@@ -76,16 +79,11 @@ internal class DesktopEnrollment(
 
     suspend fun resume(connection: Connection, proof: NodeCoreBinding): EnrollmentResult = withContext(Dispatchers.IO) {
         if (!enabled()) return@withContext EnrollmentResult.DISABLED
-        val receipt = slot.load()
-        if (receipt.retired) {
-            finishRetirement()
-            return@withContext EnrollmentResult.RESTRICTED
-        }
         val endpoint = connection.endpoint()
-        val peer = pairing.peer(endpoint.value)
+        val (receipt, peer) = reconcile(endpoint) ?: return@withContext EnrollmentResult.RESTRICTED
         val session = EnrollmentSession(
             endpoint, NodeInfo(coreBinding = proof), version = 1, native = true, participating = enabled(),
-            unrestricted = authorized(receipt) && connection.live(), agentScoped = peer?.agentIds != null,
+            unrestricted = authorized(receipt, peer) && connection.live(), agentScoped = peer?.agentIds != null,
         )
         val port = DesktopAdmission(slot, authority, { authorized(it) && connection.live() }) {
             route.activate(connection, it)
@@ -96,32 +94,66 @@ internal class DesktopEnrollment(
 
     /** Recheck on handoff to the managed worker, and again before dialing its core address. */
     fun permits(core: String): Boolean {
-        val receipt = slot.load()
-        return route.permits(core, receipt.record(), authorized(receipt))
+        var permitted = false
+        reconcile { receipt, peer ->
+            permitted = route.permits(core, receipt.record(), authorized(receipt, peer))
+        }
+        return permitted
     }
 
     private fun enabled() = !closed && participating()
 
-    private fun authorized(receipt: DesktopReceipt): Boolean {
+    private fun authorized(receipt: DesktopReceipt, peer: PairedPeer? = readInventory { receipt.endpoint?.let(pairing::peer) }): Boolean {
         if (!enabled() || receipt.retired) return false
-        if (receipt.genesis != authority.genesis.opId) return false
-        val peer = receipt.endpoint?.let(pairing::peer) ?: return false
+        if (receipt.genesis != authority.genesis.opId || peer == null) return false
         return peer.pairedAtMs == receipt.pairedAt && peer.agentIds == null && IrohPeerCapabilities.ADMIN_FULL in peer.capabilities
     }
 
-    private fun retire(endpoint: String) {
-        if (slot.load().endpoint != endpoint) return
-        try {
-            slot.update { it.copy(retired = true) }
-        } finally {
-            route.clear()
+    /** Use activation's lock order (slot then route). Only the pinned endpoint can drive recovery. */
+    private fun reconcile(
+        caller: TransportPeerId? = null,
+        inspect: (DesktopReceipt, PairedPeer) -> Unit = { _, _ -> },
+    ): Pair<DesktopReceipt, PairedPeer>? {
+        var snapshot: Pair<DesktopReceipt, PairedPeer>? = null
+        val receipt = slot.update { stored ->
+            val endpoint = stored.endpoint ?: return@update stored
+            if (caller != null && endpoint != caller.value) return@update stored
+            if (stored.retired) {
+                route.clear(endpoint)
+                return@update stored
+            }
+            val observation = readInventory {
+                val peer = pairing.peer(endpoint)
+                peer to (peer == null && slot.confirmsRemoval(endpoint))
+            }
+            val peer = observation?.first
+            if (peer == null) {
+                route.clear(endpoint)
+                val removed = observation?.second == true && stored.genesis == authority.genesis.opId
+                return@update if (removed) stored.copy(retired = true) else stored
+            }
+            snapshot = stored to peer
+            inspect(stored, peer)
+            stored
         }
-        finishRetirement()
+        if (receipt.retired && receipt.revoke == null && (caller == null || caller.value == receipt.endpoint)) {
+            finishRetirement()
+        }
+        return snapshot
+    }
+
+    private fun retire(endpoint: String) {
+        val receipt = try {
+            slot.update { if (it.endpoint == endpoint) it.copy(retired = true) else it }
+        } finally {
+            route.clear(endpoint)
+        }
+        if (receipt.endpoint == endpoint) finishRetirement()
     }
 
     /** A retired add without a revoke is durable pending work, even after transport removal. */
     private fun finishRetirement() = slot.update { receipt ->
-        if (receipt.genesis != authority.genesis.opId) return@update receipt
+        if (!receipt.retired || receipt.genesis != authority.genesis.opId) return@update receipt
         if (receipt.add != null && receipt.revoke == null) {
             receipt.copy(revoke = authority.revoke(receipt))
         } else receipt
@@ -135,3 +167,12 @@ internal class DesktopEnrollment(
 }
 
 private fun Connection.endpoint() = remoteId().use { TransportPeerId(IrohDiagnostics.endpointIdHex(it)) }
+
+/** An unreadable inventory denies use, but cannot establish that a pairing was revoked. */
+private inline fun <T> readInventory(read: () -> T): T? = try {
+    read()
+} catch (_: IOException) {
+    null
+} catch (_: SerializationException) {
+    null
+}

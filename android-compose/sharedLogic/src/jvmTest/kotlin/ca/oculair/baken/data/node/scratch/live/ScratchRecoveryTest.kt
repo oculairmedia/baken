@@ -10,6 +10,9 @@ import ca.oculair.baken.data.node.info.NodeCoreBinding
 import ca.oculair.baken.data.node.membership.EnrollmentResult
 import computer.iroh.Connection
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -18,7 +21,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty
@@ -33,9 +41,9 @@ class ScratchRecoveryTest {
             assertTrue(enrollment.permits(proof.coreNodeId))
             connection.close(0L, byteArrayOf())
             connection.closed()
-            assertFalse(enrollment.permits(proof.coreNodeId))
             withTimeout(5.seconds) { while (withdrawals == 0) delay(10) }
             assertEquals(1, withdrawals)
+            assertFalse(enrollment.permits(proof.coreNodeId))
             assertEquals(accepted, slot.load())
             assertNotNull(accepted.consent())
         }
@@ -114,6 +122,122 @@ class ScratchRecoveryTest {
             assertTrue(authority.verify(retired))
             assertEquals(EnrollmentResult.RESTRICTED, next.resume(connection, proof))
             assertEquals(retired, slot.load())
+        }
+    }
+
+    @Test
+    fun preCommitPermissionCannotWithdrawNewRoute() = trial { connection, proof ->
+        approved(connection).close()
+        val paused = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val first = AtomicBoolean(true)
+        val store = object : PairedPeerStore by peers {
+            override fun get(nodeId: String): PairedPeer? {
+                if (first.compareAndSet(true, false)) {
+                    paused.complete(Unit)
+                    check(release.await(10, TimeUnit.SECONDS))
+                }
+                return peers.get(nodeId)
+            }
+        }
+        open(store).use { enrollment ->
+            coroutineScope {
+                val probe = async(Dispatchers.IO) { enrollment.permits(proof.coreNodeId) }
+                paused.await()
+                val admission = async { enrollment.resume(connection, proof) }
+                // A probe with a pre-commit snapshot must finish before activation can publish its route.
+                val early = try {
+                    withTimeoutOrNull(2.seconds) { admission.await() }
+                } finally {
+                    release.countDown()
+                }
+                assertFalse(probe.await())
+                assertEquals(EnrollmentResult.ACTIVE, admission.await())
+                assertEquals(0, withdrawals)
+                assertTrue(enrollment.permits(proof.coreNodeId))
+                assertNull(early)
+            }
+        }
+    }
+
+    @Test
+    fun recoverFailedRetirementWriteAfterRestart() = trial { connection, proof ->
+        approved(connection).use { enrollment ->
+            assertEquals(EnrollmentResult.ACTIVE, enrollment.resume(connection, proof))
+            val receipt = slot.load()
+            // Fail the receipt update after the real file store has removed the peer.
+            val lock = desktop.dir.parentFile.resolve("receipt.json.lock")
+            check(lock.delete() && lock.mkdir())
+            try {
+                assertTrue(pairing.revoke(assertNotNull(receipt.endpoint)))
+                assertTrue(peers.list().isEmpty())
+                assertEquals(1, withdrawals)
+                assertEquals(receipt, slot.load())
+            } finally {
+                check(lock.delete())
+            }
+        }
+        signerAvailable = false
+        open().use { next ->
+            assertEquals(EnrollmentResult.RESTRICTED, next.resume(connection, proof))
+            assertTrue(slot.load().retired)
+            assertNull(slot.load().revoke)
+            signerAvailable = true
+            assertEquals(EnrollmentResult.RESTRICTED, next.resume(connection, proof))
+            val retired = slot.load()
+            assertNotNull(retired.revoke)
+            assertTrue(authority.verify(retired))
+            assertFalse(next.permits(proof.coreNodeId))
+            assertEquals(retired, slot.load())
+        }
+    }
+
+    @Test
+    fun permissionRecoversRemovalWithoutCallback() = trial { connection, proof ->
+        approved(connection).use { enrollment ->
+            assertEquals(EnrollmentResult.ACTIVE, enrollment.resume(connection, proof))
+            val winner = peers.list().single()
+            val other = winner.copy(nodeId = nodeIdOfSecretKey(desktop.clientKey))
+            peers.save(other)
+            assertTrue(pairing.revoke(other.nodeId))
+            assertTrue(enrollment.permits(proof.coreNodeId))
+            peers.save(other)
+            assertTrue(peers.remove(winner.nodeId))
+            assertFalse(enrollment.permits(proof.coreNodeId))
+            assertEquals(1, withdrawals)
+            val retired = slot.load()
+            assertTrue(retired.retired)
+            assertNotNull(retired.revoke)
+            assertTrue(authority.verify(retired))
+            assertEquals(listOf(other), peers.list())
+            peers.save(winner)
+            assertEquals(EnrollmentResult.RESTRICTED, enrollment.resume(connection, proof))
+            assertEquals(retired, slot.load())
+        }
+    }
+
+    @Test
+    fun unavailablePeerFileIsNotRemoval() = trial { connection, proof ->
+        approved(connection).use { enrollment ->
+            assertEquals(EnrollmentResult.ACTIVE, enrollment.resume(connection, proof))
+            val accepted = slot.load()
+            val file = desktop.dir.parentFile.resolve("peers.json")
+            val backup = desktop.dir.parentFile.resolve("peers.backup")
+            check(file.renameTo(backup))
+            try {
+                assertFalse(enrollment.permits(proof.coreNodeId))
+                assertEquals(EnrollmentResult.RESTRICTED, enrollment.resume(connection, proof))
+                file.writeText("")
+                assertEquals(EnrollmentResult.RESTRICTED, enrollment.resume(connection, proof))
+                file.writeText("[")
+                assertFalse(enrollment.permits(proof.coreNodeId))
+                assertEquals(EnrollmentResult.RESTRICTED, enrollment.resume(connection, proof))
+                assertEquals(accepted, slot.load())
+            } finally {
+                check(backup.renameTo(file))
+            }
+            assertEquals(EnrollmentResult.ACTIVE, enrollment.resume(connection, proof))
+            assertEquals(accepted, slot.load())
         }
     }
 
