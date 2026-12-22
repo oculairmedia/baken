@@ -2,6 +2,8 @@ package ca.oculair.baken.data.node
 
 import ca.oculair.baken.data.controller.extras.ExternalToolRegistry
 import ca.oculair.baken.data.controller.node.iroh.NativeAdmin
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.model.IdFormats
 import ca.oculair.baken.data.node.control.CatalogLineageRoutes
 import ca.oculair.baken.data.node.control.NodeControlMethods
 import ca.oculair.baken.data.node.core.CoreNodeHandle
@@ -96,10 +98,10 @@ class NodeComposition(
         FeedJournalStore(config.hostStateDirectory.toPath().resolve("conversation-feed")).apply {
             val store = config.admin.localBackendDir?.let { LocalBackendAdminStore(java.io.File(it)) }
             if (store != null) settledPrefix = { key ->
-                val conversation = if (key.conversationId.value == "default") {
-                    "conv-default-${key.agentId.value}"
+                val conversation = if (key.conversationId.value == IdFormats.DEFAULT_CONVERSATION_ID) {
+                    IdFormats.defaultConversationIdFor(key.agentId.value)
                 } else key.conversationId.value
-                if (store.conversationRecord(ca.oculair.baken.data.model.ConversationId(conversation), key.agentId) == null) {
+                if (store.conversationRecord(ConversationId(conversation), key.agentId) == null) {
                     emptyList()
                 } else {
                     store.listMessagesProjected(conversation, key.agentId.value, MessagePage(80, null, null, "asc"))
