@@ -7,6 +7,7 @@ import ca.oculair.baken.data.feed.client.FeedReply
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.transport.ChannelTransportState
 import ca.oculair.baken.data.transport.ServerFrame
+import ca.oculair.baken.data.transport.api.AttachedFeeds
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -81,11 +82,11 @@ fun channelFeedRows(
     conversation: ca.oculair.baken.data.model.ConversationId,
 ): ca.oculair.baken.data.feed.client.FeedRowsFactory? {
     val primary = fixedFeedRows(transport, agent, conversation) ?: return null
-    val route = transport.activeTurnEvents as? ConversationFeedRoute ?: return primary
+    val route = transport.activeTurnEvents as? AttachedFeeds ?: return primary
     return { scope ->
         val presented = MutableStateFlow<List<ca.oculair.baken.data.chat.projection.ChatRenderItem>?>(null)
         scope.launch {
-            route.feedTransport(agent, conversation).distinctUntilChanged().flatMapLatest { selected ->
+            route.feedTransport(agent to conversation).distinctUntilChanged().flatMapLatest { selected ->
                 flow {
                     // Discard the previous projection and cursor before reading a different host.
                     if (presented.value != null) emit(emptyList())

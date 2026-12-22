@@ -75,7 +75,7 @@ internal class HolderOrigin(
                     check(candidate.isConnectionAlive && secondary.hostNodeId == destination.nodeId.value)
                     val turn = HolderTurn(secondary, candidate, epoch, ::live)
                     turn.verify()
-                    transport.attachedFeeds.whileAttached(agent, conversation, secondary) { use(turn) }
+                    transport.attachedFeeds.whileAttached(agent to conversation, secondary) { use(turn) }
                 } finally {
                     withContext(NonCancellable) { secondary.close() }
                 }

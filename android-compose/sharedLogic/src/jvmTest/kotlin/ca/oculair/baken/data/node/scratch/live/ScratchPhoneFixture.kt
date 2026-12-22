@@ -315,7 +315,7 @@ private suspend fun verifyController(network: ScratchPhoneNetwork, fixture: Phon
                 if (!holder.attachTo(targetHost.nodeId)) {
                     diagnoseHolderAttachment(channel, admin, seed, targetHost.nodeId)
                 }
-                check(channel.attachedFeeds.feedTransport(seed.agent, unrelated).first() === channel)
+                check(channel.attachedFeeds.feedTransport(seed.agent to unrelated).first() === channel)
                 channel.continueViaHolder(holder, text)
                 check(kotlinx.coroutines.withTimeoutOrNull(10_000) {
                     rows.first { items ->
