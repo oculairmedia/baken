@@ -10,7 +10,7 @@ internal class DesktopAdmission(
     private val slot: DesktopSlot,
     private val authority: DesktopAuthority,
     private val current: (DesktopReceipt) -> Boolean,
-    private val activate: (EnrollmentRecord) -> Boolean,
+    private val activate: (DesktopReceipt) -> Boolean,
 ) : EnrollmentPort {
     private var checked: DesktopReceipt? = null
     var pinConflict = false
@@ -57,10 +57,10 @@ internal class DesktopAdmission(
     override suspend fun routeIfCurrent(active: EnrollmentRecord): Boolean {
         var routed = false
         slot.update { receipt ->
-            if (receipt.record() == active && current(receipt)) {
+            if (receipt == checked?.copy(committed = true) && receipt.record() == active && current(receipt)) {
                 slot.publish(authority.genesis, checkNotNull(receipt.add))
                 if (current(receipt)) {
-                    routed = activate(active)
+                    routed = activate(receipt)
                 }
             }
             receipt

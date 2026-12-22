@@ -3,6 +3,7 @@ package ca.oculair.baken.cli.commands.runtime
 import com.github.ajalt.clikt.parameters.groups.OptionGroup
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
+import ca.oculair.baken.data.node.core.EmbeddedNodePolicy
 import ca.oculair.baken.data.node.core.PlatformSignals
 import ca.oculair.baken.data.node.core.TurnLedgerRegistry
 import ca.oculair.baken.data.node.core.runtime.AlwaysOnCore
@@ -15,11 +16,13 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 
 /** The wrapper never assumes ownership of a backend served over an external WebSocket. */
-internal class WrapperCoreOptions : OptionGroup() {
+internal class WrapperCoreOptions(
+    defaultEnabled: Boolean = System.getenv("BAKEN_CORE_NODE") in setOf("1", "true", "identity"),
+) : OptionGroup() {
     val enabled by option(
         "--core-node",
         help = "Run the Rust node (loopback by default) with --own-app-server (BAKEN_CORE_NODE=1).",
-    ).flag(default = System.getenv("BAKEN_CORE_NODE") in setOf("1", "true", "identity"))
+    ).flag(default = defaultEnabled)
 
     private val dataDir by option(
         "--core-node-dir",
@@ -45,6 +48,13 @@ internal class WrapperCoreOptions : OptionGroup() {
     private val peer by option("--core-peer", help = "Keep a session with this active member (baken-peer:v1:...).")
 
     private val receipt by option("--core-receipt", help = "Write the verified membership and parity to a new file.")
+
+    fun validateLegacyLaunch(ownAppServer: Boolean, backend: File?) {
+        require(!enabled || ownAppServer) { "--core-node requires --own-app-server" }
+        if (backend != null) {
+            require(EmbeddedNodePolicy.legacyBackendAllowed(backend)) { "Reserved managed runtime backend cannot start in legacy mode" }
+        }
+    }
 
     suspend fun connect(core: AlwaysOnCore) {
         peer?.let { core.connectMember(it, receipt?.let(::File)) }
