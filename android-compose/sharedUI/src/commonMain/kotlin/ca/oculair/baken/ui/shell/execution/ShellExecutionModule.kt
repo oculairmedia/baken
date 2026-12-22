@@ -190,17 +190,44 @@ private fun Notices(state: ExecutionPickerState, onRetry: () -> Unit) {
         LettaBusyBar(Modifier.fillMaxWidth().testTag(ExecutionPickerTags.LOADING))
         return
     }
-    if (state.moving) Notice(ExecutionCopy.MOVING, LettaPanelTone.Info)
+    MovingNotice(state.moving)
+    FailureNotice(state)
+    PlacementNotice(state.placementUnknown, onRetry)
+    UnavailableNotice(state.executionUnavailable)
+    EmptyNotice(state)
+}
+
+@Composable
+private fun MovingNotice(moving: Boolean) {
+    if (moving) Notice(ExecutionCopy.MOVING, LettaPanelTone.Info)
+}
+
+@Composable
+private fun FailureNotice(state: ExecutionPickerState) {
     state.failure?.let { Notice(state.refusal ?: it.text, LettaPanelTone.Error) }
-    if (state.placementUnknown) {
+}
+
+@Composable
+private fun PlacementNotice(placementUnknown: Boolean, onRetry: () -> Unit) {
+    if (placementUnknown) {
         val retry = LettaNoticeAction(ExecutionCopy.RETRY, onRetry, ExecutionPickerTags.RETRY)
         val notice = LettaNotice(ExecutionCopy.PLACEMENT_UNKNOWN, LettaPanelTone.Warning, contentTag = ExecutionPickerTags.NOTICE)
         LettaInlineNotice(notice, action = retry)
     }
-    if (state.executionUnavailable) Notice(ExecutionCopy.EXECUTION_UNAVAILABLE, LettaPanelTone.Warning)
-    if (state.targets.isEmpty() && state.failure == null && !state.placementUnknown && !state.executionUnavailable) {
-        Notice(ExecutionCopy.EMPTY, LettaPanelTone.Neutral)
-    }
+}
+
+@Composable
+private fun UnavailableNotice(executionUnavailable: Boolean) {
+    if (executionUnavailable) Notice(ExecutionCopy.EXECUTION_UNAVAILABLE, LettaPanelTone.Warning)
+}
+
+@Composable
+private fun EmptyNotice(state: ExecutionPickerState) {
+    if (state.targets.isNotEmpty()) return
+    if (state.failure != null) return
+    if (state.placementUnknown) return
+    if (state.executionUnavailable) return
+    Notice(ExecutionCopy.EMPTY, LettaPanelTone.Neutral)
 }
 
 @Composable
