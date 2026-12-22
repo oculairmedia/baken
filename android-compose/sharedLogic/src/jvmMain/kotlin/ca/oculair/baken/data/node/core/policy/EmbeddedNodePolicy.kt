@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.core.policy
 
+import ca.oculair.baken.data.node.core.MANAGED_WRITER_RESERVATION
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
