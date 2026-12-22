@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.desktop.lifecycle
 
+import ca.oculair.baken.data.node.core.policy.EmbeddedNodePolicy
 import java.io.File
 import java.io.IOException
 import java.nio.channels.FileChannel
@@ -51,7 +52,10 @@ object DesktopNodeClaim {
      * @throws IOException if the directory cannot be used safely.
      */
     @Throws(IOException::class)
-    fun directory(backend: File): Path = DesktopClaimDirectory.create(backend)
+    fun directory(backend: File): Path {
+        if (!EmbeddedNodePolicy.legacyBackendAllowed(backend)) throw DesktopClaimDirectory.unavailable()
+        return DesktopClaimDirectory.create(backend)
+    }
 
     /** Nucleus's switch from the Windows hot handoff to its exit-before-relaunch install. */
     internal const val HOT_UPDATE_DISABLED = "nucleus.updater.hotUpdate.disabled"

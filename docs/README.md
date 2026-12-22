@@ -401,6 +401,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 - [Remote actions v1](reference/contracts/node/remote-action-v1.md)
 - [Runtime host v1: a real App Server under the core \(amends node-v1 section 6\)](reference/contracts/node/runtime-host-v1.md)
 - [Runtime host v2: managed scratch admission](reference/contracts/node/runtime-host-v2.md)
+- [Runtime host v3: new managed launches](reference/contracts/node/runtime-host-v3.md)
 
 ### reference/contracts/node-carrier
 

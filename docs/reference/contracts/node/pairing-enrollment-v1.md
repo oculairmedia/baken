@@ -85,3 +85,16 @@ the existing managed bootstrap format only after verification and checks the sam
 and live authorization at route use. Closing a session withdraws its route, not consent.
 Revocation invalidates the route even if a signer is absent. Never use a stale bootstrap file
 as permission to connect. This bounded local binding is not a network enrollment protocol.
+
+### PE-4a. Packaged local first enrollment (explicit opt-in)
+
+Only a matched installer may bootstrap a new private pair. Before either
+side creates state the parent must show the Desktop membership preset
+(ui, catalog, catalog.write, approve, store, node.replicate, node.execute,
+node.takeover) and the separate unrestricted transport admin grant. Each
+requires an affirmative decision; a transport invitation is not consent to
+membership. The host owns genesis, invitation and redemption. The Desktop
+owns its key and signs its endpoint binding. Neither side loads the other's
+key. Files cannot stand in for a live authenticated carrier. An interrupted
+first enrollment is unavailable; do not overwrite it on retry. A normal
+disconnect is not revocation; confirmed retirement withdraws running work.

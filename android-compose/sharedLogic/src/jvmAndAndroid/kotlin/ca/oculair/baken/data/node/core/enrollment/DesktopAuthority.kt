@@ -31,7 +31,7 @@ internal fun preStartBinding(shell: ByteArray, core: ByteArray): NodeCoreBinding
 /** PE-4: one designated signer and a direct child of its genesis, not a general membership log. */
 internal class DesktopAuthority(
     val genesis: SignedMembershipOp,
-    private val owner: String,
+    val owner: String,
     private val signingKey: () -> ByteArray?,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {

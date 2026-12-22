@@ -1,0 +1,147 @@
+package ca.oculair.baken.data.node.managed
+
+import ca.oculair.baken.data.node.core.CoreSliceLaunch
+import ca.oculair.baken.data.node.core.policy.EmbeddedNodePolicy
+import ca.oculair.baken.data.node.core.PlatformSignals
+import ca.oculair.baken.data.node.core.ScratchWriter
+import ca.oculair.baken.data.node.core.TurnLedgerRegistry
+
+import ca.oculair.baken.data.controller.extras.ExternalToolRegistry
+import ca.oculair.baken.data.controller.node.IrohRelayConfig
+import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
+import ca.oculair.baken.data.controller.node.iroh.auth.IrohAuthPolicy
+import ca.oculair.baken.data.node.JvmAppServerHttpClients
+import ca.oculair.baken.data.node.NodeAdminConfig
+import ca.oculair.baken.data.node.NodeAdminExtras
+import ca.oculair.baken.data.node.NodeComposition
+import ca.oculair.baken.data.node.NodeConfig
+import ca.oculair.baken.data.node.NodeEndpointConfig
+import ca.oculair.baken.data.node.NodeEndpointParts
+import ca.oculair.baken.data.node.NodeLog
+import ca.oculair.baken.data.node.NodePorts
+import ca.oculair.baken.data.node.core.runtime.AlwaysOnCore
+import ca.oculair.baken.data.node.core.runtime.CoreNodeRuntimeBindings
+import ca.oculair.baken.data.node.core.runtime.HeadlessCoreNetwork
+import ca.oculair.baken.data.node.info.NodeCoreBinding
+import ca.oculair.baken.data.runtime.host.LocalAppServerHost
+import ca.oculair.baken.data.runtime.host.LocalAppServerLaunch
+import ca.oculair.baken.data.runtime.host.LocalAppServerLauncher
+import ca.oculair.baken.data.runtime.host.LocalAppServerLease
+import ca.oculair.baken.data.runtime.supervisor.RuntimeCrashPolicy
+import ca.oculair.baken.data.runtime.supervisor.RuntimeCrashPolicyConfig
+import ca.oculair.baken.data.transport.appserver.AppServerDiscovery
+import ca.oculair.baken.data.transport.http.JvmHttpClients
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+
+/** Explicit installer-only trial. All writer authority comes from the live enrollment carrier. */
+public suspend fun runManagedTrialHost(
+    scope: CoroutineScope,
+    launch: ManagedTrialHostLaunch,
+    exchange: suspend (String) -> NodeCoreBinding,
+    awaitStop: suspend () -> Unit,
+): Unit = coroutineScope {
+    val generation = coroutineContext.job
+    with(launch) {
+        check(!EmbeddedNodePolicy.desktopExplicitlyOff(System.getProperty("baken.coreNode") ?: System.getenv("BAKEN_CORE_NODE")))
+        check(!CoreSliceLaunch.fromSystem().requested)
+        System.setProperty("uniffi.component.baken_core.libraryOverride", library.absolutePath)
+        val dir = pair.resolve("host")
+        val spec = ManagedRootSpec(dir.resolve("managed"), pair.resolve("membership"), hostId,
+            if (reopen) ManagedRootMode.REOPEN else ManagedRootMode.PROVISION, ManagedPairMember.HOST)
+        withManagedPairEnrollment(scope, pair, "baken/managed-trial/1".encodeToByteArray(), {
+            exchange(it.toString())
+        }, onRetired = { generation.cancel(CancellationException("Managed membership retired")) }) { enrollment, host, desktop ->
+            check(host == hostId && desktop == desktopId) { "Managed pair identity mismatch" }
+            val provisioner = ManagedPairProvisioner(enrollment, spec.root.toPath(), pair.resolve("desktop/managed").toPath())
+            ManagedWriterRoot.open(spec, provisioner.authorize(host, desktop, spec)).use { owner ->
+                val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir)
+                runTrialNode(scope, pair, library, owner, runtime, enrollment.pairing, awaitStop)
+                generation.ensureActive()
+                owner.sealStopped(checkNotNull(runtime.child).toHandle())
+            }
+        }
+    }
+}
+
+private suspend fun runTrialNode(
+    scope: CoroutineScope, pair: File, library: File, owner: ManagedWriterRoot,
+    runtime: TrialRuntime, pairing: IrohPairingService, awaitStop: suspend () -> Unit,
+) {
+    val writer = runtime.writer
+    val key = pair.resolve("host/shell.key")
+    val node = NodeComposition(NodeConfig(pair.resolve("host/exposure.json").path, 60_000,
+        NodeEndpointConfig("127.0.0.1:0", key.path, IrohRelayConfig.Disabled),
+        NodeAdminConfig(localBackendDir = writer.backend.path)), NodePorts(JvmAppServerHttpClients, TrialLog), scope)
+    val core = AlwaysOnCore(scope, runtime, writer.store, library,
+        PlatformSignals(flowOf(true), emptyFlow()), HeadlessCoreNetwork(key, "0.0.0.0:0", true, writer.membership))
+    core.installControls(node)
+    val endpoint = node.endpoint(NodeEndpointParts(IrohAuthPolicy.PairedPeersOnly, pairing, placement = core.placement))
+    var lease: LocalAppServerLease? = null
+    try {
+        endpoint.create()
+        val acquired = runtime.appServer.acquire().also { lease = it }
+        val connection = node.connect(acquired, ExternalToolRegistry.factoryDefault())
+        core.start(connection.controller)
+        owner.admitWork()
+        node.installAdminRpc(endpoint, connection, NodeAdminExtras(pairing))
+        node.start(endpoint, connection)
+        awaitStop()
+        check(runtime.child?.isAlive == true) { "Managed child exited" }
+    } finally {
+        withContext(NonCancellable) {
+            try { core.shutdown() } finally {
+                try { endpoint.shutdown() } finally {
+                    try { runtime.stop() } finally { lease?.close() }
+                }
+            }
+        }
+    }
+}
+
+private class TrialRuntime(
+    scope: CoroutineScope, val writer: ScratchWriter, owner: ManagedWriterRoot,
+    private val executable: File, private val entry: File, private val dir: File,
+) : CoreNodeRuntimeBindings() {
+    override val turns = TurnLedgerRegistry()
+    override fun backendDir() = writer.backend
+    override fun lettaEntryPoint() = entry
+    override fun launchEnvironment() = mapOf("PATH" to System.getenv("PATH").orEmpty(), "HOME" to dir.path)
+    override fun runtimeProfileDirectory() = dir.resolve("runtime-profiles")
+    override fun patchStatusFile() = dir.resolve("lcp-patches.status")
+    @Volatile var child: Process? = null
+        private set
+    private val launcher = ManagedTrialLauncher { child = it }
+    private val admitted = object : LocalAppServerLauncher by launcher {
+        override fun start(launch: LocalAppServerLaunch, tokenFile: String, token: String) = owner.duringStartup {
+            launcher.start(launch, tokenFile, token)
+        }
+    }
+    override val appServer = LocalAppServerHost(
+        launcher = admitted,
+        launch = { LocalAppServerLaunch(command = listOf(executable.path), backendDir = writer.backend.path,
+            environment = launchEnvironment() + profileLaunchEnvironment(), workingDirectory = dir.path) },
+        readyz = AppServerDiscovery(JvmHttpClients.create())::readyz,
+        scope = scope, logLine = {},
+        policy = RuntimeCrashPolicy(RuntimeCrashPolicyConfig(maxCrashesInWindow = 1)),
+    )
+    init { reserve(writer) }
+    fun stop() {
+        val descendants = child?.descendants()?.use { it.toList() }.orEmpty()
+        try { appServer.close() } finally { launcher.stopOwned() }
+        check(child?.isAlive != true && descendants.none { it.isAlive }) { "Managed child did not stop" }
+    }
+}
+
+private object TrialLog : NodeLog {
+    override fun info(line: String) = Unit
+    override fun error(line: String) = Unit
+}

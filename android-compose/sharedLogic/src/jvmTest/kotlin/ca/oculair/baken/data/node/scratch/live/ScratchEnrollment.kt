@@ -8,6 +8,8 @@ import ca.oculair.baken.data.controller.node.iroh.PairedPeerStore
 import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
 import ca.oculair.baken.data.node.core.CoreGenesisFile
+import ca.oculair.baken.data.node.managed.ManagedPairProvisioner
+import ca.oculair.baken.data.node.info.NodeCoreBinding
 import ca.oculair.baken.data.node.core.enrollment.DesktopAuthority
 import ca.oculair.baken.data.node.core.enrollment.DesktopEnrollment
 import ca.oculair.baken.data.node.core.enrollment.DesktopSlot
@@ -17,6 +19,7 @@ import ca.oculair.baken.data.node.core.enrollment.preStartBinding
 import ca.oculair.baken.data.transport.iroh.bindLoopbackEndpoint
 import ca.oculair.baken.data.transport.iroh.release
 import computer.iroh.Connection
+import computer.iroh.EndpointTicket
 import java.io.File
 import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +34,7 @@ internal class ScratchEnrollment(private val root: File, private val host: Membe
     private val routes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val slot = DesktopSlot(root)
     private lateinit var enrollment: DesktopEnrollment
+    private lateinit var proof: NodeCoreBinding
     lateinit var pairing: IrohPairingService
     lateinit var authority: DesktopAuthority
     private val ownerGenesis = CoreGenesisFile(root)
@@ -64,7 +68,7 @@ internal class ScratchEnrollment(private val root: File, private val host: Membe
                 check(!root.resolve("membership").exists() && slot.load().core == null)
             }
         }
-        val proof = preStartBinding(desktop.shell, target)
+        proof = preStartBinding(desktop.shell, target)
         session { connection ->
             enrollment = open()
             enabled = false
@@ -90,6 +94,30 @@ internal class ScratchEnrollment(private val root: File, private val host: Membe
 
     fun requireRoute() = check(enrollment.permits(desktop.id))
 
+    fun provisioner() = ManagedPairProvisioner(enrollment, host.managed.toPath(), desktop.managed.toPath())
+
+    suspend fun newSession(use: suspend () -> Unit) = session { connection ->
+        check(enrollment.resume(connection, proof) == EnrollmentResult.ACTIVE)
+        use()
+    }
+
+    suspend fun connectWorker(ticket: String, alpn: ByteArray = scratchPairAlpn): AutoCloseable {
+        requireRoute()
+        val endpoint = bindLoopbackEndpoint(secretKey = desktop.shell)
+        try {
+            val connection = endpoint.connect(EndpointTicket.fromString(ticket).endpointAddr(), alpn)
+            return AutoCloseable {
+                try { connection.close() } finally { kotlinx.coroutines.runBlocking { endpoint.release() } }
+            }
+        } catch (failure: Exception) {
+            endpoint.release()
+            throw failure
+        }
+    }
+
+    fun workerProof() = "${proof.coreNodeId} ${proof.signature}"
+
+
     suspend fun revokeAndReconnect() {
         val endpoint = checkNotNull(slot.load().endpoint)
         check(pairing.revoke(endpoint))
@@ -113,11 +141,10 @@ internal class ScratchEnrollment(private val root: File, private val host: Membe
             store,
             FilePairingInviteStore(root.resolve("invites.json").toPath()),
         )
-        return DesktopEnrollment(pairing, slot, authority, { enabled }, routes) {
-            withdrawals++
+        return DesktopEnrollment(pairing, slot, authority, { enabled }, routes, onRetired = {
             desktop.withdraw()
             host.withdraw()
-        }
+        }) { withdrawals++ }
     }
 
     fun stop() {
@@ -126,7 +153,7 @@ internal class ScratchEnrollment(private val root: File, private val host: Membe
     }
 
     suspend fun session(block: suspend (Connection) -> Unit) = coroutineScope {
-        val protocol = "scratch-local".encodeToByteArray()
+        val protocol = scratchPairAlpn
         val server = bindLoopbackEndpoint(listOf(protocol), host.shell)
         try {
             val joiner = bindLoopbackEndpoint(secretKey = desktop.shell)
@@ -141,3 +168,5 @@ internal class ScratchEnrollment(private val root: File, private val host: Membe
         }
     }
 }
+
+internal val scratchPairAlpn get() = "scratch-local".encodeToByteArray()

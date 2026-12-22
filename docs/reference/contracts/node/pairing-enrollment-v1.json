@@ -1,4 +1,12 @@
 {
+  "packaged_first_enrollment": [
+    {"membership":true,"transport":false,"decision":"no_invite"},
+    {"membership":false,"transport":true,"decision":"no_invite"},
+    {"membership":true,"transport":true,"live":false,"decision":"no_writer"},
+    {"membership":true,"transport":true,"live":true,"decision":"verify_binding"},
+    {"event":"disconnect","decision":"keep_server"},
+    {"event":"confirmed_revocation","decision":"withdraw_work"}
+  ],
   "accepted": {
     "version": 1,
     "genesis": "18b3f7d491a7ac7223275b146bba8a26cd9f954962a9bbb9cac878009ad5a9f2",

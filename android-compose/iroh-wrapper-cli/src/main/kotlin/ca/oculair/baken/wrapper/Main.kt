@@ -51,6 +51,10 @@ class IrohWrapperCli : CliktCommand(name = "meridian-iroh-wrapper") {
 fun buildIrohWrapperCli(): CliktCommand =
     IrohWrapperCli().subcommands(
         AppServerServeIrohCommand(),
+        ca.oculair.baken.cli.commands.runtime.ManagedTrialCommand(),
+        ca.oculair.baken.cli.commands.runtime.ManagedFirstCommand("install"),
+        ca.oculair.baken.cli.commands.runtime.ManagedFirstCommand("host"),
+        ca.oculair.baken.cli.commands.runtime.ManagedFirstCommand("desktop"),
         PairCommand(),
         NotebookGrantCommand(),
         AgentMessageCommand().subcommands(AgentMessageSendCommand()),
@@ -65,7 +69,9 @@ object Main {
                 return
             }
             // Before any command opens host state: data from before the rebrand moves into ~/.baken once.
-            ca.oculair.baken.data.bakenhome.BakenHomeMigration.runAtStartup()
+            if (args.first() !in setOf("app-server-managed-trial-v1", "managed-pair-install-v1", "managed-pair-host-v1", "managed-pair-desktop-v1")) {
+                ca.oculair.baken.data.bakenhome.BakenHomeMigration.runAtStartup()
+            }
             buildIrohWrapperCli().main(args)
         }
     }
@@ -75,12 +81,15 @@ object Main {
 
         Usage:
           meridian-iroh-wrapper app-server-serve-iroh [options]
+          meridian-iroh-wrapper managed-pair-install-v1
+          meridian-iroh-wrapper app-server-managed-trial-v1
           meridian-iroh-wrapper pair [options]
           meridian-iroh-wrapper notebook-grant [options]
           meridian-iroh-wrapper agent-message send [options]
 
         Commands:
           app-server-serve-iroh  Bridge Iroh QUIC <-> App Server WebSocket.
+          app-server-managed-trial-v1  Run an isolated installer-pipe trial (explicit opt-in).
           pair                    Mint a QR-encoded pairing invite (letta-mobile-gw0h1).
           notebook-grant          Provision or revoke a host notebook grant.
           agent-message send     Send a direct agent-to-agent message over Iroh (letta-mobile-e12nf).

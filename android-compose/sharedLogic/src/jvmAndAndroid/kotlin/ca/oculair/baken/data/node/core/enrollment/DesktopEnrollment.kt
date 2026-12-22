@@ -16,6 +16,8 @@ import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.transport.iroh.IrohDiagnostics
 import computer.iroh.Connection
 import java.io.IOException
+import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,17 +32,19 @@ internal data class DesktopOffer(
 
 /** Exclusive matched launcher only. No registration on the general pairing or browser paths. */
 internal class DesktopEnrollment(
-    private val pairing: IrohPairingService,
+    internal val pairing: IrohPairingService,
     private val slot: DesktopSlot,
     private val authority: DesktopAuthority,
     private val participating: () -> Boolean,
     scope: CoroutineScope,
+    private val onRetired: () -> Unit = {},
     withdraw: () -> Unit,
 ) : AutoCloseable {
     private val revoked: (String) -> Unit = ::retire
     private val verifier = NodeCoreBindingVerifier(IrohEd25519Verifier)
     private val route = DesktopRoute(scope, withdraw)
     @Volatile private var closed = false
+    private val retirementNotified = AtomicBoolean()
 
     init {
         pairing.addRevocationListener(revoked)
@@ -94,11 +98,22 @@ internal class DesktopEnrollment(
 
     /** Recheck on handoff to the managed worker, and again before dialing its core address. */
     fun permits(core: String): Boolean {
-        var permitted = false
-        reconcile { receipt, peer ->
-            permitted = route.permits(core, receipt.record(), authorized(receipt, peer))
+        return withLivePair(core) { true } == true
+    }
+
+    /** An epoch is an in-memory route identity, not a reconnectable receipt. */
+    fun <T : Any> withLivePair(core: String, use: (LiveDesktopPair) -> T): T? {
+        var result: T? = null
+        reconcile { receipt, _ ->
+            // Pairing revocation edits the private inventory before notifying the slot.
+            slot.withInventory {
+                result = route.withCurrent(core, receipt, authorized(receipt)) { epoch ->
+                    val bootstrap = bootstrapText(authority.genesis, checkNotNull(receipt.add))
+                    use(LiveDesktopPair(epoch, authority.owner, core, slot.bootstrap, bootstrap))
+                }
+            }
         }
-        return permitted
+        return result
     }
 
     private fun enabled() = !closed && participating()
@@ -136,9 +151,7 @@ internal class DesktopEnrollment(
             inspect(stored, peer)
             stored
         }
-        if (receipt.retired && receipt.revoke == null && (caller == null || caller.value == receipt.endpoint)) {
-            finishRetirement()
-        }
+        if (receipt.retired && (caller == null || caller.value == receipt.endpoint)) notifyRetirement(receipt)
         return snapshot
     }
 
@@ -148,7 +161,12 @@ internal class DesktopEnrollment(
         } finally {
             route.clear(endpoint)
         }
-        if (receipt.endpoint == endpoint) finishRetirement()
+        if (receipt.endpoint == endpoint) notifyRetirement(receipt)
+    }
+
+    private fun notifyRetirement(receipt: DesktopReceipt) {
+        if (retirementNotified.compareAndSet(false, true)) onRetired()
+        if (receipt.revoke == null) finishRetirement()
     }
 
     /** A retired add without a revoke is durable pending work, even after transport removal. */
@@ -176,3 +194,11 @@ private inline fun <T> readInventory(read: () -> T): T? = try {
 } catch (_: SerializationException) {
     null
 }
+
+internal data class LiveDesktopPair(
+    val epoch: DesktopSessionEpoch,
+    val host: String,
+    val desktop: String,
+    val bootstrap: Path,
+    val bytes: String,
+)

@@ -1,0 +1,63 @@
+{
+  "version": 3,
+  "packaged_first_enrollment": {"installer":"managed-pair-install-v1", "host":"managed-pair-host-v1", "desktop":"managed-pair-desktop-v1", "existing_root":"deny", "wrong_peer":"deny", "receipt_only":"deny"},
+  "desktop": [
+    {"name":"legacy absent", "slice":false, "lifecycle":0, "slices":0},
+    {"name":"slice only", "slice":true, "lifecycle":0, "slices":1},
+    {"name":"identity plus slice", "property":"identity", "slice":true, "lifecycle":1, "slices":0},
+    {"name":"network plus slice", "env":"network", "slice":true, "lifecycle":1, "slices":0},
+    {"name":"no fallback from failed identity", "property":"identity", "slice":true, "fails":true, "lifecycle":1, "slices":0},
+    {"name":"explicit off overrides environment", "property":"off", "env":"network", "slice":true, "lifecycle":0, "slices":0},
+    {"name":"explicit false plus slice", "property":" FALSE ", "slice":true, "lifecycle":0, "slices":0},
+    {"name":"environment off plus slice", "env":"0", "slice":true, "lifecycle":0, "slices":0}
+  ],
+  "legacy_guard": [
+    {"name":"separate external bridge", "owned":false, "reserved":false, "core":false, "allowed":true},
+    {"name":"external bridge with core flag", "owned":false, "reserved":false, "core":true, "allowed":false},
+    {"name":"separate owned child", "owned":true, "reserved":false, "core":false, "allowed":true},
+    {"name":"owned child with reserved backend", "owned":true, "reserved":true, "core":false, "allowed":false},
+    {"name":"diagnostic with reserved backend", "owned":true, "reserved":true, "core":true, "allowed":false},
+    {"name":"bridge with reserved local backend", "owned":false, "reserved":true, "core":false, "allowed":false}
+  ],
+  "managed_admission": [
+    {"name":"live signed first provision", "operation":"provision", "decision":"allow"},
+    {"name":"fresh live admission after clean stop", "operation":"reopen", "decision":"allow"},
+    {"name":"duplicate writer with fresh admission", "fault":"writer_conflict", "decision":"unavailable"},
+    {"name":"superseded session with unchanged receipt", "fault":"stale_session", "decision":"unavailable"},
+    {"name":"expired unused admission", "fault":"expired", "decision":"unavailable"},
+    {"name":"withdrawn between open and handoff", "fault":"revoked", "decision":"unavailable"},
+    {"name":"incorrect genesis owner", "fault":"owner_identity", "decision":"unavailable"},
+    {"name":"incorrect enrolled Desktop", "fault":"desktop_identity", "decision":"unavailable"},
+    {"name":"different bootstrap path or bytes", "fault":"enrollment_changed", "decision":"unavailable"},
+    {"name":"different managed root", "fault":"root_changed", "decision":"unavailable"},
+    {"name":"admission already consumed", "fault":"replay", "decision":"unavailable"},
+    {"name":"ordinary Desktop disconnect after handoff", "fault":"asleep", "decision":"running_server_unchanged"}
+  ],
+  "packaged_trial": [
+    {"name":"missing private installer request", "decision":"unavailable"},
+    {"name":"fresh root with live enrolled Desktop", "decision":"one_writer"},
+    {"name":"second authenticated launch on active root", "decision":"unavailable"},
+    {"name":"clean cold reopen with fresh live admission", "decision":"one_writer"},
+    {"name":"cold reopen without fresh live admission", "decision":"unavailable"},
+    {"name":"malformed or overlong installer frame", "decision":"unavailable"},
+    {"name":"ordinary carrier disconnect after readiness", "decision":"running_server_unchanged"},
+    {"name":"owned child exits during cold reopen", "decision":"dirty_unavailable"}
+  ],
+  "managed": [
+    {"name":"fresh enrolled server", "selection":"ALWAYS_ON", "fault":null, "decision":"one_writer"},
+    {"name":"enrolled Desktop restart", "selection":"DESKTOP", "fault":null, "decision":"one_writer"},
+    {"name":"missing enrollment", "fault":"not_enrolled", "decision":"unavailable"},
+    {"name":"stale member", "fault":"revoked", "decision":"unavailable"},
+    {"name":"opted out", "fault":"explicit_off", "decision":"unavailable"},
+    {"name":"missing reservation", "fault":"reservation_lost", "decision":"unavailable"},
+    {"name":"double start", "fault":"writer_conflict", "decision":"unavailable"},
+    {"name":"missing core", "fault":"missing_core", "decision":"unavailable"},
+    {"name":"old binary", "fault":"downgrade", "decision":"unavailable"},
+    {"name":"failed child", "fault":"child_failed", "decision":"unavailable"},
+    {"name":"unclean holder exit", "fault":"unclean_exit", "decision":"unavailable"},
+    {"name":"store removed after clean stop", "fault":"store_lost", "decision":"unavailable"},
+    {"name":"changed bootstrap", "fault":"enrollment_changed", "decision":"unavailable"},
+    {"name":"legacy split host", "selection":"external_bridge", "decision":"unchanged"},
+    {"name":"legacy owned host", "selection":"legacy_owned", "decision":"unchanged"}
+  ]
+}

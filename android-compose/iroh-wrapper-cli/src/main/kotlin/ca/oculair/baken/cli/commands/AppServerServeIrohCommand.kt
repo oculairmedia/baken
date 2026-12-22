@@ -414,7 +414,8 @@ class AppServerServeIrohCommand : CliktCommand(
     }
 
     private suspend fun WrapperHostResources.startServing() {
-        require(!coreOptions.enabled || ownAppServer) { "--core-node requires --own-app-server" }
+        val backendDir = effectiveA2aBackendDir(localBackendDir, ownAppServer, System.getProperty("user.home"))
+        coreOptions.validateLegacyLaunch(ownAppServer, backendDir)
         val coreNetwork = coreOptions.network(irohSecretKeyPath, irohPort)
         val authPolicy = resolveAuthPolicy()
         val pairingService = access.pairingService(::println, canvasMountsEnabled = enableCanvasMounts)
@@ -427,7 +428,6 @@ class AppServerServeIrohCommand : CliktCommand(
         val canvasRelay = startCanvasRelay(scope)
         upgradePairedDevicesForCanvasMounts(CanvasMountOptions(enableCanvasMounts, irohSecretKeyPath), access.pairedPeerStorePath())
             ?.let { println("[iroh-app-server] Canvas mounts: paired-device capability upgrade $it") }
-        val backendDir = effectiveA2aBackendDir(localBackendDir, ownAppServer, System.getProperty("user.home"))
         val a2aClient = java.util.concurrent.atomic.AtomicReference<AppServerClient?>()
         val a2a = earlyA2aWiring(a2aClient, scope, backendDir) { irohEndpoint }
         // A plug-in may receive tools before the core supplies its writer gate.

@@ -50,7 +50,7 @@ internal data class DesktopEnvelope(val id: String, val hex: String) {
 internal class DesktopSlot(directory: File) {
     private val path = directory.resolve("receipt.json").toPath()
     private val peers = directory.resolve("peers.json").toPath()
-    private val bootstrap = directory.resolve("membership").toPath()
+    val bootstrap = directory.resolve("membership").toPath()
 
     fun create(issue: () -> DesktopReceipt) = AtomicJsonFile.withProcessLock(path) {
         check(Files.notExists(path) && Files.notExists(bootstrap))
@@ -77,6 +77,8 @@ internal class DesktopSlot(directory: File) {
         after
     }
 
+    fun <T> withInventory(use: () -> T): T = AtomicJsonFile.withProcessLock(peers, use)
+
     /** The exclusive launcher's file store returns null for missing or blank storage too. Only a
      * readable inventory with the selected endpoint absent confirms removal after a lost callback. */
     fun confirmsRemoval(endpoint: String): Boolean = AtomicJsonFile.withProcessLock(peers) {
@@ -84,7 +86,7 @@ internal class DesktopSlot(directory: File) {
     }
 
     fun publish(genesis: SignedMembershipOp, add: DesktopEnvelope) {
-        val text = listOf(genesis.opId, genesis.envelope.toHexString(), add.hex).joinToString("\n")
+        val text = bootstrapText(genesis, add)
         if (Files.notExists(bootstrap)) {
             AtomicJsonFile.write(bootstrap, text, requireAtomic = true)
         } else {
@@ -98,3 +100,6 @@ internal class DesktopSlot(directory: File) {
         const val MAX_RECEIPT_BYTES = 256L * 1024
     }
 }
+
+internal fun bootstrapText(genesis: SignedMembershipOp, add: DesktopEnvelope) =
+    listOf(genesis.opId, genesis.envelope.toHexString(), add.hex).joinToString("\n")

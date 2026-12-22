@@ -8,22 +8,36 @@ import java.nio.file.StandardOpenOption
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** One-shot test launch only. No flag or legacy directory can opt an existing backend in or out. */
-internal class ScratchWriter(parent: File, val membership: File, private val identity: String) {
+internal const val MANAGED_WRITER_RESERVATION = "writer-v2"
+
+/** One generation of the isolated managed writer, bound to exactly one cron fence and child launch. */
+internal class ScratchWriter private constructor(
+    private val root: File,
+    val membership: File,
+    private val identity: String,
+    private val verifyOwner: (() -> Unit)?,
+) {
+    constructor(parent: File, membership: File, identity: String) : this(
+        Files.createTempDirectory(parent.toPath(), "managed-").toFile().canonicalFile, membership, identity, null,
+    )
     private val constellation = membership.bufferedReader().use { it.readLine() }
     private val generation = CronSession(UUID.randomUUID().toString())
     private val bound = AtomicBoolean()
     private val spawned = AtomicBoolean()
-    private val root = Files.createTempDirectory(parent.toPath(), "managed-").toFile().canonicalFile
-    val backend = Files.createDirectory(root.resolve("backend").toPath()).toFile()
+    val backend: File = root.resolve("backend")
     val store = root.resolve("core")
-    private val reservation = root.resolve("writer-v2")
+    private val reservation = root.resolve(MANAGED_WRITER_RESERVATION)
     private val record = listOf(backend.path, constellation, identity).joinToString("\n")
 
     init {
         val id = Regex("[a-f0-9]{64}")
         require(id.matches(identity) && id.matches(checkNotNull(constellation)))
-        Files.write(reservation.toPath(), record.encodeToByteArray(), StandardOpenOption.CREATE_NEW, StandardOpenOption.SYNC)
+        if (verifyOwner == null) {
+            Files.createDirectory(backend.toPath())
+            Files.write(reservation.toPath(), record.encodeToByteArray(), StandardOpenOption.CREATE_NEW, StandardOpenOption.SYNC)
+        } else {
+            verifyBackend(backend)
+        }
     }
 
     fun bind(directory: File, fence: CronPlacementFence) {
@@ -33,6 +47,7 @@ internal class ScratchWriter(parent: File, val membership: File, private val ide
     }
 
     fun verifyStore(directory: File, genesis: String) {
+        verifyOwner?.invoke()
         check(directory.canonicalFile == store.resolve(identity) && genesis == constellation)
     }
 
@@ -43,6 +58,12 @@ internal class ScratchWriter(parent: File, val membership: File, private val ide
     }
 
     fun verifyBackend(directory: File) {
+        verifyOwner?.invoke()
         check(directory.canonicalFile == backend && backend.isDirectory && reservation.readText() == record)
+    }
+
+    companion object {
+        fun reserved(root: File, membership: File, identity: String, verifyOwner: () -> Unit): ScratchWriter =
+            ScratchWriter(root, membership, identity, verifyOwner)
     }
 }

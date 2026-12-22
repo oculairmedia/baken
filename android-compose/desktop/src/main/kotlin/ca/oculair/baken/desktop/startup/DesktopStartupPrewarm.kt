@@ -1,6 +1,7 @@
 package ca.oculair.baken.desktop.startup
 
 import ca.oculair.baken.data.node.core.CoreIdentityProcess
+import ca.oculair.baken.data.node.core.policy.EmbeddedNodePolicy
 import ca.oculair.baken.desktop.runtime.DesktopBundledRuntimeNode
 
 /**
@@ -10,9 +11,8 @@ import ca.oculair.baken.desktop.runtime.DesktopBundledRuntimeNode
  * store, and (Windows) the touch keyboard's COM setup. Each [steps] entry touches a lazy value or
  * an object initialiser the first composition would otherwise run itself; done here first, the EDT
  * finds it ready, or waits only for what is left of it. Nothing about what is built changes, only
- * the thread and the moment. Last, it starts the Rust core slice in the process [scope], hearing the
- * desktop's [signals], which is off unless the launch asks for it (`-Dbaken.coreSlice=true` or
- * `BAKEN_CORE_SLICE=1`).
+ * the thread and the moment. Last, it starts the selected lifecycle or diagnostic slice in the
+ * process [scope], hearing the desktop's [signals].
  */
 internal class DesktopStartupPrewarm(
     private val scope: kotlinx.coroutines.CoroutineScope,
@@ -27,10 +27,14 @@ internal class DesktopStartupPrewarm(
     override fun run() {
         // A failure here is not reported here: the app meets it where it first uses that piece.
         steps.forEach { step -> runCatching(step) }
-        ca.oculair.baken.desktop.core.DesktopCoreSliceLauncher(signals).startIfRequested(scope)
-        coreIdentity?.let { core ->
-            DesktopBundledRuntimeNode.placement = core.placementGate
-            core.start()
-        }
+        EmbeddedNodePolicy.startDesktopCore(
+            System.getProperty("baken.coreNode") ?: System.getenv("BAKEN_CORE_NODE"),
+            coreIdentity?.let { core ->
+                {
+                    DesktopBundledRuntimeNode.placement = core.placementGate
+                    core.start()
+                }
+            },
+        ) { ca.oculair.baken.desktop.core.DesktopCoreSliceLauncher(signals).startIfRequested(scope) }
     }
 }
