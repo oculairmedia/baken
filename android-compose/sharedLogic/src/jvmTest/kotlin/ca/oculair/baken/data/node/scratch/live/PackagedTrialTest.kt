@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.scratch.live
 
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import java.io.File
 import java.nio.file.Files
@@ -36,7 +37,7 @@ class PackagedTrialTest {
             release.countDown()
             job.join()
             launcher.stopOwned()
-            check(!owned.isAlive)
+            assertFalse(owned.isAlive, "Cancelled launch left the managed child running")
         } finally {
             release.countDown()
             launcher.stopOwned()
