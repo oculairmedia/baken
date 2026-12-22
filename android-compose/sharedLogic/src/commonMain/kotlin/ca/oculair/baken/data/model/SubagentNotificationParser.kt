@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.model
 
+import ca.oculair.baken.data.model.notification.NotificationTag
+
 /**
  * The status a Monitor event gets: letta-code sends each event as a `<task-notification>` with no
  * `<status>` and a `<result><event>…</event></result>`, so it is not a completion.
@@ -52,27 +54,6 @@ private fun String.notificationAgentId(result: String?): String? =
     firstTag(NotificationTag.AGENT_ID, NotificationTag.AGENT_ID_CAMEL)
         // Only the labelled result header is identity evidence, never later prose.
         ?: RESULT_HEADER_AGENT_ID.find(result?.lineSequence()?.firstOrNull().orEmpty())?.groupValues?.get(1)
-
-/** Fixed wire vocabulary; compile the same per-tag expressions once, not for every parsed field. */
-private enum class NotificationTag(wire: String) {
-    USAGE("usage"),
-    RESULT("result"),
-    TOOL_CALL_ID("tool_call_id"),
-    TOOL_CALL_ID_CAMEL("toolCallId"),
-    STATUS("status"),
-    STATE("state"),
-    EVENT("event"),
-    SUMMARY("summary"),
-    TRANSCRIPT("transcript"),
-    TASK_ID("task-id"),
-    TASK_ID_UNDERSCORE("task_id"),
-    TASK_ID_CAMEL("taskId"),
-    AGENT_ID("agent_id"),
-    AGENT_ID_CAMEL("agentId"),
-    ;
-
-    val pattern = Regex("<$wire(?:\\s[^>]*)?>([\\s\\S]*?)</$wire>", RegexOption.IGNORE_CASE)
-}
 
 private fun String.xmlTag(tag: NotificationTag): String? {
     val match = tag.pattern.find(this)
