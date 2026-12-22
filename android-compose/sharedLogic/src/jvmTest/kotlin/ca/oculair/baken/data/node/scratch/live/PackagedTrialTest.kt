@@ -54,7 +54,11 @@ class PackagedTrialTest {
                 val node = checkNotNull(System.getProperty("scratch.node"))
                 val entry = project.resolve("android-compose/build/pinned/runtime/node_modules/@letta-ai/letta-code/letta.js")
                 val loader = project.resolve("scripts/appserver/runtime-patches/letta-code-patch-register.mjs")
-                child.writeText("#!/bin/sh\nexport LETTA_CLI_PATH_REAL='${entry.canonicalPath}'\nexport LETTA_PATCH_STATUS_FILE='${pair.host.dir.resolve("lcp-patches.status").path}'\nexport NODE_OPTIONS='--import=${loader.toURI()}'\nexec '$node' '${entry.path}' \"\$@\"\n")
+                child.writeText("#!/bin/sh\n" +
+                    "export LETTA_CLI_PATH_REAL='${entry.canonicalPath}'\n" +
+                    "export LETTA_PATCH_STATUS_FILE='${pair.host.dir.resolve("lcp-patches.status").path}'\n" +
+                    "export NODE_OPTIONS='--import=${loader.toURI()}'\n" +
+                    "exec '$node' '${entry.path}' \"\$@\"\n")
                 check(child.setExecutable(true, true))
                 fun launch(reopen: Boolean) = Attempt(project, root, pair, child, reopen)
                 launch(false).use { first ->
