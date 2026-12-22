@@ -54,7 +54,10 @@ internal class PairedActions(
     }
 
     private suspend fun load(event: MoveUpdate?): ExecutionPickerInput {
-        val host = route.host()
+        val host = when (val read = route.readHost()) {
+            is PairedHostVerification.Verified -> read.host
+            PairedHostVerification.NoExecutionNode -> return unavailable(selected)
+        }
         val placement = host.placement(selected)
         if (placement.placement == null && placement.gate == ControlGate.Ungoverned) {
             if (!adopting.value) offered.value = host.core

@@ -194,10 +194,13 @@ private fun Notices(state: ExecutionPickerState, onRetry: () -> Unit) {
     state.failure?.let { Notice(state.refusal ?: it.text, LettaPanelTone.Error) }
     if (state.placementUnknown) {
         val retry = LettaNoticeAction(ExecutionCopy.RETRY, onRetry, ExecutionPickerTags.RETRY)
-        val notice = LettaNotice(ExecutionBlock.PLACEMENT_UNKNOWN.text, LettaPanelTone.Warning, contentTag = ExecutionPickerTags.NOTICE)
+        val notice = LettaNotice(ExecutionCopy.PLACEMENT_UNKNOWN, LettaPanelTone.Warning, contentTag = ExecutionPickerTags.NOTICE)
         LettaInlineNotice(notice, action = retry)
     }
-    if (state.targets.isEmpty()) Notice(ExecutionCopy.EMPTY, LettaPanelTone.Neutral)
+    if (state.executionUnavailable) Notice(ExecutionCopy.EXECUTION_UNAVAILABLE, LettaPanelTone.Warning)
+    if (state.targets.isEmpty() && state.failure == null && !state.placementUnknown && !state.executionUnavailable) {
+        Notice(ExecutionCopy.EMPTY, LettaPanelTone.Neutral)
+    }
 }
 
 @Composable
@@ -283,6 +286,8 @@ internal object ExecutionCopy {
     const val RUNS_HERE = "Running this agent"
     const val AVAILABLE = "Available"
     const val MOVING = "A move is in progress. The current device keeps the agent until the move is confirmed."
+    const val PLACEMENT_UNKNOWN = "Can't tell where this agent runs right now."
+    const val EXECUTION_UNAVAILABLE = "This host isn't reporting an execution node. Pairing alone doesn't enable moves."
     const val RETRY = "Try again"
     const val EMPTY = "No device in this constellation can run agents yet."
 

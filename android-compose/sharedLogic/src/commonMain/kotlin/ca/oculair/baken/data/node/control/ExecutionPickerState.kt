@@ -116,6 +116,8 @@ data class ExecutionTarget(
  * @property failure why the last action did not start, or null.
  * @property placementUnknown true when the core could not answer where the agent lives: no holder is shown and no move
  *   is offered until a read succeeds, which is not the same as the core keeping no placement.
+ * @property executionUnavailable true when an authenticated remote host reports no execution-core binding. No device
+ *   is inferred and retry is not offered because this is not a failed placement read.
  * @property refusal the words for why the last move was refused (its P-31 or request code), or null; shown in place of
  *   [failure]'s generic text when present.
  */
@@ -126,6 +128,7 @@ data class ExecutionPickerState(
     val targets: List<ExecutionTarget>,
     val failure: ExecutionBlock?,
     val placementUnknown: Boolean = false,
+    val executionUnavailable: Boolean = false,
     val refusal: String? = null,
 ) {
     /** The target for [node], or null when it is not listed. */

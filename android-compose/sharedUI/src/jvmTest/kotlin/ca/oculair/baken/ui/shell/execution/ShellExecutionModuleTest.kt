@@ -10,12 +10,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -62,6 +66,8 @@ import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceLayout
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceNavigation
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceNavigationActions
 import ca.oculair.baken.ui.theme.SharedMaterialTheme
+import java.io.File
+import javax.imageio.ImageIO
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -261,6 +267,74 @@ class ShellExecutionModuleTest {
             onNodeWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).performClick()
             assertEquals(1, retries)
             onNodeWithTag(ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)).assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun unknownEmptyPlacementShowsOneRetryWarningInsteadOfAnEmptyState() {
+        var retries = 0
+        val unknown = input().copy(placementUnknown = true, roster = ConstellationRoster("c0ffee", Phone, emptyList())).toState()
+        runDesktopComposeUiTest(width = 390, height = WindowHeight.value.toInt()) {
+            setContent {
+                Frame(390.dp) {
+                    ExecutionPickerContent(unknown, ExecutionPickerControls(choose = { _, _ -> }, retry = { retries++ }))
+                }
+            }
+            waitForIdle()
+            onAllNodesWithTag(ExecutionPickerTags.NOTICE, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithText(ExecutionCopy.RETRY, substring = true, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(0)
+            onNodeWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).performClick()
+            assertEquals(1, retries)
+        }
+    }
+
+    @Test
+    fun anAuthenticatedHostWithoutAnExecutionNodeIsActionableWithoutRetryOrAnEmptyConstellationClaim() {
+        val unavailable = input().copy(
+            placement = null,
+            moveTargets = null,
+            executionUnavailable = true,
+        ).toState()
+        assertTrue(unavailable.targets.isEmpty(), "the known unavailable host cannot infer this device or its eligible destination")
+        runDesktopComposeUiTest(width = 700, height = WindowHeight.value.toInt()) {
+            setContent {
+                Frame(700.dp) { ExecutionPickerContent(unavailable, ExecutionPickerControls(choose = { _, _ -> })) }
+            }
+            waitForIdle()
+            val out = File("build/shell-execution-renders").apply { mkdirs() }.resolve("execution-unavailable.png")
+            ImageIO.write(onNodeWithTag(ExecutionPickerTags.MODULE).captureToImage().toAwtImage(), "png", out)
+            assertTrue(out.length() > 0)
+            onAllNodesWithText(ExecutionCopy.EXECUTION_UNAVAILABLE, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).assertCountEquals(0)
+            onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun aKnownEmptyPlacementShowsOnlyTheEmptyState() {
+        val empty = input().copy(roster = ConstellationRoster("c0ffee", Phone, emptyList())).toState()
+        runDesktopComposeUiTest(width = 700, height = WindowHeight.value.toInt()) {
+            setContent { Frame(700.dp) { ExecutionPickerContent(empty, ExecutionPickerControls(choose = { _, _ -> })) } }
+            waitForIdle()
+            onAllNodesWithTag(ExecutionPickerTags.NOTICE, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun loadingAndErrorsDoNotClaimTheConstellationIsEmpty() {
+        val empty = input().copy(roster = ConstellationRoster("c0ffee", Phone, emptyList()))
+        val loading = empty.copy(roster = null).toState()
+        val failure = empty.toState(failure = ExecutionBlock.MOVE_FAILED)
+        listOf(loading, failure).forEach { state ->
+            runDesktopComposeUiTest(width = 700, height = WindowHeight.value.toInt()) {
+                setContent { Frame(700.dp) { ExecutionPickerContent(state, ExecutionPickerControls(choose = { _, _ -> })) } }
+                waitForIdle()
+                onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(0)
+            }
         }
     }
 

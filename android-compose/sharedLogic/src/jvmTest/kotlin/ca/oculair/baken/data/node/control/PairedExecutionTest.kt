@@ -44,6 +44,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -129,6 +130,64 @@ class PairedExecutionTest {
     }
 
     @Test
+    fun authenticatedHostWithoutABindingIsNotAPlacementRetry() = onHost { host, picker ->
+        assertTrue(
+            picker.state.value.target(TARGET)!!.action(ExecutionAction.MOVE_NOW).enabled,
+            "the verified host initially offers its one eligible destination",
+        )
+        host.infoBinding = null
+        host.rpcMethods.clear()
+        picker.retryPlacement()
+        runCurrent()
+
+        assertFalse(picker.state.value.placementUnknown)
+        assertTrue(picker.state.value.executionUnavailable)
+        assertTrue(picker.state.value.targets.isEmpty(), "the one eligible destination is never inferred without a verified host core")
+        assertEquals(listOf("node.info"), host.rpcMethods)
+        assertEquals(0, host.moves)
+    }
+
+    @Test
+    fun malformedBindingStaysAPlacementRetry() = onHost { host, picker ->
+        host.infoBinding = buildJsonObject { put("not_a_binding", "value") }
+        host.rpcMethods.clear()
+        picker.retryPlacement()
+        runCurrent()
+
+        assertTrue(picker.state.value.placementUnknown)
+        assertFalse(picker.state.value.executionUnavailable)
+        assertTrue(picker.state.value.targets.isEmpty())
+        assertEquals(listOf("node.info"), host.rpcMethods)
+        assertEquals(0, host.moves)
+    }
+
+    @Test
+    fun transientNodeInfoFailureStaysAPlacementRetry() = onHost { host, picker ->
+        host.infoUnavailable = true
+        host.rpcMethods.clear()
+        picker.retryPlacement()
+        runCurrent()
+
+        assertTrue(picker.state.value.placementUnknown)
+        assertFalse(picker.state.value.executionUnavailable)
+        assertTrue(picker.state.value.targets.isEmpty())
+        assertEquals(listOf("node.info"), host.rpcMethods)
+        assertEquals(0, host.moves)
+    }
+
+    @Test
+    fun disconnectedHostStaysAPlacementRetry() = onHost { host, picker ->
+        host.transport.disconnect()
+        picker.retryPlacement()
+        runCurrent()
+
+        assertTrue(picker.state.value.placementUnknown)
+        assertFalse(picker.state.value.executionUnavailable)
+        assertTrue(picker.state.value.targets.isEmpty())
+        assertEquals(0, host.moves)
+    }
+
+    @Test
     fun confirmedProfileUpdatesOnlyTheOfferedAgentThenRechecksAndMoves() = onHost { host, picker ->
         host.requiresProfile = true
         picker.retryPlacement()
@@ -211,6 +270,8 @@ class PairedExecutionTest {
         private val endpoint = vector["session_endpoint_id"]!!.jsonPrimitive.content
         private val source = vector["core_binding"]!!.jsonObject["core_node_id"]!!.jsonPrimitive.content
         var admin = true
+        var infoBinding: JsonElement? = vector["core_binding"]
+        var infoUnavailable = false
         var bindingReads = 0
         override var startupProfiles: Map<String, String?>? = mapOf("profile/check" to "Check Model", "profile/hidden" to null)
         override suspend fun info(): NodeInfo = NodeInfo(
@@ -227,6 +288,7 @@ class PairedExecutionTest {
             put("model", model)
         }
         var calls = 0
+        val rpcMethods = mutableListOf<String>()
         var moves = 0
         var adoptions = 0
         var ungoverned = false
@@ -238,7 +300,7 @@ class PairedExecutionTest {
             it.register("node.info") {
                 buildJsonObject {
                     put("schema", 1)
-                    put("core_binding", vector["core_binding"]!!)
+                    infoBinding?.let { put("core_binding", it) }
                     put("models", buildJsonArray { add(JsonPrimitive("provider/raw")); add(JsonPrimitive("profile/check")) })
                 }
             }
@@ -299,7 +361,11 @@ class PairedExecutionTest {
         }
         private suspend fun rpc(method: String, path: String, body: String?): AppServerInboundFrame.AdminRpcResponse {
             calls++
+            rpcMethods += method
             if (method == "node.profiles.bound") bindingReads++
+            if (method == "node.info" && infoUnavailable) {
+                return AppServerInboundFrame.AdminRpcResponse(requestId = "info", success = false, error = "temporarily_unavailable")
+            }
             val grant = if (admin) IrohPeerCapabilities.ADMIN_FULL else IrohPeerCapabilities.CHAT_READ
             val context = AdminRpcRequestContext(
                 authenticated = true, authenticatedEndpointId = "paired-device", pairedDevice = true,

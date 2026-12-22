@@ -18,6 +18,8 @@ import ca.oculair.baken.data.node.placement.AgentPlacement
  * @property canMove whether the host bound a way to start a move from this device.
  * @property placementUnknown whether the core could not answer where the agent lives; [placement] is then meaningless
  *   and no move is offered. A core that keeps no placement is [placement] null with this false.
+ * @property executionUnavailable whether an authenticated remote host answered `node.info` without an execution-core
+ *   binding. This is a known unavailable capability, not a failed placement read, so it offers no retry or targets.
  * @property canRunNextTurn whether the host bound a way to run one turn on a node that does not hold the agent.
  *   No such seam exists yet (see [ExecutionBlock.TURN_ROUTING_MISSING]), so hosts pass false.
  */
@@ -29,6 +31,7 @@ data class ExecutionPickerInput(
     val canMove: Boolean = false,
     val canRunNextTurn: Boolean = false,
     val placementUnknown: Boolean = false,
+    val executionUnavailable: Boolean = false,
 )
 
 /**
@@ -37,11 +40,16 @@ data class ExecutionPickerInput(
  * moves a target refused, each kept on its row while the scope it was refused under holds (MT-6).
  */
 fun ExecutionPickerInput.toState(failure: ExecutionBlock? = null, refusals: MoveRefusals = MoveRefusals()): ExecutionPickerState {
+    if (executionUnavailable) {
+        return ExecutionPickerState(
+            agent, loading = false, moving = false, targets = emptyList(), failure = failure, executionUnavailable = true,
+        )
+    }
     val roster = roster ?: return ExecutionPickerState(agent, loading = true, moving = false, targets = emptyList(), failure = failure)
     val evaluation = Evaluation(this, roster, refusals)
     return ExecutionPickerState(
         agent, loading = false, moving = evaluation.moving, targets = evaluation.targets(), failure = failure,
-        placementUnknown = placementUnknown, refusal = refusals.last?.let(::refusalText),
+        placementUnknown = placementUnknown, executionUnavailable = executionUnavailable, refusal = refusals.last?.let(::refusalText),
     )
 }
 
