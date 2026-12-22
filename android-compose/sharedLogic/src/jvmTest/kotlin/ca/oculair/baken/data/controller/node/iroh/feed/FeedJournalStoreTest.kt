@@ -28,6 +28,30 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 class FeedJournalStoreTest : FeedJournalTestBase() {
     @Test
+    fun settledPrefixPagesInOrderAndIsNotRewrittenByTheFirstTurnOrRestart() {
+        val dir = directory()
+        val store = start(dir)
+        var reads = 0
+        store.settledPrefix = {
+            reads++
+            val rows = (1..80).map { index ->
+                Json.parseToJsonElement("""{"id":"history-$index","message_type":"assistant_message"}""").jsonObject
+            }
+            rows + rows.first() + Json.parseToJsonElement("""{"id":" "}""").jsonObject
+        }
+        val expected = (1..80).map { "history-$it" }
+        fun ids(journal: FeedJournalStore) = journal.drainOf(Conv.default, null, limit = 7).flatMap { it.entries }
+            .mapNotNull { it.payload?.text("logical_message_id") }
+        assertEquals(expected, ids(store))
+        store.writerFor(Conv.default, TurnName("first-live")).play(emptyList(), Ending.Terminal)
+        assertEquals(expected, ids(store))
+        val restarted = start(dir)
+        restarted.settledPrefix = { error("Persisted prefix must not be read twice") }
+        assertEquals(expected, ids(restarted))
+        assertEquals(1, reads)
+    }
+
+    @Test
     fun childTailWithoutSubagentIdNeverEntersTheDurableFeed() {
         val store = start(directory())
         val writer = store.writerFor(Conv.default, TurnName("cm-child-tail"))

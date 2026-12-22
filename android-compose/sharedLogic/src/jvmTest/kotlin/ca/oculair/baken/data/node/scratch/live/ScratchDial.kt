@@ -1,8 +1,12 @@
 package ca.oculair.baken.data.node.scratch.live
 
+import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.control.remote.PairedRoute
 import ca.oculair.baken.data.node.scratch.text
+import ca.oculair.baken.data.pairing.PairLink
+import ca.oculair.baken.data.pairing.PairingAdminRepository
+import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerEndpoint
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
@@ -26,9 +30,13 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 internal class ScratchDial(private val scope: CoroutineScope, val member: Member) {
@@ -55,7 +63,7 @@ internal class ScratchDial(private val scope: CoroutineScope, val member: Member
     )
 
     suspend fun open() {
-        endpoint = bindLoopbackEndpoint(secretKey = member.clientKey)
+        endpoint = member.phone?.endpoint(member.clientKey) ?: bindLoopbackEndpoint(secretKey = member.clientKey)
         channel.connect("iroh://$ticket", "", "scratch", "1")
         val host = route().host()
         check(host.core.hex == member.id)
@@ -69,9 +77,9 @@ internal class ScratchDial(private val scope: CoroutineScope, val member: Member
         if (::endpoint.isInitialized) endpoint.release()
     }
 
-    suspend fun create(): AppServerRuntimeScope {
+    suspend fun create(name: String = "Scratch-${request()}"): AppServerRuntimeScope {
         val agent = rpc("agent.create", buildJsonObject {
-            put("name", "Scratch-${request()}")
+            put("name", name)
             put("description", "Isolated scratch move")
             put("model", "profile/check")
         })
@@ -81,10 +89,41 @@ internal class ScratchDial(private val scope: CoroutineScope, val member: Member
         return AppServerRuntimeScope(id.value, conversation.text("id"))
     }
 
-    private suspend fun rpc(method: String, params: JsonObject): JsonObject {
+    fun pairingAdmin() = PairingAdminRepository(AdminRpcInvoker(::rpcResult))
+
+    suspend fun mintPhoneInvite(scopedAgent: AgentId?): String {
+        check(member.phone?.signedInvites == true)
+        val response = rpc("pair.invite.create", buildJsonObject {
+            put("name", "scratch disposable app")
+            put("qr", true)
+            put("ttl_ms", 120_000)
+            put("capabilities", buildJsonArray { add(JsonPrimitive(IrohPeerCapabilities.ADMIN_FULL)) })
+            scopedAgent?.let { put("agent_ids", buildJsonArray { add(JsonPrimitive(it.value)) }) }
+        })
+        val raw = response["pair_link"]?.jsonPrimitive?.content
+        check(!raw.isNullOrBlank()) { "Scratch endpoint returned no signed pairing link" }
+        check(PairLink.parse(raw)?.dial == ticket) { "Scratch signed link lost its direct dial hint" }
+        return raw
+    }
+
+    private suspend fun rpc(method: String, params: JsonObject) = rpcResult(method, params).jsonObject
+
+    private suspend fun rpcResult(method: String, params: JsonObject): JsonElement {
         val answer = client.adminRpc(AppServerCommand.AdminRpc(request(), method, params))
-        check(answer.success) { "$method refused: ${answer.error?.substringBefore(':')?.take(80)}" }
-        return checkNotNull(answer.result).jsonObject
+        check(answer.success) {
+            val safeMethod = when (method) {
+                "agent.create", "conversation.create", "pair.invite.create" -> method
+                else -> "other"
+            }
+            val category = when (answer.error?.substringBefore(':')) {
+                "capability_unavailable" -> "capability_unavailable"
+                "permission_denied" -> "permission_denied"
+                "app_server_error" -> "app_server_error"
+                else -> "other"
+            }
+            "SCRATCH_RPC_REFUSED $safeMethod $category"
+        }
+        return checkNotNull(answer.result)
     }
 
     suspend fun attach(runtime: AppServerRuntimeScope) {

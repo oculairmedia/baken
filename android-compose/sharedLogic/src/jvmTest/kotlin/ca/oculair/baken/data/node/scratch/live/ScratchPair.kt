@@ -9,8 +9,10 @@ import ca.oculair.baken.data.node.managed.ManagedRootSpec
 import ca.oculair.baken.data.node.core.forCoreEndpoint
 import ca.oculair.baken.data.node.core.parsePeerAddress
 import java.io.File
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.nio.file.Files
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -18,10 +20,11 @@ import kotlinx.coroutines.runInterruptible
 
 internal suspend fun withScratchPair(run: suspend (ScratchPair) -> Unit) = ScratchPair().use { it.start(run) }
 
-internal class ScratchPair : AutoCloseable {
-    private val trial = Files.createTempDirectory(project.resolve("android-compose/build").toPath(), "scratch-").toFile()
-    val host = Member(trial.resolve("host"))
-    val desktop = Member(trial.resolve("desktop"))
+internal class ScratchPair(private val phone: ScratchPhoneNetwork? = null) : AutoCloseable {
+    private val output = File(System.getProperty("scratch.output") ?: project.resolve("android-compose/build").path)
+    val trial = Files.createTempDirectory(output.toPath(), "scratch-").toFile()
+    val host = Member(trial.resolve("host"), phone)
+    val desktop = Member(trial.resolve("desktop"), phone)
 
     val invitation = ScratchEnrollment(trial, host, desktop)
 
@@ -67,7 +70,7 @@ private val patches get() = project.resolve("scripts/appserver/runtime-patches")
 
 internal enum class WorkerFault { OLD_VERSION, OPT_OUT, NO_CORE, CHILD_EXITS, NONE }
 
-internal class Member(val dir: File) : AutoCloseable {
+internal class Member(val dir: File, val phone: ScratchPhoneNetwork? = null) : AutoCloseable {
     val clientKey = IrohSecretKeyStores.generateKeyBytes()
     val managed get() = dir.resolve("managed")
     fun spec(mode: ManagedRootMode) = ManagedRootSpec(managed, dir.parentFile.resolve("membership"), id, mode,
@@ -79,8 +82,10 @@ internal class Member(val dir: File) : AutoCloseable {
     private var server: Process? = null
     private var admissionConnection: AutoCloseable? = null
     private var model: Process? = null
+    private var closed = false
+    private var receipts = ArrayBlockingQueue<String>(2)
     private val reader = Executors.newSingleThreadExecutor()
-    private val port = ServerSocket(0).use { it.localPort }
+    private val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
     private val url = "http://127.0.0.1:$port/v1"
 
     val shell get() = dir.resolve("shell.key").readBytes()
@@ -109,8 +114,7 @@ internal class Member(val dir: File) : AutoCloseable {
             "FAKE_LLM_MOVE_CHECK" to "1", "FAKE_LLM_PORT" to port.toString(), "FAKE_LLM_LOG" to log.path,
             "FAKE_LLM_MODEL" to "ci/move-check",
         ))
-        val child = fake.redirectErrorStream(true).start()
-        model = child
+        val child = startOwned(fake.redirectErrorStream(true), runtime = false)
         val banner = reader.submit<String> { child.inputReader().readLine() }.get(10, TimeUnit.SECONDS)
         check(banner == "fake llm on 127.0.0.1:$port")
         startWorker(invitation, ManagedRootMode.PROVISION)
@@ -159,9 +163,20 @@ internal class Member(val dir: File) : AutoCloseable {
 
     private suspend fun startWorker(invitation: ScratchEnrollment, mode: ManagedRootMode) {
         check(server?.isAlive != true)
-        val process = worker(mode).redirectError(dir.resolve("worker.log")).start()
-        server = process
-        admissionConnection = connectAdmission(invitation, process, receipt(process.inputReader()))
+        val receipts = ArrayBlockingQueue<String>(2)
+        this.receipts = receipts
+        val process = startOwned(worker(mode).redirectError(dir.resolve("worker.log")), runtime = true)
+        // Drain stdout between commands too: a pipe full of diagnostics blocks the worker's turn delivery.
+        reader.execute {
+            try {
+                process.inputReader().useLines { lines ->
+                    lines.filter { it.startsWith("SCRATCH ") }.forEach { receipts.put(it) }
+                }
+            } finally {
+                receipts.offer("EOF")
+            }
+        }
+        admissionConnection = connectAdmission(invitation, process, receipts.poll(75, TimeUnit.SECONDS))
         expect("ready")
         check(parsePeerAddress(dir.resolve("core.peer").readText()).nodeId == id)
     }
@@ -184,14 +199,26 @@ internal class Member(val dir: File) : AutoCloseable {
         }
         return process(*arguments.toTypedArray()).apply {
             environment().putAll(runtimeEnvironment())
+            phone?.let {
+                environment()["SCRATCH_PHONE_BIND"] = it.bind
+                it.publicId?.let { id -> environment()["SCRATCH_PHONE_PUBLIC_ID"] = id }
+                if (it.signedInvites) environment()["SCRATCH_PHONE_SIGNED_INVITES"] = "1"
+            }
             if (fault == WorkerFault.CHILD_EXITS) environment()["LETTA_CLI_PATH_REAL"] = "/bin/false"
         }
+    }
+
+    @Synchronized
+    private fun startOwned(builder: ProcessBuilder, runtime: Boolean): Process {
+        check(!closed)
+        return builder.start().also { if (runtime) server = it else model = it }
     }
 
     private fun process(vararg args: String) = ProcessBuilder(*args).directory(dir).apply {
         environment().clear()
         environment()["PATH"] = File(System.getProperty("scratch.node")).parent + ":/usr/bin:/bin"
         environment()["HOME"] = dir.path
+        System.getProperty("scratch.libraryPath")?.let { environment()["LD_LIBRARY_PATH"] = it }
     }
 
     private fun runtimeEnvironment() = mapOf(
@@ -207,7 +234,7 @@ internal class Member(val dir: File) : AutoCloseable {
     )
 
     private fun expect(event: String) {
-        val receipt = receipt(checkNotNull(server).inputReader())
+        val receipt = receipts.poll(75, TimeUnit.SECONDS)
         check(receipt == "SCRATCH $event") { "${dir.name}: no $event; see ${dir.resolve("worker.log")}" }
     }
 
@@ -240,15 +267,29 @@ internal class Member(val dir: File) : AutoCloseable {
         check(worker.waitFor(10, TimeUnit.SECONDS))
     }
 
+    private fun stopWorker(worker: Process) {
+        val descendants = worker.descendants().toList()
+        runCatching { worker.outputStream.close() }
+        if (!worker.waitFor(10, TimeUnit.SECONDS)) {
+            worker.descendants().forEach { child -> child.destroyForcibly() }
+            worker.destroyForcibly()
+            check(worker.waitFor(5, TimeUnit.SECONDS)) { "Scratch worker did not stop" }
+        }
+        descendants.filter { it.isAlive }.forEach { it.destroyForcibly() }
+    }
+
+    @Synchronized
     override fun close() {
+        if (closed) return
+        closed = true
         try {
-            server?.let {
-                it.outputStream.close()
-                if (!it.waitFor(10, TimeUnit.SECONDS)) it.destroy()
-            }
+            server?.let(::stopWorker)
         } finally {
             stopAdmissionConnection()
-            model?.destroy()
+            model?.let {
+                it.destroy()
+                if (!it.waitFor(3, TimeUnit.SECONDS)) it.destroyForcibly()
+            }
             reader.shutdownNow()
         }
     }

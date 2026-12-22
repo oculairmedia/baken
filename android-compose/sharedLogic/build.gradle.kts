@@ -476,6 +476,42 @@ tasks.register<Test>("scratchMoveTest") {
     outputs.upToDateWhen { false }
     outputs.cacheIf { false }
 }
+tasks.register<Exec>("scratchPhoneFixture") {
+    group = "verification"
+    description = "Hold an isolated scratch pair for an Android controller, or verify it over loopback."
+    dependsOn("jvmTestClasses")
+    val classpath = contractReferenceJvmTests.get().classpath.asPath
+    val java = File(System.getProperty("java.home"), "bin/java").path
+    val launcher = providers.gradleProperty("scratchFixtureJava").orElse(java).get()
+    val options = providers.gradleProperty("scratchFixtureArgs").orElse("").get().split(' ')
+    commandLine(listOf(
+        launcher, "-cp", classpath, "-Dscratch.classpath=$classpath",
+        "-Dscratch.root=${rootProject.projectDir.parentFile.absolutePath}",
+        "-Dscratch.node=${providers.gradleProperty("scratchNode").orElse("").get()}",
+        "ca.oculair.baken.data.node.scratch.live.ScratchPhoneFixture",
+    ) + options)
+}
+tasks.register("stageScratchPhoneClasspath") {
+    dependsOn("jvmTestClasses")
+    doLast {
+        val target = File(providers.gradleProperty("scratchStageClasspath").get())
+        val entries = contractReferenceJvmTests.get().classpath.files.filter { it.exists() }
+        check(entries.isNotEmpty())
+        val paths = entries.mapIndexed { index, entry ->
+            val relative = "$index/${entry.name}"
+            val destination = target.resolve(relative)
+            if (entry.isDirectory) {
+                check(entry.copyRecursively(destination))
+            } else {
+                destination.parentFile.mkdirs()
+                entry.copyTo(destination)
+            }
+            "/stage/classpath/$relative"
+        }
+        target.resolve("entries").writeText(paths.joinToString(":"))
+    }
+}
+
 val contractReferenceDocuments = files(
     "../../docs/reference/canvas-compose-v1.md",
     "../../docs/reference/canvas-plugin-wire-v1.md",

@@ -20,6 +20,8 @@ import java.io.IOException
 import java.nio.file.Path
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * The host's durable, per-conversation journal of turn events: one file per conversation in `directory`, one JSON line per
@@ -73,8 +75,34 @@ class FeedJournalStore internal constructor(
     private val pager = FeedPager(FeedEpoch(epoch))
     private val logs = FeedLogCache(retention.maxLoadedLogs, floors, editor)
 
-    override fun openTurn(agent: AgentId, conversation: ConversationId, turn: String): TurnJournalWriter =
-        JournalWriter(JournalKey.of(agent, conversation), journalTurn(turn))
+    internal var settledPrefix: ((JournalKey) -> List<JsonObject>)? = null
+
+    override fun openTurn(agent: AgentId, conversation: ConversationId, turn: String): TurnJournalWriter {
+        val key = JournalKey.of(agent, conversation)
+        synchronized(lock) { seedPrefix(key) }
+        return JournalWriter(key, journalTurn(turn))
+    }
+
+    private fun seedPrefix(key: JournalKey) {
+        val read = settledPrefix ?: return
+        if (existingLog(key) != null || floors.floorFor(key) != NO_SEQ) return
+        val turn = journalTurn("imported-history")
+        val messages = read(key).mapNotNull { message ->
+            val id = (message["id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            JsonObject(message + mapOf("logical_message_id" to JsonPrimitive(id), "turn_id" to JsonPrimitive(turn.value)))
+        }.distinctBy { it["logical_message_id"] }
+        if (messages.isEmpty()) return
+        // Stage in memory so a restart cannot mistake a half-written prefix for a complete journal.
+        val log = FeedLog(key, null)
+        editor.open(log, turn)
+        messages.forEach { editor.append(log, turn, it) }
+        editor.close(log, turn, TurnEnd(terminalObserved = true))
+        log.file = files.fileFor(key)
+        files.rewrite(log)
+        logs[key] = log
+        logs.trim()
+    }
 
     override fun knowsTurn(agent: AgentId, conversation: ConversationId, turn: String): Boolean = synchronized(lock) {
         existingLog(JournalKey.of(agent, conversation))?.turns?.get(journalTurn(turn))?.opened == true
@@ -109,6 +137,7 @@ class FeedJournalStore internal constructor(
      * from another epoch, behind the compaction horizon or beyond the head.
      */
     fun page(key: JournalKey, from: FeedCursor?, limit: Int): FeedPage = synchronized(lock) {
+        seedPrefix(key)
         pager.page(existingLog(key), from, limit)
     }
 

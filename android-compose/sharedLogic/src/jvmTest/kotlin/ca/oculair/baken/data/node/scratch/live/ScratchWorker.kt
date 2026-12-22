@@ -4,9 +4,13 @@ import ca.oculair.baken.data.controller.extras.ExternalToolRegistry
 import ca.oculair.baken.data.controller.node.IrohRelayConfig
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.data.controller.node.iroh.FixedIrohSecretKeyStore
+import ca.oculair.baken.data.controller.node.iroh.FileIrohSecretKeyStore
+import ca.oculair.baken.data.controller.node.iroh.HmacPairQrSigner
+import ca.oculair.baken.data.controller.node.iroh.PairingQrConfig
 import ca.oculair.baken.data.controller.node.iroh.InMemoryPairedPeerStore
 import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
+import ca.oculair.baken.data.controller.node.iroh.IrohSecretKeyStores
 import ca.oculair.baken.data.controller.node.iroh.PairedPeer
 import ca.oculair.baken.data.controller.node.iroh.auth.IrohAuthPolicy
 import ca.oculair.baken.data.model.AgentId
@@ -124,7 +128,7 @@ private class Worker(
     private val node = NodeComposition(
         NodeConfig(
             dir.resolve("exposure.json").path, 60_000,
-            NodeEndpointConfig("127.0.0.1:0", key.path, IrohRelayConfig.Disabled),
+            NodeEndpointConfig("${System.getenv("SCRATCH_PHONE_BIND") ?: "127.0.0.1"}:0", key.path, IrohRelayConfig.Disabled),
             NodeAdminConfig(localBackendDir = writer.backend.path),
         ),
         NodePorts(JvmAppServerHttpClients, Quiet), scope,
@@ -170,6 +174,10 @@ private class Worker(
         val client = dir.resolve("client.id").readText()
         val peers = InMemoryPairedPeerStore()
         peers.save(PairedPeer(client, "trial", 0L, capabilities = setOf(IrohPeerCapabilities.ADMIN_FULL)))
+        System.getenv("SCRATCH_PHONE_PUBLIC_ID")?.let {
+            check(it.matches(SCRATCH_PHONE_ID) && it != client)
+            peers.save(PairedPeer(it, "scratch phone", 0L, capabilities = setOf(IrohPeerCapabilities.ADMIN_FULL)))
+        }
         val pairing = IrohPairingService(peers)
         val endpoint = node.endpoint(NodeEndpointParts(IrohAuthPolicy.PairedPeersOnly, pairing, placement = gate))
         endpoint.create()
@@ -180,11 +188,15 @@ private class Worker(
             val connection = node.connect(lease, ExternalToolRegistry.factoryDefault())
             bind(connection)
             owner.admitWork()
-            node.installAdminRpc(endpoint, connection, NodeAdminExtras(pairing))
+            val qr = if (System.getenv("SCRATCH_PHONE_SIGNED_INVITES") == "1") {
+                check(System.getenv("SCRATCH_PHONE_PUBLIC_ID") == null)
+                PairingQrConfig(HmacPairQrSigner(config.keys), endpoint.nodeIdHex(), endpoint::ticketString)
+            } else null
+            node.installAdminRpc(endpoint, connection, NodeAdminExtras(pairing, pairingQr = qr))
             node.start(endpoint, connection)
             val handle = checkNotNull(node.runningCore())
             dir.resolve("backend.path").writeText(writer.backend.path)
-            dir.resolve("ticket").writeText(endpoint.ticketString())
+            IrohSecretKeyStores.writeOwnerOnly(dir.resolve("ticket").toPath(), endpoint.ticketString())
             dir.resolve("core.peer").writeText(handle.address().toShareText())
             commands(handle, probe)
         } finally {

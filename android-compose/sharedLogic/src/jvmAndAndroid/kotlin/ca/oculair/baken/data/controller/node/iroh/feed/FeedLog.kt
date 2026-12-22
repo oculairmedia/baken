@@ -98,7 +98,7 @@ internal class FeedTurn {
  * The in-memory state of one conversation's journal. Plain data and bookkeeping: [FeedJournalStore] holds the
  * lock, writes the file and decides when to trim.
  */
-internal class FeedLog(val key: JournalKey, val file: Path?) {
+internal class FeedLog(val key: JournalKey, var file: Path?) {
     /** The file ended in a partial line (a write the process died in); a rewrite makes it appendable again. */
     var tornTail: Boolean = false
 

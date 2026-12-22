@@ -28,6 +28,8 @@ import ca.oculair.baken.data.controller.node.iroh.join.NearbyJoinProtocol
 import ca.oculair.baken.data.controller.node.iroh.join.NearbyJoinQueue
 import ca.oculair.baken.data.controller.node.iroh.join.PendingJoins
 import ca.oculair.baken.data.controller.node.iroh.feed.FeedPusher
+import ca.oculair.baken.data.controller.node.iroh.LocalBackendAdminStore
+import ca.oculair.baken.data.controller.node.iroh.MessagePage
 import ca.oculair.baken.data.controller.node.iroh.feed.FeedRoutes
 import ca.oculair.baken.data.controller.node.iroh.pins.AgentPinsPublisher
 import ca.oculair.baken.data.controller.node.iroh.pins.AgentPinsRoutes
@@ -91,7 +93,20 @@ class NodeComposition(
      * endpoint's turns write to it and `feed.subscribe` reads it.
      */
     val feedJournal: FeedJournalStore by lazy {
-        FeedJournalStore(config.hostStateDirectory.toPath().resolve("conversation-feed"))
+        FeedJournalStore(config.hostStateDirectory.toPath().resolve("conversation-feed")).apply {
+            val store = config.admin.localBackendDir?.let { LocalBackendAdminStore(java.io.File(it)) }
+            if (store != null) settledPrefix = { key ->
+                val conversation = if (key.conversationId.value == "default") {
+                    "conv-default-${key.agentId.value}"
+                } else key.conversationId.value
+                if (store.conversationRecord(ca.oculair.baken.data.model.ConversationId(conversation), key.agentId) == null) {
+                    emptyList()
+                } else {
+                    store.listMessagesProjected(conversation, key.agentId.value, MessagePage(80, null, null, "asc"))
+                        .orEmpty().filterIsInstance<kotlinx.serialization.json.JsonObject>()
+                }
+            }
+        }
     }
 
     /** The host's one live-voice backend, chosen by configuration (`BAKEN_VOICE_BACKEND`, `BAKEN_VOICE_BACKENDS`, `LETTA_VOICE_LIVE_URL`). */

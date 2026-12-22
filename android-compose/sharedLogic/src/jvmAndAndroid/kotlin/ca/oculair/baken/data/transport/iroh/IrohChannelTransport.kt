@@ -163,7 +163,7 @@ class IrohChannelTransport(
             } ?: false
         },
     )
-    override val activeTurnEvents: ca.oculair.baken.data.transport.api.RuntimeTurnEventSource get() = turnEvents
+    override val activeTurnEvents: ca.oculair.baken.data.transport.api.RuntimeTurnEventSource = IrohAttachedFeeds(this, turnEvents)
 
     private val _state = MutableStateFlow<ChannelTransportState>(ChannelTransportState.Idle)
     override val state: StateFlow<ChannelTransportState> = _state.asStateFlow()
