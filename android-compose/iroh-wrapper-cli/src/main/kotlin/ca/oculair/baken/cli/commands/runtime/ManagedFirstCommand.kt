@@ -25,7 +25,7 @@ internal class ManagedFirstCommand(private val role: String) : CliktCommand(
             val parent = Path.of(input())
             require(parent.isAbsolute && parent.toRealPath() == parent && Files.isDirectory(parent, NOFOLLOW_LINKS))
             require(Files.getPosixFilePermissions(parent) == PosixFilePermissions.fromString("rwx------"))
-            require(Files.getOwner(parent) == Files.getOwner(Path.of("/proc/self"), NOFOLLOW_LINKS))
+            require(Files.getOwner(parent) == Files.getOwner(Path.of("/proc/self")))
             publish("Desktop membership: ui catalog catalog.write approve store node.replicate node.execute node.takeover")
             require(input() == "approve-desktop-membership")
             publish("Separate transport grant: unrestricted admin.full")

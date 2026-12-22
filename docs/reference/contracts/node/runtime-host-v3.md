@@ -86,8 +86,8 @@ before acquiring the writer. No ticket or proof is logged. Disconnect after hand
 does not stop ordinary running work. Legacy commands are unchanged.
 
 The trial request is nine newline-terminated ASCII fields (each shorter than 4096
-bytes): `runtime-host-v3-trial-v1`, operation, pair directory, host core ID, Desktop
-core ID, native library path, library SHA-256, child executable path, child SHA-256.
+bytes): `runtime-host-v3-trial-v2`, operation, pair directory, host core ID, Desktop
+core ID, native library path, library SHA-256, child executable path, child SHA-256, real letta.js entry path and entry SHA-256.
 IDs and digests are lowercase 64-character hex. Both inherited protocol descriptors
 must be pipes. The enrollment endpoint uses `baken/managed-trial/1`, direct loopback
 only with relays disabled. After receiving its ticket, the installer writes the

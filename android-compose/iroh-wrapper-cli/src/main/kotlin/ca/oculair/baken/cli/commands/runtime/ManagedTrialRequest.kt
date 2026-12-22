@@ -17,10 +17,11 @@ internal class ManagedTrialRequest(
     val desktopId: String,
     val library: Path,
     val child: Path,
+    val entry: Path,
 )
 
 internal fun readManagedTrialRequest(input: InputStream): ManagedTrialRequest {
-    require(readTrialLine(input) == "runtime-host-v3-trial-v1")
+    require(readTrialLine(input) == "runtime-host-v3-trial-v2")
     val operation = when (readTrialLine(input)) {
         "provision" -> TrialOperation.PROVISION
         "reopen" -> TrialOperation.REOPEN
@@ -29,14 +30,16 @@ internal fun readManagedTrialRequest(input: InputStream): ManagedTrialRequest {
     val pair = canonicalTrialPath(readTrialLine(input))
     require(Files.isDirectory(pair, NOFOLLOW_LINKS))
     require(Files.getPosixFilePermissions(pair) == PRIVATE_DIRECTORY)
-    require(Files.getOwner(pair) == Files.getOwner(Path.of("/proc/self"), NOFOLLOW_LINKS))
+    require(Files.getOwner(pair) == Files.getOwner(Path.of("/proc/self")))
     val hostId = readTrialId(input)
     val desktopId = readTrialId(input)
     require(hostId != desktopId)
     val library = readPinnedAsset(input)
     val child = readPinnedAsset(input)
     require(library != child && Files.isExecutable(child))
-    return ManagedTrialRequest(operation, pair, hostId, desktopId, library, child)
+    val entry = readPinnedAsset(input)
+    require(entry.fileName.toString() == "letta.js")
+    return ManagedTrialRequest(operation, pair, hostId, desktopId, library, child, entry)
 }
 
 internal fun readTrialLine(input: InputStream): String = buildString {

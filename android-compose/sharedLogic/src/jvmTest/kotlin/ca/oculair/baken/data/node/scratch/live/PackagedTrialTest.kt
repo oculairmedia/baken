@@ -6,6 +6,7 @@ import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -15,6 +16,34 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty
 @EnabledIfSystemProperty(named = "scratch.node", matches = ".+")
 @Timeout(240)
 class PackagedTrialTest {
+    @Test fun cancelledLaunchStopsSpawnedProcess() = runBlocking {
+        val root = Files.createTempDirectory("managed-launch-test").toFile()
+        val process = kotlinx.coroutines.CompletableDeferred<Process>()
+        val release = java.util.concurrent.CountDownLatch(1)
+        val launcher = ca.oculair.baken.data.node.managed.ManagedTrialLauncher {
+            process.complete(it)
+            check(release.await(10, TimeUnit.SECONDS))
+        }
+        try {
+            val job = launch {
+                kotlinx.coroutines.withContext(launcher.blockingContext) {
+                    launcher.start(ca.oculair.baken.data.runtime.host.LocalAppServerLaunch(
+                        listOf("/usr/bin/sleep", "30"), root.path), root.resolve("token").path, "test")
+                }
+            }
+            val owned = process.await()
+            job.cancel()
+            release.countDown()
+            job.join()
+            launcher.stopOwned()
+            check(!owned.isAlive)
+        } finally {
+            release.countDown()
+            launcher.stopOwned()
+            root.deleteRecursively()
+        }
+    }
+
     @Test
     fun provisionDuplicateDenialAndColdReopen() = runBlocking {
         ScratchPair().use { pair ->
@@ -25,12 +54,15 @@ class PackagedTrialTest {
                 val node = checkNotNull(System.getProperty("scratch.node"))
                 val entry = project.resolve("android-compose/build/pinned/runtime/node_modules/@letta-ai/letta-code/letta.js")
                 val loader = project.resolve("scripts/appserver/runtime-patches/letta-code-patch-register.mjs")
-                child.writeText("#!/bin/sh\nexport NODE_OPTIONS='--import=${loader.toURI()}'\nexec '$node' '${entry.path}' \"\$@\"\n")
+                child.writeText("#!/bin/sh\nexport LETTA_CLI_PATH_REAL='${entry.canonicalPath}'\nexport LETTA_PATCH_STATUS_FILE='${pair.host.dir.resolve("lcp-patches.status").path}'\nexport NODE_OPTIONS='--import=${loader.toURI()}'\nexec '$node' '${entry.path}' \"\$@\"\n")
                 check(child.setExecutable(true, true))
                 fun launch(reopen: Boolean) = Attempt(project, root, pair, child, reopen)
                 launch(false).use { first ->
                     first.enroll(pair)
                     first.ready()
+                    val summary = pair.host.dir.resolve("lcp-patches.status").readText().trim()
+                    check(Regex("lcp-patches applied=[1-9][0-9]* skipped=0 ids_sha256=[0-9a-f]{64}").matches(summary))
+                    check(pair.host.managed.resolve("backend/.baken-cron-fence.json").isFile)
                     launch(true).use { duplicate ->
                         duplicate.enroll(pair)
                         duplicate.denied()
@@ -71,8 +103,9 @@ private class Attempt(project: File, root: File, pair: ScratchPair, child: File,
     private var carrier: AutoCloseable? = null
     init {
         val library = project.resolve("core/target/debug/libbaken_core.so").canonicalFile
-        val request = listOf("runtime-host-v3-trial-v1", if (reopen) "reopen" else "provision", root.canonicalPath,
-            pair.host.id, pair.desktop.id, library.path, digest(library), child.canonicalPath, digest(child))
+        val entry = project.resolve("android-compose/build/pinned/runtime/node_modules/@letta-ai/letta-code/letta.js").canonicalFile
+        val request = listOf("runtime-host-v3-trial-v2", if (reopen) "reopen" else "provision", root.canonicalPath,
+            pair.host.id, pair.desktop.id, library.path, digest(library), child.canonicalPath, digest(child), entry.path, digest(entry))
         output.write(request.joinToString("\n", postfix = "\n"))
         output.flush()
     }

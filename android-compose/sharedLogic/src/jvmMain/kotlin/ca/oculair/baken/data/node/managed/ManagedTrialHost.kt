@@ -63,7 +63,7 @@ public suspend fun runManagedTrialHost(
             check(host == hostId && desktop == desktopId) { "Managed pair identity mismatch" }
             val provisioner = ManagedPairProvisioner(enrollment, spec.root.toPath(), pair.resolve("desktop/managed").toPath())
             ManagedWriterRoot.open(spec, provisioner.authorize(host, desktop, spec)).use { owner ->
-                val runtime = TrialRuntime(scope, owner.handoff(), owner, child, dir)
+                val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir)
                 runTrialNode(scope, pair, library, owner, runtime, enrollment.pairing, awaitStop)
                 generation.ensureActive()
                 owner.sealStopped(checkNotNull(runtime.child).toHandle())
@@ -109,11 +109,11 @@ private suspend fun runTrialNode(
 
 private class TrialRuntime(
     scope: CoroutineScope, val writer: ScratchWriter, owner: ManagedWriterRoot,
-    private val executable: File, private val dir: File,
+    private val executable: File, private val entry: File, private val dir: File,
 ) : CoreNodeRuntimeBindings() {
     override val turns = TurnLedgerRegistry()
     override fun backendDir() = writer.backend
-    override fun lettaEntryPoint() = executable
+    override fun lettaEntryPoint() = entry
     override fun launchEnvironment() = mapOf("PATH" to System.getenv("PATH").orEmpty(), "HOME" to dir.path)
     override fun runtimeProfileDirectory() = dir.resolve("runtime-profiles")
     override fun patchStatusFile() = dir.resolve("lcp-patches.status")
@@ -136,7 +136,7 @@ private class TrialRuntime(
     init { reserve(writer) }
     fun stop() {
         val descendants = child?.descendants()?.use { it.toList() }.orEmpty()
-        appServer.close()
+        try { appServer.close() } finally { launcher.stopOwned() }
         check(child?.isAlive != true && descendants.none { it.isAlive }) { "Managed child did not stop" }
     }
 }

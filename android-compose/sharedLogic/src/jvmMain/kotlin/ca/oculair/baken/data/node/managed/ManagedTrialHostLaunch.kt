@@ -12,4 +12,5 @@ public class ManagedTrialHostLaunch(
     public val desktopId: String,
     public val library: File,
     public val child: File,
+    public val entry: File,
 )

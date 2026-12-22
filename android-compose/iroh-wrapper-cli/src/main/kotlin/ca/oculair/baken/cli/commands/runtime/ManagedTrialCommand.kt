@@ -26,7 +26,7 @@ internal class ManagedTrialCommand : CliktCommand(name = "app-server-managed-tri
             runBlocking(Dispatchers.IO) {
                 try {
                 val launch = ManagedTrialHostLaunch(request.pair.toFile(), request.operation == TrialOperation.REOPEN,
-                    request.hostId, request.desktopId, request.library.toFile(), request.child.toFile())
+                    request.hostId, request.desktopId, request.library.toFile(), request.child.toFile(), request.entry.toFile())
                 runManagedTrialHost(this, launch,
                     exchange = { ticket ->
                         System.out.println(ticket)

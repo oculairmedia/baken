@@ -44639,9 +44639,10 @@ public final class ca/oculair/baken/data/node/managed/ManagedTrialHostKt {
 }
 
 public final class ca/oculair/baken/data/node/managed/ManagedTrialHostLaunch {
-	public fun <init> (Ljava/io/File;ZLjava/lang/String;Ljava/lang/String;Ljava/io/File;Ljava/io/File;)V
+	public fun <init> (Ljava/io/File;ZLjava/lang/String;Ljava/lang/String;Ljava/io/File;Ljava/io/File;Ljava/io/File;)V
 	public final fun getChild ()Ljava/io/File;
 	public final fun getDesktopId ()Ljava/lang/String;
+	public final fun getEntry ()Ljava/io/File;
 	public final fun getHostId ()Ljava/lang/String;
 	public final fun getLibrary ()Ljava/io/File;
 	public final fun getPair ()Ljava/io/File;
