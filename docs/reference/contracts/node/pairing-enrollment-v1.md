@@ -64,3 +64,24 @@ route only, never placement or execution authority. `DISABLED`, `UNSUPPORTED`, `
 `CONSENT_REQUIRED` leave transport alone. `INVALID_PROOF` needs a fresh binding, `CONFLICT`
 requires review, `PENDING` needs a current verified answer, `RETIRED` requires owner recovery.
 `requests` counts ensure calls, including those returning pending. No secrets on this boundary.
+
+## PE-4. Isolated native Desktop binding
+
+The matched scratch launcher alone owns a private, exclusive two-device slot. It holds
+the designated owner key and genesis across attempts. It must not load an unrelated log,
+replace an existing slot or issue a second invitation on resume. No new RPC or advertised
+capability. Native endpoints in this binding are local to the launcher; use the authenticated
+Iroh connection identity even in the isolated trial. Require an affirmative decision showing
+both the Desktop preset (including execution, storage and takeover) and the separate unrestricted
+transport admin grant. A refusal creates no invite. A pre-existing pair does not consume it
+or acquire that approval.
+
+The owner records the approved invite ID (never its bearer), genesis and Desktop role, then
+records the winning endpoint and pairing time before reporting redemption. Pin the proven
+core ID before signing. The slot holds at most one genesis, one direct Desktop add and one
+terminal revoke. Require the native view to confirm the pinned admin, exact Desktop preset,
+sole expected head and accepted envelopes. The add ID is the cursor. The launcher publishes
+the existing managed bootstrap format only after verification and checks the same receipt
+and live authorization at route use. Closing a session withdraws its route, not consent.
+Revocation invalidates the route even if a signer is absent. Never use a stale bootstrap file
+as permission to connect. This bounded local binding is not a network enrollment protocol.

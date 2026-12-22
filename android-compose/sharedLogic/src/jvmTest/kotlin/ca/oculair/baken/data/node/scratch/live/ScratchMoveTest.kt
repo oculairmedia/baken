@@ -90,8 +90,7 @@ internal suspend fun transfer(agent: AgentId, origin: ScratchDial, target: Scrat
 
 internal fun live(test: suspend (ScratchDial, ScratchDial) -> Unit) = runBlocking {
     withTimeout(4.minutes) {
-        ScratchPair().use { pair ->
-            pair.start()
+        withScratchPair { pair ->
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             val host = ScratchDial(scope, pair.host)
             val desktop = ScratchDial(scope, pair.desktop)

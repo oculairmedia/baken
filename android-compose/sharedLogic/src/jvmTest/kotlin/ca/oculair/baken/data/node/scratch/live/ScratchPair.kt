@@ -1,11 +1,6 @@
 package ca.oculair.baken.data.node.scratch.live
 
-import ca.oculair.baken.core.ffi.AddMemberRequest
-import ca.oculair.baken.core.ffi.GenesisRequest
-import ca.oculair.baken.core.ffi.MemberPreset
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
-import ca.oculair.baken.core.ffi.signAddMemberOp
-import ca.oculair.baken.core.ffi.signGenesisOp
 import ca.oculair.baken.data.controller.node.iroh.FileIrohSecretKeyStore
 import ca.oculair.baken.data.controller.node.iroh.IrohSecretKeyStores
 import ca.oculair.baken.data.node.core.forCoreEndpoint
@@ -13,37 +8,35 @@ import ca.oculair.baken.data.node.core.parsePeerAddress
 import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
-import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
+
+internal suspend fun withScratchPair(run: suspend (ScratchPair) -> Unit) = ScratchPair().use { it.start(run) }
 
 internal class ScratchPair : AutoCloseable {
     private val trial = Files.createTempDirectory(project.resolve("android-compose/build").toPath(), "scratch-").toFile()
     val host = Member(trial.resolve("host"))
     val desktop = Member(trial.resolve("desktop"))
 
-    suspend fun start() {
-        val owner = host.prepare()
-        val target = desktop.prepare()
-        val genesis = signGenesisOp(owner, GenesisRequest("Host", "scratch", ByteArray(16).also(SecureRandom()::nextBytes), 0uL))
-        val request = AddMemberRequest(
-            genesis.opId, listOf(genesis.opId), nodeIdOfSecretKey(target), MemberPreset.DesktopNode, "Desktop", 1uL,
-        )
-        val admission = signAddMemberOp(owner, request)
-        val lines = listOf(genesis.opId, genesis.envelope.toHexString(), admission.envelope.toHexString())
-        trial.resolve("membership").writeText(lines.joinToString("\n"))
+    val invitation = ScratchEnrollment(trial, host, desktop)
+
+    suspend fun start(run: suspend (ScratchPair) -> Unit) = invitation.pair {
+        invitation.requireRoute()
         host.start()
         desktop.start()
         val patches = host.dir.resolve("lcp-patches.status").readText()
         check("skipped=0 " in patches && patches == desktop.dir.resolve("lcp-patches.status").readText())
+        invitation.requireRoute()
         host.command("connect ${desktop.dir.resolve("core.peer").readText()}")
         host.command("online ${desktop.id}")
         desktop.command("online ${host.id}")
+        run(this)
     }
 
     override fun close() {
+        invitation.stop()
         try { desktop.close() } finally { host.close() }
     }
 }
@@ -63,10 +56,13 @@ internal class Member(val dir: File) : AutoCloseable {
     private val port = ServerSocket(0).use { it.localPort }
     private val url = "http://127.0.0.1:$port/v1"
 
+    val shell get() = dir.resolve("shell.key").readBytes()
+    suspend fun coreKey() = FileIrohSecretKeyStore(dir.resolve("shell.key").path).forCoreEndpoint(true).loadOrCreate()
+
     suspend fun prepare(): ByteArray {
         System.setProperty("uniffi.component.baken_core.libraryOverride", library.path)
         check(dir.mkdirs())
-        val secret = FileIrohSecretKeyStore(dir.resolve("shell.key").path).forCoreEndpoint(true).loadOrCreate()
+        val secret = coreKey()
         dir.resolve("identity").writeText(nodeIdOfSecretKey(secret))
         dir.resolve("client.id").writeText(nodeIdOfSecretKey(clientKey))
         patches.resolve("mods/profile-provider.mjs").copyTo(dir.resolve("config/mods/profile-provider.mjs"))
@@ -131,6 +127,12 @@ internal class Member(val dir: File) : AutoCloseable {
         checkNotNull(server).outputWriter().apply { write("$line\n"); flush() }
         expect("done")
     }
+
+    fun withdraw() {
+        server?.takeIf { it.isAlive }?.outputStream?.close()
+    }
+
+    fun stopped() = checkNotNull(server).waitFor(15, TimeUnit.SECONDS)
 
     fun crash() {
         val worker = checkNotNull(server)

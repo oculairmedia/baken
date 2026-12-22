@@ -2,6 +2,7 @@ package ca.oculair.baken.data.node.core
 
 import ca.oculair.baken.core.ffi.InProcessNetwork
 import ca.oculair.baken.core.ffi.MemberStatus
+import ca.oculair.baken.core.ffi.MembershipView
 import ca.oculair.baken.core.ffi.NodeOptions
 import ca.oculair.baken.core.ffi.SignedMembershipOp
 import ca.oculair.baken.core.ffi.Transport
@@ -31,7 +32,7 @@ internal class CoreMembershipBootstrap(
 ) {
     suspend fun start(host: CoreNodeHandle, nativeStart: suspend () -> String): String = withContext(Dispatchers.IO) {
         val expected = nodeIdOfSecretKey(keys.loadOrCreate())
-        val genesis = verifyBootstrap(expected)
+        val genesis = verifyBootstrap(expected).first
         val file = CoreGenesisFile(File(options.dataDir))
         file.startWithGenesis(genesis, nativeStart, host::stop) { started ->
             require(started == expected) { "Unexpected host identity" }
@@ -40,7 +41,7 @@ internal class CoreMembershipBootstrap(
         }
     }
 
-    private suspend fun verifyBootstrap(expected: String): SignedMembershipOp = coroutineScope {
+    internal suspend fun verifyBootstrap(expected: String): Pair<SignedMembershipOp, MembershipView> = coroutineScope {
         val scratch = Files.createTempDirectory("baken-membership-")
         try {
             val isolated = options.copy(
@@ -64,20 +65,21 @@ internal class CoreMembershipBootstrap(
         }
     }
 
-    private suspend fun verifyProbe(probe: CoreNodeHandle, expected: String): SignedMembershipOp = try {
+    private suspend fun verifyProbe(probe: CoreNodeHandle, expected: String): Pair<SignedMembershipOp, MembershipView> = try {
         require(probe.start() == expected)
-        requireActiveMember(probe, expected)
-        acceptedGenesis(probe.membershipOps())
+        val view = requireActiveMember(probe, expected)
+        acceptedGenesis(probe.membershipOps()) to view
     } finally {
         withContext(NonCancellable) { probe.stop() }
     }
 
-    private suspend fun requireActiveMember(node: CoreNodeHandle, expected: String) {
+    private suspend fun requireActiveMember(node: CoreNodeHandle, expected: String): MembershipView {
         val view = node.membership()
         require(view.constellation == options.constellation)
         val member = view.members.singleOrNull { it.nodeId == expected && it.status == MemberStatus.ACTIVE }
         requireNotNull(member) { "Core membership does not admit this host" }
         if (requiresExecution) require(member.capabilities.containsAll(listOf("node.execute", "store")))
+        return view
     }
 
     private fun acceptedGenesis(accepted: List<SignedMembershipOp>): SignedMembershipOp {
