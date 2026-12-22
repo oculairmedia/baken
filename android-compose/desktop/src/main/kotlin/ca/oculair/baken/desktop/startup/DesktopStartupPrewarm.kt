@@ -27,7 +27,7 @@ internal class DesktopStartupPrewarm(
     override fun run() {
         // A failure here is not reported here: the app meets it where it first uses that piece.
         steps.forEach { step -> runCatching(step) }
-        startDesktopCore(
+        EmbeddedNodePolicy.startDesktopCore(
             System.getProperty("baken.coreNode") ?: System.getenv("BAKEN_CORE_NODE"),
             coreIdentity?.let { core ->
                 {
@@ -37,9 +37,4 @@ internal class DesktopStartupPrewarm(
             },
         ) { ca.oculair.baken.desktop.core.DesktopCoreSliceLauncher(signals).startIfRequested(scope) }
     }
-}
-
-internal fun startDesktopCore(setting: String?, startIdentity: (() -> Unit)?, startSliceIfRequested: () -> Unit) {
-    if (EmbeddedNodePolicy.desktopExplicitlyOff(setting)) return
-    (startIdentity ?: startSliceIfRequested)()
 }

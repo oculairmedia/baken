@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop.startup
 
+import ca.oculair.baken.data.node.core.policy.EmbeddedNodePolicy
 import ca.oculair.baken.data.desktop.lifecycle.DesktopNodeClaim
 import java.io.File
 import java.nio.file.Path
@@ -43,7 +44,7 @@ class UpgradeTest {
                 check(entry["fails"] == null) { "Core could not start" }
             }
             val failure = runCatching {
-                startDesktopCore(setting, startIdentity.takeIf { lifecycleFlag }) {
+                EmbeddedNodePolicy.startDesktopCore(setting, startIdentity.takeIf { lifecycleFlag }) {
                     if (entry.getValue("slice").jsonPrimitive.boolean) slices++
                 }
             }.exceptionOrNull()

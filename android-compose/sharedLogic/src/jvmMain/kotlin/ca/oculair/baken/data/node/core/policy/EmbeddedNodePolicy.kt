@@ -7,6 +7,11 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
 
 /** The startup rules shared by the packaged JVM runtime hosts (runtime-host-v3). */
 object EmbeddedNodePolicy {
+    fun startDesktopCore(setting: String?, startIdentity: (() -> Unit)?, startSliceIfRequested: () -> Unit) {
+        if (desktopExplicitlyOff(setting)) return
+        (startIdentity ?: startSliceIfRequested)()
+    }
+
     /** An explicit opt-out also disables legacy diagnostic activation. */
     fun desktopExplicitlyOff(setting: String?): Boolean = setting?.trim()?.lowercase() in setOf("off", "false", "0")
 

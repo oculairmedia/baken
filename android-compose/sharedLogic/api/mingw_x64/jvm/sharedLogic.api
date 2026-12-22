@@ -43860,12 +43860,6 @@ public final class ca/oculair/baken/data/node/core/DesktopWindowPresence {
 	public final fun visibilityRequested (Z)V
 }
 
-public final class ca/oculair/baken/data/node/core/policy/EmbeddedNodePolicy {
-	public static final field INSTANCE Lca/oculair/baken/data/node/core/policy/EmbeddedNodePolicy;
-	public final fun desktopExplicitlyOff (Ljava/lang/String;)Z
-	public final fun legacyBackendAllowed (Ljava/io/File;)Z
-}
-
 public final class ca/oculair/baken/data/node/core/EngineTurnLedger : ca/oculair/baken/data/node/core/AppServerTurnLedger {
 	public fun <init> (Lca/oculair/baken/data/runtime/AppServerTurnEngine;)V
 	public fun abort-SuE7tAc (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -43882,25 +43876,6 @@ public final class ca/oculair/baken/data/node/core/LocalAppServerRuntimeHost : c
 	public fun quiesce-z13BHRw (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun start (Lca/oculair/baken/core/ffi/AgentRuntimeSpec;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stop (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class ca/oculair/baken/data/node/managed/ManagedFirstEnrollmentKt {
-	public static final fun enrollManagedDesktop (Ljava/io/File;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static final fun enrollManagedHost (Ljava/io/File;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class ca/oculair/baken/data/node/managed/ManagedTrialHostKt {
-	public static final fun runManagedTrialHost (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/node/managed/ManagedTrialHostLaunch;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class ca/oculair/baken/data/node/managed/ManagedTrialHostLaunch {
-	public fun <init> (Ljava/io/File;ZLjava/lang/String;Ljava/lang/String;Ljava/io/File;Ljava/io/File;)V
-	public final fun getChild ()Ljava/io/File;
-	public final fun getDesktopId ()Ljava/lang/String;
-	public final fun getHostId ()Ljava/lang/String;
-	public final fun getLibrary ()Ljava/io/File;
-	public final fun getPair ()Ljava/io/File;
-	public final fun getReopen ()Z
 }
 
 public final class ca/oculair/baken/data/node/core/NoRuntimeHost : ca/oculair/baken/core/ffi/RuntimeHost {
@@ -44066,6 +44041,13 @@ public final class ca/oculair/baken/data/node/core/cron/CronSkipReason : java/la
 	public final fun getWire ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/node/core/cron/CronSkipReason;
 	public static fun values ()[Lca/oculair/baken/data/node/core/cron/CronSkipReason;
+}
+
+public final class ca/oculair/baken/data/node/core/policy/EmbeddedNodePolicy {
+	public static final field INSTANCE Lca/oculair/baken/data/node/core/policy/EmbeddedNodePolicy;
+	public final fun desktopExplicitlyOff (Ljava/lang/String;)Z
+	public final fun legacyBackendAllowed (Ljava/io/File;)Z
+	public final fun startDesktopCore (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
 }
 
 public final class ca/oculair/baken/data/node/core/runtime/AlwaysOnCore {
@@ -44645,6 +44627,25 @@ public final synthetic class ca/oculair/baken/data/node/info/StoreFormatVersion$
 public final class ca/oculair/baken/data/node/info/StoreFormatVersion$Companion {
 	public final fun getCURRENT ()Lca/oculair/baken/data/node/info/StoreFormatVersion;
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ca/oculair/baken/data/node/managed/ManagedFirstEnrollmentKt {
+	public static final fun enrollManagedDesktop (Ljava/io/File;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun enrollManagedHost (Ljava/io/File;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/node/managed/ManagedTrialHostKt {
+	public static final fun runManagedTrialHost (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/node/managed/ManagedTrialHostLaunch;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/node/managed/ManagedTrialHostLaunch {
+	public fun <init> (Ljava/io/File;ZLjava/lang/String;Ljava/lang/String;Ljava/io/File;Ljava/io/File;)V
+	public final fun getChild ()Ljava/io/File;
+	public final fun getDesktopId ()Ljava/lang/String;
+	public final fun getHostId ()Ljava/lang/String;
+	public final fun getLibrary ()Ljava/io/File;
+	public final fun getPair ()Ljava/io/File;
+	public final fun getReopen ()Z
 }
 
 public final class ca/oculair/baken/data/node/membership/AgentHolding {
