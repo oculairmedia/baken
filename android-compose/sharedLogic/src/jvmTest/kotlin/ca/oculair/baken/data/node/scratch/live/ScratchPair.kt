@@ -3,9 +3,9 @@ package ca.oculair.baken.data.node.scratch.live
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.data.controller.node.iroh.FileIrohSecretKeyStore
 import ca.oculair.baken.data.controller.node.iroh.IrohSecretKeyStores
-import ca.oculair.baken.data.node.core.ManagedPairMember
-import ca.oculair.baken.data.node.core.ManagedRootMode
-import ca.oculair.baken.data.node.core.ManagedRootSpec
+import ca.oculair.baken.data.node.managed.ManagedPairMember
+import ca.oculair.baken.data.node.managed.ManagedRootMode
+import ca.oculair.baken.data.node.managed.ManagedRootSpec
 import ca.oculair.baken.data.node.core.forCoreEndpoint
 import ca.oculair.baken.data.node.core.parsePeerAddress
 import java.io.File

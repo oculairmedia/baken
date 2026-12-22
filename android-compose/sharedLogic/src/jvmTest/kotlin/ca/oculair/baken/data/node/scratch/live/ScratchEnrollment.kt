@@ -8,7 +8,7 @@ import ca.oculair.baken.data.controller.node.iroh.PairedPeerStore
 import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
 import ca.oculair.baken.data.node.core.CoreGenesisFile
-import ca.oculair.baken.data.node.core.ManagedPairProvisioner
+import ca.oculair.baken.data.node.managed.ManagedPairProvisioner
 import ca.oculair.baken.data.node.info.NodeCoreBinding
 import ca.oculair.baken.data.node.core.enrollment.DesktopAuthority
 import ca.oculair.baken.data.node.core.enrollment.DesktopEnrollment

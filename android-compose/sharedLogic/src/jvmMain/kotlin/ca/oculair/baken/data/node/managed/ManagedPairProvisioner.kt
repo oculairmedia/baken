@@ -1,4 +1,6 @@
-package ca.oculair.baken.data.node.core
+package ca.oculair.baken.data.node.managed
+
+
 
 import ca.oculair.baken.data.node.core.enrollment.DesktopEnrollment
 import ca.oculair.baken.data.node.core.enrollment.LiveDesktopPair

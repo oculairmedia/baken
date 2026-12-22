@@ -1,4 +1,10 @@
-package ca.oculair.baken.data.node.core
+package ca.oculair.baken.data.node.managed
+
+import ca.oculair.baken.data.node.core.CoreSliceLaunch
+import ca.oculair.baken.data.node.core.policy.EmbeddedNodePolicy
+import ca.oculair.baken.data.node.core.PlatformSignals
+import ca.oculair.baken.data.node.core.ScratchWriter
+import ca.oculair.baken.data.node.core.TurnLedgerRegistry
 
 import ca.oculair.baken.data.controller.extras.ExternalToolRegistry
 import ca.oculair.baken.data.controller.node.IrohRelayConfig

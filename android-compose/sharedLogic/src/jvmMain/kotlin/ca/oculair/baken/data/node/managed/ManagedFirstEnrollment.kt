@@ -1,4 +1,7 @@
-package ca.oculair.baken.data.node.core
+package ca.oculair.baken.data.node.managed
+
+import ca.oculair.baken.data.node.core.CoreGenesisFile
+import ca.oculair.baken.data.node.core.forCoreEndpoint
 
 import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey

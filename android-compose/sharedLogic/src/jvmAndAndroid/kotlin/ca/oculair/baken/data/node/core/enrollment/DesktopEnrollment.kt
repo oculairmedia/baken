@@ -196,7 +196,7 @@ private inline fun <T> readInventory(read: () -> T): T? = try {
 }
 
 internal data class LiveDesktopPair(
-    val epoch: Any,
+    val epoch: DesktopSessionEpoch,
     val host: String,
     val desktop: String,
     val bootstrap: Path,

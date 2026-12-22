@@ -1,9 +1,9 @@
 package ca.oculair.baken.data.node.scratch.live
 
-import ca.oculair.baken.data.node.core.ManagedPairProvisioner
-import ca.oculair.baken.data.node.core.ManagedRootMode
-import ca.oculair.baken.data.node.core.ManagedRootSpec
-import ca.oculair.baken.data.node.core.ManagedWriterRoot
+import ca.oculair.baken.data.node.managed.ManagedPairProvisioner
+import ca.oculair.baken.data.node.managed.ManagedRootMode
+import ca.oculair.baken.data.node.managed.ManagedRootSpec
+import ca.oculair.baken.data.node.managed.ManagedWriterRoot
 import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.file.Path

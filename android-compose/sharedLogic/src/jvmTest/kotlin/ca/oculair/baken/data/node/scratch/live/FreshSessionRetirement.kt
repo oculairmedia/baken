@@ -1,12 +1,12 @@
 package ca.oculair.baken.data.node.scratch.live
 
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
-import ca.oculair.baken.data.node.core.bindManagedLoopback
+import ca.oculair.baken.data.node.managed.bindManagedLoopback
 import ca.oculair.baken.data.node.core.enrollment.preStartBinding
 import ca.oculair.baken.data.node.core.forCoreEndpoint
-import ca.oculair.baken.data.node.core.readManagedPairKey
-import ca.oculair.baken.data.node.core.releaseManagedLoopback
-import ca.oculair.baken.data.node.core.withManagedPairEnrollment
+import ca.oculair.baken.data.node.managed.readManagedPairKey
+import ca.oculair.baken.data.node.managed.releaseManagedLoopback
+import ca.oculair.baken.data.node.managed.withManagedPairEnrollment
 import computer.iroh.Connection
 import java.io.File
 import java.nio.file.Path

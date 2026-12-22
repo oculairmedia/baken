@@ -7,10 +7,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+internal class DesktopSessionEpoch
+
 /** A verified receipt can survive a reconnect; the permission to use it cannot. */
 internal class DesktopRoute(private val scope: CoroutineScope, private val withdraw: () -> Unit) : AutoCloseable {
     private class Session(val connection: Connection, val receipt: DesktopReceipt, val watcher: Job) {
-        val epoch = Any()
+        val epoch = DesktopSessionEpoch()
     }
 
     private var active: Session? = null
@@ -30,7 +32,7 @@ internal class DesktopRoute(private val scope: CoroutineScope, private val withd
     }
 
     @Synchronized
-    fun <T : Any> withCurrent(core: String, receipt: DesktopReceipt, authorized: Boolean, use: (Any) -> T): T? {
+    fun <T : Any> withCurrent(core: String, receipt: DesktopReceipt, authorized: Boolean, use: (DesktopSessionEpoch) -> T): T? {
         val session = active ?: return null
         val current = authorized && session.receipt == receipt
         if (!current || !session.watcher.isActive || !session.connection.live()) {

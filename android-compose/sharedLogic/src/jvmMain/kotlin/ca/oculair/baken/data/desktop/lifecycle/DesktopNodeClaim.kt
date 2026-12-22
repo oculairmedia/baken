@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.desktop.lifecycle
 
-import ca.oculair.baken.data.node.core.EmbeddedNodePolicy
+import ca.oculair.baken.data.node.core.policy.EmbeddedNodePolicy
 import java.io.File
 import java.io.IOException
 import java.nio.channels.FileChannel

@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.scratch.live
 
+import kotlin.test.assertTrue
 import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
@@ -37,19 +38,19 @@ class PackagedTrialTest {
                     first.disconnect()
                     first.stop()
                 }
-                check(pair.host.managed.resolve("ready-v3").isFile)
+                assertTrue(pair.host.managed.resolve("ready-v3").isFile)
                 launch(true).use { second ->
                     second.enroll(pair)
                     second.ready()
                     second.stop()
                 }
-                check(pair.host.managed.resolve("ready-v3").isFile)
+                assertTrue(pair.host.managed.resolve("ready-v3").isFile)
                 check(!pair.host.managed.resolve("open-v3").exists())
                 Attempt(project, root, pair, File("/usr/bin/false").canonicalFile, true).use { failed ->
                     failed.enroll(pair)
                     failed.denied()
                 }
-                check(pair.host.managed.resolve("open-v3").isFile)
+                assertTrue(pair.host.managed.resolve("open-v3").isFile)
                 check(!pair.host.managed.resolve("ready-v3").exists())
             }
         }

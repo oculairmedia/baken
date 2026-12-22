@@ -1,7 +1,7 @@
 package ca.oculair.baken.cli.commands.runtime
 
-import ca.oculair.baken.data.node.core.enrollManagedDesktop
-import ca.oculair.baken.data.node.core.enrollManagedHost
+import ca.oculair.baken.data.node.managed.enrollManagedDesktop
+import ca.oculair.baken.data.node.managed.enrollManagedHost
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.UsageError
 import java.io.File
@@ -15,7 +15,11 @@ internal class ManagedFirstCommand(private val role: String) : CliktCommand(
     name = "managed-pair-$role-v1",
 ) {
     override fun run() {
+        val console = ca.oculair.baken.util.Telemetry.logcatEnabled
+        val previous = console.get()
         try {
+            // This process reserves stdout for the installer protocol.
+            console.set(false)
             requireInstallerPipe(0)
             requireInstallerPipe(1)
             val parent = Path.of(input())
@@ -40,6 +44,8 @@ internal class ManagedFirstCommand(private val role: String) : CliktCommand(
             }
         } catch (_: Exception) {
             throw UsageError("Managed first enrollment unavailable")
+        } finally {
+            console.set(previous)
         }
     }
 

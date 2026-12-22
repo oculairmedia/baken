@@ -1,7 +1,7 @@
 package ca.oculair.baken.desktop.startup
 
 import ca.oculair.baken.data.node.core.CoreIdentityProcess
-import ca.oculair.baken.data.node.core.EmbeddedNodePolicy
+import ca.oculair.baken.data.node.core.policy.EmbeddedNodePolicy
 import ca.oculair.baken.desktop.runtime.DesktopBundledRuntimeNode
 
 /**

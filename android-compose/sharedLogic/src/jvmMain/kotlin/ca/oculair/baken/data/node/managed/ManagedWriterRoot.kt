@@ -1,4 +1,6 @@
-package ca.oculair.baken.data.node.core
+package ca.oculair.baken.data.node.managed
+
+import ca.oculair.baken.data.node.core.ScratchWriter
 
 import java.io.File
 import java.nio.channels.FileChannel

@@ -1,16 +1,14 @@
 package ca.oculair.baken.cli.commands.runtime
 
-import ca.oculair.baken.data.node.core.ManagedTrialHostLaunch
-import ca.oculair.baken.data.node.core.runManagedTrialHost
+import ca.oculair.baken.data.node.managed.ManagedTrialHostLaunch
+import ca.oculair.baken.data.node.managed.runManagedTrialHost
 import ca.oculair.baken.data.node.info.NodeCoreBinding
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.UsageError
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.runBlocking
 
 /** Never selected by ambient configuration or the production service. */
@@ -24,12 +22,12 @@ internal class ManagedTrialCommand : CliktCommand(name = "app-server-managed-tri
         } catch (_: Exception) {
             throw UsageError("Invalid managed trial installer request")
         }
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
-            runBlocking {
+            runBlocking(Dispatchers.IO) {
+                try {
                 val launch = ManagedTrialHostLaunch(request.pair.toFile(), request.operation == TrialOperation.REOPEN,
                     request.hostId, request.desktopId, request.library.toFile(), request.child.toFile())
-                runManagedTrialHost(scope, launch,
+                runManagedTrialHost(this, launch,
                     exchange = { ticket ->
                         System.out.println(ticket)
                         System.out.flush()
@@ -42,12 +40,13 @@ internal class ManagedTrialCommand : CliktCommand(name = "app-server-managed-tri
                         System.out.flush()
                         check(awaitInstallerControl() == "stop")
                     })
+                } finally {
+                    coroutineContext.cancelChildren()
+                }
             }
         } catch (_: Exception) {
             // The installer protocol must not expose tickets, signatures, tokens, or paths through exceptions.
             throw UsageError("Managed trial failed")
-        } finally {
-            scope.cancel()
         }
     }
 }

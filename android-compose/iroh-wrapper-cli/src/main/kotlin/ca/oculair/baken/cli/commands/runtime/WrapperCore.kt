@@ -3,7 +3,7 @@ package ca.oculair.baken.cli.commands.runtime
 import com.github.ajalt.clikt.parameters.groups.OptionGroup
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
-import ca.oculair.baken.data.node.core.EmbeddedNodePolicy
+import ca.oculair.baken.data.node.core.policy.EmbeddedNodePolicy
 import ca.oculair.baken.data.node.core.PlatformSignals
 import ca.oculair.baken.data.node.core.TurnLedgerRegistry
 import ca.oculair.baken.data.node.core.runtime.AlwaysOnCore
