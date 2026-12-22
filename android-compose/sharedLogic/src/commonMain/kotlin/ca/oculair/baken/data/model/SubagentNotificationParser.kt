@@ -13,24 +13,24 @@ fun UiSubagentNotification.isCommand(): Boolean =
 private val COMMAND_TASK_PREFIXES = listOf("bash_", "exec_")
 
 fun extractSubagentNotification(raw: String): UiSubagentNotification? {
-    if (raw.indexOf("<task-notification", ignoreCase = true) < 0) return null
     val blockStart = raw.indexOf("<task-notification", ignoreCase = true)
+    if (blockStart < 0) return null
     val blockEnd = raw.indexOf("</task-notification>", startIndex = blockStart, ignoreCase = true)
     val xmlEnd = if (blockEnd >= 0) blockEnd + "</task-notification>".length else raw.length
     val block = raw.substring(blockStart, xmlEnd)
     val tail = raw.substring(xmlEnd)
-    val usage = block.xmlTag("usage")
-    val result = block.xmlTag("result")
+    val usage = block.xmlTag(NotificationTag.USAGE)
+    val result = block.xmlTag(NotificationTag.RESULT)
     return UiSubagentNotification(
-        toolCallId = block.firstTag("tool_call_id", "toolCallId"),
+        toolCallId = block.firstTag(NotificationTag.TOOL_CALL_ID, NotificationTag.TOOL_CALL_ID_CAMEL),
         status = block.notificationStatus(),
-        summary = block.xmlTag("summary"),
+        summary = block.xmlTag(NotificationTag.SUMMARY),
         result = result,
         usage = usage,
         durationMs = usage?.durationMillisFromUsage(),
-        transcriptUri = block.xmlTag("transcript")
+        transcriptUri = block.xmlTag(NotificationTag.TRANSCRIPT)
             ?: listOf(tail, block).firstNotNullOfOrNull { text -> TRANSCRIPT_MARKERS.firstNotNullOfOrNull(text::lineAfter) },
-        taskId = block.firstTag("task-id", "task_id", "taskId"),
+        taskId = block.firstTag(NotificationTag.TASK_ID, NotificationTag.TASK_ID_UNDERSCORE, NotificationTag.TASK_ID_CAMEL),
         subagentAgentId = block.notificationAgentId(result),
     )
 }
@@ -40,20 +40,42 @@ private val TRANSCRIPT_MARKERS = listOf("Full transcript available at", "Full tr
 
 /** The block's status; a Monitor event carries none, and is not a completion. */
 private fun String.notificationStatus(): String =
-    firstTag("status", "state") ?: if (xmlTag("event") != null) MONITOR_EVENT_STATUS else "completed"
+    firstTag(NotificationTag.STATUS, NotificationTag.STATE)
+        ?: if (xmlTag(NotificationTag.EVENT) != null) MONITOR_EVENT_STATUS else "completed"
 
-/** The first of [names] the block carries. */
-private fun String.firstTag(vararg names: String): String? = names.firstNotNullOfOrNull { xmlTag(it) }
+/** The first of [tags] the block carries. */
+private fun String.firstTag(vararg tags: NotificationTag): String? = tags.firstNotNullOfOrNull { xmlTag(it) }
+
+private val RESULT_HEADER_AGENT_ID = Regex("(?:^|\\s)agent_id=(\\S+)")
 
 private fun String.notificationAgentId(result: String?): String? =
-    xmlTag("agent_id") ?: xmlTag("agentId")
+    firstTag(NotificationTag.AGENT_ID, NotificationTag.AGENT_ID_CAMEL)
         // Only the labelled result header is identity evidence, never later prose.
-        ?: Regex("(?:^|\\s)agent_id=(\\S+)")
-            .find(result?.lineSequence()?.firstOrNull().orEmpty())?.groupValues?.get(1)
+        ?: RESULT_HEADER_AGENT_ID.find(result?.lineSequence()?.firstOrNull().orEmpty())?.groupValues?.get(1)
 
-private fun String.xmlTag(name: String): String? {
-    val match = Regex("<$name(?:\\s[^>]*)?>([\\s\\S]*?)</$name>", RegexOption.IGNORE_CASE)
-        .find(this)
+/** Fixed wire vocabulary; compile the same per-tag expressions once, not for every parsed field. */
+private enum class NotificationTag(wire: String) {
+    USAGE("usage"),
+    RESULT("result"),
+    TOOL_CALL_ID("tool_call_id"),
+    TOOL_CALL_ID_CAMEL("toolCallId"),
+    STATUS("status"),
+    STATE("state"),
+    EVENT("event"),
+    SUMMARY("summary"),
+    TRANSCRIPT("transcript"),
+    TASK_ID("task-id"),
+    TASK_ID_UNDERSCORE("task_id"),
+    TASK_ID_CAMEL("taskId"),
+    AGENT_ID("agent_id"),
+    AGENT_ID_CAMEL("agentId"),
+    ;
+
+    val pattern = Regex("<$wire(?:\\s[^>]*)?>([\\s\\S]*?)</$wire>", RegexOption.IGNORE_CASE)
+}
+
+private fun String.xmlTag(tag: NotificationTag): String? {
+    val match = tag.pattern.find(this)
         ?.groupValues
         ?.getOrNull(1)
         ?: return null

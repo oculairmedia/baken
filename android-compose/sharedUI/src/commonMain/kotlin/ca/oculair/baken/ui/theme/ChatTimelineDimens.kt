@@ -20,10 +20,7 @@ object ChatTimelineDimens {
      */
     val stickyPromptExitFadeLength: Dp = 24.dp
 
-    /**
-     * Below an edge that hides the rows (floating chrome, a held sticky prompt), the rows grade back
-     * in over this much only, so the text just under it reads at full strength.
-     */
+    /** Distance over which the rows return to full strength below the floating header. */
     val coveredEdgeGradeLength: Dp = 16.dp
 
     /** Bottom fade ramp into the composer. */

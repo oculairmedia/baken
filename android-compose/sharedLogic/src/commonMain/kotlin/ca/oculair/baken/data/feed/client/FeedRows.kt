@@ -10,6 +10,7 @@ import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.ToolCallMessage
 import ca.oculair.baken.data.runtime.admitsParentStreamDelta
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.timeline.FeedEventProjection
 import ca.oculair.baken.data.timeline.Timeline
 import ca.oculair.baken.data.timeline.TimelineMutation
 import ca.oculair.baken.data.timeline.TimelineReducerState
@@ -34,6 +35,7 @@ import kotlinx.serialization.json.contentOrNull
 internal class FeedRowProjector(private val agent: AgentId, conversation: ConversationId) {
     private val empty = TimelineReducerState(Timeline(conversationId = conversation.value))
     private var reduction = empty
+    private val projection = FeedEventProjection(agent)
     private val conversationId = conversation.value
 
     /**
@@ -55,6 +57,7 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
 
     fun reset() {
         reduction = empty
+        projection.reset()
         pointerEntries = 0
         toolCallsByTurn.clear()
         carriedApprovals.clear()
@@ -141,8 +144,10 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         ),
     ).mapNotNull(WsFrameMapper::toLettaMessage)
 
+    val eventsProjected: Long get() = projection.eventsProjected
+
     /** The rows now, newest first (what the chat list takes). */
-    fun items(): List<ChatRenderItem> = reduction.feedItems(agent)
+    fun items(): List<ChatRenderItem> = reduction.feedItems(agent, projection)
 
     private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
 

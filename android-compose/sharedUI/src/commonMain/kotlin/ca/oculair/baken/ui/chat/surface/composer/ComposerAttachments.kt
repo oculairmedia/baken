@@ -49,6 +49,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun ComposerAttachmentStrip(
     attachments: List<MessageContentPart.Image>,
     onRemove: (Int) -> Unit,
+    imageAlignment: Alignment = Alignment.Center,
 ) {
     if (attachments.isEmpty()) return
     var preview by remember { mutableStateOf<MessageContentPart.Image?>(null) }
@@ -61,7 +62,7 @@ internal fun ComposerAttachmentStrip(
         key = { index -> "$index-${attachments[index].base64.hashCode()}" },
     ) { index ->
         val image = attachments[index]
-        AttachmentThumbnail(image = image, onPreview = { preview = image }, onRemove = { onRemove(index) })
+        AttachmentThumbnail(image, imageAlignment, onPreview = { preview = image }, onRemove = { onRemove(index) })
     }
     preview?.let { image -> AttachmentPreviewDialog(image = image, onDismiss = { preview = null }) }
 }
@@ -69,6 +70,7 @@ internal fun ComposerAttachmentStrip(
 @Composable
 private fun AttachmentThumbnail(
     image: MessageContentPart.Image,
+    imageAlignment: Alignment,
     onPreview: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -80,7 +82,7 @@ private fun AttachmentThumbnail(
             shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.surfaceVariant,
         ) {
-            AttachmentImage(bitmap = bitmap, contentScale = ContentScale.Fit)
+            AttachmentImage(bitmap, imageAlignment)
         }
         Surface(
             modifier = Modifier.align(Alignment.TopEnd).padding(LettaDimens.Space.xs)
@@ -100,7 +102,7 @@ private fun AttachmentThumbnail(
 }
 
 @Composable
-private fun AttachmentImage(bitmap: ImageBitmap?, contentScale: ContentScale) {
+private fun AttachmentImage(bitmap: ImageBitmap?, alignment: Alignment = Alignment.Center) {
     if (bitmap == null) {
         Box(modifier = Modifier.fillMaxSize())
         return
@@ -109,7 +111,8 @@ private fun AttachmentImage(bitmap: ImageBitmap?, contentScale: ContentScale) {
         bitmap = bitmap,
         contentDescription = stringResource(Res.string.composer_preview_attachment),
         modifier = Modifier.fillMaxSize(),
-        contentScale = contentScale,
+        contentScale = ContentScale.Fit,
+        alignment = alignment,
     )
 }
 
@@ -129,7 +132,7 @@ private fun AttachmentPreviewDialog(image: MessageContentPart.Image, onDismiss: 
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                AttachmentImage(bitmap = bitmap, contentScale = ContentScale.Fit)
+                AttachmentImage(bitmap)
             }
             IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(LettaDimens.Space.sm)) {
                 Icon(

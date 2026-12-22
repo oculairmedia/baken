@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -24,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
@@ -50,6 +50,10 @@ class AndroidBackgroundPush @Inject constructor(
 
     private var lastFallback: Boolean? = null
     private var lastService: Boolean? = null
+    // Each idle transition invalidates the running service's lease, even if a whole
+    // busy/idle cycle occurs before the service's main-thread collector can run.
+    private val idleGeneration = MutableStateFlow(0L)
+    internal val serviceIdleSignals = idleGeneration.asStateFlow()
     private var liveReply = false
     private var observer: Job? = null
 
@@ -105,6 +109,14 @@ class AndroidBackgroundPush @Inject constructor(
     @Synchronized
     internal fun needsService(): Boolean = needsFallback() || (liveReply && allowsIncomingPush())
 
+    /** Recheck queued idle signals under the same lock used for reply changes and app starts. */
+    @Synchronized
+    internal fun stopIfServiceIdle(stopLatestStart: () -> Boolean): Boolean {
+        if (needsService()) return false
+        if (stopLatestStart()) lastService = false
+        return true
+    }
+
     @Synchronized
     private fun updateReply(active: Boolean) {
         liveReply = active
@@ -116,8 +128,8 @@ class AndroidBackgroundPush @Inject constructor(
         applyFallback(activityResumed)
     }
 
-    private fun appStarted(): Boolean =
-        ProcessLifecycleOwner.get().lifecycle.currentStateFlow.value.isAtLeast(Lifecycle.State.STARTED)
+    private val appStarted: Boolean
+        get() = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.value.isAtLeast(Lifecycle.State.STARTED)
 
     @Synchronized
     private fun applyFallback(activityResumed: Boolean) {
@@ -127,10 +139,10 @@ class AndroidBackgroundPush @Inject constructor(
         val changed = lastService != service
         lastService = service
         if (!service) {
-            if (changed) context.stopService(Intent(context, ChatPushService::class.java))
+            if (changed) idleGeneration.value++
             return
         }
-        val enabledWhileForeground = changed && appStarted()
+        val enabledWhileForeground = changed && appStarted
         if (activityResumed || enabledWhileForeground) {
             ChatPushService.start(context, scheduleRecoveryAlarm = false)
         }

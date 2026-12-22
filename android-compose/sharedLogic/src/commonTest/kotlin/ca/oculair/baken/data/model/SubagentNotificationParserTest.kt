@@ -98,6 +98,51 @@ class SubagentNotificationParserTest {
     }
 
     @Test
+    fun caseInsensitiveTagsKeepAliasPrecedenceAndDecodeLegacyBodies() {
+        val raw = """
+            preamble <TASK-NOTIFICATION ignored="yes">
+            <toolCallId>alias</toolCallId><TOOL_CALL_ID role="primary">primary</TOOL_CALL_ID>
+            <state>failed</state><STATUS>completed</STATUS>
+            <taskId>camel</taskId><task_id>underscore</task_id><TASK-ID>hyphen</TASK-ID>
+            <AGENTID>alias-agent</AGENTID><AGENT_ID> &lt;child&gt; </AGENT_ID>
+            <SUMMARY data="example"><![CDATA[first &amp; second]]></SUMMARY><summary>ignored</summary>
+            <RESULT><![CDATA[
+            alpha &lt;beta&gt;
+            gamma
+            ]]></RESULT>
+            <usage>duration_ms: -1</usage>
+            </TASK-NOTIFICATION>
+            Full transcript: task://tail?a=1&amp;b=2
+            <task-notification><summary>second block</summary></task-notification>
+        """.trimIndent()
+
+        val notification = extractSubagentNotification(raw)
+        assertEquals("primary", notification?.toolCallId)
+        assertEquals("completed", notification?.status)
+        assertEquals("hyphen", notification?.taskId)
+        assertEquals("<child>", notification?.subagentAgentId)
+        assertEquals("first & second", notification?.summary)
+        assertEquals("alpha <beta>\ngamma", notification?.result)
+        assertEquals(0L, notification?.durationMs)
+        assertEquals("task://tail?a=1&b=2", notification?.transcriptUri)
+    }
+
+    @Test
+    fun blankFirstTagIsNotReplacedByADuplicateAndUnclosedBlockStillParses() {
+        val raw = """
+            <task-notification>
+            <status> </status><status>completed</status>
+            <result><event>watch</event></result>
+            <task-id>watcher</task-id>
+        """.trimIndent()
+
+        val notification = extractSubagentNotification(raw)
+        assertEquals("watcher", notification?.taskId)
+        assertEquals("event", notification?.status)
+        assertEquals("<event>watch</event>", notification?.result)
+    }
+
+    @Test
     fun testParseEdgeCases() {
         val raw = """
             <task-notification>

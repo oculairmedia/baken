@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.composer_run_on
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
@@ -38,8 +39,8 @@ internal fun ChatBarRows(
     ComposerModelPickerHost(model)
     var focused by remember { mutableStateOf(false) }
     val expanded = focused || model.composer.text.isNotEmpty() || model.composer.hasPayload
-    // Align a multiline draft to the inset of the controls on the row below.
-    val fieldPadding = if (expanded) TouchComposerDimens.actionTarget else TouchComposerDimens.fieldPadding
+    // The expanded field shares the controls' full inner width, not their button slots.
+    val fieldPadding = if (expanded) 0.dp else TouchComposerDimens.fieldPadding
     val leading = @Composable {
         if (model.offersOpenCanvas && !touchStyle()) {
             ComposerShowCanvasButton(onShowCanvas = { model.onIntent(ChatSurfaceIntent.OpenCanvas) })

@@ -7,6 +7,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.lifecycleScope
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -21,6 +22,7 @@ import ca.oculair.meridian.R
 import ca.oculair.baken.util.Telemetry
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 /**
  * Keeps the app process alive while no Activity is foregrounded, so the session graph's channel
@@ -43,6 +45,7 @@ class ChatPushService : LifecycleService() {
     @Inject lateinit var deps: ChatPushServiceDependencies
 
     private val channelNotificationPublisher get() = deps.channelNotificationPublisher
+    private var latestPromotedStartId: Int? = null
 
     override fun onBind(intent: Intent): IBinder? {
         super.onBind(intent)
@@ -51,43 +54,46 @@ class ChatPushService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!deps.delivery.needsService()) {
-            stopSelf()
-            return
+        lifecycleScope.launch {
+            deps.delivery.serviceIdleSignals.collect { stopIfIdle() }
         }
-        // letta-mobile-50p2: foreground promotion can fail (e.g. FGS quota
-        // exhausted on Android 14+ for older service types, or transient
-        // BG-restriction states). Swallow the failure — the service still
-        // runs in the background until Android kills it, which is far
-        // better than crashing the entire app process at launch.
-        channelNotificationPublisher.ensureChannel()
-        val foregrounded = ensureForegroundNotification()
-        if (!foregrounded) {
-            Log.w(TAG, "Foreground promotion failed; running as background service")
-        }
-        Telemetry.event(
-            "ChatPushService", "created",
-            "foregrounded" attr foregrounded.toString(),
-        )
+        Telemetry.event("ChatPushService", "created")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // LifecycleService dispatches its lifecycle events from these super calls.
         super.onStartCommand(intent, flags, startId)
-        if (!deps.delivery.needsService()) {
-            stopSelfResult(startId)
-            return START_NOT_STICKY
-        }
-        // letta-mobile-jmzq.5: track service restarts (Android may restart after
-        // being killed, onStartCommand fires without onCreate in that case).
+        // An accepted foreground start must attempt promotion even if demand vanished
+        // before delivery. Do this on every command, including repeat and alarm starts.
+        val foregrounded = ensureForegroundNotification()
         Telemetry.event(
             "ChatPushService", "startCommand",
             "startId" attr startId,
             "intentAction" attr (intent?.action ?: "<null>"),
+            "foregrounded" attr foregrounded.toString(),
         )
+        if (!foregrounded) {
+            Log.w(TAG, "Foreground promotion refused; stopping start $startId")
+            stopStart(startId)
+            return START_NOT_STICKY
+        }
+        latestPromotedStartId = startId
+        if (stopIfIdle()) return START_NOT_STICKY
         channelNotificationPublisher.ensureChannel()
-        ensureForegroundNotification()
         return if (deps.delivery.needsFallback()) START_STICKY else START_NOT_STICKY
+    }
+
+    private fun stopIfIdle(): Boolean {
+        val startId = latestPromotedStartId ?: return false
+        return deps.delivery.stopIfServiceIdle { stopStart(startId) }
+    }
+
+    private fun stopStart(startId: Int): Boolean {
+        // Android rejects this stop if a newer start is already accepted, even
+        // when its onStartCommand callback has not reached the main thread yet.
+        val stopped = stopSelfResult(startId)
+        if (stopped) latestPromotedStartId = null
+        return stopped
     }
 
     override fun onDestroy() {

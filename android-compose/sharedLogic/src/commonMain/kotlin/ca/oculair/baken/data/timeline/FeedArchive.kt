@@ -5,11 +5,13 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import ca.oculair.baken.data.chat.projection.ChatRenderItem
+import ca.oculair.baken.data.chat.projection.CanvasArtifactReceipt
 import ca.oculair.baken.data.chat.projection.CanvasArtifactReceipts
 import ca.oculair.baken.data.chat.projection.ChatDisplayMode
 import ca.oculair.baken.data.chat.projection.buildChatRenderModel
 import ca.oculair.baken.data.chat.projection.timelineEventToUiMessage
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation.Row
 import kotlinx.coroutines.CancellationException
 
@@ -98,11 +100,56 @@ private fun TimelineRemotePageResult.Page.archiveRows(selection: TimelineEngineS
     }
 }
 
-internal fun TimelineReducerState.feedItems(agent: AgentId): List<ChatRenderItem> {
+internal fun TimelineReducerState.feedItems(
+    agent: AgentId,
+    projection: FeedEventProjection? = null,
+): List<ChatRenderItem> {
     val events = timeline.events.filterIsInstance<TimelineEvent.Confirmed>()
     val receipts = CanvasArtifactReceipts.attach(events)
-    val messages = events.mapNotNull { event ->
-        timelineEventToUiMessage(event, agent.value, receipts[CanvasArtifactReceipts.eventKey(event)].orEmpty())
-    }.withPromptOwnedRunIds()
-    return buildChatRenderModel(messages, ChatDisplayMode.Interactive, agent.value).renderItems.map { it.keyedByOwnRecords() }
+    val messages = projection?.messages(events, receipts) ?: events.mapNotNull { event ->
+        timelineEventToUiMessage(event, agent.value, receipts.forEvent(event))
+    }
+    // Grouping can depend on other events; cache only the inputs to this pass, never its decisions.
+    return buildChatRenderModel(messages.withPromptOwnedRunIds(), ChatDisplayMode.Interactive, agent.value)
+        .renderItems.map { it.keyedByOwnRecords() }
+}
+
+private fun Map<String, List<CanvasArtifactReceipt>>.forEvent(event: TimelineEvent.Confirmed): List<CanvasArtifactReceipt> =
+    if (isEmpty()) emptyList() else this[CanvasArtifactReceipts.eventKey(event)].orEmpty()
+
+/** Memo for one live feed. Retains at most one result per resident event, never a history of versions. */
+internal class FeedEventProjection(private val agent: AgentId) {
+    private var cache = mutableMapOf<String, ProjectedEvent>()
+
+    var eventsProjected: Long = 0
+        private set
+
+    fun reset() {
+        cache = mutableMapOf()
+    }
+
+    fun messages(
+        events: List<TimelineEvent.Confirmed>,
+        receipts: Map<String, List<CanvasArtifactReceipt>>,
+    ): List<UiMessage> = events.mapNotNull { event ->
+        message(event, receipts.forEvent(event))
+    }.also {
+        // The live reducer gives each resident event its own logical id. Appends and updates don't need pruning.
+        if (cache.size > events.size) cache.keys.retainAll(events.mapTo(HashSet()) { event -> event.logicalId })
+    }
+
+    private fun message(event: TimelineEvent.Confirmed, receipts: List<CanvasArtifactReceipt>): UiMessage? {
+        val previous = cache[event.logicalId]
+        if (previous?.event === event && previous.receipts == receipts) return previous.message
+        eventsProjected++
+        val message = timelineEventToUiMessage(event, agent.value, receipts)
+        cache[event.logicalId] = ProjectedEvent(event, receipts, message)
+        return message
+    }
+
+    private class ProjectedEvent(
+        val event: TimelineEvent.Confirmed,
+        val receipts: List<CanvasArtifactReceipt>,
+        val message: UiMessage?,
+    )
 }

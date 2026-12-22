@@ -163,6 +163,35 @@ class TimelineDockedPromptImageUiTest {
     }
 
     @Test
+    fun replyRemainsVisibleBesideThePinnedImagePrompt() = runComposeUiTest {
+        listState = LazyListState()
+        show(listState)
+        dockFully()
+        // Move several lines of the answer into the space alongside the docked bubble.
+        step(-px(240.dp))
+        val bubble = checkNotNull(pinnedBubble())
+        val frame = onRoot().captureToImage().toAwtImage()
+        val out = File("build/chat-surface-snapshots").apply { mkdirs() }
+        ImageIO.write(frame, "png", out.resolve("reply-beside-pinned-prompt.png"))
+        val left = px(16.dp).toInt()
+        val xs = left until bubble.left.toInt() - BUBBLE_EDGE_PX.toInt()
+        val ys = (bubble.top + px(ChatTimelineDimens.coveredEdgeGradeLength)).toInt() until bubble.bottom.toInt()
+        val background = frame.getRGB(0, bubble.center.y.toInt())
+        val ink = ys.sumOf { y -> xs.count { x -> !near(frame.getRGB(x, y), background) } }
+        assertTrue(ink > 0, "The entire reply disappeared to the left of the pinned bubble $bubble")
+        // Repeated paragraph starts give us the same glyphs beside and below the prompt.
+        val middle = bubble.center.y.toInt()
+        val sample = px(24.dp).toInt()
+        fun contrast(rows: IntRange) = rows.maxOf { y ->
+            xs.maxOf { x -> abs((frame.getRGB(x, y) and 255) - (background and 255)) }
+        }
+        val beside = contrast(middle - sample until middle + sample)
+        val below = contrast(bubble.bottom.toInt() until bubble.bottom.toInt() + 2 * sample)
+        val ratio = beside.toFloat() / below
+        assertTrue(ratio in 0.50f..0.60f, "Expected softly tinted reply beside the prompt, contrast ratio=$ratio")
+    }
+
+    @Test
     fun theUndockedPromptKeepsItsFullSizeImage() = runComposeUiTest {
         listState = LazyListState()
         show(listState)
