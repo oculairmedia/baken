@@ -42909,8 +42909,8 @@ public abstract interface class ca/oculair/baken/data/node/control/ExecutionPick
 }
 
 public final class ca/oculair/baken/data/node/control/ExecutionPickerInput {
-	public synthetic fun <init> (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-sQ8UIJA ()Ljava/lang/String;
 	public final fun component2 ()Lca/oculair/baken/data/node/membership/ConstellationRoster;
 	public final fun component3 ()Lca/oculair/baken/data/node/placement/AgentPlacement;
@@ -42918,12 +42918,14 @@ public final class ca/oculair/baken/data/node/control/ExecutionPickerInput {
 	public final fun component5 ()Z
 	public final fun component6 ()Z
 	public final fun component7 ()Z
-	public final fun copy-73bwgkY (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZ)Lca/oculair/baken/data/node/control/ExecutionPickerInput;
-	public static synthetic fun copy-73bwgkY$default (Lca/oculair/baken/data/node/control/ExecutionPickerInput;Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZILjava/lang/Object;)Lca/oculair/baken/data/node/control/ExecutionPickerInput;
+	public final fun component8 ()Z
+	public final fun copy-sXRIjIE (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZ)Lca/oculair/baken/data/node/control/ExecutionPickerInput;
+	public static synthetic fun copy-sXRIjIE$default (Lca/oculair/baken/data/node/control/ExecutionPickerInput;Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZILjava/lang/Object;)Lca/oculair/baken/data/node/control/ExecutionPickerInput;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgent-sQ8UIJA ()Ljava/lang/String;
 	public final fun getCanMove ()Z
 	public final fun getCanRunNextTurn ()Z
+	public final fun getExecutionUnavailable ()Z
 	public final fun getMoveTargets ()Lca/oculair/baken/data/node/control/MoveTargets;
 	public final fun getPlacement ()Lca/oculair/baken/data/node/placement/AgentPlacement;
 	public final fun getPlacementUnknown ()Z
@@ -42943,19 +42945,21 @@ public final class ca/oculair/baken/data/node/control/ExecutionPickerSource {
 }
 
 public final class ca/oculair/baken/data/node/control/ExecutionPickerState {
-	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;Lca/oculair/baken/data/node/control/ExecutionBlock;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;Lca/oculair/baken/data/node/control/ExecutionBlock;ZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;Lca/oculair/baken/data/node/control/ExecutionBlock;ZZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;Lca/oculair/baken/data/node/control/ExecutionBlock;ZZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-sQ8UIJA ()Ljava/lang/String;
 	public final fun component2 ()Z
 	public final fun component3 ()Z
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()Lca/oculair/baken/data/node/control/ExecutionBlock;
 	public final fun component6 ()Z
-	public final fun component7 ()Ljava/lang/String;
-	public final fun copy-73bwgkY (Ljava/lang/String;ZZLjava/util/List;Lca/oculair/baken/data/node/control/ExecutionBlock;ZLjava/lang/String;)Lca/oculair/baken/data/node/control/ExecutionPickerState;
-	public static synthetic fun copy-73bwgkY$default (Lca/oculair/baken/data/node/control/ExecutionPickerState;Ljava/lang/String;ZZLjava/util/List;Lca/oculair/baken/data/node/control/ExecutionBlock;ZLjava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/ExecutionPickerState;
+	public final fun component7 ()Z
+	public final fun component8 ()Ljava/lang/String;
+	public final fun copy-sXRIjIE (Ljava/lang/String;ZZLjava/util/List;Lca/oculair/baken/data/node/control/ExecutionBlock;ZZLjava/lang/String;)Lca/oculair/baken/data/node/control/ExecutionPickerState;
+	public static synthetic fun copy-sXRIjIE$default (Lca/oculair/baken/data/node/control/ExecutionPickerState;Ljava/lang/String;ZZLjava/util/List;Lca/oculair/baken/data/node/control/ExecutionBlock;ZZLjava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/ExecutionPickerState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgent-sQ8UIJA ()Ljava/lang/String;
+	public final fun getExecutionUnavailable ()Z
 	public final fun getFailure ()Lca/oculair/baken/data/node/control/ExecutionBlock;
 	public final fun getLoading ()Z
 	public final fun getMoving ()Z
