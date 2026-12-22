@@ -123,6 +123,7 @@ internal fun TimelineListFrame(
     val fades = rememberTimelineFadeAlphas(
         canScrollTowardOlder = listState.canScrollForward,
         canScrollTowardNewer = listState.canScrollBackward,
+        stickyPromptPinned = pinned.item != null,
     )
     val selectionColors = TextSelectionColors(
         handleColor = MaterialTheme.colorScheme.primary,

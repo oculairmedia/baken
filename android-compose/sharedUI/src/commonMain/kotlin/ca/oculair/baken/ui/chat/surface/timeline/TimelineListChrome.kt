@@ -65,21 +65,23 @@ internal object ChatTimelineTags {
     const val FONT_SCALE = "chat-timeline-font-scale"
 }
 
-/** Animated strengths for the two viewport edges. */
+/** Animated strengths for the two viewport edges and the pinned-prompt cover band. */
 @Immutable
-internal data class TimelineFadeAlphas(val top: Float, val bottom: Float) {
+internal data class TimelineFadeAlphas(val top: Float, val bottom: Float, val pinned: Float = 0f) {
     /** Some band draws: the mask is skipped altogether when none does. */
-    val anyShown: Boolean get() = top > 0f || bottom > 0f
+    val anyShown: Boolean get() = maxOf(top, bottom, pinned) > 0f
 }
 
 /**
  * Edge fades for a REVERSED list: "can scroll forward" is toward older rows (the top) and "can
- * scroll backward" toward the newest (the bottom). The prompt floats over the list without moving either edge.
+ * scroll backward" toward the newest (the bottom). A pinned prompt keeps the top fade and clears
+ * passing rows through the prompt's bottom edge, so text cannot show beside its bubble.
  */
 @Composable
 internal fun rememberTimelineFadeAlphas(
     canScrollTowardOlder: Boolean,
     canScrollTowardNewer: Boolean,
+    stickyPromptPinned: Boolean = false,
 ): TimelineFadeAlphas {
     val top by animateFloatAsState(
         targetValue = if (canScrollTowardOlder) 1f else 0f,
@@ -91,7 +93,12 @@ internal fun rememberTimelineFadeAlphas(
         animationSpec = tween(ChatTimelineDimens.fadeAnimationMillis),
         label = "timelineBottomFade",
     )
-    return TimelineFadeAlphas(top, bottom)
+    val pinned by animateFloatAsState(
+        targetValue = if (stickyPromptPinned) 1f else 0f,
+        animationSpec = tween(ChatTimelineDimens.fadeAnimationMillis),
+        label = "timelinePinnedFade",
+    )
+    return TimelineFadeAlphas(top, bottom, pinned)
 }
 
 /**
@@ -99,8 +106,8 @@ internal fun rememberTimelineFadeAlphas(
  * list grades into the surrounding chrome instead of hard-clipping. Lifted from desktop's
  * fadingEdges (Android's chatFadingEdges is the same idea). No-op when every alpha is 0.
  *
- * [sticky] protects the next prompt as it rides up toward the header. Only the floating
- * [chrome] hides full-width content; a pinned bubble covers just its own shape.
+ * [sticky] protects the next prompt as it rides up toward the header. The pinned band removes
+ * passing rows through the held bubble's bottom edge, while floating [chrome] hides full-width content.
  */
 internal fun Modifier.timelineFadingEdges(
     alphas: TimelineFadeAlphas,
@@ -122,18 +129,16 @@ internal fun Modifier.timelineFadingEdges(
             } else {
                 drawFadeBand(minOf(topLength.toPx(), guard), alphas.top, fromTop = true)
             }
-            // The bubble draws separately. Soften only the passing rows, returning to full contrast
-            // at the bubble's bottom edge or before the next prompt, whichever comes first.
-            val bottom = minOf(sticky?.tintBottomPx?.toFloat() ?: 0f, guard)
-            drawTopBand(bottom - grade, grade, alphas.top * PINNED_TINT, guard)
+            // The bubble draws separately; clear passing rows through its bottom edge, then grade
+            // them back in before the next prompt can be reached.
+            val bottom = minOf(sticky?.copyBottomPx?.toFloat() ?: 0f, guard)
+            drawTopBand(bottom, grade, alphas.pinned, guard)
             drawFadeBand(bottomLength.toPx(), alphas.bottom, fromTop = false)
         }
 }
 
-private const val PINNED_TINT = 0.45f
-
 /**
- * Dims the content down to [edgePx] at [alpha]'s strength, then grades it back in over [lengthPx],
+ * Clears the content through [edgePx] at [alpha]'s strength, then grades it back in over [lengthPx],
  * never past [guardPx] (a prompt riding up under it is not shaded).
  */
 private fun DrawScope.drawTopBand(edgePx: Float, lengthPx: Float, alpha: Float, guardPx: Float) {
