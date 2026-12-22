@@ -18,6 +18,7 @@ import ca.oculair.baken.data.node.membership.MemberRole
 import ca.oculair.baken.data.node.membership.EnrollmentResult
 import ca.oculair.baken.data.transport.iroh.IrohDiagnostics
 import ca.oculair.baken.data.transport.iroh.IrohFrameCodec
+import computer.iroh.EndpointAddr
 import computer.iroh.EndpointTicket
 import java.io.File
 import java.nio.file.Files
@@ -49,7 +50,12 @@ public suspend fun enrollManagedHost(parent: File, expectedShell: String, publis
     val pairing = IrohPairingService(FilePairedPeerStore(pair.resolve("peers.json").toPath()))
     val endpoint = bindManagedLoopback(listOf(firstAlpn), shell.loadOrCreate())
     try {
-        publish(EndpointTicket.fromAddr(endpoint.addr()).toString())
+        // Advertised interface candidates need not be the loopback socket we bound.
+        val sockets = endpoint.boundSockets().filter { it.matches(Regex("127[.]0[.]0[.]1:[0-9]+")) }
+        check(sockets.isNotEmpty())
+        EndpointAddr(endpoint.addr().id(), null, sockets).use { local ->
+            publish(EndpointTicket.fromAddr(local).toString())
+        }
         withTimeout(30_000L) {
             checkNotNull(endpoint.acceptNext()).accept().connect().use { connection ->
                 check(connection.remoteId().use(IrohDiagnostics::endpointIdHex) == expectedShell)
