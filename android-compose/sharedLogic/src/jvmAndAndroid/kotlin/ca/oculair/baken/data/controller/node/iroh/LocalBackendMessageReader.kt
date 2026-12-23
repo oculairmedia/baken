@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
 import ca.oculair.baken.util.attr
+import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.util.Telemetry
 import kotlinx.serialization.json.JsonArray
@@ -187,8 +188,8 @@ internal class LocalBackendMessageReader(
      * a plain file-signature check (not writer-invalidation) is the correct
      * staleness gate. Bounded so a many-conversation host can't grow it without limit.
      */
-    internal fun projectHistory(dir: File, agentId: String, internalConvId: String): List<JsonObject> {
-        val data = loadMessageData(dir, agentId, internalConvId, strict = true)
+    internal fun projectHistory(dir: File, agentId: AgentId, internalConvId: ConversationId): List<JsonObject> {
+        val data = loadMessageData(dir, agentId.value, internalConvId.value, strict = true)
         return paginate(data.messages, MessagePage(80, null, null, "asc")).flatMap { message ->
             projection.localMessageToConversationMessages(hydrateSmallImages(dir, message), data.sidecars)
         }

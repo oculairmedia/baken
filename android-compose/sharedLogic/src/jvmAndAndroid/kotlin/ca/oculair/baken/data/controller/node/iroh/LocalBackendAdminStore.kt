@@ -139,7 +139,7 @@ open class LocalBackendAdminStore(
         val dir = File(conversationsDirectory, key)
         return try {
             if (historyOwner(File(dir, "conversation.json")) == owner) {
-                messageReader.projectHistory(dir, owner, internalId)
+                messageReader.projectHistory(dir, agentId, ConversationId(internalId))
             } else emptyList()
         } catch (e: IllegalArgumentException) {
             throw java.io.IOException("Invalid feed history", e)
