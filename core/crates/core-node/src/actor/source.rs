@@ -286,10 +286,13 @@ impl<S: Store + 'static> Actor<S> {
                     Err(_) => Some(SourceEvent::CheckpointFailed),
                 }
             }
-            SourceAction::WriteCheckpoint => match self.move_checkpoint().await {
-                Ok(pos) => Some(SourceEvent::CheckpointWritten(pos)),
-                Err(_) => Some(SourceEvent::CheckpointFailed),
-            },
+            SourceAction::WriteCheckpoint => {
+                let checkpoint = self.move_checkpoint().await;
+                Some(checkpoint_event(
+                    checkpoint,
+                    &mut self.source.as_mut()?.refusal_detail,
+                ))
+            }
             SourceAction::WriteSeal { checkpoint, .. } => self.write_move_seal(checkpoint),
             SourceAction::SendCommit { seal } => {
                 let stored = self.inner.store.read(|txn| txn.entry(&seal.hash)).ok()??;
@@ -312,5 +315,34 @@ impl<S: Store + 'static> Actor<S> {
                 None
             }
         }
+    }
+}
+
+fn checkpoint_event(result: Result<Pos, NodeError>, detail: &mut Vec<String>) -> SourceEvent {
+    match result {
+        Ok(pos) => SourceEvent::CheckpointWritten(pos),
+        Err(NodeError::Projection(core_projection::ProjectionError::MemoryMoveRefused(
+            message,
+        ))) => {
+            *detail = vec![message];
+            SourceEvent::CheckpointFailed
+        }
+        Err(_) => SourceEvent::CheckpointFailed,
+    }
+}
+
+#[cfg(test)]
+mod checkpoint_tests {
+    use super::*;
+
+    #[test]
+    fn unrelated_io_does_not_expose_the_path_to_the_caller() {
+        let mut detail = Vec::new();
+        let error = core_projection::ProjectionError::Io("/private/backend: read failed".into());
+        assert_eq!(
+            checkpoint_event(Err(error.into()), &mut detail),
+            SourceEvent::CheckpointFailed
+        );
+        assert!(detail.is_empty(), "{detail:?}");
     }
 }

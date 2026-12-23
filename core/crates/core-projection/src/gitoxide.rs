@@ -67,14 +67,25 @@ fn algo_of(repo: &gix::Repository) -> Result<GitAlgo, GitError> {
 /// Snapshot regular files from the worktree. Building from an empty tree includes deletions.
 /// Git's excludes apply to new files only. Neither hooks nor executable filters are invoked.
 fn memory_tree(repo: &gix::Repository, dir: &Path) -> Result<ObjectId, GitError> {
+    let mut tree = repo.empty_tree().edit().map_err(op)?;
+    scan_memory(repo, dir, false, |path, item, kind| {
+        let id = repo
+            .write_blob_stream(std::fs::File::open(item.path()).map_err(op)?)
+            .map_err(op)?;
+        tree.upsert(path, kind, id.detach()).map_err(op)?;
+        Ok(())
+    })?;
+    tree.write().map(gix::Id::detach).map_err(op)
+}
+
+fn scan_memory(
+    repo: &gix::Repository,
+    dir: &Path,
+    preflight: bool,
+    mut visit: impl FnMut(&str, &walkdir::DirEntry, gix::objs::tree::EntryKind) -> Result<(), GitError>,
+) -> Result<Option<String>, GitError> {
     let index = repo.index_or_load_from_head_or_empty().map_err(op)?;
-    if index
-        .entries()
-        .iter()
-        .any(|entry| entry.stage_raw() != 0 || entry.mode.is_submodule())
-    {
-        return Err(op("unmerged index or submodule in memory repository"));
-    }
+    validate_memory_index(&index)?;
     let mut ignores = repo
         .excludes(
             &index,
@@ -82,32 +93,95 @@ fn memory_tree(repo: &gix::Repository, dir: &Path) -> Result<ObjectId, GitError>
             gix::worktree::stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped,
         )
         .map_err(op)?;
-    let mut tree = repo.empty_tree().edit().map_err(op)?;
+    let scan = MemoryScan { dir, preflight };
     for item in walkdir::WalkDir::new(dir)
         .sort_by_file_name()
         .into_iter()
         .filter_entry(|item| item.file_name() != ".git")
     {
         let item = item.map_err(op)?;
-        if item.file_type().is_dir() {
-            continue;
+        match scan.entry(&item, &index, &mut ignores)? {
+            MemoryEntry::Skip => (),
+            MemoryEntry::Refuse(message) => return Ok(Some(message)),
+            MemoryEntry::Keep(path, kind) => visit(&path, &item, kind)?,
         }
-        let path = crate::layout::to_relative(dir, item.path())
+    }
+    Ok(None)
+}
+
+fn validate_memory_index(index: &gix::index::State) -> Result<(), GitError> {
+    if index
+        .entries()
+        .iter()
+        .any(|entry| entry.stage_raw() != 0 || entry.mode.is_submodule())
+    {
+        return Err(op("unmerged index or submodule in memory repository"));
+    }
+    Ok(())
+}
+
+enum MemoryEntry {
+    Skip,
+    Refuse(String),
+    Keep(String, gix::objs::tree::EntryKind),
+}
+
+struct MemoryScan<'a> {
+    dir: &'a Path,
+    preflight: bool,
+}
+
+impl MemoryScan<'_> {
+    fn entry(
+        &self,
+        item: &walkdir::DirEntry,
+        index: &gix::index::State,
+        ignores: &mut gix::AttributeStack<'_>,
+    ) -> Result<MemoryEntry, GitError> {
+        if item.file_type().is_dir() {
+            return Ok(MemoryEntry::Skip);
+        }
+        let path = crate::layout::to_relative(self.dir, item.path())
             .ok_or_else(|| op("unsupported memory path"))?;
         let tracked = index.entry_by_path(path.as_str().into());
         if tracked.is_none() && ignores.at_path(&path, None).map_err(op)?.is_excluded() {
-            continue;
+            return Ok(ignored_memory_entry(&path, self.preflight));
         }
         if !item.file_type().is_file() {
             return Err(op("unsupported special file in memory repository"));
         }
-        let kind = memory_file_kind(&item, tracked)?;
-        let id = repo
-            .write_blob_stream(std::fs::File::open(item.path()).map_err(op)?)
-            .map_err(op)?;
-        tree.upsert(&path, kind, id.detach()).map_err(op)?;
+        Ok(MemoryEntry::Keep(path, memory_file_kind(item, tracked)?))
     }
-    tree.write().map(gix::Id::detach).map_err(op)
+}
+
+fn ignored_memory_entry(path: &str, preflight: bool) -> MemoryEntry {
+    if preflight && path.as_bytes().ends_with(b".md") {
+        return MemoryEntry::Refuse(format!(
+            "ignored Markdown {path}; unignore it or force-add it before retrying"
+        ));
+    }
+    MemoryEntry::Skip
+}
+
+impl Gitoxide {
+    /// Check the prospective move tree without opening any working-tree memory blobs.
+    ///
+    /// # Errors
+    /// Returns an error for an unreadable or incomplete memory snapshot.
+    pub fn check_move_memory(&self, dir: &Path) -> Result<Option<String>, GitError> {
+        let repo = open(dir)?;
+        let mut root = false;
+        let mut system = false;
+        let refusal = scan_memory(&repo, dir, true, |path, _, _| {
+            root |= path == "MEMORY.md";
+            system |= path.starts_with("system/") && path.as_bytes().ends_with(b".md");
+            Ok(())
+        })?;
+        Ok(refusal.or_else(|| {
+            (root && system).then(||
+                "MEMORY.md hides system/ Markdown; remove MEMORY.md or move system/ memory to the root before retrying".into())
+        }))
+    }
 }
 
 fn memory_file_kind(

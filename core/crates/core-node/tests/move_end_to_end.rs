@@ -1041,6 +1041,29 @@ async fn an_uncommitted_memory_edit_moves() {
     b.node.shutdown().await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_memory_refusal_reports_the_agent_and_remedy_to_the_caller() {
+    let temp = tempfile::tempdir().unwrap();
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let repo = layout::memfs_repo_of(&a.backend, agent.as_str()).unwrap();
+    let dir = layout::to_native(&a.backend, &repo);
+    std::fs::write(dir.join(".gitignore"), "local.md\n").unwrap();
+    std::fs::write(dir.join("local.md"), "memory").unwrap();
+    a.host.finish_turn();
+    let result = a.node.agent(&agent).move_to(b.node.id(), options).await;
+    let expected = format!(
+        "memory checkpoint for agent {}: ignored Markdown local.md; unignore it or force-add it before retrying",
+        agent.as_str()
+    );
+    assert!(
+        matches!(&result, Err(NodeError::MoveAborted { reason, detail, .. }) if reason == "checkpoint_failed" && detail == &[expected]),
+        "{result:?}"
+    );
+    assert_source_kept_ownership(&a, &b, &agent);
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 /// The target writes its open before installing, so no other node retries that epoch. An install
 /// that fails after the open stays pending, and a later tick rematerializes and finishes it.
 #[cfg(unix)]

@@ -318,11 +318,126 @@ pub fn checked_memory_repo(
     if !plain_dir(&parent)? || !plain_dir(&flat)? {
         return Ok(None);
     }
+    select_memory_repo(flat, agent)
+}
+
+fn select_memory_repo(
+    flat: PathBuf,
+    agent: &str,
+) -> Result<Option<PathBuf>, crate::ProjectionError> {
     let nested = flat.join("memory");
-    if plain_dir(&nested)? && plain_dir(&nested.join(".git"))? {
-        return Ok(Some(nested));
+    let has_nested = plain_dir(&nested)?;
+    let nested_repo = has_nested && plain_dir(&nested.join(".git"))?;
+    let flat_repo = plain_dir(&flat.join(".git"))?;
+    // Without its own repository, memory/ is included in the flat snapshot.
+    let nested_present = nested_has_memory(&nested, has_nested && !flat_repo, nested_repo)?;
+    let flat_memory = flat_unversioned_memory(&flat, flat_repo, nested_repo)?;
+    let flat_present = flat_repo || flat_memory.is_some();
+    if nested_present && flat_present {
+        return Err(crate::ProjectionError::MemoryMoveRefused(format!(
+            "memory checkpoint for agent {agent}: ambiguous memory in ./ and memory/; consolidate them into one memory repository before retrying"
+        )));
     }
-    Ok(plain_dir(&flat.join(".git"))?.then_some(flat))
+    match (nested_repo, flat_repo) {
+        (true, _) => Ok(Some(nested)),
+        (_, true) => Ok(Some(flat)),
+        _ => require_no_unversioned_memory(agent, &nested, flat_memory, has_nested),
+    }
+}
+
+fn nested_has_memory(
+    nested: &Path,
+    has_nested: bool,
+    nested_repo: bool,
+) -> Result<bool, crate::ProjectionError> {
+    match (has_nested, nested_repo) {
+        (_, true) => Ok(true),
+        (true, false) => has_files(nested),
+        (false, false) => Ok(false),
+    }
+}
+
+fn flat_unversioned_memory(
+    flat: &Path,
+    flat_repo: bool,
+    nested_repo: bool,
+) -> Result<Option<String>, crate::ProjectionError> {
+    if flat_repo {
+        return Ok(None);
+    }
+    first_memory_path(
+        flat,
+        |entry| flat_entry(entry, nested_repo),
+        is_markdown_or_link,
+    )
+}
+
+fn has_files(dir: &Path) -> Result<bool, crate::ProjectionError> {
+    Ok(first_memory_path(dir, |_| true, |_| true)?.is_some())
+}
+
+fn require_no_unversioned_memory(
+    agent: &str,
+    nested: &Path,
+    flat_memory: Option<String>,
+    has_nested: bool,
+) -> Result<Option<PathBuf>, crate::ProjectionError> {
+    let path = match flat_memory {
+        Some(path) => Some(path),
+        None if has_nested => first_memory_path(nested, |_| true, is_markdown_or_link)?,
+        None => None,
+    };
+    if let Some(path) = path {
+        return Err(crate::ProjectionError::MemoryMoveRefused(format!(
+            "memory checkpoint for agent {agent}: Markdown memory has no Git repository; initialize the memory repository and commit the files before retrying (found {path})"
+        )));
+    }
+    Ok(None)
+}
+
+fn flat_entry(entry: &walkdir::DirEntry, nested_repo: bool) -> bool {
+    if entry.depth() != 1 {
+        return true;
+    }
+    if entry.file_name() == "memory" {
+        return false;
+    }
+    !nested_repo
+        || entry.file_name() == "system"
+        || (!entry.file_type().is_dir() && markdown_name(entry))
+}
+
+fn markdown_name(entry: &walkdir::DirEntry) -> bool {
+    entry.file_name().as_encoded_bytes().ends_with(b".md")
+}
+
+fn is_markdown_or_link(entry: &walkdir::DirEntry) -> bool {
+    entry.file_type().is_symlink() || markdown_name(entry)
+}
+
+fn first_memory_path(
+    dir: &Path,
+    descend: impl FnMut(&walkdir::DirEntry) -> bool,
+    matches: impl Fn(&walkdir::DirEntry) -> bool,
+) -> Result<Option<String>, crate::ProjectionError> {
+    for entry in walkdir::WalkDir::new(dir)
+        .sort_by_file_name()
+        .into_iter()
+        .filter_entry(descend)
+    {
+        let entry = entry.map_err(|error| crate::ProjectionError::Io(error.to_string()))?;
+        if !entry.file_type().is_dir() && matches(&entry) {
+            return Ok(Some(
+                entry
+                    .path()
+                    .strip_prefix(dir)
+                    .map_err(|error| crate::ProjectionError::Io(error.to_string()))?
+                    .display()
+                    .to_string(),
+            ));
+        }
+    }
+    Ok(None)
 }
 
 fn plain_dir(path: &Path) -> Result<bool, crate::ProjectionError> {
