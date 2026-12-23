@@ -1237,7 +1237,7 @@ class AppServerTurnEngine(
         // letta-mobile-qygvv.8: a run bound to another client_message_id never reaches this lease.
         val ownership = context.lease.slot.bindRun(received, context.lease.token)
         if (ownership == RunOwnership.Foreign) return
-        context.idleWatchdog.markFrame()
+        if (received.frame !is AppServerInboundFrame.SyncResponse) context.idleWatchdog.markFrame()
         queueHygiene.observeTurnFrame(received.frame)
         val queueRemoval = observeQueueProgress(received, context.lease, ownership) {
             context.emit(context.command.startedDraft(dequeued = true))

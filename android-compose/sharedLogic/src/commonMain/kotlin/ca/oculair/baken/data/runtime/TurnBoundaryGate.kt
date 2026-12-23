@@ -3,6 +3,7 @@ package ca.oculair.baken.data.runtime
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerStopReason
+import ca.oculair.baken.runtime.RunId
 import ca.oculair.baken.runtime.RuntimeRunStatus
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -102,9 +103,18 @@ internal class TurnBoundaryGate {
     fun noteSettled(runId: String?) {
         if (!runId.isNullOrBlank()) {
             synchronized(lock) {
-                settledRunIds.add(runId)
+                settledRunIds.add(runId, RunId(runId))
             }
         }
+    }
+
+    /**
+     * The server bound [runId] to the current lease's own input. App Server run ids start over when
+     * it restarts, so what this key remembers under that id is an earlier run's, not this one's.
+     */
+    fun reclaimRun(run: RunId): Unit = synchronized(lock) {
+        settledRunIds.forgetRun(run)
+        finishedTurnIds.forgetRun(run)
     }
 
     fun decide(input: TurnBoundaryInput): TurnBoundaryDecision = synchronized(lock) {
@@ -147,7 +157,7 @@ internal class TurnBoundaryGate {
         val runId = frame.runId?.takeIf { it.isNotBlank() }
         if (runId != null) {
             if (runId in settledRunIds) {
-                if (terminal) finishedTurnIds.add(frame.turnId)
+                if (terminal) finishedTurnIds.add(frame.turnId, RunId(runId))
                 return TurnBoundaryDecision.Drop("run_already_settled")
             }
             if (leaseRunId != null && runId != leaseRunId) {
@@ -155,7 +165,7 @@ internal class TurnBoundaryGate {
             }
         }
         if (!terminal) return TurnBoundaryDecision.Project
-        finishedTurnIds.add(frame.turnId)
+        finishedTurnIds.add(frame.turnId, runId?.let(::RunId))
         if (runId == null && previousTurnFinishedPending) {
             previousTurnFinishedPending = false
             return TurnBoundaryDecision.Drop("previous_turn_terminal")
@@ -190,16 +200,20 @@ internal class TurnBoundaryGate {
     private fun heldByApproval(input: TurnBoundaryInput, phase: BoundaryPhase) =
         input.approvalOutstanding && !phase.abortRequested
 
-    /** Insertion-ordered, bounded set: the oldest id is evicted once [capacity] is exceeded. */
+    /** Insertion-ordered, bounded ids and the run each belongs to: the oldest is evicted past [capacity]. */
     private class RecentIds<T>(private val capacity: Int) {
-        private val ids = LinkedHashSet<T>()
+        private val runs = LinkedHashMap<T, RunId?>()
 
-        operator fun contains(id: T): Boolean = id in ids
+        operator fun contains(id: T): Boolean = runs.containsKey(id)
 
-        fun add(id: T) {
-            ids.remove(id)
-            ids.add(id)
-            if (ids.size > capacity) ids.remove(ids.first())
+        fun add(id: T, run: RunId?) {
+            runs.remove(id)
+            runs[id] = run
+            if (runs.size > capacity) runs.remove(runs.keys.first())
+        }
+
+        fun forgetRun(run: RunId) {
+            runs.filterValues { it == run }.keys.forEach(runs::remove)
         }
     }
 

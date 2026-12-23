@@ -4,6 +4,7 @@ import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
+import ca.oculair.baken.runtime.RunId
 import ca.oculair.baken.util.Telemetry
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -124,7 +125,9 @@ internal fun AppServerReceivedFrame.boundRunIdOrNull(): String? = when (val f = 
  * frames the binding cannot place ([RunOwnership.Unknown]).
  */
 internal fun TurnLeaseSlot.bindRun(received: AppServerReceivedFrame, leaseToken: Long): RunOwnership {
-    runBinding.observe(received.frame).lastOrNull()?.let { runId ->
+    val bound = runBinding.observe(received.frame)
+    bound.forEach { boundaryGate.reclaimRun(RunId(it)) }
+    bound.lastOrNull()?.let { runId ->
         runIdGate.promote(runId, leaseToken)
         Telemetry.event(
             "AppServerTurnEngine", "turn.run_bound",
