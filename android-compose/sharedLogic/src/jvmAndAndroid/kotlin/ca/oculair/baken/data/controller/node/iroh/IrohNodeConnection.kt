@@ -769,16 +769,16 @@ class IrohNodeConnection internal constructor(
             Triple(input.runtime.agentId, input.runtime.conversationId, it)
         }
         val refusal = turnHost.placementRefusal(input.owner())
-        return when (turnHost.admitInput(key, placementRefused = refusal != null) { draining ->
-            message != null && if (draining) {
-                message.clientMessageId?.let {
-                    turnHost.clientSent(input.conversation(), listOf(it)) ||
-                        turnHost.journal.knowsTurn(input.owner(), input.conversation(), it)
-                } == true
-            } else {
-                isResentInput(input, message)
-            }
-        }) {
+        val clientMsgId = message?.clientMessageId
+        val admission = turnHost.admitInput(key, placementRefused = refusal != null, recordAdmission = {
+            clientMsgId?.let { inputDedupe().markHandled(input.owner(), input.conversation(), it) }
+        }) { draining ->
+            clientMsgId != null && (
+                isResentInput(input, clientMsgId) ||
+                    (draining && turnHost.clientSent(input.conversation(), listOf(clientMsgId)))
+                )
+        }
+        return when (admission) {
             0 -> {
                 Telemetry.event(
                     "IrohNode", "input.draining_rejected",
@@ -813,11 +813,19 @@ class IrohNodeConnection internal constructor(
         key: Triple<String, String, String>?,
     ) {
         val transferred = java.util.concurrent.atomic.AtomicBoolean(false)
+        val steering = java.util.concurrent.atomic.AtomicBoolean(false)
         val job = launch(start = CoroutineStart.LAZY) {
-            handleInput(input, push) { transferred.set(true) }
+            handleInput(input, push, onSteering = { steering.set(true) }) { transferred.set(true) }
         }
         job.invokeOnCompletion { cause ->
-            turnHost.finishAdmission(key, releaseLive = !transferred.get())
+            turnHost.finishAdmission(key, releaseLive = !transferred.get()) {
+                val clientMsgId = requireNotNull(key).third
+                if (!transferred.get() && !steering.get() &&
+                    !turnHost.journal.knowsTurn(input.owner(), input.conversation(), clientMsgId)
+                ) {
+                    inputDedupe().forget(input.owner(), input.conversation(), clientMsgId)
+                }
+            }
             launch {
                 activeTurnJobsMutex.withLock { activeTurnJobs.remove(job) }
                 Telemetry.event(
@@ -1082,9 +1090,8 @@ class IrohNodeConnection internal constructor(
         if (clientMessageDedupe === SHARED_CLIENT_MESSAGE_DEDUPE) turnHost.clientMessageDedupe else clientMessageDedupe
 
     /** A re-sent input is a duplicate in this process (the dedupe set) or in an earlier one (the journal). */
-    private fun isResentInput(input: AppServerCommand.Input, message: AppServerInputMessage): Boolean {
-        val clientMsgId = message.clientMessageId ?: return false
-        return !inputDedupe().markHandled(input.owner(), input.conversation(), clientMsgId) ||
+    private fun isResentInput(input: AppServerCommand.Input, clientMsgId: String): Boolean {
+        return inputDedupe().contains(input.owner(), input.conversation(), clientMsgId) ||
             turnHost.journal.knowsTurn(input.owner(), input.conversation(), clientMsgId)
     }
 
@@ -1115,6 +1122,7 @@ class IrohNodeConnection internal constructor(
     private suspend fun handleInput(
         input: AppServerCommand.Input,
         push: ViewerFrameSink,
+        onSteering: () -> Unit,
         transferAdmission: () -> Unit,
     ) {
         val userMsg = firstUserMessage(input)
@@ -1145,6 +1153,8 @@ class IrohNodeConnection internal constructor(
         }
         val inputs = (controller as? DefaultAppServerController)?.activeInputs ?: (controller as? ActiveTurnInputController)
         if (heldTurn != null && inputs != null) {
+            // Cancellation during steering can leave delivery uncertain; only a definite refusal forgets the id.
+            onSteering()
             acknowledgeSteeredInput(input, command, heldTurn.clientMessageId?.let(::MessageId), inputs)
             return
         }

@@ -149,6 +149,7 @@ class NodeTurnHost internal constructor(
     internal fun admitInput(
         key: Triple<String, String, String>?,
         placementRefused: Boolean = false,
+        recordAdmission: () -> Unit = {},
         isDuplicate: (Boolean) -> Boolean,
     ): Int =
         synchronized(admissionLock) {
@@ -158,14 +159,22 @@ class NodeTurnHost internal constructor(
                 draining.get() -> 0
                 placementRefused -> 3
                 else -> 1.also {
+                    recordAdmission()
                     if (key != null) admittedInputs.add(key)
                     live.incrementAndGet()
                 }
             }
         }
 
-    internal fun finishAdmission(key: Triple<String, String, String>?, releaseLive: Boolean = false) {
-        if (key != null) synchronized(admissionLock) { admittedInputs.remove(key) }
+    internal fun finishAdmission(
+        key: Triple<String, String, String>?,
+        releaseLive: Boolean = false,
+        beforeRelease: () -> Unit = {},
+    ) {
+        if (key != null) synchronized(admissionLock) {
+            beforeRelease()
+            admittedInputs.remove(key)
+        }
         if (releaseLive) live.decrementAndGet()
     }
 

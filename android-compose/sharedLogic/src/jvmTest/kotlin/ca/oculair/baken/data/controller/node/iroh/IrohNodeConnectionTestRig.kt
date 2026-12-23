@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonObject
 internal class FakeNodeWire(override val peerId: String) : NodeConnectionWire {
     override val localShell: Boolean = false
     val inbound = Channel<String>(Channel.UNLIMITED)
+    var afterControlFrame: (suspend () -> Unit)? = null
     val outbound = CopyOnWriteArrayList<String>()
 
     override suspend fun readControl(
@@ -34,7 +35,10 @@ internal class FakeNodeWire(override val peerId: String) : NodeConnectionWire {
         peerFrameParts: () -> Boolean,
         onFrame: suspend (String) -> Unit,
     ) {
-        for (frame in inbound) onFrame(frame)
+        for (frame in inbound) {
+            onFrame(frame)
+            afterControlFrame?.invoke()
+        }
     }
     override suspend fun writeControl(frame: String) {
         outbound += frame
