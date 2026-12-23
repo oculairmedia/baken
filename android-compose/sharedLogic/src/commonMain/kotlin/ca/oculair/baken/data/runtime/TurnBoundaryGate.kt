@@ -70,6 +70,9 @@ internal class TurnBoundaryGate {
     private val lock = SynchronizedObject()
     private val finishedTurnIds = RecentIds<String>(RECENT_CAPACITY)
     private val settledRunIds = RecentIds<String>(RECENT_CAPACITY)
+
+    /** Terminals already seen, by their own key: a replay keeps it, a new turn that reuses a run id does not. */
+    private val seenTerminalKeys = RecentIds<String>(RECENT_CAPACITY)
     private var leaseToken: Long? = null
 
     /** The current lease applied a terminal `turn_finished`; guarded by [lock]. */
@@ -111,6 +114,7 @@ internal class TurnBoundaryGate {
     /**
      * The server bound [runId] to the current lease's own input. App Server run ids start over when
      * it restarts, so what this key remembers under that id is an earlier run's, not this one's.
+     * A replay of that run's own terminal is still refused, by its key.
      */
     fun reclaimRun(run: RunId): Unit = synchronized(lock) {
         settledRunIds.forgetRun(run)
@@ -153,7 +157,9 @@ internal class TurnBoundaryGate {
     ): TurnBoundaryDecision {
         val leaseRunId = input.leaseRunId
         if (frame.turnId in finishedTurnIds) return TurnBoundaryDecision.Drop("duplicate_turn_id")
+        if (frame.idempotencyKey in seenTerminalKeys) return TurnBoundaryDecision.Drop("replayed_terminal")
         val terminal = AppServerStopReason.isTerminal(frame.stopReason)
+        if (terminal && frame.idempotencyKey.isNotBlank()) seenTerminalKeys.add(frame.idempotencyKey, run = null)
         val runId = frame.runId?.takeIf { it.isNotBlank() }
         if (runId != null) {
             if (runId in settledRunIds) {

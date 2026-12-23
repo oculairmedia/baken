@@ -28,18 +28,20 @@ import kotlinx.coroutines.test.runTest
 class AppServerTurnEngineReusedRunIdTest {
     private val client = TurnEngineTestStreamClient()
     private var generation = 0L
+    private var terminals = 0
     private val engine = AppServerTurnEngine(client = client, connectionGenerationProvider = { generation })
     private val untagged = TestRun(null)
 
     /** The relay's `turn_finished`: its turn id is the run id. */
-    private fun TestRun.relayFinished() = turnFinished(1).copy(turnId = requireNotNull(id))
+    private fun TestRun.relayFinished(key: String = "terminal-${++terminals}") =
+        turnFinished(1).copy(turnId = requireNotNull(id), idempotencyKey = key)
 
     private suspend fun TestScope.finishRunTwoThenRestartTheHost() {
         engine.runTurn(TestInput.Local1.command()).test {
             awaitStarted()
             client.emit(TestLoopState.ProcessingApiResponse.bound(listOf(run2), run2 to TestInput.Local1))
             client.emit(run2.assistantDelta())
-            client.emit(run2.relayFinished())
+            client.emit(run2.relayFinished(EARLIER_TERMINAL))
             assertEquals(run2.id, awaitTerminalDraft().runId?.value)
             awaitComplete()
         }
@@ -95,6 +97,23 @@ class AppServerTurnEngineReusedRunIdTest {
         assertEquals(RuntimeRunStatus.Completed, end, "the reused run is this input's own")
     }
 
+    /** The server replays an unacknowledged terminal after a reconnect, under the key it was first sent with. */
+    @Test
+    fun aReplayUnderTheSameRunIdCannotEndTheNewTurnOnceItIsBound() = runTest {
+        finishRunTwoThenRestartTheHost()
+        engine.runTurn(TestInput.Local2.command()).test {
+            awaitStarted()
+            client.emit(TestLoopState.ProcessingApiResponse.bound(listOf(run2), run2 to TestInput.Local2))
+            client.emit(run2.assistantDelta())
+            client.emit(run2.relayFinished(EARLIER_TERMINAL))
+            advanceTimeBy(SETTLE_WINDOW_PASSED_MS)
+            assertTrue(engine.isBusy("agent-1", "conv-1"), "the replay belongs to the earlier run")
+            client.emit(run2.relayFinished())
+            assertEquals(run2.id, awaitTerminalDraft().runId?.value)
+            awaitComplete()
+        }
+    }
+
     @Test
     fun aReplayedTerminalOfTheEarlierRunStillCannotEndTheNewTurn() = runTest {
         finishRunTwoThenRestartTheHost()
@@ -144,6 +163,7 @@ class AppServerTurnEngineReusedRunIdTest {
 
     private companion object {
         const val SETTLE_WINDOW_PASSED_MS = 5_000L
+        const val EARLIER_TERMINAL = "terminal-of-the-earlier-run"
         val run2 = TestRun("run-2")
         val run3 = TestRun("run-3")
     }
