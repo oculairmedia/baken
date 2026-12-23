@@ -14,7 +14,9 @@ test("turn identity and conditional stop apply together on the pinned bundle", (
   assert.match(source, /turn_authority_v1: true/);
   assert.match(source, /authorityTurnInputs\.set\(turnLease, turnCorrelation\.resolveClientMessageIds\)/);
   assert.match(source, /turn_id: lease\.id/);
-  assert.match(source, /currentLease\?\.id !== params\.command\.turn_id\) return false/);
+  assert.ok(source.includes("const staleTurnCommands = new WeakSet()"));
+  assert.ok(source.includes("currentLease?.id !== params.command.turn_id) {\n      staleTurnCommands.add(params.command);\n      return false;"));
+  assert.ok(source.includes('staleTurnCommands.delete(parsed) ? { reason: "stale_turn" } : {}'));
 });
 
 test("turn patches do not partially apply when an anchor drifts", () => {

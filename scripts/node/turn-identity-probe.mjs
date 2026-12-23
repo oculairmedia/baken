@@ -151,7 +151,9 @@ if (!unpatched && !process.argv.includes('--cron')) await fixture('turn-stop-neg
   p.input('hold','HOLD stop');
   await p.modelAt(1);
   p.cmd('abort_message',{request_id:'wrong-turn',turn_id:'another-turn'});
-  assert.equal((await p.recv('abort_message_response')).aborted,false,'a wrong turn id must not cancel the running turn');
+  const refused=await p.recv('abort_message_response');
+  assert.equal(refused.reason,'stale_turn');
+  assert.equal(refused.aborted,false,'a wrong turn id must not cancel the running turn');
   (await p.modelAt(1)).release();
   const terminal=await p.recv('turn_finished');
   assert.equal(terminal.stop_reason,'end_turn');
@@ -185,7 +187,9 @@ if (!process.argv.includes('--cron')) await fixture('turn-identity',async p=>{
   assert.deepEqual(second.loop_status.client_message_ids.sort(),['first','steer']);
   assert.equal((await p.lookup({client_message_id:'steer'})).status,'running');
   p.cmd('abort_message',{request_id:'stale',turn_id:'another-turn'});
-  assert.equal((await p.recv('abort_message_response',0,f=>f.request_id==='stale')).aborted,false);
+  const stale=await p.recv('abort_message_response',0,f=>f.request_id==='stale');
+  assert.equal(stale.aborted,false);
+  assert.equal(stale.reason,'stale_turn');
   p.cmd('abort_message',{request_id:'match',turn_id:id,run_id:'local-run-1'});
   assert.equal((await p.recv('abort_message_response',0,f=>f.request_id==='match')).aborted,true);
   const finished=await p.recv('turn_finished');
@@ -249,11 +253,15 @@ if (!process.argv.includes('--cron')) await fixture('stale-stop',async p=>{
   p.input('queued');
   await p.recv('update_queue',start,f=>f.queue.some(i=>i.client_message_id==='queued'));
   const at=p.frames.length;
-  const first=(await abort(p,'stale',t.turn_id??'old-turn')).aborted;
-  assert.equal(first,unpatched);
+  const first=await abort(p,'stale',t.turn_id??'old-turn');
+  assert.equal(first.aborted,unpatched);
+  if (!unpatched) assert.equal(first.reason,'stale_turn');
   for (const key of ['stale','fresh']) {
     const response=await abort(p,key,t.turn_id??'old-turn');
-    if (!unpatched) assert.equal(response.aborted,false);
+    if (!unpatched) {
+      assert.equal(response.aborted,false);
+      assert.equal(response.reason,'stale_turn');
+    }
   }
   if (unpatched) {
     await p.recv('stream_delta',at,interrupted);
@@ -279,7 +287,9 @@ if (!process.argv.includes('--cron')) await fixture('reused-run',async p=>{
   p.input('new','HOLD new');
   const live=await p.recv('update_loop_status',at,f=>f.loop_status.active_run_ids.includes(old.run_id));
   const id=live.loop_status.turn_id;
-  assert.equal((await abort(p,'old-stop',old.turn_id??'old-turn')).aborted,unpatched);
+  const oldStop=await abort(p,'old-stop',old.turn_id??'old-turn');
+  assert.equal(oldStop.aborted,unpatched);
+  if (!unpatched) assert.equal(oldStop.reason,'stale_turn');
   if (!unpatched) {
     assert(id && old.turn_id && id!==old.turn_id);
     assert.equal((await p.lookup({turn_id:id})).status,'running');

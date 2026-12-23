@@ -4236,6 +4236,14 @@ function buildLoopStatus(runtime, params) {`,
 }], "loop and terminal messages do not expose a common turn identity");
 
 const conditionalTurnAbort = exactOncePatch("lcp-conditional-turn-abort", [{
+  token: 'async function handleAbortMessageInput(listener, params, deps = {}) {',
+  replacement: `const staleTurnCommands = new WeakSet();
+async function handleAbortMessageInput(listener, params, deps = {}) {`,
+}, {
+  token: '              aborted: aborted3,',
+  replacement: `              aborted: aborted3,
+              ...(staleTurnCommands.delete(parsed) ? { reason: "stale_turn" } : {}),`,
+}, {
   token: '  return hasRequestId && hasRunId;',
   replacement: `  const hasTurnId = candidate.turn_id === undefined || (typeof candidate.turn_id === "string" && candidate.turn_id.length > 0);
   return hasRequestId && hasRunId && hasTurnId;`,
@@ -4243,7 +4251,10 @@ const conditionalTurnAbort = exactOncePatch("lcp-conditional-turn-abort", [{
   token: `  const hasCurrentTurn = lifecycleSnapshot.kind === "active" || lifecycleSnapshot.kind === "cancelling" && scopedRuntime.turnLifecycle.currentLease?.id === lifecycleSnapshot.lease.id;`,
   replacement: `  const hasCurrentTurn = lifecycleSnapshot.kind === "active" || lifecycleSnapshot.kind === "cancelling" && scopedRuntime.turnLifecycle.currentLease?.id === lifecycleSnapshot.lease.id;
   if (params.command.turn_id !== undefined) {
-    if (!hasCurrentTurn || scopedRuntime.turnLifecycle.currentLease?.id !== params.command.turn_id) return false;
+    if (!hasCurrentTurn || scopedRuntime.turnLifecycle.currentLease?.id !== params.command.turn_id) {
+      staleTurnCommands.add(params.command);
+      return false;
+    }
     if (lifecycleSnapshot.kind === "cancelling") return true;
   } else {`,
 }, {
