@@ -12,14 +12,22 @@ BASELINE = Path("scripts/ci/iroh-kotlin-baseline.txt")
 CATALOG = "android-compose/gradle/libs.versions.toml"
 CARRIER = "core/crates/core-carrier-iroh/Cargo.toml"
 WASM = "android-compose/native/iroh-wasm/"  # Temporary independent stack.
-PACKAGES = {"iroh", "iroh-mdns-peer-lookup"}
+PACKAGES = {"iroh", "iroh-mdns-peer-lookup", "iroh-relay"}
+NATIVE = 'target.cfg(not(all(target_family = "wasm", target_os = "unknown")))'
 EXPECTED_RUST = {
     ("core/Cargo.toml", "workspace.dependencies", "iroh"): {
         "version": "=1.5.0", "default-features": False,
     },
     ("core/Cargo.toml", "workspace.dependencies", "iroh-mdns-peer-lookup"): "=0.1.2",
+    ("core/Cargo.toml", "workspace.dependencies", "iroh-relay"): {
+        "version": "=1.5.0", "default-features": False,
+    },
     (CARRIER, "dependencies", "iroh"): {"workspace": True, "features": ["tls-ring", "metrics"]},
-    (CARRIER, "dependencies", "iroh-mdns-peer-lookup"): {"workspace": True},
+    (CARRIER, NATIVE + ".dependencies", "iroh-mdns-peer-lookup"): {"workspace": True},
+    # Test only: the loopback relay for the browser proof.
+    (CARRIER, NATIVE + ".dev-dependencies", "iroh-relay"): {
+        "workspace": True, "features": ["server", "tls-ring"],
+    },
     (WASM + "Cargo.toml", "dependencies", "iroh"): {
         "version": "1.0.0", "default-features": False, "features": ["tls-ring"],
     },

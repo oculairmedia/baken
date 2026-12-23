@@ -9,13 +9,16 @@
 
 use std::time::Duration;
 
-use iroh::address_lookup::{DnsAddressLookup, PkarrPublisher, PkarrResolver};
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+use iroh::address_lookup::DnsAddressLookup;
+use iroh::address_lookup::{PkarrPublisher, PkarrResolver};
 use iroh::endpoint::{Builder, IdleTimeout, QuicTransportConfig, default_relay_mode};
-use iroh::{Endpoint, RelayMode, RelayUrl, Watcher};
+use iroh::{Endpoint, RelayMode, RelayUrl};
 
 use crate::{IrohCarrierError, IrohConfig, NO_RELAYS};
 
 /// How long a networked bind waits for its first local interface addresses.
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 const DIRECT_WAIT: Duration = Duration::from_secs(3);
 
 /// How long a bind with relays waits for the home relay handshake: one net report's budget.
@@ -59,7 +62,8 @@ pub(crate) fn transport_config(
 
 /// Whether `config` binds a networked endpoint (anything but loopback).
 pub(crate) fn is_networked(config: &IrohConfig) -> bool {
-    !config.bind.ip().to_canonical().is_loopback()
+    cfg!(all(target_family = "wasm", target_os = "unknown"))
+        || !config.bind.ip().to_canonical().is_loopback()
 }
 
 /// The relay mode `config` asks for.
@@ -92,9 +96,9 @@ fn parse_relays(urls: &[String]) -> Result<Vec<RelayUrl>, IrohCarrierError> {
 /// always, the pkarr publisher only when the endpoint has relays (it publishes the home relay
 /// only, never IP addresses, so with no relay it would have nothing to publish).
 pub(crate) fn with_address_lookup(builder: Builder, relays: &RelayMode) -> Builder {
-    let builder = builder
-        .address_lookup(PkarrResolver::n0_dns())
-        .address_lookup(DnsAddressLookup::n0_dns());
+    let builder = builder.address_lookup(PkarrResolver::n0_dns());
+    #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+    let builder = builder.address_lookup(DnsAddressLookup::n0_dns());
     if matches!(relays, RelayMode::Disabled) {
         builder
     } else {
@@ -104,12 +108,13 @@ pub(crate) fn with_address_lookup(builder: Builder, relays: &RelayMode) -> Build
 
 /// Local DNS-SD resolves known endpoint IDs even without a relay. Only listeners announce.
 /// Multicast may be unavailable on a particular interface or disallowed by the host.
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 pub(crate) async fn with_lan_lookup(builder: Builder, listening: bool) -> Builder {
     let options = iroh_mdns_peer_lookup::Options::new()
         .announce(listening)
         .build();
     let lookup = iroh_mdns_peer_lookup::lookup(options);
-    match tokio::time::timeout(Duration::from_secs(1), lookup).await {
+    match core_carrier::runtime::timeout(Duration::from_secs(1), lookup).await {
         Ok(Ok(service)) => builder.address_lookup(service),
         _ => builder,
     }
@@ -120,20 +125,30 @@ pub(crate) async fn with_lan_lookup(builder: Builder, listening: bool) -> Builde
 /// with relays until the home relay finished its handshake. Returns early on every timeout: an
 /// offline node still starts, with whatever address it has.
 pub(crate) async fn settle(endpoint: &Endpoint, networked: bool, relays: bool) {
+    #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
     let direct = async {
         if networked {
-            let _ = tokio::time::timeout(DIRECT_WAIT, first_direct_addr(endpoint)).await;
+            let _ = core_carrier::runtime::timeout(DIRECT_WAIT, first_direct_addr(endpoint)).await;
         }
     };
     let relay = async {
         if relays {
-            let _ = tokio::time::timeout(RELAY_WAIT, endpoint.online()).await;
+            let _ = core_carrier::runtime::timeout(RELAY_WAIT, endpoint.online()).await;
         }
     };
+    #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
     tokio::join!(direct, relay);
+    #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+    {
+        let _ = networked;
+        relay.await;
+    }
 }
 
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 async fn first_direct_addr(endpoint: &Endpoint) {
+    use iroh::Watcher;
+
     let mut watcher = endpoint.watch_addr();
     loop {
         if watcher

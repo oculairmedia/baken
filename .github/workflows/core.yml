@@ -146,6 +146,8 @@ jobs:
         run: cargo build --locked -p core-membership --target wasm32-unknown-unknown
       - name: core-placement builds for wasm32
         run: cargo build --locked -p core-placement --target wasm32-unknown-unknown
+      - name: The browser carrier lints for wasm32
+        run: cargo clippy --locked -p core-wasm -p core-carrier -p core-carrier-iroh --target wasm32-unknown-unknown -- -D warnings
 
   ffi:
     name: core-ffi library, bindings, size

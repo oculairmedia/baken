@@ -1,0 +1,33 @@
+[package]
+name = "core-wasm"
+version = "0.1.0"
+edition.workspace = true
+
+[lib]
+name = "letta_iroh_wasm"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde_json.workspace = true
+event-listener = "5"
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+core-carrier = { path = "../core-carrier" }
+core-carrier-iroh = { path = "../core-carrier-iroh" }
+core-proto = { path = "../core-proto" }
+async-trait.workspace = true
+async-channel = "2.3"
+console_error_panic_hook = "0.1"
+js-sys = "0.3"
+n0-future = "0.3.2"
+tokio = { workspace = true, features = ["sync", "io-util"] }
+wasm-bindgen = "=0.2.127"
+wasm-bindgen-futures = "0.4"
+wasm-streams = "0.5"
+web-sys = { version = "0.3", features = ["ReadableStream"] }
+
+[dev-dependencies]
+core-proto = { path = "../core-proto" }
+
+[features]
+loopback-proof = []

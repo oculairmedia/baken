@@ -1,13 +1,15 @@
 import unittest
 
-from iroh_ratchet import CARRIER, CATALOG, WASM, check, kotlin_entry
+from iroh_ratchet import CARRIER, CATALOG, NATIVE, WASM, check, kotlin_entry
 
 
 class IrohRatchetTest(unittest.TestCase):
     def setUp(self):
         self.files = {
-            "core/Cargo.toml": "[workspace.dependencies]\niroh = { version = '=1.5.0', default-features = false }\niroh-mdns-peer-lookup = '=0.1.2'",
-            CARRIER: "[dependencies]\niroh = { workspace = true, features = ['tls-ring', 'metrics'] }\niroh-mdns-peer-lookup.workspace = true",
+            "core/Cargo.toml": "[workspace.dependencies]\niroh = { version = '=1.5.0', default-features = false }\niroh-mdns-peer-lookup = '=0.1.2'\niroh-relay = { version = '=1.5.0', default-features = false }",
+            CARRIER: "[dependencies]\niroh = { workspace = true, features = ['tls-ring', 'metrics'] }\n"
+                + self.native("dependencies", "iroh-mdns-peer-lookup.workspace = true")
+                + self.native("dev-dependencies", "iroh-relay = { workspace = true, features = ['server', 'tls-ring'] }"),
             WASM + "Cargo.toml": "[dependencies]\niroh = { version = '1.0.0', default-features = false, features = ['tls-ring'] }",
             "core/Cargo.lock": self.package("1.5.0"),
             WASM + "Cargo.lock": self.package("1.0.3"),
@@ -25,6 +27,11 @@ class IrohRatchetTest(unittest.TestCase):
     @staticmethod
     def package(version):
         return f"[[package]]\nname = 'iroh'\nversion = '{version}'\n"
+
+    @staticmethod
+    def native(section, line):
+        cfg = NATIVE.removeprefix("target.")
+        return f"[target.'{cfg}'.{section}]\n{line}\n"
 
     def errors(self):
         return "\n".join(check(self.files, self.files.__getitem__, self.baseline)[2])
@@ -60,6 +67,15 @@ class IrohRatchetTest(unittest.TestCase):
 
     def test_renamed_target_specific_rust_dependency(self):
         self.files["core/crates/other/Cargo.toml"] = "[target.'cfg(unix)'.dev-dependencies]\ntransport = { package = 'iroh', version = '1.5.0' }"
+        self.assertIn("Rust dependency: new entry", self.errors())
+
+    def test_relay_stays_a_test_dependency_of_the_carrier(self):
+        self.files[CARRIER] += self.native("build-dependencies", "iroh-relay.workspace = true")
+        self.assertIn("Rust dependency: new entry", self.errors())
+
+    def test_discovery_cannot_return_to_every_target(self):
+        self.files[CARRIER] = self.files[CARRIER].replace(
+            "[dependencies]", "[dependencies]\niroh-mdns-peer-lookup.workspace = true")
         self.assertIn("Rust dependency: new entry", self.errors())
 
     def test_new_independent_gradle_version(self):

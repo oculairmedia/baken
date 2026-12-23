@@ -36,7 +36,7 @@ use core_carrier::{
     VerifiedPeer,
 };
 use core_proto::NodeId;
-use iroh::endpoint::{ConnectError, ConnectingError, PortmapperConfig, presets};
+use iroh::endpoint::{ConnectError, ConnectingError, presets};
 use iroh::metrics::SocketMetrics;
 use iroh::protocol::Router;
 use iroh::{Endpoint, EndpointAddr, PublicKey, RelayMode, RelayUrl, SecretKey};
@@ -171,12 +171,17 @@ impl IrohNode {
     #[must_use]
     pub fn addr(&self) -> NodeAddr {
         let addr = self.endpoint.addr();
-        let mut direct: Vec<SocketAddr> = addr.ip_addrs().copied().collect();
-        for bound in self.endpoint.bound_sockets() {
-            if !bound.ip().is_unspecified() && !direct.contains(&bound) {
-                direct.push(bound);
+        let direct: Vec<SocketAddr> = addr.ip_addrs().copied().collect();
+        #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+        let direct = {
+            let mut direct = direct;
+            for bound in self.endpoint.bound_sockets() {
+                if !bound.ip().is_unspecified() && !direct.contains(&bound) {
+                    direct.push(bound);
+                }
             }
-        }
+            direct
+        };
         NodeAddr {
             id: node_id(addr.id),
             direct,
@@ -199,6 +204,13 @@ impl IrohNode {
         self.endpoint.network_change().await;
     }
 
+    /// Waits for a reachable home relay within the caller's deadline.
+    pub async fn wait_for_relay(&self, limit: Duration) -> bool {
+        core_carrier::runtime::timeout(limit, self.endpoint.online())
+            .await
+            .is_ok()
+    }
+
     /// Stops accepting, closes every connection and the endpoint.
     pub async fn shutdown(&self) {
         // A protocol handler that panicked is already gone; shutting down still closes the
@@ -217,13 +229,16 @@ async fn bind_endpoint(
     let transport = bind::transport_config(config)?;
     let networked = bind::is_networked(config);
     let relays_on = !matches!(relays, RelayMode::Disabled);
-    let mut builder = Endpoint::builder(presets::Minimal)
-        .secret_key(SecretKey::from_bytes(&config.secret_key))
+    let builder =
+        Endpoint::builder(presets::Minimal).secret_key(SecretKey::from_bytes(&config.secret_key));
+    #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+    let builder = builder
         // The mDNS dependency enables iroh default features. Keep gateway mapping off.
-        .portmapper_config(PortmapperConfig::Disabled)
+        .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
         .clear_ip_transports()
         .bind_addr(config.bind)
-        .map_err(|error| IrohCarrierError::BindAddress(error.to_string()))?
+        .map_err(|error| IrohCarrierError::BindAddress(error.to_string()))?;
+    let mut builder = builder
         .hooks(hook::AccessHookAdapter::new(protocols.access()))
         .relay_mode(relays.clone());
     if let Some(transport) = transport {
@@ -231,7 +246,10 @@ async fn bind_endpoint(
     }
     if networked {
         builder = bind::with_address_lookup(builder, &relays);
-        builder = bind::with_lan_lookup(builder, protocols.alpns().next().is_some()).await;
+        #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+        {
+            builder = bind::with_lan_lookup(builder, protocols.alpns().next().is_some()).await;
+        }
     }
     let endpoint = builder
         .bind()
@@ -287,7 +305,42 @@ impl Carrier for IrohCarrier {
     }
 }
 
+/// An independently demand-driven, fallible inbound lane.
+pub struct ReceiveLane(link::StreamSource);
+
+impl ReceiveLane {
+    /// Reads the next frame, a clean EOF, or the terminal receive error.
+    ///
+    /// # Errors
+    /// Returns a carrier error if decoding or reading the lane fails.
+    pub async fn receive(&mut self) -> Result<Option<core_carrier::Frame>, CarrierError> {
+        self.0.receive().await
+    }
+}
+
+/// Independent receive lanes for clients that consume them at different rates.
+pub struct SplitDial {
+    /// The link's sending and lifetime controls.
+    pub link: Arc<dyn core_carrier::Link>,
+    /// Control responses.
+    pub control: ReceiveLane,
+    /// Unsolicited events.
+    pub push: ReceiveLane,
+}
+
 impl IrohCarrier {
+    /// Dials without merging or prefetching receive lanes.
+    ///
+    /// # Errors
+    /// Returns a carrier error if connecting or opening the lanes fails.
+    pub async fn dial_split(
+        &self,
+        target: &NodeAddr,
+        alpn: &[u8],
+    ) -> Result<SplitDial, CarrierError> {
+        link::open_lanes(self.connect(target, alpn).await?, target.id).await
+    }
+
     async fn connect(
         &self,
         target: &NodeAddr,

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core-proto", "crates/core-testkit", "crates/core-store", "crates/core-store-sqlite", "crates/core-log", "crates/core-membership", "crates/core-placement", "crates/core-carrier", "crates/core-carrier-iroh", "crates/core-catalog", "crates/core-projection", "crates/core-node", "crates/core-ffi", "crates/core-sim", "crates/core-mailbox"]
+members = ["crates/core-wasm", "crates/core-proto", "crates/core-testkit", "crates/core-store", "crates/core-store-sqlite", "crates/core-log", "crates/core-membership", "crates/core-placement", "crates/core-carrier", "crates/core-carrier-iroh", "crates/core-catalog", "crates/core-projection", "crates/core-node", "crates/core-ffi", "crates/core-sim", "crates/core-mailbox"]
 
 [workspace.package]
 edition = "2024"
@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 iroh = { version = "=1.5.0", default-features = false }
 iroh-mdns-peer-lookup = "=0.1.2"
+iroh-relay = { version = "=1.5.0", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
@@ -89,3 +90,11 @@ strip = "symbols"
 # keeping size-oriented codegen for the rest of the library.
 [profile.ffi-release.package.sha2]
 opt-level = 2
+
+[profile.wasm-release]
+inherits = "release"
+# Measured JS plus WASM, gzip-9: about 1,071,000 bytes with "z", 1,135,000 with "s"; budget 1,125,000.
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"

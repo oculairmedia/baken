@@ -35,7 +35,7 @@ impl LinkActivity {
                 Duration::from_secs(30)
             };
             tokio::select! {
-                () = tokio::time::sleep(delay) => return,
+                () = crate::runtime::sleep(delay) => return,
                 changed = activity.changed() => {
                     if changed.is_err() || *activity.borrow() {
                         return;
