@@ -86,13 +86,26 @@ impl FramedSide {
     }
 
     pub(super) async fn send(&self, payload: &str) -> Result<(), JsError> {
+        let mut send = self.send.lock().await;
+        if let Some(closure) = self.control.closure() {
+            return Err(js_error("writing frame", closure));
+        }
         let frame = encode_frame(payload, self.limits).map_err(|e| JsError::new(&e.to_string()))?;
-        self.send
-            .lock()
-            .await
-            .write_all(&frame)
-            .await
-            .map_err(|e| js_error("writing frame", e))
+        let mut pending = SideWrite(None);
+        let mut bytes = frame.as_slice();
+        while !bytes.is_empty() {
+            let written = send
+                .write(bytes)
+                .await
+                .map_err(|e| js_error("writing frame", e))?;
+            if written == 0 {
+                return Err(JsError::new("writing frame: stream closed"));
+            }
+            pending.0 = Some(self.control.as_ref());
+            bytes = &bytes[written..];
+        }
+        pending.0 = None;
+        Ok(())
     }
 
     pub(super) fn close(&mut self, reason: &str) {
@@ -107,6 +120,17 @@ impl FramedSide {
     ) -> Result<web_sys::ReadableStream, JsError> {
         let queue = self.queue.as_ref().ok_or_else(|| JsError::new("closed"))?;
         take_events(&mut self.events, queue, channel)
+    }
+}
+
+// A byte-stream frame cannot be resumed by the next caller. Close as lost.
+struct SideWrite<'a>(Option<&'a dyn core_carrier::LinkControl>);
+
+impl Drop for SideWrite<'_> {
+    fn drop(&mut self) {
+        if let Some(control) = self.0 {
+            control.close(AppClose::new(0, ""));
+        }
     }
 }
 
