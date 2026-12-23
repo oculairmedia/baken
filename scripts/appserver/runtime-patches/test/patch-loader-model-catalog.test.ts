@@ -48,24 +48,27 @@ test("lcp-model-catalog adds verified native models and corrects GPT-6 windows",
   assert.equal(result.anthropic[haiku.id]?.maxTokens, 64000);
 });
 
-test("lcp-model-catalog derives Claude Opus and Sonnet 5.6 from 5.5 and keeps an upstream entry", () => {
+const opus55: CatalogEntry = { ...haiku, id: "claude-opus-5-5", name: "Claude Opus 5.5" };
+const sonnet55: CatalogEntry = { ...haiku, id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" };
+
+function anthropicCatalog(...entries: CatalogEntry[]): Catalog {
   const { source } = patchLettaCodeSourceResultForTest(fixture);
-  const opus = { ...haiku, id: "claude-opus-5-5", name: "Claude Opus 5.5" };
-  const sonnet = { ...haiku, id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" };
-  const derived = evaluate(source, { [opus.id]: opus, [sonnet.id]: sonnet }, { [sol.id]: sol }).anthropic;
-  for (const [id, name] of [["claude-opus-5-6", "Claude Opus 5.6"], ["claude-sonnet-5-6", "Claude Sonnet 5.6"]]) {
-    assert.equal(derived[id]?.id, id);
-    assert.equal(derived[id]?.name, name);
-    assert.equal(derived[id]?.contextWindow, 1000000, id);
-    assert.equal(derived[id]?.maxTokens, 128000, id);
-    assert.equal(derived[id]?.api, "anthropic-messages", id);
-  }
-  assert.equal(derived[opus.id]?.name, "Claude Opus 5.5");
-  const upstream = { ...opus, id: "claude-opus-5-6", name: "Upstream Opus", contextWindow: 900000 };
-  const kept = evaluate(source, { [opus.id]: opus, [upstream.id]: upstream }, { [sol.id]: sol }).anthropic;
-  assert.equal(kept[upstream.id]?.name, "Upstream Opus");
-  assert.equal(kept[upstream.id]?.contextWindow, 900000);
-  assert.equal(kept["claude-sonnet-5-6"], undefined);
+  return evaluate(source, Object.fromEntries(entries.map(entry => [entry.id, entry])), { [sol.id]: sol }).anthropic;
+}
+
+test("lcp-model-catalog derives Claude Opus and Sonnet 5.6 from 5.5", () => {
+  const catalog = anthropicCatalog(opus55, sonnet55);
+  const limits = { contextWindow: 1000000, maxTokens: 128000 };
+  assert.deepEqual({ ...catalog["claude-opus-5-6"] }, { ...opus55, id: "claude-opus-5-6", name: "Claude Opus 5.6", ...limits });
+  assert.deepEqual({ ...catalog["claude-sonnet-5-6"] }, { ...sonnet55, id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", ...limits });
+  assert.deepEqual({ ...catalog[opus55.id] }, opus55);
+});
+
+test("lcp-model-catalog keeps an upstream Claude 5.6 entry and adds none without its 5.5 template", () => {
+  const upstream = { ...opus55, id: "claude-opus-5-6", name: "Upstream Opus", contextWindow: 900000 };
+  const catalog = anthropicCatalog(opus55, upstream);
+  assert.deepEqual({ ...catalog[upstream.id] }, upstream);
+  assert.equal("claude-sonnet-5-6" in catalog, false);
 });
 
 test("lcp-model-catalog adds GPT-6.2 Sol and Astra from the Sol template without renaming it", () => {
