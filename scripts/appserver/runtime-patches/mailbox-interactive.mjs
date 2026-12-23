@@ -8,8 +8,8 @@ export function eligible(record) {
     (!record.conversation_class || record.conversation_class === 'interactive');
 }
 
-// Only the ordinary create path issues a receipt. The native fork path copies history,
-// but does not copy the receipt. Unknown legacy origins are never inferred from timestamps.
+// A new app send activates an eligible chat, including a visible fork in use.
+// Native fork history copying does not call sent() and cannot activate a chat.
 export function interactiveRoots(directory) {
   const cache = new Map();
   const path = agent => join(directory, `roots-${Buffer.from(agent).toString('base64url')}.json`);
@@ -28,7 +28,6 @@ export function interactiveRoots(directory) {
     const {agent_id:agent, id, created_at:created} = record;
     if (!agent || !id || !created || !eligible(record)) return;
     const rows = load(agent);
-    if (active && !rows.some(r => r.id === id && r.created === created)) return;
     const next = [{id, created, active}, ...rows.filter(r => r.id !== id)].slice(0, 256);
     if (directory) {
       const file = path(agent);
