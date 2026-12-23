@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+# Runs the browser carrier in headless Chrome against a native node through a local relay.
+# Needs Chrome and wasm-bindgen 0.2.127. Not part of CI.
+cd "$(dirname "$0")/../../core"
 export PATH="$HOME/.cargo/bin:$PATH"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

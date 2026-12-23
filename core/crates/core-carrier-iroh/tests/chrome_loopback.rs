@@ -1,4 +1,4 @@
-//! Run with the sibling core-wasm crate's chrome-loopback.sh script.
+//! Run with scripts/node/core-wasm-chrome-loopback.sh.
 use std::{net::Ipv4Addr, process::Command, time::Duration};
 
 use core_carrier::{
