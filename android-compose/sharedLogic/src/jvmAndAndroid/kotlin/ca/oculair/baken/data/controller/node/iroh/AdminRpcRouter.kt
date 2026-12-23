@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.feed.history.FEED_HISTORY_PENDING_REASON
+import ca.oculair.baken.data.controller.node.iroh.feed.history.FeedHistoryPendingObservation
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.node.iroh.errors.AdminRpcClientError
 import ca.oculair.baken.data.controller.node.iroh.stream.AdminRpcStreamedHandler
@@ -410,12 +412,6 @@ internal fun isAdminRpcFailureEnvelope(response: String): Boolean =
     runCatching {
         Json.parseToJsonElement(response).jsonObject["success"]?.jsonPrimitive?.content == "false"
     }.getOrDefault(false)
-
-internal const val FEED_HISTORY_PENDING_REASON = "feed_history_pending"
-
-internal object FeedHistoryPendingObservation : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
-    object Key : kotlin.coroutines.CoroutineContext.Key<FeedHistoryPendingObservation>
-}
 
 private fun isFeedHistoryPending(response: String): Boolean = runCatching {
     Json.parseToJsonElement(response).jsonObject["reason"]?.jsonPrimitive?.content == FEED_HISTORY_PENDING_REASON

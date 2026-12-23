@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh.feed
 
+import ca.oculair.baken.data.controller.node.iroh.feed.values.FeedSeq
+import ca.oculair.baken.data.controller.node.iroh.feed.values.NO_SEQ
 /**
  * The newest seq each conversation's journal issued before it left this host's memory or disk (trimmed from memory, or
  * deleted by the disk ceiling). A journal that is created again starts after that floor, so a seq is never issued twice in an

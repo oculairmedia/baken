@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.feed.history.DefinitiveFeedHistoryFailure
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
@@ -411,5 +412,3 @@ private fun transcriptLines(reader: java.io.BufferedReader, strict: Boolean): Se
 private fun requireTranscriptWithinLimit(strict: Boolean) {
     if (strict) throw DefinitiveFeedHistoryFailure("History exceeds the transcript scan limit")
 }
-
-internal class DefinitiveFeedHistoryFailure(message: String, cause: Throwable? = null) : java.io.IOException(message, cause)

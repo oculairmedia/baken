@@ -1,11 +1,12 @@
 package ca.oculair.baken.data.controller.node.iroh.feed
 
+import ca.oculair.baken.data.controller.node.iroh.feed.history.FeedHistoryPending
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRequestContext
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRoutes
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRouter
 import ca.oculair.baken.data.controller.node.iroh.AgentScopeGuard
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
-import ca.oculair.baken.data.controller.node.iroh.FEED_HISTORY_PENDING_REASON
+import ca.oculair.baken.data.controller.node.iroh.feed.history.FEED_HISTORY_PENDING_REASON
 import ca.oculair.baken.data.controller.node.iroh.errors.AdminRpcClientError
 import ca.oculair.baken.data.controller.node.iroh.adminError
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire

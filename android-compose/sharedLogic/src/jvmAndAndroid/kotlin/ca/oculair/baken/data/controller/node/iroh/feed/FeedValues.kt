@@ -24,34 +24,8 @@ internal fun journalTurn(raw: String): JournalTurn {
 private const val MAX_TURN_ID_CHARS = 128
 private const val HASHED_TURN_PREFIX = "sha256:"
 
-/** A position in one conversation's journal; only grows, and a superseded snapshot leaves a hole. */
-@JvmInline
-internal value class FeedSeq(val value: Long) : Comparable<FeedSeq> {
-    override fun compareTo(other: FeedSeq): Int = value.compareTo(other.value)
 
-    fun next(): FeedSeq = FeedSeq(value + 1)
-}
-
-/** The position before the first entry. */
-internal val NO_SEQ = FeedSeq(0)
-
-/** One host start: greater than every epoch an earlier start issued. */
-@JvmInline
-internal value class FeedEpoch(val value: Long)
 
 /** Which logical text message an entry is a cumulative snapshot of (its type and its logical id). */
 @JvmInline
 internal value class TextKey(val value: String)
-
-/** A size in bytes. */
-@JvmInline
-internal value class ByteCount(val value: Long) : Comparable<ByteCount> {
-    override fun compareTo(other: ByteCount): Int = value.compareTo(other.value)
-
-    operator fun plus(other: ByteCount) = ByteCount(value + other.value)
-
-    operator fun minus(other: ByteCount) = ByteCount((value - other.value).coerceAtLeast(0))
-}
-
-/** No bytes. */
-internal val NO_BYTES = ByteCount(0)

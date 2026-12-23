@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh.feed
 
+import ca.oculair.baken.data.controller.node.iroh.feed.values.ByteCount
+import ca.oculair.baken.data.controller.node.iroh.feed.values.FeedSeq
 import ca.oculair.baken.data.controller.node.iroh.feed.FeedLineParser.number
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import java.nio.file.Path

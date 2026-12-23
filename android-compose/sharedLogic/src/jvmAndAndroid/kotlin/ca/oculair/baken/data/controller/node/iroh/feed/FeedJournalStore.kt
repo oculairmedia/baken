@@ -1,9 +1,12 @@
 package ca.oculair.baken.data.controller.node.iroh.feed
 
+import ca.oculair.baken.data.controller.node.iroh.feed.history.FeedHistoryPending
+import ca.oculair.baken.data.controller.node.iroh.feed.values.FeedEpoch
+import ca.oculair.baken.data.controller.node.iroh.feed.values.NO_SEQ
 import ca.oculair.baken.data.runtime.admitsParentStreamDelta
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 
-import ca.oculair.baken.data.controller.node.iroh.DefinitiveFeedHistoryFailure
+import ca.oculair.baken.data.controller.node.iroh.feed.history.DefinitiveFeedHistoryFailure
 import ca.oculair.baken.data.controller.node.iroh.InitiatorReplay
 import ca.oculair.baken.data.controller.node.iroh.TurnJournal
 import ca.oculair.baken.data.controller.node.iroh.TurnJournalWriter
@@ -474,5 +477,3 @@ private const val TAG = "FeedJournal"
 
 private const val HISTORY_WAIT_MS = 25_000L
 private val historyDispatcher = Dispatchers.IO.limitedParallelism(4)
-
-internal class FeedHistoryPending : IOException("Feed history is still loading")

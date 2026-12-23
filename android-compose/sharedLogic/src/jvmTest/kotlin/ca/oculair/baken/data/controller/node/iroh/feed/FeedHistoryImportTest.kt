@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh.feed
 
-import ca.oculair.baken.data.controller.node.iroh.DefinitiveFeedHistoryFailure
+import ca.oculair.baken.data.controller.node.iroh.feed.history.DefinitiveFeedHistoryFailure
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch

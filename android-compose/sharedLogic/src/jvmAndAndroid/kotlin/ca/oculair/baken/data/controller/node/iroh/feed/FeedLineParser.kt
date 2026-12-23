@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh.feed
 
+import ca.oculair.baken.data.controller.node.iroh.feed.values.FeedEpoch
+import ca.oculair.baken.data.controller.node.iroh.feed.values.FeedSeq
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject

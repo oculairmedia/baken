@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.feed.history.FeedHistoryPendingObservation
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.controller.extras.relay.AppToolRelay

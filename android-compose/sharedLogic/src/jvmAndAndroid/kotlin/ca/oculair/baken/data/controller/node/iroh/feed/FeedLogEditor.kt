@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh.feed
 
+import ca.oculair.baken.data.controller.node.iroh.feed.values.ByteCount
+import ca.oculair.baken.data.controller.node.iroh.feed.values.FeedEpoch
 import ca.oculair.baken.data.controller.node.iroh.deltaEndsRun
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.util.Telemetry
