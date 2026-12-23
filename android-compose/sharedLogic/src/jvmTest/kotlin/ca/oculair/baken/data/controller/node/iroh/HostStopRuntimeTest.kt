@@ -1,0 +1,130 @@
+package ca.oculair.baken.data.controller.node.iroh
+
+import ca.oculair.baken.data.transport.appserver.AppServerCommand
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
+import ca.oculair.baken.data.transport.appserver.AppServerInputMessage
+import ca.oculair.baken.data.transport.appserver.AppServerInputPayload
+import ca.oculair.baken.data.transport.appserver.AppServerProtocol
+import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.DefaultAppServerClient
+import ca.oculair.baken.data.transport.appserver.KtorAppServerWebSocketTransport
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
+import ca.oculair.baken.data.transport.appserver.observation.ObservedServerTurns
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.websocket.WebSockets
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+/** Opt in on a Linux builder with the pinned bundle via BAKEN_TEST_TURN_RUNTIME=1. */
+class HostStopRuntimeTest {
+    private val json = AppServerProtocol.json
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val turns = ObservedServerTurns()
+    private val ends = Channel<AppServerInboundFrame.TurnFinished>(Channel.UNLIMITED)
+    private val router = AdminRpcRouter()
+
+    @Test
+    fun staleThenCurrentThroughHost() = runBlocking {
+        if (System.getenv("BAKEN_TEST_TURN_RUNTIME") != "1") return@runBlocking
+        val script = File("../../scripts/node/turn-identity-probe.mjs").canonicalFile
+        val process = ProcessBuilder("/usr/bin/node", script.path).apply {
+            environment()["PROBE_ONLY"] = "jvm-host"
+            environment().remove("NODE_OPTIONS")
+            redirectError(ProcessBuilder.Redirect.INHERIT)
+        }.start()
+        val ready = Channel<JsonObject>(1)
+        scope.launch {
+            process.inputStream.bufferedReader().useLines { lines ->
+                lines.forEach { line ->
+                    val item = json.parseToJsonElement(line).jsonObject
+                    if (item["event"]?.jsonPrimitive?.content == "host-ready") ready.send(item)
+                }
+            }
+            ready.close()
+        }
+        try {
+            withTimeout(90_000) { drive(ready.receive(), process) }
+        } finally {
+            process.outputStream.close()
+            check(process.waitFor(15, TimeUnit.SECONDS))
+            scope.cancel()
+            assertEquals(0, process.exitValue())
+        }
+    }
+
+    private suspend fun drive(config: JsonObject, process: Process) {
+        val runtime = json.decodeFromJsonElement(AppServerRuntimeScope.serializer(), config.getValue("runtime"))
+        val http = HttpClient(CIO) { install(WebSockets) }
+        val socket = KtorAppServerWebSocketTransport(http, config.getValue("url").jsonPrimitive.content, scope)
+        try {
+            val client = DefaultAppServerClient(socket, parentScope = scope)
+            ConversationAdminHandlers.register(router, NativeReadTiers(nativeClient = client))
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                client.events.collect {
+                    turns.observe(it)
+                    (it.frame as? AppServerInboundFrame.TurnFinished)?.let { end -> ends.send(end) }
+                }
+            }
+            client.isConnected.first { it }
+            check(client.sync(AppServerCommand.Sync(runtime, "sync")).success)
+            suspend fun start(text: String) {
+                val message = AppServerInputMessage.userText(text, text)
+                val payload = AppServerInputPayload.CreateMessage(listOf(message))
+                client.input(AppServerCommand.Input(runtime, payload, text))
+            }
+            start("first")
+            val ended = ends.receive()
+            assertEquals("end_turn", ended.stopReason)
+            start("HOLD-second")
+            observed(runtime)
+            assertEquals("stale_turn", stop(runtime, requireNotNull(ended.turnId)))
+            process.outputStream.write("release\n".toByteArray())
+            process.outputStream.flush()
+            assertEquals("end_turn", ends.receive().stopReason)
+            start("HOLD-third")
+            val current = observed(runtime)
+            assertEquals("accepted", stop(runtime, current))
+            val cancelled = ends.receive()
+            assertEquals(current, cancelled.turnId)
+            assertEquals("cancelled", cancelled.stopReason)
+        } finally {
+            socket.close()
+            http.close()
+        }
+    }
+
+    private suspend fun observed(runtime: AppServerRuntimeScope): AppServerTurnId =
+        turns.running.first { runtime in it }.getValue(runtime)
+
+    private suspend fun stop(runtime: AppServerRuntimeScope, turn: AppServerTurnId): String {
+        val params = buildJsonObject {
+            put("op", "stop")
+            put("turn", turn.value)
+            put("key", "k1")
+            put("conversation_id", runtime.conversationId)
+            put("agent_id", runtime.agentId)
+        }
+        val context = AdminRpcRequestContext(true, grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_SEND))
+        val raw = router.dispatch(AdminRpcInvocation("outer", TURN_COMMAND, params, context))
+        val result = json.parseToJsonElement(raw).jsonObject.getValue("result").jsonObject
+        return (result["code"] ?: result.getValue("status")).jsonPrimitive.content
+    }
+}

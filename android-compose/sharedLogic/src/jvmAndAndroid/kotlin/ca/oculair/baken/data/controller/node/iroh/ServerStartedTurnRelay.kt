@@ -120,7 +120,10 @@ internal class ServerStartedTurnRelay(
         closeIfLost(key, received)
         when (frame) {
             is AppServerInboundFrame.StreamDelta -> onDelta(key, frame, received)
-            is AppServerInboundFrame.TurnFinished -> close(key, terminalObserved = true, why = frame.stopReason)
+            is AppServerInboundFrame.TurnFinished -> {
+                open[key]?.fanout?.notifyObservers(frame.type, JsonObject(received.raw.filterKeys { it in TERMINAL_FIELDS }))
+                close(key, terminalObserved = true, why = frame.stopReason)
+            }
             is AppServerInboundFrame.UpdateLoopStatus -> onLoopStatus(key, received, frame.loopStatus)
             else -> Unit
         }
@@ -302,3 +305,5 @@ internal const val SILENCE_CHECK_MS = 30_000L
 
 /** A server-started turn with no frame for this long lost its `turn_finished`: the engine's turn idle bound. */
 internal const val SERVER_TURN_SILENCE_MS = 300_000L
+
+private val TERMINAL_FIELDS = setOf("turn_id", "run_id", "stop_reason")

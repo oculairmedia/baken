@@ -170,6 +170,7 @@ class IrohChannelTransport(
     override val state: StateFlow<ChannelTransportState> = _state.asStateFlow()
 
     private val framePublisher = IrohFramePublisher(connectionGeneration = ::currentConnectionGeneration)
+    internal val runningServerTurns get() = connectionSession.serverTurns.running
     override val deviceStatuses get() = connectionSession.deviceStatuses
     override val events: SharedFlow<ServerFrame> = framePublisher.events
 

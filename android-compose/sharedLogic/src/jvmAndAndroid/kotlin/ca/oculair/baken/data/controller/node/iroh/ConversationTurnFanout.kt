@@ -357,6 +357,8 @@ internal class ConversationTurnFanout(
      * synthesized paths), so the initiator's per-connection monotonic event_seq
      * semantics match what the synthesized `writeStreamDelta` produced.
      */
+    private var relayedServerIdentity = false
+
     private suspend fun emitRawFrameBody(body: String, fromTap: Boolean = false): Boolean {
         val candidate = innerDeltaOf(body)
         if (candidate != null && !admitsParentStreamDelta(candidate, runtime)) return false
@@ -368,7 +370,7 @@ internal class ConversationTurnFanout(
             // malformed body) — nothing to fan out; not a terminal.
             return false
         }
-        toolProjection.noteRelayed(delta)
+        noteRelayedDelta(delta)
         (delta["run_id"] as? JsonPrimitive)?.contentOrNull?.let(relayedRuns::add)
         if (fromTap && deltaEndsRun(delta)) {
             broadcastDeltaBody(delta, journal = false)
@@ -376,6 +378,11 @@ internal class ConversationTurnFanout(
             broadcastToolDeltaIfNew(delta)
         }
         return deltaEndsRun(delta)
+    }
+
+    private fun noteRelayedDelta(delta: JsonObject) {
+        if (delta[RELAY_SERVER_TURN] != null) relayedServerIdentity = true
+        toolProjection.noteRelayed(delta)
     }
 
     private suspend fun broadcastToolDeltaIfNew(delta: JsonObject) {
@@ -458,6 +465,7 @@ internal class ConversationTurnFanout(
      * Observers are left alone: their ingest reconciles through message.list.
      */
     suspend fun writeInitiatorProtocolFrame(type: String, fields: JsonObject, drain: Boolean = false) {
+        if (type == "turn_finished" || type == "update_loop_status") notifyObservers(type, fields)
         if (initiatorDetached) return
         val viewer = initiatorViewer ?: return
         val queue = initiatorWrites
@@ -467,6 +475,25 @@ internal class ConversationTurnFanout(
         }
         queue.enqueue(viewer) { writeProtocolFrameTo(viewer, type, fields) }
         if (drain) queue.drain(viewer)
+    }
+
+    private fun hasServerIdentity(fields: JsonObject): Boolean {
+        if (initiatorViewer == null && !relayedServerIdentity) return false
+        val status = fields["loop_status"] as? JsonObject
+        return fields["turn_id"] != null || status?.get("turn_id") != null
+    }
+
+    /** Feed readers skip delta fanout, but need the live lease and its terminal just like other viewers. */
+    internal suspend fun notifyObservers(type: String, fields: JsonObject) {
+        if (!hasServerIdentity(fields)) return
+        val queue = observerWrites
+        for (viewer in snapshotViewers()) {
+            if (viewer === initiatorViewer) continue
+            val write: suspend () -> Unit = {
+                withTimeoutOrNull(observerWriteTimeoutMs.milliseconds) { writeProtocolFrameTo(viewer, type, fields) }
+            }
+            if (queue == null) write() else queue.enqueue(viewer, write)
+        }
     }
 
     /** One non-delta App Server frame to [viewer] alone, with its own envelope. */
@@ -757,7 +784,10 @@ internal class ConversationTurnFanout(
     private fun innerDeltaOf(rawFrame: String): JsonObject? = runCatching {
         val obj = AppServerProtocol.json.parseToJsonElement(rawFrame).jsonObject
         if ((obj["type"] as? JsonPrimitive)?.contentOrNull != "stream_delta") return@runCatching null
-        obj["delta"]?.jsonObject
+        val delta = obj["delta"]?.jsonObject ?: return@runCatching null
+        // The envelope is authoritative. The inner turn_id belongs to the timeline ledger.
+        val fields = delta - RELAY_SERVER_TURN
+        JsonObject(obj["turn_id"]?.let { fields + (RELAY_SERVER_TURN to it) } ?: fields)
     }.getOrNull()
 
     private fun deltaIsTerminal(delta: JsonObject): Boolean =

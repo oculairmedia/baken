@@ -37,6 +37,7 @@ internal class IrohConnectionSession(
     private val resubscribe: suspend (IrohViewedConversation) -> Unit,
     private val replayedTurns: ReplayedHostTurns,
 ) {
+    val serverTurns = ca.oculair.baken.data.transport.appserver.observation.ObservedServerTurns()
     private val generation = atomic(0L)
     val deviceStatuses get() = toolsets.deviceStatuses
     private val toolsets = ca.oculair.baken.data.transport.api.ToolsetStatusStore()
@@ -86,6 +87,7 @@ internal class IrohConnectionSession(
 
     private fun nextGeneration(capabilities: Set<String>? = null): IrohSessionGeneration {
         val next = generation.incrementAndGet()
+        serverTurns.reset(next)
         toolsets.clear(next)
         replayedTurns.reset(next, capabilities)
         return IrohSessionGeneration(next)
@@ -129,6 +131,7 @@ internal class IrohConnectionSession(
                 streamFrames.collect { received ->
                     if (!isCurrent(readyGeneration)) return@collect
                     val scoped = received.forObserverGeneration(readyGeneration.value) ?: return@collect
+                    serverTurns.observe(scoped)
                     toolsets.observe(scoped, currentGeneration())
                     ingestObserverFrame(scoped)
                 }

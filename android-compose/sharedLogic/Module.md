@@ -963,6 +963,10 @@ Connection-level failures shared by App Server request registration and reconnec
 
 The App Server's own turn identity and the definite outcomes of stopping a named turn.
 
+# Package ca.oculair.baken.data.transport.appserver.observation
+
+Generation-scoped observation of active App Server turn identities, separate from timeline row identity.
+
 # Package ca.oculair.baken.data.transport.appserver
 
 App Server commands/frames, correlated requests, WebSocket transport and client adapters. Generations/retry classes constrain replay; workspace/provider operations share client boundaries with chat. Keep blind retries of non-idempotent operations outside client dispatch; supply a connection through [AppServerTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.appserver/-app-server-transport/index.html) and adapt it with [AppServerTransportAdapter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.appserver/-app-server-transport-adapter/index.html).

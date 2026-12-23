@@ -18,6 +18,7 @@ import ca.oculair.baken.util.Telemetry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
@@ -115,6 +116,7 @@ internal class IrohRelayedTurnProtocol(
 ) {
     private val ackLock = Mutex()
     private var acknowledged = false
+    @Volatile private var serverTurn: ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId? = null
     private var runId: String? = null
     private var announcedRunId: String? = null
     private var upstreamStopReason: String? = null
@@ -146,6 +148,16 @@ internal class IrohRelayedTurnProtocol(
         )
         requestId?.let { id -> writeControlSafely(inputAcceptedFrame(id, runtime, ack)) }
         if (ack.accepted) afterAccepted()
+    }
+
+    fun noteAuthority(received: ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame) {
+        when (val frame = received.frame) {
+            is ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.UpdateLoopStatus -> serverTurn = frame.loopStatus.turnId
+            is ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.StreamDelta -> {
+                if (frame.subagentId == null) serverTurn = frame.turnId
+            }
+            else -> Unit
+        }
     }
 
     /** Before the fanout forwards [draft]: settle the ack if the engine has not reported it yet. */
@@ -234,7 +246,7 @@ internal class IrohRelayedTurnProtocol(
             loopStatusFields(TurnBoundaryGate.LOOP_WAITING_ON_INPUT),
         )
         val turnFinished = buildJsonObject {
-            put("turn_id", runId ?: clientMessageId?.let { "turn-$it" } ?: "turn-${UUID.randomUUID()}")
+            serverTurn?.let { put("turn_id", it.value) }
             put("stop_reason", end.stopReason)
             runId?.let { put("run_id", it) }
             end.error?.let { put("error", it) }
@@ -256,6 +268,7 @@ internal class IrohRelayedTurnProtocol(
             put(
                 "loop_status",
                 buildJsonObject {
+                    if (active) serverTurn?.let { put("turn_id", it.value) }
                     put("status", status)
                     put("active_run_ids", buildJsonArray { if (active && run != null) add(JsonPrimitive(run)) })
                     put(
@@ -366,7 +379,7 @@ internal suspend fun relayTurn(
     val postTurnScope = protocol.postTurnScope
     val runtime = protocol.runtime
     val frames = controller.observeRuntimeFrames()?.filter { it.frame.runtime?.sameRuntimeAs(runtime) == true }
-    val tap = ServerFrameTap.open(frames, postTurnScope ?: this)
+    val tap = ServerFrameTap.open(frames?.onEach(protocol::noteAuthority), postTurnScope ?: this)
     var tapHandedOff = false
     try {
         val relay = OrderedTurnRelay(protocol.fanout, protocol, tap)
