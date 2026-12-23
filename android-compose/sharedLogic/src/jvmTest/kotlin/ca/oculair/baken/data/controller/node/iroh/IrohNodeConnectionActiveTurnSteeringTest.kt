@@ -179,7 +179,8 @@ class IrohNodeConnectionActiveTurnSteeringTest {
     }
 
     private fun appRetries(error: String): Boolean = isOtherClientBusyRejection(
-        BridgeTurnStatus.Failed, InputAcceptance.NotEnqueued(error).failureReason, deliveredAssistantContent = false,
+        BridgeTurnStatus.Failed, InputAcceptance.NotEnqueued(error).failureReason,
+        bufferedErrorKind = null, deliveredAssistantContent = false,
     )
 
     @Test

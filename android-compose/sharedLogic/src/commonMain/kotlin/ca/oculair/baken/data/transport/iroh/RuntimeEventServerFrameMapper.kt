@@ -2,20 +2,22 @@
 
 package ca.oculair.baken.data.transport.iroh
 
-import ca.oculair.baken.util.attr
-import ca.oculair.baken.data.transport.ServerFrame
-import ca.oculair.baken.data.transport.ToolCallPayload
 import ca.oculair.baken.data.runtime.INPUT_DEQUEUED_REASON
 import ca.oculair.baken.data.runtime.INPUT_QUEUED_REASON
 import ca.oculair.baken.data.runtime.TurnFailureNotices
+import ca.oculair.baken.data.runtime.delivery.INPUT_REFUSED_TURN_ENDING_KIND
+import ca.oculair.baken.data.runtime.delivery.isRefusedByEndingTurn
 import ca.oculair.baken.data.runtime.terminalReasonKind
+import ca.oculair.baken.data.transport.ServerFrame
+import ca.oculair.baken.data.transport.ToolCallPayload
 import ca.oculair.baken.runtime.RuntimeEventPayload
 import ca.oculair.baken.runtime.RuntimeRunStatus
 import ca.oculair.baken.runtime.ToolExecutionStatus
-import kotlinx.serialization.json.JsonPrimitive
+import ca.oculair.baken.util.attr
 import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Shared payload -> [ServerFrame] projection used by BOTH the initiator send
@@ -164,7 +166,7 @@ object RuntimeEventServerFrameMapper {
             // error-then-terminal ordering the stream-delta error path uses), so
             // the coordinator can classify the failure and show it.
             val failure = payload.reason?.takeIf { it.isNotBlank() }?.let { reason ->
-                val kind = terminalReasonKind(reason) ?: "other"
+                val kind = if (isRefusedByEndingTurn(reason)) INPUT_REFUSED_TURN_ENDING_KIND else terminalReasonKind(reason) ?: "other"
                 ServerFrame.Error(
                     id = "turn_error-${Uuid.random()}",
                     ts = nowIso(),

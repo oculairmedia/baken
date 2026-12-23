@@ -3,38 +3,47 @@ package ca.oculair.baken.data.chat.send
 import ca.oculair.baken.data.model.UserMessage
 import ca.oculair.baken.data.runtime.TurnFailureNotice
 import ca.oculair.baken.data.runtime.TurnFailureNotices
+import ca.oculair.baken.data.runtime.delivery.INPUT_REFUSED_TURN_ENDING_KIND
 import ca.oculair.baken.data.runtime.isTurnAlreadyActiveMessage
 import ca.oculair.baken.data.transport.BridgeTurnStatus
 import ca.oculair.baken.data.transport.WsTimelineEvent
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The terminal of a send the wrapper bounced because ANOTHER client (a second
  * device) already runs a turn in the same conversation. The engine's lease is per conversation, so
  * this device's send never started: it gets an initiator-only busy error and a failed terminal.
  * Nothing was delivered, so the send can wait and go again.
+ *
+ * A refused `input_accepted` arrives as the engine's failed lifecycle, whose text was already replaced by fixed
+ * copy: [INPUT_REFUSED_TURN_ENDING_KIND] proves that it was not delivered and can be sent again under its id.
  */
 internal fun isOtherClientBusyRejection(
     status: BridgeTurnStatus,
     bufferedErrorMessage: String?,
+    bufferedErrorKind: String?,
     deliveredAssistantContent: Boolean,
 ): Boolean = status is BridgeTurnStatus.Failed &&
     !deliveredAssistantContent &&
-    (bufferedErrorMessage == OTHER_CLIENT_BUSY_CODE || isTurnAlreadyActiveMessage(bufferedErrorMessage))
+    (
+        bufferedErrorKind == INPUT_REFUSED_TURN_ENDING_KIND ||
+            bufferedErrorMessage == OTHER_CLIENT_BUSY_CODE || isTurnAlreadyActiveMessage(bufferedErrorMessage)
+        )
 
 /** [send] when its terminal is [isOtherClientBusyRejection]: it never started and can wait. */
 internal fun otherClientBounce(
     send: QueuedChatSend?,
     status: BridgeTurnStatus,
-    bufferedErrorMessage: String?,
-    deliveredAssistantContent: Boolean,
-): QueuedChatSend? = send?.takeIf { isOtherClientBusyRejection(status, bufferedErrorMessage, deliveredAssistantContent) }
+    owner: ConversationTurnState,
+): QueuedChatSend? = send?.takeIf {
+    isOtherClientBusyRejection(status, owner.bufferedErrorMessage, owner.bufferedErrorKind, owner.deliveredAssistantContent)
+}
 
 /** The error code the Iroh mapper gives a busy rejection (buffered when the message is blank). */
 private const val OTHER_CLIENT_BUSY_CODE = "iroh_turn_engine_busy"

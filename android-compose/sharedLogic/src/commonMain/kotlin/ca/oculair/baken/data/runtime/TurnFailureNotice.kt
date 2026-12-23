@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.runtime
 
 import ca.oculair.baken.data.runtime.delivery.DeliveryFailureNotices
+import ca.oculair.baken.data.runtime.delivery.INPUT_REFUSED_TURN_ENDING_KIND
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -188,6 +189,7 @@ object TurnFailureNotices {
         "approval_pending",
         "invalid_tool_call_ids",
         OTHER_DEVICE_BUSY_KIND,
+        INPUT_REFUSED_TURN_ENDING_KIND,
         "conversation_busy",
         "empty_response",
         "rate_limited",
