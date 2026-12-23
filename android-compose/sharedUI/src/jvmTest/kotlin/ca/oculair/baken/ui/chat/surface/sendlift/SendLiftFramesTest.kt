@@ -65,7 +65,8 @@ class SendLiftFramesTest {
 
     @Test
     fun threeLineDraftDoesNotJumpTheListOnANarrowPhone() {
-        assertWrappedTransition(SendLiftCase(label = "three-line-narrow", draft = ORIGINAL_DRAFT, width = 332), 3)
+        val draft = "Plan dinner for six friends. Include a vegetarian dish and a shopping list for the meal."
+        assertWrappedTransition(SendLiftCase(label = "three-line-narrow", draft = draft, width = 332), 3)
     }
 
     private fun assertWrappedTransition(case: SendLiftCase, lines: Int) {
