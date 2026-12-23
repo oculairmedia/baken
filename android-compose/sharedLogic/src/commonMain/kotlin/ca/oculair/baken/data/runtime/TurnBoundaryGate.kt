@@ -151,15 +151,25 @@ internal class TurnBoundaryGate {
         else -> BoundaryEvent.RoundStopped
     }
 
+    /** Why [frame] repeats a terminal this key already saw; null when it is new. */
+    private fun repeatReason(frame: AppServerInboundFrame.TurnFinished): String? = when {
+        frame.turnId in finishedTurnIds -> "duplicate_turn_id"
+        frame.idempotencyKey in seenTerminalKeys -> "replayed_terminal"
+        else -> null
+    }
+
+    private fun rememberTerminalKey(frame: AppServerInboundFrame.TurnFinished) {
+        if (frame.idempotencyKey.isNotBlank()) seenTerminalKeys.add(frame.idempotencyKey, run = null)
+    }
+
     private fun decideTurnFinished(
         frame: AppServerInboundFrame.TurnFinished,
         input: TurnBoundaryInput,
     ): TurnBoundaryDecision {
         val leaseRunId = input.leaseRunId
-        if (frame.turnId in finishedTurnIds) return TurnBoundaryDecision.Drop("duplicate_turn_id")
-        if (frame.idempotencyKey in seenTerminalKeys) return TurnBoundaryDecision.Drop("replayed_terminal")
+        repeatReason(frame)?.let { return TurnBoundaryDecision.Drop(it) }
         val terminal = AppServerStopReason.isTerminal(frame.stopReason)
-        if (terminal && frame.idempotencyKey.isNotBlank()) seenTerminalKeys.add(frame.idempotencyKey, run = null)
+        if (terminal) rememberTerminalKey(frame)
         val runId = frame.runId?.takeIf { it.isNotBlank() }
         if (runId != null) {
             if (runId in settledRunIds) {
