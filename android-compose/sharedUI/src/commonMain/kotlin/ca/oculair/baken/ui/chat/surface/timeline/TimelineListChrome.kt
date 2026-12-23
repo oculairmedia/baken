@@ -124,22 +124,23 @@ internal fun Modifier.timelineFadingEdges(
             }
             // Extend the cover across compact prompts. Beside tall prompts keep replies readable.
             if (sticky != null) {
-                val band = pinnedCoverBand(sticky.measuredCopyHeightPx, sticky.tintBottomPx, guard, grade)
-                drawTopBand(band.edgePx, grade, alphas.top * band.strength, guard)
+                withPinnedCoverBand(sticky.measuredCopyHeightPx, sticky.tintBottomPx, guard, grade) { edge, strength ->
+                    drawTopBand(edge, grade, alphas.top * strength, guard)
+                }
             }
             drawFadeBand(bottomLength.toPx(), alphas.bottom, fromTop = false)
         }
 }
 
-internal data class PinnedCoverBand(val edgePx: Float, val strength: Float)
-
 /** Push-out clips the drawn band, not the measured bubble used to choose its opacity. */
-internal fun pinnedCoverBand(heightPx: Int, bottomPx: Int, guardPx: Float, gradePx: Float): PinnedCoverBand {
+internal inline fun <T> withPinnedCoverBand(
+    heightPx: Int, bottomPx: Int, guardPx: Float, gradePx: Float, band: (Float, Float) -> T,
+): T {
     val bottom = minOf(bottomPx.toFloat(), guardPx)
     return if (heightPx <= COMPACT_COVER_GRADES * gradePx) {
-        PinnedCoverBand(bottom, 1f)
+        band(bottom, 1f)
     } else {
-        PinnedCoverBand(bottom - gradePx, PINNED_TINT)
+        band(bottom - gradePx, PINNED_TINT)
     }
 }
 
