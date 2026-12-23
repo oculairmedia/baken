@@ -28,10 +28,18 @@ import ca.oculair.baken.data.transport.iroh.IrohConnectionHandle
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+
+/** The outcome of reading one authenticated host's execution-core binding. */
+internal sealed interface PairedHostVerification {
+    data class Verified(val host: PairedHost) : PairedHostVerification
+    data object NoExecutionNode : PairedHostVerification
+}
 
 /** One authenticated dial. Never use a retrying channel executor for a mutation. */
 internal class PairedHost private constructor(
@@ -111,13 +119,29 @@ internal class PairedHost private constructor(
         private val ID = Regex("[0-9a-f]{64}")
         private val verifier = NodeCoreBindingVerifier(IrohEd25519Verifier)
 
-        suspend fun verify(transport: IrohChannelTransport, handle: IrohConnectionHandle): PairedHost {
+        suspend fun verify(transport: IrohChannelTransport, handle: IrohConnectionHandle): PairedHost =
+            when (val read = read(transport, handle)) {
+                is PairedHostVerification.Verified -> read.host
+                PairedHostVerification.NoExecutionNode -> error("Authenticated host reports no execution node")
+            }
+
+        /**
+         * Reads a host's binding without weakening verification. Only a missing or null `core_binding` is known absence;
+         * every malformed, rejected, disconnected, or failed answer remains an error for callers to retry.
+         */
+        suspend fun read(transport: IrohChannelTransport, handle: IrohConnectionHandle): PairedHostVerification {
             val endpoint = HostId(checkNotNull(transport.hostNodeId))
             val session = checkNotNull(PairedPlacementSession.capture(transport, endpoint))
             check(session.owns(handle))
-            val info = LettaJson.adminRpc.decodeFromJsonElement<NodeInfo>(rpc(session, handle, NodeInfoWire.METHOD, "{}"))
+            val wire = rpc(session, handle, NodeInfoWire.METHOD, "{}")
+            val info = LettaJson.adminRpc.decodeFromJsonElement<NodeInfo>(wire)
+            if (info.coreBinding == null) {
+                val binding = (wire as? JsonObject)?.get("core_binding")
+                if (binding == null || binding is JsonNull) return PairedHostVerification.NoExecutionNode
+                error("Malformed core binding")
+            }
             val id = checkNotNull(verifier.verifiedCoreNodeId(TransportPeerId(endpoint.value), info))
-            return PairedHost(session, handle, CoreNodeId(id), info.models)
+            return PairedHostVerification.Verified(PairedHost(session, handle, CoreNodeId(id), info.models))
         }
 
         private suspend fun rpc(

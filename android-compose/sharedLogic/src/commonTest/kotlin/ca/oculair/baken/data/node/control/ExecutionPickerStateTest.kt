@@ -111,6 +111,15 @@ class ExecutionPickerStateTest {
     }
 
     @Test
+    fun anAuthenticatedHostWithoutAnExecutionNodeDoesNotInferAnyDeviceOrOfferARetry() {
+        val state = input().copy(executionUnavailable = true).toState()
+        assertFalse(state.loading)
+        assertFalse(state.placementUnknown)
+        assertTrue(state.executionUnavailable)
+        assertTrue(state.targets.isEmpty())
+    }
+
+    @Test
     fun theRosterIsNotReadYetSoThePickerLoadsWithNoTargets() {
         val state = ExecutionPickerInput(agent, roster = null, placement = null).toState()
         assertTrue(state.loading)

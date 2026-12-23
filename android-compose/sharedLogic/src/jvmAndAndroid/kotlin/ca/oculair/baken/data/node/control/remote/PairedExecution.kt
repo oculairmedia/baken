@@ -80,6 +80,8 @@ internal class PairedRoute(
 
     suspend fun host() = PairedHost.verify(transport, handle)
 
+    suspend fun readHost() = PairedHost.read(transport, handle)
+
     override fun create(agent: AgentId, scope: CoroutineScope): ExecutionPicker {
         val actions = PairedActions(this, agent)
         return ExecutionPicker(agent, actions.input(), actions, scope)

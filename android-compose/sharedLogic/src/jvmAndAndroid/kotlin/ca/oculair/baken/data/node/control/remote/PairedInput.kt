@@ -18,6 +18,9 @@ private val viewer = ConstellationRoster("", CoreNodeId(""), emptyList())
 
 internal fun unknown(agent: AgentId) = ExecutionPickerInput(agent, viewer, null, placementUnknown = true)
 
+/** An authenticated host answered node.info but did not report a core binding; never infer a device from that. */
+internal fun unavailable(agent: AgentId) = ExecutionPickerInput(agent, viewer, null, executionUnavailable = true)
+
 internal fun inputFor(
     agent: AgentId,
     epoch: ControlEpoch,
