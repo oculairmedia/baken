@@ -39,6 +39,8 @@ mod probe_peer;
 
 #[path = "restart_and_quorum/failed_export.rs"]
 mod failed_export;
+#[path = "restart_and_quorum/metadata_sweep.rs"]
+mod metadata_sweep;
 
 #[path = "restart_and_quorum/seal_delivery.rs"]
 mod seal_delivery;
@@ -258,6 +260,142 @@ struct Cluster {
     ops: Vec<SignedOp>,
     unknown_runtime: bool,
     startup_probe: Duration,
+}
+
+#[tokio::test]
+async fn periodic_checkpoint_does_not_export_bytes_hidden_by_debounce() {
+    let root = tempfile::tempdir().expect("test root");
+    let (constellation, ops) = membership(None);
+    let backend = root.path().join("backend");
+    std::fs::create_dir(&backend).expect("backend");
+    let mut config = NodeConfig::new(
+        Arc::new(key(1)),
+        backend.clone(),
+        root.path().join("data"),
+        constellation,
+        ops,
+    );
+    config.tick = Duration::from_millis(20);
+    config.watch_debounce = Duration::from_mins(1);
+    let network = InProcessNetwork::new();
+    let node = Node::start(
+        config,
+        Arc::new(MemoryStore::new()),
+        Arc::new(network.carrier(VerifiedPeer::Node(id(1)))),
+        Arc::new(FakeHost::default()),
+    )
+    .await
+    .expect("start node");
+    let agent = AgentId::new("checkpoint-delta");
+    node.create_agent(&agent).await.expect("create agent");
+    let handle = node.agent(&agent);
+    let initial = handle.checkpoint().await.expect("initial checkpoint");
+    let conversation = layout::ConversationKey::Default {
+        agent: agent.as_str().into(),
+    };
+    let relative = format!("conversations/{}/messages.jsonl", conversation.dir_name());
+    write_file(&backend, &relative, b"{}\n").expect("unreported transcript");
+    for seq in 1..=500 {
+        handle
+            .append_feed(core_node::FeedEntry {
+                conversation_id: core_proto::ConversationId::new("checkpoint-delta"),
+                turn: format!("turn-{seq}"),
+                kind: "turn_closed".into(),
+                entry: br#"{"type":"turn_closed"}"#.to_vec(),
+                replaces_feed_seq: None,
+            })
+            .await
+            .expect("append feed");
+    }
+    let periodic = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let pos = node
+                .placement(&agent)
+                .expect("placement")
+                .expect("holder")
+                .tip;
+            if pos.seq > initial.seq + 500 {
+                break pos;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("periodic checkpoint");
+    assert_eq!(
+        periodic.seq,
+        initial.seq + 501,
+        "only the checkpoint was written"
+    );
+    let explicit = handle.checkpoint().await.expect("explicit checkpoint");
+    assert_eq!(explicit.seq, periodic.seq + 2, "export then checkpoint");
+    node.shutdown().await;
+}
+
+#[tokio::test]
+async fn feed_append_can_finish_while_metadata_sweep_is_blocked() {
+    let root = tempfile::tempdir().expect("test root");
+    let (constellation, ops) = membership(None);
+    let backend = root.path().join("backend");
+    std::fs::create_dir(&backend).expect("backend");
+    let mut config = NodeConfig::new(
+        Arc::new(key(1)),
+        backend.clone(),
+        root.path().join("data"),
+        constellation,
+        ops,
+    );
+    config.tick = Duration::from_millis(20);
+    config.watch_debounce = Duration::from_mins(1);
+    core_projection::testing::set_sweep_interval(backend.clone(), 500);
+    let network = InProcessNetwork::new();
+    let node = Node::start(
+        config,
+        Arc::new(MemoryStore::new()),
+        Arc::new(network.carrier(VerifiedPeer::Node(id(1)))),
+        Arc::new(FakeHost::default()),
+    )
+    .await
+    .expect("node");
+    let agent = AgentId::new("audit-barrier");
+    node.create_agent(&agent).await.expect("agent");
+    let dir = layout::ConversationKey::Default {
+        agent: agent.as_str().into(),
+    }
+    .dir_name();
+    let relative = format!("conversations/{dir}/messages.jsonl");
+    write_file(&backend, &relative, b"{}\n").expect("transcript");
+    let (entered, observed) = std::sync::mpsc::channel();
+    let (release, barrier) = std::sync::mpsc::channel();
+    let barrier = std::sync::Mutex::new(barrier);
+    core_projection::testing::on_sweep(backend, move || {
+        entered.send(()).unwrap();
+        let _ = barrier.lock().unwrap().recv();
+    });
+    tokio::task::spawn_blocking(move || observed.recv_timeout(Duration::from_secs(25)))
+        .await
+        .unwrap()
+        .expect("sweep started");
+    let handle = node.agent(&agent);
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        handle.append_feed(core_node::FeedEntry {
+            conversation_id: core_proto::ConversationId::new("audit-barrier"),
+            turn: "turn".into(),
+            kind: "turn_closed".into(),
+            entry: br#"{"type":"turn_closed"}"#.to_vec(),
+            replaces_feed_seq: None,
+        }),
+    )
+    .await;
+    release.send(()).expect("release sweep");
+    assert_eq!(
+        result
+            .expect("feed must not await the sweep")
+            .expect("feed"),
+        1
+    );
+    node.shutdown().await;
 }
 
 #[cfg(unix)]
