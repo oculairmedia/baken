@@ -82,3 +82,8 @@ lto = "fat"
 codegen-units = 1
 panic = "unwind"
 strip = "symbols"
+
+# SHA-256 compression lives in sha2 itself. Speed up that hot path while
+# keeping size-oriented codegen for the rest of the library.
+[profile.ffi-release.package.sha2]
+opt-level = 2

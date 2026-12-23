@@ -58,3 +58,13 @@ pub use stream::{
 pub use transport::{InProcessNetwork, Transport};
 
 uniffi::setup_scaffolding!("baken_core");
+
+/// Returns 1 if this library was built with debug assertions, or 0 otherwise.
+///
+/// This standalone C ABI probe lets hosts check the loaded library before constructing a node,
+/// without changing the generated UniFFI interface.
+// SAFETY: This crate owns the `baken_core_` prefix and this symbol does not overlap UniFFI exports.
+#[unsafe(no_mangle)]
+pub extern "C" fn baken_core_debug_assertions() -> u8 {
+    u8::from(cfg!(debug_assertions))
+}
