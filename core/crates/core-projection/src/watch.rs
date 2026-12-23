@@ -54,24 +54,27 @@ impl BackendWatcher {
     ) -> Result<Self, ProjectionError> {
         let base = root.to_path_buf();
         let canonical = std::fs::canonicalize(root).unwrap_or_else(|_| base.clone());
-        let handler = move |result: DebounceEventResult| match result {
-            Ok(DebouncedEventBatch::Events(events)) => {
-                let mut paths: Vec<String> = events
-                    .iter()
-                    .filter_map(|event| {
-                        let relative = to_relative(&base, &event.path)
-                            .or_else(|| to_relative(&canonical, &event.path))?;
-                        triggers_scan(&relative, event.path.is_dir()).then_some(relative)
-                    })
-                    .collect();
-                paths.sort();
-                paths.dedup();
-                if !paths.is_empty() {
-                    on_change(Change::Paths(paths));
-                }
+        #[cfg(feature = "testing")]
+        let (controlled, on_change) = crate::testing::controlled_watcher(root, on_change);
+        let handler = move |result: DebounceEventResult| {
+            #[cfg(feature = "testing")]
+            if controlled {
+                return;
             }
-            // `Rescan`, an error, or a batch kind this build does not know: rescan everything.
-            _ => on_change(Change::Rescan),
+            match result {
+                Ok(DebouncedEventBatch::Events(events)) => {
+                    let paths = changed_paths(
+                        &base,
+                        &canonical,
+                        events.iter().map(|event| event.path.as_path()),
+                    );
+                    if !paths.is_empty() {
+                        on_change(Change::Paths(paths));
+                    }
+                }
+                // `Rescan`, an error, or a batch kind this build does not know: rescan everything.
+                _ => on_change(Change::Rescan),
+            }
         };
         let mut debouncer =
             new_debouncer(debounce, handler).map_err(|e| ProjectionError::Watch(e.to_string()))?;
@@ -86,6 +89,22 @@ impl BackendWatcher {
     }
 }
 
+fn changed_paths<'a>(
+    base: &Path,
+    canonical: &Path,
+    events: impl Iterator<Item = &'a Path>,
+) -> Vec<String> {
+    let mut paths: Vec<String> = events
+        .filter_map(|path| {
+            let relative = to_relative(base, path).or_else(|| to_relative(canonical, path))?;
+            triggers_scan(&relative, path.is_dir()).then_some(relative)
+        })
+        .collect();
+    paths.sort();
+    paths.dedup();
+    paths
+}
+
 /// Whether a change at the backend-relative `path` schedules a scan (projection-v1 section 6). A
 /// directory counts by its own class: only an unclassified one does, never `runs/`, a cursor
 /// directory, a memfs repository or a directory the scan descends into. A file counts when it is
@@ -93,6 +112,14 @@ impl BackendWatcher {
 /// a directory rule names it.
 #[must_use]
 pub fn triggers_scan(path: &str, is_dir: bool) -> bool {
+    // Directory events can be the only evidence of a bulk rename or removal.
+    if path == "conversations"
+        || path.strip_prefix("conversations/").is_some_and(|name| {
+            !name.contains('/') && crate::layout::conversation_key(name).is_some()
+        })
+    {
+        return true;
+    }
     if is_dir {
         return classify_dir(path) == DirClass::Unclassified;
     }
@@ -120,7 +147,6 @@ mod tests {
             "providers",
             "mods",
             "memfs/agent-a",
-            "conversations",
             "conversations/abc",
             "meridian",
             ".trash-agent-x",

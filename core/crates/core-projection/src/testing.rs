@@ -276,3 +276,77 @@ pub fn append_file(root: &Path, relative: &str, bytes: &[u8]) -> Result<(), Proj
     file.write_all(bytes)
         .map_err(|e| ProjectionError::io(&path, &e))
 }
+
+type FileOpenHook = Box<dyn FnOnce() + Send>;
+static FILE_OPEN_HOOKS: std::sync::Mutex<
+    std::collections::BTreeMap<std::path::PathBuf, FileOpenHook>,
+> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Run a one-shot callback immediately before the exporter opens this file.
+pub fn on_file_open(path: std::path::PathBuf, callback: impl FnOnce() + Send + 'static) {
+    FILE_OPEN_HOOKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(path, Box::new(callback));
+}
+
+pub(crate) fn before_file_open(path: &std::path::Path) {
+    let callback = FILE_OPEN_HOOKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(path);
+    if let Some(callback) = callback {
+        callback();
+    }
+}
+
+type WatchCallback = std::sync::Arc<std::sync::Mutex<dyn Fn(crate::Change) + Send>>;
+static CONTROLLED_WATCHES: std::sync::Mutex<
+    std::collections::BTreeMap<std::path::PathBuf, Option<WatchCallback>>,
+> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Disable platform events for a test backend and deliver only injected bursts.
+pub fn control_watch_changes(root: std::path::PathBuf) {
+    CONTROLLED_WATCHES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(root, None);
+}
+
+/// Deliver a burst to the registered watcher callback.
+pub fn inject_watch_change(root: &std::path::Path, change: crate::Change) -> bool {
+    let callback = CONTROLLED_WATCHES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(root)
+        .cloned()
+        .flatten();
+    if let Some(callback) = callback {
+        callback
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)(change);
+        true
+    } else {
+        false
+    }
+}
+
+pub(crate) fn controlled_watcher(
+    root: &std::path::Path,
+    callback: impl Fn(crate::Change) + Send + 'static,
+) -> (bool, impl Fn(crate::Change) + Send + 'static) {
+    let mut watches = CONTROLLED_WATCHES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let slot = watches.get_mut(root);
+    let controlled = slot.is_some();
+    let callback: WatchCallback = std::sync::Arc::new(std::sync::Mutex::new(callback));
+    if let Some(slot) = slot {
+        *slot = Some(callback.clone());
+    }
+    (controlled, move |change| {
+        callback
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)(change);
+    })
+}

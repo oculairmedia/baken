@@ -37,6 +37,9 @@ mod start_retry;
 #[path = "restart_and_quorum/probe_peer.rs"]
 mod probe_peer;
 
+#[path = "restart_and_quorum/failed_export.rs"]
+mod failed_export;
+
 #[path = "restart_and_quorum/seal_delivery.rs"]
 mod seal_delivery;
 
@@ -255,6 +258,204 @@ struct Cluster {
     ops: Vec<SignedOp>,
     unknown_runtime: bool,
     startup_probe: Duration,
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn admission_can_run_while_holder_scan_waits_on_disk() {
+    let root = tempfile::tempdir().expect("test root");
+    let (constellation, ops) = membership(None);
+    let backend = root.path().join("backend");
+    std::fs::create_dir(&backend).expect("backend");
+    let mut config = NodeConfig::new(
+        Arc::new(key(1)),
+        backend.clone(),
+        root.path().join("data"),
+        constellation,
+        ops,
+    );
+    config.worker_threads = 1;
+    config.watch_debounce = Duration::from_secs(30);
+    let network = InProcessNetwork::new();
+    let node = Arc::new(
+        Node::start(
+            config,
+            Arc::new(MemoryStore::new()),
+            Arc::new(network.carrier(VerifiedPeer::Node(id(1)))),
+            Arc::new(FakeHost::default()),
+        )
+        .await
+        .expect("start node"),
+    );
+    let agent = AgentId::new("scan-latency");
+    node.create_agent(&agent).await.expect("create agent");
+    let path = transcript_fifo(&backend, &agent);
+    let handle = node.agent(&agent);
+    let (entered, scan_entry) = tokio::sync::oneshot::channel();
+    core_projection::testing::on_file_open(path.clone(), move || {
+        let _ = entered.send(());
+    });
+    let checkpoint = handle.checkpoint();
+    tokio::pin!(checkpoint);
+    tokio::select! {
+        biased;
+        result = &mut checkpoint => panic!("scan did not pause: {result:?}"),
+        result = tokio::time::timeout(Duration::from_secs(5), scan_entry) => {
+            result.expect("scan entered").expect("scan entry signal");
+        }
+    }
+    let start = std::time::Instant::now();
+    let query = node.runtime().spawn({
+        let node = Arc::clone(&node);
+        let agent = agent.clone();
+        async move { node.placement_for_admission(&agent) }
+    });
+    tokio::pin!(query);
+    let while_blocked = tokio::time::timeout(Duration::from_millis(500), &mut query).await;
+    // On Unix, opening both ends releases the blocked read-only open and avoids
+    // hanging the runtime on a failed assertion. Keep it alive until the reply.
+    let pipe = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+        .expect("release FIFO");
+    let _ = checkpoint.await;
+    drop(pipe);
+    let elapsed = start.elapsed();
+    eprintln!(
+        "single worker: placement completed during blocked scan = {}, waited {elapsed:?}",
+        while_blocked.is_ok()
+    );
+    let result = while_blocked
+        .expect("placement scheduled before scan release")
+        .expect("placement task")
+        .expect("placement lookup")
+        .expect("known agent");
+    assert_eq!(result.1, core_placement::Gate::Active);
+}
+
+#[cfg(unix)]
+fn transcript_fifo(backend: &std::path::Path, agent: &AgentId) -> std::path::PathBuf {
+    let conversation = core_projection::layout::ConversationKey::Default {
+        agent: agent.as_str().into(),
+    };
+    let dir = backend.join("conversations").join(conversation.dir_name());
+    std::fs::create_dir_all(&dir).expect("conversation directory");
+    let path = dir.join("messages.jsonl");
+    assert!(
+        std::process::Command::new("mkfifo")
+            .arg(&path)
+            .status()
+            .expect("mkfifo")
+            .success()
+    );
+    path
+}
+
+#[derive(Default)]
+struct WriterBarrierStore {
+    inner: MemoryStore,
+    next_write: std::sync::Mutex<
+        Option<(
+            tokio::sync::oneshot::Sender<()>,
+            std::sync::mpsc::Receiver<()>,
+        )>,
+    >,
+}
+
+impl Store for WriterBarrierStore {
+    fn read<T, E: From<core_store::StoreError>>(
+        &self,
+        f: impl FnOnce(&dyn core_store::Txn) -> Result<T, E>,
+    ) -> Result<T, E> {
+        self.inner.read(f)
+    }
+
+    fn write<T, E: From<core_store::StoreError>>(
+        &self,
+        f: impl FnOnce(&mut dyn core_store::Txn) -> Result<T, E>,
+    ) -> Result<T, E> {
+        // Intercept executor writes, not unrelated catalog persistence. Block
+        // before entering MemoryStore so reads can proceed, as with SQLite WAL.
+        if std::any::type_name::<E>() == std::any::type_name::<core_node::NodeError>() {
+            let barrier = self.next_write.lock().unwrap().take();
+            if let Some((entered, release)) = barrier {
+                let _ = entered.send(());
+                let _ = release.recv();
+            }
+        }
+        self.inner.write(f)
+    }
+
+    fn bindings(&self) -> &dyn core_store::BindingsStore {
+        self.inner.bindings()
+    }
+    fn schema_version(&self) -> u32 {
+        self.inner.schema_version()
+    }
+}
+
+#[tokio::test]
+async fn placement_runs_during_back_to_back_feed_writer_waits() {
+    let root = tempfile::tempdir().expect("test root");
+    let (constellation, ops) = membership(None);
+    let backend = root.path().join("backend");
+    std::fs::create_dir(&backend).expect("backend");
+    let mut config = NodeConfig::new(
+        Arc::new(key(1)),
+        backend,
+        root.path().join("data"),
+        constellation,
+        ops,
+    );
+    config.worker_threads = 1;
+    let network = InProcessNetwork::new();
+    let store = Arc::new(WriterBarrierStore::default());
+    let node = Arc::new(
+        Node::start(
+            config,
+            Arc::clone(&store),
+            Arc::new(network.carrier(VerifiedPeer::Node(id(1)))),
+            Arc::new(FakeHost::default()),
+        )
+        .await
+        .expect("start node"),
+    );
+    let agent = AgentId::new("writer-barrier");
+    node.create_agent(&agent).await.expect("create agent");
+    let handle = node.agent(&agent);
+    let deadline = Duration::from_secs(2);
+    for seq in 1..=3 {
+        let (entered, waiting) = tokio::sync::oneshot::channel();
+        let (release, blocked) = std::sync::mpsc::channel();
+        *store.next_write.lock().unwrap() = Some((entered, blocked));
+        let feed = handle.append_feed(core_node::FeedEntry {
+            conversation_id: core_proto::ConversationId::new("writer-barrier"),
+            turn: format!("turn-{seq}"),
+            kind: "turn_closed".into(),
+            entry: br#"{"type":"turn_closed"}"#.to_vec(),
+            replaces_feed_seq: None,
+        });
+        tokio::pin!(feed);
+        tokio::select! {
+            result = &mut feed => panic!("feed did not wait for writer: {result:?}"),
+            result = tokio::time::timeout(deadline, waiting) => result.expect("writer reached").expect("barrier entered"),
+        }
+        let query = node.runtime().spawn({
+            let node = Arc::clone(&node);
+            let agent = agent.clone();
+            async move { node.placement_for_admission(&agent) }
+        });
+        let placement = tokio::time::timeout(deadline, query).await;
+        release.send(()).expect("release writer");
+        assert_eq!(feed.await.expect("commit feed"), seq);
+        let (_, gate) = placement
+            .expect("placement must run before writer release")
+            .expect("placement task")
+            .expect("lookup")
+            .expect("known placement");
+        assert_eq!(gate, core_placement::Gate::Active);
+    }
 }
 
 impl Cluster {

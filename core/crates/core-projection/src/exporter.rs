@@ -86,6 +86,8 @@ pub struct StreamingExporter<G> {
     heads: BTreeMap<String, Head>,
     findings: BTreeMap<String, Vec<String>>,
     walker: Walker,
+    /// Watcher paths are not enough: something in scope was never reconciled.
+    needs_full_scan: bool,
 }
 
 impl<G: GitBackend> StreamingExporter<G> {
@@ -103,12 +105,21 @@ impl<G: GitBackend> StreamingExporter<G> {
             objects: BTreeSet::new(),
             heads: BTreeMap::new(),
             findings: BTreeMap::new(),
+            needs_full_scan: true,
         }
     }
 
-    /// Adds a subagent whose files ride in this agent's log.
+    /// Adds a subagent whose files ride in this agent's log. Files it already wrote have no later
+    /// watcher event, so the next scan reconciles everything.
     pub fn add_subagent(&mut self, agent: &str) {
-        self.scope.insert(agent.to_owned());
+        if self.scope.insert(agent.to_owned()) {
+            self.needs_full_scan = true;
+        }
+    }
+
+    /// Makes the next [`Self::scan_paths`] a full scan, after watcher paths were lost.
+    pub const fn require_full_scan(&mut self) {
+        self.needs_full_scan = true;
     }
 
     /// The agents whose files this exporter exports.
@@ -230,8 +241,7 @@ impl<G: GitBackend> StreamingExporter<G> {
     pub fn scan(&mut self) -> Result<StagedBatch, ProjectionError> {
         let mut batch = StagedBatch::default();
         let walk = self.walker.walk(&self.scope);
-        let mut examined = BTreeSet::new();
-        self.scan_files(&walk.files, &mut batch, &mut examined)?;
+        let mut examined = self.scan_files(&walk.files, &mut batch, |_| true)?;
         self.scan_repos(&mut batch, &mut examined)?;
         for path in walk.unclassified {
             self.findings
@@ -242,6 +252,44 @@ impl<G: GitBackend> StreamingExporter<G> {
         for payload in batch.payloads()? {
             self.record(&payload?)?;
         }
+        self.needs_full_scan = false;
+        Ok(batch)
+    }
+
+    /// Reconcile only the conversations named by reliable watcher paths. Paths outside
+    /// conversations (including Git events) require a full reconciliation, and so does a scope that
+    /// has not been fully scanned yet.
+    ///
+    /// # Errors
+    /// Returns a projection error if changed files cannot be exported.
+    pub fn scan_paths(&mut self, paths: &BTreeSet<String>) -> Result<StagedBatch, ProjectionError> {
+        if self.needs_full_scan {
+            return self.scan();
+        }
+        let mut directories = BTreeSet::new();
+        for path in paths {
+            let Some(dir) = walk::dirty_conversation(path) else {
+                return self.scan();
+            };
+            directories.insert(dir);
+        }
+        let walk = self.walker.walk_conversations(&self.scope, &directories)?;
+        let affected = |path: &str| {
+            walk::dirty_conversation(path.trim_end_matches('/'))
+                .is_some_and(|dir| directories.contains(dir))
+        };
+        let mut batch = StagedBatch::default();
+        let mut examined = self.scan_files(&walk.files, &mut batch, affected)?;
+        for path in walk.unclassified {
+            self.findings
+                .insert(path.clone(), vec![format!("U:{path}")]);
+            examined.insert(path);
+        }
+        self.findings
+            .retain(|path, _| !affected(path) || examined.contains(path));
+        for payload in batch.payloads()? {
+            self.record(&payload?)?;
+        }
         Ok(batch)
     }
 
@@ -249,28 +297,33 @@ impl<G: GitBackend> StreamingExporter<G> {
         &mut self,
         files: &[String],
         batch: &mut StagedBatch,
-        examined: &mut BTreeSet<String>,
-    ) -> Result<(), ProjectionError> {
+        affected: impl Fn(&str) -> bool,
+    ) -> Result<BTreeSet<String>, ProjectionError> {
         let mut seen = BTreeSet::new();
         for path in files {
             let native = layout::to_native(&self.root, path);
+            #[cfg(feature = "testing")]
+            crate::testing::before_file_open(&native);
             let mut file = match std::fs::File::open(&native) {
                 Ok(file) => file,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(ProjectionError::io(&native, &error)),
             };
             seen.insert(path.clone());
-            examined.insert(path.clone());
             if let Some(change) = Change::detect(&mut file, path, self.files.get(path))
                 .map_err(|error| ProjectionError::io(&native, &error))?
             {
                 self.stage_change(change, &mut file, batch)?;
             }
         }
-        for path in self.files.keys().filter(|path| !seen.contains(*path)) {
+        for path in self
+            .files
+            .keys()
+            .filter(|path| affected(path) && !seen.contains(*path))
+        {
             batch.push(&Payload::FileDelete { path: path.clone() })?;
         }
-        Ok(())
+        Ok(seen)
     }
 
     fn stage_change(

@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use core_log::payload::{Reason, kind};
 use core_log::{AgentLog, LogError, Pos, SignedEntry};
@@ -65,7 +65,7 @@ pub(crate) enum Command {
     /// Export now; reply with the tip.
     Flush(Reply<Pos>),
     /// The backend watcher saw a burst.
-    Changed,
+    Changed(Arc<holder::Dirty>),
     /// Append a feed entry.
     Feed { entry: FeedEntry, reply: Reply<u64> },
     /// Flush and write a checkpoint.
@@ -139,11 +139,13 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
 }
 
 struct Holder {
-    exporter: StreamingExporter<Gitoxide>,
+    exporter_out_of_step: bool,
+    exporter: Arc<Mutex<StreamingExporter<Gitoxide>>>,
     epoch: Epoch,
     feed_heads: BTreeMap<ConversationId, u64>,
     since_checkpoint: u64,
     checkpoint_due_ms: Option<u64>,
+    dirty: Arc<holder::Dirty>,
     _watcher: Option<BackendWatcher>,
 }
 
@@ -275,22 +277,25 @@ impl<S: Store + 'static> Actor<S> {
                 let _ = reply.send(result);
             }
             Command::Flush(reply) => {
-                let result = self.admit_host_write().and_then(|()| self.flush());
+                let result = match self.admit_host_write() {
+                    Ok(()) => self.flush().await,
+                    Err(error) => Err(error),
+                };
                 let _ = reply.send(result);
             }
-            Command::Changed => {
-                let _ = self.flush();
-            }
+            Command::Changed(dirty) => self.flush_dirty(&dirty).await,
             Command::Feed { entry, reply } => {
-                let result = self
-                    .admit_host_write()
-                    .and_then(|()| self.append_feed(entry));
+                let result = match self.admit_host_write() {
+                    Ok(()) => self.append_feed(entry).await,
+                    Err(error) => Err(error),
+                };
                 let _ = reply.send(result);
             }
             Command::Checkpoint(reply) => {
-                let result = self
-                    .admit_host_write()
-                    .and_then(|()| self.write_checkpoint());
+                let result = match self.admit_host_write() {
+                    Ok(()) => self.write_checkpoint().await,
+                    Err(error) => Err(error),
+                };
                 let _ = reply.send(result);
             }
             Command::Move {
@@ -304,7 +309,7 @@ impl<S: Store + 'static> Actor<S> {
             }
             Command::AddSubagent(agent) => {
                 if let Some(holder) = &mut self.holder {
-                    holder.exporter.add_subagent(agent.as_str());
+                    crate::node::lock(&holder.exporter).add_subagent(agent.as_str());
                 }
                 self.subagents.push(agent);
             }
@@ -578,7 +583,7 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    fn retry_report_and_checkpoint(&mut self) {
+    async fn retry_report_and_checkpoint(&mut self) {
         // A failed store commit need not produce another LogChanged. Recheck one
         // due report through the normal authorization path, outside a move.
         if self.source.is_none()
@@ -589,13 +594,13 @@ impl<S: Store + 'static> Actor<S> {
         if let Some(holder) = &self.holder
             && holder.checkpoint_due_ms.is_some_and(|t| t <= self.now())
         {
-            let _ = self.write_checkpoint();
+            let _ = self.write_checkpoint().await;
         }
     }
 
     async fn on_tick(&mut self) {
         self.tick_moves().await;
-        self.retry_report_and_checkpoint();
+        self.retry_report_and_checkpoint().await;
         if self.probe.is_some() {
             self.advance_probe().await;
         } else if self.holder.is_none() && self.target.is_none() {
