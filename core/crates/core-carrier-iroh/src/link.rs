@@ -105,7 +105,12 @@ impl State {
         }
         let code = VarInt::from_u64(close.code).unwrap_or(VarInt::MAX);
         let reason = close.reason.clone();
-        self.record(LinkClosure::App(close));
+        let closure = if code.into_inner() == 0 && reason.is_empty() {
+            LinkClosure::Lost
+        } else {
+            LinkClosure::App(close)
+        };
+        self.record(closure);
         self.connection.close(code, reason.as_bytes());
     }
 
@@ -181,27 +186,67 @@ struct StreamSink {
     send: Mutex<SendStream>,
     state: Arc<State>,
     encoding: Encoding,
+    control: bool,
 }
 
 impl StreamSink {
-    fn new(send: SendStream, state: &Arc<State>, encoding: &Encoding) -> Self {
+    fn new(send: SendStream, state: &Arc<State>, encoding: &Encoding, control: bool) -> Self {
         Self {
             send: Mutex::new(send),
             state: Arc::clone(state),
             encoding: encoding.clone(),
+            control,
         }
     }
 
     async fn write(&self, frame: &Frame) -> Result<(), CarrierError> {
         self.state.ensure_open()?;
-        let parts = self.encoding.encode(frame)?;
         let mut send = self.send.lock().await;
+        self.state.ensure_open()?;
+        let parts = self.encoding.encode(frame)?;
+        let mut write = FrameWrite {
+            send: &mut send,
+            started: false,
+            control: self.control.then_some(self.state.as_ref()),
+        };
         for part in parts {
-            send.write_all(&part)
+            write
+                .part(&part)
                 .await
                 .map_err(|error| self.state.write_error(&error))?;
         }
+        write.started = false;
         Ok(())
+    }
+}
+
+/// Reset before releasing the stream lock if a logical frame is left incomplete.
+struct FrameWrite<'a> {
+    send: &'a mut SendStream,
+    started: bool,
+    control: Option<&'a State>,
+}
+
+impl FrameWrite<'_> {
+    async fn part(&mut self, mut bytes: &[u8]) -> Result<(), WriteError> {
+        while !bytes.is_empty() {
+            // Unlike write_all, write cannot consume bytes when it returns Pending.
+            let written = self.send.write(bytes).await?;
+            self.started = true;
+            bytes = &bytes[written..];
+        }
+        Ok(())
+    }
+}
+
+impl Drop for FrameWrite<'_> {
+    fn drop(&mut self) {
+        if self.started {
+            let _ = self.send.reset(VarInt::from_u32(0));
+            if let Some(state) = self.control {
+                state.close(AppClose::new(0, ""));
+            }
+        }
     }
 }
 
@@ -213,11 +258,9 @@ impl FrameSink for StreamSink {
 
     async fn finish(&self) -> Result<(), CarrierError> {
         self.state.ensure_open()?;
-        self.send
-            .lock()
-            .await
-            .finish()
-            .map_err(|_| CarrierError::Finished)
+        let mut send = self.send.lock().await;
+        self.state.ensure_open()?;
+        send.finish().map_err(|_| CarrierError::Finished)
     }
 }
 
@@ -346,7 +389,7 @@ pub(crate) async fn open_lanes(
     let control = crate::ReceiveLane(StreamSource::new(control_recv, &state, &encoding));
     let push = crate::ReceiveLane(StreamSource::new(push_recv, &state, &encoding));
     let link = Arc::new(DialEnd {
-        control: StreamSink::new(control_send, &state, &encoding),
+        control: StreamSink::new(control_send, &state, &encoding, true),
         state,
         remote: VerifiedPeer::Node(remote),
         alpn,
@@ -450,7 +493,7 @@ impl Link for DialEnd {
             .open_bi()
             .await
             .map_err(|error| self.state.opening_error(&error))?;
-        let sink = StreamSink::new(send, &self.state, &self.encoding);
+        let sink = StreamSink::new(send, &self.state, &self.encoding, false);
         sink.write(&request).await?;
         Ok(CallLane {
             sink: Box::new(sink),
@@ -519,8 +562,8 @@ impl ProtocolHandler for RouterAdapter {
         let state = State::new(connection);
         let encoding = Encoding::new(false);
         let link = Arc::new(ServeEnd {
-            control: StreamSink::new(control_send, &state, &encoding),
-            push: StreamSink::new(push_send, &state, &encoding),
+            control: StreamSink::new(control_send, &state, &encoding, true),
+            push: StreamSink::new(push_send, &state, &encoding, false),
             state: Arc::clone(&state),
             remote,
             alpn,
@@ -547,7 +590,7 @@ impl CallSource for Calls {
     async fn accept(&mut self) -> Option<CallLane> {
         let (send, recv) = self.state.connection.accept_bi().await.ok()?;
         Some(CallLane {
-            sink: Box::new(StreamSink::new(send, &self.state, &self.encoding)),
+            sink: Box::new(StreamSink::new(send, &self.state, &self.encoding, false)),
             source: Box::new(StreamSource::new(recv, &self.state, &self.encoding)),
         })
     }
@@ -761,5 +804,164 @@ mod receive_tests {
         assert_eq!(push.receive().await.unwrap().unwrap().as_str(), "p");
         push_send.reset(VarInt::from_u32(9)).unwrap();
         assert!(matches!(push.receive().await, Err(CarrierError::Frame(_))));
+    }
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod send_tests {
+    use super::*;
+    use core_proto::codec::MAX_FRAME_BYTES;
+    use iroh::{
+        Endpoint, RelayMode,
+        endpoint::{QuicTransportConfig, presets},
+    };
+    use std::{future::poll_fn, task::Poll};
+
+    async fn bounded<T>(future: impl Future<Output = T>) -> T {
+        tokio::time::timeout(Duration::from_secs(10), future)
+            .await
+            .expect("loopback operation timed out")
+    }
+
+    async fn pending(future: impl Future) {
+        let mut future = std::pin::pin!(future);
+        poll_fn(|cx| {
+            assert!(future.as_mut().poll(cx).is_pending(), "write did not block");
+            Poll::Ready(())
+        })
+        .await;
+    }
+
+    async fn lane(
+        window: usize,
+        parts: bool,
+        control: bool,
+    ) -> (StreamSink, Connection, Endpoint, Endpoint) {
+        let alpn = b"cancel-frame-test";
+        let transport = QuicTransportConfig::builder()
+            .stream_receive_window(VarInt::from_u32(window.try_into().unwrap()))
+            .build();
+        let server = Endpoint::builder(presets::Minimal)
+            .relay_mode(RelayMode::Disabled)
+            .transport_config(transport)
+            .alpns(vec![alpn.to_vec()])
+            .bind()
+            .await
+            .unwrap();
+        let client = Endpoint::builder(presets::Minimal)
+            .relay_mode(RelayMode::Disabled)
+            .bind()
+            .await
+            .unwrap();
+        let (dial, peer) = bounded(async {
+            tokio::join!(client.connect(server.addr(), alpn), async {
+                server.accept().await.unwrap().await.unwrap()
+            })
+        })
+        .await;
+        let dial = dial.unwrap();
+        let (send, _) = dial.open_bi().await.unwrap();
+        let sink = StreamSink::new(send, &State::new(dial), &Encoding::new(parts), control);
+        (sink, peer, server, client)
+    }
+
+    #[tokio::test]
+    async fn cancel_while_waiting_for_lock() {
+        let (sink, peer, _server, _client) = lane(1024, false, false).await;
+        let lock = sink.send.lock().await;
+        pending(sink.send(Frame::new("discard"))).await;
+        drop(lock);
+        sink.send(Frame::new("next")).await.unwrap();
+        let (_, mut recv) = bounded(peer.accept_bi()).await.unwrap();
+        let mut wire = [0; 8];
+        bounded(recv.read_exact(&mut wire)).await.unwrap();
+        assert_eq!(&wire, b"\0\0\0\x04next");
+    }
+
+    async fn cancel_blocked(sink: &StreamSink, peer: &Connection, frame: Frame) -> RecvStream {
+        let mut send = std::pin::pin!(sink.send(frame));
+        pending(send.as_mut()).await;
+        // Acceptance requires the peer to have received stream data. It does not replenish credit.
+        let (_, recv) = bounded(peer.accept_bi()).await.unwrap();
+        pending(send.as_mut()).await;
+        recv
+    }
+
+    async fn check_reset(mut recv: RecvStream) {
+        let result = bounded(recv.read_to_end(2 * MAX_FRAME_BYTES)).await;
+        assert!(
+            matches!(
+                result,
+                Err(iroh::endpoint::ReadToEndError::Read(
+                    iroh::endpoint::ReadError::Reset(_)
+                ))
+            ),
+            "expected reset, got {result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn cancel_partial_then_send() {
+        let (sink, peer, _server, _client) = lane(1024, false, false).await;
+        let recv = cancel_blocked(&sink, &peer, Frame::new("x".repeat(2048))).await;
+        assert!(matches!(
+            bounded(sink.send(Frame::new("next"))).await,
+            Err(CarrierError::Finished)
+        ));
+        check_reset(recv).await;
+    }
+
+    #[tokio::test]
+    async fn cancel_between_parts() {
+        let text = "x".repeat(MAX_FRAME_BYTES + 32);
+        let parts = encode_frame_parts(&text, Limits::DEFAULT).unwrap();
+        let (sink, peer, _server, _client) = lane(parts[0].len(), true, false).await;
+        let recv = cancel_blocked(&sink, &peer, Frame::new(text)).await;
+        assert!(matches!(
+            bounded(sink.send(Frame::new("next"))).await,
+            Err(CarrierError::Finished)
+        ));
+        check_reset(recv).await;
+    }
+
+    #[tokio::test]
+    async fn cancel_then_finish() {
+        let (sink, peer, _server, _client) = lane(1024, false, false).await;
+        let recv = cancel_blocked(&sink, &peer, Frame::new("x".repeat(2048))).await;
+        assert!(matches!(sink.finish().await, Err(CarrierError::Finished)));
+        check_reset(recv).await;
+    }
+
+    #[tokio::test]
+    async fn cancel_control_closes_as_lost() {
+        let (sink, peer, _server, _client) = lane(1024, false, true).await;
+        let _recv = cancel_blocked(&sink, &peer, Frame::new("x".repeat(2048))).await;
+        assert_eq!(bounded(sink.state.closed()).await, LinkClosure::Lost);
+        assert_eq!(
+            closure_of(&bounded(peer.closed()).await),
+            Some(LinkClosure::Lost)
+        );
+        assert!(matches!(
+            sink.send(Frame::new("next")).await,
+            Err(CarrierError::Closed(LinkClosure::Lost))
+        ));
+        assert!(matches!(
+            sink.finish().await,
+            Err(CarrierError::Closed(LinkClosure::Lost))
+        ));
+    }
+
+    #[tokio::test]
+    async fn peer_lost_while_write_blocked() {
+        let (sink, peer, _server, _client) = lane(1024, false, false).await;
+        let mut send = std::pin::pin!(sink.send(Frame::new("x".repeat(2048))));
+        pending(send.as_mut()).await;
+        let (_, _recv) = bounded(peer.accept_bi()).await.unwrap();
+        pending(send.as_mut()).await;
+        peer.close(VarInt::from_u32(0), b"");
+        assert!(matches!(
+            bounded(send).await,
+            Err(CarrierError::Closed(LinkClosure::Lost))
+        ));
     }
 }
