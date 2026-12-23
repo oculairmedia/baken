@@ -28,6 +28,55 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 class FeedJournalStoreTest : FeedJournalTestBase() {
     @Test
+    fun unreadablePrefixRetainsLiveTurnUntilRecoveryAcrossRestart() {
+        val dir = directory()
+        val store = start(dir)
+        store.settledPrefix = { throw java.io.IOException("offline") }
+        kotlin.test.assertFails { store.pageOf(Conv.default, null, 100) }
+        val pushes = mutableListOf<Long>()
+        store.onAppended = { _, before -> pushes += before }
+        val live = """{"message_type":"assistant_message","id":"live","logical_message_id":"live","content":"reply"}"""
+        val writer = store.writerFor(Conv.default, TurnName("buffered"))
+        writer.append(live)
+        writer.close(terminalObserved = true)
+        assertTrue(pushes.isEmpty())
+        val recovered = start(dir)
+        recovered.settledPrefix = { throw java.io.IOException("still offline") }
+        recovered.onAppended = { _, before -> pushes += before }
+        val second = recovered.writerFor(Conv.default, TurnName("after-restart"))
+        second.append(live.replace("live", "second"))
+        second.close(terminalObserved = true)
+        assertTrue(pushes.isEmpty())
+        kotlin.test.assertFailsWith<java.io.IOException> { recovered.pageOf(Conv.default, null, 100) }
+        recovered.settledPrefix = {
+            listOf(
+                Json.parseToJsonElement("""{"id":"earlier","message_type":"assistant_message"}""").jsonObject,
+                Json.parseToJsonElement(live).jsonObject,
+            )
+        }
+        val page = recovered.pageOf(Conv.default, null, 100)
+        assertEquals(listOf("earlier", "live", "second"), page.entries.mapNotNull { it.payload?.text("logical_message_id") })
+        assertTrue(recovered.pageOf(Conv.default, page.cursor, 100).entries.isEmpty())
+        assertEquals(page.seqs(), recovered.pageOf(Conv.default, null, 100).seqs())
+    }
+
+    @Test
+    fun successfulEmptyLookupReleasesBufferWithoutRenumberingAnIssuedPage() {
+        val dir = directory()
+        val store = start(dir)
+        store.settledPrefix = { throw java.io.IOException("offline") }
+        store.writerFor(Conv.default, TurnName("buffered")).play(listOf(Delta.toolCall(CallId("call"))), Ending.Terminal)
+        store.settledPrefix = { emptyList() }
+        val published = store.pageOf(Conv.default, null, 100)
+        assertTrue(published.entries.isNotEmpty())
+        store.settledPrefix = { error("must not reinitialize") }
+        assertTrue(store.pageOf(Conv.default, published.cursor, 100).entries.isEmpty())
+        val restarted = start(dir)
+        restarted.settledPrefix = { error("must not reinitialize after restart") }
+        assertEquals(published.seqs(), restarted.pageOf(Conv.default, null, 100).seqs())
+    }
+
+    @Test
     fun settledPrefixPagesInOrderAndIsNotRewrittenByTheFirstTurnOrRestart() {
         val dir = directory()
         val store = start(dir)

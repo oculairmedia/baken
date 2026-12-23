@@ -130,6 +130,43 @@ open class LocalBackendAdminStore(
             ?.takeIf { it["agent_id"]?.stringOrNull() == agentId.value }
     }.getOrNull()
 
+    /** Missing and foreign conversations look identical; corrupt owned history must not look empty. */
+    fun feedHistory(conversationId: ConversationId, agentId: AgentId): List<JsonObject> {
+        val resolved = messageReader.resolveConversation(conversationId.value, agentId.value)
+        if (resolved == null || resolved.second != agentId.value) return emptyList()
+        val (internalId, owner) = resolved
+        val key = support.b64UrlEncode(support.conversationKey(internalId, owner))
+        val dir = File(conversationsDirectory, key)
+        return try {
+            if (historyOwner(File(dir, "conversation.json")) == owner) {
+                messageReader.projectHistory(dir, owner, internalId)
+            } else emptyList()
+        } catch (e: IllegalArgumentException) {
+            throw java.io.IOException("Invalid feed history", e)
+        } catch (e: SecurityException) {
+            throw java.io.IOException("Cannot access feed history", e)
+        }
+    }
+
+    private fun historyOwner(file: File): String? {
+        if (java.nio.file.Files.notExists(file.toPath())) return null
+        val bytes = file.inputStream().use { it.readBytesLimitedForHistory() }
+        if (bytes.size > MAX_CONVERSATION_RECORD_BYTES) throw java.io.IOException("Oversized conversation record")
+        val record = support.json.parseToJsonElement(bytes.decodeToString()) as? JsonObject
+        return record?.get("agent_id")?.stringOrNull() ?: throw java.io.IOException("Invalid conversation record")
+    }
+
+    private fun java.io.InputStream.readBytesLimitedForHistory(): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (out.size() <= MAX_CONVERSATION_RECORD_BYTES) {
+            val count = read(buffer)
+            if (count < 0) break
+            out.write(buffer, 0, count)
+        }
+        return out.toByteArray()
+    }
+
     /** Match one committed user message in a bounded transcript tail, without unrelated run/roster reads. */
     fun committedUserMessageId(conversationId: ConversationId, agentId: AgentId, clientId: MessageId): String? =
         messageReader.committedUserMessageId(conversationId, agentId, clientId)

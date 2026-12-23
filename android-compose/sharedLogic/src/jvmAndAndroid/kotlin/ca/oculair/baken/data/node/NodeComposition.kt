@@ -31,7 +31,6 @@ import ca.oculair.baken.data.controller.node.iroh.join.NearbyJoinQueue
 import ca.oculair.baken.data.controller.node.iroh.join.PendingJoins
 import ca.oculair.baken.data.controller.node.iroh.feed.FeedPusher
 import ca.oculair.baken.data.controller.node.iroh.LocalBackendAdminStore
-import ca.oculair.baken.data.controller.node.iroh.MessagePage
 import ca.oculair.baken.data.controller.node.iroh.feed.FeedRoutes
 import ca.oculair.baken.data.controller.node.iroh.pins.AgentPinsPublisher
 import ca.oculair.baken.data.controller.node.iroh.pins.AgentPinsRoutes
@@ -101,12 +100,7 @@ class NodeComposition(
                 val conversation = if (key.conversationId.value == IdFormats.DEFAULT_CONVERSATION_ID) {
                     IdFormats.defaultConversationIdFor(key.agentId.value)
                 } else key.conversationId.value
-                if (store.conversationRecord(ConversationId(conversation), key.agentId) == null) {
-                    emptyList()
-                } else {
-                    store.listMessagesProjected(conversation, key.agentId.value, MessagePage(80, null, null, "asc"))
-                        .orEmpty().filterIsInstance<kotlinx.serialization.json.JsonObject>()
-                }
+                store.feedHistory(ConversationId(conversation), key.agentId)
             }
         }
     }

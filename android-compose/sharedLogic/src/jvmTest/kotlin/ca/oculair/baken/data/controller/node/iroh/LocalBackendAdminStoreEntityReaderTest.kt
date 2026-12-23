@@ -1,5 +1,9 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
+import java.io.IOException
+import kotlin.test.assertFailsWith
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,6 +31,32 @@ class LocalBackendAdminStoreEntityReaderTest {
         val root = createTempDirectory("lgns8-9-store").toFile()
         LocalBackendFixtureStore.create(root)
         return LocalBackendAdminStore(root, lmstudioBaseUrl = "http://e/v1") to root
+    }
+
+    @Test
+    fun feedHistoryDistinguishesAbsenceAndFailureWithoutExposingForeignMessages() {
+        val (store, root) = store()
+        val owner = AgentId(LocalBackendFixtureStore.AGENT_ID)
+        val id = ConversationId("conv-default-${owner.value}")
+        val dir = LocalBackendFixtureStore.conversationDir(root, owner.value)
+        val record = File(dir, "conversation.json")
+        record.delete()
+        assertTrue(store.feedHistory(id, owner).isEmpty())
+        record.writeText("invalid")
+        assertFailsWith<IOException> { store.feedHistory(id, owner) }
+        record.writeText("""{"agent_id":"agent-other"}""")
+        assertTrue(store.feedHistory(id, owner).isEmpty())
+        record.writeText("""{"agent_id":"${owner.value}"}""")
+        assertTrue(store.feedHistory(id, owner).isNotEmpty())
+        val transcript = File(dir, "messages.jsonl")
+        transcript.writeText("invalid")
+        assertFailsWith<IOException> { store.feedHistory(id, owner) }
+        transcript.writeText("")
+        assertTrue(store.feedHistory(id, owner).isEmpty())
+        assertTrue(transcript.delete())
+        assertTrue(store.feedHistory(id, owner).isEmpty())
+        assertTrue(transcript.mkdir())
+        assertFailsWith<IOException> { store.feedHistory(id, owner) }
     }
 
     // ── runs ────────────────────────────────────────────────────────────────

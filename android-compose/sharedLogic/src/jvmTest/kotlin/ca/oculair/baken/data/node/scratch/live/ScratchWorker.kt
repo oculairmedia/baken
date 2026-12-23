@@ -4,7 +4,6 @@ import ca.oculair.baken.data.controller.extras.ExternalToolRegistry
 import ca.oculair.baken.data.controller.node.IrohRelayConfig
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.data.controller.node.iroh.FixedIrohSecretKeyStore
-import ca.oculair.baken.data.controller.node.iroh.FileIrohSecretKeyStore
 import ca.oculair.baken.data.controller.node.iroh.HmacPairQrSigner
 import ca.oculair.baken.data.controller.node.iroh.PairingQrConfig
 import ca.oculair.baken.data.controller.node.iroh.InMemoryPairedPeerStore

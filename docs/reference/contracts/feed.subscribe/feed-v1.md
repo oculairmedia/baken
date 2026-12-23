@@ -17,3 +17,9 @@ types. The cases name their own host state (`host_state.feed.turns`): each turn 
 Live push: a host that advertises `conversation_feed_push_v1` also pushes `feed_delta` frames to the connections that have read
 this method for a conversation (see the contract's Live push section; fixture `feed-delta/v1.json`). Calling this method for a
 conversation registers the caller as a viewer of it; a refused call does not.
+
+## Initial history availability
+
+An unreadable initial history is not an empty history. Until the host can determine the settled prefix, `feed.subscribe` reports retryable unavailability without a cursor. Live sends continue; the host durably buffers their deltas but does not push provisional sequence numbers. Once the prefix is available, publish prefix and buffered deltas in order exactly once. A successful empty lookup releases the buffer immediately. Never reinitialize an already published journal.
+
+Recovery fixture: fail the initial lookup, send a turn, restart while still unavailable, then restore a history containing one earlier message and an overlapping live message. A fresh subscription must see the earlier message then the live turn once, and resuming from its cursor must not replay either. Repeat with a successfully empty history and with a previously issued cursor; the latter must not be renumbered.

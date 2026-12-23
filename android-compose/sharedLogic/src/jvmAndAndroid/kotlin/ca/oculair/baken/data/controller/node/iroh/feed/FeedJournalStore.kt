@@ -50,6 +50,9 @@ class FeedJournalStore internal constructor(
     private val lock = Any()
     private val root = FeedLogFiles.prepare(directory)
     private val files = FeedLogFiles(root, retention.diskCeilingBytes, ops)
+    private val pendingRoot = FeedLogFiles.prepare(root?.resolve("pending"))
+    private val pendingFiles = FeedLogFiles(pendingRoot, retention.diskCeilingBytes, ops)
+    private val pending = mutableMapOf<JournalKey, FeedLog>()
     private val floors = FeedSeqFloors()
 
     /** This host start: above every epoch an earlier start issued, so a cursor from before a restart never matches. */
@@ -79,7 +82,14 @@ class FeedJournalStore internal constructor(
 
     override fun openTurn(agent: AgentId, conversation: ConversationId, turn: String): TurnJournalWriter {
         val key = JournalKey.of(agent, conversation)
-        synchronized(lock) { seedPrefix(key) }
+        synchronized(lock) {
+            try {
+                seedPrefix(key)
+            } catch (unavailable: IOException) {
+                Telemetry.event(TAG, "prefix.unavailable", "class" attr unavailable::class.simpleName, level = Telemetry.Level.WARN)
+                if (pendingLog(key) == null) pending[key] = FeedLog(key, pendingFiles.fileFor(key))
+            }
+        }
         return JournalWriter(key, journalTurn(turn))
     }
 
@@ -87,31 +97,53 @@ class FeedJournalStore internal constructor(
         val read = settledPrefix ?: return
         if (existingLog(key) != null || floors.floorFor(key) != NO_SEQ) return
         val turn = journalTurn("imported-history")
+        val buffered = pendingLog(key)
+        val liveIds = buffered?.entries?.toList().orEmpty().flatMap { entry ->
+            listOfNotNull(entry.payload?.get("logical_message_id"), entry.payload?.get("id"))
+        }.toSet()
         val messages = read(key).mapNotNull { message ->
             val id = (message["id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
                 ?: return@mapNotNull null
             JsonObject(message + mapOf("logical_message_id" to JsonPrimitive(id), "turn_id" to JsonPrimitive(turn.value)))
-        }.distinctBy { it["logical_message_id"] }
-        if (messages.isEmpty()) return
+        }.distinctBy { it["logical_message_id"] }.filterNot { it["logical_message_id"] in liveIds }
         // Stage in memory so a restart cannot mistake a half-written prefix for a complete journal.
         val log = FeedLog(key, null)
-        editor.open(log, turn)
-        messages.forEach { editor.append(log, turn, it) }
-        editor.close(log, turn, TurnEnd(terminalObserved = true))
+        if (messages.isNotEmpty()) {
+            editor.open(log, turn)
+            messages.forEach { editor.append(log, turn, it) }
+            editor.close(log, turn, TurnEnd(terminalObserved = true))
+        }
+        buffered?.entries?.forEach { log.add(FeedEntry(FeedEpoch(epoch), log.nextSeq(), it.draft, it.bytes)) }
+        if (buffered != null) {
+            log.turns.putAll(buffered.turns)
+            log.runningTurns = buffered.runningTurns
+        }
+        editor.enforceBounds(log)
         log.file = files.fileFor(key)
         files.rewrite(log)
+        if (log.degraded) throw IOException("Feed journal publication unavailable")
         logs[key] = log
+        pending.remove(key)
+        buffered?.file?.let { java.nio.file.Files.deleteIfExists(it) }
         afterTurnEnded()
     }
 
+    private fun pendingLog(key: JournalKey): FeedLog? = pending[key] ?: pendingFiles.load(key, NO_SEQ)?.also {
+        if (it.tornTail) pendingFiles.rewrite(it)
+        editor.closeOrphaned(it)
+        pending[key] = it
+    }
+
+    private fun writableLog(key: JournalKey): FeedLog? = existingLog(key) ?: pendingLog(key)
+
     override fun knowsTurn(agent: AgentId, conversation: ConversationId, turn: String): Boolean = synchronized(lock) {
-        existingLog(JournalKey.of(agent, conversation))?.turns?.get(journalTurn(turn))?.opened == true
+        writableLog(JournalKey.of(agent, conversation))?.turns?.get(journalTurn(turn))?.opened == true
     }
 
     override fun replayForInitiator(agent: AgentId, conversation: ConversationId, turn: String): InitiatorReplay? = synchronized(lock) {
         val key = JournalKey.of(agent, conversation)
         val turnId = journalTurn(turn)
-        val log = existingLog(key) ?: return null
+        val log = writableLog(key) ?: return null
         val state = log.turns[turnId]
         if (state == null || !state.closed || !state.initiatorMissed || state.delivered) return null
         val own = log.entries.filter { it.turn == turnId }
@@ -128,7 +160,9 @@ class FeedJournalStore internal constructor(
      */
     override fun ownerOf(conversation: ConversationId): AgentId? = synchronized(lock) {
         if (conversation.value == IdFormats.DEFAULT_CONVERSATION_ID) return null
-        logs.keys().firstOrNull { it.conversationId == conversation }?.agentId ?: root?.let { FeedDirectory.ownerOnDisk(it, conversation) }
+        (logs.keys() + pending.keys).firstOrNull { it.conversationId == conversation }?.agentId
+            ?: root?.let { FeedDirectory.ownerOnDisk(it, conversation) }
+            ?: pendingRoot?.let { FeedDirectory.ownerOnDisk(it, conversation) }
     }
 
     /**
@@ -161,11 +195,11 @@ class FeedJournalStore internal constructor(
                     val log = openLocked()
                     editor.append(log, turn, delta)
                     observeReply(delta)
-                    logs.touch(log)
+                    if (key !in pending) logs.touch(log)
                     logs.trim()
-                    head
+                    head.takeUnless { key in pending }
                 }
-                onAppended(key, before)
+                if (before != null) onAppended(key, before)
             }
         }
 
@@ -175,7 +209,7 @@ class FeedJournalStore internal constructor(
          */
         override fun noteInitiatorMissedTail() = guarded("missed") {
             synchronized(lock) {
-                val log = if (finished) logFor(key) else openLocked()
+                val log = if (finished) heldLog() else openLocked()
                 editor.markMissed(log, turn)
                 logs.trim()
             }
@@ -192,9 +226,9 @@ class FeedJournalStore internal constructor(
                 val summary = settledReply(log, firstClose, terminalObserved)
                 editor.close(log, turn, TurnEnd(terminalObserved))
                 afterTurnEnded()
-                head to summary
+                head.takeUnless { key in pending } to summary
             }
-            onAppended(key, before)
+            if (before != null) onAppended(key, before)
             settled?.let { onSettledReply?.invoke(key, it) }
         }
 
@@ -211,7 +245,7 @@ class FeedJournalStore internal constructor(
         /** The log this writer works on; once the turn is open it is pinned in the cache by its running turn, so it is the same instance throughout. */
         private var held: FeedLog? = null
 
-        private fun heldLog(): FeedLog = held ?: logFor(key).also { held = it }
+        private fun heldLog(): FeedLog = pending[key] ?: (held?.takeIf { it.file == files.fileFor(key) } ?: logFor(key)).also { held = it }
 
         /** Opens the turn on its log (loading it without trimming), so a loaded log is pinned before anything can evict it. */
         private fun openLocked(): FeedLog {
@@ -220,28 +254,13 @@ class FeedJournalStore internal constructor(
                 editor.open(log, turn)
                 opened = true
             }
-            logs.touch(log)
+            if (key !in pending) logs.touch(log)
             return log
         }
     }
 
     private fun delivered(key: JournalKey, turn: JournalTurn) = guarded("delivered") {
-        synchronized(lock) { existingLog(key)?.let { editor.markDelivered(it, turn) } }
-    }
-
-    private fun guarded(what: String, block: () -> Unit) {
-        try {
-            block()
-        } catch (expected: IOException) {
-            Telemetry.event(TAG, "write.failed", "op" attr what, "class" attr expected::class.simpleName, level = Telemetry.Level.WARN)
-        }
-    }
-
-    private fun parseDelta(deltaJson: String): JsonObject? = try {
-        Json.parseToJsonElement(deltaJson) as? JsonObject
-    } catch (expected: IllegalArgumentException) {
-        Telemetry.event(TAG, "append.undecodable", "class" attr expected::class.simpleName, level = Telemetry.Level.WARN)
-        null
+        synchronized(lock) { writableLog(key)?.let { editor.markDelivered(it, turn) } }
     }
 
     /** The log of [key], created when the journal holds none; a created one starts after any seq an earlier generation issued. */
@@ -275,6 +294,21 @@ class FeedJournalStore internal constructor(
         logs.dropFiles(deleted)
         logs.trim()
     }
+}
+
+private fun guarded(what: String, block: () -> Unit) {
+    try {
+        block()
+    } catch (expected: IOException) {
+        Telemetry.event(TAG, "write.failed", "op" attr what, "class" attr expected::class.simpleName, level = Telemetry.Level.WARN)
+    }
+}
+
+private fun parseDelta(deltaJson: String): JsonObject? = try {
+    Json.parseToJsonElement(deltaJson) as? JsonObject
+} catch (expected: IllegalArgumentException) {
+    Telemetry.event(TAG, "append.undecodable", "class" attr expected::class.simpleName, level = Telemetry.Level.WARN)
+    null
 }
 
 private const val TAG = "FeedJournal"

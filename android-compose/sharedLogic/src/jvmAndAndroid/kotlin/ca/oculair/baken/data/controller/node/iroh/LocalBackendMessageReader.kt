@@ -187,12 +187,19 @@ internal class LocalBackendMessageReader(
      * a plain file-signature check (not writer-invalidation) is the correct
      * staleness gate. Bounded so a many-conversation host can't grow it without limit.
      */
-    private fun loadMessageData(dir: File, agentId: String, internalConvId: String): MessageData {
+    internal fun projectHistory(dir: File, agentId: String, internalConvId: String): List<JsonObject> {
+        val data = loadMessageData(dir, agentId, internalConvId, strict = true)
+        return paginate(data.messages, MessagePage(80, null, null, "asc")).flatMap { message ->
+            projection.localMessageToConversationMessages(hydrateSmallImages(dir, message), data.sidecars)
+        }
+    }
+
+    private fun loadMessageData(dir: File, agentId: String, internalConvId: String, strict: Boolean = false): MessageData {
         val sig = messageCacheSignature(dir)
         val key = dir.path
-        messageCache[key]?.let { if (it.signature == sig) return it.data }
+        if (!strict) messageCache[key]?.let { if (it.signature == sig) return it.data }
         val data = MessageData(
-            messages = readLocalMessages(File(dir, "messages.jsonl")),
+            messages = readLocalMessages(File(dir, "messages.jsonl"), strict),
             sidecars = MessageSidecars(
                 realTimes = support.readRealTimesMap(dir),
                 otid = support.readStringMap(File(dir, "_otid-map.json")),
@@ -201,7 +208,7 @@ internal class LocalBackendMessageReader(
             ),
         )
         // LRU eviction is handled by removeEldestEntry on insert.
-        messageCache[key] = CachedMessageData(sig, data)
+        if (!strict) messageCache[key] = CachedMessageData(sig, data)
         return data
     }
 
@@ -250,8 +257,8 @@ internal class LocalBackendMessageReader(
      * before — the projection stays byte-identical to the shim. A pathological
      * transcript is truncated (a bounded prefix) instead of exhausting the heap.
      */
-    internal fun readLocalMessages(file: File): List<JsonObject> {
-        if (!file.isFile) return emptyList()
+    internal fun readLocalMessages(file: File, strict: Boolean = false): List<JsonObject> {
+        if (if (strict) java.nio.file.Files.notExists(file.toPath()) else !file.isFile) return emptyList()
         val out = ArrayList<JsonObject>()
         var scannedBytes = 0L
         var capTripped = false
@@ -262,13 +269,17 @@ internal class LocalBackendMessageReader(
                 // transcript never trips (cumulative stays <= cap) and its output
                 // is unchanged.
                 scannedBytes += line.length.toLong() + 1L
-                if (atLineBudget(out.size, scannedBytes)) {
+                if (scannedBytes > maxTranscriptBytes || out.size >= maxTranscriptMessages) {
                     capTripped = true
                     break
                 }
                 val t = line.trim()
                 if (t.isEmpty()) continue
-                val el = runCatching { support.json.parseToJsonElement(t) }.getOrNull() as? JsonObject ?: continue
+                val el = if (strict) {
+                    support.json.parseToJsonElement(t).jsonObject
+                } else {
+                    runCatching { support.json.parseToJsonElement(t) }.getOrNull() as? JsonObject ?: continue
+                }
                 val norm = normalizeMessage(el) ?: continue
                 if (isLocalMessage(norm)) out += norm
             }
@@ -276,15 +287,6 @@ internal class LocalBackendMessageReader(
         if (capTripped) logTruncation(file, out.size, scannedBytes)
         return out
     }
-
-    /**
-     * True once the transcript scanned so far has reached either cap. Checked
-     * before parsing each line, so an in-budget file (both caps sit far above any
-     * real transcript) never trips and reads to completion — byte-parity with the
-     * admin-shim projection is preserved.
-     */
-    private fun atLineBudget(keptMessages: Int, scannedBytes: Long): Boolean =
-        scannedBytes > maxTranscriptBytes || keptMessages >= maxTranscriptMessages
 
     /** Emit the single WARN describing a truncated (pathological) transcript. */
     private fun logTruncation(file: File, keptMessages: Int, scannedBytes: Long) {
