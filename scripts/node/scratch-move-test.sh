@@ -39,6 +39,31 @@ usage() {
     '       Do not log, print, or share tickets, links, or other trial contents apart from ready/verified.'
 }
 
+cargo_cmd=(cargo)
+gradle_prefix=()
+if [[ -x /usr/local/bin/cargo-slot ]]; then cargo_cmd=(/usr/local/bin/cargo-slot); fi
+if [[ -x /usr/local/bin/gradle-slot ]]; then gradle_prefix=(env GRADLE_SLOT_LOCAL=1 /usr/local/bin/gradle-slot); fi
+
+# Job control gives the worker and its foreground descendants a private process group.
+run_owned() {
+  local pid="" rc=0 interrupted=0
+  trap 'interrupted=143; if [[ -n $pid ]]; then kill -TERM -- "-$pid" 2>/dev/null || :; fi' TERM
+  trap 'interrupted=130; if [[ -n $pid ]]; then kill -TERM -- "-$pid" 2>/dev/null || :; fi' INT
+  set -m
+  "$@" &
+  pid=$!
+  set +m
+  if (( ! interrupted )); then wait "$pid" || rc=$?; fi
+  if (( interrupted )); then
+    trap '' INT TERM
+    kill -TERM -- "-$pid" 2>/dev/null || :
+    wait "$pid" 2>/dev/null || :
+    exit "$interrupted"
+  fi
+  trap - INT TERM
+  return "$rc"
+}
+
 stage() {
   local pins=letta-code-runtime/letta-code-runtime.properties version integrity archive
   version=$(grep '^lettaCodeVersion=' "$pins" | cut -d= -f2-)
@@ -48,11 +73,11 @@ stage() {
   curl -fsSL "https://registry.npmjs.org/@letta-ai/letta-code/-/letta-code-$version.tgz" -o "$archive"
   [[ "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" == "$integrity" ]]
   npm install --prefix "$PWD/build/pinned/runtime" --ignore-scripts --no-audit --no-fund "$archive"
-  CARGO_PROFILE_DEV_DEBUG=0 /usr/local/bin/cargo-slot build --locked --manifest-path ../core/Cargo.toml -p core-ffi --lib
+  CARGO_PROFILE_DEV_DEBUG=0 "${cargo_cmd[@]}" build --locked --manifest-path ../core/Cargo.toml -p core-ffi --lib
 }
 
 run_gradle() {
-  GRADLE_SLOT_LOCAL=1 /usr/local/bin/gradle-slot ./gradlew -PscratchNode="$(command -v node)" "$@"
+  "${gradle_prefix[@]}" ./gradlew -PscratchNode="$(command -v node)" "$@"
 }
 
 verify_phone() (
@@ -73,10 +98,11 @@ stage_phone() {
   local rc=0 cache
   cache=$(realpath -e "${GRADLE_USER_HOME:-$HOME/.gradle}")
   mkdir "$stage/cache-upper" "$stage/cache-work"
-  (
+  printf 'Scratch build log: %s\n' "$log"
+  {
     # Keep Gradle's cache locks local to this build; lock-owner UDP cannot cross namespaces.
     # shellcheck disable=SC2016 # Expand arguments inside the private namespace.
-    unshare -mn bash -euc '
+    run_owned unshare -mn bash -euc '
       cache=$1 stage=$2; shift 2
       mount -t overlay overlay -o "lowerdir=$cache,upperdir=$stage/cache-upper,workdir=$stage/cache-work" "$cache"
       ip link set lo up
@@ -84,11 +110,8 @@ stage_phone() {
     ' bash "$cache" "$stage" "$@" ./gradlew --no-daemon --offline --no-configuration-cache --console=plain :sharedLogic:stageScratchPhoneClasspath \
       "-PscratchStageClasspath=$stage/classpath" || rc=$?
     printf 'GATE_DONE rc=%s\n' "$rc"
-    exit "$rc"
-  ) >"$log" 2>&1 &
-  local build_pid=$!
-  printf 'Scratch build log: %s\n' "$log"
-  wait "$build_pid"
+    (( rc == 0 )) || return "$rc"
+  } >"$log" 2>&1
   mkdir -p "$stage/root/core/target/debug" "$stage/root/android-compose/build/pinned" \
     "$stage/root/scripts/embedded-runtime" "$stage/root/scripts/appserver"
   cp -- "$repo/core/target/debug/libbaken_core.so" "$stage/root/core/target/debug/"
@@ -162,9 +185,9 @@ case "$#:${1:-}" in
     stage_dir=$(mktemp -d /tmp/scratch-phone-stage.XXXXXXXX)
     trap 'rm -rf -- "$stage_dir"' EXIT
     build_log=$(mktemp /tmp/scratch-phone-build.XXXXXXXX.log)
-    stage_phone "$stage_dir" "$build_log" env GRADLE_SLOT_LOCAL=1 /usr/local/bin/gradle-slot
+    stage_phone "$stage_dir" "$build_log" "${gradle_prefix[@]}"
     install -d -m 700 -o 65534 -g 65534 "$stage_dir/output"
-    /usr/sbin/ip netns exec "$3" /bin/bash "$repo/scripts/node/scratch-move-test.sh" \
+    run_owned /usr/sbin/ip netns exec "$3" /bin/bash "$repo/scripts/node/scratch-move-test.sh" \
       _lan_worker "$(readlink /proc/self/ns/net)" "$4" "$5" "$6" "${7:-10}" \
       "$stage_dir" "$node_bin" "$java_home"
     ;;
