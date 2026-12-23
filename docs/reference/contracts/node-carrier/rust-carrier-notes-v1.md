@@ -48,7 +48,7 @@ only be read by whoever holds it.
 - One `IrohNode` per node: one `Endpoint` (one key) and one iroh `Router` with every ALPN of the node's `Protocols`.
   `IrohNode::carrier()` dials from that same endpoint, so outgoing links prove the node's own NodeId.
 - Dialler: `connect`, then `open_bi` (control), then `open_bi` (push) with its send half finished at once (N-2.1). It
-  writes `frame_part`s when a frame exceeds 1 MiB and reassembles up to 32 MiB.
+  writes `frame_part`s when a frame exceeds 1 MiB and reassembles up to 32 MiB. Client-side negotiation was removed because supported hosts reassemble parts; hosts older than the pinned baseline are unsupported for frames over 1 MiB.
 - Node: first `accept_bi` is control, second is push (it reads at most one byte of it), every later one is a call lane.
   It writes plain frames only until `on_peer_capabilities` reports `frame_part`, and its decoders hold the pre-auth
   1 MiB reassembly limit until then (N-5.4, N-5.7). A frame the peer cannot read fails `CarrierError::Frame` and the
