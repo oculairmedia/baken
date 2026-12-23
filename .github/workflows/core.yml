@@ -52,6 +52,8 @@ jobs:
           # Full history so the PR base / previous main commit is present for
           # the diff (same as the path gates in android.yml and iroh-probe.yml).
           fetch-depth: 0
+      - name: Check Iroh dependency boundaries
+        run: python3 scripts/ci/iroh_ratchet.py
       - name: Resolve Rust and host contract scope
         id: filter
         shell: bash
