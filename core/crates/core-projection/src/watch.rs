@@ -8,6 +8,8 @@
 //! write landed in, unless that directory is itself unclassified (projection-v1 section 6).
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
@@ -29,6 +31,7 @@ pub enum Change {
 pub struct BackendWatcher {
     _debouncer: Debouncer<RecommendedWatcher>,
     root: PathBuf,
+    failed: Arc<AtomicBool>,
 }
 
 impl std::fmt::Debug for BackendWatcher {
@@ -41,6 +44,12 @@ impl std::fmt::Debug for BackendWatcher {
 }
 
 impl BackendWatcher {
+    /// Whether the watcher has reported a platform error. Do not assume it recovered.
+    #[must_use]
+    pub fn is_healthy(&self) -> bool {
+        !self.failed.load(Ordering::Acquire)
+    }
+
     /// Watches `root` recursively and calls `on_change` once per debounced burst that touched a
     /// path the exporter cares about.
     ///
@@ -54,8 +63,10 @@ impl BackendWatcher {
     ) -> Result<Self, ProjectionError> {
         let base = root.to_path_buf();
         let canonical = std::fs::canonicalize(root).unwrap_or_else(|_| base.clone());
+        let failed = Arc::new(AtomicBool::new(false));
+        let callback_failed = Arc::clone(&failed);
         #[cfg(feature = "testing")]
-        let (controlled, on_change) = crate::testing::controlled_watcher(root, on_change);
+        let (controlled, on_change, register_error) = testing_callbacks(root, &failed, on_change);
         let handler = move |result: DebounceEventResult| {
             #[cfg(feature = "testing")]
             if controlled {
@@ -63,6 +74,9 @@ impl BackendWatcher {
             }
             match result {
                 Ok(DebouncedEventBatch::Events(events)) => {
+                    if callback_failed.load(Ordering::Acquire) {
+                        return;
+                    }
                     let paths = changed_paths(
                         &base,
                         &canonical,
@@ -72,8 +86,12 @@ impl BackendWatcher {
                         on_change(Change::Paths(paths));
                     }
                 }
-                // `Rescan`, an error, or a batch kind this build does not know: rescan everything.
-                _ => on_change(Change::Rescan),
+                Err(_) => {
+                    report_failure(&callback_failed, &on_change);
+                }
+                // Recoverable event loss: rescan everything.
+                _ if !callback_failed.load(Ordering::Acquire) => on_change(Change::Rescan),
+                _ => {}
             }
         };
         let mut debouncer =
@@ -82,11 +100,40 @@ impl BackendWatcher {
             .watcher()
             .watch(root, RecursiveMode::Recursive)
             .map_err(|e| ProjectionError::Watch(e.to_string()))?;
+        #[cfg(feature = "testing")]
+        register_error(root);
         Ok(Self {
             _debouncer: debouncer,
             root: root.to_path_buf(),
+            failed,
         })
     }
+}
+
+#[cfg(feature = "testing")]
+fn testing_callbacks(
+    root: &Path,
+    failed: &Arc<AtomicBool>,
+    on_change: impl Fn(Change) + Send + 'static,
+) -> (bool, impl Fn(Change) + Send + 'static, impl FnOnce(&Path)) {
+    let error_failed = Arc::clone(failed);
+    let error_callback = Arc::new(std::sync::Mutex::new(on_change));
+    let event_callback = Arc::clone(&error_callback);
+    let (controlled, on_change) = crate::testing::controlled_watcher(root, move |event| {
+        (event_callback
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner))(event);
+    });
+    let register_error = move |root: &Path| {
+        crate::testing::register_watch_error(root.to_path_buf(), move || {
+            report_failure(&error_failed, &|event| {
+                (error_callback
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner))(event);
+            });
+        });
+    };
+    (controlled, on_change, register_error)
 }
 
 fn changed_paths<'a>(
@@ -103,6 +150,12 @@ fn changed_paths<'a>(
     paths.sort();
     paths.dedup();
     paths
+}
+
+fn report_failure(failed: &AtomicBool, on_change: &impl Fn(Change)) {
+    if !failed.swap(true, Ordering::AcqRel) {
+        on_change(Change::Rescan);
+    }
 }
 
 /// Whether a change at the backend-relative `path` schedules a scan (projection-v1 section 6). A
@@ -136,6 +189,18 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
+
+    #[test]
+    fn repeated_platform_errors_request_one_full_reconciliation() {
+        let failed = AtomicBool::new(false);
+        let (tx, rx) = mpsc::channel();
+        let callback = |change| tx.send(change).unwrap();
+        for _ in 0..10 {
+            report_failure(&failed, &callback);
+        }
+        assert_eq!(rx.try_iter().collect::<Vec<_>>(), [Change::Rescan]);
+        assert!(failed.load(Ordering::Acquire));
+    }
 
     #[test]
     fn directories_count_by_their_own_class() {

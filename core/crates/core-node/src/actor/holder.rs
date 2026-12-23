@@ -1,4 +1,7 @@
 //! Runtime attachment and local writes while this node holds the agent.
+mod sweep;
+pub(super) use sweep::SweepJob;
+
 use super::{
     Actor, CHECKPOINT_EVERY_ENTRIES, CHECKPOINT_EVERY_MS, Command, FeedEntry, Holder, NodeError,
     Probe, feed_history, install_intent, pending_fences, target_projection,
@@ -54,20 +57,47 @@ impl Dirty {
     }
 }
 
+#[derive(Default)]
+pub(super) struct WatchRetry {
+    deadline: u64,
+    delay: u64,
+}
+
+impl WatchRetry {
+    fn ready(&mut self, now: u64, log: core_store::LogId) -> bool {
+        if self.delay == 0 {
+            eprintln!("backend watcher degraded for {log:?}; using metadata sweeps");
+            self.delay = 10_000;
+            self.deadline = now + self.delay;
+            return false;
+        }
+        if now < self.deadline {
+            return false;
+        }
+        self.delay = (self.delay * 2).min(300_000);
+        self.deadline = now + self.delay;
+        true
+    }
+}
+
 fn start_watcher(
-    backend: &std::path::Path,
+    root: &std::path::Path,
     debounce: std::time::Duration,
     tx: tokio::sync::mpsc::UnboundedSender<Command>,
-) -> (Arc<Dirty>, Option<BackendWatcher>) {
-    let dirty = Arc::new(Dirty::default());
-    let watcher_dirty = Arc::clone(&dirty);
-    let watcher = BackendWatcher::start(backend, debounce, move |change| {
-        if watcher_dirty.mark(change) {
-            let _ = tx.send(Command::Changed(Arc::clone(&watcher_dirty)));
+    dirty: &Arc<Dirty>,
+) -> Option<BackendWatcher> {
+    let dirty = Arc::clone(dirty);
+    BackendWatcher::start(root, debounce, move |change| {
+        if dirty.mark(change) {
+            let _ = tx.send(Command::Changed(Arc::clone(&dirty)));
         }
     })
-    .ok();
-    (dirty, watcher)
+    .ok()
+}
+
+enum Scan {
+    Full,
+    Paths(BTreeSet<String>),
 }
 
 impl<S: Store + 'static> Actor<S> {
@@ -166,9 +196,11 @@ impl<S: Store + 'static> Actor<S> {
                     exporter.add_subagent(sub.as_str());
                 }
                 exporter.seed(seed.payloads.iter())?;
-                let (dirty, watcher) = start_watcher(backend, inner.config.watch_debounce, tx);
+                let dirty = Arc::new(Dirty::default());
+                let watcher = start_watcher(backend, inner.config.watch_debounce, tx, &dirty);
                 target_projection::ensure_dir(&hooks_dir)
                     .map_err(|e| NodeError::Refused(e.to_string()))?;
+                let sweep = SweepJob::new(backend, exporter.scope(), inner.clock.mono_ms());
                 Ok::<_, NodeError>(Some(Holder {
                     exporter: Arc::new(Mutex::new(exporter)),
                     exporter_out_of_step: false,
@@ -176,8 +208,10 @@ impl<S: Store + 'static> Actor<S> {
                     feed_heads: seed.feed_heads,
                     since_checkpoint: 0,
                     checkpoint_due_ms: None,
+                    sweep,
                     dirty,
-                    _watcher: watcher,
+                    watcher,
+                    watch_retry: WatchRetry::default(),
                 }))
             })?
             .await
@@ -289,7 +323,11 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     pub(super) async fn flush(&mut self) -> Result<Pos, NodeError> {
-        self.flush_paths(None).await
+        self.reconcile(Scan::Full).await?;
+        if self.checkpoint_due() {
+            return self.checkpoint_now().await;
+        }
+        self.tip()
     }
 
     pub(super) async fn flush_dirty(&mut self, dirty: &Arc<Dirty>) {
@@ -300,65 +338,150 @@ impl<S: Store + 'static> Actor<S> {
         {
             return;
         }
-        let pending = lock(&dirty.0).take();
-        let mut flushed = match pending {
-            Some(Pending::Paths(paths)) => self.flush_paths(Some(paths)).await,
-            Some(Pending::Full) => self.flush().await,
-            None => return,
-        };
-        if flushed.is_err() {
-            flushed = self.flush().await;
+        if self.reconcile_pending().await.is_ok() && self.checkpoint_due() {
+            let _ = self.checkpoint_now().await;
         }
-        // The paths are consumed: a later burst must not reconcile only its own.
-        if flushed.is_err()
+    }
+
+    async fn reconcile_pending(&mut self) -> Result<(), NodeError> {
+        self.require_execution()?;
+        let holder = self.holder.as_ref().ok_or(NodeError::Stopped)?;
+        let pending = lock(&holder.dirty.0).take();
+        let full = holder.exporter_out_of_step || lock(&holder.exporter).needs_full_scan();
+        let result = match pending {
+            Some(Pending::Paths(paths)) if !full => {
+                if self.reconcile(Scan::Paths(paths)).await.is_ok() {
+                    return Ok(());
+                }
+                self.reconcile(Scan::Full).await
+            }
+            None if !full => return Ok(()),
+            _ => self.reconcile(Scan::Full).await,
+        };
+        // The paths are consumed even if reconciliation failed before starting a job.
+        if result.is_err()
             && let Some(holder) = &self.holder
         {
             lock(&holder.exporter).require_full_scan();
         }
+        result.map(|_| ())
     }
 
-    async fn flush_paths(&mut self, paths: Option<BTreeSet<String>>) -> Result<Pos, NodeError> {
+    async fn reconcile(&mut self, scan: Scan) -> Result<Pos, NodeError> {
         let exporter = self.prepare_export().await?;
         let staged = self
             .inner
             .backend_jobs
-            .spawn(move || match paths {
-                Some(paths) => lock(&exporter).scan_paths(&paths),
-                None => lock(&exporter).scan(),
+            .spawn(move || match scan {
+                Scan::Paths(paths) => lock(&exporter).scan_paths(&paths),
+                Scan::Full => lock(&exporter).scan(),
             })?
             .await
             .map_err(|_| NodeError::Stopped)
             .and_then(|batch| batch.map_err(NodeError::from));
-        let result = match staged.and_then(|batch| self.require_execution().map(|()| batch)) {
-            Ok(mut batch) if !batch.is_empty() => self
+        match staged {
+            Ok(batch) => self.commit_export(batch).await,
+            Err(error) => {
+                self.reseed().await?;
+                Err(error)
+            }
+        }
+    }
+
+    async fn commit_export(
+        &mut self,
+        mut batch: core_projection::exporter::StagedBatch,
+    ) -> Result<Pos, NodeError> {
+        self.require_execution()?;
+        if !batch.is_empty() {
+            let result = self
                 .append(move |txn, log, key, ts| {
-                    // Keep the staged batch atomic without collecting its payload bytes in memory.
                     batch
                         .payloads()?
                         .map(|payload| Ok(log.append(txn, key, &payload?, ts)?))
                         .collect()
                 })
-                .await
-                .map(|_| ()),
-            Ok(_) => Ok(()),
-            Err(error) => Err(error),
-        };
-        if let Err(error) = result {
-            // The exporter counted the batch as exported: rebuild it from the log.
-            self.reseed().await?;
-            return Err(error);
+                .await;
+            if let Err(error) = result {
+                self.reseed().await?;
+                return Err(error);
+            }
         }
         if let Some(holder) = &mut self.holder {
             holder.exporter_out_of_step = false;
         }
-        let due = self.holder.as_ref().is_some_and(|h| {
+        self.tip()
+    }
+
+    pub(super) async fn poll_backend(&mut self) {
+        let now = self.now();
+        if let Some(holder) = &mut self.holder {
+            let exporter = Arc::clone(&holder.exporter);
+            let dirty = Arc::clone(&holder.dirty);
+            let tx = self.tx.clone();
+            holder.sweep.poll(now, |state| {
+                let _ = self.inner.backend_jobs.spawn(move || {
+                    let scope = lock(&exporter).scope().clone();
+                    let paths = state.observe(&scope);
+                    if !paths.is_empty() && dirty.mark(Change::Paths(paths)) {
+                        let _ = tx.send(Command::Changed(dirty));
+                    }
+                });
+            });
+        }
+        if self.restart_watcher(now).await {
+            let _ = self.reconcile_pending().await;
+        }
+    }
+
+    async fn restart_watcher(&mut self, now: u64) -> bool {
+        let Some(holder) = &mut self.holder else {
+            return false;
+        };
+        if holder
+            .watcher
+            .as_ref()
+            .is_some_and(BackendWatcher::is_healthy)
+        {
+            return false;
+        }
+        if !holder.watch_retry.ready(now, self.log_id) {
+            return false;
+        }
+        holder.watcher = None;
+        let root = self.inner.config.backend_dir.clone();
+        let debounce = self.inner.config.watch_debounce;
+        let tx = self.tx.clone();
+        let dirty = Arc::clone(&holder.dirty);
+        let Ok(job) = self
+            .inner
+            .backend_jobs
+            .spawn(move || start_watcher(&root, debounce, tx, &dirty))
+        else {
+            return false;
+        };
+        let Ok(Some(watcher)) = job.await else {
+            return false;
+        };
+        holder.watcher = Some(watcher);
+        holder.watch_retry = WatchRetry::default();
+        lock(&holder.exporter).require_full_scan();
+        true
+    }
+
+    pub(super) fn checkpoint_due(&self) -> bool {
+        self.holder.as_ref().is_some_and(|h| {
             h.since_checkpoint >= CHECKPOINT_EVERY_ENTRIES
                 || h.checkpoint_due_ms.is_some_and(|t| t <= self.now())
-        });
-        if due {
-            return self.checkpoint_now().await;
-        }
-        self.tip()
+        })
+    }
+
+    pub(super) async fn periodic_checkpoint(&mut self) -> Result<Pos, NodeError> {
+        self.reconcile_pending().await?;
+        // E4 describes the signed fold, not the latest disk state. Events still
+        // in the debounce queue remain pending for the next export; findings
+        // describe the most recent reconciliation of each part of the scope.
+        self.checkpoint_now().await
     }
 
     async fn prepare_export(
@@ -436,7 +559,7 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     pub(super) async fn write_checkpoint(&mut self) -> Result<Pos, NodeError> {
-        self.flush().await?;
+        self.reconcile(Scan::Full).await?;
         self.checkpoint_now().await
     }
 
@@ -532,6 +655,9 @@ impl<S: Store + 'static> Actor<S> {
         if let Some(holder) = &mut self.holder {
             holder.feed_heads.insert(conversation, seq);
             holder.since_checkpoint += 1;
+            holder
+                .checkpoint_due_ms
+                .get_or_insert(self.inner.clock.mono_ms() + CHECKPOINT_EVERY_MS);
         }
         Ok(seq)
     }

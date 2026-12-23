@@ -22,6 +22,7 @@ pub mod gitoxide;
 pub mod layout;
 pub mod lint;
 pub mod materialize;
+pub mod sweep;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod watch;

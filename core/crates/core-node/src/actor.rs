@@ -145,8 +145,10 @@ struct Holder {
     feed_heads: BTreeMap<ConversationId, u64>,
     since_checkpoint: u64,
     checkpoint_due_ms: Option<u64>,
+    sweep: holder::SweepJob,
     dirty: Arc<holder::Dirty>,
-    _watcher: Option<BackendWatcher>,
+    watcher: Option<BackendWatcher>,
+    watch_retry: holder::WatchRetry,
 }
 
 struct SourceMove {
@@ -591,16 +593,17 @@ impl<S: Store + 'static> Actor<S> {
         {
             self.on_fenced(report.epoch.claimant, report);
         }
-        if let Some(holder) = &self.holder
-            && holder.checkpoint_due_ms.is_some_and(|t| t <= self.now())
-        {
-            let _ = self.write_checkpoint().await;
+        if self.checkpoint_due() {
+            let _ = self.periodic_checkpoint().await;
         }
     }
 
     async fn on_tick(&mut self) {
         self.tick_moves().await;
         self.retry_report_and_checkpoint().await;
+        if self.source.is_none() {
+            self.poll_backend().await;
+        }
         if self.probe.is_some() {
             self.advance_probe().await;
         } else if self.holder.is_none() && self.target.is_none() {

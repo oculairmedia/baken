@@ -277,6 +277,105 @@ pub fn append_file(root: &Path, relative: &str, bytes: &[u8]) -> Result<(), Proj
         .map_err(|e| ProjectionError::io(&path, &e))
 }
 
+/// Run a one-shot hook before observing a backend.
+pub fn on_sweep(path: std::path::PathBuf, callback: impl Fn() + Send + Sync + 'static) {
+    SWEEP_HOOKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(path, std::sync::Arc::new(callback));
+}
+
+type AuditHooks =
+    std::collections::BTreeMap<std::path::PathBuf, std::sync::Arc<dyn Fn() + Send + Sync>>;
+static SWEEP_HOOKS: std::sync::Mutex<AuditHooks> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+pub(crate) fn sweep_hook(path: &std::path::Path) {
+    let hook = SWEEP_HOOKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(path);
+    if let Some(hook) = hook {
+        hook();
+    }
+}
+
+static WATCH_ERRORS: std::sync::Mutex<AuditHooks> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+pub(crate) fn register_watch_error(
+    root: std::path::PathBuf,
+    callback: impl Fn() + Send + Sync + 'static,
+) {
+    WATCH_ERRORS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(root, std::sync::Arc::new(callback));
+}
+
+/// Deliver a platform error through the production watcher failure callback.
+pub fn inject_watch_error(root: &std::path::Path) -> bool {
+    let callback = WATCH_ERRORS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(root);
+    if let Some(callback) = callback {
+        callback();
+        true
+    } else {
+        false
+    }
+}
+
+static SWEEP_INTERVALS: std::sync::Mutex<std::collections::BTreeMap<std::path::PathBuf, u64>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Override the sweep interval for one fixture backend.
+pub fn set_sweep_interval(root: std::path::PathBuf, ms: u64) {
+    SWEEP_INTERVALS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(root, ms);
+}
+
+pub(crate) fn sweep_interval(root: &std::path::Path) -> Option<u64> {
+    SWEEP_INTERVALS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(root)
+        .copied()
+}
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+type OpenCounters = std::collections::BTreeMap<std::path::PathBuf, std::sync::Weak<AtomicUsize>>;
+static TRANSCRIPT_OPENS: std::sync::Mutex<OpenCounters> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Count content opens under a fixture backend, while the returned counter lives.
+pub fn count_transcript_opens(root: std::path::PathBuf) -> std::sync::Arc<AtomicUsize> {
+    let counter = std::sync::Arc::new(AtomicUsize::new(0));
+    TRANSCRIPT_OPENS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(root, std::sync::Arc::downgrade(&counter));
+    counter
+}
+
+pub(crate) fn transcript_opened(path: &std::path::Path) {
+    let mut counters = TRANSCRIPT_OPENS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    counters.retain(|root, counter| {
+        let Some(counter) = counter.upgrade() else {
+            return false;
+        };
+        if path.starts_with(root) {
+            counter.fetch_add(1, Ordering::Relaxed);
+        }
+        true
+    });
+}
+
 type FileOpenHook = Box<dyn FnOnce() + Send>;
 static FILE_OPEN_HOOKS: std::sync::Mutex<
     std::collections::BTreeMap<std::path::PathBuf, FileOpenHook>,

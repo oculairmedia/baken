@@ -891,6 +891,37 @@ async fn a_finding_during_quiesce_refuses_the_move_before_the_seal() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_prefix_rewrite_during_quiesce_is_projected_by_the_move() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    let dir = layout::ConversationKey::Default {
+        agent: agent.as_str().into(),
+    }
+    .dir_name();
+    let relative = format!("conversations/{dir}/messages.jsonl");
+    let source = layout::to_native(&a.backend, &relative);
+    std::fs::create_dir_all(source.parent().expect("parent")).expect("directory");
+    std::fs::write(&source, b"{}\n").expect("initial transcript");
+    let handle = a.node.agent(&agent);
+    handle.checkpoint().await.expect("initial checkpoint");
+    let target = b.node.id();
+    let moved = tokio::spawn(async move { handle.move_to(target, options).await });
+    gate_reads(&a.node, &agent, Gate::Moving, "target accepted prepare").await;
+    let rewritten = b"{\"rewritten\":true}\n{}\n";
+    std::fs::write(&source, rewritten).expect("rewrite and grow");
+    a.host.finish_turn();
+    moved.await.expect("join").expect("move");
+    gate_reads(&b.node, &agent, Gate::Active, "B serving").await;
+    assert_eq!(
+        std::fs::read(layout::to_native(&b.backend, &relative)).expect("B transcript"),
+        rewritten
+    );
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_move_onto_another_agents_conversation_is_refused_and_nothing_is_replaced() {
     let temp = tempfile::tempdir().expect("tempdir");
     let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;

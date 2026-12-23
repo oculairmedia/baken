@@ -122,6 +122,12 @@ impl<G: GitBackend> StreamingExporter<G> {
         self.needs_full_scan = true;
     }
 
+    /// Whether a full reconciliation is pending.
+    #[must_use]
+    pub const fn needs_full_scan(&self) -> bool {
+        self.needs_full_scan
+    }
+
     /// The agents whose files this exporter exports.
     #[must_use]
     pub const fn scope(&self) -> &BTreeSet<String> {
@@ -256,9 +262,8 @@ impl<G: GitBackend> StreamingExporter<G> {
         Ok(batch)
     }
 
-    /// Reconcile only the conversations named by reliable watcher paths. Paths outside
-    /// conversations (including Git events) require a full reconciliation, and so does a scope that
-    /// has not been fully scanned yet.
+    /// Reconcile conversations, agent files and repositories named by reliable paths.
+    /// Unknown path shapes or a newly expanded scope still require a full reconciliation.
     ///
     /// # Errors
     /// Returns a projection error if changed files cannot be exported.
@@ -266,20 +271,48 @@ impl<G: GitBackend> StreamingExporter<G> {
         if self.needs_full_scan {
             return self.scan();
         }
+        let agent_files: BTreeSet<_> = self
+            .scope
+            .iter()
+            .flat_map(|agent| {
+                std::iter::once(layout::agent_record_path(agent))
+                    .chain(layout::settings_paths(agent))
+            })
+            .collect();
         let mut directories = BTreeSet::new();
+        let mut files = BTreeSet::new();
+        let mut repos = BTreeSet::new();
         for path in paths {
-            let Some(dir) = walk::dirty_conversation(path) else {
+            if let Some(dir) = walk::dirty_conversation(path) {
+                directories.insert(dir);
+            } else if agent_files.contains(path) {
+                files.insert(path.as_str());
+            } else if let layout::PathClass::MemfsGit { repo } = layout::classify(path) {
+                repos.insert(repo);
+            } else {
                 return self.scan();
-            };
-            directories.insert(dir);
+            }
         }
-        let walk = self.walker.walk_conversations(&self.scope, &directories)?;
+        self.scan_selected(&directories, &files, &repos)
+    }
+
+    fn scan_selected(
+        &mut self,
+        directories: &BTreeSet<&str>,
+        files: &BTreeSet<&str>,
+        repos: &BTreeSet<String>,
+    ) -> Result<StagedBatch, ProjectionError> {
+        let mut walk = self.walker.walk_conversations(&self.scope, directories)?;
+        walk.files
+            .extend(files.iter().map(|path| (*path).to_owned()));
         let affected = |path: &str| {
-            walk::dirty_conversation(path.trim_end_matches('/'))
-                .is_some_and(|dir| directories.contains(dir))
+            files.contains(path)
+                || walk::dirty_conversation(path.trim_end_matches('/'))
+                    .is_some_and(|dir| directories.contains(dir))
         };
         let mut batch = StagedBatch::default();
         let mut examined = self.scan_files(&walk.files, &mut batch, affected)?;
+        self.scan_selected_repos(repos, &mut batch)?;
         for path in walk.unclassified {
             self.findings
                 .insert(path.clone(), vec![format!("U:{path}")]);
@@ -305,7 +338,13 @@ impl<G: GitBackend> StreamingExporter<G> {
             #[cfg(feature = "testing")]
             crate::testing::before_file_open(&native);
             let mut file = match std::fs::File::open(&native) {
-                Ok(file) => file,
+                Ok(file) => {
+                    #[cfg(feature = "testing")]
+                    if crate::layout::is_transcript(path) {
+                        crate::testing::transcript_opened(&native);
+                    }
+                    file
+                }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(ProjectionError::io(&native, &error)),
             };
@@ -370,12 +409,7 @@ impl<G: GitBackend> StreamingExporter<G> {
         batch: &mut StagedBatch,
         examined: &mut BTreeSet<String>,
     ) -> Result<(), ProjectionError> {
-        let exported: ExportedRefs = self
-            .fold
-            .refs()
-            .into_iter()
-            .map(|r| ((r.repo, r.name), r.oid))
-            .collect();
+        let exported = self.exported_refs();
         let scope: Vec<String> = self.scope.iter().cloned().collect();
         for agent in &scope {
             let Some(repo) = layout::memfs_repo_of(&self.root, agent) else {
@@ -385,6 +419,39 @@ impl<G: GitBackend> StreamingExporter<G> {
             self.scan_repo(&repo, &exported, batch)?;
         }
         Ok(())
+    }
+
+    fn scan_selected_repos(
+        &mut self,
+        repos: &BTreeSet<String>,
+        batch: &mut StagedBatch,
+    ) -> Result<(), ProjectionError> {
+        if repos.is_empty() {
+            return Ok(());
+        }
+        let exported = self.exported_refs();
+        for repo in repos {
+            if self.repo_in_scope(repo) {
+                self.scan_repo(repo, &exported, batch)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn repo_in_scope(&self, repo: &str) -> bool {
+        let Some(agent) = layout::repo_agent(repo) else {
+            return false;
+        };
+        self.scope.contains(agent)
+            && layout::memfs_repo_of(&self.root, agent).as_deref() == Some(repo)
+    }
+
+    fn exported_refs(&self) -> ExportedRefs {
+        self.fold
+            .refs()
+            .into_iter()
+            .map(|r| ((r.repo, r.name), r.oid))
+            .collect()
     }
 
     /// Pushes the objects and refs that bring the log's copy of `repo` up to the disk (E3), or

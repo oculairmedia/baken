@@ -161,6 +161,7 @@ impl Fixture {
             ops,
         );
         config.watch_debounce = Duration::from_hours(1);
+        core_projection::testing::set_sweep_interval(backend.clone(), 3_600_000);
         core_projection::testing::control_watch_changes(backend.clone());
         let network = InProcessNetwork::new();
         let store = Arc::new(RefusingStore::default());
@@ -237,9 +238,53 @@ async fn failed_reseed_does_not_hide_a_refused_export() {
     let error = handle.checkpoint().await.expect_err("refused recovery");
     assert!(error.to_string().contains("reseed read refused"), "{error}");
     assert!(!exported(&store, &agent).contains(&lost));
-    assert_eq!(export_positions(&store, &agent, &lost).1.len(), 1);
     handle.flush().await.expect("retry flush");
     assert!(exported(&store, &agent).contains(&lost));
+    node.shutdown().await;
+}
+
+#[tokio::test]
+async fn periodic_checkpoint_repairs_out_of_step_exporter_without_pending_paths() {
+    let Fixture {
+        _root,
+        backend,
+        store,
+        node,
+        agent,
+        lost,
+        ..
+    } = Fixture::new().await;
+
+    write_file(&backend, &lost, b"{\"text\":\"lost\"}\n").expect("lost");
+    store.refuse_once.store(true, Ordering::SeqCst);
+    let handle = node.agent(&agent);
+    let error = handle.checkpoint().await.expect_err("refused recovery");
+    assert!(error.to_string().contains("reseed read refused"), "{error}");
+    assert!(!exported(&store, &agent).contains(&lost));
+    assert_eq!(export_positions(&store, &agent, &lost).1.len(), 1);
+    for seq in 1..=500 {
+        handle
+            .append_feed(core_node::FeedEntry {
+                conversation_id: core_proto::ConversationId::new("refused-export"),
+                turn: format!("turn-{seq}"),
+                kind: "turn_closed".into(),
+                entry: br#"{"type":"turn_closed"}"#.to_vec(),
+                replaces_feed_seq: None,
+            })
+            .await
+            .expect("append feed");
+    }
+    eventually("periodic checkpoint", || {
+        let (file, checkpoints) = export_positions(&store, &agent, &lost);
+        checkpoints.len() > 1 && {
+            assert!(
+                file.is_some_and(|seq| seq < checkpoints[1]),
+                "periodic checkpoint preceded file export"
+            );
+            true
+        }
+    })
+    .await;
     node.shutdown().await;
 }
 
