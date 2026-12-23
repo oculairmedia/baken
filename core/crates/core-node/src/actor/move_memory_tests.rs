@@ -140,6 +140,32 @@ fn refuses_flat_markdown_beside_nested_repository() {
 }
 
 #[test]
+fn flat_repository_includes_memory_subdirectory() {
+    let temp = tempfile::tempdir().unwrap();
+    let flat = temp.path().join("memfs/agent-b");
+    let baseline = temp.path().join("baseline");
+    // Without its own repository, memory/ is part of the flat snapshot.
+    for repo in [&flat, &baseline] {
+        init(repo);
+        write(repo, "memory/notes.md", "tracked");
+        Gitoxide.commit_memory(repo, &[7; 32], 1).unwrap();
+        write(repo, "memory/new.md", "untracked");
+    }
+    Gitoxide.commit_memory(&baseline, &[7; 32], 2).unwrap();
+    run(temp.path(), &["agent-b"]).unwrap();
+    assert_eq!(
+        Gitoxide.refs(&flat).unwrap(),
+        Gitoxide.refs(&baseline).unwrap()
+    );
+    for path in ["memory/notes.md", "memory/new.md"] {
+        fs::remove_file(flat.join(path)).unwrap();
+    }
+    Gitoxide.checkout_head(&flat).unwrap();
+    assert_eq!(fs::read(flat.join("memory/notes.md")).unwrap(), b"tracked");
+    assert_eq!(fs::read(flat.join("memory/new.md")).unwrap(), b"untracked");
+}
+
+#[test]
 fn refuses_two_repositories() {
     let temp = tempfile::tempdir().unwrap();
     let flat = temp.path().join("memfs/agent-b");

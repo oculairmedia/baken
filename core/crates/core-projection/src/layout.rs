@@ -329,24 +329,47 @@ fn select_memory_repo(
     let has_nested = plain_dir(&nested)?;
     let nested_repo = has_nested && plain_dir(&nested.join(".git"))?;
     let flat_repo = plain_dir(&flat.join(".git"))?;
-    let nested_files = has_nested && !nested_repo && has_files(&nested)?;
-    let flat_memory = if flat_repo {
-        None
-    } else {
-        first_memory_path(&flat, |e| flat_entry(e, nested_repo), is_markdown_or_link)?
-    };
-    let presence = (
-        nested_repo || nested_files,
-        flat_repo || flat_memory.is_some(),
-    );
-    match presence {
-        (true, true) => Err(crate::ProjectionError::MemoryMoveRefused(format!(
+    // Without its own repository, memory/ is included in the flat snapshot.
+    let nested_present = nested_has_memory(&nested, has_nested && !flat_repo, nested_repo)?;
+    let flat_memory = flat_unversioned_memory(&flat, flat_repo, nested_repo)?;
+    let flat_present = flat_repo || flat_memory.is_some();
+    if nested_present && flat_present {
+        return Err(crate::ProjectionError::MemoryMoveRefused(format!(
             "memory checkpoint for agent {agent}: ambiguous memory in ./ and memory/; consolidate them into one memory repository before retrying"
-        ))),
-        (true, false) if nested_repo => Ok(Some(nested)),
-        (false, true) if flat_repo => Ok(Some(flat)),
+        )));
+    }
+    match (nested_repo, flat_repo) {
+        (true, _) => Ok(Some(nested)),
+        (_, true) => Ok(Some(flat)),
         _ => require_no_unversioned_memory(agent, &nested, flat_memory, has_nested),
     }
+}
+
+fn nested_has_memory(
+    nested: &Path,
+    has_nested: bool,
+    nested_repo: bool,
+) -> Result<bool, crate::ProjectionError> {
+    match (has_nested, nested_repo) {
+        (_, true) => Ok(true),
+        (true, false) => has_files(nested),
+        (false, false) => Ok(false),
+    }
+}
+
+fn flat_unversioned_memory(
+    flat: &Path,
+    flat_repo: bool,
+    nested_repo: bool,
+) -> Result<Option<String>, crate::ProjectionError> {
+    if flat_repo {
+        return Ok(None);
+    }
+    first_memory_path(
+        flat,
+        |entry| flat_entry(entry, nested_repo),
+        is_markdown_or_link,
+    )
 }
 
 fn has_files(dir: &Path) -> Result<bool, crate::ProjectionError> {
