@@ -137,8 +137,6 @@ sealed interface AppServerInboundFrame {
         @SerialName("idempotency_key") val idempotencyKey: String,
         val delta: JsonElement,
         @SerialName("subagent_id") val subagentId: String? = null,
-        /** The turn this delta belongs to, or null when the App Server did not name it. */
-        @SerialName("turn_id") val turnId: AppServerTurnId? = null,
     ) : AppServerInboundFrame {
         @Transient
         override val type: String = "stream_delta"

@@ -109,6 +109,8 @@ internal class ServerStartedTurnRelay(
     private fun closeOlderGenerations(generation: Long?) {
         if (generation == null || newestGeneration?.let { generation <= it } == true) return
         newestGeneration = generation
+        host.statuses.clear()
+        lastSequence.clear()
         open.keys.filter { key -> generations[key]?.let { it < generation } == true }
             .forEach { close(it, terminalObserved = false, why = "generation_changed") }
     }
@@ -117,16 +119,30 @@ internal class ServerStartedTurnRelay(
         val frame = received.frame
         closeOlderGenerations(received.connectionGeneration)
         val key = frame.runtime?.let { AppServerRuntimeScope(it.agentId, it.conversationId) } ?: return
+        if (!acceptLifecycle(key, received)) return
         closeIfLost(key, received)
         when (frame) {
             is AppServerInboundFrame.StreamDelta -> onDelta(key, frame, received)
-            is AppServerInboundFrame.TurnFinished -> {
-                open[key]?.fanout?.notifyObservers(frame.type, JsonObject(received.raw.filterKeys { it in TERMINAL_FIELDS }))
-                close(key, terminalObserved = true, why = frame.stopReason)
-            }
+            is AppServerInboundFrame.TurnFinished -> close(key, terminalObserved = true, why = frame.stopReason)
             is AppServerInboundFrame.UpdateLoopStatus -> onLoopStatus(key, received, frame.loopStatus)
             else -> Unit
         }
+    }
+
+    private val lastSequence = mutableMapOf<AppServerRuntimeScope, Long>()
+
+    private suspend fun acceptLifecycle(key: AppServerRuntimeScope, received: AppServerReceivedFrame): Boolean {
+        val prior = host.statuses[key]?.frame as? AppServerInboundFrame.UpdateLoopStatus
+        val known = prior?.loopStatus?.turnId
+        val frame = received.frame
+        val seq = frame.lifecycleSequence() ?: return true
+        val status = frame as? AppServerInboundFrame.UpdateLoopStatus
+        if (known == null && status?.loopStatus?.turnId == null) return true
+        if (!frame.isNewLifecycle(seq, lastSequence[key], prior)) return false
+        lastSequence[key] = seq
+        if (status == null) host.statuses.remove(key) else host.statuses[key] = received
+        delivery.publish(key, received)
+        return true
     }
 
     private suspend fun onDelta(key: AppServerRuntimeScope, frame: AppServerInboundFrame.StreamDelta, received: AppServerReceivedFrame) {
@@ -252,14 +268,15 @@ internal class ServerStartedTurnRelay(
     }
 
     /** One bad frame must not stop the relay for every conversation. */
-    private fun noteFailure(error: Throwable) {
-        if (error is kotlinx.coroutines.CancellationException) throw error
-        Telemetry.event(
-            "IrohNode", "turn.server_started_frame_failed",
-            "class" attr error::class.simpleName,
-            level = Telemetry.Level.WARN,
-        )
-    }
+}
+
+private fun noteFailure(error: Throwable) {
+    if (error is kotlinx.coroutines.CancellationException) throw error
+    Telemetry.event(
+        "IrohNode", "turn.server_started_frame_failed",
+        "class" attr error::class.simpleName,
+        level = Telemetry.Level.WARN,
+    )
 }
 
 private fun JsonObject.runOrNull(): RunId? =
@@ -306,4 +323,31 @@ internal const val SILENCE_CHECK_MS = 30_000L
 /** A server-started turn with no frame for this long lost its `turn_finished`: the engine's turn idle bound. */
 internal const val SERVER_TURN_SILENCE_MS = 300_000L
 
-private val TERMINAL_FIELDS = setOf("turn_id", "run_id", "stop_reason")
+internal suspend fun ViewerHandle.sendLifecycle(scope: AppServerRuntimeScope, received: AppServerReceivedFrame): Boolean {
+    val fields = JsonObject(received.raw.filterKeys { it in LIFECYCLE_FIELDS })
+    val type = received.frame.type ?: return false
+    return if (this is IrohViewerHandle) writeProtocolFrame(type, scope, fields)
+    else writeFrame(protocolFrame(type, scope, fields, null).toString())
+}
+
+private val LIFECYCLE_FIELDS = setOf("turn_id", "run_id", "stop_reason", "loop_status")
+
+private suspend fun TurnFanoutDelivery.publish(key: AppServerRuntimeScope, frame: AppServerReceivedFrame) {
+    for (viewer in viewersFor(key.conversationId)) {
+        val queue = observerWrites
+        if (queue == null) viewer.sendLifecycle(key, frame) else queue.enqueue(viewer) { viewer.sendLifecycle(key, frame) }
+    }
+}
+
+private fun AppServerInboundFrame.lifecycleSequence(): Long? = when (this) {
+    is AppServerInboundFrame.UpdateLoopStatus -> eventSeq
+    is AppServerInboundFrame.TurnFinished -> eventSeq
+    else -> null
+}
+
+private fun AppServerInboundFrame.isNewLifecycle(
+    seq: Long,
+    last: Long?,
+    prior: AppServerInboundFrame.UpdateLoopStatus?,
+): Boolean = seq > (last ?: Long.MIN_VALUE) &&
+    (this !is AppServerInboundFrame.TurnFinished || turnId == prior?.loopStatus?.turnId)

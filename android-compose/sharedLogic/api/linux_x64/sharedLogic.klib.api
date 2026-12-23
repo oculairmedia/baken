@@ -26864,7 +26864,7 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
     }
 
     final class StreamDelta : ca.oculair.baken.data.transport.appserver/AppServerInboundFrame { // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta|null[0]
-        constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, kotlin/Long, kotlin/String, kotlin/String, kotlinx.serialization.json/JsonElement, kotlin/String? = ..., ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? = ...) // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;kotlinx.serialization.json.JsonElement;kotlin.String?;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId?){}[0]
+        constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, kotlin/Long, kotlin/String, kotlin/String, kotlinx.serialization.json/JsonElement, kotlin/String? = ...) // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;kotlinx.serialization.json.JsonElement;kotlin.String?){}[0]
 
         final val delta // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.delta|{}delta[0]
             final fun <get-delta>(): kotlinx.serialization.json/JsonElement // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.delta.<get-delta>|<get-delta>(){}[0]
@@ -26880,8 +26880,6 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
             final fun <get-runtime>(): ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.runtime.<get-runtime>|<get-runtime>(){}[0]
         final val subagentId // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.subagentId|{}subagentId[0]
             final fun <get-subagentId>(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.subagentId.<get-subagentId>|<get-subagentId>(){}[0]
-        final val turnId // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.turnId|{}turnId[0]
-            final fun <get-turnId>(): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.turnId.<get-turnId>|<get-turnId>(){}[0]
         final val type // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.type|{}type[0]
             final fun <get-type>(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.type.<get-type>|<get-type>(){}[0]
 
@@ -26891,8 +26889,7 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
         final fun component4(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.component4|component4(){}[0]
         final fun component5(): kotlinx.serialization.json/JsonElement // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.component5|component5(){}[0]
         final fun component6(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.component6|component6(){}[0]
-        final fun component7(): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.component7|component7(){}[0]
-        final fun copy(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/String = ..., kotlinx.serialization.json/JsonElement = ..., kotlin/String? = ..., ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? = ...): ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.copy|copy(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;kotlinx.serialization.json.JsonElement;kotlin.String?;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId?){}[0]
+        final fun copy(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/String = ..., kotlinx.serialization.json/JsonElement = ..., kotlin/String? = ...): ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.copy|copy(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;kotlinx.serialization.json.JsonElement;kotlin.String?){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.toString|toString(){}[0]

@@ -215,23 +215,31 @@ class ConversationTurnFanoutTest {
     )
 
     @Test
-    fun serverIdentitySurvivesRestampingForBothViewers() = runTest {
-        val registry = ConnectionRegistry()
-        val first = CapturingSink()
-        val second = CapturingSink()
-        val initiator = viewer("conn-init", first)
-        registry.register(conversationId, initiator)
-        registry.register(conversationId, viewer("conn-obs", second))
-        val body = rawStreamDeltaBody(1, buildJsonObject {
-            put("message_type", "assistant_message")
-            put("content", "hello")
-        }).replaceFirst("{", "{\"turn_id\":\"server-T\",")
-        pump(fanoutFor(registry, initiator), listOf(RuntimeEventPayload.RemoteStreamFrame(
-            frameId = "f", messageId = null, messageType = null, body = body,
-        )))
-        for (sink in listOf(first, second)) {
-            val wire = json.parseToJsonElement(sink.frames().single()).jsonObject
-            assertEquals("server-T", wire["turn_id"]?.jsonPrimitive?.content)
+    fun statusBeforeDeltaReachesEveryViewerAndLateJoiner() = runTest {
+        val sinks = List(3) { CapturingSink() }
+        val viewers = sinks.mapIndexed { index, sink -> viewer("peer-$index", sink) }
+        viewers.last().feedReaderGate = { true }
+        val node = startedTurnNode { viewers.toSet() }
+        val status = ServerStartedTurnFixtures.envelope(EnvelopeType.LoopStatus) {
+            put("loop_status", buildJsonObject {
+                put("status", "PROCESSING_API_RESPONSE")
+                put("turn_id", "U")
+            })
+        }
+        node.frames.emit(ServerStartedTurnFixtures.decode(status))
+        kotlinx.coroutines.yield()
+        testScheduler.runCurrent()
+        val joining = CapturingSink()
+        assertTrue(node.host.replayLoopStatus(ServerStartedTurnFixtures.CONVERSATION, viewer("late", joining)))
+        node.frames.emit(ServerStartedTurnFixtures.decode(ServerStartedTurnFixtures.assistant("hello")))
+        node.frames.emit(ServerStartedTurnFixtures.turnFinished())
+        testScheduler.runCurrent()
+        assertTrue(journalEntries(node.journal).none { it.kind == "turn_closed" })
+        for (sink in sinks + joining) {
+            val frames = sink.frames().map { json.parseToJsonElement(it).jsonObject }
+            val active = frames.single { it.text("type") == "update_loop_status" }
+            assertEquals("U", active.getValue("loop_status").jsonObject.text("turn_id"))
+            assertTrue(frames.none { it.text("type") == "turn_finished" })
         }
     }
 

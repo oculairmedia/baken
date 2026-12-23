@@ -5,6 +5,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RunId
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
+import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import kotlinx.coroutines.flow.Flow
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.util.Telemetry
@@ -234,6 +235,7 @@ class NodeTurnHost internal constructor(
         clientTurns[conversation]?.any { it.clientMessageId in clientMessageIds } == true
 
     /** Each conversation's relayed turn whose run is bound and not finished. */
+    internal val statuses = ConcurrentHashMap<AppServerRuntimeScope, AppServerReceivedFrame>()
     private val runningTurns = ConcurrentHashMap<String, IrohRelayedTurnProtocol>()
 
     internal fun markRunning(protocol: IrohRelayedTurnProtocol) {
@@ -249,8 +251,11 @@ class NodeTurnHost internal constructor(
      * Tells [viewer], which just started viewing [conversation], about the turn running there:
      * the same `update_loop_status` (active_run_ids, client_message_ids_by_run_id) its initiator got.
      */
-    internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle): Boolean =
-        runningTurns[conversation.value]?.replayLoopStatusTo(viewer) ?: false
+    internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle): Boolean {
+        val snapshot = statuses.entries.singleOrNull { it.key.conversationId == conversation.value }
+        if (snapshot != null) return viewer.sendLifecycle(snapshot.key, snapshot.value)
+        return runningTurns[conversation.value]?.replayLoopStatusTo(viewer) ?: false
+    }
 
     /**
      * Runs [turn] on the node scope and waits for it. If the caller (the initiator's connection)

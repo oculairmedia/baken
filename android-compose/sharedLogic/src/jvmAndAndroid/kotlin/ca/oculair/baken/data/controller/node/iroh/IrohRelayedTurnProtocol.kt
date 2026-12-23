@@ -18,7 +18,7 @@ import ca.oculair.baken.util.Telemetry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.onEach
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
@@ -150,14 +150,10 @@ internal class IrohRelayedTurnProtocol(
         if (ack.accepted) afterAccepted()
     }
 
-    fun noteAuthority(received: ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame) {
-        when (val frame = received.frame) {
-            is ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.UpdateLoopStatus -> serverTurn = frame.loopStatus.turnId
-            is ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.StreamDelta -> {
-                if (frame.subagentId == null) serverTurn = frame.turnId
-            }
-            else -> Unit
-        }
+    fun acceptsAuthority(received: ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame): Boolean {
+        val frame = received.frame
+        if (frame is AppServerInboundFrame.UpdateLoopStatus) frame.loopStatus.turnId?.let { serverTurn = it }
+        return frame !is AppServerInboundFrame.TurnFinished || serverTurn == null || frame.turnId == serverTurn
     }
 
     /** Before the fanout forwards [draft]: settle the ack if the engine has not reported it yet. */
@@ -379,7 +375,7 @@ internal suspend fun relayTurn(
     val postTurnScope = protocol.postTurnScope
     val runtime = protocol.runtime
     val frames = controller.observeRuntimeFrames()?.filter { it.frame.runtime?.sameRuntimeAs(runtime) == true }
-    val tap = ServerFrameTap.open(frames?.onEach(protocol::noteAuthority), postTurnScope ?: this)
+    val tap = ServerFrameTap.open(frames?.filter(protocol::acceptsAuthority), postTurnScope ?: this)
     var tapHandedOff = false
     try {
         val relay = OrderedTurnRelay(protocol.fanout, protocol, tap)

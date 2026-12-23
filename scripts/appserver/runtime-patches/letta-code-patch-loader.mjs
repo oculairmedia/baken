@@ -4213,17 +4213,6 @@ function cronPlacement(state) {
 
 // Weak ownership ensures old correlations cannot leak into the next lease.
 const turnIdentity = exactOncePatch("lcp-turn-identity", [{
-  token: `  const observe = () => {
-    if (notifyObservers)
-      notifyStreamObservers(listener, message, runtimeScope);`,
-  replacement: `  if (message.type === "stream_delta" && !message.subagent_id && !Object.hasOwn(message, "turn_id")) {
-    const owner = listener && getConversationRuntime(listener, runtimeScope.agent_id, runtimeScope.conversation_id);
-    message = { ...message, turn_id: owner?.turnLifecycle.currentLease?.id };
-  }
-  const observe = () => {
-    if (notifyObservers)
-      notifyStreamObservers(listener, message, runtimeScope);`,
-}, {
   token: 'function buildLoopStatus(runtime, params) {',
   replacement: `var authorityTurnInputs = new WeakMap;
 function authorityTurnIdentity(lease) {

@@ -21,6 +21,8 @@ Gate implementation on real AS stale, duplicate and crash probes. Then verify bo
 
 People can stop a continuing answer without stopping the next one.
 
+**Release condition:** Ship this host and the new Android, desktop and web clients together. A fallback `turn_finished` omits `turn_id` when no App Server identity was observed. Installed clients (including e2d3db112d and 2ddf805964) require the field. Only `update_loop_status` and matching `turn_finished` establish Stop authority; never use a stream delta or timeline row id.
+
 ## 2. Record turns without viewers
 
 **Discovery, CrashClose**: host subscribes by scoped sync at boot and reconnect for every journal and schedule target, and before enabling new targets. Serialize feed writes per scope. Attach stable terminal consumer ID to host inputs; ACK only after durable commit. Backfill missed stored transcript by message ID. Open on AS start or active sync, never admission. Only matching parent terminal or recorded outcome closes once. Replace inferred closes and `closeOrphaned`: confirmed idle or new turn supersedes old, settling its rows with unknown outcome until matched evidence arrives. Schedule offline and reopen later: the answer appears once.

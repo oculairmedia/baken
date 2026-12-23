@@ -166,8 +166,6 @@ internal class IrohViewerHandle(
     }
 }
 
-internal const val RELAY_SERVER_TURN = "__baken_server_turn"
-
 /** The `stream_delta` envelope around an already-tagged [delta], stamped with [eventSeq]. */
 internal fun streamDeltaFrame(runtime: AppServerRuntimeScope, delta: JsonObject, eventSeq: Long): String =
     buildJsonObject {
@@ -176,8 +174,7 @@ internal fun streamDeltaFrame(runtime: AppServerRuntimeScope, delta: JsonObject,
         put("event_seq", eventSeq)
         put("emitted_at", Instant.now().toString())
         put("idempotency_key", "iroh-delta-${UUID.randomUUID()}")
-        delta[RELAY_SERVER_TURN]?.let { put("turn_id", it) }
-        put("delta", JsonObject(delta - RELAY_SERVER_TURN))
+        put("delta", delta)
     }.toString()
 
 /**

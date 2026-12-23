@@ -10,6 +10,9 @@ import ca.oculair.baken.data.transport.appserver.DefaultAppServerClient
 import ca.oculair.baken.data.transport.appserver.KtorAppServerWebSocketTransport
 import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.data.transport.appserver.observation.ObservedServerTurns
+import ca.oculair.baken.data.transport.appserver.observation.ServerTurnState
+import ca.oculair.baken.data.transport.iroh.IrohFrameCodec
+import kotlinx.coroutines.sync.Mutex
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.WebSockets
@@ -37,7 +40,17 @@ import kotlinx.serialization.json.put
 class HostStopRuntimeTest {
     private val json = AppServerProtocol.json
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val turns = ObservedServerTurns()
+    private val peers = List(2) { ObservedServerTurns() }
+    private val viewers = peers.mapIndexed { index, peer ->
+        val decoder = IrohFrameCodec.Decoder(IrohFrameCodec.DEFAULT_MAX_FRAME_BYTES, IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES)
+        val sink = object : ViewerFrameSink {
+            override suspend fun writeAll(bytes: ByteArray) {
+                decoder.feed(bytes).forEach { peer.observe(AppServerProtocol.decodeFrame(it)) }
+            }
+        }
+        IrohViewerHandle("client-$index", sink, IrohEventSeqAllocator.newConnectionSeq(), Mutex(), { false },
+            IrohFrameCodec.DEFAULT_MAX_FRAME_BYTES)
+    }.toSet()
     private val ends = Channel<AppServerInboundFrame.TurnFinished>(Channel.UNLIMITED)
     private val router = AdminRpcRouter()
 
@@ -77,9 +90,9 @@ class HostStopRuntimeTest {
         try {
             val client = DefaultAppServerClient(socket, parentScope = scope)
             ConversationAdminHandlers.register(router, NativeReadTiers(nativeClient = client))
+            NodeTurnHost(scope).relayServerStartedTurns(client.events, TurnFanoutDelivery(viewersFor = { viewers }))
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 client.events.collect {
-                    turns.observe(it)
                     (it.frame as? AppServerInboundFrame.TurnFinished)?.let { end -> ends.send(end) }
                 }
             }
@@ -90,17 +103,18 @@ class HostStopRuntimeTest {
                 val payload = AppServerInputPayload.CreateMessage(listOf(message))
                 client.input(AppServerCommand.Input(runtime, payload, text))
             }
-            start("first")
-            val ended = ends.receive()
-            assertEquals("end_turn", ended.stopReason)
-            start("HOLD-second")
-            observed(runtime)
-            assertEquals("stale_turn", stop(runtime, requireNotNull(ended.turnId)))
-            process.outputStream.write("release\n".toByteArray())
+            start("HOLD-first")
+            val first = observed(runtime)
+            process.outputStream.write("first\n".toByteArray())
             process.outputStream.flush()
-            assertEquals("end_turn", ends.receive().stopReason)
-            start("HOLD-third")
+            val ended = ends.receive()
+            assertEquals(first, ended.turnId)
+            assertEquals("end_turn", ended.stopReason)
+            peers.forEach { peer -> peer.running.first { it[runtime] == ServerTurnState.Idle } }
+            start("HOLD-second")
             val current = observed(runtime)
+            check(first != current)
+            assertEquals("stale_turn", stop(runtime, requireNotNull(ended.turnId)))
             assertEquals("accepted", stop(runtime, current))
             val cancelled = ends.receive()
             assertEquals(current, cancelled.turnId)
@@ -111,8 +125,10 @@ class HostStopRuntimeTest {
         }
     }
 
-    private suspend fun observed(runtime: AppServerRuntimeScope): AppServerTurnId =
-        turns.running.first { runtime in it }.getValue(runtime)
+    private suspend fun observed(runtime: AppServerRuntimeScope): AppServerTurnId = peers.map { peer ->
+        val state = peer.running.first { it[runtime] is ServerTurnState.Running }
+        (state.getValue(runtime) as ServerTurnState.Running).id
+    }.distinct().single()
 
     private suspend fun stop(runtime: AppServerRuntimeScope, turn: AppServerTurnId): String {
         val params = buildJsonObject {
