@@ -51,6 +51,25 @@ import kotlinx.serialization.json.put
 class AppServerTurnEngineBusyReleaseTest {
 
     @Test
+    fun syncRepliesDoNotRefreshIdleDeadline() = runTest {
+        val client = FakeBusyClient()
+        val engine = AppServerTurnEngine(
+            client = client,
+            turnIdleTimeoutMs = 1_000,
+            nowMs = { testScheduler.currentTime },
+        )
+        backgroundScope.launch { engine.runTurn(command).collect() }
+        runCurrent()
+        assertTrue(engine.isBusy("agent-1", "conv-1"))
+        repeat(4) {
+            advanceTimeBy(300)
+            client.emit(AppServerInboundFrame.SyncResponse("sync-$it", AppServerRuntimeScope("agent-1", "conv-1"), true))
+            runCurrent()
+        }
+        assertFalse(engine.isBusy("agent-1", "conv-1"), "sync replies must not extend a dead turn")
+    }
+
+    @Test
     fun completedTerminalReleasesBusyEvenWhileLaterFramesKeepArriving() = runTest {
         val client = FakeBusyClient()
         // Use the production-representative settle window so the regression is real.
