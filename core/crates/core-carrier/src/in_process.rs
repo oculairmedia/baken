@@ -22,10 +22,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
+use crate::runtime::Instant;
 use async_trait::async_trait;
 use core_proto::NodeId;
 use tokio::sync::{mpsc, watch};
-use tokio::time::Instant;
 
 use crate::{
     AcceptedLink, AccessDecision, AppClose, CallLane, CallSource, Carrier, CarrierError,
@@ -267,7 +267,7 @@ impl Carrier for InProcessCarrier {
                 shared: Arc::clone(&shared),
             }),
         };
-        tokio::spawn(async move { protocols.serve(accepted).await });
+        crate::runtime::spawn(async move { protocols.serve(accepted).await });
         Ok(DialedLink {
             link: shell,
             inbound: Box::new(Rx::new(to_shell_rx, &shared)),
@@ -287,7 +287,7 @@ impl Carrier for InProcessCarrier {
         let (dialler, dialler_inner) = tokio::io::duplex(STREAM_BUFFER);
         let (node, node_inner) = tokio::io::duplex(STREAM_BUFFER);
         let relay_shared = Arc::clone(&shared);
-        tokio::spawn(async move {
+        crate::runtime::spawn(async move {
             let mut a = dialler_inner;
             let mut b = node_inner;
             tokio::select! {
@@ -304,7 +304,7 @@ impl Carrier for InProcessCarrier {
             control: Arc::new(node_end),
             stream: Box::new(node),
         };
-        tokio::spawn(async move { protocols.serve_stream(accepted).await });
+        crate::runtime::spawn(async move { protocols.serve_stream(accepted).await });
         Ok(StreamLink {
             control: Arc::new(StreamEnd {
                 shared,
@@ -557,7 +557,7 @@ impl Rx {
                 envelope = self.receiver.recv() => {
                     let envelope = envelope?;
                     if let Some(at) = envelope.deliver_at {
-                        tokio::time::sleep_until(at).await;
+                        crate::runtime::sleep_until(at).await;
                         if matches!(*self.closure.borrow(), Some(LinkClosure::Lost)) {
                             return None;
                         }

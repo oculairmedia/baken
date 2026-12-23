@@ -63,7 +63,7 @@ impl State {
             closure,
         });
         let watcher = Arc::clone(&state);
-        tokio::spawn(async move {
+        core_carrier::runtime::spawn(async move {
             let error = watcher.connection.closed().await;
             watcher.record(closure_of(&error).unwrap_or(LinkClosure::Lost));
         });
@@ -222,7 +222,7 @@ impl FrameSink for StreamSink {
 }
 
 /// The reading half of one stream. A protocol error in the stream ends it (the source completes).
-struct StreamSource {
+pub(crate) struct StreamSource {
     recv: RecvStream,
     state: Arc<State>,
     decoder: Option<FrameDecoder>,
@@ -244,41 +244,67 @@ impl StreamSource {
     }
 }
 
-#[async_trait]
-impl FrameSource for StreamSource {
-    async fn recv(&mut self) -> Option<Frame> {
+impl StreamSource {
+    pub(crate) async fn receive(&mut self) -> Result<Option<Frame>, CarrierError> {
         loop {
             if let Some(frame) = self.pending.pop_front() {
-                return Some(frame);
+                return Ok(Some(frame));
             }
-            let decoder = self.decoder.as_mut()?;
+            let Some(decoder) = self.decoder.as_mut() else {
+                return Ok(None);
+            };
             if !self.widened && self.encoding.parts_allowed() {
                 decoder.set_limits(Limits::DEFAULT);
                 self.widened = true;
             }
-            if let Ok(Some(chunk)) = self.recv.read_chunk(READ_CHUNK).await {
-                if let Ok(frames) = decoder.push(&chunk) {
-                    self.pending.extend(frames.into_iter().map(Frame::from));
-                } else {
-                    self.decoder = None;
-                    let _ = self.recv.stop(VarInt::from_u32(0));
+            match self.recv.read_chunk(READ_CHUNK).await {
+                Ok(Some(chunk)) => match decoder.push(&chunk) {
+                    Ok(frames) => self.pending.extend(frames.into_iter().map(Frame::from)),
+                    Err(error) => {
+                        self.decoder = None;
+                        let _ = self.recv.stop(VarInt::from_u32(0));
+                        return Err(CarrierError::Frame(error.to_string()));
+                    }
+                },
+                Ok(None) => {
+                    self.state.record_if_closed();
+                    return self
+                        .decoder
+                        .take()
+                        .expect("active decoder")
+                        .finish()
+                        .map(|()| None)
+                        .map_err(|error| CarrierError::Frame(error.to_string()));
                 }
-            } else {
-                self.decoder = None;
-                // The lane ended: if the connection is already closed, its closure is recorded
-                // before this source reports the end, so a reader that sees the end sees why.
-                self.state.record_if_closed();
+                Err(error) => {
+                    self.decoder = None;
+                    self.state.record_if_closed();
+                    if let Some(closure) = self.state.closure() {
+                        if closure == LinkClosure::App(AppClose::closed()) {
+                            return Ok(None);
+                        }
+                        return Err(CarrierError::Closed(closure));
+                    }
+                    return Err(CarrierError::Frame(error.to_string()));
+                }
             }
         }
     }
 }
 
+#[async_trait]
+impl FrameSource for StreamSource {
+    async fn recv(&mut self) -> Option<Frame> {
+        self.receive().await.ok().flatten()
+    }
+}
+
 /// Opens the dialler's lanes on a fresh connection: the control stream, then the push stream with
 /// its send half finished at once (that FIN is what lets the node accept both).
-pub(crate) async fn dial_lanes(
+pub(crate) async fn open_lanes(
     connection: Connection,
     expected: NodeId,
-) -> Result<DialedLink, CarrierError> {
+) -> Result<crate::SplitDial, CarrierError> {
     let remote = node_id(connection.remote_id());
     if remote != expected {
         connection.close(VarInt::from_u32(0), b"closed");
@@ -302,18 +328,8 @@ pub(crate) async fn dial_lanes(
 
     // A dialler always reassembles parts and may always send them (it advertises `frame_part`).
     let encoding = Encoding::new(true);
-    let (inbound_tx, inbound_rx) = mpsc::unbounded_channel();
-    for (lane, recv) in [(Lane::Control, control_recv), (Lane::Push, push_recv)] {
-        let mut source = StreamSource::new(recv, &state, &encoding);
-        let tx = inbound_tx.clone();
-        tokio::spawn(async move {
-            while let Some(frame) = source.recv().await {
-                if tx.send((lane, frame)).is_err() {
-                    break;
-                }
-            }
-        });
-    }
+    let control = crate::ReceiveLane(StreamSource::new(control_recv, &state, &encoding));
+    let push = crate::ReceiveLane(StreamSource::new(push_recv, &state, &encoding));
     let link = Arc::new(DialEnd {
         control: StreamSink::new(control_send, &state, &encoding),
         state,
@@ -322,9 +338,36 @@ pub(crate) async fn dial_lanes(
         encoding,
         _push_send: push_send,
     });
+    Ok(crate::SplitDial {
+        link,
+        control,
+        push,
+    })
+}
+
+pub(crate) async fn dial_lanes(
+    connection: Connection,
+    expected: NodeId,
+) -> Result<DialedLink, CarrierError> {
+    let crate::SplitDial {
+        link,
+        control,
+        push,
+    } = open_lanes(connection, expected).await?;
+    let (tx, rx) = mpsc::unbounded_channel();
+    for (lane, mut source) in [(Lane::Control, control), (Lane::Push, push)] {
+        let tx = tx.clone();
+        core_carrier::runtime::spawn(async move {
+            while let Ok(Some(frame)) = source.receive().await {
+                if tx.send((lane, frame)).is_err() {
+                    break;
+                }
+            }
+        });
+    }
     Ok(DialedLink {
         link,
-        inbound: Box::new(Inbound(inbound_rx)),
+        inbound: Box::new(Inbound(rx)),
     })
 }
 
@@ -428,7 +471,7 @@ impl ProtocolHandler for RouterAdapter {
         if self.protocols.is_stream(&alpn) {
             // A byte-stream protocol: the dialler's first stream is the whole link.
             let Ok(Ok((send, recv))) =
-                tokio::time::timeout(LANE_SETUP, connection.accept_bi()).await
+                core_carrier::runtime::timeout(LANE_SETUP, connection.accept_bi()).await
             else {
                 return Ok(());
             };
@@ -443,7 +486,7 @@ impl ProtocolHandler for RouterAdapter {
             self.protocols.serve_stream(link).await;
             return Ok(());
         }
-        let lanes = tokio::time::timeout(LANE_SETUP, async {
+        let lanes = core_carrier::runtime::timeout(LANE_SETUP, async {
             let control = connection.accept_bi().await?;
             let push = connection.accept_bi().await?;
             Ok::<_, ConnectionError>((control, push))
@@ -454,7 +497,7 @@ impl ProtocolHandler for RouterAdapter {
             return Ok(());
         };
         // The push lane's receive half carries only the dialler's FIN; read at most one byte.
-        tokio::spawn(async move {
+        core_carrier::runtime::spawn(async move {
             let mut byte = [0_u8; 1];
             let _ = push_recv.read(&mut byte).await;
         });
@@ -658,5 +701,50 @@ mod closure_tests {
             Some(LinkClosure::Lost)
         );
         assert_eq!(closure_of(&ConnectionError::LocallyClosed), None);
+    }
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod receive_tests {
+    use super::*;
+    use iroh::{Endpoint, RelayMode, endpoint::presets};
+
+    #[tokio::test]
+    async fn split_lanes_preserve_decode_and_receive_failures() {
+        let alpn = b"split-receive-test";
+        let server = Endpoint::builder(presets::Minimal)
+            .relay_mode(RelayMode::Disabled)
+            .alpns(vec![alpn.to_vec()])
+            .bind()
+            .await
+            .unwrap();
+        let client = Endpoint::builder(presets::Minimal)
+            .relay_mode(RelayMode::Disabled)
+            .bind()
+            .await
+            .unwrap();
+        let addr = server.addr();
+        let (dial, accepted) = tokio::join!(client.connect(addr, alpn), async {
+            server.accept().await.unwrap().await.unwrap()
+        });
+        let dial = open_lanes(dial.unwrap(), crate::node_id(server.id()))
+            .await
+            .unwrap();
+        let mut control = dial.control;
+        let mut push = dial.push;
+        dial.link.send_control(Frame::new("request")).await.unwrap();
+        let (mut control_send, _control_recv) = accepted.accept_bi().await.unwrap();
+        let (mut push_send, _push_recv) = accepted.accept_bi().await.unwrap();
+        // Push is deliberately unread while control receives a valid frame and then a bad one.
+        push_send.write_all(&[0, 0, 0, 1, b'p']).await.unwrap();
+        control_send.write_all(&[0, 0, 0, 1, b'c']).await.unwrap();
+        assert_eq!(control.receive().await.unwrap().unwrap().as_str(), "c");
+        control_send.write_all(&[0, 0, 0, 1, 0xff]).await.unwrap();
+        assert!(
+            matches!(control.receive().await, Err(CarrierError::Frame(reason)) if reason.contains("UTF-8"))
+        );
+        assert_eq!(push.receive().await.unwrap().unwrap().as_str(), "p");
+        push_send.reset(VarInt::from_u32(9)).unwrap();
+        assert!(matches!(push.receive().await, Err(CarrierError::Frame(_))));
     }
 }

@@ -19,6 +19,9 @@ serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "rt", "macros", "time", "io-util"] }
 
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+n0-future = "0.3.2"
+
 [dev-dependencies]
 # Turns the contract suite on for this crate's own tests.
 core-carrier = { path = ".", features = ["contract-suite"] }

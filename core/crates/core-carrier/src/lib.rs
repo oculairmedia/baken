@@ -46,3 +46,6 @@ pub use link::{
 pub use redial::LinkActivity;
 pub use router::{ProtocolHandler, Protocols, ProtocolsBuilder};
 pub use stream::{ByteStream, StreamHandler, StreamLink};
+
+#[doc(hidden)]
+pub mod runtime;
