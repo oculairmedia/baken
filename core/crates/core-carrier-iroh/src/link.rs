@@ -258,36 +258,51 @@ impl StreamSource {
                 self.widened = true;
             }
             match self.recv.read_chunk(READ_CHUNK).await {
-                Ok(Some(chunk)) => match decoder.push(&chunk) {
-                    Ok(frames) => self.pending.extend(frames.into_iter().map(Frame::from)),
-                    Err(error) => {
-                        self.decoder = None;
-                        let _ = self.recv.stop(VarInt::from_u32(0));
-                        return Err(CarrierError::Frame(error.to_string()));
-                    }
-                },
-                Ok(None) => {
-                    self.state.record_if_closed();
-                    return self
-                        .decoder
-                        .take()
-                        .expect("active decoder")
-                        .finish()
-                        .map(|()| None)
-                        .map_err(|error| CarrierError::Frame(error.to_string()));
+                Ok(Some(chunk)) => {
+                    let frames = decoder.push(&chunk);
+                    self.accept_decoded(frames)?;
                 }
-                Err(error) => {
-                    self.decoder = None;
-                    self.state.record_if_closed();
-                    if let Some(closure) = self.state.closure() {
-                        if closure == LinkClosure::App(AppClose::closed()) {
-                            return Ok(None);
-                        }
-                        return Err(CarrierError::Closed(closure));
-                    }
-                    return Err(CarrierError::Frame(error.to_string()));
-                }
+                Ok(None) => return self.finish_receive(),
+                Err(error) => return self.receive_failure(&error),
             }
+        }
+    }
+
+    fn accept_decoded(
+        &mut self,
+        frames: Result<Vec<String>, core_proto::codec::FrameError>,
+    ) -> Result<(), CarrierError> {
+        match frames {
+            Ok(frames) => self.pending.extend(frames.into_iter().map(Frame::from)),
+            Err(error) => {
+                self.decoder = None;
+                let _ = self.recv.stop(VarInt::from_u32(0));
+                return Err(CarrierError::Frame(error.to_string()));
+            }
+        }
+        Ok(())
+    }
+
+    fn finish_receive(&mut self) -> Result<Option<Frame>, CarrierError> {
+        self.state.record_if_closed();
+        self.decoder
+            .take()
+            .expect("active decoder")
+            .finish()
+            .map(|()| None)
+            .map_err(|error| CarrierError::Frame(error.to_string()))
+    }
+
+    fn receive_failure(
+        &mut self,
+        error: &impl std::fmt::Display,
+    ) -> Result<Option<Frame>, CarrierError> {
+        self.decoder = None;
+        self.state.record_if_closed();
+        match self.state.closure() {
+            Some(closure) if closure == LinkClosure::App(AppClose::closed()) => Ok(None),
+            Some(closure) => Err(CarrierError::Closed(closure)),
+            None => Err(CarrierError::Frame(error.to_string())),
         }
     }
 }

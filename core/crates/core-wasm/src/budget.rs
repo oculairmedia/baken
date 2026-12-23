@@ -11,7 +11,11 @@ const BULK_POOL: usize = 5 * MIB;
 pub(crate) struct Process {
     control: Cell<usize>,
     bulk: Cell<usize>,
-    oversized: Cell<bool>,
+    // Queued payload ceiling: 8 MiB ordinary + two 32 MiB slots = 75,497,472 bytes.
+    // Allowing for Vec growth up to 64 MiB per oversized frame, the queued string
+    // capacity bound is 142,606,336 bytes; this excludes metadata and in-flight decoding.
+    oversized_control: Cell<bool>,
+    oversized_bulk: Cell<bool>,
     changed: Event,
 }
 
@@ -61,12 +65,7 @@ impl Lane {
             if self.closed.get() {
                 return false;
             }
-            let (used, max) = self.pool();
-            if !self.alone.get()
-                && self.count.get() < 128
-                && self.bytes() < self.limit
-                && (used.get() < max || self.count.get() == 0 && !self.process.oversized.get())
-            {
+            if self.can_read() {
                 return true;
             }
             changed.await;
@@ -86,16 +85,39 @@ impl Lane {
         }
     }
 
+    fn oversized_slot(&self) -> &Cell<bool> {
+        if self.control {
+            &self.process.oversized_control
+        } else {
+            &self.process.oversized_bulk
+        }
+    }
+
+    fn has_queue_room(&self) -> bool {
+        !self.alone.get() && self.count.get() < 128
+    }
+
+    fn can_take_oversized(&self) -> bool {
+        self.count.get() == 0 && !self.oversized_slot().get()
+    }
+
+    fn can_read(&self) -> bool {
+        let (used, max) = self.pool();
+        let has_credit = used.get() < max || self.can_take_oversized();
+        let has_lane_room = self.has_queue_room() && self.bytes() < self.limit;
+        has_lane_room && has_credit
+    }
+
     fn try_reserve(self: &Rc<Self>, bytes: usize) -> Option<Credit> {
         let (used, max) = self.pool();
         let ordinary = self.bytes() + bytes <= self.limit && used.get() + bytes <= max;
-        if self.alone.get() || self.count.get() == 128 {
+        if !self.has_queue_room() {
             return None;
         }
         if ordinary {
             used.set(used.get() + bytes);
-        } else if self.count.get() == 0 && !self.process.oversized.get() {
-            self.process.oversized.set(true);
+        } else if self.can_take_oversized() {
+            self.oversized_slot().set(true);
             self.alone.set(true);
         } else {
             return None;
@@ -125,7 +147,7 @@ impl Drop for Credit {
             let (used, _) = lane.pool();
             used.set(used.get() - self.bytes);
         } else {
-            lane.process.oversized.set(false);
+            lane.oversized_slot().set(false);
             lane.alone.set(false);
         }
         lane.process.changed.notify(usize::MAX);
@@ -139,6 +161,25 @@ mod tests {
         future::Future,
         task::{Context, Poll, Waker},
     };
+
+    #[test]
+    fn oversized_control_can_pass_while_push_holds_its_slot() {
+        let process = Rc::new(Process::default());
+        let push = Lane::new(Rc::clone(&process), false, 2 * MIB);
+        let control = Lane::new(Rc::clone(&process), true, MIB);
+        let bulk = push.try_reserve(3 * MIB).unwrap();
+        let mut reserve = std::pin::pin!(control.reserve(MIB + 1));
+        let mut cx = Context::from_waker(Waker::noop());
+        let Poll::Ready(Some(reply)) = reserve.as_mut().poll(&mut cx) else {
+            panic!("bulk must not block oversized control");
+        };
+        assert_eq!(push.bytes(), 3_145_728);
+        assert_eq!(control.bytes(), 1_048_577);
+        drop(bulk);
+        assert!(process.oversized_control.get());
+        drop(reply);
+        assert!(!process.oversized_control.get());
+    }
 
     #[test]
     fn stalled_lane_releases_exact_credit_and_oversized_is_alone() {
@@ -164,7 +205,7 @@ mod tests {
         drop(oversized);
         assert_eq!(push.bytes(), 0);
         assert_eq!(process.bulk.get(), 0);
-        assert!(!process.oversized.get());
+        assert!(!process.oversized_bulk.get());
         let mut closed = std::pin::pin!(push.reserve(1));
         assert!(matches!(closed.as_mut().poll(&mut cx), Poll::Ready(None)));
     }

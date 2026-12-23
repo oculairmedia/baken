@@ -102,7 +102,8 @@ impl EndpointUse {
     }
 
     fn borrow(&self) -> Option<(Self, Receiver<()>)> {
-        if !self.is_primary() || !self.active() || self.slot.borrow().is_some() {
+        let can_lend = self.is_primary() && self.active();
+        if !can_lend || self.slot.borrow().is_some() {
             return None;
         }
         let (cancel, signal) = async_channel::bounded(1);
@@ -273,6 +274,15 @@ impl IrohAppServerSession {
     }
 }
 
+impl IrohAppServerSession {
+    fn can_send_command(&self, payload: &str) -> bool {
+        if !self.lease.active() {
+            return false;
+        }
+        self.lease.is_primary() || read_only_command(payload)
+    }
+}
+
 #[wasm_bindgen]
 impl IrohAppServerSession {
     pub async fn connect(
@@ -330,11 +340,10 @@ impl IrohAppServerSession {
 
     pub fn open_sibling(&self, text: &str) -> Result<js_sys::Promise, JsError> {
         let remote = target(text)?;
-        if remote.to_string() != text
-            || remote == self.host
-            || remote == self.node.id()
-            || self.link.closure().is_some()
-        {
+        let canonical = remote.to_string() == text;
+        let distinct_peer = remote != self.host && remote != self.node.id();
+        let valid_target = canonical && distinct_peer;
+        if !valid_target || self.link.closure().is_some() {
             return Err(JsError::new("invalid sibling endpoint"));
         }
         let (lease, cancelled) = self
@@ -364,7 +373,7 @@ impl IrohAppServerSession {
     }
 
     pub async fn send_control(&self, payload: &str) -> Result<(), JsError> {
-        if !self.lease.active() || (!self.lease.is_primary() && !read_only_command(payload)) {
+        if !self.can_send_command(payload) {
             return Err(JsError::new("command unavailable on this session"));
         }
         if !self.parts.load(Ordering::Acquire) && payload.len() > Limits::PRE_AUTH.max_frame_bytes()
@@ -435,41 +444,64 @@ struct FramedSide {
     queue: Option<Queue>,
 }
 
+async fn read_side(
+    mut recv: impl tokio::io::AsyncRead + Unpin,
+    tx: Sender<(Event, Credit)>,
+    credit: Rc<Lane>,
+    limits: Limits,
+) {
+    let mut decoder = FrameDecoder::new(limits);
+    let mut buffer = [0; 8192];
+    while credit.ready().await {
+        let frames = match recv.read(&mut buffer).await {
+            Ok(0) => return report_side_error(&tx, &credit, decoder.finish()).await,
+            Ok(n) => decoder.push(&buffer[..n]).map_err(|err| err.to_string()),
+            Err(err) => Err(err.to_string()),
+        };
+        if !enqueue_side_frames(&tx, &credit, frames).await {
+            return;
+        }
+    }
+}
+
+async fn report_side_error(
+    tx: &Sender<(Event, Credit)>,
+    credit: &Rc<Lane>,
+    result: Result<(), core_proto::codec::FrameError>,
+) {
+    if let Err(error) = result {
+        let _ = enqueue(tx, credit, Err(error.to_string())).await;
+    }
+}
+
+async fn enqueue_side_frames(
+    tx: &Sender<(Event, Credit)>,
+    credit: &Rc<Lane>,
+    frames: Result<Vec<String>, String>,
+) -> bool {
+    let frames = match frames {
+        Ok(frames) => frames,
+        Err(error) => {
+            let _ = enqueue(tx, credit, Err(error)).await;
+            return false;
+        }
+    };
+    for frame in frames {
+        if !enqueue(tx, credit, Ok(frame)).await {
+            return false;
+        }
+    }
+    true
+}
+
 impl FramedSide {
     fn new(link: StreamLink, max: usize) -> Self {
-        let (mut recv, send) = tokio::io::split(link.stream);
+        let (recv, send) = tokio::io::split(link.stream);
         let limits = Limits::new(max, max).expect("valid protocol limit");
         let (tx, queue) = queue(false, 3 * MIB);
         let credit = Rc::clone(&queue.lane);
-        let reader = AbortOnDropHandle::new(n0_future::task::spawn(async move {
-            let mut decoder = FrameDecoder::new(limits);
-            let mut buffer = [0; 8192];
-            while credit.ready().await {
-                let result = match recv.read(&mut buffer).await {
-                    Ok(0) => {
-                        if let Err(err) = decoder.finish() {
-                            let _ = enqueue(&tx, &credit, Err(err.to_string())).await;
-                        }
-                        return;
-                    }
-                    Ok(n) => decoder.push(&buffer[..n]).map_err(|e| e.to_string()),
-                    Err(e) => Err(e.to_string()),
-                };
-                match result {
-                    Ok(frames) => {
-                        for frame in frames {
-                            if !enqueue(&tx, &credit, Ok(frame)).await {
-                                return;
-                            }
-                        }
-                    }
-                    Err(e) => {
-                        let _ = enqueue(&tx, &credit, Err(e)).await;
-                        return;
-                    }
-                }
-            }
-        }));
+        let reader =
+            AbortOnDropHandle::new(n0_future::task::spawn(read_side(recv, tx, credit, limits)));
         Self {
             control: link.control,
             send: tokio::sync::Mutex::new(send),
@@ -495,6 +527,11 @@ impl FramedSide {
         self.queue.take();
         self.control.close(AppClose::new(0, reason));
     }
+
+    fn take_events(&mut self, channel: &str) -> Result<web_sys::ReadableStream, JsError> {
+        let queue = self.queue.as_ref().ok_or_else(|| JsError::new("closed"))?;
+        take_events(&mut self.events, queue, channel)
+    }
 }
 
 #[wasm_bindgen]
@@ -508,14 +545,7 @@ impl IrohCanvasRelayStream {
         self.side.send(payload).await
     }
     pub fn take_events(&mut self) -> Result<web_sys::ReadableStream, JsError> {
-        take_events(
-            &mut self.side.events,
-            self.side
-                .queue
-                .as_ref()
-                .ok_or_else(|| JsError::new("closed"))?,
-            "canvas relay",
-        )
+        self.side.take_events("canvas relay")
     }
     pub fn close(&mut self) {
         self.side.close("canvas relay closed");
@@ -591,14 +621,7 @@ impl IrohJoinChannel {
         self.side.send(payload).await
     }
     pub fn take_events(&mut self) -> Result<web_sys::ReadableStream, JsError> {
-        take_events(
-            &mut self.side.events,
-            self.side
-                .queue
-                .as_ref()
-                .ok_or_else(|| JsError::new("closed"))?,
-            "join",
-        )
+        self.side.take_events("join")
     }
     pub fn close(&mut self) {
         self.side.close("join closed");
