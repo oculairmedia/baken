@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.ingress.InputAdmission
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.controller.extras.relay.AppToolRelay
@@ -766,12 +767,12 @@ class IrohNodeConnection internal constructor(
             }
         }
         val message = firstUserMessage(input)
-        val key = message?.clientMessageId?.let {
+        val reservation = InputAdmission(message?.clientMessageId?.let {
             Triple(input.runtime.agentId, input.runtime.conversationId, it)
-        }
+        })
         val refusal = turnHost.placementRefusal(input.owner())
         val clientMsgId = message?.clientMessageId
-        val admission = turnHost.admitInput(key, placementRefused = refusal != null, recordAdmission = {
+        val admission = turnHost.admitInput(reservation, placementRefused = refusal != null, recordAdmission = {
             clientMsgId?.let { inputDedupe().markHandled(input.owner(), input.conversation(), it) }
         }) { draining ->
             clientMsgId != null && (
@@ -800,7 +801,7 @@ class IrohNodeConnection internal constructor(
                 input.requestId?.let { placementRefusalFrame(JsonPrimitive(it), input.runtime, requireNotNull(refusal)) }
             }
             else -> {
-                launchInputJob(input, push, activeTurnJobs, activeTurnJobsMutex, key)
+                launchInputJob(input, push, activeTurnJobs, activeTurnJobsMutex, reservation)
                 null
             }
         }
@@ -811,20 +812,23 @@ class IrohNodeConnection internal constructor(
         push: ViewerFrameSink,
         activeTurnJobs: LinkedHashSet<Job>,
         activeTurnJobsMutex: Mutex,
-        key: Triple<String, String, String>?,
+        reservation: InputAdmission,
     ) {
         val transferred = java.util.concurrent.atomic.AtomicBoolean(false)
         val steering = java.util.concurrent.atomic.AtomicBoolean(false)
         val job = launch(start = CoroutineStart.LAZY) {
-            handleInput(input, push, onSteering = { steering.set(true) }) { transferred.set(true) }
+            handleInput(input, push, onSteering = { refused ->
+                steering.set(true)
+                if (refused) turnHost.releaseAdmission(reservation) { forgetInput(input, reservation) }
+            }) { transferred.set(true) }
         }
         job.invokeOnCompletion { cause ->
-            turnHost.finishAdmission(key, releaseLive = !transferred.get()) {
-                val clientMsgId = requireNotNull(key).third
+            turnHost.releaseAdmission(reservation, releaseLive = !transferred.get()) {
+                val clientMsgId = requireNotNull(reservation.key).third
                 if (!transferred.get() && !steering.get() &&
                     !turnHost.journal.knowsTurn(input.owner(), input.conversation(), clientMsgId)
                 ) {
-                    inputDedupe().forget(input.owner(), input.conversation(), clientMsgId)
+                    forgetInput(input, reservation)
                 }
             }
             launch {
@@ -1123,7 +1127,7 @@ class IrohNodeConnection internal constructor(
     private suspend fun handleInput(
         input: AppServerCommand.Input,
         push: ViewerFrameSink,
-        onSteering: () -> Unit,
+        onSteering: (refused: Boolean) -> Unit,
         transferAdmission: () -> Unit,
     ) {
         val userMsg = firstUserMessage(input)
@@ -1143,22 +1147,7 @@ class IrohNodeConnection internal constructor(
                 contentPartsJson = contentParts?.toString(),
             ),
         )
-        // A follow-up from the same authenticated initiator belongs to its held engine turn. It must
-        // not create a journal/fanout or fall through to runTurn, which could target a successor.
-        val heldTurn = if (authenticated.get() && remoteEndpointId.isNotBlank() && contentParts == null) {
-            turnHost.clientTurns[input.conversation()]?.singleOrNull {
-                it.agentId == input.owner() && it.initiatorEndpointId == remoteEndpointId
-            }
-        } else {
-            null
-        }
-        val inputs = (controller as? DefaultAppServerController)?.activeInputs ?: (controller as? ActiveTurnInputController)
-        if (heldTurn != null && inputs != null) {
-            // Cancellation during steering can leave delivery uncertain; only a definite refusal forgets the id.
-            onSteering()
-            acknowledgeSteeredInput(input, command, heldTurn.clientMessageId?.let(::MessageId), inputs)
-            return
-        }
+        if (contentParts == null && steerHeldInput(input, command, onSteering)) return
 
         // The turn's durable record: the frames the initiator is sent are journaled, so its redial can be served the tail.
         val journal = turnHost.journal.openTurn(input.owner(), input.conversation(), clientMsgId ?: "turn-${UUID.randomUUID()}")
@@ -1184,22 +1173,37 @@ class IrohNodeConnection internal constructor(
         )
     }
 
-    /**
-     * Submits the follow-up only to the engine lease that started [ownerMessage]'s held turn. A
-     * definite refusal leaves nothing delivered, so its client message id is released for a retry;
-     * accepted and unacknowledged inputs keep duplicate suppression.
-     */
-    private suspend fun acknowledgeSteeredInput(
+    /** An authenticated initiator's follow-up must not fall through to a successor turn. */
+    private suspend fun steerHeldInput(
         input: AppServerCommand.Input,
         command: TurnCommand,
-        ownerMessage: MessageId?,
-        inputs: ActiveTurnInputController,
-    ) {
-        val result = ownerMessage?.let { inputs.submitInputToActiveTurn(command, it) }
+        onSteering: (refused: Boolean) -> Unit,
+    ): Boolean {
+        if (!authenticated.get() || remoteEndpointId.isBlank()) return false
+        val heldTurn = turnHost.clientTurns[input.conversation()]?.singleOrNull {
+            it.agentId == input.owner() && it.initiatorEndpointId == remoteEndpointId
+        } ?: return false
+        val inputs = (controller as? DefaultAppServerController)?.activeInputs
+            ?: (controller as? ActiveTurnInputController) ?: return false
+        // Cancellation during steering can leave delivery uncertain.
+        onSteering(false)
+        val result = heldTurn.clientMessageId?.let { inputs.submitInputToActiveTurn(command, MessageId(it)) }
             ?: ActiveTurnInputSubmission.NotActive("active_turn_owner_unknown")
-        if (result is ActiveTurnInputSubmission.NotActive || result is ActiveTurnInputSubmission.Rejected) {
-            firstUserMessage(input)?.clientMessageId?.let { inputDedupe().forget(input.owner(), input.conversation(), it) }
-        }
+        acknowledgeSteeredInput(input, result, onSteering)
+        return true
+    }
+
+    private fun forgetInput(input: AppServerCommand.Input, reservation: InputAdmission) {
+        inputDedupe().forget(input.owner(), input.conversation(), requireNotNull(reservation.key).third)
+    }
+
+    /** Release only definite refusals before the acknowledgment can reach the client. */
+    private suspend fun acknowledgeSteeredInput(
+        input: AppServerCommand.Input,
+        result: ActiveTurnInputSubmission,
+        onSteering: (refused: Boolean) -> Unit,
+    ) {
+        if (result is ActiveTurnInputSubmission.NotActive || result is ActiveTurnInputSubmission.Rejected) onSteering(true)
         val ack = when (result) {
             is ActiveTurnInputSubmission.Accepted -> result.disposition.toAcknowledgement()
             is ActiveTurnInputSubmission.Unacknowledged -> null

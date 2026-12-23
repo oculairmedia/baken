@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.ingress.InputAdmission
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RunId
 import ca.oculair.baken.data.model.AgentId
@@ -55,7 +56,7 @@ class NodeTurnHost internal constructor(
     internal val clientMessageDedupe = ProcessScopedClientMessageDedupe()
     private val live = AtomicInteger(0)
     private val admissionLock = Any()
-    private val admittedInputs = mutableSetOf<Triple<String, String, String>>()
+    private val admittedInputs = mutableMapOf<Triple<String, String, String>, InputAdmission>()
 
     /** Turns currently running on this host, attached or detached (telemetry/tests). */
     val liveTurnCount: Int get() = live.get()
@@ -147,12 +148,13 @@ class NodeTurnHost internal constructor(
      * a new input then gets 0 (draining) or 3 (refused by placement).
      */
     internal fun admitInput(
-        key: Triple<String, String, String>?,
+        admission: InputAdmission,
         placementRefused: Boolean = false,
         recordAdmission: () -> Unit = {},
         isDuplicate: (Boolean) -> Boolean,
     ): Int =
         synchronized(admissionLock) {
+            val key = admission.key
             when {
                 key != null && key in admittedInputs -> 2
                 isDuplicate(draining.get()) -> 2
@@ -160,20 +162,21 @@ class NodeTurnHost internal constructor(
                 placementRefused -> 3
                 else -> 1.also {
                     recordAdmission()
-                    if (key != null) admittedInputs.add(key)
+                    if (key != null) admittedInputs[key] = admission
                     live.incrementAndGet()
                 }
             }
         }
 
-    internal fun finishAdmission(
-        key: Triple<String, String, String>?,
+    /** Release the reservation independently of the job's live count. */
+    internal fun releaseAdmission(
+        admission: InputAdmission,
         releaseLive: Boolean = false,
-        beforeRelease: () -> Unit = {},
+        forgetInput: () -> Unit = {},
     ) {
+        val key = admission.key
         if (key != null) synchronized(admissionLock) {
-            beforeRelease()
-            admittedInputs.remove(key)
+            if (admittedInputs.remove(key, admission)) forgetInput()
         }
         if (releaseLive) live.decrementAndGet()
     }
