@@ -3,6 +3,9 @@
 //! is refused and nothing it carried is stored; a tombstoned id is refused before any handler
 //! runs; a member's push is still taken whole.
 
+#[path = "support/idle_host.rs"]
+mod idle_host;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
@@ -19,43 +22,14 @@ use core_membership::{
     proof_bundle,
 };
 use core_node::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush};
-use core_node::{
-    AgentRuntime, AppServerEndpoint, Node, NodeConfig, Quiesce, RuntimeError, RuntimeHost,
-    RuntimeInfo,
-};
+use core_node::{Node, NodeConfig};
+use core_proto::NodeId;
 use core_proto::alpn::Alpn;
 use core_proto::closure::Closure;
 use core_proto::crypto::NodeKey;
-use core_proto::{AgentId, NodeId};
 use core_store::{MemoryStore, Store};
+use idle_host::IdleHost;
 use tokio::sync::{mpsc, oneshot};
-
-struct IdleHost;
-
-#[async_trait]
-impl RuntimeHost for IdleHost {
-    fn info(&self) -> RuntimeInfo {
-        RuntimeInfo::default()
-    }
-    async fn start(&self, _: &AgentRuntime) -> Result<AppServerEndpoint, RuntimeError> {
-        Err(RuntimeError::NotRunning)
-    }
-    async fn stop(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    async fn quiesce(&self, _: &AgentId, _: Duration) -> Result<Quiesce, RuntimeError> {
-        Ok(Quiesce::Idle)
-    }
-    async fn checkpoint(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    async fn abort_turn(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    fn endpoint(&self) -> Option<AppServerEndpoint> {
-        None
-    }
-}
 
 /// Node 1 is the genesis admin, node 2 the receiving peer, node 3 the joiner, node 9 a stranger.
 const ADMIN: u8 = 1;

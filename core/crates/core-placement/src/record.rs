@@ -1,6 +1,6 @@
 //! The placement record (C1 §5.1), derived from the log, and the input gate (§5.6, F4).
 //!
-//! Nothing here is stored separately: the record is a view over `core_log::AgentLog::analyze`
+//! Nothing here is stored separately: the record is a view over `core_log::AgentLog::placement_tip`
 //! and the store's `max_n_seen`, so it survives restarts with the log.
 
 use core_log::{AgentLog, Analysis, ClaimJudge, LogError, Pos};
@@ -51,9 +51,19 @@ impl PlacementRecord {
         log: &AgentLog<'_, J>,
         store: &S,
     ) -> Result<Option<Self>, LogError> {
-        let analysis = log.analyze(store)?;
-        let max_n = store.max_n_seen(&log.log_id())?.unwrap_or(0);
-        Ok(Self::from_analysis(log.log_id(), &analysis, max_n))
+        let Some(placement) = log.placement_tip(store)? else {
+            return Ok(None);
+        };
+        let log_id = log.log_id();
+        let max_n = store.max_n_seen(&log_id)?.unwrap_or(0);
+        Ok(Some(Self {
+            log_id,
+            agent_id: placement.agent_id,
+            epoch: placement.epoch,
+            state: placement.state,
+            max_n_seen: max_n.max(placement.epoch.n),
+            tip: placement.tip,
+        }))
     }
 
     /// The node that holds the agent or is receiving it: the claimant while active, the target

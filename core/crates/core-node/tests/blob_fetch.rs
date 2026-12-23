@@ -3,6 +3,9 @@
 //! `baken/log/1`, gets the put by hash, fetches the payload from A, verifies it and stores it. A
 //! payload whose bytes on A do not hash to the entry's payload hash is refused and stays missing.
 
+#[path = "support/idle_host.rs"]
+mod idle_host;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -22,45 +25,16 @@ use core_log::{
 };
 use core_membership::{CatalogRoot, Op, OpHeader, OpPayload, Preset, SignedOp};
 use core_node::wire::{BLOB_ALPN, LOG_ALPN};
-use core_node::{
-    AgentRuntime, AppServerEndpoint, Node, NodeConfig, NodeError, Quiesce, RuntimeError,
-    RuntimeHost, RuntimeInfo,
-};
+use core_node::{Node, NodeConfig, NodeError};
 use core_proto::crypto::NodeKey;
 use core_proto::{AgentId, NodeId};
 use core_store::{
     BlobHash, EntryHash, LogId, MemoryStore, PayloadState, Store, StoreError, StoredEntry,
 };
 use futures::{SinkExt as _, StreamExt as _};
+use idle_host::IdleHost;
 use tokio::sync::Notify;
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
-
-struct IdleHost;
-
-#[async_trait]
-impl RuntimeHost for IdleHost {
-    fn info(&self) -> RuntimeInfo {
-        RuntimeInfo::default()
-    }
-    async fn start(&self, _: &AgentRuntime) -> Result<AppServerEndpoint, RuntimeError> {
-        Err(RuntimeError::NotRunning)
-    }
-    async fn stop(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    async fn quiesce(&self, _: &AgentId, _: Duration) -> Result<Quiesce, RuntimeError> {
-        Ok(Quiesce::Idle)
-    }
-    async fn checkpoint(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    async fn abort_turn(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    fn endpoint(&self) -> Option<AppServerEndpoint> {
-        None
-    }
-}
 
 fn key(n: u8) -> NodeKey {
     NodeKey::from_seed(&[n; 32])

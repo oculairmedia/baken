@@ -1,101 +1,26 @@
 //! The node session's control lane: `auth` for a member, then `node.info`; a stranger is closed by
 //! the access hook before any handler runs. Also how start answers a bad stored membership log.
 
+#[path = "support/idle_host.rs"]
+mod idle_host;
+#[path = "support/standalone.rs"]
+mod standalone;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use core_carrier::in_process::InProcessNetwork;
 use core_carrier::{Carrier, Frame, NodeAddr, VerifiedPeer};
-use core_membership::{CatalogRoot, Op, OpHeader, OpPayload, Preset, SignedOp};
-use core_node::{
-    AgentRuntime, AppServerEndpoint, Node, NodeConfig, NodeError, Quiesce, RuntimeError,
-    RuntimeHost, RuntimeInfo,
-};
-use core_proto::AgentId;
+use core_membership::{Op, OpHeader, OpPayload, Preset, SignedOp};
+use core_node::{Node, NodeConfig, NodeError};
 use core_proto::alpn::Alpn;
-use core_proto::crypto::NodeKey;
 use core_store::{MemoryStore, Store, StoredOp};
+use idle_host::IdleHost;
 use serde_json::Value;
 
-struct IdleHost;
+use standalone::{genesis, key, start_on};
 
-#[async_trait]
-impl RuntimeHost for IdleHost {
-    fn info(&self) -> RuntimeInfo {
-        RuntimeInfo::default()
-    }
-    async fn start(&self, _: &AgentRuntime) -> Result<AppServerEndpoint, RuntimeError> {
-        Err(RuntimeError::NotRunning)
-    }
-    async fn stop(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    async fn quiesce(&self, _: &AgentId, _: Duration) -> Result<Quiesce, RuntimeError> {
-        Ok(Quiesce::Idle)
-    }
-    async fn checkpoint(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    async fn abort_turn(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    fn endpoint(&self) -> Option<AppServerEndpoint> {
-        None
-    }
-}
-
-fn key(n: u8) -> NodeKey {
-    NodeKey::from_seed(&[n; 32])
-}
-
-/// Node `n`'s genesis: a constellation of its own.
-fn genesis(n: u8) -> SignedOp {
-    SignedOp::sign(
-        &Op {
-            header: OpHeader {
-                constellation: None,
-                issuer: key(n).node_id(),
-                parents: BTreeSet::new(),
-                ts_ms: 1,
-            },
-            payload: OpPayload::Genesis {
-                caps: Preset::FirstDevice.capabilities(),
-                name: None,
-                label: None,
-                catalog_root: CatalogRoot([0; 16]),
-            },
-            extensions: BTreeMap::new(),
-        },
-        &key(n),
-    )
-    .expect("genesis")
-}
-
-/// Starts node 1 of its own constellation on `store`.
-async fn start_on(
-    store: MemoryStore,
-    temp: &tempfile::TempDir,
-) -> Result<Node<MemoryStore>, NodeError> {
-    let network = InProcessNetwork::new();
-    let genesis = genesis(1);
-    Node::start(
-        NodeConfig::new(
-            Arc::new(key(1)),
-            temp.path().join("backend"),
-            temp.path().join("data"),
-            genesis.id(),
-            vec![genesis],
-        ),
-        Arc::new(store),
-        Arc::new(network.carrier(VerifiedPeer::Node(key(1).node_id()))),
-        Arc::new(IdleHost),
-    )
-    .await
-}
-
-/// A stored membership row with `envelope` under `op_id`.
 fn stored_op(op_id: [u8; 32], envelope: Vec<u8>) -> StoredOp {
     StoredOp {
         op_id: core_store::OpId::from_bytes(op_id),

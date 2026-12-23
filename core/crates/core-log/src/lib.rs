@@ -35,7 +35,7 @@ pub mod teleport;
 pub mod value;
 pub mod wire;
 
-pub use agent_log::{AgentLog, Analysis, Evaluation, Incoming, LogError, Received};
+pub use agent_log::{AgentLog, Analysis, Evaluation, Incoming, LogError, PlacementTip, Received};
 pub use divergence::{Divergence, DivergenceInputs, DivergenceProjection, TouchedConversation};
 pub use header::{EntryHeader, HeaderError, SignedEntry};
 pub use judge::{ClaimContext, ClaimJudge, StructuralJudge};

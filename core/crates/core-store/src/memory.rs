@@ -8,6 +8,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use core_proto::{ConversationId, Epoch, NodeId};
@@ -62,6 +63,7 @@ pub struct MemoryStore {
     writer: Mutex<()>,
     state: Mutex<Arc<State>>,
     bindings: MemoryBindings,
+    entry_reads: Option<AtomicUsize>,
 }
 
 impl MemoryStore {
@@ -69,6 +71,23 @@ impl MemoryStore {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// An empty store that counts entry lookup calls for diagnostics.
+    #[must_use]
+    pub fn counting_entries() -> Self {
+        Self {
+            entry_reads: Some(AtomicUsize::new(0)),
+            ..Self::default()
+        }
+    }
+
+    /// The number of entry lookup calls since construction.
+    #[must_use]
+    pub fn entry_reads(&self) -> usize {
+        self.entry_reads
+            .as_ref()
+            .map_or(0, |reads| reads.load(Ordering::Relaxed))
     }
 
     /// A copy of the committed state, as a backup taken now would hold it. Later writes to either
@@ -79,6 +98,7 @@ impl MemoryStore {
             writer: Mutex::new(()),
             state: Mutex::new(self.snapshot()),
             bindings: MemoryBindings::default(),
+            entry_reads: None,
         }
     }
 
@@ -97,6 +117,7 @@ impl Store for MemoryStore {
         let snapshot = self.snapshot();
         let txn = MemoryTxn {
             state: Cow::Borrowed(&*snapshot),
+            entry_reads: self.entry_reads.as_ref(),
         };
         f(&txn)
     }
@@ -109,6 +130,7 @@ impl Store for MemoryStore {
         let snapshot = self.snapshot();
         let mut txn = MemoryTxn {
             state: Cow::Borrowed(&*snapshot),
+            entry_reads: self.entry_reads.as_ref(),
         };
         let value = f(&mut txn)?;
         if let Cow::Owned(next) = txn.state {
@@ -129,9 +151,16 @@ impl Store for MemoryStore {
 /// One transaction over a [`MemoryStore`].
 struct MemoryTxn<'a> {
     state: Cow<'a, State>,
+    entry_reads: Option<&'a AtomicUsize>,
 }
 
 impl MemoryTxn<'_> {
+    fn count_entry_read(&self) {
+        if let Some(reads) = self.entry_reads {
+            reads.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
     fn state_mut(&mut self) -> &mut State {
         self.state.to_mut()
     }
@@ -213,10 +242,12 @@ impl LogStore for MemoryTxn<'_> {
     }
 
     fn entry(&self, hash: &EntryHash) -> Result<Option<StoredEntry>, StoreError> {
+        self.count_entry_read();
         Ok(self.state.entries.get(hash).cloned())
     }
 
     fn entries_at(&self, log_id: &LogId, seq: u64) -> Result<Vec<StoredEntry>, StoreError> {
+        self.count_entry_read();
         let low = (*log_id, seq, EntryHash::from_bytes([0; 32]));
         let high = (*log_id, seq, EntryHash::from_bytes([0xff; 32]));
         Ok(self
@@ -234,6 +265,7 @@ impl LogStore for MemoryTxn<'_> {
         from_seq: u64,
         limit: usize,
     ) -> Result<Vec<StoredEntry>, StoreError> {
+        self.count_entry_read();
         let low = (*log_id, *epoch, from_seq, EntryHash::from_bytes([0; 32]));
         let high = (*log_id, *epoch, u64::MAX, EntryHash::from_bytes([0xff; 32]));
         Ok(self

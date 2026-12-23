@@ -153,6 +153,19 @@ pub struct Analysis {
     pub divergences: Vec<Divergence>,
 }
 
+/// The current placement facts needed by read-only admission and placement queries.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlacementTip {
+    /// The agent from the actual genesis payload.
+    pub agent_id: AgentId,
+    /// The canonical epoch.
+    pub epoch: Epoch,
+    /// The derived placement state.
+    pub state: PlacementState,
+    /// The canonical head position.
+    pub tip: Pos,
+}
+
 /// One agent's log, over a store.
 pub struct AgentLog<'j, J: ClaimJudge + ?Sized> {
     log_id: LogId,
