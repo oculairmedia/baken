@@ -75,7 +75,13 @@ internal class HolderOrigin(
                     check(candidate.isConnectionAlive && secondary.hostNodeId == destination.nodeId.value)
                     val turn = HolderTurn(secondary, candidate, epoch, ::live)
                     turn.verify()
-                    transport.attachedFeeds.whileAttached(agent to conversation, secondary) { use(turn) }
+                    transport.attachedFeeds.whileAttached(agent to conversation, secondary, stop = { record ->
+                        turn.verify()
+                        candidate.turnEngine?.let { engine ->
+                            ca.oculair.baken.data.controller.AppServerRunControls(engine)
+                                .stop(record.agentId, record.conversationId, record.serverRunId)
+                        } ?: false
+                    }) { use(turn) }
                 } finally {
                     withContext(NonCancellable) { secondary.close() }
                 }
