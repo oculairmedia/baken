@@ -1032,7 +1032,7 @@ class IrohNodeConnection internal constructor(
         return try {
             val abort = AppServerProtocol.json.decodeFromString(AppServerCommand.serializer(), frameJson) as AppServerCommand.AbortMessage
             val response = controller.abort(abort.runtime, abort.runId)
-            AppServerProtocol.json.encodeToString(AppServerInboundFrame.serializer(), response)
+            AppServerProtocol.json.encodeToString(AppServerInboundFrame.serializer(), response.copy(requestId = requestId))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1202,7 +1202,7 @@ class IrohNodeConnection internal constructor(
         val ack = when (result) {
             is ActiveTurnInputSubmission.Accepted -> result.disposition.toAcknowledgement()
             is ActiveTurnInputSubmission.Unacknowledged -> null
-            is ActiveTurnInputSubmission.NotActive -> TurnInputAcknowledgement.rejected(result.reason)
+            is ActiveTurnInputSubmission.NotActive -> TurnInputAcknowledgement.rejected(result.refusalForApp())
             // The relay mapping: a placed refusal keeps its raw error and placement fields; other failures keep their text.
             is ActiveTurnInputSubmission.Rejected -> result.failure.toAcknowledgement()
         }
@@ -1348,3 +1348,12 @@ class IrohNodeConnection internal constructor(
         internal val SHARED_CLIENT_MESSAGE_DEDUPE = ProcessScopedClientMessageDedupe()
     }
 }
+
+/**
+ * The held turn is ending and nothing was delivered, so the refusal reads as busy: the app then keeps the
+ * message and sends it again. Any other reason would fail the same way on every retry and stays as it is.
+ */
+private fun ActiveTurnInputSubmission.NotActive.refusalForApp(): String =
+    if (reason in ENDING_TURN_REASONS) "Previous turn is already active: $reason" else reason
+
+private val ENDING_TURN_REASONS = setOf("engine_has_no_active_turn", "active_turn_is_stale")
