@@ -27,7 +27,9 @@ class AttachedHolderStopTest {
         feeds.observeHostTurns { reports.add(it) }
         suspend fun stop(token: RunId) = feeds.abortExact(key.first, ca.oculair.baken.runtime.ConversationId(key.second.value), token)
         var captured = run
-        feeds.whileAttached(key, transport(holder), stop = { holder.abortExact(it.agentId, ca.oculair.baken.runtime.ConversationId(it.conversationId.value), it.serverRunId) }) {
+        feeds.whileAttached(key, transport(holder), stop = {
+            holder.abortExact(it.agentId, ca.oculair.baken.runtime.ConversationId(it.conversationId.value), it.serverRunId)
+        }) {
             holder.reportHostTurns(listOf(record))
             captured = reports.single().serverRunId
             assertEquals(record, reports.single().copy(logicalRunId = record.logicalRunId, serverRunId = run))
