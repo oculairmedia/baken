@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from collections import Counter
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,58 +75,106 @@ def kotlin_entry(path):
     return ("test" if "test" in source_set.lower() else "production", path)
 
 
+def package_name(alias, spec):
+    return spec.get("package", alias) if isinstance(spec, dict) else alias
+
+
+def rust_overrides(document):
+    for registry, table in document.get("patch", {}).items():
+        yield from override_entries(f"patch.{registry}", table)
+    yield from override_entries("replace", document.get("replace", {}))
+
+
+def override_entries(section, table):
+    for key, spec in table.items():
+        package = key.split(":", 1)[0]
+        if package in PACKAGES or package_name(package, spec) in PACKAGES:
+            yield section, key, spec
+
+
+def dependency_tables(document):
+    yield "", document
+    yield "workspace.", document.get("workspace", {})
+    for target, table in document.get("target", {}).items():
+        yield f"target.{target}.", table
+
+
+def dependency_entries(prefix, table):
+    sections = ("dependencies", "dev-dependencies", "build-dependencies",
+                "dev_dependencies", "build_dependencies")
+    for section in sections:
+        yield from iroh_dependencies(prefix + section, table.get(section, {}))
+
+
+def iroh_dependencies(section, dependencies):
+    for alias, spec in dependencies.items():
+        if package_name(alias, spec) in PACKAGES or alias in PACKAGES:
+            yield section, alias, spec
+
+
 def rust_dependencies(document):
-    overrides = [(f"patch.{registry}", table) for registry, table in document.get("patch", {}).items()]
-    overrides.append(("replace", document.get("replace", {})))
-    for section, table in overrides:
-        for key, spec in table.items():
-            package = key.split(":", 1)[0]
-            if package in PACKAGES or (isinstance(spec, dict) and spec.get("package") in PACKAGES):
-                yield section, key, spec
-    tables = [("", document), ("workspace.", document.get("workspace", {}))]
-    tables.extend((f"target.{target}.", table) for target, table in document.get("target", {}).items())
-    for prefix, table in tables:
-        for section in ("dependencies", "dev-dependencies", "build-dependencies",
-                        "dev_dependencies", "build_dependencies"):
-            for alias, spec in table.get(section, {}).items():
-                package = spec.get("package", alias) if isinstance(spec, dict) else alias
-                if package in PACKAGES or alias in PACKAGES:
-                    yield prefix + section, alias, spec
+    yield from rust_overrides(document)
+    for prefix, table in dependency_tables(document):
+        yield from dependency_entries(prefix, table)
+
+
+def scan_kotlin(path, text, entries):
+    if KOTLIN.search(uncomment(text)):
+        entries[kotlin_entry(path)] = True
+
+
+def scan_gradle(path, text, entries):
+    entries.update((path, re.sub(r"\s+", "", match)) for match in GRADLE.findall(uncomment(text)))
+
+
+def scan_manifest(path, text, entries):
+    for section, alias, spec in rust_dependencies(tomllib.loads(text)):
+        entries[path, section, alias] = spec
+
+
+def scan_lock(path, text, entries):
+    packages = tomllib.loads(text).get("package", [])
+    versions = sorted(package["version"] for package in packages if package["name"] == "iroh")
+    if versions:
+        entries[path] = versions
+
+
+def is_iroh_library(spec):
+    if isinstance(spec, str):
+        return spec.startswith("computer.iroh:")
+    return spec.get("module", "").startswith("computer.iroh:") or spec.get("group") == "computer.iroh"
+
+
+def scan_catalog(path, text, entries):
+    libraries, versions = entries
+    document = tomllib.loads(text)
+    libraries.update(((path, alias), spec) for alias, spec in document.get("libraries", {}).items()
+                     if is_iroh_library(spec))
+    if "iroh" in document.get("versions", {}):
+        versions[path] = document["versions"]["iroh"]
+
+
+def scan_file(path, read, scanners, scanned):
+    for matches, label, scan, entries in scanners:
+        if matches(path):
+            scanned[label] += 1
+            scan(path, read(path), entries)
+            return
 
 
 def inventory(paths, read):
-    kotlin, gradle, rust, locks, catalogs, versions = {}, {}, {}, {}, {}, {}
-    scanned = dict.fromkeys(("Kotlin", "Gradle", "Cargo manifests", "Cargo locks", "Gradle catalogs"), 0)
+    kotlin, gradle, rust, locks, catalogs, versions = {}, Counter(), {}, {}, {}, {}
+    scanners = (
+        (lambda path: path.endswith(".kt"), "Kotlin", scan_kotlin, kotlin),
+        (lambda path: path.endswith((".gradle", ".gradle.kts")), "Gradle", scan_gradle, gradle),
+        (lambda path: PurePosixPath(path).name == "Cargo.toml", "Cargo manifests", scan_manifest, rust),
+        (lambda path: PurePosixPath(path).name == "Cargo.lock", "Cargo locks", scan_lock, locks),
+        (lambda path: path.endswith(".versions.toml"), "Gradle catalogs", scan_catalog, (catalogs, versions)),
+    )
+    scanned = dict.fromkeys((label for _, label, _, _ in scanners), 0)
     for path in paths:
-        name = PurePosixPath(path).name
-        if path.endswith(".kt"):
-            scanned["Kotlin"] += 1
-            if KOTLIN.search(uncomment(read(path))):
-                kotlin[kotlin_entry(path)] = True
-        elif path.endswith((".gradle", ".gradle.kts")):
-            scanned["Gradle"] += 1
-            for declaration in GRADLE.findall(uncomment(read(path))):
-                key = path, re.sub(r"\s+", "", declaration)
-                gradle[key] = gradle.get(key, 0) + 1
-        elif name == "Cargo.toml":
-            scanned["Cargo manifests"] += 1
-            for section, alias, spec in rust_dependencies(tomllib.loads(read(path))):
-                rust[path, section, alias] = spec
-        elif name == "Cargo.lock":
-            scanned["Cargo locks"] += 1
-            found = [p["version"] for p in tomllib.loads(read(path)).get("package", []) if p["name"] == "iroh"]
-            if found:
-                locks[path] = sorted(found)
-        elif path.endswith(".versions.toml"):
-            scanned["Gradle catalogs"] += 1
-            document = tomllib.loads(read(path))
-            for alias, spec in document.get("libraries", {}).items():
-                coordinate = spec if isinstance(spec, str) else spec.get("module", "")
-                if coordinate.startswith("computer.iroh:") or (isinstance(spec, dict) and spec.get("group") == "computer.iroh"):
-                    catalogs[path, alias] = spec
-            if "iroh" in document.get("versions", {}):
-                versions[path] = document["versions"]["iroh"]
-    return scanned, (kotlin, gradle, rust, locks, catalogs, versions)
+        scan_file(path, read, scanners, scanned)
+    return scanned, (kotlin, dict(gradle), rust, locks, catalogs, versions)
 
 
 def differences(label, actual, expected):
@@ -150,28 +199,36 @@ def check(paths, read, baseline):
     return scanned, actual, errors
 
 
-def main():
+def repo_paths():
     listed = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
     ).decode("utf-8").split("\0")
-    paths = sorted({path for path in listed if path and (ROOT / path).is_file()})
+    return sorted({path for path in filter(None, listed) if (ROOT / path).is_file()})
 
-    def read(path):
-        return (ROOT / path).read_text(encoding="utf-8")
 
-    baseline = {tuple(line.split(" ", 1)): True for line in read(BASELINE).splitlines()}
-    scanned, (kotlin, gradle, _, locks, _, versions), errors = check(paths, read, baseline)
+def read_repo_file(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def report(scanned, actual, errors):
+    kotlin, gradle, _, locks, _, versions = actual
     print("Iroh ratchet scanned: " + ", ".join(f"{n} {kind}" for kind, n in scanned.items()))
-    print("Kotlin Iroh consumers: " + ", ".join(
-        f"{sum(kind == target for kind, _ in kotlin)} {target}" for target in ("production", "test")
-    ))
+    consumers = Counter(kind for kind, _ in kotlin)
+    print(f"Kotlin Iroh consumers: {consumers['production']} production, {consumers['test']} test")
     for lock, resolved in sorted(locks.items()):
         print(f"Resolved Iroh ({lock}): {', '.join(resolved)}")
-    for script, alias in sorted(gradle):
-        if alias.startswith("libs.iroh"):
-            print(f"Gradle catalog Iroh ({script}, {alias}): {versions.get(CATALOG, 'missing')}")
+    aliases = ((script, alias) for script, alias in sorted(gradle) if alias.startswith("libs.iroh"))
+    for script, alias in aliases:
+        print(f"Gradle catalog Iroh ({script}, {alias}): {versions.get(CATALOG, 'missing')}")
     for error in errors:
         print(error, file=sys.stderr)
+
+
+def main():
+    paths = repo_paths()
+    baseline = {tuple(line.split(" ", 1)): True for line in read_repo_file(BASELINE).splitlines()}
+    scanned, actual, errors = check(paths, read_repo_file, baseline)
+    report(scanned, actual, errors)
     return bool(errors)
 
 
