@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.ingress.InputAdmission
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
@@ -87,10 +88,10 @@ class NodeTurnHostDrainTest : TelemetryRecordingTest() {
     @Test
     fun refusalDoesNotRecordAnIdButCompletedAdmissionRemainsADuplicateDuringDrain() = runTest {
         val host = testTurnHost()
-        val key = Triple(runtime.agentId, runtime.conversationId, CLIENT_MESSAGE_ID)
+        val reservation = InputAdmission(Triple(runtime.agentId, runtime.conversationId, CLIENT_MESSAGE_ID))
         val dedupe = host.clientMessageDedupe
         fun handled() = dedupe.contains(agent, conversation, CLIENT_MESSAGE_ID)
-        fun admit(refused: Boolean) = host.admitInput(key, refused, recordAdmission = {
+        fun admit(refused: Boolean) = host.admitInput(reservation, refused, recordAdmission = {
             dedupe.markHandled(agent, conversation, CLIENT_MESSAGE_ID)
         }) { handled() }
 
@@ -99,11 +100,11 @@ class NodeTurnHostDrainTest : TelemetryRecordingTest() {
             assertFalse(handled())
         }
         assertEquals(1, admit(refused = false))
-        host.finishAdmission(key, releaseLive = true)
+        host.releaseAdmission(reservation, releaseLive = true)
         assertEquals(2, admit(refused = true))
         assertNotNull(host.beginDrain(5.minutes))
         assertEquals(2, admit(refused = true))
-        val freshKey = key.copy(third = "fresh")
+        val freshKey = InputAdmission(requireNotNull(reservation.key).copy(third = "fresh"))
         assertEquals(0, host.admitInput(freshKey, recordAdmission = {
             error("a draining refusal must not record the id")
         }) { false })
@@ -112,30 +113,31 @@ class NodeTurnHostDrainTest : TelemetryRecordingTest() {
     @Test
     fun concurrentSendsReserveExactlyOneTurn() = runTest {
         val host = testTurnHost()
-        val key = Triple(runtime.agentId, runtime.conversationId, CLIENT_MESSAGE_ID)
+        val reservation = InputAdmission(Triple(runtime.agentId, runtime.conversationId, CLIENT_MESSAGE_ID))
         val start = CompletableDeferred<Unit>()
         val sends = List(2) {
             async(Dispatchers.Default) {
                 start.await()
-                host.admitInput(key) { false }
+                host.admitInput(reservation) { false }
             }
         }
         start.complete(Unit)
         assertEquals(listOf(1, 2), sends.awaitAll().sorted())
         assertEquals(1, host.liveTurnCount)
-        host.finishAdmission(key, releaseLive = true)
+        host.releaseAdmission(reservation, releaseLive = true)
     }
 
     @Test
     fun admittedInputIsCountedBeforeItsJobStarts() = runTest {
         val host = NodeTurnHost(CoroutineScope(backgroundScope.coroutineContext + SupervisorJob()))
-        assertEquals(1, host.admitInput(null) { false })
+        val reservation = InputAdmission(null)
+        assertEquals(1, host.admitInput(reservation) { false })
         assertNotNull(host.beginDrain(5.minutes))
         val waiting = async { host.awaitDrained() }
         runCurrent()
         assertFalse(waiting.isCompleted)
-        assertEquals(0, host.admitInput(null) { false })
-        host.finishAdmission(null, releaseLive = true)
+        assertEquals(0, host.admitInput(InputAdmission(null)) { false })
+        host.releaseAdmission(reservation, releaseLive = true)
         advanceTimeBy(100)
         runCurrent()
         assertTrue(waiting.isCompleted)

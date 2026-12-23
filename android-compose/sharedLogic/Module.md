@@ -19,6 +19,10 @@ facilities. Android, host-native and wasmJs actuals implement their declared sea
 appearing here does not mean its native runtime is available on every target. These package
 overviews describe responsibilities, not deployment health or remote-server capabilities.
 
+# Package ca.oculair.baken.data.controller.node.iroh.ingress
+
+Keeps one reservation per incoming message, so a resend is told apart from the attempt it replaces.
+
 # Package ca.oculair.baken.data.controller.node.iroh.join
 
 Host-side Iroh browser-join transport, pending requests and administrative approval handlers.

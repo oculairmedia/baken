@@ -28,6 +28,7 @@ internal class FakeNodeWire(override val peerId: String) : NodeConnectionWire {
     override val localShell: Boolean = false
     val inbound = Channel<String>(Channel.UNLIMITED)
     var afterControlFrame: (suspend () -> Unit)? = null
+    var afterControlWrite: (suspend (String) -> Unit)? = null
     val outbound = CopyOnWriteArrayList<String>()
 
     override suspend fun readControl(
@@ -42,6 +43,7 @@ internal class FakeNodeWire(override val peerId: String) : NodeConnectionWire {
     }
     override suspend fun writeControl(frame: String) {
         outbound += frame
+        afterControlWrite?.invoke(frame)
     }
     override suspend fun writePush(frame: String) = Unit
     override suspend fun nextCall(): NodeCallExchange? = null
