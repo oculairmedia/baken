@@ -6,6 +6,8 @@ import ca.oculair.baken.data.model.CompactAgentProfile
 import ca.oculair.baken.data.runtime.AppServerTurnEngine
 import ca.oculair.baken.data.runtime.TurnInputAcknowledgement
 import ca.oculair.baken.data.runtime.TurnInputAcknowledgementListener
+import ca.oculair.baken.data.transport.appserver.turn.AppServerStopOutcome
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.runtime.BackendId
 import ca.oculair.baken.runtime.ConversationId
 import ca.oculair.baken.runtime.RuntimeId
@@ -34,6 +36,41 @@ import kotlinx.serialization.json.put
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppServerClientTest {
+    @Test
+    fun abortTurnChecksRequestAndRuntimeAndReportsOutcome() = runTest {
+        val transport = FakeAppServerTransport()
+        val client = DefaultAppServerClient(transport, parentScope = backgroundScope, requestTimeoutMs = 1_000)
+        val scope = AppServerRuntimeScope("agent", "conv")
+        val turn = AppServerTurnId("T")
+        val refused = AppServerInboundFrame.AbortMessageResponse("stop", scope, aborted = false, success = true)
+        suspend fun stop(reply: AppServerInboundFrame.AbortMessageResponse): AppServerStopOutcome {
+            transport.onControlCommand = {
+                assertEquals(AppServerCommand.AbortMessage(scope, "stop", turnId = turn), it)
+                transport.emitControl(refused.copy(requestId = "other", aborted = true))
+                transport.emitControl(refused.copy(runtime = scope.copy(agentId = "other"), aborted = true))
+                transport.emitControl(reply)
+            }
+            return client.abortTurn(scope, turn, "stop")
+        }
+        assertEquals(AppServerStopOutcome.NotStopped, stop(refused))
+        assertEquals(AppServerStopOutcome.NotStopped, stop(refused.copy(reason = "unknown")))
+        assertEquals(AppServerStopOutcome.StaleTurn, stop(refused.copy(reason = "stale_turn")))
+        assertEquals(AppServerStopOutcome.Stopped, stop(refused.copy(aborted = true)))
+        val failed = refused.copy(success = false, reason = "stale_turn", error = "inactive")
+        assertEquals(AppServerStopOutcome.Failed("inactive"), stop(failed))
+    }
+
+    @Test
+    fun abortTurnRemainsPendingOnTimeoutOrDisconnect() = runTest {
+        val transport = FakeAppServerTransport()
+        val client = DefaultAppServerClient(transport, parentScope = backgroundScope, requestTimeoutMs = 1_000)
+        val scope = AppServerRuntimeScope("agent", "conv")
+        val turn = AppServerTurnId("T")
+        assertEquals(AppServerStopOutcome.Pending, client.abortTurn(scope, turn, "timeout"))
+        transport.onControlCommand = { transport.connectedState.value = false }
+        assertEquals(AppServerStopOutcome.Pending, client.abortTurn(scope, turn, "disconnect"))
+    }
+
     @Test
     fun runtimeStartSendsTypedCommandAndCorrelatesControlResponse() = runTest {
         val transport = FakeAppServerTransport()

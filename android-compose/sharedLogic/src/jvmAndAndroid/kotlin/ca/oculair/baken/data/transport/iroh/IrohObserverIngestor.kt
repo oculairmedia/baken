@@ -237,7 +237,7 @@ internal class IrohObserverIngestor(
         if (localTurn != null) {
             // The observer fallback must obey the engine's run ownership fence.
             val matches = turnFinished.runId?.takeIf { it.isNotBlank() }?.let { it == localTurn.runId }
-                ?: (turnFinished.turnId == localTurn.turnId)
+                ?: (turnFinished.turnId?.value == localTurn.turnId)
             if (!matches) return
             observedTurns.clearConversation(ConversationId(scope.conversationId))
             engineOwnedSkipTelemetry.record(
@@ -446,7 +446,7 @@ internal class IrohObserverIngestor(
         scope: AppServerRuntimeScope,
     ): Boolean {
         val run = turnFinished.runId?.takeIf { it.isNotBlank() }
-        val turn = turnFinished.turnId.takeIf { it.isNotBlank() }
+        val turn = turnFinished.turnId?.value?.takeIf { it.isNotBlank() }
         val retiredRun = run != null && turnRegistry.isRetiredRun(IrohRunId(run))
         val retiredTurn = turn != null && turnRegistry.isRetiredTurn(IrohTurnId(turn))
         if (!retiredRun && !retiredTurn) return false
@@ -505,7 +505,7 @@ internal class IrohObserverIngestor(
     ) {
         val generation = checkNotNull(received.connectionGeneration)
         val replay = replayedTurns?.current(generation, scope.conversationId)
-        val turn = turnFinished.turnId.takeIf { it.isNotBlank() }
+        val turn = turnFinished.turnId?.value?.takeIf { it.isNotBlank() }
         val run = turnFinished.runId?.takeIf { it.isNotBlank() }
         if (replay != null && !replay.matches(scope, turn, run)) return
         // A relayed turn_finished can repeat the server run in both fields.

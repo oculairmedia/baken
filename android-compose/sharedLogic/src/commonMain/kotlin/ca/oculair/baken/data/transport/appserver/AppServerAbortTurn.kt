@@ -1,0 +1,32 @@
+package ca.oculair.baken.data.transport.appserver
+
+import ca.oculair.baken.data.transport.appserver.turn.AppServerStopOutcome
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.ClosedSendChannelException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+suspend fun AppServerClient.abortTurn(
+    runtime: AppServerRuntimeScope,
+    turn: AppServerTurnId,
+    requestId: String,
+): AppServerStopOutcome = try {
+    val response = abort(AppServerCommand.AbortMessage(runtime, requestId, turnId = turn))
+    when {
+        response.requestId != requestId || response.runtime != runtime -> AppServerStopOutcome.Pending
+        !response.success -> AppServerStopOutcome.Failed(response.error)
+        response.aborted -> AppServerStopOutcome.Stopped
+        response.reason == "stale_turn" -> AppServerStopOutcome.StaleTurn
+        else -> AppServerStopOutcome.NotStopped
+    }
+} catch (_: AppServerRequestTimeoutException) {
+    AppServerStopOutcome.Pending
+} catch (_: AppServerRequestFailedException) {
+    AppServerStopOutcome.Pending
+} catch (_: ClosedSendChannelException) {
+    AppServerStopOutcome.Pending
+} catch (_: CancellationException) {
+    currentCoroutineContext().ensureActive()
+    AppServerStopOutcome.Pending
+}

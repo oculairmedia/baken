@@ -13,6 +13,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRequestFailedException
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.transport.appserver.AppServerTerminalConsumerId
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.runtime.BackendId
 import ca.oculair.baken.runtime.ConversationId
 import ca.oculair.baken.runtime.RuntimeEventDraft
@@ -65,7 +66,7 @@ class AppServerTurnEngineDurableDeliveryTest {
         turn.client.emit(turnFinished())
         runCurrent()
         assertEquals(1, turn.client.acks.size)
-        turn.client.emit(turnFinished().copy(idempotencyKey = "turn_finished:turn-2", turnId = "turn-2"))
+        turn.client.emit(turnFinished().copy(idempotencyKey = "turn_finished:turn-2", turnId = AppServerTurnId("turn-2")))
         runCurrent()
         assertEquals(2, turn.client.acks.size, "a terminal no turn is collecting is acked between turns")
     }
@@ -273,7 +274,7 @@ class AppServerTurnEngineDurableDeliveryTest {
             eventSeq = 2,
             emittedAt = EMITTED_AT,
             idempotencyKey = FINISHED_KEY,
-            turnId = "turn-1",
+            turnId = AppServerTurnId("turn-1"),
             stopReason = "end_turn",
             runId = RUN_ID,
             terminalConsumerIds = consumers,

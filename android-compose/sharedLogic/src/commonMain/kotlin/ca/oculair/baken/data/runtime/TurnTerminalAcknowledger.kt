@@ -104,7 +104,7 @@ internal class TurnTerminalAcknowledger(
         Telemetry.event(
             TELEMETRY_TAG, "terminal.acknowledged",
             "conversationId" attr pending.frame.runtime.conversationId,
-            "turnId" attr pending.frame.turnId,
+            "turnId" attr pending.frame.turnId?.value,
             "generation" attr pending.delivery.generation,
             "outcome" attr outcome,
             level = if (outcome == SENT) Telemetry.Level.INFO else Telemetry.Level.WARN,

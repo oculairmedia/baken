@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.transport.appserver
 
 import ca.oculair.baken.data.runtime.LoopPhase
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -156,6 +157,7 @@ data class AppServerLoopStatus(
     val clientMessageIdsByRunId: Map<String, List<String>> = emptyMap(),
     /** Tool call ids executing client-side; populated only while `EXECUTING_CLIENT_SIDE_TOOL`. */
     @SerialName("executing_tool_call_ids") val executingToolCallIds: List<String> = emptyList(),
+    @SerialName("turn_id") val turnId: AppServerTurnId? = null,
 ) {
     /** [status] as a [LoopPhase]; a status this client does not know yet is [LoopPhase.Unknown]. */
     internal val phase: LoopPhase get() = LoopPhase.fromWire(status)

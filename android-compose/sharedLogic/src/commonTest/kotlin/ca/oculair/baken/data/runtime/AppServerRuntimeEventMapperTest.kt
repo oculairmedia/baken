@@ -5,6 +5,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerChannel
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.runtime.BackendId
 import ca.oculair.baken.runtime.ConversationId
 import ca.oculair.baken.runtime.RuntimeEventPayload
@@ -313,7 +314,7 @@ class AppServerRuntimeEventMapperTest {
             eventSeq = 9,
             emittedAt = "2026-09-15T00:00:00Z",
             idempotencyKey = "turn_finished:9",
-            turnId = "turn-1",
+            turnId = AppServerTurnId("turn-1"),
             stopReason = "end_turn",
         )
         val drafts = mapper.map(command, received(finished))
@@ -389,7 +390,7 @@ class AppServerRuntimeEventMapperTest {
             eventSeq = 9,
             emittedAt = "2026-09-15T00:00:00Z",
             idempotencyKey = "turn_finished:9",
-            turnId = "turn-1",
+            turnId = AppServerTurnId("turn-1"),
             stopReason = reason,
             runId = runId,
             error = error,

@@ -443,7 +443,11 @@ class DefaultAppServerClient(
         }
         return registry.request(
             requestId = requestId,
-            response = { it as? AppServerInboundFrame.AbortMessageResponse },
+            response = { frame ->
+                (frame as? AppServerInboundFrame.AbortMessageResponse)?.takeIf {
+                    command.turnId == null || it.runtime == command.runtime
+                }
+            },
             send = { transport.sendControl(command) },
         )
     }

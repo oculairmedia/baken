@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.transport.appserver
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -135,6 +136,7 @@ sealed interface AppServerCommand {
         val runtime: AppServerRuntimeScope,
         @SerialName("request_id") val requestId: String? = null,
         @SerialName("run_id") val runId: String? = null,
+        @SerialName("turn_id") val turnId: AppServerTurnId? = null,
     ) : AppServerCommand
 
     /**

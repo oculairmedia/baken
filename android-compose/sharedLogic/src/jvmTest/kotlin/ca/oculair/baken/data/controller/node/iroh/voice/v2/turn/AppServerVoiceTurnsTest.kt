@@ -15,6 +15,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerLoopStatus
 import ca.oculair.baken.data.transport.appserver.AppServerQueueRemoval
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.data.voice.backend.legacy.FakeBackendCall
 import ca.oculair.baken.data.voice.backend.wire.BackendEvent
 import ca.oculair.baken.data.voice.backend.wire.BackendEventType
@@ -99,7 +100,9 @@ class AppServerVoiceTurnsTest {
         buildJsonObject { put("message_type", "assistant_message"); put("run_id", run); put("content", text) },
     )
 
-    private fun finished(run: String) = AppServerInboundFrame.TurnFinished(runtime, ++seq, NOW, "k$seq", "turn-$run", "end_turn", run)
+    private fun finished(run: String) = AppServerInboundFrame.TurnFinished(
+        runtime, ++seq, NOW, "k$seq", AppServerTurnId("turn-$run"), "end_turn", run,
+    )
 
     private fun runs(vararg mapping: Pair<String, String>) = AppServerInboundFrame.UpdateLoopStatus(
         runtime, ++seq, NOW, "k$seq",

@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,6 +18,51 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 class AppServerProtocolTest {
+    @Test
+    fun decodesServerTurnAndRefusalWithoutInferringMissingIdentity() {
+        val runtime = """{"agent_id":"agent","conversation_id":"conv"}"""
+        val fields = """"runtime":$runtime,"event_seq":1,"emitted_at":"now","idempotency_key":"key","run_id":"run""""
+        val json = AppServerProtocol.json
+        fun delta(extra: String) = json.decodeFromString<AppServerInboundFrame.StreamDelta>(
+            """{$fields,"delta":{}$extra}""",
+        )
+        fun end(extra: String) = json.decodeFromString<AppServerInboundFrame.TurnFinished>(
+            """{$fields,"stop_reason":"end_turn"$extra}""",
+        )
+        val turn = ""","turn_id":"T""""
+        assertEquals(AppServerTurnId("T"), delta(turn).turnId)
+        assertEquals(AppServerTurnId("T"), end(turn).turnId)
+        assertNull(delta("").turnId)
+        assertNull(end("").turnId)
+        val reply = json.decodeFromString<AppServerInboundFrame.AbortMessageResponse>(
+            """{"runtime":$runtime,"request_id":"stop","success":true,"aborted":false,"reason":"stale_turn"}""",
+        )
+        assertEquals("stale_turn", reply.reason)
+    }
+
+    @Test
+    fun encodesCanonicalTurnWithoutRun() {
+        val command = AppServerCommand.AbortMessage(
+            AppServerRuntimeScope(agentId = "agent-1", conversationId = "conv-1"),
+            requestId = "stop-1",
+            turnId = AppServerTurnId("turn-1"),
+        )
+        val wire = AppServerProtocol.json.parseToJsonElement(AppServerProtocol.encodeCommand(command)).jsonObject
+        assertEquals("turn-1", wire["turn_id"]?.jsonPrimitive?.content)
+        assertEquals("stop-1", wire["request_id"]?.jsonPrimitive?.content)
+        assertNull(wire["run_id"])
+    }
+
+    @Test
+    fun decodesCanonicalTurnFromLoopStatusWithoutSubstitutingRun() {
+        val json = AppServerProtocol.json
+        val status = json.decodeFromString<AppServerLoopStatus>(
+            """{"status":"RUNNING","active_run_ids":["run-2"],"turn_id":"turn-1"}""",
+        )
+        assertEquals(AppServerTurnId("turn-1"), status.turnId)
+        assertNull(json.decodeFromString<AppServerLoopStatus>("""{"status":"IDLE"}""").turnId)
+    }
+
     @Test
     fun encodesConversationCompactAndDecodesItsResponse() {
         val encoded = AppServerProtocol.json.parseToJsonElement(
