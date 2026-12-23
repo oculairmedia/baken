@@ -1,11 +1,17 @@
 //! Run with the sibling core-wasm crate's chrome-loopback.sh script.
 use std::{net::Ipv4Addr, process::Command, time::Duration};
 
-use core_carrier::{AcceptedLink, Frame, ProtocolHandler, Protocols};
+use core_carrier::{
+    AcceptedLink, AppClose, Carrier, Frame, LinkClosure, NodeAddr, ProtocolHandler, Protocols,
+    StreamLink,
+};
 use core_carrier_iroh::{IrohConfig, IrohNode};
 use core_proto::alpn::Alpn;
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
-use tokio::sync::mpsc;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    sync::mpsc,
+};
 
 struct Peer(mpsc::UnboundedSender<&'static str>);
 
@@ -71,7 +77,7 @@ async fn chrome_loopback() {
     let chrome = tokio::task::spawn_blocking(move || {
         Command::new("timeout")
             .args([
-                "20s",
+                "40s",
                 "google-chrome",
                 "--enable-logging=stderr",
                 "--headless",
@@ -83,12 +89,6 @@ async fn chrome_loopback() {
             .output()
             .unwrap()
     });
-    let result = tokio::time::timeout(Duration::from_secs(30), chrome)
-        .await
-        .unwrap()
-        .unwrap();
-    let log = String::from_utf8_lossy(&result.stderr);
-    assert!(log.contains("\"PROOF_OK\""), "{log}");
     for event in ["auth", "call", "large", "pong", "closed"] {
         assert_eq!(
             tokio::time::timeout(Duration::from_secs(3), events.recv())
@@ -97,5 +97,47 @@ async fn chrome_loopback() {
             Some(event)
         );
     }
+    tokio::time::timeout(Duration::from_secs(15), prove_join(&node, port))
+        .await
+        .unwrap();
+    let result = tokio::time::timeout(Duration::from_secs(45), chrome)
+        .await
+        .unwrap()
+        .unwrap();
+    let log = String::from_utf8_lossy(&result.stderr);
+    assert!(log.contains("\"PROOF_OK\""), "{log}");
     node.shutdown().await;
+}
+
+async fn dial_join(node: &IrohNode, port: u16) -> StreamLink {
+    let mut addr = NodeAddr::new(core_carrier_iroh::node_id_of_secret(&[44; 32]));
+    addr.relay = Some(format!("http://127.0.0.1:{port}"));
+    loop {
+        let dial = node.carrier();
+        let attempt = dial.dial_stream(&addr, b"meridian/join/1");
+        if let Ok(Ok(link)) = tokio::time::timeout(Duration::from_secs(1), attempt).await {
+            return link;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+async fn prove_join(node: &IrohNode, port: u16) {
+    let mut join = dial_join(node, port).await;
+    join.stream.write_all(b"\0\0\0\x07welcome").await.unwrap();
+    let mut ack = [0; 7];
+    join.stream.read_exact(&mut ack).await.unwrap();
+    assert_eq!(&ack, b"\0\0\0\x03ack");
+    join.stream.write_all(b"\0\0\0\x07release").await.unwrap();
+    assert_eq!(
+        join.control.closed().await,
+        LinkClosure::App(AppClose::new(0, "join closed"))
+    );
+    let mut confirmation = dial_join(node, port).await;
+    confirmation
+        .stream
+        .write_all(b"\0\0\0\x06closed")
+        .await
+        .unwrap();
+    confirmation.control.closed().await;
 }

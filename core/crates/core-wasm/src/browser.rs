@@ -425,14 +425,37 @@ impl IrohAppServerSession {
     }
 
     pub async fn close(&self) {
-        self.lease.release();
-        self.reader.borrow_mut().clear();
-        self.queues.borrow_mut().clear();
-        self.link.close(AppClose::new(0, "browser client closed"));
+        self.detach();
         if self.lease.is_primary() {
             self.node.shutdown().await;
         }
     }
+}
+
+impl IrohAppServerSession {
+    fn detach(&self) {
+        self.lease.release();
+        self.reader.borrow_mut().clear();
+        self.queues.borrow_mut().clear();
+        self.link.close(AppClose::new(0, "browser client closed"));
+    }
+}
+
+impl Drop for IrohAppServerSession {
+    fn drop(&mut self) {
+        let needs_shutdown = self.lease.is_primary() && self.lease.active();
+        self.detach();
+        if needs_shutdown {
+            shutdown_on_drop(&self.node);
+        }
+    }
+}
+
+fn shutdown_on_drop(node: &Arc<IrohNode>) {
+    let node = Arc::clone(node);
+    wasm_bindgen_futures::spawn_local(async move {
+        node.shutdown().await;
+    });
 }
 
 struct FramedSide {
@@ -566,20 +589,25 @@ impl StreamHandler for JoinHandler {
 
 #[wasm_bindgen]
 pub struct IrohJoinListener {
-    node: IrohNode,
+    node: Arc<IrohNode>,
     incoming: Receiver<StreamLink>,
 }
 
 #[wasm_bindgen]
 impl IrohJoinListener {
     pub async fn bind(secret_key: Vec<u8>) -> Result<IrohJoinListener, JsError> {
-        let (tx, incoming) = async_channel::bounded(1);
-        let protocols = Protocols::builder()
-            .accept_stream(JOIN_ALPN, JoinHandler(tx))
-            .build();
-        let node = bind(key(&secret_key)?, protocols).await?;
-        Ok(Self { node, incoming })
+        let mut config = IrohConfig::loopback(key(&secret_key)?);
+        config.bind = std::net::SocketAddr::from(([0, 0, 0, 0], 0));
+        Self::bind_config(config).await
     }
+
+    #[cfg(feature = "loopback-proof")]
+    pub async fn proof_bind(port: u16) -> Result<IrohJoinListener, JsError> {
+        let mut config = IrohConfig::loopback([44; 32]);
+        config.relays = vec![format!("http://127.0.0.1:{port}")];
+        Self::bind_config(config).await
+    }
+
     pub fn node_id(&self) -> String {
         self.node.id().to_string()
     }
@@ -597,7 +625,7 @@ impl IrohJoinListener {
         })
     }
     pub async fn close(&self) {
-        self.incoming.close();
+        self.stop_accepting();
         self.node.shutdown().await;
     }
 }
@@ -625,5 +653,53 @@ impl IrohJoinChannel {
     }
     pub fn close(&mut self) {
         self.side.close("join closed");
+    }
+}
+
+impl IrohJoinListener {
+    async fn bind_config(config: IrohConfig) -> Result<Self, JsError> {
+        let (tx, incoming) = async_channel::bounded(1);
+        let protocols = Protocols::builder()
+            .accept_stream(JOIN_ALPN, JoinHandler(tx))
+            .build();
+        let node = IrohNode::bind(config, protocols)
+            .await
+            .map_err(|error| js_error("binding browser endpoint", error))?;
+        if !node.wait_for_relay(std::time::Duration::from_secs(5)).await {
+            node.shutdown().await;
+            return Err(JsError::new("sign-in relay did not become reachable"));
+        }
+        Ok(Self {
+            node: Arc::new(node),
+            incoming,
+        })
+    }
+    fn stop_accepting(&self) {
+        self.incoming.close();
+        while let Ok(link) = self.incoming.try_recv() {
+            link.control.close(AppClose::new(0, "join closed"));
+        }
+    }
+}
+
+impl Drop for IrohJoinListener {
+    fn drop(&mut self) {
+        let needs_shutdown = !self.incoming.is_closed();
+        self.stop_accepting();
+        if needs_shutdown {
+            shutdown_on_drop(&self.node);
+        }
+    }
+}
+
+impl Drop for IrohJoinChannel {
+    fn drop(&mut self) {
+        self.side.close("join closed");
+    }
+}
+
+impl Drop for IrohCanvasRelayStream {
+    fn drop(&mut self) {
+        self.side.close("canvas relay closed");
     }
 }

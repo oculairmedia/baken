@@ -3,6 +3,7 @@ use std::{cell::Cell, rc::Rc};
 use event_listener::Event;
 
 pub(crate) const MIB: usize = 1024 * 1024;
+const MINIMUM_FRAME: usize = 65_536;
 const CONTROL_POOL: usize = 3 * MIB;
 const BULK_POOL: usize = 5 * MIB;
 
@@ -11,9 +12,10 @@ const BULK_POOL: usize = 5 * MIB;
 pub(crate) struct Process {
     control: Cell<usize>,
     bulk: Cell<usize>,
-    // Queued payload ceiling: 8 MiB ordinary + two 32 MiB slots = 75,497,472 bytes.
+    // Queued payload ceiling before per-lane credit: 8 MiB ordinary + two 32 MiB slots = 75,497,472 bytes.
     // Allowing for Vec growth up to 64 MiB per oversized frame, the queued string
-    // capacity bound is 142,606,336 bytes; this excludes metadata and in-flight decoding.
+    // capacity bound is 142,606,336 + 65,536 * open receivers, excluding
+    // metadata and in-flight decoding. Receivers have no process-wide count cap.
     oversized_control: Cell<bool>,
     oversized_bulk: Cell<bool>,
     changed: Event,
@@ -102,7 +104,7 @@ impl Lane {
 
     fn can_read(&self) -> bool {
         let (used, max) = self.pool();
-        let has_credit = used.get() < max || self.can_take_oversized();
+        let has_credit = used.get() < max || self.count.get() == 0;
         let has_lane_room = self.has_queue_room() && self.bytes() < self.limit;
         has_lane_room && has_credit
     }
@@ -113,28 +115,39 @@ impl Lane {
         if !self.has_queue_room() {
             return None;
         }
-        if ordinary {
+        let kind = if ordinary {
             used.set(used.get() + bytes);
+            CreditKind::Ordinary
+        } else if self.count.get() == 0 && bytes <= MINIMUM_FRAME {
+            self.alone.set(true);
+            CreditKind::Minimum
         } else if self.can_take_oversized() {
             self.oversized_slot().set(true);
             self.alone.set(true);
+            CreditKind::Oversized
         } else {
             return None;
-        }
+        };
         self.bytes.set(self.bytes() + bytes);
         self.count.set(self.count.get() + 1);
         Some(Credit {
             lane: Rc::clone(self),
             bytes,
-            ordinary,
+            kind,
         })
     }
+}
+
+enum CreditKind {
+    Ordinary,
+    Minimum,
+    Oversized,
 }
 
 pub(crate) struct Credit {
     lane: Rc<Lane>,
     bytes: usize,
-    ordinary: bool,
+    kind: CreditKind,
 }
 
 impl Drop for Credit {
@@ -142,12 +155,16 @@ impl Drop for Credit {
         let lane = &self.lane;
         lane.bytes.set(lane.bytes() - self.bytes);
         lane.count.set(lane.count.get() - 1);
-        if self.ordinary {
-            let (used, _) = lane.pool();
-            used.set(used.get() - self.bytes);
-        } else {
-            lane.oversized_slot().set(false);
-            lane.alone.set(false);
+        match self.kind {
+            CreditKind::Ordinary => {
+                let (used, _) = lane.pool();
+                used.set(used.get() - self.bytes);
+            }
+            CreditKind::Minimum => lane.alone.set(false),
+            CreditKind::Oversized => {
+                lane.oversized_slot().set(false);
+                lane.alone.set(false);
+            }
         }
         lane.process.changed.notify(usize::MAX);
     }
@@ -160,6 +177,23 @@ mod tests {
         future::Future,
         task::{Context, Poll, Waker},
     };
+
+    #[test]
+    fn empty_receivers_make_progress_with_full_pool_and_slot() {
+        for (control, pool) in [(false, BULK_POOL), (true, CONTROL_POOL)] {
+            let process = Rc::new(Process::default());
+            let stalled = Lane::new(Rc::clone(&process), control, pool);
+            let oversized = Lane::new(Rc::clone(&process), control, MIB);
+            let fresh = Lane::new(process, control, MIB);
+            let _full = stalled.try_reserve(pool).unwrap();
+            let _slot = oversized.try_reserve(2 * MIB).unwrap();
+            let mut ready = std::pin::pin!(fresh.ready());
+            let mut cx = Context::from_waker(Waker::noop());
+            assert_eq!(ready.as_mut().poll(&mut cx), Poll::Ready(true));
+            let _minimum = fresh.try_reserve(65_536).unwrap();
+            assert!(fresh.try_reserve(1).is_none());
+        }
+    }
 
     #[test]
     fn oversized_control_can_pass_while_push_holds_its_slot() {

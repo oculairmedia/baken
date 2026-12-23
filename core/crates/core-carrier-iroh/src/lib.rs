@@ -204,6 +204,13 @@ impl IrohNode {
         self.endpoint.network_change().await;
     }
 
+    /// Waits for a reachable home relay within the caller's deadline.
+    pub async fn wait_for_relay(&self, limit: Duration) -> bool {
+        core_carrier::runtime::timeout(limit, self.endpoint.online())
+            .await
+            .is_ok()
+    }
+
     /// Stops accepting, closes every connection and the endpoint.
     pub async fn shutdown(&self) {
         // A protocol handler that panicked is already gone; shutting down still closes the

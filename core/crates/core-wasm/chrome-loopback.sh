@@ -8,7 +8,7 @@ cargo build --locked -p core-wasm --features loopback-proof --profile wasm-relea
 wasm-bindgen --target web --out-dir "$work" target/wasm32-unknown-unknown/wasm-release/letta_iroh_wasm.wasm
 tee "$work/index.html" >/dev/null <<'HTML'
 <!doctype html><body>WAIT<script type="module">
-import init, { IrohAppServerSession } from './letta_iroh_wasm.js';
+import init, { IrohAppServerSession, IrohJoinListener } from './letta_iroh_wasm.js';
 try {
   await init();
   const [id, port] = location.hash.slice(1).split(':');
@@ -39,6 +39,28 @@ try {
   expect(s.proof_push_bytes(), 0);
   await s.close();
   s.free();
+  const listener = await IrohJoinListener.proof_bind(Number(port));
+  const join = await listener.accept();
+  const inbound = join.take_events().getReader();
+  expect((await inbound.read()).value, 'welcome');
+  await join.send('ack');
+  expect((await inbound.read()).value, 'release');
+  join.free();
+  // The native peer asserts it observed the close before the listener is shut down.
+  const confirmation = await listener.accept();
+  const confirmed = confirmation.take_events().getReader();
+  expect((await confirmed.read()).value, 'closed');
+  confirmation.close();
+  confirmation.free();
+  await listener.close();
+  listener.free();
+  const started = performance.now();
+  const outcome = await IrohJoinListener.proof_bind(1).then(
+    unexpected => { unexpected.free(); return 'unexpected success'; },
+    error => error.message,
+  );
+  expect(outcome, 'sign-in relay did not become reachable');
+  if (performance.now() - started > 15000) throw Error('unreachable relay timed out too late');
   console.log('PROOF_OK');
 } catch (e) { console.error(`PROOF_FAILED ${e.stack}`); }
 </script></body>
