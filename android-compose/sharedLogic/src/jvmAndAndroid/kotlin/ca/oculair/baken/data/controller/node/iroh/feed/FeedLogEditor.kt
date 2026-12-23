@@ -184,6 +184,7 @@ internal object DeltaBody {
         put(ConversationFeedWire.POINTER_BYTE_LEN, byteLen)
         (delta["message_type"] as? JsonPrimitive)?.contentOrNull?.let { put(ConversationFeedWire.POINTER_MESSAGE_TYPE, it) }
         (delta["id"] as? JsonPrimitive)?.contentOrNull?.let { put(ConversationFeedWire.POINTER_MESSAGE_ID, it) }
+        (delta["logical_message_id"] as? JsonPrimitive)?.let { put("logical_message_id", it) }
     }
 }
 

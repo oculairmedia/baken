@@ -5,7 +5,6 @@ import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
 import ca.oculair.baken.data.controller.node.iroh.ObserverWriteQueue
 import ca.oculair.baken.data.controller.node.iroh.ViewerHandle
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
-import ca.oculair.baken.data.feed.wire.FeedCursor
 import ca.oculair.baken.data.feed.wire.FeedDeltaFrame
 import ca.oculair.baken.data.feed.wire.FeedPage
 import ca.oculair.baken.data.model.ConversationId
@@ -78,7 +77,7 @@ class FeedPusher(
     private suspend fun pushTo(key: JournalKey, after: Long) {
         val audience = audienceOf(key)
         if (audience.isEmpty()) return
-        val page = journal.page(key, FeedCursor(journal.epoch, after), PUSH_MAX_ENTRIES)
+        val page = journal.pushPage(key, after, PUSH_MAX_ENTRIES) ?: return
         val frame = frameOf(key, after, page)
         val tally = PushTally(viewers = audience.size, entries = page.entries.size, resync = page.entries.isEmpty())
         audience.forEach { send(it, frame, tally) }
@@ -95,7 +94,7 @@ class FeedPusher(
             type = ConversationFeedWire.FRAME_TYPE,
             conversation = key.conversationId.value,
             agentId = key.agentId.value,
-            epoch = journal.epoch,
+            epoch = page.cursor.epoch,
             seq = page.headSeq,
             afterSeq = if (complete) after else page.headSeq,
             entries = if (complete) page.entries else emptyList(),

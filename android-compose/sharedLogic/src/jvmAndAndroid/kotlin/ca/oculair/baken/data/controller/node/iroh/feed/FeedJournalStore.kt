@@ -3,11 +3,13 @@ package ca.oculair.baken.data.controller.node.iroh.feed
 import ca.oculair.baken.data.runtime.admitsParentStreamDelta
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 
+import ca.oculair.baken.data.controller.node.iroh.DefinitiveFeedHistoryFailure
 import ca.oculair.baken.data.controller.node.iroh.InitiatorReplay
 import ca.oculair.baken.data.controller.node.iroh.TurnJournal
 import ca.oculair.baken.data.controller.node.iroh.TurnJournalWriter
 import ca.oculair.baken.data.controller.node.iroh.feed.reply.JournalReplyPreview
 import ca.oculair.baken.data.controller.node.iroh.feed.reply.SettledJournalReply
+import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.feed.wire.FeedCursor
 import ca.oculair.baken.data.feed.wire.FeedPage
 import ca.oculair.baken.data.model.AgentId
@@ -18,6 +20,12 @@ import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
 import java.io.IOException
 import java.nio.file.Path
+import java.util.concurrent.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,7 +60,8 @@ class FeedJournalStore internal constructor(
     private val files = FeedLogFiles(root, retention.diskCeilingBytes, ops)
     private val pendingRoot = FeedLogFiles.prepare(root?.resolve("pending"))
     private val pendingFiles = FeedLogFiles(pendingRoot, retention.diskCeilingBytes, ops)
-    private val pending = mutableMapOf<JournalKey, FeedLog>()
+    private val pendingFloors = FeedSeqFloors()
+    private val history = HistoryImport()
     private val floors = FeedSeqFloors()
 
     /** This host start: above every epoch an earlier start issued, so a cursor from before a restart never matches. */
@@ -75,58 +84,45 @@ class FeedJournalStore internal constructor(
     @Volatile internal var onSettledReply: ((JournalKey, SettledJournalReply) -> Unit)? = null
 
     private val editor = FeedLogEditor(files, retention, FeedEpoch(epoch))
+    private val pendingEditor = FeedLogEditor(pendingFiles, retention, FeedEpoch(epoch))
+    private val pending = FeedLogCache(retention.maxLoadedLogs, pendingFloors, pendingEditor)
+    private val provisionalEpoch = epoch xor Long.MAX_VALUE
+    private val provisionalPager = FeedPager(FeedEpoch(provisionalEpoch))
     private val pager = FeedPager(FeedEpoch(epoch))
     private val logs = FeedLogCache(retention.maxLoadedLogs, floors, editor)
 
-    internal var settledPrefix: ((JournalKey) -> List<JsonObject>)? = null
+    internal var historyWaitMs = HISTORY_WAIT_MS
+    internal var historyScope: CoroutineScope? = null
+
+    @Volatile internal var settledPrefix: ((JournalKey) -> List<JsonObject>)? = null
 
     override fun openTurn(agent: AgentId, conversation: ConversationId, turn: String): TurnJournalWriter {
         val key = JournalKey.of(agent, conversation)
-        synchronized(lock) {
-            try {
-                seedPrefix(key)
-            } catch (unavailable: IOException) {
-                Telemetry.event(TAG, "prefix.unavailable", "class" attr unavailable::class.simpleName, level = Telemetry.Level.WARN)
-                if (pendingLog(key) == null) pending[key] = FeedLog(key, pendingFiles.fileFor(key))
-            }
-        }
+        synchronized(lock) { history.scheduleImport(key, resolve(key)) }
         return JournalWriter(key, journalTurn(turn))
     }
 
-    private fun seedPrefix(key: JournalKey) {
-        val read = settledPrefix ?: return
-        if (existingLog(key) != null || floors.floorFor(key) != NO_SEQ) return
-        val buffered = pendingLog(key)
-        // Only publish after the history and all buffered entries have their final sequence numbers.
-        val log = FeedLog(key, null)
-        editor.importPrefix(log, read(key), buffered)
-        buffered?.copyPendingTo(log, FeedEpoch(epoch))
-        editor.enforceBounds(log)
-        log.file = files.fileFor(key)
-        files.rewrite(log)
-        if (log.degraded) throw IOException("Feed journal publication unavailable")
-        logs[key] = log
-        pending.remove(key)
-        buffered?.file?.let { java.nio.file.Files.deleteIfExists(it) }
-        afterTurnEnded()
+    private enum class Authority { Absent, Buffered, Published }
+
+    private inner class Journal(val authority: Authority, val log: FeedLog? = null) {
+        val editor get() = if (authority == Authority.Buffered) pendingEditor else this@FeedJournalStore.editor
+        val published get() = authority == Authority.Published
     }
 
-    private fun pendingLog(key: JournalKey): FeedLog? = pending[key] ?: pendingFiles.load(key, NO_SEQ)?.also {
-        if (it.tornTail) pendingFiles.rewrite(it)
-        editor.closeOrphaned(it)
-        pending[key] = it
+    private fun resolve(key: JournalKey): Journal {
+        loadedLog(key)?.let { return Journal(Authority.Published, it) }
+        if (floors.floorFor(key) != NO_SEQ) return Journal(Authority.Absent)
+        return history.pendingLog(key)?.let { Journal(Authority.Buffered, it) } ?: Journal(Authority.Absent)
     }
-
-    private fun writableLog(key: JournalKey): FeedLog? = existingLog(key) ?: pendingLog(key)
 
     override fun knowsTurn(agent: AgentId, conversation: ConversationId, turn: String): Boolean = synchronized(lock) {
-        writableLog(JournalKey.of(agent, conversation))?.turns?.get(journalTurn(turn))?.opened == true
+        resolve(JournalKey.of(agent, conversation)).log?.turns?.get(journalTurn(turn))?.opened == true
     }
 
     override fun replayForInitiator(agent: AgentId, conversation: ConversationId, turn: String): InitiatorReplay? = synchronized(lock) {
         val key = JournalKey.of(agent, conversation)
         val turnId = journalTurn(turn)
-        val log = writableLog(key) ?: return null
+        val log = resolve(key).log ?: return null
         val state = log.turns[turnId]
         if (state == null || !state.closed || !state.initiatorMissed || state.delivered) return null
         val own = log.entries.filter { it.turn == turnId }
@@ -143,7 +139,7 @@ class FeedJournalStore internal constructor(
      */
     override fun ownerOf(conversation: ConversationId): AgentId? = synchronized(lock) {
         if (conversation.value == IdFormats.DEFAULT_CONVERSATION_ID) return null
-        (logs.keys() + pending.keys).firstOrNull { it.conversationId == conversation }?.agentId
+        (logs.keys() + pending.keys()).firstOrNull { it.conversationId == conversation }?.agentId
             ?: root?.let { FeedDirectory.ownerOnDisk(it, conversation) }
             ?: pendingRoot?.let { FeedDirectory.ownerOnDisk(it, conversation) }
     }
@@ -152,17 +148,149 @@ class FeedJournalStore internal constructor(
      * One page of [key]'s journal for a viewer whose last applied position is [from] (null: it has none). A page is a
      * `replay` of what follows the cursor, or a `snapshot` starting the retained journal over when the cursor is absent,
      * from another epoch, behind the compaction horizon or beyond the head.
+     * This read does not start or wait for a history import.
      */
-    fun page(key: JournalKey, from: FeedCursor?, limit: Int): FeedPage = synchronized(lock) {
-        seedPrefix(key)
-        pager.page(existingLog(key), from, limit)
+    fun page(key: JournalKey, from: FeedCursor?, limit: Int): FeedPage {
+        return history.publishedPage(key, from, limit)
+    }
+
+    internal suspend fun subscribePage(key: JournalKey, from: FeedCursor?, limit: Int): FeedPage =
+        history.subscribePage(key, from, limit, allowProvisional = true)
+
+    internal fun pushPage(key: JournalKey, after: Long, limit: Int): FeedPage? = synchronized(lock) {
+        val journal = resolve(key)
+        val log = journal.log ?: return null
+        if (journal.published) return pager.page(log, FeedCursor(epoch, after), limit)
+        if (!history.isProvisional(key)) return null
+        provisionalPager.page(log, FeedCursor(provisionalEpoch, after), limit)
     }
 
     /** The page of a conversation the journal knows nothing of: a snapshot of nothing at the host's epoch. */
     fun emptyPage(from: FeedCursor?): FeedPage = pager.page(null, from, 1)
 
+    private inner class HistoryImport {
+        private val provisional = LinkedHashSet<JournalKey>()
+
+        fun isProvisional(key: JournalKey): Boolean = key in provisional
+
+        private val imports = mutableMapOf<JournalKey, CompletableDeferred<Unit>>()
+
+        fun publishedPage(key: JournalKey, from: FeedCursor?, limit: Int): FeedPage = synchronized(lock) {
+                val journal = resolve(key)
+                if (journal.authority == Authority.Buffered) throw IOException("Feed history unavailable")
+                logs.trim()
+                pager.page(journal.log, from, limit)
+        }
+
+        fun pendingLog(key: JournalKey): FeedLog? = pending[key] ?: pendingFiles.load(key, pendingFloors.floorFor(key))?.also {
+            if (it.tornTail) pendingFiles.rewrite(it)
+            pendingEditor.closeOrphaned(it)
+            pending[key] = it
+        }
+
+        fun scheduleImport(key: JournalKey, journal: Journal): CompletableDeferred<Unit>? {
+            val read = settledPrefix ?: return null
+            val scope = checkNotNull(historyScope)
+            if (journal.published || floors.floorFor(key) != NO_SEQ) return null
+            return imports.getOrPut(key) {
+                val completion = CompletableDeferred<Unit>()
+                scope.launch(historyDispatcher) {
+                    try {
+                        importHistory(key, read)
+                    } catch (failure: IOException) {
+                        completion.completeExceptionally(failure)
+                    }
+                }
+                    .invokeOnCompletion { failure ->
+                        if (failure == null) completion.complete(Unit) else completion.completeExceptionally(failure)
+                    }
+                completion
+            }
+        }
+
+        @Suppress("TooGenericExceptionCaught") // An injected history provider must never refuse turn admission.
+        private fun importHistory(key: JournalKey, read: (JournalKey) -> List<JsonObject>) {
+            try {
+                val history = normalizePrefix(read(key))
+                val published = synchronized(lock) { publish(key, history) }
+                if (published) onAppended(key, NO_SEQ.value)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                noteHistoryFailure(key, failure)
+                Telemetry.event(TAG, "prefix.unavailable", "class" attr failure::class.simpleName, level = Telemetry.Level.WARN)
+                throw (failure as? IOException ?: IOException("Feed history unavailable", failure))
+            } finally {
+                synchronized(lock) { imports.remove(key) }
+            }
+        }
+
+        private fun noteHistoryFailure(key: JournalKey, failure: Exception) {
+            if (failure !is DefinitiveFeedHistoryFailure) return
+            synchronized(lock) {
+                provisional.add(key)
+                if (provisional.size > 1024) provisional.remove(provisional.first())
+            }
+        }
+
+        private fun publish(key: JournalKey, history: List<JsonObject>): Boolean {
+            val current = resolve(key)
+            if (current.published) return false
+            val log = FeedLog(key, null)
+            log.startAfter(pendingFloors.floorFor(key))
+            editor.importPrefix(log, history)
+            current.log?.copyPendingTo(log, FeedEpoch(epoch), history.flatMap(::messageIds).toSet())
+            editor.enforceBounds(log)
+            log.file = files.fileFor(key)
+            if (!files.publishNew(log)) throw IOException("Feed journal publication unavailable")
+            logs[key] = log
+            provisional.remove(key)
+            pending.remove(key)
+            pendingFiles.fileFor(key)?.let(pendingFiles::deleteCounting)
+            afterTurnEnded(Authority.Published)
+            return true
+        }
+
+        suspend fun subscribePage(key: JournalKey, from: FeedCursor?, limit: Int, allowProvisional: Boolean = true): FeedPage {
+            val work = synchronized(lock) { scheduleImport(key, resolve(key)) }
+            try {
+                val finished = withTimeoutOrNull(historyWaitMs) { work?.await(); true }
+                if (finished != true) throw FeedHistoryPending()
+            } catch (failure: DefinitiveFeedHistoryFailure) {
+                return (if (allowProvisional) provisionalPage(key, from, limit) else null) ?: throw failure
+            }
+            return publishedPage(key, from, limit)
+        }
+
+        private fun provisionalPage(key: JournalKey, from: FeedCursor?, limit: Int): FeedPage? = synchronized(lock) {
+            val journal = resolve(key)
+            val log = journal.log ?: return null
+            if (journal.published) return pager.page(log, from, limit)
+            if (log.entries.isEmpty()) return null
+            // A provisional cursor must snapshot when the complete history replaces the buffer.
+            provisionalPager.page(log, from, limit)
+        }
+
+        fun reconcile(log: FeedLog) {
+            val buffer = pendingFiles.load(log.key, NO_SEQ) ?: return
+            val known = log.entries.groupingBy(FeedEntry::identity).eachCount().toMutableMap()
+            val ids = log.entries.mapNotNull { it.payload }.flatMap(::messageIds).toSet()
+            val missing = buffer.entries.filter { entry ->
+                val count = known[entry.identity()] ?: 0
+                known[entry.identity()] = count - 1
+                count <= 0 && entry.identityIds().none(ids::contains)
+            }
+            if (missing.isNotEmpty()) {
+                missing.forEach { log.add(FeedEntry(FeedEpoch(epoch), log.nextSeq(), it.draft, it.bytes)) }
+                buffer.turns.forEach { (turn, state) -> log.turns.putIfAbsent(turn, state) }
+                files.rewrite(log)
+            }
+            if (!log.degraded) pendingFiles.fileFor(log.key)?.let(pendingFiles::deleteCounting)
+        }
+
+    }
+
     private inner class JournalWriter(private val key: JournalKey, private val turn: JournalTurn) : TurnJournalWriter {
-        private val published: Boolean get() = key !in pending
         private var opened = false
         private val reply by lazy(LazyThreadSafetyMode.NONE) { JournalReplyPreview(MessageId(turn.value)) }
 
@@ -175,13 +303,14 @@ class FeedJournalStore internal constructor(
             if (!admitsParentStreamDelta(delta, scope)) return
             guarded("append") {
                 val before = synchronized(lock) {
-                    val head = heldLog().headSeq.value
-                    val log = openLocked()
-                    editor.append(log, turn, delta)
+                    val journal = writable(key)
+                    val log = checkNotNull(journal.log)
+                    val head = log.headSeq.value
+                    openLocked(journal, log)
+                    journal.editor.append(log, turn, delta)
                     observeReply(delta)
-                    if (published) logs.touch(log)
-                    logs.trim()
-                    head.takeIf { published }
+                    trimCaches()
+                    head.takeIf { journal.published || history.isProvisional(key) }
                 }
                 if (before != null) onAppended(key, before)
             }
@@ -193,24 +322,27 @@ class FeedJournalStore internal constructor(
          */
         override fun noteInitiatorMissedTail() = guarded("missed") {
             synchronized(lock) {
-                val log = if (finished) heldLog() else openLocked()
-                editor.markMissed(log, turn)
-                logs.trim()
+                val journal = writable(key)
+                val log = checkNotNull(journal.log)
+                if (!finished) openLocked(journal, log)
+                journal.editor.markMissed(log, turn)
+                trimCaches()
             }
         }
 
         override fun close(terminalObserved: Boolean) = guarded("close") {
             val (before, settled) = synchronized(lock) {
                 if (!opened) return@guarded
-                val log = heldLog()
+                val journal = writable(key)
+                val log = checkNotNull(journal.log)
                 val head = log.headSeq.value
                 val firstClose = !finished
                 opened = false
                 finished = true
                 val summary = settledReply(log, firstClose, terminalObserved)
-                editor.close(log, turn, TurnEnd(terminalObserved))
-                afterTurnEnded()
-                head.takeIf { published } to summary
+                journal.editor.close(log, turn, TurnEnd(terminalObserved))
+                afterTurnEnded(journal.authority)
+                head.takeIf { journal.published || history.isProvisional(key) } to summary
             }
             if (before != null) onAppended(key, before)
             settled?.let { onSettledReply?.invoke(key, it) }
@@ -226,45 +358,39 @@ class FeedJournalStore internal constructor(
             return if (settledTerminal) reply.settled() else null
         }
 
-        /** The log this writer works on; once the turn is open it is pinned in the cache by its running turn, so it is the same instance throughout. */
-        private var held: FeedLog? = null
-
-        private fun heldLog(): FeedLog = pending[key] ?: (held?.takeIf { it.file == files.fileFor(key) } ?: logFor(key)).also { held = it }
-
-        /** Opens the turn on its log (loading it without trimming), so a loaded log is pinned before anything can evict it. */
-        private fun openLocked(): FeedLog {
-            val log = heldLog()
-            if (!opened) {
-                editor.open(log, turn)
-                opened = true
-            }
-            if (published) logs.touch(log)
-            return log
+        private fun openLocked(journal: Journal, log: FeedLog) {
+            if (opened) return
+            journal.editor.open(log, turn)
+            opened = true
         }
     }
 
     private fun delivered(key: JournalKey, turn: JournalTurn) = guarded("delivered") {
-        synchronized(lock) { writableLog(key)?.let { editor.markDelivered(it, turn) } }
+        synchronized(lock) {
+            val journal = resolve(key)
+            journal.log?.let { journal.editor.markDelivered(it, turn) }
+        }
     }
 
-    /** The log of [key], created when the journal holds none; a created one starts after any seq an earlier generation issued. */
-    private fun logFor(key: JournalKey): FeedLog = loadedLog(key) ?: FeedLog(key, files.fileFor(key)).also {
-        it.startAfter(floors.floorFor(key))
-        logs[key] = it
+    private fun writable(key: JournalKey): Journal {
+        val current = resolve(key)
+        if (current.log != null) return current
+        if (settledPrefix != null && floors.floorFor(key) == NO_SEQ) {
+            val log = FeedLog(key, pendingFiles.fileFor(key))
+            log.startAfter(pendingFloors.floorFor(key))
+            pending[key] = log
+            return Journal(Authority.Buffered, log)
+        }
+        val log = FeedLog(key, files.fileFor(key))
+        log.startAfter(floors.floorFor(key))
+        logs[key] = log
+        return Journal(Authority.Published, log)
     }
 
-    /** The log of [key]: in memory, else read from its file (a turn the last start left running is closed); null when there is none. */
-    private fun existingLog(key: JournalKey): FeedLog? = loadedLog(key)?.also { logs.trim() }
-
-    /**
-     * [existingLog] without the trim: the writer path loads a log, opens its turn (which pins it) and only then trims, so a
-     * log it is about to write to can never be evicted from under it. A journal file that stops short of the floor memory
-     * already issued (a degraded journal whose later entries lived only in memory) is not trusted: the conversation starts
-     * after the floor.
-     */
     private fun loadedLog(key: JournalKey): FeedLog? {
         logs[key]?.let { return it }
         val loaded = files.load(key, floors.floorFor(key)) ?: return null
+        history.reconcile(loaded)
         logs[key] = loaded
         // A torn last line is cut off first, so the records recovery appends never join it into one malformed line.
         if (loaded.tornTail) files.rewrite(loaded)
@@ -273,33 +399,58 @@ class FeedJournalStore internal constructor(
         return loaded
     }
 
-    private fun afterTurnEnded() {
-        val deleted = files.enforceCeiling(logs.runningFiles(), logs::lastUsed) { key, head -> floors.note(key, head) }
-        logs.dropFiles(deleted)
+    private fun trimCaches() {
         logs.trim()
+        pending.trim()
+    }
+
+    private fun afterTurnEnded(authority: Authority) {
+        if (authority == Authority.Buffered) {
+            pending.dropFiles(pendingFiles.enforceCeiling(pending.runningFiles(), pending::lastUsed, pendingFloors::note))
+        } else {
+            val keep = logs.runningFiles() + pendingRoot?.let { directory ->
+                FeedDirectory.journalFiles(directory).mapNotNull { root?.resolve(it.fileName) }
+            }.orEmpty()
+            logs.dropFiles(files.enforceCeiling(keep, logs::lastUsed, floors::note))
+        }
+        trimCaches()
     }
 }
 
-private fun FeedLogEditor.importPrefix(log: FeedLog, history: List<JsonObject>, buffered: FeedLog?) {
-    val turn = journalTurn("imported-history")
-    val seen = buffered?.entries.orEmpty().flatMap { entry ->
-        listOfNotNull(entry.payload?.get("logical_message_id"), entry.payload?.get("id"))
-    }.toMutableSet()
-    val messages = history.mapNotNull { message ->
-        val id = message["id"] as? JsonPrimitive ?: return@mapNotNull null
-        val value = id.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-        val logicalId = JsonPrimitive(value)
-        if (!seen.add(logicalId)) return@mapNotNull null
-        JsonObject(message + mapOf("logical_message_id" to logicalId, "turn_id" to JsonPrimitive(turn.value)))
+private fun FeedEntry.identity(): Triple<JournalTurn, String, JsonObject> = Triple(turn, kind, draft.body.json)
+
+private fun FeedEntry.identityIds(): List<JsonPrimitive> = payload?.let(::messageIds) ?: listOfNotNull(
+    pointer?.get(ConversationFeedWire.POINTER_MESSAGE_ID) as? JsonPrimitive,
+    pointer?.get("logical_message_id") as? JsonPrimitive,
+)
+
+private fun messageIds(message: JsonObject): List<JsonPrimitive> = listOfNotNull(
+    message["id"] as? JsonPrimitive, message["logical_message_id"] as? JsonPrimitive,
+).filter { !it.contentOrNull.isNullOrBlank() }
+
+private fun normalizePrefix(history: List<JsonObject>): List<JsonObject> {
+    val seen = mutableSetOf<JsonPrimitive>()
+    return history.mapNotNull { message ->
+        val ids = messageIds(message)
+        val logical = (message["logical_message_id"] as? JsonPrimitive)?.takeIf { it in ids } ?: ids.firstOrNull()
+        if (logical == null || ids.any(seen::contains)) return@mapNotNull null
+        seen.addAll(ids)
+        JsonObject(message + mapOf("logical_message_id" to logical, "turn_id" to JsonPrimitive("imported-history")))
     }
+}
+
+private fun FeedLogEditor.importPrefix(log: FeedLog, messages: List<JsonObject>) {
     if (messages.isEmpty()) return
+    val turn = journalTurn("imported-history")
     open(log, turn)
     messages.forEach { append(log, turn, it) }
     close(log, turn, TurnEnd(terminalObserved = true))
 }
 
-private fun FeedLog.copyPendingTo(target: FeedLog, epoch: FeedEpoch) {
-    entries.forEach { target.add(FeedEntry(epoch, target.nextSeq(), it.draft, it.bytes)) }
+private fun FeedLog.copyPendingTo(target: FeedLog, epoch: FeedEpoch, settled: Set<JsonPrimitive>) {
+    entries.filter { it.identityIds().none(settled::contains) }.forEach {
+        target.add(FeedEntry(epoch, target.nextSeq(), it.draft, it.bytes))
+    }
     target.turns.putAll(turns)
     target.runningTurns = runningTurns
 }
@@ -320,3 +471,8 @@ private fun parseDelta(deltaJson: String): JsonObject? = try {
 }
 
 private const val TAG = "FeedJournal"
+
+private const val HISTORY_WAIT_MS = 25_000L
+private val historyDispatcher = Dispatchers.IO.limitedParallelism(4)
+
+internal class FeedHistoryPending : IOException("Feed history is still loading")

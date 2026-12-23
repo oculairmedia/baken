@@ -23,6 +23,10 @@ internal class FeedLogCache(
         touch(log)
     }
 
+    fun remove(key: JournalKey) {
+        logs.remove(key)
+    }
+
     /** The keys of every log held, for lookups that need no load. */
     fun keys(): Set<JournalKey> = logs.keys
 

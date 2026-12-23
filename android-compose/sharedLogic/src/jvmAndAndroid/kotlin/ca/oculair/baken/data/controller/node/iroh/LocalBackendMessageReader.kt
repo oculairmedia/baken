@@ -170,6 +170,8 @@ internal class LocalBackendMessageReader(
     // P3.2: access-ordered LRU (evict the single least-recently-used entry on
     // overflow) instead of clearing the whole map, which caused a thundering-herd
     // re-parse of every hot conversation on the (MAX+1)th distinct conversation.
+    private val historyFailures = java.util.Collections.synchronizedMap(LinkedHashMap<String, String>())
+
     private val messageCache: MutableMap<String, CachedMessageData> =
         java.util.Collections.synchronizedMap(
             object : LinkedHashMap<String, CachedMessageData>(16, 0.75f, true) {
@@ -189,7 +191,20 @@ internal class LocalBackendMessageReader(
      * staleness gate. Bounded so a many-conversation host can't grow it without limit.
      */
     internal fun projectHistory(dir: File, agentId: AgentId, internalConvId: ConversationId): List<JsonObject> {
-        val data = loadMessageData(dir, agentId.value, internalConvId.value, strict = true)
+        fun strictHistoryData(): MessageData {
+            val signature = messageCacheSignature(dir)
+            if (historyFailures[dir.path] == signature) throw DefinitiveFeedHistoryFailure("Unchanged damaged history")
+            return try {
+                loadMessageData(dir, agentId.value, internalConvId.value, strict = true)
+            } catch (failure: DefinitiveFeedHistoryFailure) {
+                synchronized(historyFailures) {
+                    historyFailures[dir.path] = signature
+                    if (historyFailures.size > MESSAGE_CACHE_MAX) historyFailures.remove(historyFailures.keys.first())
+                }
+                throw failure
+            }
+        }
+        val data = strictHistoryData()
         return paginate(data.messages, MessagePage(80, null, null, "asc")).flatMap { message ->
             projection.localMessageToConversationMessages(hydrateSmallImages(dir, message), data.sidecars)
         }
@@ -263,17 +278,18 @@ internal class LocalBackendMessageReader(
         val out = ArrayList<JsonObject>()
         var scannedBytes = 0L
         file.bufferedReader().use { reader ->
-            for (line in reader.lineSequence()) {
+            for ((line, terminated) in transcriptLines(reader, strict)) {
                 // +1 approximates the stripped line terminator; this bounds the
                 // *input* we agree to parse before the check, so an in-budget
                 // transcript never trips (cumulative stays <= cap) and its output
                 // is unchanged.
                 scannedBytes += line.length.toLong() + 1L
                 if (scannedBytes > maxTranscriptBytes || out.size >= maxTranscriptMessages) {
+                    requireTranscriptWithinLimit(strict)
                     logTruncation(file, out.size, scannedBytes)
                     break
                 }
-                parseTranscriptMessage(line, strict)?.let { out += it }
+                parseTranscriptMessage(line, strict && terminated)?.let { out += it }
             }
         }
         return out
@@ -358,9 +374,42 @@ private fun LocalBackendMessageReader.parseTranscriptMessage(line: String, stric
     val text = line.trim()
     if (text.isEmpty()) return null
     val record = if (strict) {
-        support.json.parseToJsonElement(text).jsonObject
+        try {
+            support.json.parseToJsonElement(text).jsonObject
+        } catch (failure: IllegalArgumentException) {
+            throw DefinitiveFeedHistoryFailure("Damaged transcript", failure)
+        }
     } else {
         runCatching { support.json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
     }
     return normalizeMessage(record)?.takeIf(::isLocalMessage)
 }
+
+/** A concurrent append can end at EOF without a record terminator. Omit just that uncommitted fragment. */
+private fun transcriptLines(reader: java.io.BufferedReader, strict: Boolean): Sequence<Pair<String, Boolean>> = sequence {
+    if (!strict) {
+        yieldAll(reader.lineSequence().map { it to true })
+        return@sequence
+    }
+    val buffer = CharArray(8192)
+    val line = StringBuilder()
+    while (true) {
+        val count = reader.read(buffer)
+        if (count < 0) break
+        for (index in 0 until count) {
+            if (buffer[index] == '\n') {
+                yield(line.toString() to true)
+                line.setLength(0)
+            } else {
+                line.append(buffer[index])
+            }
+        }
+    }
+    if (line.isNotEmpty()) yield(line.toString() to false)
+}
+
+private fun requireTranscriptWithinLimit(strict: Boolean) {
+    if (strict) throw DefinitiveFeedHistoryFailure("History exceeds the transcript scan limit")
+}
+
+internal class DefinitiveFeedHistoryFailure(message: String, cause: Throwable? = null) : java.io.IOException(message, cause)

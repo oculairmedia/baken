@@ -5,6 +5,8 @@ import ca.oculair.baken.data.controller.node.iroh.AdminRpcRoutes
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRouter
 import ca.oculair.baken.data.controller.node.iroh.AgentScopeGuard
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
+import ca.oculair.baken.data.controller.node.iroh.FEED_HISTORY_PENDING_REASON
+import ca.oculair.baken.data.controller.node.iroh.errors.AdminRpcClientError
 import ca.oculair.baken.data.controller.node.iroh.adminError
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.feed.wire.FeedCursor
@@ -74,10 +76,16 @@ internal class FeedRouteSet(private val journal: FeedJournalStore, private val p
         if (pushes) router.featureCapabilities += ConversationFeedWire.PUSH_CAPABILITY
     }
 
-    private fun pageFor(request: FeedRequest, context: AdminRpcRequestContext): FeedPage {
+    private suspend fun pageFor(request: FeedRequest, context: AdminRpcRequestContext): FeedPage {
         val owner = owner(request, context.authorizedAgentIds)
             ?: return journal.emptyPage(request.from)
-        return journal.page(JournalKey(owner, request.targetConversation), request.from, request.limit)
+        return try {
+            journal.subscribePage(JournalKey(owner, request.targetConversation), request.from, request.limit)
+        } catch (_: FeedHistoryPending) {
+            throw AdminRpcClientError("unavailable: the host could not load feed history", reason = FEED_HISTORY_PENDING_REASON)
+        } catch (_: java.io.IOException) {
+            refuse("history_unavailable", "unavailable: the host could not load feed history")
+        }
     }
 
     /**

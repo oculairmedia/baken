@@ -4,9 +4,12 @@ import ca.oculair.baken.data.controller.node.iroh.ConnectionRegistry
 import ca.oculair.baken.data.controller.node.iroh.ConversationViewers
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -110,6 +113,40 @@ class FeedPusherTest {
 
         assertEquals(1, phone.received.size, "the refused read left the first conversation followed")
         assertTrue(!host.registry.isViewed(ca.oculair.baken.data.model.ConversationId(unknown)), "and did not follow the refused one")
+    }
+
+    /** A viewer waiting for slow history stays followed; a peer that may not read the conversation never is. */
+    @Test
+    fun onlyAnAuthorizedViewerWaitingForHistoryIsPushedItsPublication() = runTest {
+        val host = RouterFeedHost(backgroundScope, frameBudgetMs = budget)
+        val release = CountDownLatch(1)
+        val published = CompletableDeferred<Unit>()
+        val push = host.journal.onAppended
+        host.journal.onAppended = { key, after -> push(key, after); published.complete(Unit) }
+        host.journal.historyWaitMs = 1_000
+        host.journal.settledPrefix = {
+            check(release.await(10, TimeUnit.SECONDS))
+            listOf(buildJsonObject { put("id", "settled"); put("message_type", "assistant_message"); put("content", "secret") })
+        }
+        val allowed = host.device("allowed", agents = setOf(conv.agent.value))
+        val otherAgent = host.device("other-agent", agents = setOf("agent-b"))
+        val otherConversation = host.device("other-conversation", conversations = setOf("conv-2"))
+        val read = buildJsonObject {
+            put(ConversationFeedWire.CONVERSATION_ID, conv.conversation.value)
+            put(ConversationFeedWire.AGENT_ID, conv.agent.value)
+        }
+        try {
+            listOf(allowed, otherAgent, otherConversation).forEach { assertTrue(!it.call(ConversationFeedWire.SUBSCRIBE, read).success) }
+            assertEquals(setOf("allowed"), host.registry.viewersFor(conv.conversation.value).map { it.connectionId }.toSet())
+            release.countDown()
+            published.await()
+            advanceTimeBy(budget + 1)
+            runCurrent()
+            assertTrue(allowed.received.isNotEmpty(), "the waiting viewer is told its history is ready")
+            assertTrue(otherAgent.received.isEmpty() && otherConversation.received.isEmpty(), "a refused peer hears nothing")
+        } finally {
+            release.countDown()
+        }
     }
 
     /**

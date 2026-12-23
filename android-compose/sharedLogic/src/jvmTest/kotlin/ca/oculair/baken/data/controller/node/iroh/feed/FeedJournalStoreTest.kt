@@ -66,6 +66,7 @@ class FeedJournalStoreTest : FeedJournalTestBase() {
         val store = start(dir)
         store.settledPrefix = { throw java.io.IOException("offline") }
         store.writerFor(Conv.default, TurnName("buffered")).play(listOf(Delta.toolCall(CallId("call"))), Ending.Terminal)
+        kotlin.test.assertFailsWith<java.io.IOException> { store.pageOf(Conv.default, null, 100) }
         store.settledPrefix = { emptyList() }
         val published = store.pageOf(Conv.default, null, 100)
         assertTrue(published.entries.isNotEmpty())

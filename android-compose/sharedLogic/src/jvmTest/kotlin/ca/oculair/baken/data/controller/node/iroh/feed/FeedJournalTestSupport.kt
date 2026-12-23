@@ -92,7 +92,7 @@ internal fun FeedJournalStore.write(conv: Conv, script: TurnScript): TurnJournal
 
 /** The page of [conv] for a viewer at [from]. */
 internal fun FeedJournalStore.pageOf(conv: Conv, from: FeedCursor?, limit: Int = ConversationFeedWire.DEFAULT_LIMIT): FeedPage =
-    page(conv.key, from, limit)
+    kotlinx.coroutines.runBlocking { subscribePage(conv.key, from, limit) }
 
 /** Records [delta] as the turn's next event. */
 internal fun TurnJournalWriter.append(delta: Delta) = append(delta.json)
@@ -113,6 +113,6 @@ internal fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimit
 
 /** Every page of [conv] from [from] until the host says there is no more, in order. */
 internal fun FeedJournalStore.drainOf(conv: Conv, from: FeedCursor?, limit: Int = ConversationFeedWire.MAX_LIMIT): List<FeedPage> =
-    generateSequence(page(conv.key, from, limit)) { previous ->
-        if (previous.hasMore) page(conv.key, previous.cursor, limit) else null
+    generateSequence(pageOf(conv, from, limit)) { previous ->
+        if (previous.hasMore) pageOf(conv, previous.cursor, limit) else null
     }.toList()

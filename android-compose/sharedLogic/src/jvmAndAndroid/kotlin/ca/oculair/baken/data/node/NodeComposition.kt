@@ -95,6 +95,7 @@ class NodeComposition(
      */
     val feedJournal: FeedJournalStore by lazy {
         FeedJournalStore(config.hostStateDirectory.toPath().resolve("conversation-feed")).apply {
+            historyScope = scope
             val store = config.admin.localBackendDir?.let { LocalBackendAdminStore(java.io.File(it)) }
             if (store != null) settledPrefix = { key ->
                 val conversation = if (key.conversationId.value == IdFormats.DEFAULT_CONVERSATION_ID) {

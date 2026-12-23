@@ -49,7 +49,12 @@ class LocalBackendAdminStoreEntityReaderTest {
         record.writeText("""{"agent_id":"${owner.value}"}""")
         assertTrue(store.feedHistory(id, owner).isNotEmpty())
         val transcript = File(dir, "messages.jsonl")
-        transcript.writeText("invalid")
+        val complete = transcript.readText()
+        transcript.writeText(complete.trimEnd())
+        assertTrue(store.feedHistory(id, owner).isNotEmpty())
+        transcript.writeText(complete.trimEnd() + "\n{torn")
+        assertTrue(store.feedHistory(id, owner).isNotEmpty())
+        transcript.writeText("invalid\n")
         assertFailsWith<IOException> { store.feedHistory(id, owner) }
         transcript.writeText("")
         assertTrue(store.feedHistory(id, owner).isEmpty())

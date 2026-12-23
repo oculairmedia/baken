@@ -120,6 +120,17 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
         }
     }
 
+    /** Publishes an absent destination. An error after the replacement does not undo the commit. */
+    fun publishNew(log: FeedLog): Boolean {
+        val file = log.file ?: return true
+        rewrite(log)
+        if (!log.degraded) return true
+        if (!Files.exists(file)) return false
+        log.degraded = false
+        settleAfterRewrite(log, sizeOf(file))
+        return true
+    }
+
     /** The file now holds exactly [size] bytes of live lines: no garbage, no torn tail, every entry written. */
     private fun settleAfterRewrite(log: FeedLog, size: ByteCount) {
         diskBytes = diskBytes - log.fileBytes + size
@@ -171,7 +182,7 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
     }
 
     /** Deletes [file]; its bytes leave the disk total only when it is really gone. False when it could not be deleted. */
-    private fun deleteCounting(file: Path): Boolean {
+    fun deleteCounting(file: Path): Boolean {
         val size = sizeOf(file)
         return try {
             ops.delete(file)
@@ -182,8 +193,6 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
             false
         }
     }
-
-    private fun sizeOf(file: Path): ByteCount = ByteCount(runCatching { Files.size(file) }.getOrDefault(0))
 
     companion object {
         private const val TAG = "FeedJournal"
@@ -199,3 +208,5 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
         }
     }
 }
+
+private fun sizeOf(file: Path): ByteCount = ByteCount(runCatching { Files.size(file) }.getOrDefault(0))

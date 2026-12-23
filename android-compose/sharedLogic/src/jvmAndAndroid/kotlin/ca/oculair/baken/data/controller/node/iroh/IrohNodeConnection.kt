@@ -513,7 +513,9 @@ class IrohNodeConnection internal constructor(
             settle(succeeded)
             // Only a read the host answered makes this connection a feed reader of the conversation (a refused one keeps the stream).
             if (succeeded && method == ConversationFeedWire.SUBSCRIBE) {
-                feedConversations += ModelConversationId(conversationId)
+                if (kotlin.coroutines.coroutineContext[FeedHistoryPendingObservation.Key] == null) {
+                    feedConversations += ModelConversationId(conversationId)
+                }
                 // The host attaches the followed conversation's runtime, so turns other clients run
                 // in it reach the feed this connection reads (the App Server routes a runtime only to who started it).
                 connectionRegistry?.feedFollowListener?.invoke(feedReadAgent(params), ModelConversationId(conversationId))

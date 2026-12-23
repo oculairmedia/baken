@@ -216,8 +216,11 @@ class AdminRpcRouter(
             if (!answered) settle(early, false)
         }
         val succeeded = !isAdminRpcFailureEnvelope(response)
-        val late = if (!observesFirst && succeeded) observe() else null
-        settle(early ?: late, succeeded)
+        val pending = !succeeded && invocation.method == "feed.subscribe" && isFeedHistoryPending(response)
+        val keep = succeeded || pending
+        val late = if (!observesFirst && keep) observe() else null
+        if (pending) withContext(FeedHistoryPendingObservation) { settle(early ?: late, true) }
+        else settle(early ?: late, succeeded)
         return response
     }
 
@@ -407,3 +410,13 @@ internal fun isAdminRpcFailureEnvelope(response: String): Boolean =
     runCatching {
         Json.parseToJsonElement(response).jsonObject["success"]?.jsonPrimitive?.content == "false"
     }.getOrDefault(false)
+
+internal const val FEED_HISTORY_PENDING_REASON = "feed_history_pending"
+
+internal object FeedHistoryPendingObservation : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
+    object Key : kotlin.coroutines.CoroutineContext.Key<FeedHistoryPendingObservation>
+}
+
+private fun isFeedHistoryPending(response: String): Boolean = runCatching {
+    Json.parseToJsonElement(response).jsonObject["reason"]?.jsonPrimitive?.content == FEED_HISTORY_PENDING_REASON
+}.getOrDefault(false)

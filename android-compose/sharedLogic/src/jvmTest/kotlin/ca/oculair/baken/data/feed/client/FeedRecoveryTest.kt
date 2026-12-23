@@ -70,7 +70,7 @@ class FeedRecoveryTest {
         var reads = 0
         val link = object : FeedLink by phone {
             override suspend fun call(method: String, params: JsonObject): FeedReply {
-                if (++reads > 1) return FeedReply(false, error = "forbidden")
+                if (++reads > 1) return FeedReply(false, error = "forbidden: conversation out of authorized scope")
                 val pending = phone.call(method, params)
                 release.await()
                 return pending
@@ -94,7 +94,80 @@ class FeedRecoveryTest {
         assertEquals(2, reads)
         assertNull(source.cursor)
         assertTrue(checkNotNull(source.presented.value).isEmpty())
+        advanceTimeBy(10_000)
+        assertEquals(2, reads, "a permanent refusal must not retry")
         assertTrue(delivered.isEmpty())
+    }
+
+    @Test
+    fun timedOutReadKeepsTheViewerUntilThePublicationPush() = runTest {
+        val host = RouterFeedHost(backgroundScope)
+        val phone = host.device("phone")
+        val release = java.util.concurrent.CountDownLatch(1)
+        val published = CompletableDeferred<Unit>()
+        val pushed = host.journal.onAppended
+        host.journal.onAppended = { key, after ->
+            pushed(key, after)
+            published.complete(Unit)
+        }
+        host.journal.historyWaitMs = 1_100
+        host.journal.settledPrefix = {
+            check(release.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            listOf(stamped("assistant_message", "history", "1") { put("content", "settled") }.json.let {
+                kotlinx.serialization.json.Json.parseToJsonElement(it).jsonObject
+            })
+        }
+        val link = object : FeedLink by phone {
+            override suspend fun call(method: String, params: JsonObject): FeedReply {
+                val reply = phone.call(method, params)
+                return if (reply.success) reply else FeedReply(false, error = "explicit refusal without timer retry")
+            }
+        }
+        val source = FeedTimelineSource(link, conv.agent, conversationId, backgroundScope)
+        try {
+            source.start()
+            runCurrent()
+            assertTrue(!phone.call("unknown.test", JsonObject(emptyMap())).success)
+            assertNull(source.presented.value)
+            advanceTimeBy(1_101)
+            runCurrent()
+            assertTrue(checkNotNull(source.presented.value).isEmpty())
+            advanceTimeBy(10_000)
+            assertEquals(1, host.reads.size)
+            release.countDown()
+            published.await()
+            settle()
+            assertTrue(phone.received.isNotEmpty())
+            assertEquals(2, host.reads.size)
+            assertEquals(listOf("settled"), source.contents())
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun refusedFirstReadRetriesWithoutReconnectingAndStopsOnDisconnect() = runTest {
+        val host = RouterFeedHost(backgroundScope)
+        val phone = host.device("phone")
+        host.reply(1)
+        var reads = 0
+        val link = object : FeedLink by phone {
+            override suspend fun call(method: String, params: JsonObject): FeedReply {
+                if (++reads == 1) return FeedReply(false, error = "unavailable: the host could not load feed history")
+                return phone.call(method, params)
+            }
+        }
+        val source = FeedTimelineSource(link, conv.agent, conversationId, backgroundScope)
+        source.start()
+        runCurrent()
+        assertNull(source.presented.value)
+        advanceTimeBy(251)
+        runCurrent()
+        assertEquals(2, reads)
+        assertTrue(checkNotNull(source.presented.value).isNotEmpty())
+        phone.cut()
+        advanceTimeBy(10_000)
+        assertEquals(2, reads)
     }
 
     @Test

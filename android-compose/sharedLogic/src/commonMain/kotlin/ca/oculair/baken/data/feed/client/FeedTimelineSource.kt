@@ -148,10 +148,18 @@ class FeedTimelineSource(
     /** The first surviving frame also forces catch-up if a burst evicted the connection signal. */
     private suspend fun consume(events: Channel<Event>) {
         var caughtUp: CoroutineScope? = null
+        var refused: CoroutineScope? = null
         for ((session, frame) in events) {
-            if (session.isActive && session !== caughtUp) {
+            if (!session.isActive) continue
+            if (session === refused && session !== caughtUp) {
+                if (frame != null && catchUp(null, session) == true) caughtUp = session
+            } else if (session !== caughtUp) {
                 val reason = FeedResync.Reconnected.takeIf { follower.cursor != null }
-                if (catchUp(reason, session)) caughtUp = session
+                when (retryFirstRead(session) { catchUp(reason, session) }) {
+                    true -> caughtUp = session
+                    null -> refused = session
+                    false -> Unit
+                }
             }
             if (session === caughtUp && session.isActive) {
                 frame?.let { follow(it, session) }
@@ -174,15 +182,17 @@ class FeedTimelineSource(
     }
 
     /** Reads `feed.subscribe` from the cursor until the host has no more, applying each page. */
-    private suspend fun catchUp(reason: FeedResync?, session: CoroutineScope): Boolean {
+    private suspend fun catchUp(reason: FeedResync?, session: CoroutineScope): Boolean? {
         reason?.let { bump { m -> m.copy(resyncs = m.resyncs + 1) } }
         reason?.let(flight::resync)
         val read = runCatchingCancellable { readUntilCaughtUp(session) }.onFailure { failure ->
             Telemetry.event(TAG, "read.failed", "class" attr failure::class.simpleName, level = Telemetry.Level.WARN)
         }
         if (!session.isActive) return false
-        if (mutablePresented.value == null) mutablePresented.value = mutableRows.value
-        return read.getOrNull() == true
+        val refused = read.exceptionOrNull() is PermanentFeedRefusal
+        val complete = read.getOrNull() == true
+        if ((complete || refused) && mutablePresented.value == null) mutablePresented.value = mutableRows.value
+        return if (refused) null else complete
     }
 
     private suspend fun readUntilCaughtUp(session: CoroutineScope): Boolean {
@@ -221,6 +231,7 @@ class FeedTimelineSource(
         val result = reply.result
         if (!reply.success || result == null) {
             Telemetry.event(TAG, "read.refused", "error" attr reply.error, level = Telemetry.Level.WARN)
+            if (reply.error != null && reply.error != HISTORY_UNAVAILABLE) throw PermanentFeedRefusal()
             return null
         }
         return LettaJson.wire.decodeFromJsonElement(FeedPage.serializer(), result)
@@ -322,3 +333,23 @@ class FeedTimelineSource(
         private const val EVENT_BUFFER = 64
     }
 }
+
+private suspend fun retryFirstRead(session: CoroutineScope, read: suspend () -> Boolean?): Boolean? {
+    var pause = 250L
+    while (session.isActive) {
+        val result = read()
+        if (result != false) return result
+        try {
+            session.async { kotlinx.coroutines.delay(pause) }.await()
+        } catch (_: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            return false
+        }
+        pause = (pause * 2).coerceAtMost(5_000L)
+    }
+    return false
+}
+
+private class PermanentFeedRefusal : Exception()
+
+private const val HISTORY_UNAVAILABLE = "unavailable: the host could not load feed history"

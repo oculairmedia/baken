@@ -54,7 +54,7 @@ internal class RouterFeedHost(
     }
 
     private fun start(pushes: Boolean) {
-        journal = FeedJournalStore(directory, retention) { startedAt }
+        journal = FeedJournalStore(directory, retention) { startedAt }.also { it.historyScope = scope }
         router = AdminRpcRouter().also { FeedRoutes.forHost(journal, pushes).register(it) }
         pusher = FeedPusher(scope, journal, { registry.viewersFor(it.value) }, registry::isViewed, frameBudgetMs).takeIf { pushes }
     }
