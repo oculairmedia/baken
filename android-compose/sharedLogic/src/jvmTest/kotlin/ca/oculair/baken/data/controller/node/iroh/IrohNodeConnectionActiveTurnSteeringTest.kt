@@ -30,6 +30,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import ca.oculair.baken.data.chat.send.isOtherClientBusyRejection
+import ca.oculair.baken.data.transport.BridgeTurnStatus
+import kotlinx.coroutines.test.TestScope
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.assertFalse
 
 class IrohNodeConnectionActiveTurnSteeringTest {
     private val peer = "a".repeat(64)
@@ -146,6 +151,54 @@ class IrohNodeConnectionActiveTurnSteeringTest {
             .single { it["request_id"] == JsonPrimitive("req-retry") }
         assertEquals(JsonPrimitive(true), retry["accepted"])
         controller.release.complete(Unit)
+        wire.inbound.close()
+    }
+
+    /** The installed app holds and resends a message only when the refusal reads as busy. */
+    @Test
+    fun aFollowUpThatFindsTheHeldTurnEndingIsRefusedAsBusySoTheAppRetries() = runTest {
+        listOf("engine_has_no_active_turn", "active_turn_is_stale").forEach { reason ->
+            assertTrue(appRetries(refusalFor(reason)), reason)
+        }
+        assertFalse(appRetries(refusalFor("only_user_messages_can_follow_an_active_turn")), "a permanent refusal must not be retried")
+    }
+
+    private suspend fun TestScope.refusalFor(reason: String): String {
+        val controller = RecordingSteeringController(steeringResult = ActiveTurnInputSubmission.NotActive(reason))
+        val wire = serveConnection(peer, controller, testTurnHost())
+        wire.inbound.send(input(runtime, "req-owner", "cm-owner", "Start"))
+        runCurrent()
+        wire.inbound.send(input(runtime, "req-next", "cm-next", "Continue"))
+        runCurrent()
+        val ack = wire.outbound.map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
+            .single { it["request_id"] == JsonPrimitive("req-next") }
+        assertEquals(JsonPrimitive(false), ack["accepted"])
+        controller.release.complete(Unit)
+        wire.inbound.close()
+        return ack.getValue("error").jsonPrimitive.content
+    }
+
+    private fun appRetries(error: String): Boolean = isOtherClientBusyRejection(
+        BridgeTurnStatus.Failed, InputAcceptance.NotEnqueued(error).failureReason, deliveredAssistantContent = false,
+    )
+
+    @Test
+    fun aStopIsAnsweredWithTheRequestIdTheAppSent() = runTest {
+        val controller = object : AppServerController by FakeAppServerController() {
+            override suspend fun abort(runtime: AppServerRuntimeScope, runId: String?) =
+                AppServerInboundFrame.AbortMessageResponse(requestId = "host-request", runtime = runtime, success = true, aborted = true)
+        }
+        val wire = serveConnection(peer, controller, testTurnHost())
+        wire.inbound.send(
+            AppServerProtocol.json.encodeToString(
+                AppServerCommand.serializer(), AppServerCommand.AbortMessage(runtime, requestId = "req-stop", runId = "local-run-1"),
+            ),
+        )
+        runCurrent()
+        val answer = wire.outbound.map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
+            .single { it["type"] == JsonPrimitive("abort_message_response") }
+        assertEquals(JsonPrimitive("req-stop"), answer["request_id"])
+        assertEquals(JsonPrimitive(true), answer["aborted"])
         wire.inbound.close()
     }
 
