@@ -241,7 +241,7 @@ impl<S: Store + 'static> Inner<S> {
     /// Writes the placement copy of `log_id` in the background, retrying with backoff.
     pub(crate) fn copy_placement(self: &Arc<Self>, log_id: LogId) {
         let inner = Arc::clone(self);
-        tokio::spawn(async move {
+        self.runtime.spawn(async move {
             let mut delays = ExponentialBuilder::default()
                 .with_min_delay(Duration::from_millis(200))
                 .with_max_delay(MAX_COPY_DELAY)

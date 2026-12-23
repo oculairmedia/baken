@@ -60,6 +60,8 @@ type Reply<T> = oneshot::Sender<Result<T, NodeError>>;
 
 /// What an actor is asked to do.
 pub(crate) enum Command {
+    #[cfg(feature = "testing")]
+    RuntimeId(Reply<tokio::runtime::Id>),
     /// Create the log here (genesis) and become holder.
     Create { agent: AgentId, reply: Reply<Pos> },
     /// Export now; reply with the tip.
@@ -115,9 +117,16 @@ pub struct AgentHandle {
     tx: mpsc::UnboundedSender<Command>,
 }
 
-/// Starts the actor of `log_id` on the current runtime.
+pub(crate) fn closed_handle(log_id: LogId) -> AgentHandle {
+    let (tx, rx) = mpsc::unbounded_channel();
+    drop(rx);
+    AgentHandle { log_id, tx }
+}
+
+/// Starts the actor of `log_id` on its node runtime.
 pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> AgentHandle {
     let (tx, rx) = mpsc::unbounded_channel();
+    let runtime = inner.runtime.clone();
     let actor = Actor {
         started_ms: inner.clock.mono_ms(),
         inner,
@@ -134,7 +143,7 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
         subagents: Vec::new(),
         pending_fences: pending_fences::PendingFences::default(),
     };
-    tokio::spawn(actor.run(rx));
+    runtime.spawn(actor.run(rx));
     AgentHandle { log_id, tx }
 }
 
@@ -322,6 +331,10 @@ impl<S: Store + 'static> Actor<S> {
                 if self.probe.is_none() {
                     self.inner.startup.done(self.log_id);
                 }
+            }
+            #[cfg(feature = "testing")]
+            Command::RuntimeId(reply) => {
+                let _ = reply.send(Ok(tokio::runtime::Handle::current().id()));
             }
             Command::Stop(_) => {}
         }

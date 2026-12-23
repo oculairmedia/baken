@@ -1297,6 +1297,7 @@ dependencies = [
  "core-catalog",
  "core-log",
  "core-membership",
+ "core-node",
  "core-placement",
  "core-projection",
  "core-proto",

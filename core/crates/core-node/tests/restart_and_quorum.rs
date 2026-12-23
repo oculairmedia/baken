@@ -45,6 +45,8 @@ mod metadata_sweep;
 #[path = "restart_and_quorum/seal_delivery.rs"]
 mod seal_delivery;
 
+#[path = "restart_and_quorum/actor_ownership.rs"]
+mod actor_ownership;
 #[path = "restart_and_quorum/takeover.rs"]
 mod takeover;
 
@@ -57,6 +59,8 @@ struct FakeHost {
     /// When armed, signal that quiesce is waiting and never return idle.
     blocked_drain: std::sync::OnceLock<tokio::sync::Notify>,
     refuse_stop: AtomicBool,
+    #[cfg(feature = "testing")]
+    stop_gate: Option<(tokio::sync::Notify, tokio::sync::Notify)>,
     release_refusal: Option<tokio::sync::Notify>,
     release_success: Option<tokio::sync::Notify>,
     /// Reports no letta-code version and no patch ids: a runtime the host cannot see (I6).
@@ -118,6 +122,11 @@ impl RuntimeHost for FakeHost {
 
     async fn stop(&self, agent: &AgentId) -> Result<(), RuntimeError> {
         self.note(format!("stop {}", agent.as_str()));
+        #[cfg(feature = "testing")]
+        if let Some((entered, release)) = &self.stop_gate {
+            entered.notify_one();
+            release.notified().await;
+        }
         if self.refuse_stop.load(Ordering::SeqCst) {
             return Err(RuntimeError::Failed("detach uncertain".into()));
         }

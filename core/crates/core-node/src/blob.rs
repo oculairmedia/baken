@@ -246,7 +246,7 @@ impl<S: Store + 'static> Inner<S> {
     pub(crate) fn sweep_missing(self: &Arc<Self>, peer: NodeId) {
         let inner = Arc::clone(self);
         let mut presence = self.presence.subscribe();
-        tokio::spawn(async move {
+        self.runtime.spawn(async move {
             let offline =
                 presence.wait_for(|view| !view.iter().any(|p| p.node == peer && p.online));
             tokio::select! {
@@ -300,7 +300,7 @@ impl<S: Store + 'static> Inner<S> {
         let (result, query) = watch::channel(None);
         pages.insert(after, query.clone());
         let inner = Arc::clone(self);
-        tokio::spawn(async move {
+        self.runtime.spawn(async move {
             let scan = Arc::clone(&inner);
             let page = tokio::task::spawn_blocking(move || {
                 scan.store
@@ -355,7 +355,8 @@ impl<S: Store + 'static> Inner<S> {
             .filter(|peer| self.can_replicate(&view, peer));
         self.blobs.claim(entry, sources).map(|fetch| {
             let inner = Arc::clone(self);
-            tokio::spawn(async move { inner.fetch_any(fetch).await })
+            self.runtime
+                .spawn(async move { inner.fetch_any(fetch).await })
         })
     }
 
