@@ -1,96 +1,13 @@
 //! Node placement and admission do not replay the log.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
-use std::time::Duration;
+#[path = "support/idle_host.rs"]
+mod idle_host;
+#[path = "support/standalone.rs"]
+mod standalone;
 
-use async_trait::async_trait;
-use core_carrier::VerifiedPeer;
-use core_carrier::in_process::InProcessNetwork;
-use core_membership::{CatalogRoot, Op, OpHeader, OpPayload, Preset, SignedOp};
-use core_node::{
-    AgentRuntime, AppServerEndpoint, Node, NodeConfig, NodeError, Quiesce, RuntimeError,
-    RuntimeHost, RuntimeInfo,
-};
 use core_proto::AgentId;
-use core_proto::crypto::NodeKey;
 use core_store::{MemoryStore, Store};
-
-struct IdleHost;
-
-#[async_trait]
-impl RuntimeHost for IdleHost {
-    fn info(&self) -> RuntimeInfo {
-        RuntimeInfo::default()
-    }
-    async fn start(&self, _: &AgentRuntime) -> Result<AppServerEndpoint, RuntimeError> {
-        Err(RuntimeError::NotRunning)
-    }
-    async fn stop(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    async fn quiesce(&self, _: &AgentId, _: Duration) -> Result<Quiesce, RuntimeError> {
-        Ok(Quiesce::Idle)
-    }
-    async fn checkpoint(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    async fn abort_turn(&self, _: &AgentId) -> Result<(), RuntimeError> {
-        Ok(())
-    }
-    fn endpoint(&self) -> Option<AppServerEndpoint> {
-        None
-    }
-}
-
-fn key(n: u8) -> NodeKey {
-    NodeKey::from_seed(&[n; 32])
-}
-
-/// Node `n`'s genesis: a constellation of its own.
-fn genesis(n: u8) -> SignedOp {
-    SignedOp::sign(
-        &Op {
-            header: OpHeader {
-                constellation: None,
-                issuer: key(n).node_id(),
-                parents: BTreeSet::new(),
-                ts_ms: 1,
-            },
-            payload: OpPayload::Genesis {
-                caps: Preset::FirstDevice.capabilities(),
-                name: None,
-                label: None,
-                catalog_root: CatalogRoot([0; 16]),
-            },
-            extensions: BTreeMap::new(),
-        },
-        &key(n),
-    )
-    .expect("genesis")
-}
-
-/// Starts node 1 of its own constellation on `store`.
-async fn start_on(
-    store: MemoryStore,
-    temp: &tempfile::TempDir,
-) -> Result<Node<MemoryStore>, NodeError> {
-    let network = InProcessNetwork::new();
-    let genesis = genesis(1);
-    Node::start(
-        NodeConfig::new(
-            Arc::new(key(1)),
-            temp.path().join("backend"),
-            temp.path().join("data"),
-            genesis.id(),
-            vec![genesis],
-        ),
-        Arc::new(store),
-        Arc::new(network.carrier(VerifiedPeer::Node(key(1).node_id()))),
-        Arc::new(IdleHost),
-    )
-    .await
-}
+use standalone::{key, start_on};
 
 async fn read_cost(count: u64) -> (usize, usize) {
     use core_log::{AgentLog, EpochOpen, LogError, Payload, Reason, StructuralJudge};

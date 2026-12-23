@@ -1107,13 +1107,16 @@ impl<S: Store + 'static> Node<S> {
             let judge = MembershipJudge::new(view, None);
             let log = AgentLog::new(log_id, &judge);
             let record = self.inner.store.read(|txn| {
-                let record = PlacementRecord::derive(&log, txn)?;
-                if require_valid_claim && record.is_none() && txn.max_n_seen(&log_id)?.is_some() {
+                if let Some(record) = PlacementRecord::derive(&log, txn)? {
+                    return Ok(Some(record));
+                }
+                let stored = txn.max_n_seen(&log_id)?.is_some();
+                if require_valid_claim && stored {
                     return Err(LogError::NotHolder(
                         "no valid placement for stored log".into(),
                     ));
                 }
-                Ok(record)
+                Ok(None)
             })?;
             let Some(record) = record else {
                 return Ok(None);
