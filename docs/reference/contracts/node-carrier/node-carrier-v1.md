@@ -254,3 +254,9 @@ host tests running against the endpoint's carrier route, and by the existing `Wi
 Migrating shell callers (`IChannelTransport`, the desktop chat gateway) onto `NodeSession`; deleting the direct
 App Server path; a session-level streamed `admin_rpc` (the call lane already carries `admin_rpc_cancel`); reconnect
 policy (a supervisor above `NodeSession` re-opens and resumes from cursors); node-to-node links.
+
+## Shared binding profile
+
+See [binding profile and cutover](binding-profile-v1.md). This extends the existing SPI; it does not version the wire.
+
+Diallers may send parts for frames over 1 MiB without negotiating a host capability. Client-side negotiation was removed in `cb2e290769` because the supported hosts reassemble parts. Hosts older than the pinned baseline are unsupported for frames over 1 MiB. The node's pre-auth reassembly limit remains 1 MiB. Node-to-dialler writes may use parts only after the dialler advertises them in accepted auth; otherwise oversized sends fail locally without closing the link. Browser adapters may choose the stricter send gate described in the binding profile.

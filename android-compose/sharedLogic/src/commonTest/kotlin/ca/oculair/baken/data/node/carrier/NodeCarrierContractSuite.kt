@@ -83,6 +83,9 @@ abstract class NodeCarrierContractSuite {
     fun auth() = runScenario("auth")
 
     @Test
+    fun legacyWithoutFrameParts() = runScenario("legacy_without_frame_parts")
+
+    @Test
     fun capabilityGate() = runScenario("capability_gate")
 
     @Test

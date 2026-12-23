@@ -5,6 +5,52 @@
   "note": "Synthetic ids and tokens only. Each scenario is a script of steps run in order by NodeCarrierContractSuite over the carrier under test, against ScriptedContractNode, which serves the same script from the node's end. Sessions are named by label; the node maps the n-th link it accepts to the n-th session the scenario opens. A session's request ids are <label>-1, <label>-2, ... in the order the session mints them (the auth frame is always <label>-1). Every frame a step lists is matched exactly, as a JSON object, at the end that receives it.",
   "scenarios": [
     {
+      "name": "legacy_without_frame_parts",
+      "summary": "A previous peer omitting frame_part can authenticate by carrier identity and close normally.",
+      "steps": [
+        {
+          "op": "open",
+          "session": "d",
+          "credential": {
+            "kind": "carrier_identity"
+          },
+          "expect_frame": {
+            "type": "auth",
+            "request_id": "d-1",
+            "capabilities": [
+              "frame_part"
+            ]
+          },
+          "replies": [
+            {
+              "lane": "control",
+              "frame": {
+                "type": "auth_response",
+                "request_id": "d-1",
+                "success": true,
+                "capabilities": [
+                  "conversation_feed_v1"
+                ]
+              }
+            }
+          ],
+          "expect": {
+            "capabilities": [
+              "conversation_feed_v1"
+            ],
+            "paired": false,
+            "supports": {
+              "frame_part": false
+            }
+          }
+        },
+        {
+          "op": "close",
+          "session": "d"
+        }
+      ]
+    },
+    {
       "name": "auth",
       "summary": "The first control frame is auth. A refused credential fails the open with the node's reason; a node that closes after refusing fails it with either the reason or the closure; an accepted one yields the node's capabilities; a carrier-verified identity authenticates without a token.",
       "steps": [

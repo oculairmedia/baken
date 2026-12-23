@@ -44,7 +44,8 @@ pub const FIXTURE_RELATIVE: &str =
     "android-compose/sharedLogic/src/commonTest/resources/contracts/node-carrier/v1.json";
 
 /// Every scenario the suite runs; the fixture must list exactly these.
-pub const SCENARIOS: [&str; 6] = [
+pub const SCENARIOS: [&str; 7] = [
+    "legacy_without_frame_parts",
     "auth",
     "capability_gate",
     "admin_rpc",
@@ -1112,6 +1113,7 @@ impl ContractHarness for InProcessHarness {
 macro_rules! node_carrier_contract_tests {
     ($harness:expr) => {
         $crate::node_carrier_contract_tests!(@scenario $harness, scenario_auth, "auth");
+        $crate::node_carrier_contract_tests!(@scenario $harness, scenario_legacy_without_frame_parts, "legacy_without_frame_parts");
         $crate::node_carrier_contract_tests!(@scenario $harness, scenario_capability_gate, "capability_gate");
         $crate::node_carrier_contract_tests!(@scenario $harness, scenario_admin_rpc, "admin_rpc");
         $crate::node_carrier_contract_tests!(@scenario $harness, scenario_turn, "turn");
