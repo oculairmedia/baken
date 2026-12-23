@@ -96,28 +96,11 @@ class FeedJournalStore internal constructor(
     private fun seedPrefix(key: JournalKey) {
         val read = settledPrefix ?: return
         if (existingLog(key) != null || floors.floorFor(key) != NO_SEQ) return
-        val turn = journalTurn("imported-history")
         val buffered = pendingLog(key)
-        val liveIds = buffered?.entries?.toList().orEmpty().flatMap { entry ->
-            listOfNotNull(entry.payload?.get("logical_message_id"), entry.payload?.get("id"))
-        }.toSet()
-        val messages = read(key).mapNotNull { message ->
-            val id = (message["id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
-                ?: return@mapNotNull null
-            JsonObject(message + mapOf("logical_message_id" to JsonPrimitive(id), "turn_id" to JsonPrimitive(turn.value)))
-        }.distinctBy { it["logical_message_id"] }.filterNot { it["logical_message_id"] in liveIds }
-        // Stage in memory so a restart cannot mistake a half-written prefix for a complete journal.
+        // Only publish after the history and all buffered entries have their final sequence numbers.
         val log = FeedLog(key, null)
-        if (messages.isNotEmpty()) {
-            editor.open(log, turn)
-            messages.forEach { editor.append(log, turn, it) }
-            editor.close(log, turn, TurnEnd(terminalObserved = true))
-        }
-        buffered?.entries?.forEach { log.add(FeedEntry(FeedEpoch(epoch), log.nextSeq(), it.draft, it.bytes)) }
-        if (buffered != null) {
-            log.turns.putAll(buffered.turns)
-            log.runningTurns = buffered.runningTurns
-        }
+        editor.importPrefix(log, read(key), buffered)
+        buffered?.copyPendingTo(log, FeedEpoch(epoch))
         editor.enforceBounds(log)
         log.file = files.fileFor(key)
         files.rewrite(log)
@@ -179,6 +162,7 @@ class FeedJournalStore internal constructor(
     fun emptyPage(from: FeedCursor?): FeedPage = pager.page(null, from, 1)
 
     private inner class JournalWriter(private val key: JournalKey, private val turn: JournalTurn) : TurnJournalWriter {
+        private val published: Boolean get() = key !in pending
         private var opened = false
         private val reply by lazy(LazyThreadSafetyMode.NONE) { JournalReplyPreview(MessageId(turn.value)) }
 
@@ -195,9 +179,9 @@ class FeedJournalStore internal constructor(
                     val log = openLocked()
                     editor.append(log, turn, delta)
                     observeReply(delta)
-                    if (key !in pending) logs.touch(log)
+                    if (published) logs.touch(log)
                     logs.trim()
-                    head.takeUnless { key in pending }
+                    head.takeIf { published }
                 }
                 if (before != null) onAppended(key, before)
             }
@@ -226,7 +210,7 @@ class FeedJournalStore internal constructor(
                 val summary = settledReply(log, firstClose, terminalObserved)
                 editor.close(log, turn, TurnEnd(terminalObserved))
                 afterTurnEnded()
-                head.takeUnless { key in pending } to summary
+                head.takeIf { published } to summary
             }
             if (before != null) onAppended(key, before)
             settled?.let { onSettledReply?.invoke(key, it) }
@@ -254,7 +238,7 @@ class FeedJournalStore internal constructor(
                 editor.open(log, turn)
                 opened = true
             }
-            if (key !in pending) logs.touch(log)
+            if (published) logs.touch(log)
             return log
         }
     }
@@ -294,6 +278,30 @@ class FeedJournalStore internal constructor(
         logs.dropFiles(deleted)
         logs.trim()
     }
+}
+
+private fun FeedLogEditor.importPrefix(log: FeedLog, history: List<JsonObject>, buffered: FeedLog?) {
+    val turn = journalTurn("imported-history")
+    val seen = buffered?.entries.orEmpty().flatMap { entry ->
+        listOfNotNull(entry.payload?.get("logical_message_id"), entry.payload?.get("id"))
+    }.toMutableSet()
+    val messages = history.mapNotNull { message ->
+        val id = message["id"] as? JsonPrimitive ?: return@mapNotNull null
+        val value = id.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val logicalId = JsonPrimitive(value)
+        if (!seen.add(logicalId)) return@mapNotNull null
+        JsonObject(message + mapOf("logical_message_id" to logicalId, "turn_id" to JsonPrimitive(turn.value)))
+    }
+    if (messages.isEmpty()) return
+    open(log, turn)
+    messages.forEach { append(log, turn, it) }
+    close(log, turn, TurnEnd(terminalObserved = true))
+}
+
+private fun FeedLog.copyPendingTo(target: FeedLog, epoch: FeedEpoch) {
+    entries.forEach { target.add(FeedEntry(epoch, target.nextSeq(), it.draft, it.bytes)) }
+    target.turns.putAll(turns)
+    target.runningTurns = runningTurns
 }
 
 private fun guarded(what: String, block: () -> Unit) {

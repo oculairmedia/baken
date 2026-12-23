@@ -261,7 +261,6 @@ internal class LocalBackendMessageReader(
         if (if (strict) java.nio.file.Files.notExists(file.toPath()) else !file.isFile) return emptyList()
         val out = ArrayList<JsonObject>()
         var scannedBytes = 0L
-        var capTripped = false
         file.bufferedReader().use { reader ->
             for (line in reader.lineSequence()) {
                 // +1 approximates the stripped line terminator; this bounds the
@@ -270,21 +269,12 @@ internal class LocalBackendMessageReader(
                 // is unchanged.
                 scannedBytes += line.length.toLong() + 1L
                 if (scannedBytes > maxTranscriptBytes || out.size >= maxTranscriptMessages) {
-                    capTripped = true
+                    logTruncation(file, out.size, scannedBytes)
                     break
                 }
-                val t = line.trim()
-                if (t.isEmpty()) continue
-                val el = if (strict) {
-                    support.json.parseToJsonElement(t).jsonObject
-                } else {
-                    runCatching { support.json.parseToJsonElement(t) }.getOrNull() as? JsonObject ?: continue
-                }
-                val norm = normalizeMessage(el) ?: continue
-                if (isLocalMessage(norm)) out += norm
+                parseTranscriptMessage(line, strict)?.let { out += it }
             }
         }
-        if (capTripped) logTruncation(file, out.size, scannedBytes)
         return out
     }
 
@@ -361,4 +351,15 @@ internal class LocalBackendMessageReader(
         const val MAX_TRANSCRIPT_BYTES: Long = 256L * 1024 * 1024
         const val MAX_TRANSCRIPT_MESSAGES: Int = 1_000_000
     }
+}
+
+private fun LocalBackendMessageReader.parseTranscriptMessage(line: String, strict: Boolean): JsonObject? {
+    val text = line.trim()
+    if (text.isEmpty()) return null
+    val record = if (strict) {
+        support.json.parseToJsonElement(text).jsonObject
+    } else {
+        runCatching { support.json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
+    }
+    return normalizeMessage(record)?.takeIf(::isLocalMessage)
 }
