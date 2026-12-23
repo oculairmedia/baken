@@ -55,8 +55,23 @@ class SendLiftFramesTest {
 
     @Test
     fun fourLineDraftDoesNotJumpTheList() {
-        val frames = framesOf(fourLineCase())
-        assertTrue(frames.first().composerField.height > ONE_LINE_PX * 3, "the draft wraps to four lines in the bar")
+        assertWrappedTransition(fourLineCase(), 4)
+    }
+
+    @Test
+    fun threeLineDraftDoesNotJumpTheListOnAStandardPhone() {
+        assertWrappedTransition(SendLiftCase(label = "three-line-standard", draft = ORIGINAL_DRAFT), 3)
+    }
+
+    @Test
+    fun threeLineDraftDoesNotJumpTheListOnANarrowPhone() {
+        assertWrappedTransition(SendLiftCase(label = "three-line-narrow", draft = ORIGINAL_DRAFT, width = 332), 3)
+    }
+
+    private fun assertWrappedTransition(case: SendLiftCase, lines: Int) {
+        val frames = framesOf(case)
+        val field = frames.first().composerField
+        assertTrue(field.height == ONE_LINE_PX * lines, "expected $lines lines: $field")
         assertNoViolations("the list ends on the newest edge", listEndsAtNewestEdge(frames))
     }
 
@@ -187,7 +202,10 @@ class SendLiftFramesTest {
 
     private fun longCase() = SendLiftCase(label = "long-full", draft = SIX_LINES)
 
-    private fun fourLineCase() = SendLiftCase(label = "four-line-full", draft = FOUR_LINES)
+    private fun fourLineCase() = SendLiftCase(
+        label = "four-line-full",
+        draft = ORIGINAL_DRAFT + ". Include a shopping list and a short prep schedule.",
+    )
 
     private fun renameCase() = SendLiftCase(label = "long-rename-full", draft = SIX_LINES, after = { port ->
         advance(RENAME_FRAME)
@@ -251,7 +269,7 @@ class SendLiftFramesTest {
 
     private fun run(case: SendLiftCase): SendLiftRun {
         var recorded = SendLiftRun(emptyList(), false)
-        runDesktopComposeUiTest(width = SendLiftFrameRecorder.WIDTH, height = SendLiftFrameRecorder.HEIGHT) {
+        runDesktopComposeUiTest(width = case.width, height = SendLiftFrameRecorder.HEIGHT) {
             val rig = if (case.paged) PagedSendLiftRig.open(main, case.history) else null
             try {
                 val port = SendLiftPort(if (rig == null) case.history else 0, case.draft, rig?.let { it::send })
@@ -280,7 +298,8 @@ class SendLiftFramesTest {
 
     private companion object {
         const val SHORT = "Plan a taco night for six"
-        const val FOUR_LINES = "Plan a taco night for six friends with a vegetarian option and something for the kids to build themselves"
+        const val ORIGINAL_DRAFT =
+            "Plan a taco night for six friends with a vegetarian option and something for the kids to build themselves"
         const val SIX_LINES = "Plan a taco night for six friends: two of them are vegetarian, one avoids gluten, and the kids " +
             "want to build their own tacos at the table. List what to buy, what to prep the day before, what to " +
             "cook in what order so everything is warm at seven, and how to keep the toppings fresh and the table tidy."
@@ -314,6 +333,7 @@ internal data class SendLiftRun(val frames: List<SendFrame>, val textShownAtEnd:
 internal data class SendLiftCase(
     val label: String,
     val draft: String,
+    val width: Int = SendLiftFrameRecorder.WIDTH,
     val history: Int = DEFAULT_HISTORY,
     val mount: SendLiftMount = SendLiftMount(),
     val paged: Boolean = false,

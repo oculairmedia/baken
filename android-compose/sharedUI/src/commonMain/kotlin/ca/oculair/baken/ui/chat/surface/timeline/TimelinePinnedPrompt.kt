@@ -80,9 +80,9 @@ internal class PinnedPrompt(
     var copyTopPx by mutableIntStateOf(0)
         private set
 
-    /** The sticky copy's bottom edge as last placed, in px from the list's top edge. */
-    var copyBottomPx by mutableIntStateOf(0)
-        private set
+    /** Only a docked prompt tints the scrolling rows. Ignore stale geometry after unpinning. */
+    val tintBottomPx: Int get() = if (item != null && copyTopPx <= stickLinePx) copyBottomPx else 0
+    private var copyBottomPx by mutableIntStateOf(0)
 
     /** Where the sticky copy's top goes, in px from the list's top edge, for a copy [heightPx] tall. */
     fun copyTop(heightPx: Int): Int {
