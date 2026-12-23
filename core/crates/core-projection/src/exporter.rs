@@ -302,6 +302,8 @@ impl<G: GitBackend> StreamingExporter<G> {
         let mut seen = BTreeSet::new();
         for path in files {
             let native = layout::to_native(&self.root, path);
+            #[cfg(feature = "testing")]
+            crate::testing::before_file_open(&native);
             let mut file = match std::fs::File::open(&native) {
                 Ok(file) => file,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,

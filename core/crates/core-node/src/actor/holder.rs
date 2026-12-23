@@ -171,6 +171,7 @@ impl<S: Store + 'static> Actor<S> {
                     .map_err(|e| NodeError::Refused(e.to_string()))?;
                 Ok::<_, NodeError>(Some(Holder {
                     exporter: Arc::new(Mutex::new(exporter)),
+                    exporter_out_of_step: false,
                     epoch: record.epoch,
                     feed_heads: seed.feed_heads,
                     since_checkpoint: 0,
@@ -317,13 +318,7 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     async fn flush_paths(&mut self, paths: Option<BTreeSet<String>>) -> Result<Pos, NodeError> {
-        self.require_execution()?;
-        let Some(holder) = &self.holder else {
-            return Err(NodeError::Refused("not_holder".into()));
-        };
-        // Do not occupy a runtime worker while reading the backend. The actor
-        // awaits this job before handling another command or signing anything.
-        let exporter = Arc::clone(&holder.exporter);
+        let exporter = self.prepare_export().await?;
         let staged = self
             .inner
             .backend_jobs
@@ -350,8 +345,11 @@ impl<S: Store + 'static> Actor<S> {
         };
         if let Err(error) = result {
             // The exporter counted the batch as exported: rebuild it from the log.
-            self.reseed()?;
+            self.reseed().await?;
             return Err(error);
+        }
+        if let Some(holder) = &mut self.holder {
+            holder.exporter_out_of_step = false;
         }
         let due = self.holder.as_ref().is_some_and(|h| {
             h.since_checkpoint >= CHECKPOINT_EVERY_ENTRIES
@@ -363,25 +361,53 @@ impl<S: Store + 'static> Actor<S> {
         self.tip()
     }
 
-    fn reseed(&mut self) -> Result<(), NodeError> {
-        let line = self.inner.canonical(self.log_id, None)?;
-        if let (Some(holder), Some(agent)) = (&mut self.holder, &self.agent) {
-            let mut current = lock(&holder.exporter);
-            let backend = current.root().to_path_buf();
-            let scope = current.scope().clone();
-            let bindings = self.inner.store.bindings().bindings()?;
-            let mut exporter = StreamingExporter::new(
-                &backend,
-                Gitoxide,
-                agent.as_str(),
-                SecretScanner::new(bindings.into_iter().map(|(_, value)| value)),
-            );
-            for agent in scope {
-                exporter.add_subagent(&agent);
-            }
-            exporter.seed(line.iter().map(|(_, p)| p))?;
-            *current = exporter;
+    async fn prepare_export(
+        &mut self,
+    ) -> Result<Arc<Mutex<StreamingExporter<Gitoxide>>>, NodeError> {
+        self.require_execution()?;
+        if self.holder.as_ref().is_some_and(|h| h.exporter_out_of_step) {
+            self.reseed().await?;
+            self.require_execution()?;
         }
+        let holder = self
+            .holder
+            .as_mut()
+            .ok_or_else(|| NodeError::Refused("not_holder".into()))?;
+        // A scan can update stamps before its batch commits, including if its job is lost.
+        holder.exporter_out_of_step = true;
+        Ok(Arc::clone(&holder.exporter))
+    }
+
+    async fn reseed(&mut self) -> Result<(), NodeError> {
+        let holder = self.holder.as_mut().ok_or(NodeError::Stopped)?;
+        let agent = self.agent.clone().ok_or(NodeError::Stopped)?;
+        let current_exporter = Arc::clone(&holder.exporter);
+        let inner = Arc::clone(&self.inner);
+        let log_id = self.log_id;
+        self.inner
+            .backend_jobs
+            .spawn(move || {
+                let line = inner.canonical(log_id, None)?;
+                let mut current = lock(&current_exporter);
+                let backend = current.root().to_path_buf();
+                let scope = current.scope().clone();
+                let bindings = inner.store.bindings().bindings()?;
+                let mut exporter = StreamingExporter::new(
+                    &backend,
+                    Gitoxide,
+                    agent.as_str(),
+                    SecretScanner::new(bindings.into_iter().map(|(_, value)| value)),
+                );
+                for agent in scope {
+                    exporter.add_subagent(&agent);
+                }
+                exporter.seed(line.iter().map(|(_, p)| p))?;
+                *current = exporter;
+                Ok::<_, NodeError>(())
+            })?
+            .await
+            .map_err(|_| NodeError::Stopped)??;
+        holder.exporter_out_of_step = false;
         Ok(())
     }
 
@@ -418,6 +444,9 @@ impl<S: Store + 'static> Actor<S> {
         let Some(holder) = &self.holder else {
             return Err(NodeError::Refused("not_holder".into()));
         };
+        if holder.exporter_out_of_step {
+            return Err(NodeError::Refused("exporter out of step with log".into()));
+        }
         let heads: Vec<(ConversationId, u64)> = holder
             .feed_heads
             .iter()

@@ -54,24 +54,32 @@ impl BackendWatcher {
     ) -> Result<Self, ProjectionError> {
         let base = root.to_path_buf();
         let canonical = std::fs::canonicalize(root).unwrap_or_else(|_| base.clone());
-        let handler = move |result: DebounceEventResult| match result {
-            Ok(DebouncedEventBatch::Events(events)) => {
-                let mut paths: Vec<String> = events
-                    .iter()
-                    .filter_map(|event| {
-                        let relative = to_relative(&base, &event.path)
-                            .or_else(|| to_relative(&canonical, &event.path))?;
-                        triggers_scan(&relative, event.path.is_dir()).then_some(relative)
-                    })
-                    .collect();
-                paths.sort();
-                paths.dedup();
-                if !paths.is_empty() {
-                    on_change(Change::Paths(paths));
-                }
+        #[cfg(feature = "testing")]
+        let (controlled, on_change) = crate::testing::controlled_watcher(root, on_change);
+        let handler = move |result: DebounceEventResult| {
+            #[cfg(feature = "testing")]
+            if controlled {
+                return;
             }
-            // `Rescan`, an error, or a batch kind this build does not know: rescan everything.
-            _ => on_change(Change::Rescan),
+            match result {
+                Ok(DebouncedEventBatch::Events(events)) => {
+                    let mut paths: Vec<String> = events
+                        .iter()
+                        .filter_map(|event| {
+                            let relative = to_relative(&base, &event.path)
+                                .or_else(|| to_relative(&canonical, &event.path))?;
+                            triggers_scan(&relative, event.path.is_dir()).then_some(relative)
+                        })
+                        .collect();
+                    paths.sort();
+                    paths.dedup();
+                    if !paths.is_empty() {
+                        on_change(Change::Paths(paths));
+                    }
+                }
+                // `Rescan`, an error, or a batch kind this build does not know: rescan everything.
+                _ => on_change(Change::Rescan),
+            }
         };
         let mut debouncer =
             new_debouncer(debounce, handler).map_err(|e| ProjectionError::Watch(e.to_string()))?;

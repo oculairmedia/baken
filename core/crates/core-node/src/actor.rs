@@ -139,6 +139,7 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
 }
 
 struct Holder {
+    exporter_out_of_step: bool,
     exporter: Arc<Mutex<StreamingExporter<Gitoxide>>>,
     epoch: Epoch,
     feed_heads: BTreeMap<ConversationId, u64>,

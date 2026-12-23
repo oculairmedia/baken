@@ -291,12 +291,18 @@ async fn admission_can_run_while_holder_scan_waits_on_disk() {
     node.create_agent(&agent).await.expect("create agent");
     let path = transcript_fifo(&backend, &agent);
     let handle = node.agent(&agent);
+    let (entered, scan_entry) = tokio::sync::oneshot::channel();
+    core_projection::testing::on_file_open(path.clone(), move || {
+        let _ = entered.send(());
+    });
     let checkpoint = handle.checkpoint();
     tokio::pin!(checkpoint);
     tokio::select! {
         biased;
         result = &mut checkpoint => panic!("scan did not pause: {result:?}"),
-        () = tokio::time::sleep(Duration::from_millis(100)) => {}
+        result = tokio::time::timeout(Duration::from_secs(5), scan_entry) => {
+            result.expect("scan entered").expect("scan entry signal");
+        }
     }
     let start = std::time::Instant::now();
     let query = node.runtime().spawn({
