@@ -45,7 +45,6 @@ mod metadata_sweep;
 #[path = "restart_and_quorum/seal_delivery.rs"]
 mod seal_delivery;
 
-#[cfg(feature = "testing")]
 #[path = "restart_and_quorum/actor_ownership.rs"]
 mod actor_ownership;
 #[path = "restart_and_quorum/takeover.rs"]

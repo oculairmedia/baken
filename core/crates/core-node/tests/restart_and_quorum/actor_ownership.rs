@@ -12,13 +12,13 @@ async fn incoming(cluster: &Cluster) -> (TestNode, TestNode, AgentId, AgentHandl
         lookup().is_none(),
         "B has no actor before the incoming link"
     );
+    assert!(tip(&a, &agent).is_some(), "A holds the agent");
     connect(&a, &b).await;
     let handle = tokio::time::timeout(LIMIT, async {
         loop {
-            if let Some(handle) = lookup()
-                && tip(&b, &agent).is_some()
-                && tip(&b, &agent) == tip(&a, &agent)
-            {
+            // The holder always has a tip, so equal tips also mean B has one.
+            let synced = tip(&b, &agent) == tip(&a, &agent);
+            if let Some(handle) = lookup().filter(|_| synced) {
                 break handle;
             }
             tokio::task::yield_now().await;
