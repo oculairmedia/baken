@@ -11,6 +11,7 @@ import ca.oculair.baken.data.model.IdFormats
 import ca.oculair.baken.data.model.ConversationId as ModelConversationId
 import ca.oculair.baken.data.runtime.TurnInputAcknowledgement
 import ca.oculair.baken.data.runtime.delivery.ActiveTurnInputSubmission
+import ca.oculair.baken.data.runtime.delivery.ENDING_TURN_REASONS
 import ca.oculair.baken.data.runtime.toAcknowledgement
 import ca.oculair.baken.data.controller.ActiveTurnInputController
 import ca.oculair.baken.data.controller.DefaultAppServerController
@@ -1355,5 +1356,3 @@ class IrohNodeConnection internal constructor(
  */
 private fun ActiveTurnInputSubmission.NotActive.refusalForApp(): String =
     if (reason in ENDING_TURN_REASONS) "Previous turn is already active: $reason" else reason
-
-private val ENDING_TURN_REASONS = setOf("engine_has_no_active_turn", "active_turn_is_stale")

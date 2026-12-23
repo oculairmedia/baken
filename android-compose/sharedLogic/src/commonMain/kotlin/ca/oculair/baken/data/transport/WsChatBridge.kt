@@ -380,7 +380,7 @@ internal fun TransportFrameEvent.projectTimelineEvent(): WsTimelineEvent? {
     return event
 }
 
-private fun ServerFrame.toTimelineEvent(isReplay: Boolean = false): WsTimelineEvent? = when (this) {
+internal fun ServerFrame.toTimelineEvent(isReplay: Boolean = false): WsTimelineEvent? = when (this) {
     is ServerFrame.TurnStarted -> turnStartedEvent(isReplay)
     is ServerFrame.TurnDone,
     is ServerFrame.TurnQueued,

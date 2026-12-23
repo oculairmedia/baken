@@ -9,6 +9,20 @@ internal const val INPUT_DELIVERY_UNCONFIRMED_REASON = "App Server did not confi
 /** Leads the failure text of a user message the host refused to enqueue; the host's error follows it. */
 internal const val INPUT_NOT_ENQUEUED_MARKER = "Input was not enqueued: "
 
+/** This client's own last turn was still ending: the message was not delivered and its id was released, so it can go again. */
+internal const val INPUT_REFUSED_TURN_ENDING_KIND = "input_refused_turn_ending"
+
+/** Why a follow-up could not join the turn it found, when that turn is ending. Nothing was delivered for either. */
+internal val ENDING_TURN_REASONS = setOf("engine_has_no_active_turn", "active_turn_is_stale")
+
+/**
+ * Whether [reason] is the engine's text for a message the host refused because this client's last turn was ending.
+ * A refusal for another device's turn does not match: the host keeps that message's id, so a resend would be
+ * answered as a duplicate and never run.
+ */
+internal fun isRefusedByEndingTurn(reason: String): Boolean =
+    reason.startsWith(INPUT_NOT_ENQUEUED_MARKER) && ENDING_TURN_REASONS.any(reason::endsWith)
+
 /**
  * The copy for a message that did not reach the host: delivery unconfirmed, enqueue refused, or no
  * connection at all. Kept apart from the provider families of
@@ -56,6 +70,7 @@ object DeliveryFailureNotices {
     internal fun copyFor(kind: String?, reason: String?): String? = when (kind) {
         DELIVERY_UNCONFIRMED_KIND -> DELIVERY_UNCONFIRMED_MESSAGE
         ENQUEUE_FAILED_KIND -> enqueueFailureCopy(reason)
+        INPUT_REFUSED_TURN_ENDING_KIND -> "The previous turn is still finishing; your message was not sent."
         else -> null
     }
 

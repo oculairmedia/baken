@@ -89,7 +89,7 @@ fun queuedSendsHeader(queue: ConversationSendQueue): String {
     val noun = if (mixed) { if (count == 1) "item" else "items" } else if (count == 1) "message" else "messages"
     return when {
         queue.paused -> "Queue paused · $count $noun"
-        queue.heldByOtherClient -> "Waiting for another device · $count $noun"
+        queue.heldByOtherClient -> "Waiting for the current turn · $count $noun"
         else -> "$count $noun queued"
     }
 }

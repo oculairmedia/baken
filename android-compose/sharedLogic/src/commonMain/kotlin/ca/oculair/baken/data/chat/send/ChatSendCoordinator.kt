@@ -935,7 +935,7 @@ class ChatSendCoordinator(
      */
     private suspend fun finishTurnDone(owner: ConversationTurnState, event: WsTimelineEvent.TurnDone) {
         val send = owner.inFlightSend
-        val bounced = otherClientBounce(send, event.status, owner.bufferedErrorMessage, owner.deliveredAssistantContent)
+        val bounced = otherClientBounce(send, event.status, owner)
         if (bounced != null) {
             owner.otid = null
             owner.reachedTerminal = true
