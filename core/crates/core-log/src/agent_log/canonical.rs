@@ -1,10 +1,11 @@
 //! Validate segment ancestry and claims, then ratify backwards before choosing the tip.
 use super::branches::Branch;
-use super::{AgentLog, Analysis, LogError, find_open, load_payload};
+use super::{AgentLog, Analysis, LogError, PlacementTip, find_open, load_payload};
 use crate::EPOCH_N_MAX_STEP;
 use crate::header::SignedEntry;
 use crate::judge::{ClaimContext, ClaimJudge};
 use crate::payload::{EpochOpen, EpochSeal, Payload, kind};
+use crate::value::Pos;
 use core_proto::Epoch;
 use core_store::{
     EntryHash, LogStore, PlacementState, Segment, SegmentState, StoreError, StoredEntry,
@@ -87,6 +88,63 @@ impl<J: ClaimJudge + ?Sized> AgentLog<'_, J> {
         analysis.placement_state = Some(placement_state);
         analysis.line = line;
         Ok(analysis)
+    }
+
+    /// Reads the current placement without loading the canonical line when there is one genesis.
+    ///
+    /// Entries are stored only after their parents, so a single seq-zero entry is the root of
+    /// every head in an intact log. With zero or multiple roots, use the full analysis to recover
+    /// the exact root (including its payload availability) or detect an unreachable genesis.
+    /// This fast path does not detect mid-line holes in a damaged store. Use [`Self::analyze`]
+    /// or [`Self::evaluate`] for recovery and [`Self::canonical_line`] for materialization.
+    ///
+    /// # Errors
+    ///
+    /// A store error, including a missing canonical head.
+    pub fn placement_tip<S: LogStore + ?Sized>(
+        &self,
+        store: &S,
+    ) -> Result<Option<PlacementTip>, LogError> {
+        let roots = store.entries_at(&self.log_id, 0)?;
+        let [genesis] = roots.as_slice() else {
+            let analysis = self.analyze(store)?;
+            let (Some(agent_id), Some(epoch), Some(state), Some(head)) = (
+                analysis.agent_id,
+                analysis.canonical,
+                analysis.placement_state,
+                analysis.line.last(),
+            ) else {
+                return Ok(None);
+            };
+            return Ok(Some(PlacementTip {
+                agent_id,
+                epoch,
+                state,
+                tip: Pos {
+                    seq: head.seq,
+                    hash: head.entry_hash,
+                },
+            }));
+        };
+        let mut infos = self.inspect_segments(store)?;
+        ratify(&mut infos);
+        let Some((&epoch, info)) = infos.iter().rev().find(|(_, info)| info.valid) else {
+            return Ok(None);
+        };
+        let head = store
+            .entry(&info.row.head_hash)?
+            .ok_or_else(|| StoreError::Corrupt("canonical line does not reach genesis".into()))?;
+        let agent_id = genesis_agent(store, genesis)?;
+        let state = self.placement_state(store, epoch, &head)?;
+        Ok(agent_id.map(|agent_id| PlacementTip {
+            agent_id,
+            epoch,
+            state,
+            tip: Pos {
+                seq: head.seq,
+                hash: head.entry_hash,
+            },
+        }))
     }
 
     fn inspect_segments<S: LogStore + ?Sized>(

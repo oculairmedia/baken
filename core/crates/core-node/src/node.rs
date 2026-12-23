@@ -225,9 +225,11 @@ impl<S: Store + 'static> Inner<S> {
 
     /// The placement record of a log.
     pub(crate) fn record(&self, log_id: LogId) -> Result<Option<PlacementRecord>, NodeError> {
-        let judge = self.judge();
-        let log = AgentLog::new(log_id, &judge);
-        Ok(self.store.read(|txn| PlacementRecord::derive(&log, txn))?)
+        self.membership.while_current(|view| {
+            let judge = MembershipJudge::new(view, None);
+            let log = AgentLog::new(log_id, &judge);
+            Ok(self.store.read(|txn| PlacementRecord::derive(&log, txn))?)
+        })
     }
 
     /// The canonical line's payloads (held ones), with positions, up to `upto` inclusive.
@@ -1105,12 +1107,8 @@ impl<S: Store + 'static> Node<S> {
             let judge = MembershipJudge::new(view, None);
             let log = AgentLog::new(log_id, &judge);
             let record = self.inner.store.read(|txn| {
-                let Some(max_n_seen) = txn.max_n_seen(&log_id)? else {
-                    return Ok(None);
-                };
-                let analysis = log.analyze(txn)?;
-                let record = PlacementRecord::from_analysis(log_id, &analysis, max_n_seen);
-                if require_valid_claim && record.is_none() {
+                let record = PlacementRecord::derive(&log, txn)?;
+                if require_valid_claim && record.is_none() && txn.max_n_seen(&log_id)?.is_some() {
                     return Err(LogError::NotHolder(
                         "no valid placement for stored log".into(),
                     ));

@@ -493,6 +493,7 @@ fn pending_entries_wait_for_their_parent_and_payloads_attach_later() {
             missing: g.entry.hash()
         }
     );
+    assert!(store.read(|t| t.entry(&a1.entry.hash())).unwrap().is_none());
     w(&store, |t| {
         log.receive(t, &g.entry, &Incoming::Inline(g.payload.clone()))
     })
@@ -736,4 +737,34 @@ fn siblings_of_one_epoch_share_one_sorted_divergent_tail_in_any_arrival_order() 
             [hashes[0], hashes[1]]
         );
     }
+}
+
+#[test]
+fn full_analysis_and_evaluation_reject_a_hole_in_the_canonical_line() {
+    let store = MemoryStore::new();
+    let log = AgentLog::for_agent(&agent(), &StructuralJudge);
+    let g = common::build(1, 1, None, &genesis_payload(), 1);
+    let a1 = common::build(1, 1, Some(&g), &append_payload("c1", 0, "1"), 2);
+    let a2 = common::build(1, 1, Some(&a1), &append_payload("c1", 1, "2"), 3);
+    let open = common::build(
+        2,
+        2,
+        Some(&a2),
+        &open_payload(Reason::Failover, g.epoch()),
+        4,
+    );
+    store
+        .write(|txn| {
+            log.receive(txn, &g.entry, &Incoming::Inline(g.payload))?;
+            // Raw store writes model damage; receive would defer a2.
+            txn.put_entry(&a2.entry.to_stored(PayloadState::Missing))?;
+            log.receive(txn, &open.entry, &Incoming::Inline(open.payload))?;
+            Ok::<_, LogError>(())
+        })
+        .unwrap();
+    let expected = LogError::Store(StoreError::Corrupt(
+        "canonical line does not reach genesis".into(),
+    ));
+    assert_eq!(store.read(|txn| log.analyze(txn)).unwrap_err(), expected);
+    assert_eq!(store.write(|txn| log.evaluate(txn)).unwrap_err(), expected);
 }

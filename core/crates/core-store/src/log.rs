@@ -453,6 +453,8 @@ pub trait LogStore: BlobStore {
 
     /// Stores a received entry (any segment, any classification). Returns `true` when it was new.
     /// Re-storing the same entry is a no-op that keeps the stored payload state.
+    /// Callers must store an entry only after its parent (same log, immediately preceding seq),
+    /// except for seq-zero genesis. This primitive does not enforce that invariant.
     ///
     /// # Errors
     ///
