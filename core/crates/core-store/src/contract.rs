@@ -66,6 +66,7 @@ macro_rules! store_contract_suite {
             entries_are_immutable,
             prune_only_compactable_payloads,
             late_payload_attaches,
+            missing_pages_match_segment_scan,
             placement_state_and_fallback,
             vote_promise_never_regresses,
             divergence_records_supersede,
@@ -785,6 +786,104 @@ pub fn entries_are_immutable<F: StoreFixture>(factory: &impl Fn() -> F) {
         ),
         "seq 0 names the zero prev"
     );
+}
+
+/// One entry of `epoch` for each payload state, with two of them missing.
+fn put_mixed_states(
+    txn: &mut dyn Txn,
+    id: &LogId,
+    epoch: &Epoch,
+    prev: EntryHash,
+) -> Result<(), StoreError> {
+    let states = [
+        PayloadState::Missing,
+        PayloadState::Stored,
+        PayloadState::Pruned,
+        PayloadState::Missing,
+    ];
+    for (v, state) in (0..).zip(states) {
+        let mut row = entry(id, epoch, 1, prev, 0x0300, v);
+        row.flags = FLAG_COMPACTABLE;
+        txn.put_entry(&row)?;
+        txn.set_payload_state(&row.entry_hash, state)?;
+    }
+    Ok(())
+}
+
+/// The missing entries of one log, found by reading every entry of its registered segments.
+fn missing_by_segment_scan(txn: &dyn Txn, id: &LogId) -> Result<Vec<StoredEntry>, StoreError> {
+    let mut missing = Vec::new();
+    for segment in txn.segments(id)? {
+        let entries = txn.segment_entries(id, &segment.epoch, 0, usize::MAX)?;
+        missing.extend(
+            entries
+                .into_iter()
+                .filter(|entry| entry.payload_state == PayloadState::Missing),
+        );
+    }
+    Ok(missing)
+}
+
+/// Every missing entry, read in pages of one. Stops with a failure past `limit` entries.
+fn missing_by_page(
+    txn: &dyn Txn,
+    filter: Option<&LogId>,
+    limit: usize,
+) -> Result<Vec<StoredEntry>, StoreError> {
+    let mut found: Vec<StoredEntry> = Vec::new();
+    loop {
+        let after = found.last().map(StoredEntry::missing_cursor);
+        let page = txn.missing_entries(filter, after, 1)?;
+        if page.is_empty() {
+            return Ok(found);
+        }
+        assert_eq!(page.len(), 1);
+        found.extend(page);
+        assert!(found.len() <= limit);
+    }
+}
+
+/// Missing pages match the segment scan, including forks, across payload-state transitions.
+pub fn missing_pages_match_segment_scan<F: StoreFixture>(factory: &impl Fn() -> F) {
+    let fixture = factory();
+    let store = fixture.store();
+    let id = log(10);
+    let other = log(11);
+    for id in [id, other] {
+        store
+            .commit_epoch_claim(claim(&id, &epoch(1, 1), None))
+            .unwrap();
+        store
+            .write(|txn| {
+                let first = txn.segment(&id, &epoch(1, 1))?.unwrap();
+                txn.put_segment(&crate::Segment {
+                    epoch: epoch(2, 2),
+                    ..first
+                })?;
+                // Epoch (99, 1) has entries but no registered segment.
+                for e in [epoch(2, 2), epoch(1, 1), epoch(99, 1)] {
+                    put_mixed_states(txn, &id, &e, first.head_hash)?;
+                }
+                Ok::<_, StoreError>(())
+            })
+            .unwrap();
+    }
+    store
+        .read(|txn| {
+            for filter in [None, Some(&id), Some(&other)] {
+                let mut logs = txn.logs()?;
+                logs.retain(|id| filter.is_none_or(|filter| filter == id));
+                let mut expected = Vec::new();
+                for id in &logs {
+                    expected.extend(missing_by_segment_scan(txn, id)?);
+                }
+                assert!(!expected.is_empty());
+                assert!(txn.missing_entries(filter, None, 0)?.is_empty());
+                assert_eq!(missing_by_page(txn, filter, expected.len())?, expected);
+            }
+            Ok::<_, StoreError>(())
+        })
+        .unwrap();
 }
 
 /// Only compactable payloads are pruned, and a blob shared by another stored entry survives.

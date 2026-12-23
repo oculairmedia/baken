@@ -64,7 +64,9 @@ fn the_file_matches_the_spec_layout_and_codes() {
     let application_id: i32 = raw
         .query_row("PRAGMA application_id", [], |r| r.get(0))
         .expect("id");
-    assert_eq!(version, vectors.schema.version);
+    assert_eq!(vectors.schema.version, 1);
+    assert_eq!(version, vectors.schema.version + 1);
+    assert_eq!(version, core_store::SCHEMA_VERSION);
     assert_eq!(application_id, vectors.schema.application_id);
     let mut statement = raw
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")

@@ -9,7 +9,7 @@ use rusqlite_migration::{M, Migrations};
 pub(crate) const APPLICATION_ID: i32 = 0x424B_4E31;
 
 /// Every migration's SQL, in order. The schema version is the number of migrations.
-const STEPS: &[&str] = &[V1];
+const STEPS: &[&str] = &[V1, V2];
 
 /// The latest schema version.
 pub(crate) const LATEST_VERSION: usize = STEPS.len();
@@ -134,9 +134,43 @@ CREATE TABLE binding (
 ) WITHOUT ROWID;
 ";
 
+const V2: &str = r"
+CREATE INDEX log_entry_missing ON log_entry (log_id, epoch_n, epoch_claimant, seq, entry_hash)
+    WHERE payload_state = 0;
+";
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_v1_file_with_data_upgrades_in_place() {
+        use core_store::{
+            Store,
+            contract::{claim, epoch, log, next_entry},
+        };
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v1.db");
+        let mut db = rusqlite::Connection::open(&path).unwrap();
+        Migrations::new(vec![M::up(V1)]).to_latest(&mut db).unwrap();
+        let genesis = claim(&log(1), &epoch(1, 1), None);
+        let row = next_entry(genesis.entry(), 1);
+        let tx = db.transaction().unwrap();
+        let mut txn = crate::txn::SqliteTxn::new(&tx);
+        core_store::LogStore::adopt_epoch(&mut txn, genesis).unwrap();
+        core_store::LogStore::put_entry(&mut txn, &row).unwrap();
+        tx.commit().unwrap();
+        drop(db);
+        let store = crate::SqliteStore::open(&path).unwrap();
+        assert_eq!(store.schema_version(), 2);
+        assert_eq!(
+            store
+                .read(|txn| txn.missing_entries(None, None, 10))
+                .unwrap(),
+            vec![row]
+        );
+    }
 
     #[test]
     fn migrations_are_valid_and_v1_stamps_the_application_id() {

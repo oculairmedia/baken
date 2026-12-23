@@ -10,7 +10,7 @@
 
 use ::bytes::{Bytes, BytesMut};
 use core_proto::bcbor::{self, Value};
-use core_store::{BlobHash, LogId, LogStore, PayloadState, StoreError, StoredEntry};
+use core_store::{BlobHash, LogId, LogStore, StoreError, StoredEntry};
 use thiserror::Error;
 use tokio_util::codec::Encoder as _;
 
@@ -316,16 +316,7 @@ pub fn missing_payloads<S: LogStore + ?Sized>(
     store: &S,
     log_id: &LogId,
 ) -> Result<Vec<StoredEntry>, StoreError> {
-    let mut out = Vec::new();
-    for segment in store.segments(log_id)? {
-        let entries = store.segment_entries(log_id, &segment.epoch, 0, usize::MAX)?;
-        out.extend(
-            entries
-                .into_iter()
-                .filter(|entry| entry.payload_state == PayloadState::Missing),
-        );
-    }
-    Ok(out)
+    store.missing_entries(Some(log_id), None, usize::MAX)
 }
 
 #[cfg(test)]
@@ -348,7 +339,7 @@ mod tests {
             signature: [0; 64],
             payload_hash: payload_hash(payload),
             payload_len: payload.len() as u64,
-            payload_state: PayloadState::Missing,
+            payload_state: core_store::PayloadState::Missing,
         }
     }
 

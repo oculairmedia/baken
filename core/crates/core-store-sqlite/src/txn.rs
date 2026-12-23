@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use core_proto::{AgentId, ConversationId, Epoch, NodeId};
 use core_store::kv::KvEntry;
+use core_store::log::MissingCursor;
 use core_store::log::check_promise;
 use core_store::membership::check_parents;
 use core_store::{
@@ -165,6 +166,57 @@ fn segment_state(code: i64) -> Result<SegmentState, StoreError> {
 
 const ENTRY_COLUMNS: &str = "entry_hash, log_id, epoch_n, epoch_claimant, seq, prev, kind, flags, \
      header, sig, payload_hash, payload_len, payload_state";
+
+const MISSING_FROM: &str = "FROM log_entry WHERE payload_state = 0 AND EXISTS (
+    SELECT 1 FROM segment WHERE segment.log_id = log_entry.log_id
+    AND segment.epoch_n = log_entry.epoch_n AND segment.epoch_claimant = log_entry.epoch_claimant
+)";
+const MISSING_ORDER: &str = "ORDER BY log_id, epoch_n, epoch_claimant, seq, entry_hash";
+
+fn missing_sql(predicate: &str, limit_param: &str) -> String {
+    format!("SELECT {ENTRY_COLUMNS} {MISSING_FROM} {predicate} {MISSING_ORDER} LIMIT {limit_param}")
+}
+
+#[cfg(test)]
+mod missing_query_tests {
+    use super::*;
+    use rusqlite::{Connection, StatementStatus};
+
+    #[test]
+    fn missing_query_work_tracks_missing_not_history() {
+        fn profile(n: u32) -> (i32, Vec<String>) {
+            let mut db = Connection::open_in_memory().unwrap();
+            crate::schema::migrations().to_latest(&mut db).unwrap();
+            db.execute_batch("INSERT INTO segment VALUES (zeroblob(32), 1, zeroblob(32), 0, NULL, 1, zeroblob(32), NULL, 0);").unwrap();
+            db.execute(
+                "WITH RECURSIVE nums(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM nums WHERE i<?1)
+                INSERT INTO log_entry SELECT CAST(printf('%032d', i) AS BLOB), zeroblob(32), 1,
+                zeroblob(32), i, zeroblob(32), 1, 0, x'', x'', zeroblob(32), 0, (i>2) FROM nums",
+                [n],
+            )
+            .unwrap();
+            let sql = missing_sql("", "?1");
+            let mut statement = db.prepare(&sql).unwrap();
+            assert_eq!(statement.query_map([64], |_| Ok(())).unwrap().count(), 2);
+            let steps = statement.get_status(StatementStatus::VmStep);
+            let plan = db
+                .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+                .unwrap()
+                .query_map([64], |row| row.get(3))
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap();
+            (steps, plan)
+        }
+        let (small, _) = profile(102);
+        let (large, plan) = profile(10_002);
+        assert_eq!(small, large, "100 vs 10,000 stored rows, two missing");
+        assert!(
+            plan.iter().any(|line| line.contains("log_entry_missing")),
+            "{plan:?}"
+        );
+    }
+}
 
 fn decode_entry(row: &Row<'_>) -> Result<StoredEntry, StoreError> {
     Ok(StoredEntry {
@@ -338,6 +390,27 @@ impl BlobStore for SqliteTxn<'_> {
 }
 
 impl LogStore for SqliteTxn<'_> {
+    fn missing_entries(
+        &self,
+        log_id: Option<&LogId>,
+        after: Option<MissingCursor>,
+        limit: usize,
+    ) -> Result<Vec<StoredEntry>, StoreError> {
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        match (log_id, after) {
+            (None, None) => self.rows(&missing_sql("", "?1"), params![limit], decode_entry),
+            (Some(log), None) => self.rows(&missing_sql("AND log_id = ?1", "?2"), params![log.as_bytes(), limit], decode_entry),
+            (Some(log), Some((id, ..))) if *log < id => Ok(Vec::new()),
+            (Some(log), Some((id, ..))) if *log > id => self.missing_entries(Some(log), None, usize::try_from(limit).unwrap_or(usize::MAX)),
+            (Some(log), Some((_, epoch, seq, hash))) => self.rows(
+                &missing_sql("AND log_id = ?1 AND (epoch_n, epoch_claimant, seq, entry_hash) > (?2, ?3, ?4, ?5)", "?6"),
+                params![log.as_bytes(), int(epoch.n)?, epoch.claimant.as_bytes(), int(seq)?, hash.as_bytes(), limit], decode_entry),
+            (None, Some((log, epoch, seq, hash))) => self.rows(
+                &missing_sql("AND (log_id, epoch_n, epoch_claimant, seq, entry_hash) > (?1, ?2, ?3, ?4, ?5)", "?6"),
+                params![log.as_bytes(), int(epoch.n)?, epoch.claimant.as_bytes(), int(seq)?, hash.as_bytes(), limit], decode_entry),
+        }
+    }
+
     fn entry(&self, hash: &EntryHash) -> Result<Option<StoredEntry>, StoreError> {
         self.row(
             &format!("SELECT {ENTRY_COLUMNS} FROM log_entry WHERE entry_hash = ?1"),

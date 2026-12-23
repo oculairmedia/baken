@@ -323,11 +323,34 @@ fn check_payload_len(entry: &StoredEntry, payload: &[u8]) -> Result<(), StoreErr
     }
 }
 
+/// Exclusive position in a missing-payload scan: log, epoch, sequence, then entry hash.
+pub type MissingCursor = (LogId, Epoch, u64, EntryHash);
+
+impl StoredEntry {
+    /// The position of this entry in a missing-payload scan.
+    #[must_use]
+    pub const fn missing_cursor(&self) -> MissingCursor {
+        (self.log_id, self.epoch, self.seq, self.entry_hash)
+    }
+}
+
 /// The log area of a transaction.
 ///
 /// Required methods are the backend's primitives. Provided methods are the operations domain code
 /// should use; they carry the fencing rules, so every backend enforces them identically.
 pub trait LogStore: BlobStore {
+    /// Read a page of missing payload entries in registered segments, ordered by cursor.
+    /// `after` is exclusive; `log_id` restricts the page to a single log when supplied.
+    ///
+    /// # Errors
+    /// Returns the backend error if the page cannot be read.
+    fn missing_entries(
+        &self,
+        log_id: Option<&LogId>,
+        after: Option<MissingCursor>,
+        limit: usize,
+    ) -> Result<Vec<StoredEntry>, StoreError>;
+
     /// The entry with this hash.
     ///
     /// # Errors

@@ -19,8 +19,8 @@ use crate::feed::{FeedJournal, FeedRow};
 use crate::ids::{BlobHash, DivergenceId, DocId, EntryHash, LogId, OpId};
 use crate::kv::{KvEntry, KvStore, Namespace};
 use crate::log::{
-    DivergenceRecord, LogStore, PayloadState, Placement, Segment, StoredEntry, VotePromise,
-    check_promise,
+    DivergenceRecord, LogStore, MissingCursor, PayloadState, Placement, Segment, StoredEntry,
+    VotePromise, check_promise,
 };
 use crate::membership::{MembershipStore, StoredOp, check_parents};
 use crate::registry::{CatalogDoc, DocRegistry, DocState};
@@ -41,6 +41,7 @@ struct State {
     entries: BTreeMap<EntryHash, StoredEntry>,
     by_seq: BTreeSet<(LogId, u64, EntryHash)>,
     by_segment: BTreeSet<(LogId, Epoch, u64, EntryHash)>,
+    missing: BTreeSet<MissingCursor>,
     blobs: BTreeMap<BlobHash, Arc<[u8]>>,
     segments: BTreeMap<(LogId, Epoch), Segment>,
     placements: BTreeMap<LogId, Placement>,
@@ -187,6 +188,30 @@ impl BlobStore for MemoryTxn<'_> {
 }
 
 impl LogStore for MemoryTxn<'_> {
+    fn missing_entries(
+        &self,
+        log_id: Option<&LogId>,
+        after: Option<MissingCursor>,
+        limit: usize,
+    ) -> Result<Vec<StoredEntry>, StoreError> {
+        let floor = log_id.map(|id| (*id, MIN_EPOCH, 0, EntryHash::from_bytes([0; 32])));
+        let start = match (floor, after) {
+            (Some(floor), Some(after)) if floor > after => Bound::Included(floor),
+            (_, Some(after)) => Bound::Excluded(after),
+            (Some(floor), None) => Bound::Included(floor),
+            (None, None) => Bound::Unbounded,
+        };
+        Ok(self
+            .state
+            .missing
+            .range((start, Bound::Unbounded))
+            .take_while(|(id, ..)| log_id.is_none_or(|log| id == log))
+            .filter(|(id, epoch, ..)| self.state.segments.contains_key(&(*id, *epoch)))
+            .take(limit)
+            .map(|(_, _, _, hash)| self.state.entries[hash].clone())
+            .collect())
+    }
+
     fn entry(&self, hash: &EntryHash) -> Result<Option<StoredEntry>, StoreError> {
         Ok(self.state.entries.get(hash).cloned())
     }
@@ -306,6 +331,9 @@ impl LogStore for MemoryTxn<'_> {
         }
         let state = self.state_mut();
         state.entries.insert(entry.entry_hash, entry.clone());
+        if entry.payload_state == PayloadState::Missing {
+            state.missing.insert(entry.missing_cursor());
+        }
         state
             .by_seq
             .insert((entry.log_id, entry.seq, entry.entry_hash));
@@ -328,7 +356,14 @@ impl LogStore for MemoryTxn<'_> {
                 "only a compactable payload may be pruned".into(),
             ));
         }
-        if let Some(entry) = self.state_mut().entries.get_mut(hash) {
+        let key = existing.missing_cursor();
+        let state = self.state_mut();
+        if payload_state == PayloadState::Missing {
+            state.missing.insert(key);
+        } else {
+            state.missing.remove(&key);
+        }
+        if let Some(entry) = state.entries.get_mut(hash) {
             entry.payload_state = payload_state;
         }
         Ok(())

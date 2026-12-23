@@ -53,7 +53,7 @@ pub use memory::MemoryStore;
 pub use registry::{CatalogDoc, DocRegistry, DocState};
 
 /// The store schema version this build reads and writes. Reported in node.info as the store format.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Everything one replicated transaction can touch.
 ///
