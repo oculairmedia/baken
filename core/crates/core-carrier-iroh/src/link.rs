@@ -254,6 +254,10 @@ impl Drop for FrameWrite<'_> {
 
 #[async_trait]
 impl FrameSink for StreamSink {
+    async fn reset(&self) {
+        let _ = self.send.lock().await.reset(VarInt::from_u32(0));
+    }
+
     async fn send(&self, frame: Frame) -> Result<(), CarrierError> {
         self.write(&frame).await
     }
@@ -274,6 +278,7 @@ pub(crate) struct StreamSource {
     pending: VecDeque<Frame>,
     encoding: Encoding,
     widened: bool,
+    failure: Option<CarrierError>,
 }
 
 impl StreamSource {
@@ -285,12 +290,26 @@ impl StreamSource {
             pending: VecDeque::new(),
             encoding: encoding.clone(),
             widened: encoding.parts_allowed(),
+            failure: None,
         }
     }
 }
 
 impl StreamSource {
     pub(crate) async fn receive(&mut self) -> Result<Option<Frame>, CarrierError> {
+        self.state.record_if_closed();
+        self.state.ensure_open()?;
+        if let Some(error) = &self.failure {
+            return Err(error.clone());
+        }
+        let result = self.read_frame().await;
+        if let Err(error) = &result {
+            self.failure = Some(error.clone());
+        }
+        result
+    }
+
+    async fn read_frame(&mut self) -> Result<Option<Frame>, CarrierError> {
         loop {
             if let Some(frame) = self.pending.pop_front() {
                 return Ok(Some(frame));
@@ -330,6 +349,7 @@ impl StreamSource {
 
     fn finish_receive(&mut self) -> Result<Option<Frame>, CarrierError> {
         self.state.record_if_closed();
+        self.state.ensure_open()?;
         self.decoder
             .take()
             .expect("active decoder")
@@ -345,7 +365,6 @@ impl StreamSource {
         self.decoder = None;
         self.state.record_if_closed();
         match self.state.closure() {
-            Some(closure) if closure == LinkClosure::App(AppClose::closed()) => Ok(None),
             Some(closure) => Err(CarrierError::Closed(closure)),
             None => Err(CarrierError::Frame(error.to_string())),
         }
@@ -354,6 +373,10 @@ impl StreamSource {
 
 #[async_trait]
 impl FrameSource for StreamSource {
+    async fn receive(&mut self) -> Result<Option<Frame>, CarrierError> {
+        StreamSource::receive(self).await
+    }
+
     async fn recv(&mut self) -> Option<Frame> {
         self.receive().await.ok().flatten()
     }

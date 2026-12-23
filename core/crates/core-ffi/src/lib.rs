@@ -25,6 +25,7 @@
 mod address;
 #[cfg(test)]
 mod bridge_tests;
+mod carrier;
 mod error;
 mod hooks;
 mod node;
@@ -36,6 +37,10 @@ mod stream;
 mod transport;
 
 pub use address::{peer_address_from_string, peer_address_to_string};
+pub use carrier::{
+    CarrierCall, CarrierClosure, CarrierEndpoint, CarrierFailure, CarrierIncomingLink, CarrierLink,
+    CarrierListener,
+};
 pub use error::{CoreError, HostError};
 pub use hooks::{PlatformEvents, PlatformHooks, RuntimeHost};
 pub use node::CoreNode;
