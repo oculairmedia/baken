@@ -1,0 +1,329 @@
+{
+  "method": "turn.command",
+  "independent_examples": [
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k0",
+        "op": "send",
+        "text": "hi",
+        "attachments": []
+      },
+      "result": {
+        "key": "k0",
+        "status": "accepted",
+        "cursor": {
+          "epoch": "E",
+          "seq": 10
+        }
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k1",
+        "op": "stop",
+        "turn": "T"
+      },
+      "result": {
+        "key": "k1",
+        "status": "accepted",
+        "cursor": {
+          "epoch": "E",
+          "seq": 11
+        }
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k2",
+        "op": "approve",
+        "turn": "T",
+        "call": "A",
+        "allow": true
+      },
+      "result": {
+        "key": "k2",
+        "status": "accepted",
+        "cursor": {
+          "epoch": "E",
+          "seq": 12
+        }
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k3",
+        "op": "remove",
+        "item": "I",
+        "revision": 2
+      },
+      "result": {
+        "key": "k3",
+        "status": "accepted",
+        "cursor": {
+          "epoch": "E",
+          "seq": 13
+        }
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k4",
+        "op": "edit",
+        "item": "I",
+        "revision": 2,
+        "text": "new"
+      },
+      "result": {
+        "key": "k4",
+        "status": "accepted",
+        "cursor": {
+          "epoch": "E",
+          "seq": 14
+        }
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k5",
+        "op": "send_now",
+        "item": "I",
+        "revision": 2,
+        "turn": "T"
+      },
+      "result": {
+        "key": "k5",
+        "status": "accepted",
+        "cursor": {
+          "epoch": "E",
+          "seq": 15
+        }
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k6",
+        "op": "resume"
+      },
+      "result": {
+        "key": "k6",
+        "status": "accepted",
+        "cursor": {
+          "epoch": "E",
+          "seq": 16
+        }
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k7",
+        "op": "move",
+        "item": "I",
+        "revision": 2,
+        "index": 0
+      },
+      "result": {
+        "key": "k7",
+        "status": "accepted",
+        "cursor": {
+          "epoch": "E",
+          "seq": 17
+        }
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k8",
+        "op": "tool_result",
+        "turn": "T",
+        "call": "D",
+        "result": "ok"
+      },
+      "result": {
+        "key": "k8",
+        "status": "accepted",
+        "cursor": {
+          "epoch": "E",
+          "seq": 18
+        }
+      }
+    }
+  ],
+  "other_results": [
+    {
+      "key": "k1",
+      "status": "pending"
+    },
+    {
+      "key": "k1",
+      "status": "rejected",
+      "code": "stale_turn"
+    }
+  ],
+  "entry_examples": [
+    {
+      "epoch": "E",
+      "seq": 1,
+      "kind": "authority",
+      "turn": null,
+      "payload": {
+        "state": "idle"
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 2,
+      "kind": "queue",
+      "turn": null,
+      "payload": {
+        "revision": 2,
+        "paused": false,
+        "items": [
+          {
+            "item": "I",
+            "key": "k0",
+            "text": "hi",
+            "attachments": []
+          }
+        ]
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 3,
+      "kind": "turn_open",
+      "turn": "T",
+      "payload": {
+        "origin": "device",
+        "keys": [
+          "k0"
+        ]
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 4,
+      "kind": "action",
+      "turn": "T",
+      "payload": {
+        "call": "A",
+        "kind": "approval",
+        "body": {
+          "tool": "read"
+        }
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 5,
+      "kind": "action",
+      "turn": "T",
+      "payload": {
+        "call": "D",
+        "kind": "device",
+        "body": {
+          "tool": "camera"
+        },
+        "device": "P",
+        "deadline_ms": 1900000000000
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 6,
+      "kind": "action",
+      "turn": "T",
+      "payload": {
+        "call": "D",
+        "kind": "resolved"
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 7,
+      "kind": "authority",
+      "turn": "T",
+      "payload": {
+        "state": "unknown"
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 8,
+      "kind": "authority",
+      "turn": "T",
+      "payload": {
+        "state": "running"
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 9,
+      "kind": "turn_closed",
+      "turn": "T",
+      "payload": {
+        "terminal_observed": true,
+        "reason": "completed"
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 10,
+      "kind": "authority",
+      "turn": null,
+      "payload": {
+        "state": "idle",
+        "supersedes": "T"
+      }
+    }
+  ],
+  "tests": [
+    {
+      "name": "RunReuse",
+      "drive": "start T run local-run-1; finish; restart server; start U run local-run-1; finish; send V",
+      "expect": "close U once; V starts"
+    },
+    {
+      "name": "LateStop",
+      "drive": "T runs r1 then r2; B stops T from r1 view; finish T; retry after U opens",
+      "expect": "T cancelled; U untouched on both screens"
+    },
+    {
+      "name": "ReplyIsolation",
+      "drive": "overlap stop request 7 and send 8; inject upstream reply 8 for stop; deliver correct replies reversed",
+      "expect": "no false success; stop result only on 7"
+    },
+    {
+      "name": "FinishRace",
+      "drive": "send I before, at and after terminal commit in separate trials",
+      "expect": "accepted once each trial; no busy refusal"
+    },
+    {
+      "name": "OwnTurn",
+      "drive": "A sends; redial A during T; A queues I; B watches",
+      "expect": "same T and I; no waiting for another device"
+    },
+    {
+      "name": "QueueSurvival",
+      "drive": "pause with I; lose answer; kill app, wrapper and server; B reconnects; A retries same key; resume",
+      "expect": "one I visible to both; one dispatch"
+    }
+  ]
+}
