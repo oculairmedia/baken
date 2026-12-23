@@ -12,11 +12,7 @@
       },
       "result": {
         "key": "k0",
-        "status": "accepted",
-        "cursor": {
-          "epoch": "E",
-          "seq": 10
-        }
+        "status": "accepted"
       }
     },
     {
@@ -29,11 +25,7 @@
       },
       "result": {
         "key": "k1",
-        "status": "accepted",
-        "cursor": {
-          "epoch": "E",
-          "seq": 11
-        }
+        "status": "accepted"
       }
     },
     {
@@ -48,11 +40,7 @@
       },
       "result": {
         "key": "k2",
-        "status": "accepted",
-        "cursor": {
-          "epoch": "E",
-          "seq": 12
-        }
+        "status": "accepted"
       }
     },
     {
@@ -61,54 +49,11 @@
         "conversation_id": "c",
         "key": "k3",
         "op": "remove",
-        "item": "I",
-        "revision": 2
+        "client_message_id": "k0"
       },
       "result": {
         "key": "k3",
-        "status": "accepted",
-        "cursor": {
-          "epoch": "E",
-          "seq": 13
-        }
-      }
-    },
-    {
-      "params": {
-        "agent_id": "a",
-        "conversation_id": "c",
-        "key": "k4",
-        "op": "edit",
-        "item": "I",
-        "revision": 2,
-        "text": "new"
-      },
-      "result": {
-        "key": "k4",
-        "status": "accepted",
-        "cursor": {
-          "epoch": "E",
-          "seq": 14
-        }
-      }
-    },
-    {
-      "params": {
-        "agent_id": "a",
-        "conversation_id": "c",
-        "key": "k5",
-        "op": "send_now",
-        "item": "I",
-        "revision": 2,
-        "turn": "T"
-      },
-      "result": {
-        "key": "k5",
-        "status": "accepted",
-        "cursor": {
-          "epoch": "E",
-          "seq": 15
-        }
+        "status": "accepted"
       }
     },
     {
@@ -120,30 +65,7 @@
       },
       "result": {
         "key": "k6",
-        "status": "accepted",
-        "cursor": {
-          "epoch": "E",
-          "seq": 16
-        }
-      }
-    },
-    {
-      "params": {
-        "agent_id": "a",
-        "conversation_id": "c",
-        "key": "k7",
-        "op": "move",
-        "item": "I",
-        "revision": 2,
-        "index": 0
-      },
-      "result": {
-        "key": "k7",
-        "status": "accepted",
-        "cursor": {
-          "epoch": "E",
-          "seq": 17
-        }
+        "status": "accepted"
       }
     },
     {
@@ -158,11 +80,7 @@
       },
       "result": {
         "key": "k8",
-        "status": "accepted",
-        "cursor": {
-          "epoch": "E",
-          "seq": 18
-        }
+        "status": "accepted"
       }
     }
   ],
@@ -193,14 +111,11 @@
       "kind": "queue",
       "turn": null,
       "payload": {
-        "revision": 2,
-        "paused": false,
         "items": [
           {
-            "item": "I",
-            "key": "k0",
+            "client_message_id": "k0",
             "text": "hi",
-            "attachments": []
+            "paused": true
           }
         ]
       }
@@ -289,21 +204,20 @@
       "kind": "authority",
       "turn": null,
       "payload": {
-        "state": "idle",
-        "supersedes": "T"
+        "state": "idle"
       }
     }
   ],
   "tests": [
     {
       "name": "RunReuse",
-      "drive": "start T run local-run-1; finish; restart server; start U run local-run-1; finish; send V",
-      "expect": "close U once; V starts"
+      "drive": "restart after T; run V using T run id; stop T",
+      "expect": "stale_turn; V completes normally"
     },
     {
       "name": "LateStop",
       "drive": "T runs r1 then r2; B stops T from r1 view; finish T; retry after U opens",
-      "expect": "T cancelled; U untouched on both screens"
+      "expect": "one T terminal; same and fresh key stale_turn; U approval and queue unchanged; no interrupt"
     },
     {
       "name": "ReplyIsolation",
@@ -316,14 +230,49 @@
       "expect": "accepted once each trial; no busy refusal"
     },
     {
-      "name": "OwnTurn",
-      "drive": "A sends; redial A during T; A queues I; B watches",
-      "expect": "same T and I; no waiting for another device"
+      "name": "DoubleStop",
+      "drive": "stop V twice while cancelling",
+      "expect": "one logical terminal"
     },
     {
-      "name": "QueueSurvival",
-      "drive": "pause with I; lose answer; kill app, wrapper and server; B reconnects; A retries same key; resume",
-      "expect": "one I visible to both; one dispatch"
+      "name": "CrashClose",
+      "drive": "kill after outcome persisted before delivery",
+      "expect": "recover same V once"
+    },
+    {
+      "name": "Discovery",
+      "drive": "schedule while offline; sync before first viewer",
+      "expect": "stored rows once; missing outcome unknown"
+    },
+    {
+      "name": "Loss",
+      "drive": "disconnect host with call pending; repeat killing AS",
+      "expect": "sync and resume interrupted work; old call void"
+    },
+    {
+      "name": "Queue",
+      "drive": "stop T with I pending; send J; separately restart while paused and replay old remove after item id reuse",
+      "expect": "send resumes I; reflect actual restart state; never remove successor"
+    },
+    {
+      "name": "Upload",
+      "drive": "send >1 MiB attachment; repeat with unrelated principal; compare voice and chat policy",
+      "expect": "correct bytes and effective preferences; unauthorized reference rejected"
+    },
+    {
+      "name": "Calls",
+      "drive": "race approval; replay old device result during successor",
+      "expect": "one decision; stale_call for old result"
+    },
+    {
+      "name": "Gap",
+      "drive": "delay last text past finish; drop final push; no more writes",
+      "expect": "both views settle complete text once"
+    },
+    {
+      "name": "Upgrade",
+      "drive": "upgrade populated stores; revoke one viewer",
+      "expect": "history memory pairing intact; no further read or write by revoked viewer"
     }
   ]
 }

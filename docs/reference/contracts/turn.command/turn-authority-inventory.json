@@ -1,5 +1,5 @@
 {
-  "scope": "# Deletion map at 5baa1e076f\n\nFirst production symbol use per file (Kotlin, Swift, TS; includes type dependencies, not transitive calls). Shared common consumers apply across Android, desktop, web and iOS; jvmAndAndroid to Android/desktop. No separate platform or voice entry means no direct hit, not absence of the feature. Targets are requirements, not assertions about runtime reachability.",
+  "scope": "Production symbol references at original baseline 5baa1e076f, not a call graph. Slice overrides below take precedence. Remove remaining app authority by slice 5.",
   "classes": {
     "AppServerTurnEngine": {
       "target": "Delete: frame decoding, input receipts, approval and tool routing to host reducer",
@@ -72,7 +72,7 @@
       ]
     },
     "QueuedInputTracker": {
-      "target": "Delete: disposition ledger",
+      "target": "Delete in 3: project AS input state",
       "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnInputAcceptance.kt:222",
       "uses": [
         "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/AppServerTurnEngine.kt:759",
@@ -175,7 +175,7 @@
       ]
     },
     "QueuedSendDriver": {
-      "target": "Delete: durable pause, resume, reorder, edit, interrupt",
+      "target": "Delete in 3: AS owns queue and pause",
       "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/QueuedSendDriver.kt:61",
       "uses": [
         "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ChatSendCoordinator.kt:94",
@@ -189,5 +189,12 @@
         "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/feed/client/FeedTimelineSource.kt:91"
       ]
     }
+  },
+  "slices": {
+    "1": "Replace run/nullable aborts in AppServerRunControls, DesktopAppServerChatGateway, VoiceTurns and AppServerTurnLedger. Delete AppServerQueueHygiene and Stop cleanup. Keep refusal resend.",
+    "2": "Delete inferred closes in ServerStartedTurnRelay and FeedLogEditor.closeOrphaned. Keep ReconnectCoordinator, DurableTurnDelivery and TurnTerminalAcknowledger.",
+    "3": "Delete #3261/#3262 resend, IrohQueueControlRelay, OwnTurn.kt authority and direct VoiceTurns/VoiceCallJournal inputs. Preserve A2aWiring sender IDs and NodeWebPush journal replies.",
+    "4": "Move action routing before removing AppServerTurnEngine. Keep ExternalToolDispatcher, registry, permission mode and working directory commands.",
+    "5": "Delete TimelineSyncLoop, DanglingToolCallResolver, CanonicalTimelineEngine merge and hostless modes in DesktopAppServerChatAdapter and WasmAppServerSession."
   }
 }
