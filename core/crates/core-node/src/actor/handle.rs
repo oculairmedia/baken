@@ -8,6 +8,12 @@ use tokio::sync::oneshot;
 use super::{AgentHandle, Command, FeedEntry, NodeError, Reply, TakenOver};
 
 impl AgentHandle {
+    #[cfg(feature = "testing")]
+    #[doc(hidden)]
+    pub async fn actor_runtime_id(&self) -> Result<tokio::runtime::Id, NodeError> {
+        self.request(Command::RuntimeId).await
+    }
+
     /// The agent log.
     #[must_use]
     pub const fn log_id(&self) -> LogId {
@@ -16,6 +22,23 @@ impl AgentHandle {
 
     pub(crate) fn send(&self, command: Command) {
         let _ = self.tx.send(command);
+    }
+
+    pub(crate) async fn stop(&self) {
+        let (reply, done) = oneshot::channel();
+        self.send(Command::Stop(reply));
+        // A concurrent receiver drop can strand an in-flight message in Tokio's
+        // queue until all senders drop. Mailbox closure also means Actor::run
+        // cannot process another command; don't wait for a stranded reply.
+        self.wait_for_stop(done).await;
+    }
+
+    async fn wait_for_stop(&self, done: oneshot::Receiver<()>) {
+        tokio::select! {
+            biased;
+            _ = done => {},
+            () = self.tx.closed() => {},
+        }
     }
 
     pub(crate) fn is_closed(&self) -> bool {
@@ -109,5 +132,33 @@ impl AgentHandle {
     /// Adds a subagent whose files ride in this agent's log.
     pub fn add_subagent(&self, agent: AgentId) {
         self.send(Command::AddSubagent(agent));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn closed_mailbox_releases_shutdown_even_with_a_live_reply_sender() {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let handle = AgentHandle {
+            log_id: LogId::from_bytes([0; 32]),
+            tx,
+        };
+        let (stranded_reply, done) = oneshot::channel();
+        let mut wait = std::pin::pin!(handle.wait_for_stop(done));
+        assert!(
+            std::future::poll_fn(|cx| std::task::Poll::Ready(wait.as_mut().poll(cx)))
+                .await
+                .is_pending()
+        );
+        drop(rx);
+        assert!(
+            std::future::poll_fn(|cx| std::task::Poll::Ready(wait.as_mut().poll(cx)))
+                .await
+                .is_ready()
+        );
+        drop(stranded_reply);
     }
 }

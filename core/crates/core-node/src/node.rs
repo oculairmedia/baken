@@ -28,7 +28,6 @@ use core_proto::{AgentId, Epoch, NodeId};
 use core_store::{BindingKey, LogId, PayloadState, Store, StoreError};
 use thiserror::Error;
 use tokio::runtime::Runtime;
-use tokio::sync::oneshot;
 
 use crate::actor::{self, AgentHandle, Command};
 use crate::backend_lease::{BackendJobs, BackendLease};
@@ -165,7 +164,8 @@ pub(crate) struct Inner<S> {
     pub(crate) clock: NodeClock,
     pub(crate) parity: String,
     pub(crate) blobs: Blobs,
-    actors: Mutex<BTreeMap<LogId, AgentHandle>>,
+    actors: Mutex<Option<BTreeMap<LogId, AgentHandle>>>,
+    pub(crate) runtime: tokio::runtime::Handle,
     peers: Mutex<BTreeMap<NodeId, NodeAddr>>,
     activity: crate::LinkActivity,
     heard: Mutex<BTreeMap<NodeId, u64>>,
@@ -208,7 +208,10 @@ impl<S: Store + 'static> Inner<S> {
 
     /// The actor of `log_id`, started on first use.
     pub(crate) fn actor(self: &Arc<Self>, log_id: LogId) -> AgentHandle {
-        let mut actors = lock(&self.actors);
+        let mut registry = lock(&self.actors);
+        let Some(actors) = registry.as_mut() else {
+            return actor::closed_handle(log_id);
+        };
         if let Some(handle) = actors.get(&log_id)
             && !handle.is_closed()
         {
@@ -291,7 +294,7 @@ impl<S: Store + 'static> Inner<S> {
     pub(crate) fn send_place(self: &Arc<Self>, to: NodeId, message: &PlaceMessage) {
         let body = wire::encode_place(message);
         let inner = Arc::clone(self);
-        tokio::spawn(async move {
+        self.runtime.spawn(async move {
             let target = inner.addr(to);
             if wire::send_one(&*inner.carrier, &target, PLACE_ALPN, body)
                 .await
@@ -512,7 +515,7 @@ impl<S: Store + 'static> Inner<S> {
         let push = MemberPush::of_ops(self.membership.heads(), &self.membership.ops());
         let mut view = self.membership.subscribe();
         let inner = Arc::clone(self);
-        tokio::spawn(async move {
+        self.runtime.spawn(async move {
             let target = inner.addr(peer);
             tokio::select! {
                 biased;
@@ -528,7 +531,7 @@ impl<S: Store + 'static> Inner<S> {
     /// whose write failed, so the peer resends at that pace rather than at once.
     fn push_members_later(self: &Arc<Self>, peer: NodeId) {
         let inner = Arc::clone(self);
-        tokio::spawn(async move {
+        self.runtime.spawn(async move {
             tokio::time::sleep(MEMBER_RETRY_DELAY).await;
             inner.push_members(peer, MemberStatus::Active);
         });
@@ -609,7 +612,10 @@ impl<S: Store + 'static> Inner<S> {
             current.grants().clone(),
         ));
         let _ = self.catalog.refresh_registry();
-        let handles: Vec<AgentHandle> = lock(&self.actors).values().cloned().collect();
+        let handles: Vec<AgentHandle> = lock(&self.actors)
+            .iter()
+            .flat_map(|actors| actors.values().cloned())
+            .collect();
         for handle in handles {
             handle.send(Command::LogChanged);
         }
@@ -853,7 +859,8 @@ impl<S: Store + 'static> Node<S> {
             clock: NodeClock::new(),
             parity,
             blobs: Blobs::new(),
-            actors: Mutex::new(BTreeMap::new()),
+            actors: Mutex::new(Some(BTreeMap::new())),
+            runtime: runtime.handle().clone(),
             peers: Mutex::new(BTreeMap::new()),
             activity: crate::LinkActivity::default(),
             heard: Mutex::new(BTreeMap::new()),
@@ -1066,12 +1073,28 @@ impl<S: Store + 'static> Node<S> {
             .await?
     }
 
+    #[cfg(feature = "testing")]
+    #[doc(hidden)]
+    pub fn actor_probe(
+        &self,
+        agent: &AgentId,
+        create: bool,
+    ) -> impl Fn() -> Option<AgentHandle> + use<S> {
+        let inner = Arc::clone(&self.inner);
+        let log = core_log::hashes::log_id(agent);
+        move || {
+            if create {
+                return Some(inner.actor(log));
+            }
+            lock(&inner.actors).as_ref()?.get(&log).cloned()
+        }
+    }
+
     /// The handle of `agent`'s actor.
     #[must_use]
     pub fn agent(&self, agent: &AgentId) -> AgentHandle {
         let inner = Arc::clone(&self.inner);
         let log_id = core_log::hashes::log_id(agent);
-        let _guard = self.handle().enter();
         inner.actor(log_id)
     }
 
@@ -1237,15 +1260,13 @@ impl<S: Store + 'static> Node<S> {
 
     /// Stops every actor (each stops its runtime and watcher) and the catalog, then the runtime.
     pub async fn shutdown(mut self) {
+        let handles = lock(&self.inner.actors).take().unwrap_or_default();
         self.inner.replication.close();
         let inner = Arc::clone(&self.inner);
         let _ = self
             .on_node(async move {
-                let handles: Vec<AgentHandle> = lock(&inner.actors).values().cloned().collect();
-                for handle in handles {
-                    let (reply, done) = oneshot::channel();
-                    handle.send(Command::Stop(reply));
-                    let _ = done.await;
+                for handle in handles.into_values() {
+                    handle.stop().await;
                 }
                 inner.catalog.stop().await;
             })
@@ -1258,6 +1279,7 @@ impl<S: Store + 'static> Node<S> {
 
 impl<S: Store + 'static> Drop for Node<S> {
     fn drop(&mut self) {
+        lock(&self.inner.actors).take();
         if let Some(runtime) = self.runtime.take() {
             runtime.shutdown_background();
         }
