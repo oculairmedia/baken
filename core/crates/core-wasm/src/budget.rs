@@ -59,30 +59,29 @@ impl Lane {
         self.process.changed.notify(usize::MAX);
     }
 
-    pub(crate) async fn ready(&self) -> bool {
+    /// Waits until `attempt` succeeds, or returns `None` once the lane is closed.
+    async fn wait_for<T>(&self, attempt: impl Fn() -> Option<T>) -> Option<T> {
         loop {
+            // Listen before checking, so a change in between is not missed.
             let changed = self.process.changed.listen();
             if self.closed.get() {
-                return false;
+                return None;
             }
-            if self.can_read() {
-                return true;
+            if let Some(value) = attempt() {
+                return Some(value);
             }
             changed.await;
         }
     }
 
+    pub(crate) async fn ready(&self) -> bool {
+        self.wait_for(|| self.can_read().then_some(()))
+            .await
+            .is_some()
+    }
+
     pub(crate) async fn reserve(self: &Rc<Self>, bytes: usize) -> Option<Credit> {
-        loop {
-            let changed = self.process.changed.listen();
-            if self.closed.get() {
-                return None;
-            }
-            if let Some(credit) = self.try_reserve(bytes) {
-                return Some(credit);
-            }
-            changed.await;
-        }
+        self.wait_for(|| self.try_reserve(bytes)).await
     }
 
     fn oversized_slot(&self) -> &Cell<bool> {
