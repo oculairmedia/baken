@@ -212,6 +212,48 @@ class IrohNodeConnectionPlacementGateTest {
     }
 
     @Test
+    fun repeatedRefusalDoesNotConsumeTheInputId() = runTest {
+        val core = PlacementCore { placementOf("moving_here") }
+        val controller = HangingTurnController()
+        val host = gatedHost(core)
+        val wire = serveConnection(peerId, controller, host)
+        val frame = inputFrame(requestId)
+        repeat(2) { send(wire, frame) }
+        assertEquals(2, refusals(wire).size)
+        assertTrue(wire.outbound.none { it.contains("input_accepted") && it.contains("\"accepted\":true") })
+        assertTrue(controller.commands.isEmpty())
+
+        core.answer = { placementOf("active_here") }
+        send(wire, frame)
+        send(wire, frame)
+        assertEquals(1, controller.commands.size)
+        controller.releaseTurns.single().complete(Unit)
+        wire.inbound.close()
+    }
+
+    @Test
+    fun cancellingTheConnectionBeforeItsInputJobRunsLeavesTheIdRetryable() = runTest {
+        val controller = HangingTurnController()
+        val host = gatedHost(PlacementCore { placementOf("active_here") })
+        val first = serveConnection(peerId, controller, host)
+        first.afterControlFrame = {
+            assertEquals(1, host.liveTurnCount, "the input was reserved before cancellation")
+            kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]!!.cancel()
+        }
+        val frame = inputFrame(requestId)
+        send(first, frame)
+        assertTrue(controller.commands.isEmpty())
+        assertEquals(0, host.liveTurnCount)
+
+        val retry = serveConnection(peerId, controller, host)
+        send(retry, frame)
+        send(retry, frame)
+        assertEquals(1, controller.commands.size)
+        controller.releaseTurns.single().complete(Unit)
+        retry.inbound.close()
+    }
+
+    @Test
     fun aRefusedInputWithoutRequestIdGetsNoAnswer() = runTest {
         val core = PlacementCore { placementOf("held_elsewhere") }
         val controller = HangingTurnController()

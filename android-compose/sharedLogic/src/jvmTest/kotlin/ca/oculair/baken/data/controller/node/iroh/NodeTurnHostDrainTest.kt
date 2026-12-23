@@ -9,10 +9,13 @@ import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.TelemetryRecordingTest
 import ca.oculair.baken.util.numberOrNull
 import ca.oculair.baken.util.textOrNull
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -80,6 +83,48 @@ class NodeTurnHostDrainTest : TelemetryRecordingTest() {
 
     private fun Telemetry.Event.text(attr: String): String =
         assertNotNull(attrs[attr]?.textOrNull, "$name must carry $attr")
+
+    @Test
+    fun refusalDoesNotRecordAnIdButCompletedAdmissionRemainsADuplicateDuringDrain() = runTest {
+        val host = testTurnHost()
+        val key = Triple(runtime.agentId, runtime.conversationId, CLIENT_MESSAGE_ID)
+        val dedupe = host.clientMessageDedupe
+        fun handled() = dedupe.contains(agent, conversation, CLIENT_MESSAGE_ID)
+        fun admit(refused: Boolean) = host.admitInput(key, refused, recordAdmission = {
+            dedupe.markHandled(agent, conversation, CLIENT_MESSAGE_ID)
+        }) { handled() }
+
+        repeat(2) {
+            assertEquals(3, admit(refused = true))
+            assertFalse(handled())
+        }
+        assertEquals(1, admit(refused = false))
+        host.finishAdmission(key, releaseLive = true)
+        assertEquals(2, admit(refused = true))
+        assertNotNull(host.beginDrain(5.minutes))
+        assertEquals(2, admit(refused = true))
+        val freshKey = key.copy(third = "fresh")
+        assertEquals(0, host.admitInput(freshKey, recordAdmission = {
+            error("a draining refusal must not record the id")
+        }) { false })
+    }
+
+    @Test
+    fun concurrentSendsReserveExactlyOneTurn() = runTest {
+        val host = testTurnHost()
+        val key = Triple(runtime.agentId, runtime.conversationId, CLIENT_MESSAGE_ID)
+        val start = CompletableDeferred<Unit>()
+        val sends = List(2) {
+            async(Dispatchers.Default) {
+                start.await()
+                host.admitInput(key) { false }
+            }
+        }
+        start.complete(Unit)
+        assertEquals(listOf(1, 2), sends.awaitAll().sorted())
+        assertEquals(1, host.liveTurnCount)
+        host.finishAdmission(key, releaseLive = true)
+    }
 
     @Test
     fun admittedInputIsCountedBeforeItsJobStarts() = runTest {
