@@ -82,6 +82,7 @@ internal class PinnedPrompt(
 
     /** Only a docked prompt tints the scrolling rows. Ignore stale geometry after unpinning. */
     val tintBottomPx: Int get() = if (item != null && copyTopPx <= stickLinePx) copyBottomPx else 0
+    val measuredCopyHeightPx: Int get() = copyBottomPx - copyTopPx
     private var copyBottomPx by mutableIntStateOf(0)
 
     /** Where the sticky copy's top goes, in px from the list's top edge, for a copy [heightPx] tall. */
