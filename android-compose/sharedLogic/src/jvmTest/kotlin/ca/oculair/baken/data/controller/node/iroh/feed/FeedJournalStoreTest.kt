@@ -358,6 +358,19 @@ class FeedJournalStoreTest : FeedJournalTestBase() {
     }
 
     @Test
+    fun importingSettledHistoryEnforcesDiskCeilingWithoutACompletedLiveTurn() {
+        val dir = directory()
+        val store = start(dir, FeedRetention(diskCeilingBytes = 24 * 1024))
+        val running = store.writerFor(Conv.of("conv-running"), TurnName("cm-run"))
+        running.append(Delta.toolCall(CallId("active")))
+        val body = "d".repeat(4096)
+        store.settledPrefix = { listOf(Json.parseToJsonElement("""{"id":"history","body":"$body"}""").jsonObject) }
+        (1..20).forEach { store.pageOf(Conv.of("conv-$it"), null, 50) }
+        assertTrue(dir.listDirectoryEntries("*.jsonl").sumOf { Files.size(it) } <= 24 * 1024)
+        assertTrue(store.pageOf(Conv.of("conv-running"), null, 50).entries.isNotEmpty())
+    }
+
+    @Test
     fun theDiskCeilingDeletesLeastRecentlyUsedConversationsAndKeepsOneWithARunningTurn() {
         val dir = directory()
         val store = start(dir, FeedRetention(diskCeilingBytes = 24 * 1024))

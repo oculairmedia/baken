@@ -101,7 +101,7 @@ class FeedJournalStore internal constructor(
         log.file = files.fileFor(key)
         files.rewrite(log)
         logs[key] = log
-        logs.trim()
+        afterTurnEnded()
     }
 
     override fun knowsTurn(agent: AgentId, conversation: ConversationId, turn: String): Boolean = synchronized(lock) {

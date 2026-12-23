@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.serialization.json.JsonObject
@@ -91,8 +92,8 @@ fun channelFeedRows(
                     // Discard the previous projection and cursor before reading a different host.
                     if (presented.value != null) emit(emptyList())
                     coroutineScope {
-                        val rows = fixedFeedRows(selected, agent, conversation)?.invoke(this)
-                        if (rows != null) emitAll(rows.filterNotNull())
+                        val factory = selected.state.mapNotNull { fixedFeedRows(selected, agent, conversation) }.first()
+                        emitAll(factory(this).filterNotNull())
                     }
                 }
             }.buffer(0).collect { presented.value = it }
