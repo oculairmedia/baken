@@ -253,7 +253,7 @@ class NodeTurnHost internal constructor(
      * Runs [turn] on the node scope and waits for it. If the caller (the initiator's connection)
      * is cancelled first, the turn keeps running detached and this rethrows the cancellation.
      */
-    internal suspend fun run(turn: NodeTurn, admitted: Boolean = false) {
+    internal suspend fun run(turn: NodeTurn, admitted: Boolean = false, onRegistered: () -> Unit = {}) {
         if (!admitted) synchronized(admissionLock) { live.incrementAndGet() }
         // Lists are immutable and replaced inside compute, so a reader never sees one being changed.
         ownedTurns.compute(ConversationId(turn.conversationId)) { _, running -> running.orEmpty() + turn }
@@ -265,7 +265,11 @@ class NodeTurnHost internal constructor(
                 turn.journal.close(terminalObserved = turn.fanout.serverTerminalObserved)
             }
         }
-        job.invokeOnCompletion { live.decrementAndGet() }
+        job.invokeOnCompletion {
+            live.decrementAndGet()
+            turn.completed.complete(Unit)
+        }
+        onRegistered()
         try {
             job.join()
         } catch (cancelled: CancellationException) {
@@ -395,4 +399,6 @@ internal class NodeTurn(
     val agentId: AgentId = AgentId(""),
     val initiatorEndpointId: String = "",
     val body: suspend () -> Unit,
-)
+) {
+    val completed = CompletableDeferred<Unit>()
+}

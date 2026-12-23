@@ -28,6 +28,8 @@ internal class FakeNodeWire(override val peerId: String) : NodeConnectionWire {
     override val localShell: Boolean = false
     val inbound = Channel<String>(Channel.UNLIMITED)
     var afterControlFrame: (suspend () -> Unit)? = null
+    lateinit var connection: IrohNodeConnection
+    var beforeControlWrite: (String) -> Unit = {}
     val outbound = CopyOnWriteArrayList<String>()
 
     override suspend fun readControl(
@@ -41,6 +43,7 @@ internal class FakeNodeWire(override val peerId: String) : NodeConnectionWire {
         }
     }
     override suspend fun writeControl(frame: String) {
+        beforeControlWrite(frame)
         outbound += frame
     }
     override suspend fun writePush(frame: String) = Unit
@@ -97,6 +100,7 @@ internal fun TestScope.serveConnection(
         ),
         turnHost = host,
     )
+    wire.connection = connection
     backgroundScope.launch { connection.serve() }
     return wire
 }

@@ -2,10 +2,13 @@ package ca.oculair.baken.data.controller.node.iroh
 
 import ca.oculair.baken.data.controller.ActiveTurnInputController
 import ca.oculair.baken.data.controller.AppServerController
+import ca.oculair.baken.data.controller.DefaultAppServerController
 import ca.oculair.baken.data.controller.node.FakeAppServerController
 import ca.oculair.baken.data.model.MessageId
+import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.runtime.delivery.ActiveTurnInputSubmission
 import ca.oculair.baken.data.runtime.delivery.InputAcceptance
+import ca.oculair.baken.data.runtime.isTurnAlreadyActiveMessage
 import ca.oculair.baken.data.runtime.toAcknowledgement
 import ca.oculair.baken.data.runtime.toInputAcceptance
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
@@ -14,9 +17,13 @@ import ca.oculair.baken.data.transport.appserver.AppServerInputMessage
 import ca.oculair.baken.data.transport.appserver.AppServerInputPayload
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.DefaultAppServerClient
+import ca.oculair.baken.data.transport.appserver.ScriptedAppServerTransport
+import ca.oculair.baken.data.transport.appserver.requestId
 import ca.oculair.baken.runtime.RuntimeEventDraft
 import ca.oculair.baken.runtime.TurnCommand
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -114,38 +121,226 @@ class IrohNodeConnectionActiveTurnSteeringTest {
             wire.outbound.none { it.contains("\"request_id\":\"req-unknown\"") },
             "unknown delivery must not be conflated with accepted=false",
         )
+        val redial = serveConnection(peer, controller, host)
+        redial.inbound.send(input(runtime, "req-resend", "cm-unknown", "Continue"))
+        runCurrent()
+        assertEquals(1, controller.steered.size)
+        assertEquals(1, controller.started.size)
+        controller.release.complete(Unit)
+        wire.inbound.close()
+        redial.inbound.close()
+    }
+
+    @Test
+    fun notActiveWaitsForHeldTurnThenStartsANewTurn() = runTest {
+        val controller = RecordingSteeringController(
+            steeringResult = ActiveTurnInputSubmission.NotActive("engine_has_no_active_turn"),
+        )
+        val host = testTurnHost()
+        val wire = serveConnection(peer, controller, host)
+        wire.inbound.send(input(runtime, "req-owner", "cm-owner", "Start"))
+        runCurrent()
+        wire.inbound.send(input(runtime, "req-next", "cm-next", "Continue"))
+        runCurrent()
+        assertTrue(wire.outbound.none { it.contains("req-next") }, "must not refuse while the held turn unwinds")
+        controller.release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("cm-owner", "cm-next"), controller.started.map { it.userMessageId() })
+        assertEquals(listOf("cm-next"), controller.steered.map { it.userMessageId() })
+        wire.inbound.close()
+    }
+
+    @Test
+    fun twoFollowUpsStartInArrivalOrderAndRedialDoesNotStartThemAgain() = runTest {
+        val controller = RecordingSteeringController(
+            steeringResult = ActiveTurnInputSubmission.NotActive("engine_has_no_active_turn"),
+        )
+        val host = testTurnHost()
+        val wire = serveConnection(peer, controller, host)
+        wire.inbound.send(input(runtime, "req-owner", "cm-owner", "Start"))
+        runCurrent()
+        wire.inbound.send(input(runtime, "req-first", "cm-first", "First"))
+        wire.inbound.send(input(runtime, "req-second", "cm-second", "Second"))
+        runCurrent()
+        assertEquals(listOf("cm-owner"), controller.started.map { it.userMessageId() })
+        val redial = serveConnection(peer, controller, host)
+        redial.inbound.send(input(runtime, "req-resend", "cm-first", "First"))
+        runCurrent()
+        controller.release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("cm-owner", "cm-first", "cm-second"), controller.started.map { it.userMessageId() })
+        wire.inbound.close()
+        redial.inbound.close()
+    }
+
+    @Test
+    fun stoppedTurnDoesNotBlockReadingNextInputWhileAbortIsUnanswered() = runTest {
+        val controller = RecordingSteeringController()
+        val wire = serveConnection(peer, controller, testTurnHost())
+        wire.inbound.send(input(runtime, "req-owner", "cm-owner", "Start"))
+        runCurrent()
+        wire.inbound.send(abort(RequestId("req-abort")))
+        runCurrent()
+        assertTrue(controller.abortStarted.isCompleted)
+        wire.inbound.send(input(runtime, "req-next", "cm-next", "Continue"))
+        runCurrent()
+        assertEquals(listOf("cm-next"), controller.steered.map { it.userMessageId() })
+        assertTrue(wire.outbound.none { it.contains("req-abort") || it.contains("req-next") })
+        controller.release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("cm-owner", "cm-next"), controller.started.map { it.userMessageId() })
+        controller.abortReleased.complete(Unit)
+        runCurrent()
+        assertTrue(wire.outbound.any { it.contains("req-abort") })
+        wire.inbound.close()
+    }
+
+    @Test
+    fun expiredWaitReturnsRetryableBusyAndFreesMessageId() = runTest {
+        val controller = RecordingSteeringController(
+            steeringResult = ActiveTurnInputSubmission.NotActive("engine_has_no_active_turn"),
+        )
+        val wire = serveConnection(peer, controller, testTurnHost())
+        wire.inbound.send(input(runtime, "owner", "cm-owner", "Start"))
+        runCurrent()
+        wire.inbound.send(input(runtime, "busy", "cm-next", "Continue"))
+        runCurrent()
+        advanceTimeBy(5_000)
+        runCurrent()
+        val ack = wire.outbound.map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
+            .single { it["request_id"] == JsonPrimitive("busy") }
+        assertEquals(JsonPrimitive(false), ack["accepted"])
+        assertTrue(isTurnAlreadyActiveMessage((ack["error"] as JsonPrimitive).content))
+        controller.release.complete(Unit)
+        runCurrent()
+        wire.inbound.send(input(runtime, "retry", "cm-next", "Continue"))
+        runCurrent()
+        assertEquals(listOf("cm-owner", "cm-next"), controller.started.map { it.userMessageId() })
+        wire.inbound.close()
+    }
+
+    @Test
+    fun cancelledSteeringDoesNotBlockNextRoute() = runTest {
+        val controller = RecordingSteeringController()
+        controller.cancelNextSteering = true
+        val wire = serveConnection(peer, controller, testTurnHost())
+        wire.inbound.send(input(runtime, "owner", "cm-owner", "Start"))
+        runCurrent()
+        wire.inbound.send(input(runtime, "cancel", "cm-cancel", "Cancel"))
+        wire.inbound.send(input(runtime, "next", "cm-next", "Continue"))
+        runCurrent()
+        assertEquals(listOf("cm-cancel", "cm-next"), controller.steered.map { it.userMessageId() })
         controller.release.complete(Unit)
         wire.inbound.close()
     }
 
     @Test
-    fun definitelyRefusedSteeringCanBeRetriedWithTheSameClientMessageId() = runTest {
-        val controller = RecordingSteeringController(
-            steeringResult = ActiveTurnInputSubmission.NotActive("active_turn_is_stale"),
-        )
+    fun abortReachesUpstreamBeforeImmediatelyFollowingInput() = runTest {
+        val upstream = ScriptedAppServerTransport { request ->
+            if (request["type"] == JsonPrimitive("runtime_start")) {
+                listOf(encodeFrame(AppServerInboundFrame.RuntimeStartResponse(request.requestId, true, runtime)))
+            } else {
+                emptyList()
+            }
+        }
+        val client = DefaultAppServerClient(upstream, parentScope = backgroundScope)
+        val controller = DefaultAppServerController(client, parentCoroutineContext = backgroundScope.coroutineContext)
+        val wire = serveConnection(peer, controller, testTurnHost())
+        wire.inbound.send(abort(RequestId("req-abort")))
+        wire.inbound.send(input(runtime, "req-input", "cm-input", "Continue"))
+        runCurrent()
+        val requests = upstream.sent.mapNotNull { it["type"] as? JsonPrimitive }
+            .map { it.content }.filter { it == "abort_message" || it == "input" }
+        assertEquals(listOf("abort_message", "input"), requests)
+        assertTrue(wire.outbound.none { it.contains("req-abort") })
+        wire.inbound.close()
+    }
+
+    @Test
+    fun failingBusyReplyReleasesNextWaitingRoute() = runTest {
+        val controller = staleController()
+        val wire = serveConnection(peer, controller, testTurnHost())
+        enqueueHeldFollowUps(wire)
+        runCurrent()
+        wire.beforeControlWrite = { if (it.contains("req-first")) error("scripted write failure") }
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals(listOf("cm-first", "cm-second"), controller.steered.map { it.userMessageId() })
+        controller.release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("cm-owner", "cm-second"), controller.started.map { it.userMessageId() })
+        wire.inbound.close()
+    }
+
+    @Test
+    fun disconnectCancelsBothPendingRoutesAndFreesTheirIds() = runTest {
+        val controller = staleController()
         val host = testTurnHost()
         val wire = serveConnection(peer, controller, host)
-        wire.inbound.send(input(runtime, "req-owner", "cm-owner", "Start"))
-        advanceTimeBy(100)
+        enqueueHeldFollowUps(wire)
         runCurrent()
-
-        wire.inbound.send(input(runtime, "req-refused", "cm-refused", "Continue"))
-        advanceTimeBy(100)
+        assertEquals(listOf("cm-first"), controller.steered.map { it.userMessageId() })
+        assertEquals(1, wire.connection.pendingInputRouteCount)
+        wire.inbound.close()
         runCurrent()
-        val refusal = wire.outbound.map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
-            .single { it["request_id"] == JsonPrimitive("req-refused") }
-        assertEquals(JsonPrimitive(false), refusal["accepted"])
-
-        controller.steeringResult = ActiveTurnInputSubmission.Accepted(InputAcceptance.Queued)
-        wire.inbound.send(input(runtime, "req-retry", "cm-refused", "Continue"))
-        advanceTimeBy(100)
-        runCurrent()
-
-        assertEquals(2, controller.steered.size, "a definite refusal must not suppress the retry as a duplicate")
-        val retry = wire.outbound.map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
-            .single { it["request_id"] == JsonPrimitive("req-retry") }
-        assertEquals(JsonPrimitive(true), retry["accepted"])
+        assertEquals(0, wire.connection.pendingInputRouteCount)
+        assertEquals(listOf("cm-first"), controller.steered.map { it.userMessageId() })
         controller.release.complete(Unit)
+        runCurrent()
+        val redial = serveConnection(peer, controller, host)
+        redial.inbound.send(input(runtime, "retry-first", "cm-first", "First"))
+        runCurrent()
+        redial.inbound.send(input(runtime, "retry-second", "cm-second", "Second"))
+        runCurrent()
+        assertEquals(listOf("cm-owner", "cm-first", "cm-second"), controller.started.map { it.userMessageId() })
+        redial.inbound.close()
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.enqueueHeldFollowUps(wire: FakeNodeWire) {
+        wire.inbound.send(input(runtime, "req-owner", "cm-owner", "Start"))
+        runCurrent()
+        wire.inbound.send(input(runtime, "req-first", "cm-first", "First"))
+        wire.inbound.send(input(runtime, "req-second", "cm-second", "Second"))
+    }
+
+    private fun staleController() = RecordingSteeringController(
+        steeringResult = ActiveTurnInputSubmission.NotActive("engine_has_no_active_turn"),
+    )
+
+    private fun encodeFrame(frame: AppServerInboundFrame): String =
+        AppServerProtocol.json.encodeToString(AppServerInboundFrame.serializer(), frame)
+
+    @Test
+    fun upstreamAbortAcknowledgementKeepsThePeersRequestId() = runTest {
+        val upstream = ScriptedAppServerTransport()
+        val client = DefaultAppServerClient(upstream, parentScope = backgroundScope)
+        val controller = DefaultAppServerController(client, parentCoroutineContext = backgroundScope.coroutineContext)
+        val wire = serveConnection(peer, controller, testTurnHost())
+        wire.inbound.send(abort(RequestId("req-abort")))
+        runCurrent()
+        wire.inbound.send(abort(RequestId("req-second-abort")))
+        runCurrent()
+        val request = upstream.sent.single { it["type"] == JsonPrimitive("abort_message") }
+        upstream.push(
+            AppServerProtocol.json.encodeToString(
+                AppServerInboundFrame.serializer(),
+                AppServerInboundFrame.AbortMessageResponse(request.requestId, runtime, aborted = false, success = true),
+            ),
+        )
+        runCurrent()
+        val response = wire.outbound.map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
+            .single { it["type"] == JsonPrimitive("abort_message_response") }
+        assertEquals(JsonPrimitive("req-abort"), response["request_id"])
+        val requests = upstream.sent.filter { it["type"] == JsonPrimitive("abort_message") }
+        assertEquals(2, requests.size)
+        upstream.push(
+            AppServerProtocol.json.encodeToString(
+                AppServerInboundFrame.serializer(),
+                AppServerInboundFrame.AbortMessageResponse(requests.last().requestId, runtime, aborted = false, success = true),
+            ),
+        )
+        runCurrent()
+        assertTrue(wire.outbound.any { it.contains("req-second-abort") })
         wire.inbound.close()
     }
 
@@ -179,6 +374,11 @@ class IrohNodeConnectionActiveTurnSteeringTest {
         wire.inbound.close()
     }
 
+    private fun abort(requestId: RequestId): String = AppServerProtocol.json.encodeToString(
+        AppServerCommand.serializer(),
+        AppServerCommand.AbortMessage(runtime, requestId = requestId.value, runId = "run-owner"),
+    )
+
     private fun input(runtime: AppServerRuntimeScope, requestId: String, messageId: String, text: String): String =
         AppServerProtocol.json.encodeToString(
             AppServerCommand.serializer(),
@@ -197,10 +397,20 @@ private class RecordingSteeringController(
     var steeringResult: ActiveTurnInputSubmission =
         ActiveTurnInputSubmission.Accepted(InputAcceptance.Queued),
 ) : AppServerController by base, ActiveTurnInputController {
+    var cancelNextSteering = false
     val started = CopyOnWriteArrayList<TurnCommand>()
     val steered = CopyOnWriteArrayList<TurnCommand>()
     val owners = CopyOnWriteArrayList<MessageId>()
     val release = CompletableDeferred<Unit>()
+    val abortStarted = CompletableDeferred<Unit>()
+    val abortReleased = CompletableDeferred<Unit>()
+
+    override suspend fun abort(runtime: AppServerRuntimeScope, runId: String?): AppServerInboundFrame.AbortMessageResponse {
+        steeringResult = ActiveTurnInputSubmission.NotActive("engine_has_no_active_turn")
+        abortStarted.complete(Unit)
+        abortReleased.await()
+        return AppServerInboundFrame.AbortMessageResponse("req-upstream", runtime, aborted = true, success = true)
+    }
 
     override fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> = flow {
         started += command
@@ -210,6 +420,10 @@ private class RecordingSteeringController(
     override suspend fun submitInputToActiveTurn(command: TurnCommand, ownerMessage: MessageId): ActiveTurnInputSubmission {
         steered += command
         owners += ownerMessage
+        if (cancelNextSteering) {
+            cancelNextSteering = false
+            throw CancellationException("scripted steering cancellation")
+        }
         return steeringResult
     }
 }

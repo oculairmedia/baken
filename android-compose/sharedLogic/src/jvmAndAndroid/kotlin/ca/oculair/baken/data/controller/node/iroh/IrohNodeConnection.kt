@@ -7,6 +7,7 @@ import ca.oculair.baken.data.controller.extras.relay.AppToolRelayLink
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.MessageId
+import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.model.IdFormats
 import ca.oculair.baken.data.model.ConversationId as ModelConversationId
 import ca.oculair.baken.data.runtime.TurnInputAcknowledgement
@@ -37,6 +38,8 @@ import ca.oculair.baken.runtime.TurnCommand
 import ca.oculair.baken.runtime.TurnInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import ca.oculair.baken.data.controller.node.iroh.ingress.InputRoute
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -629,6 +632,9 @@ class IrohNodeConnection internal constructor(
                 }
             }
         } finally {
+            routingJobs.forEach { (job, routed) ->
+                if (!routed.isCompleted) job.cancel()
+            }
             drainTurnJobs(activeTurnJobs, activeTurnJobsMutex)
         }
     }
@@ -669,7 +675,8 @@ class IrohNodeConnection internal constructor(
                 }
                 "abort_message" -> ifAuthorized(requestId) {
                     ifCapable(requestId, IrohPeerCapabilities.forProtocolCommand("abort_message")) {
-                        handleAbort(frameJson, requestId)
+                        launch(start = CoroutineStart.UNDISPATCHED) { writeAbortResponse(frameJson, requestId?.let(::RequestId)) }
+                        null
                     }
                 }
                 "remove_queue_item", "resume_queue" -> ifAuthorized(requestId) {
@@ -805,6 +812,11 @@ class IrohNodeConnection internal constructor(
         }
     }
 
+    internal val pendingInputRouteCount: Int get() = inputRoutes.size
+
+    private val routingJobs = java.util.concurrent.ConcurrentHashMap<Job, CompletableDeferred<Unit>>()
+    private val inputRoutes = java.util.concurrent.ConcurrentHashMap<Pair<AgentId, ModelConversationId>, CompletableDeferred<Unit>>()
+
     private suspend fun CoroutineScope.launchInputJob(
         input: AppServerCommand.Input,
         push: ViewerFrameSink,
@@ -814,9 +826,22 @@ class IrohNodeConnection internal constructor(
     ) {
         val transferred = java.util.concurrent.atomic.AtomicBoolean(false)
         val steering = java.util.concurrent.atomic.AtomicBoolean(false)
+        val routeKey = input.owner() to input.conversation()
+        val routed = CompletableDeferred<Unit>()
+        val previous = inputRoutes.put(routeKey, routed)
+        val original = heldTurnFor(input)
         val job = launch(start = CoroutineStart.LAZY) {
-            handleInput(input, push, onSteering = { steering.set(true) }) { transferred.set(true) }
+            previous?.await()
+            val route = InputRoute(original, steering, transferred, routed)
+            try {
+                handleInput(input, push, route)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (error: Exception) {
+                Telemetry.event("IrohNode", "input.route_failed", "class" attr error::class.simpleName)
+            }
         }
+        routingJobs[job] = routed
         job.invokeOnCompletion { cause ->
             turnHost.finishAdmission(key, releaseLive = !transferred.get()) {
                 val clientMsgId = requireNotNull(key).third
@@ -826,6 +851,9 @@ class IrohNodeConnection internal constructor(
                     inputDedupe().forget(input.owner(), input.conversation(), clientMsgId)
                 }
             }
+            inputRoutes.remove(routeKey, routed)
+            routingJobs.remove(job)
+            routed.complete(Unit)
             launch {
                 activeTurnJobsMutex.withLock { activeTurnJobs.remove(job) }
                 Telemetry.event(
@@ -1022,6 +1050,18 @@ class IrohNodeConnection internal constructor(
         }
     }
 
+    private val abortOrder = Mutex()
+
+    private suspend fun writeAbortResponse(frameJson: String, requestId: RequestId?) {
+        try {
+            abortOrder.withLock { writeControl(handleAbort(frameJson, requestId?.value)) }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (error: Exception) {
+            Telemetry.event("IrohNode", "abort.response_write_failed", "class" attr error::class.simpleName)
+        }
+    }
+
     private suspend fun handleAbort(
         frameJson: String,
         requestId: String?,
@@ -1032,7 +1072,7 @@ class IrohNodeConnection internal constructor(
         return try {
             val abort = AppServerProtocol.json.decodeFromString(AppServerCommand.serializer(), frameJson) as AppServerCommand.AbortMessage
             val response = controller.abort(abort.runtime, abort.runId)
-            AppServerProtocol.json.encodeToString(AppServerInboundFrame.serializer(), response)
+            AppServerProtocol.json.encodeToString(AppServerInboundFrame.serializer(), response.copy(requestId = requestId))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1119,12 +1159,14 @@ class IrohNodeConnection internal constructor(
         }.onFailure { replayError -> if (replayError is CancellationException) throw replayError }
     }
 
-    private suspend fun handleInput(
-        input: AppServerCommand.Input,
-        push: ViewerFrameSink,
-        onSteering: () -> Unit,
-        transferAdmission: () -> Unit,
-    ) {
+    private fun heldTurnFor(input: AppServerCommand.Input): NodeTurn? {
+        if (!authenticated.get() || remoteEndpointId.isBlank() || firstUserMessage(input)?.content is JsonArray) return null
+        return turnHost.clientTurns[input.conversation()]?.singleOrNull {
+            it.agentId == input.owner() && it.initiatorEndpointId == remoteEndpointId
+        }
+    }
+
+    private suspend fun handleInput(input: AppServerCommand.Input, push: ViewerFrameSink, route: InputRoute<NodeTurn>) {
         val userMsg = firstUserMessage(input)
         val contentParts = userMsg?.content as? JsonArray
         val text = userMsg?.content
@@ -1142,22 +1184,7 @@ class IrohNodeConnection internal constructor(
                 contentPartsJson = contentParts?.toString(),
             ),
         )
-        // A follow-up from the same authenticated initiator belongs to its held engine turn. It must
-        // not create a journal/fanout or fall through to runTurn, which could target a successor.
-        val heldTurn = if (authenticated.get() && remoteEndpointId.isNotBlank() && contentParts == null) {
-            turnHost.clientTurns[input.conversation()]?.singleOrNull {
-                it.agentId == input.owner() && it.initiatorEndpointId == remoteEndpointId
-            }
-        } else {
-            null
-        }
-        val inputs = (controller as? DefaultAppServerController)?.activeInputs ?: (controller as? ActiveTurnInputController)
-        if (heldTurn != null && inputs != null) {
-            // Cancellation during steering can leave delivery uncertain; only a definite refusal forgets the id.
-            onSteering()
-            acknowledgeSteeredInput(input, command, heldTurn.clientMessageId?.let(::MessageId), inputs)
-            return
-        }
+        if (!routeInput(input, command, route)) return
 
         // The turn's durable record: the frames the initiator is sent are journaled, so its redial can be served the tail.
         val journal = turnHost.journal.openTurn(input.owner(), input.conversation(), clientMsgId ?: "turn-${UUID.randomUUID()}")
@@ -1167,7 +1194,7 @@ class IrohNodeConnection internal constructor(
         // The collector runs on the node-owned host. If this connection closes first, the turn is
         // detached, not cancelled: the server turn keeps its approvals, external tools and other
         // viewers, and its tail stays in the journal for this initiator's redial.
-        transferAdmission()
+        route.transferred.set(true)
         turnHost.run(
             NodeTurn(
                 agentId = input.owner(),
@@ -1180,22 +1207,43 @@ class IrohNodeConnection internal constructor(
                 relayAndSettle(command, turn)
             },
             admitted = true,
+            onRegistered = { route.routed.complete(Unit) },
         )
     }
 
-    /**
-     * Submits the follow-up only to the engine lease that started [ownerMessage]'s held turn. A
-     * definite refusal leaves nothing delivered, so its client message id is released for a retry;
-     * accepted and unacknowledged inputs keep duplicate suppression.
-     */
+    /** Never retarget a follow-up to a successor after a definite non-delivery. */
+    private suspend fun routeInput(input: AppServerCommand.Input, command: TurnCommand, route: InputRoute<NodeTurn>): Boolean {
+        val held = route.original ?: heldTurnFor(input)
+        val inputs = (controller as? DefaultAppServerController)?.activeInputs ?: (controller as? ActiveTurnInputController)
+        if (held == null || inputs == null) return true
+        route.steering.set(true)
+        val owner = held.clientMessageId?.let(::MessageId)
+        val result = owner?.let { inputs.submitInputToActiveTurn(command, it) }
+            ?: ActiveTurnInputSubmission.NotActive("active_turn_owner_unknown")
+        if (result !is ActiveTurnInputSubmission.NotActive) {
+            acknowledgeSteeredInput(input, result)
+            return false
+        }
+        route.steering.set(false)
+        if (awaitNewTurnSlot(input, held)) return true
+        acknowledgeSteeredInput(input, ActiveTurnInputSubmission.NotActive("Previous turn is already active"))
+        return false
+    }
+
+    private suspend fun awaitNewTurnSlot(input: AppServerCommand.Input, held: NodeTurn): Boolean =
+        withTimeoutOrNull(5_000.milliseconds) {
+            var preceding: NodeTurn? = held
+            while (preceding != null) {
+                preceding.completed.await()
+                preceding = heldTurnFor(input)
+            }
+            true
+        } ?: false
+
     private suspend fun acknowledgeSteeredInput(
         input: AppServerCommand.Input,
-        command: TurnCommand,
-        ownerMessage: MessageId?,
-        inputs: ActiveTurnInputController,
+        result: ActiveTurnInputSubmission,
     ) {
-        val result = ownerMessage?.let { inputs.submitInputToActiveTurn(command, it) }
-            ?: ActiveTurnInputSubmission.NotActive("active_turn_owner_unknown")
         if (result is ActiveTurnInputSubmission.NotActive || result is ActiveTurnInputSubmission.Rejected) {
             firstUserMessage(input)?.clientMessageId?.let { inputDedupe().forget(input.owner(), input.conversation(), it) }
         }
