@@ -63,16 +63,11 @@ impl BackendWatcher {
             }
             match result {
                 Ok(DebouncedEventBatch::Events(events)) => {
-                    let mut paths: Vec<String> = events
-                        .iter()
-                        .filter_map(|event| {
-                            let relative = to_relative(&base, &event.path)
-                                .or_else(|| to_relative(&canonical, &event.path))?;
-                            triggers_scan(&relative, event.path.is_dir()).then_some(relative)
-                        })
-                        .collect();
-                    paths.sort();
-                    paths.dedup();
+                    let paths = changed_paths(
+                        &base,
+                        &canonical,
+                        events.iter().map(|event| event.path.as_path()),
+                    );
                     if !paths.is_empty() {
                         on_change(Change::Paths(paths));
                     }
@@ -92,6 +87,22 @@ impl BackendWatcher {
             root: root.to_path_buf(),
         })
     }
+}
+
+fn changed_paths<'a>(
+    base: &Path,
+    canonical: &Path,
+    events: impl Iterator<Item = &'a Path>,
+) -> Vec<String> {
+    let mut paths: Vec<String> = events
+        .filter_map(|path| {
+            let relative = to_relative(base, path).or_else(|| to_relative(canonical, path))?;
+            triggers_scan(&relative, path.is_dir()).then_some(relative)
+        })
+        .collect();
+    paths.sort();
+    paths.dedup();
+    paths
 }
 
 /// Whether a change at the backend-relative `path` schedules a scan (projection-v1 section 6). A
