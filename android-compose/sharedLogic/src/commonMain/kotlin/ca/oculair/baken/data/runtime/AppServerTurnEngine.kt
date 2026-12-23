@@ -1119,6 +1119,11 @@ class AppServerTurnEngine(
             lastFrameAt.value = currentTimeMs()
         }
 
+        /** A sync reply answers this client's own poll: it says nothing about the turn, so it is no progress. */
+        fun markProgress(frame: AppServerInboundFrame) {
+            if (frame !is AppServerInboundFrame.SyncResponse) markFrame()
+        }
+
         /** Ends the turn with [TurnOutcome.IdleTimedOut] once the idle window passes with no frame. */
         fun launchIn(scope: CoroutineScope, completion: TurnCompletion): Job = scope.launch {
             val pauseRecheckMs = minOf(turnIdleTimeoutMs, WATCHDOG_PAUSE_RECHECK_MS)
@@ -1237,7 +1242,7 @@ class AppServerTurnEngine(
         // letta-mobile-qygvv.8: a run bound to another client_message_id never reaches this lease.
         val ownership = context.lease.slot.bindRun(received, context.lease.token)
         if (ownership == RunOwnership.Foreign) return
-        if (received.frame !is AppServerInboundFrame.SyncResponse) context.idleWatchdog.markFrame()
+        context.idleWatchdog.markProgress(received.frame)
         queueHygiene.observeTurnFrame(received.frame)
         val queueRemoval = observeQueueProgress(received, context.lease, ownership) {
             context.emit(context.command.startedDraft(dequeued = true))
