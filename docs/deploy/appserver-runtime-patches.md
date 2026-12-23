@@ -75,6 +75,40 @@ LETTA_CLI_PATH_REAL=/root/letta-code-<version>/node_modules/@letta-ai/letta-code
   node --import tsx/esm --test --test-concurrency=1 test/*.test.ts
 ```
 
+## Live turn identity and conditional stop
+
+The 0.34.98 pin with this patch set reports `applied=53 skipped=0` and
+`ids_sha256=767c5e5e30b481e922ce65a9be80a7f9752c7a8169359641737ed6e3026f8100`.
+
+On the 0.34.98 pin, `lcp-turn-identity` exposes the current lifecycle lease UUID as
+`loop_status.turn_id` (including the loop snapshot emitted during `sync`) and as the
+live `turn_finished.turn_id`. Both carry `client_message_ids` consumed so far. The
+live probe covers the model, tool approval classification and execution, and steering
+spanning two runs. This is an in-process identity, not a restart recovery token.
+
+`lcp-conditional-turn-abort` accepts `abort_message.turn_id`. If supplied, it takes
+precedence over `run_id`, and is compared synchronously before cancellation. A mismatch
+never falls back to backend cancellation. Legacy abort behavior is unchanged when
+there is no `turn_id`. Require `app_server_info_response.capabilities.turn_authority_v1`
+before enabling the protocol: an unpatched server ignores the additional abort field
+and may cancel the active turn. The capability is withheld if identity, abort or outcome
+patches miss their anchors.
+
+`turn_outcome` requires a subscribed runtime, a request ID and exactly one of `turn_id`
+or `client_message_id`. It never invokes sync, replay or the queue pump. A sibling of
+the native input-disposition ledger retains the last 512 writes by distinct turn,
+with a 2 MiB total ceiling; it uses a flushed temporary file and atomic rename. A live
+lease with a matching record is `running`; a committed terminal is `finished`, including
+user cancellation. An ambiguous ID, corrupt or missing record, or undecided prior-process
+record is `unknown`. Native recovery can start a new lease or synthesize a terminal, and
+neither currently supplies a proven link to the old lease, so the patch does not infer
+`interrupted` or change a recovery-synthesized terminal ID.
+
+The scheduler belongs to the App Server process after initial connection setup, holds
+its own scheduler lease, and ticks once a minute. `lcp-detached-cron-turn` lets a pure
+cron queue use the process transport even when no client can receive frames; it does
+not relax the transport gate for queued user input.
+
 ## Live subagent tokens
 
 A LOCAL subagent reported `total_tokens` only when it finished: the sole writer was
