@@ -22,3 +22,4 @@ set scripts/ci/parity/mirror-name-baseline.txt
 set scripts/ci/parity/parity-exemptions.txt
 set scripts/ci/tree-hygiene-baseline.txt
 count scripts/ci/parity/clean-arch-baseline.txt
+set scripts/ci/iroh-kotlin-baseline.txt

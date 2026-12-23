@@ -11,8 +11,8 @@ publish.workspace = true
 async-trait.workspace = true
 core-carrier.workspace = true
 core-proto.workspace = true
-iroh = { version = "=1.5.0", default-features = false, features = ["tls-ring", "metrics"] }
-iroh-mdns-peer-lookup = "=0.1.2"
+iroh = { workspace = true, features = ["tls-ring", "metrics"] }
+iroh-mdns-peer-lookup.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "rt", "macros", "time", "io-util"] }
 uuid = { workspace = true, features = ["v4"] }

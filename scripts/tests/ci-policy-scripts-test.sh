@@ -2,6 +2,9 @@
 set -euo pipefail
 
 SOURCE_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+
+python3 -m unittest discover -s "$SOURCE_ROOT/scripts/ci" -p test_iroh_ratchet.py -v
+python3 "$SOURCE_ROOT/scripts/ci/iroh_ratchet.py"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
