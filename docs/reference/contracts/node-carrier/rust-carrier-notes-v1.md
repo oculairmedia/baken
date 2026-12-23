@@ -51,7 +51,10 @@ only be read by whoever holds it.
   writes `frame_part`s when a frame exceeds 1 MiB and reassembles up to 32 MiB. Client-side negotiation was removed because supported hosts reassemble parts; hosts older than the pinned baseline are unsupported for frames over 1 MiB.
 - Node: first `accept_bi` is control, second is push (it reads at most one byte of it), every later one is a call lane.
   It writes plain frames only until `on_peer_capabilities` reports `frame_part`, and its decoders hold the pre-auth
-  1 MiB reassembly limit until then (N-5.4, N-5.7). A frame the peer cannot read fails `CarrierError::FrameTooLarge` and the
+  1 MiB reassembly limit before auth and after revocation (N-5.4, N-5.7). The reader samples the bound after
+  each chunk arrives and before decoding it. Revocation concurrent with decoding takes effect by the next chunk;
+  an unfinished multipart frame that exceeds the new bound fails on the next part, while complete decoded frames
+  remain deliverable. A frame the peer cannot read fails `CarrierError::FrameTooLarge` and the
   link stays open. A stream that breaks the codec ends that lane.
 - Closure: `close` records the closure, then closes the QUIC connection with the code (capped at 2^62 − 1) and the
   reason bytes. A remote application close maps back unchanged; any other connection error is `Lost`. A `Link` that

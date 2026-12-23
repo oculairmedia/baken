@@ -310,6 +310,14 @@ async fn revocation_narrows_open_lanes() {
         let peer = incoming.accept_call().await.unwrap();
         peer.receive().await.unwrap();
         incoming.set_peer_frame_parts(false);
+        let plain = b"still within the pre-auth bound".to_vec();
+        link.send_control(plain.clone()).await.unwrap();
+        assert_eq!(
+            incoming.receive_control().await.unwrap(),
+            Some(plain.clone())
+        );
+        call.send(plain.clone()).await.unwrap();
+        assert_eq!(peer.receive().await.unwrap(), Some(plain));
         let large = vec![b'x'; core_proto::codec::MAX_FRAME_BYTES + 1];
         let (_, control) =
             tokio::join!(link.send_control(large.clone()), incoming.receive_control());
@@ -468,6 +476,58 @@ async fn arrival_after_listener_close_is_refused() {
                 code: 4504,
                 reason: "listener_closed".into()
             }
+        );
+    }))
+    .await;
+}
+
+#[tokio::test]
+async fn peer_stop_is_canceled_without_closing_link() {
+    bounded(Box::pin(async {
+        let (server, _client, link) = serving_pair().await;
+        let incoming = server.listener().unwrap().accept().await.unwrap();
+        let call = link.open_call(b"request".to_vec()).await.unwrap();
+        let peer = incoming.accept_call().await.unwrap();
+        assert_eq!(peer.receive().await.unwrap(), Some(b"request".to_vec()));
+        peer.cancel();
+        assert!(matches!(
+            call.send(bulk()).await,
+            Err(CarrierFailure::Canceled)
+        ));
+        link.send_control(b"alive".to_vec()).await.unwrap();
+        incoming.receive_control().await.unwrap();
+        assert_eq!(
+            incoming.receive_control().await.unwrap(),
+            Some(b"alive".to_vec())
+        );
+    }))
+    .await;
+}
+
+#[tokio::test]
+async fn canceled_write_releases_its_lane_permit() {
+    bounded(Box::pin(async {
+        let (_node, _endpoint, link) = pair().await;
+        let writer = &link.control_writer;
+        let (entered, ready) = tokio::sync::oneshot::channel();
+        let mut pending = Box::pin(writer.send(&link.runtime, vec![], |_| async move {
+            entered.send(()).unwrap();
+            std::future::pending().await
+        }));
+        tokio::select! {
+            result = &mut pending => panic!("write completed early: {result:?}"),
+            result = ready => result.unwrap(),
+        }
+        assert!(matches!(
+            link.send_control(vec![]).await,
+            Err(CarrierFailure::Busy)
+        ));
+        drop(pending);
+        drop(writer.0.lock().await);
+        link.send_control(b"after cancel".to_vec()).await.unwrap();
+        assert_eq!(
+            link.receive_control().await.unwrap(),
+            Some(b"after cancel".to_vec())
         );
     }))
     .await;

@@ -46,11 +46,6 @@ impl Limits {
         max_reassembled_bytes: MAX_FRAME_BYTES,
     };
 
-    /// Plain frames only: a nonempty part exceeds the reassembly limit.
-    pub const PLAIN_ONLY: Self = Self {
-        max_frame_bytes: MAX_FRAME_BYTES,
-        max_reassembled_bytes: 0,
-    };
     /// Custom bounds (tests and fixtures use small ones).
     ///
     /// # Errors

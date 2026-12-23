@@ -74,7 +74,7 @@ pub enum CarrierFailure {
     /// DeadlineExceeded outcome.
     #[error("DeadlineExceeded")]
     DeadlineExceeded,
-    /// Canceled outcome.
+    /// Either side canceled the lane, or the caller canceled the operation.
     #[error("Canceled")]
     Canceled,
     /// Busy outcome.

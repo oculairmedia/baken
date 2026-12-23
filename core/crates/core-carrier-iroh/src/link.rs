@@ -178,7 +178,7 @@ impl Encoding {
         if self.parts_allowed() {
             Limits::DEFAULT
         } else {
-            Limits::PLAIN_ONLY
+            Limits::PRE_AUTH
         }
     }
 }
@@ -323,6 +323,9 @@ impl StreamSource {
         result
     }
 
+    /// Samples the reassembly limit before decoding each chunk. A concurrent update takes
+    /// effect on the next chunk if decoding has started. A partial frame exceeding the
+    /// new bound is rejected on the next part; already decoded frames remain deliverable.
     async fn read_frame(&mut self) -> Result<Option<Frame>, CarrierError> {
         loop {
             if let Some(frame) = self.pending.pop_front() {
@@ -333,7 +336,6 @@ impl StreamSource {
             };
             match self.recv.read_chunk(READ_CHUNK).await {
                 Ok(Some(chunk)) => {
-                    // Sample after the wait: revocation rejects the next part, even mid-frame.
                     decoder.set_limits(self.encoding.limits());
                     let frames = decoder.push(&chunk);
                     self.accept_decoded(frames)?;
@@ -903,6 +905,37 @@ mod send_tests {
         let (send, _) = dial.open_bi().await.unwrap();
         let sink = StreamSink::new(send, &State::new(dial), &Encoding::new(parts), control);
         (sink, peer, server, client)
+    }
+
+    #[tokio::test]
+    async fn small_multipart_fits_before_auth_and_after_revocation() {
+        bounded(Box::pin(async {
+            let (sink, peer, _server, _client) = lane(MAX_FRAME_BYTES, true, false).await;
+            let limits = Limits::new(4, MAX_FRAME_BYTES).unwrap();
+            let parts = encode_frame_parts("small multipart", limits).unwrap();
+            let mut wire = sink.send.lock().await;
+            wire.write_all(&parts.concat()).await.unwrap();
+            let (_, recv) = peer.accept_bi().await.unwrap();
+            let encoding = Encoding::new(false);
+            let mut source = StreamSource::new(recv, &State::new(peer), &encoding);
+            assert_eq!(
+                source.receive().await.unwrap().unwrap().as_str(),
+                "small multipart"
+            );
+            encoding.peer_frame_part.store(true, Ordering::Release);
+            wire.write_all(&parts.concat()).await.unwrap();
+            assert_eq!(
+                source.receive().await.unwrap().unwrap().as_str(),
+                "small multipart"
+            );
+            encoding.peer_frame_part.store(false, Ordering::Release);
+            wire.write_all(&parts.concat()).await.unwrap();
+            assert_eq!(
+                source.receive().await.unwrap().unwrap().as_str(),
+                "small multipart"
+            );
+        }))
+        .await;
     }
 
     #[tokio::test]

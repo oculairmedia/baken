@@ -12383,7 +12383,7 @@ sealed class CarrierFailure: kotlin.Exception() {
     }
     
     /**
-     * Canceled outcome.
+     * Either side canceled the lane, or the caller canceled the operation.
      */
     class Canceled(
         ) : CarrierFailure() {
