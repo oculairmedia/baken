@@ -84,7 +84,8 @@ internal class Member(val dir: File, val phone: ScratchPhoneNetwork? = null) : A
     private var model: Process? = null
     private var closed = false
     private var receipts = ArrayBlockingQueue<String>(2)
-    private val reader = Executors.newSingleThreadExecutor()
+    // The live worker holds one reader until shutdown; a concurrent refusal probe needs its own.
+    private val reader = Executors.newFixedThreadPool(2)
     private val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
     private val url = "http://127.0.0.1:$port/v1"
 

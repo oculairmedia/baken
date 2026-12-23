@@ -142,7 +142,7 @@ fi
 if [[ ${1:-} == --help ]]; then usage; exit; fi
 node -e 'if (typeof Promise.withResolvers !== "function") throw Error("Node 22 or later required")'
 case "$#:${1:-}" in
-  0:) stage; run_gradle :sharedLogic:scratchMoveTest ;;
+  0:) stage; run_gradle "-PbakenCoreLibrary=$repo/core/target/debug/libbaken_core.so" :sharedLogic:scratchMoveTest ;;
   1:prepare) stage ;;
   1:verify-phone) verify_phone ;;
   3:phone|4:phone)

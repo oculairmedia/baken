@@ -465,7 +465,7 @@ val contractReferenceJvmTests = tasks.named<Test>("jvmTest")
 // Explicit Linux-only gate. The two JVMs must load the same native library and the same pinned runtime.
 tasks.register<Test>("scratchMoveTest") {
     group = "verification"
-    dependsOn("jvmTestClasses")
+    dependsOn("jvmTestClasses", ":iroh-wrapper-cli:installDist")
     val tests = contractReferenceJvmTests.get()
     testClassesDirs = tests.testClassesDirs
     classpath = tests.classpath
