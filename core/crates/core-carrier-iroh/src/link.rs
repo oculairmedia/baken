@@ -244,6 +244,8 @@ impl Drop for FrameWrite<'_> {
         if self.started {
             let _ = self.send.reset(VarInt::from_u32(0));
             if let Some(state) = self.control {
+                // Keep the peer's own close if one already arrived.
+                state.record_if_closed();
                 state.close(AppClose::new(0, ""));
             }
         }
@@ -949,6 +951,24 @@ mod send_tests {
             sink.finish().await,
             Err(CarrierError::Closed(LinkClosure::Lost))
         ));
+    }
+
+    #[tokio::test]
+    async fn cancel_control_keeps_a_received_peer_close() {
+        let (sink, peer, _server, _client) = lane(1024, false, true).await;
+        let mut send = Box::pin(sink.send(Frame::new("x".repeat(2048))));
+        pending(send.as_mut()).await;
+        let (_, _recv) = bounded(peer.accept_bi()).await.unwrap();
+        pending(send.as_mut()).await;
+        peer.close(VarInt::from_u32(7), b"going away");
+        // The close has arrived, but neither the writer nor the watcher has recorded it.
+        bounded(sink.state.connection.closed()).await;
+        sink.state.closure.send_replace(None);
+        drop(send);
+        assert_eq!(
+            sink.state.closure(),
+            Some(LinkClosure::App(AppClose::new(7, "going away")))
+        );
     }
 
     #[tokio::test]
