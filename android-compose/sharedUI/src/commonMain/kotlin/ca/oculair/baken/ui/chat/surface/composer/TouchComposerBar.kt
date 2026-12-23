@@ -61,6 +61,7 @@ import ca.oculair.baken.sharedui.resources.composer_attach_image
 import ca.oculair.baken.sharedui.resources.composer_open_canvas
 import ca.oculair.baken.sharedui.resources.voice_mode_sheet_row
 import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
+import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.haptics.LettaHapticCue
 import ca.oculair.baken.ui.haptics.LocalHaptics
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
@@ -73,6 +74,7 @@ import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
 import ca.oculair.baken.ui.theme.chatBottomBarShape
+import ca.oculair.baken.ui.theme.lettaPageGutter
 import ca.oculair.baken.ui.components.attached.LettaAttachedStatusFrame
 import ca.oculair.baken.ui.components.attached.LettaStatusEdge
 import org.jetbrains.compose.resources.stringResource
@@ -184,8 +186,17 @@ private fun touchBarSwipe(model: ComposerModel): Modifier {
 @Composable
 private fun TouchAttachments(model: ComposerModel) {
     if (model.composer.attachments.isEmpty()) return
-    Box(Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.xs)) {
-        ComposerAttachmentStrip(attachments = model.composer.attachments, onRemove = model.actions::removeAttachment)
+    val (gutter, alignment) = if (model.dynamicBar) {
+        lettaPageGutter(wide = false) to Alignment.CenterStart
+    } else {
+        LettaDimens.Space.md to Alignment.Center
+    }
+    Box(Modifier.padding(horizontal = gutter, vertical = LettaDimens.Space.xs)) {
+        ComposerAttachmentStrip(
+            attachments = model.composer.attachments,
+            onRemove = model.actions::removeAttachment,
+            imageAlignment = alignment,
+        )
     }
 }
 
@@ -229,8 +240,16 @@ private fun TouchBarSurface(model: ComposerModel, content: @Composable androidx.
     val scheme = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
     val look = animatedTouchBarLook(model, focused)
-    val padding = if (model.dynamicBar) LettaDimens.Space.xs to LettaDimens.Space.xs else touchBarPadding()
-    val shape = if (model.dynamicBar) RoundedCornerShape(look.corner) else chatBottomBarShape(look.corner)
+    val (gutter, padding, shape) = if (!model.dynamicBar) {
+        Triple(TouchComposerDimens.horizontalPadding, touchBarPadding(), chatBottomBarShape(look.corner))
+    } else {
+        val (inset, vertical) = if (touchStyle()) {
+            lettaPageGutter(wide = false) to LettaDimens.Space.sm
+        } else {
+            TouchComposerDimens.horizontalPadding to LettaDimens.Space.xs
+        }
+        Triple(inset, vertical to vertical, RoundedCornerShape(look.corner))
+    }
     Surface(
         // Voice mode's outline follows the bar's shape: the bar runs flush to the screen's sides and
         // bottom, so what shows is a glowing top edge and its rounded corners.
@@ -241,7 +260,7 @@ private fun TouchBarSurface(model: ComposerModel, content: @Composable androidx.
         contentColor = scheme.onSurface,
         tonalElevation = look.elevation,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = TouchComposerDimens.horizontalPadding)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
             TouchBarContent(model, padding, content)
         }
     }

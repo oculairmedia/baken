@@ -103,6 +103,67 @@ class FeedTimelineSourceTest {
     }
 
     @Test
+    fun streamingDoesNotReprojectTheNotificationHistory() = runTest {
+        val host = RouterFeedHost(backgroundScope)
+        val phone = host.device("phone")
+        val delivered = mutableListOf<LettaMessage>()
+        val history = (1..600).map { "task-$it" }
+        host.journal.writerFor(conv, TurnName("cm-history")).also { writer ->
+            history.forEach { task -> writer.append(text("cm-history", task, notification(task), 1)) }
+            writer.close(true)
+        }
+        val running = host.journal.writerFor(conv, TurnName("cm-live"))
+        val source = source(host, phone, delivered)
+        settle()
+        val initialPages = source.metrics.value.pagesRead
+        val initialProjections = source.eventsProjected
+        assertTrue(initialPages > 1, "history must span multiple real catch-up pages")
+        // One historical run: rows are newest-first, but messages within that run are chronological.
+        assertEquals(history, source.rows.value.notificationTaskIds())
+
+        val snapshots = (1..24).map { "fragment ".repeat(it) + "end" }
+        var previousHistory: List<ChatRenderItem>? = null
+        snapshots.forEachIndexed { index, snapshot ->
+            running.append(text("cm-live", "live", snapshot, index + 1))
+            settle()
+            val rows = source.rows.value
+            assertEquals(snapshot, rows.first().text())
+            val visibleHistory = rows.drop(1)
+            assertEquals(history, visibleHistory.notificationTaskIds())
+            previousHistory?.let { previous ->
+                assertEquals(previous.size, visibleHistory.size)
+                previous.zip(visibleHistory).forEach { (before, after) -> assertSame(before, after) }
+            }
+            previousHistory = visibleHistory
+        }
+        assertEquals(history.map(::notification) + snapshots, delivered.map { it.textOf() }, "sink receives every entry in order")
+        assertEquals(initialPages, source.metrics.value.pagesRead, "no catch-up hides dropped pushes")
+        assertEquals(snapshots.size.toLong(), source.metrics.value.framesApplied)
+        assertEquals(
+            listOf(history.size.toLong(), snapshots.size.toLong()),
+            listOf(initialProjections, source.eventsProjected - initialProjections),
+            "actual event-to-message conversions at catch-up and during pushes",
+        )
+    }
+
+    private fun List<ChatRenderItem>.notificationTaskIds(): List<String> = flatMap { row ->
+        row.messagesInOrder().mapNotNull { it.subagentNotification?.taskId }
+    }
+
+    private fun notification(task: String): String = """
+        <task-notification>
+        <task-id>$task</task-id>
+        <tool_call_id>call-$task</tool_call_id>
+        <status>completed</status>
+        <summary>Finished $task</summary>
+        <result><![CDATA[${"Report output for $task\n".repeat(12)}]]></result>
+        <usage>duration_ms: 42</usage>
+        <transcript>/tmp/$task.jsonl</transcript>
+        <agent_id>agent-$task</agent_id>
+        </task-notification>
+    """.trimIndent()
+
+    @Test
     fun reconnectingFromTheCursorYieldsExactlyTheMissedEntriesAndNoneTwice() = runTest {
         val host = RouterFeedHost(backgroundScope)
         val phone = host.device("phone")

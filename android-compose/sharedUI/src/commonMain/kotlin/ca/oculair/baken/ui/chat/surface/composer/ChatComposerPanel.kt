@@ -163,7 +163,6 @@ private fun rememberComposerImages(
 private fun chatBarBounds(model: ComposerModel): Modifier {
     if (!model.dynamicBar) return Modifier
     return Modifier.widthIn(max = ChatColumnMaxWidth)
-        .padding(horizontal = LettaDimens.Space.lg)
         .then(if (touchStyle()) Modifier else Modifier.testTag(ComposerTestTags.CARD))
 }
 

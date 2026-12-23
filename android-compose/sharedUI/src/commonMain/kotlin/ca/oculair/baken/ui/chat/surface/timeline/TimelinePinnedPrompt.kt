@@ -76,16 +76,14 @@ internal class PinnedPrompt(
     /** The row keyed [key] is the one the sticky copy stands in for. */
     fun standsInFor(key: String): Boolean = owner.value?.item?.key == key
 
-    /**
-     * The sticky copy's bottom edge as last placed, in px from the list's top edge: the timeline's
-     * pinned fade clears the rows down to it (read at draw time only).
-     */
-    var copyBottomPx by mutableIntStateOf(0)
-        private set
-
     /** The sticky copy's top as last placed (read at draw time only): above [stickLinePx] it is being pushed out. */
     var copyTopPx by mutableIntStateOf(0)
         private set
+
+    /** Only a docked prompt tints the scrolling rows. Ignore stale geometry after unpinning. */
+    val tintBottomPx: Int get() = if (item != null && copyTopPx <= stickLinePx) copyBottomPx else 0
+    val measuredCopyHeightPx: Int get() = copyBottomPx - copyTopPx
+    private var copyBottomPx by mutableIntStateOf(0)
 
     /** Where the sticky copy's top goes, in px from the list's top edge, for a copy [heightPx] tall. */
     fun copyTop(heightPx: Int): Int {

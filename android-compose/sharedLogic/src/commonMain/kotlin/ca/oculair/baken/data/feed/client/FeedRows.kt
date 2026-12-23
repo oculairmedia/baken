@@ -1,19 +1,24 @@
 package ca.oculair.baken.data.feed.client
 
 import ca.oculair.baken.data.chat.projection.ChatRenderItem
+import ca.oculair.baken.data.chat.projection.CanvasArtifactReceipt
+import ca.oculair.baken.data.chat.projection.CanvasArtifactReceipts
+import ca.oculair.baken.data.chat.projection.timelineEventToUiMessage
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.feed.wire.FeedDelta
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.ApprovalRequestMessage
 import ca.oculair.baken.data.model.LettaMessage
+import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.model.ToolCallMessage
 import ca.oculair.baken.data.runtime.admitsParentStreamDelta
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.timeline.Timeline
 import ca.oculair.baken.data.timeline.TimelineMutation
 import ca.oculair.baken.data.timeline.TimelineReducerState
-import ca.oculair.baken.data.timeline.feedItems
+import ca.oculair.baken.data.timeline.TimelineEvent
+import ca.oculair.baken.data.timeline.feedItemsFromMessages
 import ca.oculair.baken.data.timeline.reduceLive
 import ca.oculair.baken.data.timeline.reduceProductionMutation
 import ca.oculair.baken.data.timeline.unresolvedToolCallIds
@@ -34,6 +39,7 @@ import kotlinx.serialization.json.contentOrNull
 internal class FeedRowProjector(private val agent: AgentId, conversation: ConversationId) {
     private val empty = TimelineReducerState(Timeline(conversationId = conversation.value))
     private var reduction = empty
+    private var projectedEvents = mutableMapOf<String, Triple<TimelineEvent.Confirmed, List<CanvasArtifactReceipt>, UiMessage?>>()
     private val conversationId = conversation.value
 
     /**
@@ -55,6 +61,7 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
 
     fun reset() {
         reduction = empty
+        projectedEvents = mutableMapOf()
         pointerEntries = 0
         toolCallsByTurn.clear()
         carriedApprovals.clear()
@@ -141,8 +148,29 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         ),
     ).mapNotNull(WsFrameMapper::toLettaMessage)
 
+    var eventsProjected: Long = 0
+        private set
+
     /** The rows now, newest first (what the chat list takes). */
-    fun items(): List<ChatRenderItem> = reduction.feedItems(agent)
+    fun items(): List<ChatRenderItem> {
+        val events = reduction.timeline.events.filterIsInstance<TimelineEvent.Confirmed>()
+        val receipts = CanvasArtifactReceipts.attach(events)
+        val messages = events.mapNotNull { event -> projectedMessage(event, receipts.forEvent(event)) }
+        if (projectedEvents.size > events.size) projectedEvents.keys.retainAll(events.mapTo(HashSet()) { it.logicalId })
+        return reduction.feedItemsFromMessages(agent, messages)
+    }
+
+    private fun projectedMessage(event: TimelineEvent.Confirmed, receipts: List<CanvasArtifactReceipt>): UiMessage? {
+        val previous = projectedEvents[event.logicalId]
+        if (previous?.first === event && previous.second == receipts) return previous.third
+        eventsProjected++
+        return timelineEventToUiMessage(event, agent.value, receipts).also { message ->
+            projectedEvents[event.logicalId] = Triple(event, receipts, message)
+        }
+    }
+
+    private fun Map<String, List<CanvasArtifactReceipt>>.forEvent(event: TimelineEvent.Confirmed): List<CanvasArtifactReceipt> =
+        if (isEmpty()) emptyList() else this[CanvasArtifactReceipts.eventKey(event)].orEmpty()
 
     private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
 

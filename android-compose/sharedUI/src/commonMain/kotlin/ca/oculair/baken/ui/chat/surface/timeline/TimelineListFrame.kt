@@ -59,6 +59,10 @@ import ca.oculair.baken.ui.mascot.mascotAttention
 import ca.oculair.baken.ui.mascot.mascotGazeTarget
 import ca.oculair.baken.ui.theme.ChatTimelineDimens
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.lettaPageGutter
+
+@Composable
+private fun timelineGutter() = if (touchStyle()) lettaPageGutter(wide = false) else ChatRowSpacing.contentPaddingHorizontal
 
 /** What every list draws its rows with. */
 @Immutable
@@ -119,7 +123,6 @@ internal fun TimelineListFrame(
     val fades = rememberTimelineFadeAlphas(
         canScrollTowardOlder = listState.canScrollForward,
         canScrollTowardNewer = listState.canScrollBackward,
-        stickyPromptPinned = pinned.item != null,
     )
     val selectionColors = TextSelectionColors(
         handleColor = MaterialTheme.colorScheme.primary,
@@ -130,6 +133,7 @@ internal fun TimelineListFrame(
     val laneButton = rememberLaneScrollToLatest(overlays)
     // The spare width beside the reading column, which a reply's wide table may break out into.
     val breakoutLane = remember { MarkdownBreakoutLane() }
+    val gutter = timelineGutter()
     Box(modifier = modifier.fillMaxWidth().then(laneButton)) {
         CompositionLocalProvider(
             LocalTextSelectionColors provides selectionColors,
@@ -144,13 +148,11 @@ internal fun TimelineListFrame(
                 modifier = Modifier
                     .fillMaxSize()
                     // Measured before the rows, so each row reads this pass's lane.
-                    .markdownBreakoutLane(breakoutLane, ChatColumnMaxWidth, ChatRowSpacing.contentPaddingHorizontal)
+                    .markdownBreakoutLane(breakoutLane, ChatColumnMaxWidth, gutter)
                     // The glide's springback lifts the rows inside the list's bounds and fades.
                     .clipToBounds()
                     // Under floating chrome the dissolve runs from the top edge through it (Android's
                     // chat list fades over its top padding, ChatMessageListBody).
-                    // A sticky prompt runs the rows out above its bottom edge, so they never pass
-                    // hard under it or the chrome.
                     .timelineFadingEdges(fades, sticky = pinned, chrome = overlays.topReserve)
                     .graphicsLayer {
                         translationY = overlays.glide.overshootPx
@@ -163,12 +165,12 @@ internal fun TimelineListFrame(
                     // The conversation: the agent's mascot glances at it (letta-mobile-bglj6.1).
                     .mascotGazeTarget(MascotGazeSurface.TIMELINE)
                     .testTag(ChatTimelineTags.LIST),
-                // The Android timeline's frame (ChatMessageListLazyColumn): a 12dp side gutter, a
+                // The timeline shares its side gutter with the pinned copy and breakout lane, with a
                 // card gap at each end, and no gap between items: each row brings its own leading
                 // space (timelineLeadingSpace), tight within a turn, a section break between speakers.
                 contentPadding = PaddingValues(
-                    start = ChatRowSpacing.contentPaddingHorizontal,
-                    end = ChatRowSpacing.contentPaddingHorizontal,
+                    start = gutter,
+                    end = gutter,
                     top = ChatRowSpacing.listEdge + overlays.topReserve,
                     bottom = ChatRowSpacing.listEdge + overlays.bottomReserve,
                 ),
@@ -247,7 +249,7 @@ private fun rememberLaneScrollToLatest(overlays: TimelineFrameOverlays): Modifie
 @Composable
 private fun PinnedPromptCopy(prompt: ChatRenderItem, pinned: PinnedPrompt, bindings: TimelineRowBindings, modifier: Modifier) {
     val frame = Modifier
-        .padding(horizontal = ChatRowSpacing.contentPaddingHorizontal)
+        .padding(horizontal = timelineGutter())
         .stickyCopyPlacement(pinned)
         // Pushed out past the visible top, it dissolves instead of running under the header.
         .stickyCopyHeaderFade(pinned)

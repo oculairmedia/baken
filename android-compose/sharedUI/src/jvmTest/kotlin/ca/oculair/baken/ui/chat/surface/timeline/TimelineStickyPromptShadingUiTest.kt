@@ -154,7 +154,7 @@ class TimelineStickyPromptShadingUiTest {
         assertTrue(abs(held.top - line) <= TOLERANCE_PX, "the first prompt holds at the line: ${held.top} vs $line")
         assertUnshaded(reference, topColour(held), "held at the line")
 
-        // The next prompt comes up under the held copy, through the copy's fade band.
+        // The next prompt comes up under the held copy.
         scrollUntil(listState, -FAST_STEP_PX) { rowBubble("Second question")?.let { it.top < line + fade + NEAR_PX } == true }
         scrollUntil(listState, -STEP_PX) {
             val copy = checkNotNull(copyBubble())

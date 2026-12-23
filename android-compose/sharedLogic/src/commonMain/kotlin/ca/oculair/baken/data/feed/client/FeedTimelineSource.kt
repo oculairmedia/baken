@@ -109,6 +109,9 @@ class FeedTimelineSource(
      */
     val presented: StateFlow<List<ChatRenderItem>?> = mutablePresented.asStateFlow()
 
+    /** Actual event-to-message conversions, including those whose rows did not change. */
+    internal val eventsProjected: Long get() = projector.eventsProjected
+
     /** The position applied so far; null before the first page. */
     val cursor: FeedCursor? get() = follower.cursor
 

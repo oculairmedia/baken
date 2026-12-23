@@ -5,11 +5,13 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import ca.oculair.baken.data.chat.projection.ChatRenderItem
+import ca.oculair.baken.data.chat.projection.CanvasArtifactReceipt
 import ca.oculair.baken.data.chat.projection.CanvasArtifactReceipts
 import ca.oculair.baken.data.chat.projection.ChatDisplayMode
 import ca.oculair.baken.data.chat.projection.buildChatRenderModel
 import ca.oculair.baken.data.chat.projection.timelineEventToUiMessage
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation.Row
 import kotlinx.coroutines.CancellationException
 
@@ -102,7 +104,18 @@ internal fun TimelineReducerState.feedItems(agent: AgentId): List<ChatRenderItem
     val events = timeline.events.filterIsInstance<TimelineEvent.Confirmed>()
     val receipts = CanvasArtifactReceipts.attach(events)
     val messages = events.mapNotNull { event ->
-        timelineEventToUiMessage(event, agent.value, receipts[CanvasArtifactReceipts.eventKey(event)].orEmpty())
-    }.withPromptOwnedRunIds()
-    return buildChatRenderModel(messages, ChatDisplayMode.Interactive, agent.value).renderItems.map { it.keyedByOwnRecords() }
+        timelineEventToUiMessage(event, agent.value, receipts.forEvent(event))
+    }
+    return feedItemsFromMessages(agent, messages)
 }
+
+internal fun TimelineReducerState.feedItemsFromMessages(
+    agent: AgentId,
+    messages: List<UiMessage>,
+): List<ChatRenderItem> =
+    // Grouping can depend on other events; callers cache only its inputs, never its decisions.
+    buildChatRenderModel(messages.withPromptOwnedRunIds(), ChatDisplayMode.Interactive, agent.value)
+        .renderItems.map { it.keyedByOwnRecords() }
+
+private fun Map<String, List<CanvasArtifactReceipt>>.forEvent(event: TimelineEvent.Confirmed): List<CanvasArtifactReceipt> =
+    if (isEmpty()) emptyList() else this[CanvasArtifactReceipts.eventKey(event)].orEmpty()
