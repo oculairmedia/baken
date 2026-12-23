@@ -10,9 +10,7 @@ import ca.oculair.baken.data.controller.node.iroh.auth.IrohAuthPolicy
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
 import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Mutex
 
 /**
  * A node connection serving [routes]' router, built like the endpoint builds one for a peer at
@@ -53,7 +51,7 @@ internal suspend fun IrohNodeConnection.controlFrame(frameJson: String): String?
     val scope = this
     suspendCoroutineUninterceptedOrReturn<String?> { continuation ->
         try {
-            handler.invoke(connection, scope, frameJson, null, LinkedHashSet<Job>(), Mutex(), continuation)
+            handler.invoke(connection, scope, frameJson, null, continuation)
         } catch (failure: InvocationTargetException) {
             throw failure.targetException
         }

@@ -39,13 +39,12 @@ import ca.oculair.baken.runtime.TurnInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import ca.oculair.baken.data.controller.node.iroh.ingress.InputRoute
-import kotlinx.coroutines.CompletableDeferred
+import ca.oculair.baken.data.controller.node.iroh.ingress.InputRouting
+import ca.oculair.baken.data.controller.node.iroh.ingress.InputRoutingEvents
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -592,8 +591,6 @@ class IrohNodeConnection internal constructor(
         push: ViewerFrameSink,
     ) = coroutineScope {
         controlOpen = true
-        val activeTurnJobs = LinkedHashSet<Job>()
-        val activeTurnJobsMutex = Mutex()
         observerWrites = ObserverWriteQueue(this)
 
         try {
@@ -616,8 +613,6 @@ class IrohNodeConnection internal constructor(
                     val response = handleControlFrame(
                         frameJson = frameJson,
                         push = push,
-                        activeTurnJobs = activeTurnJobs,
-                        activeTurnJobsMutex = activeTurnJobsMutex,
                     )
                     if (response != null) writeControl(response)
                 } catch (ce: CancellationException) {
@@ -632,18 +627,13 @@ class IrohNodeConnection internal constructor(
                 }
             }
         } finally {
-            routingJobs.forEach { (job, routed) ->
-                if (!routed.isCompleted) job.cancel()
-            }
-            drainTurnJobs(activeTurnJobs, activeTurnJobsMutex)
+            ingress.close(STREAM_JOB_DRAIN_TIMEOUT_MS.milliseconds)
         }
     }
 
     private suspend fun CoroutineScope.handleControlFrame(
         frameJson: String,
         push: ViewerFrameSink,
-        activeTurnJobs: LinkedHashSet<Job>,
-        activeTurnJobsMutex: Mutex,
     ): String? {
         return try {
             val json = Json { ignoreUnknownKeys = true }
@@ -662,7 +652,7 @@ class IrohNodeConnection internal constructor(
                 }
                 "input" -> ifAuthorized(requestId) {
                     ifCapable(requestId, IrohPeerCapabilities.forProtocolCommand("input")) {
-                        handleControlInput(frameJson, push, activeTurnJobs, activeTurnJobsMutex)
+                        handleControlInput(frameJson, push)
                     }
                 }
                 "admin_rpc" -> ifAuthorized(requestId) { handleControlAdminRpc(obj) }
@@ -758,8 +748,6 @@ class IrohNodeConnection internal constructor(
     private suspend fun CoroutineScope.handleControlInput(
         frameJson: String,
         push: ViewerFrameSink,
-        activeTurnJobs: LinkedHashSet<Job>,
-        activeTurnJobsMutex: Mutex,
     ): String? {
         val input = AppServerProtocol.json.decodeFromString(
             AppServerCommand.serializer(), frameJson,
@@ -806,100 +794,58 @@ class IrohNodeConnection internal constructor(
                 input.requestId?.let { placementRefusalFrame(JsonPrimitive(it), input.runtime, requireNotNull(refusal)) }
             }
             else -> {
-                launchInputJob(input, push, activeTurnJobs, activeTurnJobsMutex, key)
+                launchInputJob(input, push, key)
                 null
             }
         }
     }
 
-    internal val pendingInputRouteCount: Int get() = inputRoutes.size
+    private val ingress = InputRouting<Pair<AgentId, ModelConversationId>, NodeTurn>(ingressEvents())
+    internal val pendingInputRouteCount: Int get() = ingress.pendingCount
 
-    private val routingJobs = java.util.concurrent.ConcurrentHashMap<Job, CompletableDeferred<Unit>>()
-    private val inputRoutes = java.util.concurrent.ConcurrentHashMap<Pair<AgentId, ModelConversationId>, CompletableDeferred<Unit>>()
+    private fun ingressEvents() = object : InputRoutingEvents {
+        override fun started(activeJobs: Int) = Telemetry.event(
+            "IrohNode", "stream.job.started", "remoteEndpointId" attr remoteEndpointId, "activeJobs" attr activeJobs,
+        )
+
+        override fun routeFailed(error: Exception) =
+            Telemetry.event("IrohNode", "input.route_failed", "class" attr error::class.simpleName)
+
+        override fun finished(cause: Throwable?) = Telemetry.event(
+            "IrohNode", "stream.job.done", "remoteEndpointId" attr remoteEndpointId,
+            "cancelled" attr (cause is CancellationException), "error" attr (cause?.message ?: ""),
+            "class" attr (cause?.let { it::class.simpleName } ?: ""),
+        )
+
+        override fun draining(activeJobs: Int) = Telemetry.event(
+            "IrohNode", "stream.jobs.drain", "remoteEndpointId" attr remoteEndpointId, "activeJobs" attr activeJobs,
+        )
+
+        override fun drainTimedOut(activeJobs: Int) = Telemetry.event(
+            "IrohNode", "stream.jobs.drain_timeout", "remoteEndpointId" attr remoteEndpointId, "activeJobs" attr activeJobs,
+            level = Telemetry.Level.WARN,
+        )
+    }
 
     private suspend fun CoroutineScope.launchInputJob(
         input: AppServerCommand.Input,
         push: ViewerFrameSink,
-        activeTurnJobs: LinkedHashSet<Job>,
-        activeTurnJobsMutex: Mutex,
         key: Triple<String, String, String>?,
-    ) {
-        val transferred = java.util.concurrent.atomic.AtomicBoolean(false)
-        val steering = java.util.concurrent.atomic.AtomicBoolean(false)
-        val routeKey = input.owner() to input.conversation()
-        val routed = CompletableDeferred<Unit>()
-        val previous = inputRoutes.put(routeKey, routed)
-        val original = heldTurnFor(input)
-        val job = launch(start = CoroutineStart.LAZY) {
-            previous?.await()
-            val route = InputRoute(original, steering, transferred, routed)
-            try {
-                handleInput(input, push, route)
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (error: Exception) {
-                Telemetry.event("IrohNode", "input.route_failed", "class" attr error::class.simpleName)
-            }
+    ) = with(ingress) {
+        start(input.owner() to input.conversation(), heldTurnFor(input), { route -> finishInputAdmission(input, key, route) }) {
+            handleInput(input, push, it)
         }
-        routingJobs[job] = routed
-        job.invokeOnCompletion { cause ->
-            turnHost.finishAdmission(key, releaseLive = !transferred.get()) {
-                val clientMsgId = requireNotNull(key).third
-                if (!transferred.get() && !steering.get() &&
-                    !turnHost.journal.knowsTurn(input.owner(), input.conversation(), clientMsgId)
-                ) {
-                    inputDedupe().forget(input.owner(), input.conversation(), clientMsgId)
-                }
-            }
-            inputRoutes.remove(routeKey, routed)
-            routingJobs.remove(job)
-            routed.complete(Unit)
-            launch {
-                activeTurnJobsMutex.withLock { activeTurnJobs.remove(job) }
-                Telemetry.event(
-                    "IrohNode", "stream.job.done",
-                    "remoteEndpointId" attr remoteEndpointId,
-                    "cancelled" attr (cause is CancellationException),
-                    "error" attr (cause?.message ?: ""),
-                    "class" attr (cause?.let { it::class.simpleName } ?: ""),
-                )
-            }
-        }
-        activeTurnJobsMutex.withLock { activeTurnJobs += job }
-        Telemetry.event(
-            "IrohNode", "stream.job.started",
-            "remoteEndpointId" attr remoteEndpointId,
-            "activeJobs" attr activeTurnJobs.size,
-        )
-        job.start()
     }
 
-    private suspend fun drainTurnJobs(
-        activeTurnJobs: LinkedHashSet<Job>,
-        activeTurnJobsMutex: Mutex,
-    ) {
-        val jobs = activeTurnJobsMutex.withLock { activeTurnJobs.toList() }
-        if (jobs.isEmpty()) return
-        Telemetry.event(
-            "IrohNode", "stream.jobs.drain",
-            "remoteEndpointId" attr remoteEndpointId,
-            "activeJobs" attr jobs.size,
-        )
-        val completed = withTimeoutOrNull(STREAM_JOB_DRAIN_TIMEOUT_MS.milliseconds) {
-            jobs.joinAll()
-            true
-        } ?: false
-        if (completed) return
-        Telemetry.event(
-            "IrohNode", "stream.jobs.drain_timeout",
-            "remoteEndpointId" attr remoteEndpointId,
-            "activeJobs" attr jobs.count { it.isActive },
-            level = Telemetry.Level.WARN,
-        )
-        jobs.forEach { job ->
-            job.cancel(CancellationException("control channel closed before stream job completed"))
+    private fun finishInputAdmission(input: AppServerCommand.Input, key: Triple<String, String, String>?, route: InputRoute<NodeTurn>) {
+        turnHost.finishAdmission(key, releaseLive = !route.transferred.get()) {
+            val clientMsgId = requireNotNull(key).third
+            if (!route.transferred.get() && !route.steering.get() &&
+                !turnHost.journal.knowsTurn(input.owner(), input.conversation(), clientMsgId)
+            ) {
+                inputDedupe().forget(input.owner(), input.conversation(), clientMsgId)
+            }
         }
-        jobs.joinAll()
     }
 
     private fun handleAuth(
