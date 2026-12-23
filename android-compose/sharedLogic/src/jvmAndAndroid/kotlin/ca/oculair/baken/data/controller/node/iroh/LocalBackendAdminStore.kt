@@ -131,7 +131,7 @@ open class LocalBackendAdminStore(
     }.getOrNull()
 
     /** Missing and foreign conversations look identical; corrupt owned history must not look empty. */
-    fun feedHistory(conversationId: ConversationId, agentId: AgentId): List<JsonObject> {
+    internal fun feedHistory(conversationId: ConversationId, agentId: AgentId): List<JsonObject> {
         val resolved = messageReader.resolveConversation(conversationId.value, agentId.value)
         if (resolved == null || resolved.second != agentId.value) return emptyList()
         val (internalId, owner) = resolved
