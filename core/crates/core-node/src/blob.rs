@@ -27,10 +27,11 @@ use core_log::{AgentLog, LogError, SessionEvent};
 use core_placement::MembershipJudge;
 use core_proto::NodeId;
 use core_proto::closure::Closure;
+use core_store::log::MissingCursor;
 use core_store::{BlobHash, EntryHash, LogId, PayloadState, Store, StoredEntry};
 use futures::{SinkExt as _, StreamExt as _};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, watch};
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
 
 use crate::actor::Command;
@@ -98,10 +99,15 @@ impl Drop for Fetch {
     }
 }
 
+const MISSING_PAGE_SIZE: usize = 128;
+type MissingPage = Arc<Vec<StoredEntry>>;
+type MissingPages = Mutex<BTreeMap<Option<MissingCursor>, watch::Receiver<Option<MissingPage>>>>;
+
 pub(crate) struct Blobs {
     serving: Arc<Semaphore>,
     fetching: Arc<Semaphore>,
     in_flight: Flights,
+    missing_pages: MissingPages,
 }
 
 impl Blobs {
@@ -110,6 +116,7 @@ impl Blobs {
             serving: Arc::new(Semaphore::new(BLOB_SERVES)),
             fetching: Arc::new(Semaphore::new(BLOB_FETCHES)),
             in_flight: Flights::default(),
+            missing_pages: MissingPages::default(),
         }
     }
 
@@ -229,36 +236,88 @@ impl<S: Store + 'static> Inner<S> {
             return;
         };
         for entry in self.missing_among(entries) {
-            self.spawn_fetch(&entry, peer, true);
+            drop(self.spawn_fetch(&entry, peer, true));
         }
     }
 
-    /// A log session with `peer` started: ask it for every payload this node lacks (R-59). The
-    /// store scan runs on a blocking thread, never on the session's task. A scan the store fails
-    /// fetches nothing; the next session start scans again.
+    /// A log session started: register this peer as a source for each missing payload.
+    /// Each page releases the store snapshot before scheduling fetches. On failure the next
+    /// session starts from the beginning, not from a shared checkpoint.
     pub(crate) fn sweep_missing(self: &Arc<Self>, peer: NodeId) {
         let inner = Arc::clone(self);
+        let mut presence = self.presence.subscribe();
         tokio::spawn(async move {
-            let scan = Arc::clone(&inner);
-            let Ok(Ok(missing)) =
-                tokio::task::spawn_blocking(move || scan.missing_payloads()).await
-            else {
-                return;
-            };
-            for entry in missing {
-                inner.spawn_fetch(&entry, peer, false);
+            let offline =
+                presence.wait_for(|view| !view.iter().any(|p| p.node == peer && p.online));
+            tokio::select! {
+                biased;
+                _ = offline => {},
+                () = inner.sweep_missing_pages(peer) => {},
             }
         });
     }
 
-    fn missing_payloads(&self) -> Result<Vec<StoredEntry>, core_store::StoreError> {
-        self.store.read(|txn| {
-            let mut out = Vec::new();
-            for log_id in txn.logs()? {
-                out.extend(blob::missing_payloads(txn, &log_id)?);
+    async fn sweep_missing_pages(self: &Arc<Self>, peer: NodeId) {
+        let mut after = None;
+        loop {
+            let mut query = self.missing_page(after);
+            let page = {
+                let Ok(page) = query.wait_for(Option::is_some).await else {
+                    return;
+                };
+                page.clone()
+            };
+            let Some(page) = page else { return };
+            let fetches: Vec<_> = page
+                .iter()
+                .filter_map(|entry| self.spawn_fetch(entry, peer, false))
+                .collect();
+            if page.len() < MISSING_PAGE_SIZE {
+                return;
             }
-            Ok(out)
-        })
+            after = page.last().map(StoredEntry::missing_cursor);
+            // Backpressure only this sweep's new fetches, not another peer's existing claims.
+            for fetch in fetches {
+                let _ = fetch.await;
+            }
+        }
+    }
+
+    // Share only overlapping reads at the same cursor. A peer joining late still starts at
+    // the beginning, and every waiter contributes its peer to the per-payload fetch claim.
+    fn missing_page(
+        self: &Arc<Self>,
+        after: Option<MissingCursor>,
+    ) -> watch::Receiver<Option<MissingPage>> {
+        let mut pages = self
+            .blobs
+            .missing_pages
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(query) = pages.get(&after) {
+            return query.clone();
+        }
+        let (result, query) = watch::channel(None);
+        pages.insert(after, query.clone());
+        let inner = Arc::clone(self);
+        tokio::spawn(async move {
+            let scan = Arc::clone(&inner);
+            let page = tokio::task::spawn_blocking(move || {
+                scan.store
+                    .read(|txn| txn.missing_entries(None, after, MISSING_PAGE_SIZE))
+            })
+            .await;
+            inner
+                .blobs
+                .missing_pages
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&after);
+            if let Ok(Ok(page)) = page {
+                result.send_replace(Some(Arc::new(page)));
+            }
+        });
+        query
     }
 
     fn missing_among(&self, hashes: &[EntryHash]) -> Vec<StoredEntry> {
@@ -279,7 +338,12 @@ impl<S: Store + 'static> Inner<S> {
 
     /// Register the session's source even if another peer is already serving the
     /// same hash. A stored-entry trigger also contributes the known fallback peers.
-    fn spawn_fetch(self: &Arc<Self>, entry: &StoredEntry, first: NodeId, fallback: bool) {
+    fn spawn_fetch(
+        self: &Arc<Self>,
+        entry: &StoredEntry,
+        first: NodeId,
+        fallback: bool,
+    ) -> Option<tokio::task::JoinHandle<()>> {
         let peers = if fallback {
             self.known_peers()
         } else {
@@ -289,10 +353,10 @@ impl<S: Store + 'static> Inner<S> {
         let sources = std::iter::once(first)
             .chain(peers)
             .filter(|peer| self.can_replicate(&view, peer));
-        if let Some(fetch) = self.blobs.claim(entry, sources) {
+        self.blobs.claim(entry, sources).map(|fetch| {
             let inner = Arc::clone(self);
-            tokio::spawn(async move { inner.fetch_any(fetch).await });
-        }
+            tokio::spawn(async move { inner.fetch_any(fetch).await })
+        })
     }
 
     async fn fetch_any(self: &Arc<Self>, mut fetch: Fetch) {

@@ -50,8 +50,9 @@ fn vectors() -> Vectors {
 }
 
 #[test]
-fn the_schema_version_matches_the_spec() {
-    assert_eq!(vectors().schema.version, SCHEMA_VERSION);
+fn v2_advances_the_schema_version_from_the_v1_spec() {
+    assert_eq!(vectors().schema.version, 1);
+    assert_eq!(SCHEMA_VERSION, vectors().schema.version + 1);
 }
 
 #[test]

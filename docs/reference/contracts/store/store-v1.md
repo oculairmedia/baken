@@ -127,6 +127,11 @@ bindings; credentials stay in platform secure storage. Vectors: `binding_keys`, 
   `user_version` and no application id, is refused with `Corrupt`. The schema version is the store format node.info
   reports.
 
+Schema v2 adds one partial index to v1 and changes no table, code or row: `log_entry_missing` on
+`(log_id, epoch_n, epoch_claimant, seq, entry_hash) WHERE payload_state = 0`, so finding missing payloads costs the
+missing entries and not the whole log. A v1 file upgrades in place on open. A v1 build then refuses that file with
+`SchemaTooNew`, so rolling a node back past v2 needs the database copy taken before the upgrade.
+
 Schema v1 (`core-store-sqlite/src/schema.rs` is the exact DDL):
 
 | Table | Key | Columns |
