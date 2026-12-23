@@ -139,6 +139,14 @@ const MODEL_CATALOG_PATCHES = [
   {
     token: '  ANTHROPIC_MODELS = flattenChatModelCatalog("anthropic", anthropic_default);',
     addition: `
+  for (const family of ["opus", "sonnet"]) {
+    const id = "claude-" + family + "-5-6";
+    const previous = ANTHROPIC_MODELS["claude-" + family + "-5-5"];
+    if (previous && !ANTHROPIC_MODELS[id]) ANTHROPIC_MODELS[id] = {
+      ...previous, id, name: "Claude " + (family === "opus" ? "Opus" : "Sonnet") + " 5.6",
+      contextWindow: 1000000, maxTokens: 128000
+    };
+  }
   // lcp-model-catalog: our Anthropic route (anthropic-claude-max-proxy models/specifications.py)
   // serves claude-haiku-5-5 with a 200k context and 65,536 completion tokens. Keep an upstream
   // entry's other metadata (0.34.70 ships one at 1M/128k) but clamp it to the route's limits.

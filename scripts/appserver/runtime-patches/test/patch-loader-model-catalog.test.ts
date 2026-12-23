@@ -48,6 +48,26 @@ test("lcp-model-catalog adds verified native models and corrects GPT-6 windows",
   assert.equal(result.anthropic[haiku.id]?.maxTokens, 64000);
 });
 
+test("lcp-model-catalog derives Claude Opus and Sonnet 5.6 from 5.5 and keeps an upstream entry", () => {
+  const { source } = patchLettaCodeSourceResultForTest(fixture);
+  const opus = { ...haiku, id: "claude-opus-5-5", name: "Claude Opus 5.5" };
+  const sonnet = { ...haiku, id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" };
+  const derived = evaluate(source, { [opus.id]: opus, [sonnet.id]: sonnet }, { [sol.id]: sol }).anthropic;
+  for (const [id, name] of [["claude-opus-5-6", "Claude Opus 5.6"], ["claude-sonnet-5-6", "Claude Sonnet 5.6"]]) {
+    assert.equal(derived[id]?.id, id);
+    assert.equal(derived[id]?.name, name);
+    assert.equal(derived[id]?.contextWindow, 1000000, id);
+    assert.equal(derived[id]?.maxTokens, 128000, id);
+    assert.equal(derived[id]?.api, "anthropic-messages", id);
+  }
+  assert.equal(derived[opus.id]?.name, "Claude Opus 5.5");
+  const upstream = { ...opus, id: "claude-opus-5-6", name: "Upstream Opus", contextWindow: 900000 };
+  const kept = evaluate(source, { [opus.id]: opus, [upstream.id]: upstream }, { [sol.id]: sol }).anthropic;
+  assert.equal(kept[upstream.id]?.name, "Upstream Opus");
+  assert.equal(kept[upstream.id]?.contextWindow, 900000);
+  assert.equal(kept["claude-sonnet-5-6"], undefined);
+});
+
 test("lcp-model-catalog adds GPT-6.2 Sol and Astra from the Sol template without renaming it", () => {
   const { source } = patchLettaCodeSourceResultForTest(fixture);
   const result = evaluate(source, { [haiku.id]: haiku }, { [sol.id]: sol });
