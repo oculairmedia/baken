@@ -109,6 +109,8 @@ impl From<CarrierError> for CarrierFailure {
                 closure: closure.into(),
             },
             CarrierError::Frame(_) => Self::ProtocolViolation,
+            CarrierError::FrameTooLarge(_) => Self::TooLarge,
+            CarrierError::LaneStopped => Self::Canceled,
             CarrierError::Finished => Self::Closed {
                 closure: LinkClosure::from(AppClose::closed()).into(),
             },
@@ -268,6 +270,7 @@ impl CarrierEndpoint {
                 runtime,
                 link,
                 control: Arc::new(Mutex::new(control)),
+                control_writer: LaneWriter::default(),
                 push: Arc::new(Mutex::new(push)),
             }))
         })
@@ -295,7 +298,32 @@ pub struct CarrierLink {
     runtime: Arc<OwnedRuntime>,
     link: Arc<dyn Link>,
     control: Arc<Mutex<ReceiveLane>>,
+    control_writer: LaneWriter,
     push: Arc<Mutex<ReceiveLane>>,
+}
+
+#[derive(Default)]
+struct LaneWriter(Arc<Mutex<()>>);
+
+impl LaneWriter {
+    async fn send<F>(
+        &self,
+        runtime: &OwnedRuntime,
+        payload: Vec<u8>,
+        write: impl FnOnce(Frame) -> F + Send + 'static,
+    ) -> Result<(), CarrierFailure>
+    where
+        F: Future<Output = Result<(), CarrierError>> + Send,
+    {
+        let permit = Arc::clone(&self.0)
+            .try_lock_owned()
+            .map_err(|_| CarrierFailure::Busy)?;
+        run(runtime, async move {
+            let _permit = permit;
+            Ok(write(frame(payload)?).await?)
+        })
+        .await
+    }
 }
 
 fn frame(bytes: Vec<u8>) -> Result<Frame, CarrierFailure> {
@@ -319,10 +347,11 @@ impl CarrierLink {
     /// Returns a stable carrier failure if the operation cannot complete.
     pub async fn send_control(&self, payload: Vec<u8>) -> Result<(), CarrierFailure> {
         let link = Arc::clone(&self.link);
-        run(&self.runtime, async move {
-            Ok(link.send_control(frame(payload)?).await?)
-        })
-        .await
+        self.control_writer
+            .send(&self.runtime, payload, move |frame| async move {
+                link.send_control(frame).await
+            })
+            .await
     }
 
     /// Pulls one control frame.

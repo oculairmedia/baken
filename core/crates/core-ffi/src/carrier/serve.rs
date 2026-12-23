@@ -8,7 +8,7 @@ use std::sync::Arc;
 use tokio::sync::{Mutex, watch};
 
 use super::{
-    CarrierCall, CarrierClosure, CarrierFailure, OwnedRuntime, bytes, frame, known_reason, run,
+    CarrierCall, CarrierClosure, CarrierFailure, LaneWriter, OwnedRuntime, bytes, known_reason, run,
 };
 
 const QUEUE_CAPACITY: usize = 16;
@@ -72,7 +72,10 @@ impl Admission {
                 .ok_or_else(|| CarrierError::Closed(listener_closed().into()))?
                 .pop_front();
             if let Some(accepted) = accepted {
-                return Ok(accepted);
+                if accepted.link.closure().is_none() {
+                    return Ok(accepted);
+                }
+                continue;
             }
             ready
                 .changed()
@@ -101,7 +104,7 @@ impl core_carrier::ProtocolHandler for Route {
 pub struct CarrierListener {
     runtime: Arc<OwnedRuntime>,
     admission: Arc<Admission>,
-    accepting: Arc<Mutex<()>>,
+    accepting: Mutex<()>,
 }
 
 impl CarrierListener {
@@ -109,7 +112,7 @@ impl CarrierListener {
         Self {
             runtime,
             admission,
-            accepting: Arc::new(Mutex::new(())),
+            accepting: Mutex::new(()),
         }
     }
 }
@@ -121,17 +124,16 @@ impl CarrierListener {
     /// # Errors
     /// Returns `Busy` for a second accept or `Closed` when the listener has closed.
     pub async fn accept(&self) -> Result<Arc<CarrierIncomingLink>, CarrierFailure> {
-        let admission = Arc::clone(&self.admission);
-        let accepting = Arc::clone(&self.accepting);
-        let runtime = Arc::clone(&self.runtime);
-        run(&self.runtime, async move {
-            let _accept = accepting.try_lock().map_err(|_| CarrierFailure::Busy)?;
-            Ok(Arc::new(CarrierIncomingLink::new(
-                runtime,
-                admission.accept().await?,
-            )))
-        })
-        .await
+        let _accept = self
+            .accepting
+            .try_lock()
+            .map_err(|_| CarrierFailure::Busy)?;
+        // Pop on the caller's poll, with no await between dequeue and publication.
+        let accepted = self.admission.accept().await?;
+        Ok(Arc::new(CarrierIncomingLink::new(
+            Arc::clone(&self.runtime),
+            accepted,
+        )))
     }
 
     /// Stops accepting and closes all links still waiting in the queue.
@@ -153,6 +155,8 @@ pub struct CarrierIncomingLink {
     link: Arc<dyn PeerLink>,
     control: Arc<Mutex<Box<dyn FrameSource>>>,
     calls: Arc<Mutex<Box<dyn CallSource>>>,
+    control_writer: LaneWriter,
+    push_writer: LaneWriter,
 }
 
 impl CarrierIncomingLink {
@@ -162,6 +166,8 @@ impl CarrierIncomingLink {
             link: accepted.link,
             control: Arc::new(Mutex::new(accepted.control)),
             calls: Arc::new(Mutex::new(accepted.calls)),
+            control_writer: LaneWriter::default(),
+            push_writer: LaneWriter::default(),
         }
     }
 }
@@ -193,10 +199,11 @@ impl CarrierIncomingLink {
     /// Returns a stable carrier failure when sending fails.
     pub async fn send_control(&self, payload: Vec<u8>) -> Result<(), CarrierFailure> {
         let link = Arc::clone(&self.link);
-        run(&self.runtime, async move {
-            Ok(link.send_control(frame(payload)?).await?)
-        })
-        .await
+        self.control_writer
+            .send(&self.runtime, payload, move |frame| async move {
+                link.send_control(frame).await
+            })
+            .await
     }
 
     /// Sends an unsolicited push frame.
@@ -205,10 +212,11 @@ impl CarrierIncomingLink {
     /// Returns a stable carrier failure when sending fails.
     pub async fn send_push(&self, payload: Vec<u8>) -> Result<(), CarrierFailure> {
         let link = Arc::clone(&self.link);
-        run(&self.runtime, async move {
-            Ok(link.push(frame(payload)?).await?)
-        })
-        .await
+        self.push_writer
+            .send(&self.runtime, payload, move |frame| async move {
+                link.push(frame).await
+            })
+            .await
     }
 
     /// Pulls the next incoming call, leaving its opening frame for `receive`.
@@ -253,6 +261,15 @@ impl Drop for CarrierIncomingLink {
 
 #[cfg(test)]
 impl CarrierListener {
+    pub(super) async fn wait_for_first_closed(&self) {
+        let link = Arc::clone(&self.admission.queue.lock().unwrap().as_ref().unwrap()[0].link);
+        link.closed().await;
+    }
+
+    pub(super) fn arrivals(&self) -> watch::Receiver<()> {
+        self.admission.ready.subscribe()
+    }
+
     pub(super) async fn wait_for_queued(&self, count: usize) {
         let mut ready = self.admission.ready.subscribe();
         loop {

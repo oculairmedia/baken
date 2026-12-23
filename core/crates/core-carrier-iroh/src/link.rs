@@ -99,11 +99,12 @@ impl State {
             .map_or(Ok(()), |closure| Err(CarrierError::Closed(closure)))
     }
 
-    fn close(&self, close: AppClose) {
+    fn close(&self, mut close: AppClose) {
         if self.closure().is_some() {
             return;
         }
         let code = VarInt::from_u64(close.code).unwrap_or(VarInt::MAX);
+        close.code = code.into_inner();
         let reason = close.reason.clone();
         let closure = if code.into_inner() == 0 && reason.is_empty() {
             LinkClosure::Lost
@@ -133,6 +134,7 @@ impl State {
             }
             _ => match self.closure() {
                 Some(closure) => CarrierError::Closed(closure),
+                None if matches!(error, WriteError::Stopped(_)) => CarrierError::LaneStopped,
                 None => CarrierError::Finished,
             },
         }
@@ -169,14 +171,14 @@ impl Encoding {
         } else {
             encode_frame(frame.as_str(), Limits::DEFAULT).map(|bytes| vec![bytes])
         };
-        encoded.map_err(|error| CarrierError::Frame(error.to_string()))
+        encoded.map_err(|error| CarrierError::FrameTooLarge(error.to_string()))
     }
 
     fn limits(&self) -> Limits {
         if self.parts_allowed() {
             Limits::DEFAULT
         } else {
-            Limits::PRE_AUTH
+            Limits::PLAIN_ONLY
         }
     }
 }
@@ -187,6 +189,7 @@ struct StreamSink {
     state: Arc<State>,
     encoding: Encoding,
     control: bool,
+    stopped: AtomicBool,
 }
 
 impl StreamSink {
@@ -196,13 +199,22 @@ impl StreamSink {
             state: Arc::clone(state),
             encoding: encoding.clone(),
             control,
+            stopped: AtomicBool::new(false),
         }
+    }
+
+    fn ensure_writable(&self) -> Result<(), CarrierError> {
+        self.state.ensure_open()?;
+        if self.stopped.load(Ordering::Relaxed) {
+            return Err(CarrierError::LaneStopped);
+        }
+        Ok(())
     }
 
     async fn write(&self, frame: &Frame) -> Result<(), CarrierError> {
         self.state.ensure_open()?;
         let mut send = self.send.lock().await;
-        self.state.ensure_open()?;
+        self.ensure_writable()?;
         let parts = self.encoding.encode(frame)?;
         let mut write = FrameWrite {
             send: &mut send,
@@ -210,10 +222,14 @@ impl StreamSink {
             control: self.control.then_some(self.state.as_ref()),
         };
         for part in parts {
-            write
-                .part(&part)
-                .await
-                .map_err(|error| self.state.write_error(&error))?;
+            if let Err(error) = write.part(&part).await {
+                if matches!(error, WriteError::Stopped(_)) {
+                    // STOP_SENDING already terminated this lane, not the connection.
+                    self.stopped.store(true, Ordering::Relaxed);
+                    write.started = false;
+                }
+                return Err(self.state.write_error(&error));
+            }
         }
         write.started = false;
         Ok(())
@@ -265,7 +281,7 @@ impl FrameSink for StreamSink {
     async fn finish(&self) -> Result<(), CarrierError> {
         self.state.ensure_open()?;
         let mut send = self.send.lock().await;
-        self.state.ensure_open()?;
+        self.ensure_writable()?;
         send.finish().map_err(|_| CarrierError::Finished)
     }
 }
@@ -277,7 +293,6 @@ pub(crate) struct StreamSource {
     decoder: Option<FrameDecoder>,
     pending: VecDeque<Frame>,
     encoding: Encoding,
-    widened: bool,
     failure: Option<CarrierError>,
 }
 
@@ -289,7 +304,6 @@ impl StreamSource {
             decoder: Some(FrameDecoder::new(encoding.limits())),
             pending: VecDeque::new(),
             encoding: encoding.clone(),
-            widened: encoding.parts_allowed(),
             failure: None,
         }
     }
@@ -317,12 +331,10 @@ impl StreamSource {
             let Some(decoder) = self.decoder.as_mut() else {
                 return Ok(None);
             };
-            if !self.widened && self.encoding.parts_allowed() {
-                decoder.set_limits(Limits::DEFAULT);
-                self.widened = true;
-            }
             match self.recv.read_chunk(READ_CHUNK).await {
                 Ok(Some(chunk)) => {
+                    // Sample after the wait: revocation rejects the next part, even mid-frame.
+                    decoder.set_limits(self.encoding.limits());
                     let frames = decoder.push(&chunk);
                     self.accept_decoded(frames)?;
                 }
@@ -496,6 +508,7 @@ impl LinkControl for DialEnd {
     }
 
     fn closure(&self) -> Option<LinkClosure> {
+        self.state.record_if_closed();
         self.state.closure()
     }
 
@@ -646,6 +659,7 @@ impl LinkControl for ServeEnd {
     }
 
     fn closure(&self) -> Option<LinkClosure> {
+        self.state.record_if_closed();
         self.state.closure()
     }
 
@@ -731,6 +745,7 @@ impl LinkControl for StreamEnd {
     }
 
     fn closure(&self) -> Option<LinkClosure> {
+        self.state.record_if_closed();
         self.state.closure()
     }
 
@@ -888,6 +903,35 @@ mod send_tests {
         let (send, _) = dial.open_bi().await.unwrap();
         let sink = StreamSink::new(send, &State::new(dial), &Encoding::new(parts), control);
         (sink, peer, server, client)
+    }
+
+    #[tokio::test]
+    async fn peer_stop_does_not_close_the_link() {
+        let (sink, peer, _server, _client) = lane(1024, false, true).await;
+        let ((), error) = bounded(async {
+            tokio::join!(
+                async {
+                    let (_, mut recv) = peer.accept_bi().await.unwrap();
+                    recv.stop(VarInt::from_u32(9)).unwrap();
+                },
+                sink.send(Frame::new("x".repeat(2048)))
+            )
+        })
+        .await;
+        assert_eq!(
+            error.unwrap_err().to_string(),
+            "peer stopped reading the lane"
+        );
+        assert!(matches!(
+            sink.send(Frame::new("again")).await,
+            Err(CarrierError::LaneStopped)
+        ));
+        assert_eq!(sink.state.closure(), None);
+        let (other, _) = sink.state.connection.open_bi().await.unwrap();
+        StreamSink::new(other, &sink.state, &sink.encoding, false)
+            .send(Frame::new("still open"))
+            .await
+            .unwrap();
     }
 
     #[tokio::test]

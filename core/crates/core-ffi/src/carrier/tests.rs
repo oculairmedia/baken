@@ -223,7 +223,10 @@ async fn serving_parts_are_gated_and_unread_bulk_does_not_block_control() {
         let (server, _client, link) = serving_pair().await;
         let incoming = server.listener().unwrap().accept().await.unwrap();
         let large = vec![b'x'; 4 * core_proto::codec::MAX_FRAME_BYTES];
-        assert!(incoming.send_push(large.clone()).await.is_err());
+        assert!(matches!(
+            incoming.send_push(large.clone()).await,
+            Err(CarrierFailure::TooLarge)
+        ));
         incoming.set_peer_frame_parts(true);
         let bulk = Arc::clone(&incoming);
         let payload = large.clone();
@@ -287,6 +290,180 @@ async fn dropping_server_closes_queued_links() {
         drop(server);
         assert_eq!(
             link.closed().await.unwrap(),
+            CarrierClosure::AppClosed {
+                code: 4504,
+                reason: "listener_closed".into()
+            }
+        );
+    }))
+    .await;
+}
+
+#[tokio::test]
+async fn revocation_narrows_open_lanes() {
+    bounded(Box::pin(async {
+        let (server, _client, link) = serving_pair().await;
+        let incoming = server.listener().unwrap().accept().await.unwrap();
+        incoming.set_peer_frame_parts(true);
+        incoming.receive_control().await.unwrap();
+        let call = link.open_call(b"request".to_vec()).await.unwrap();
+        let peer = incoming.accept_call().await.unwrap();
+        peer.receive().await.unwrap();
+        incoming.set_peer_frame_parts(false);
+        let large = vec![b'x'; core_proto::codec::MAX_FRAME_BYTES + 1];
+        let (_, control) =
+            tokio::join!(link.send_control(large.clone()), incoming.receive_control());
+        assert!(matches!(control, Err(CarrierFailure::ProtocolViolation)));
+        let (_, call) = tokio::join!(call.send(large), peer.receive());
+        assert!(matches!(call, Err(CarrierFailure::ProtocolViolation)));
+    }))
+    .await;
+}
+
+#[tokio::test]
+async fn close_reports_the_wire_code() {
+    bounded(Box::pin(async {
+        let (server, _client, link) = serving_pair().await;
+        let incoming = server.listener().unwrap().accept().await.unwrap();
+        link.close(u64::MAX, String::new());
+        assert_eq!(
+            link.closed().await.unwrap(),
+            incoming.closed().await.unwrap()
+        );
+    }))
+    .await;
+}
+
+fn bulk() -> Vec<u8> {
+    vec![b'x'; MAX_REASSEMBLED_BYTES]
+}
+
+#[tokio::test]
+async fn concurrent_lane_writes_return_busy() {
+    bounded(Box::pin(async {
+        let (server, _client, link) = serving_pair().await;
+        let incoming = server.listener().unwrap().accept().await.unwrap();
+        incoming.set_peer_frame_parts(true);
+        let mut outgoing = Box::pin(link.send_control(bulk()));
+        let mut control = Box::pin(incoming.send_control(bulk()));
+        let mut push = Box::pin(incoming.send_push(bulk()));
+        assert!(
+            std::future::poll_fn(|cx| std::task::Poll::Ready(
+                outgoing.as_mut().poll(cx).is_pending()
+            ))
+            .await
+        );
+        assert!(
+            std::future::poll_fn(|cx| std::task::Poll::Ready(
+                control.as_mut().poll(cx).is_pending()
+            ))
+            .await
+        );
+        assert!(
+            std::future::poll_fn(|cx| std::task::Poll::Ready(push.as_mut().poll(cx).is_pending()))
+                .await
+        );
+        let (a, b, c) = tokio::join!(
+            link.send_control(vec![]),
+            incoming.send_control(vec![]),
+            incoming.send_push(vec![])
+        );
+        assert!(matches!(
+            (a, b, c),
+            (
+                Err(CarrierFailure::Busy),
+                Err(CarrierFailure::Busy),
+                Err(CarrierFailure::Busy)
+            )
+        ));
+    }))
+    .await;
+}
+
+#[tokio::test]
+async fn cancel_blocked_call_send() {
+    bounded(Box::pin(async {
+        let (server, _client, link) = serving_pair().await;
+        let incoming = server.listener().unwrap().accept().await.unwrap();
+        let call = link.open_call(b"request".to_vec()).await.unwrap();
+        let peer = incoming.accept_call().await.unwrap();
+        assert_eq!(peer.receive().await.unwrap(), Some(b"request".to_vec()));
+        let mut send = Box::pin(call.send(bulk()));
+        loop {
+            tokio::select! {
+                result = &mut send => panic!("send completed early: {result:?}"),
+                () = tokio::task::yield_now() => {},
+            }
+            if call.sink.try_lock().is_err() {
+                break;
+            }
+        }
+        call.cancel();
+        assert!(matches!(send.await, Err(CarrierFailure::Canceled)));
+        assert!(peer.receive().await.is_err());
+        link.send_control(b"alive".to_vec()).await.unwrap();
+    }))
+    .await;
+}
+
+#[tokio::test]
+async fn accept_skips_a_closed_queued_peer() {
+    bounded(Box::pin(async {
+        let (server, client, link) = serving_pair().await;
+        let listener = server.listener().unwrap();
+        listener.wait_for_queued(1).await;
+        link.close(0, "closed".into());
+        listener.wait_for_first_closed().await;
+        let next = dial_serving(&client, &server).await;
+        next.send_control(b"live".to_vec()).await.unwrap();
+        let accepted = listener.accept().await.unwrap();
+        accepted.receive_control().await.unwrap();
+        assert_eq!(
+            accepted.receive_control().await.unwrap(),
+            Some(b"live".to_vec())
+        );
+    }))
+    .await;
+}
+
+#[tokio::test]
+async fn cancel_accept_at_arrival() {
+    bounded(Box::pin(async {
+        let (server, client, _link) = serving_pair().await;
+        let listener = server.listener().unwrap();
+        let _first = listener.accept().await.unwrap();
+        let mut accept = Box::pin(listener.accept());
+        assert!(
+            std::future::poll_fn(|cx| std::task::Poll::Ready(
+                accept.as_mut().poll(cx).is_pending()
+            ))
+            .await
+        );
+        let mut arrivals = listener.arrivals();
+        let next = dial_serving(&client, &server).await;
+        arrivals.changed().await.unwrap();
+        drop(accept);
+        let accepted = listener.accept().await.unwrap();
+        assert_eq!(
+            accepted.receive_control().await.unwrap(),
+            Some(b"hello".to_vec())
+        );
+        drop(next);
+    }))
+    .await;
+}
+
+#[tokio::test]
+async fn arrival_after_listener_close_is_refused() {
+    bounded(Box::pin(async {
+        let (server, client, _link) = serving_pair().await;
+        let listener = server.listener().unwrap();
+        let _first = listener.accept().await.unwrap();
+        let arriving = client.dial(server.address(), ALPN.to_vec()).await.unwrap();
+        listener.stop_accepting();
+        let _ = arriving.send_control(b"arriving".to_vec()).await;
+        assert_eq!(
+            arriving.closed().await.unwrap(),
             CarrierClosure::AppClosed {
                 code: 4504,
                 reason: "listener_closed".into()

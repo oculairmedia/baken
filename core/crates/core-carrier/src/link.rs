@@ -93,7 +93,7 @@ pub trait Link: LinkControl {
     ///
     /// # Errors
     ///
-    /// [`CarrierError::Closed`] after the link ended; [`CarrierError::Frame`] when the frame is too
+    /// [`CarrierError::Closed`] after the link ended; [`CarrierError::FrameTooLarge`] when the frame is too
     /// large for the transport.
     async fn send_control(&self, frame: Frame) -> Result<(), CarrierError>;
 
@@ -112,7 +112,7 @@ pub trait PeerLink: LinkControl {
     ///
     /// # Errors
     ///
-    /// [`CarrierError::Closed`] after the link ended; [`CarrierError::Frame`] when the frame cannot
+    /// [`CarrierError::Closed`] after the link ended; [`CarrierError::FrameTooLarge`] when the frame cannot
     /// be sent to this peer.
     async fn send_control(&self, frame: Frame) -> Result<(), CarrierError>;
 
@@ -140,7 +140,7 @@ pub trait FrameSink: Send + Sync {
     /// # Errors
     ///
     /// [`CarrierError::Closed`] after the link ended or after [`finish`](Self::finish);
-    /// [`CarrierError::Frame`] when the frame cannot be sent.
+    /// [`CarrierError::FrameTooLarge`] when the frame cannot be sent.
     async fn send(&self, frame: Frame) -> Result<(), CarrierError>;
 
     /// Ends this half: the other end's source completes after the frames already sent.
