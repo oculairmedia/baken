@@ -93,6 +93,14 @@ impl BackendWatcher {
 /// a directory rule names it.
 #[must_use]
 pub fn triggers_scan(path: &str, is_dir: bool) -> bool {
+    // Directory events can be the only evidence of a bulk rename or removal.
+    if path == "conversations"
+        || path.strip_prefix("conversations/").is_some_and(|name| {
+            !name.contains('/') && crate::layout::conversation_key(name).is_some()
+        })
+    {
+        return true;
+    }
     if is_dir {
         return classify_dir(path) == DirClass::Unclassified;
     }
@@ -120,7 +128,6 @@ mod tests {
             "providers",
             "mods",
             "memfs/agent-a",
-            "conversations",
             "conversations/abc",
             "meridian",
             ".trash-agent-x",

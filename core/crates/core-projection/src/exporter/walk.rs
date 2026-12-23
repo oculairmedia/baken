@@ -19,6 +19,13 @@ pub(super) struct Walk {
     pub(super) unclassified: Vec<String>,
 }
 
+/// Extract the conversation directory from a valid watcher path, including directory events.
+pub(super) fn dirty_conversation(path: &str) -> Option<&str> {
+    let relative = path.strip_prefix("conversations/")?;
+    let dir = relative.split('/').next()?;
+    (core_log::allowlist::is_well_formed(path) && conversation_key(dir).is_some()).then_some(dir)
+}
+
 /// Walks one backend, remembering the owner of each conversation whose record it has read.
 pub(super) struct Walker {
     root: PathBuf,
@@ -48,6 +55,52 @@ impl Walker {
         }
         self.walk_dir("", scope, &mut walk);
         walk
+    }
+
+    pub(super) fn walk_conversations(
+        &mut self,
+        scope: &BTreeSet<String>,
+        dirs: &BTreeSet<&str>,
+    ) -> Result<Walk, crate::ProjectionError> {
+        let mut walk = Walk::default();
+        let parent = self.root.join(CONVERSATIONS_DIR);
+        if !is_directory(&parent)? {
+            return Ok(walk);
+        }
+        self.owners.clear();
+        for dir in dirs {
+            let relative = format!("{CONVERSATIONS_DIR}/{dir}");
+            match parent.join(dir).symlink_metadata() {
+                Ok(meta) if meta.is_dir() && self.owns_conversation(dir, scope) => {
+                    self.walk_dirty_dir(&relative, &mut walk)?;
+                }
+                Ok(meta) if !meta.is_dir() => visit_file(relative, &mut walk),
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(crate::ProjectionError::io(&parent.join(dir), &error)),
+            }
+        }
+        walk.files.sort();
+        Ok(walk)
+    }
+
+    fn walk_dirty_dir(&self, dir: &str, walk: &mut Walk) -> Result<(), crate::ProjectionError> {
+        let native = layout::to_native(&self.root, dir);
+        let io = |error| crate::ProjectionError::io(&native, &error);
+        for entry in std::fs::read_dir(&native).map_err(io)? {
+            let entry = entry.map_err(io)?;
+            let path = format!("{dir}/{}", entry.file_name().to_string_lossy());
+            if entry.file_type().map_err(io)?.is_dir() {
+                match classify_dir(&path) {
+                    DirClass::Descend => self.walk_dirty_dir(&path, walk)?,
+                    DirClass::Unclassified => walk.unclassified.push(format!("{path}/")),
+                    DirClass::Memfs | DirClass::NodeLocal(_) => {}
+                }
+            } else {
+                visit_file(path, walk);
+            }
+        }
+        Ok(())
     }
 
     /// Visits the entries of `dir` (backend-relative, `""` for the root) in name order.
@@ -129,6 +182,14 @@ impl Walker {
         };
         self.owners.insert(dir.to_owned(), owner.clone());
         Some(owner)
+    }
+}
+
+fn is_directory(path: &Path) -> Result<bool, crate::ProjectionError> {
+    match path.symlink_metadata() {
+        Ok(meta) => Ok(meta.is_dir()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(crate::ProjectionError::io(path, &error)),
     }
 }
 

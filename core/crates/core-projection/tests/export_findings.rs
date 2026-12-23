@@ -647,3 +647,102 @@ fn orphan_audit_ignores_non_directories_and_unknown_keys() {
     std::fs::write(conversations.join(default), b"not a directory").expect("plain file");
     assert!(orphan_findings(temp.path()).expect("audit").is_empty());
 }
+
+#[cfg(unix)]
+#[test]
+fn dirty_conversation_matches_full_scan_without_opening_an_unrelated_transcript() {
+    use core_projection::exporter::StreamingExporter;
+    use std::collections::BTreeSet;
+    let root = tempfile::tempdir().unwrap();
+    let chosen = transcript_of("agent-a");
+    let other = transcript_of("agent-b");
+    for path in [&chosen, &other] {
+        let file = root.path().join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, b"{\"text\":\"first\"}\n").unwrap();
+    }
+    let new = || {
+        let mut exporter =
+            StreamingExporter::new(root.path(), Gitoxide, "agent-a", SecretScanner::default());
+        exporter.add_subagent("agent-b");
+        exporter.scan().unwrap();
+        exporter
+    };
+    let mut scoped = new();
+    let mut full = new();
+    std::fs::write(
+        root.path().join(&chosen),
+        b"{\"text\":\"rewrite\"}\npartial",
+    )
+    .unwrap();
+    let unrelated = root.path().join(&other);
+    std::fs::remove_file(&unrelated).unwrap();
+    std::os::unix::fs::symlink(&unrelated, &unrelated).unwrap();
+    let encoded = |mut batch: core_projection::exporter::StagedBatch| {
+        batch
+            .payloads()
+            .unwrap()
+            .map(|payload| payload.unwrap().encode())
+            .collect::<Vec<_>>()
+    };
+    let paths = BTreeSet::from([chosen.clone()]);
+    let actual = encoded(scoped.scan_paths(&paths).unwrap());
+    assert!(!actual.is_empty());
+    assert!(
+        scoped.scan().is_err(),
+        "full scan opens the unrelated transcript"
+    );
+    std::fs::remove_file(&unrelated).unwrap();
+    std::fs::write(&unrelated, b"{\"text\":\"first\"}\n").unwrap();
+    assert_eq!(actual, encoded(full.scan().unwrap()));
+    assert_eq!(scoped.findings(), full.findings());
+    std::fs::remove_file(unrelated).unwrap();
+    assert!(scoped.scan_paths(&paths).unwrap().is_empty());
+    assert!(
+        !scoped.scan().unwrap().is_empty(),
+        "explicit scan repairs missed removal"
+    );
+}
+
+/// A scoped scan only trusts the watcher once everything in scope has been reconciled. A subagent
+/// registered after its files were written has no later event to report them.
+#[test]
+fn a_scoped_scan_reconciles_everything_until_the_scope_has_been_scanned() {
+    use core_projection::exporter::StreamingExporter;
+    let root = tempfile::tempdir().expect("root");
+    let main = transcript_of("agent-a");
+    let child = transcript_of("agent-b");
+    for path in [&main, &child] {
+        write_file(root.path(), path, b"{\"text\":\"first\"}\n").expect("transcript");
+    }
+    let mut exporter =
+        StreamingExporter::new(root.path(), Gitoxide, "agent-a", SecretScanner::default());
+    let touched = BTreeSet::from([main.clone()]);
+    let scan_touched = |exporter: &mut StreamingExporter<Gitoxide>| {
+        let mut batch = exporter.scan_paths(&touched).expect("scan");
+        batch
+            .payloads()
+            .expect("payloads")
+            .filter_map(|payload| match payload.expect("payload") {
+                Payload::FilePut { path, .. } | Payload::FileAppend { path, .. } => Some(path),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(scan_touched(&mut exporter), std::slice::from_ref(&main));
+    exporter.add_subagent("agent-b");
+    assert_eq!(scan_touched(&mut exporter), std::slice::from_ref(&child));
+
+    // Registering the same subagent again changes nothing, so the scan stays scoped.
+    exporter.add_subagent("agent-b");
+    write_file(
+        root.path(),
+        &child,
+        b"{\"text\":\"first\"}\n{\"text\":\"second\"}\n",
+    )
+    .expect("append");
+    assert!(scan_touched(&mut exporter).is_empty());
+    // A flush that failed after its events were consumed asks for a full reconciliation.
+    exporter.require_full_scan();
+    assert_eq!(scan_touched(&mut exporter), [child]);
+}
