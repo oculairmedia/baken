@@ -537,8 +537,6 @@ impl<S: Store + 'static> Actor<S> {
     /// RH-7b: after the host's idle fence, include working tree edits in the exported refs.
     /// A regular periodic checkpoint never commits a live turn's unfinished edits.
     pub(super) async fn move_checkpoint(&mut self) -> Result<Pos, NodeError> {
-        use core_projection::{GitBackend as _, ProjectionError, layout};
-
         let holder = self.holder.as_ref().ok_or(NodeError::Stopped)?;
         let (root, scope) = {
             let exporter = lock(&holder.exporter);
@@ -546,14 +544,10 @@ impl<S: Store + 'static> Actor<S> {
         };
         let node = self.me();
         let seconds = self.inner.clock.wall_ms() / 1000;
-        let job = self.inner.backend_jobs.spawn(move || {
-            for agent in scope {
-                if let Some(repo) = layout::checked_memory_repo(&root, &agent)? {
-                    Gitoxide.commit_memory(&repo, node.as_bytes(), seconds)?;
-                }
-            }
-            Ok::<_, ProjectionError>(())
-        })?;
+        let job = self
+            .inner
+            .backend_jobs
+            .spawn(move || checkpoint_scope_memory(&root, scope, node.as_bytes(), seconds))?;
         job.await.map_err(|_| NodeError::Stopped)??;
         self.write_checkpoint().await
     }
@@ -662,6 +656,36 @@ impl<S: Store + 'static> Actor<S> {
         Ok(seq)
     }
 }
+
+// As before, the working tree can change between this check and the commit.
+fn checkpoint_scope_memory(
+    root: &std::path::Path,
+    scope: BTreeSet<String>,
+    node: &[u8; 32],
+    seconds: u64,
+) -> Result<(), core_projection::ProjectionError> {
+    use core_projection::{GitBackend as _, ProjectionError, layout};
+
+    let mut repos = Vec::new();
+    for agent in scope {
+        if let Some(repo) = layout::checked_memory_repo(root, &agent)? {
+            if let Some(reason) = Gitoxide.check_move_memory(&repo)? {
+                return Err(ProjectionError::MemoryMoveRefused(format!(
+                    "memory checkpoint for agent {agent}: {reason}"
+                )));
+            }
+            repos.push(repo);
+        }
+    }
+    for repo in repos {
+        Gitoxide.commit_memory(&repo, node, seconds)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "move_memory_tests.rs"]
+mod move_memory_tests;
 
 #[cfg(test)]
 mod dirty_tests {

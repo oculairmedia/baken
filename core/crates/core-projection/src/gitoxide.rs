@@ -67,6 +67,23 @@ fn algo_of(repo: &gix::Repository) -> Result<GitAlgo, GitError> {
 /// Snapshot regular files from the worktree. Building from an empty tree includes deletions.
 /// Git's excludes apply to new files only. Neither hooks nor executable filters are invoked.
 fn memory_tree(repo: &gix::Repository, dir: &Path) -> Result<ObjectId, GitError> {
+    let mut tree = repo.empty_tree().edit().map_err(op)?;
+    scan_memory(repo, dir, false, |path, item, kind| {
+        let id = repo
+            .write_blob_stream(std::fs::File::open(item.path()).map_err(op)?)
+            .map_err(op)?;
+        tree.upsert(path, kind, id.detach()).map_err(op)?;
+        Ok(())
+    })?;
+    tree.write().map(gix::Id::detach).map_err(op)
+}
+
+fn scan_memory(
+    repo: &gix::Repository,
+    dir: &Path,
+    preflight: bool,
+    mut visit: impl FnMut(&str, &walkdir::DirEntry, gix::objs::tree::EntryKind) -> Result<(), GitError>,
+) -> Result<Option<String>, GitError> {
     let index = repo.index_or_load_from_head_or_empty().map_err(op)?;
     if index
         .entries()
@@ -82,7 +99,6 @@ fn memory_tree(repo: &gix::Repository, dir: &Path) -> Result<ObjectId, GitError>
             gix::worktree::stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped,
         )
         .map_err(op)?;
-    let mut tree = repo.empty_tree().edit().map_err(op)?;
     for item in walkdir::WalkDir::new(dir)
         .sort_by_file_name()
         .into_iter()
@@ -96,18 +112,42 @@ fn memory_tree(repo: &gix::Repository, dir: &Path) -> Result<ObjectId, GitError>
             .ok_or_else(|| op("unsupported memory path"))?;
         let tracked = index.entry_by_path(path.as_str().into());
         if tracked.is_none() && ignores.at_path(&path, None).map_err(op)?.is_excluded() {
+            if preflight && path.as_bytes().ends_with(b".md") {
+                return Ok(Some(format!(
+                    "ignored Markdown {path}; unignore it or force-add it before retrying"
+                )));
+            }
             continue;
         }
         if !item.file_type().is_file() {
             return Err(op("unsupported special file in memory repository"));
         }
-        let kind = memory_file_kind(&item, tracked)?;
-        let id = repo
-            .write_blob_stream(std::fs::File::open(item.path()).map_err(op)?)
-            .map_err(op)?;
-        tree.upsert(&path, kind, id.detach()).map_err(op)?;
+        visit(&path, &item, memory_file_kind(&item, tracked)?)?;
     }
-    tree.write().map(gix::Id::detach).map_err(op)
+    Ok(None)
+}
+
+impl Gitoxide {
+    /// Check the prospective move tree without opening any working-tree memory blobs.
+    ///
+    /// # Errors
+    /// Returns an error for an unreadable or incomplete memory snapshot.
+    pub fn check_move_memory(&self, dir: &Path) -> Result<Option<String>, GitError> {
+        let repo = open(dir)?;
+        let mut root = false;
+        let mut system = false;
+        let refusal = scan_memory(&repo, dir, true, |path, _, _| {
+            root |= path == "MEMORY.md";
+            system |= path.starts_with("system/") && path.as_bytes().ends_with(b".md");
+            Ok(())
+        })?;
+        if refusal.is_none() && root && system {
+            return Ok(Some(
+                "MEMORY.md hides system/ Markdown; remove MEMORY.md or move system/ memory to the root before retrying".into(),
+            ));
+        }
+        Ok(refusal)
+    }
 }
 
 fn memory_file_kind(
