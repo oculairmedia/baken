@@ -241,8 +241,7 @@ impl<G: GitBackend> StreamingExporter<G> {
     pub fn scan(&mut self) -> Result<StagedBatch, ProjectionError> {
         let mut batch = StagedBatch::default();
         let walk = self.walker.walk(&self.scope);
-        let mut examined = BTreeSet::new();
-        self.scan_files(&walk.files, &mut batch, &mut examined, |_| true)?;
+        let mut examined = self.scan_files(&walk.files, &mut batch, |_| true)?;
         self.scan_repos(&mut batch, &mut examined)?;
         for path in walk.unclassified {
             self.findings
@@ -280,8 +279,7 @@ impl<G: GitBackend> StreamingExporter<G> {
                 .is_some_and(|dir| directories.contains(dir))
         };
         let mut batch = StagedBatch::default();
-        let mut examined = BTreeSet::new();
-        self.scan_files(&walk.files, &mut batch, &mut examined, affected)?;
+        let mut examined = self.scan_files(&walk.files, &mut batch, affected)?;
         for path in walk.unclassified {
             self.findings
                 .insert(path.clone(), vec![format!("U:{path}")]);
@@ -299,9 +297,8 @@ impl<G: GitBackend> StreamingExporter<G> {
         &mut self,
         files: &[String],
         batch: &mut StagedBatch,
-        examined: &mut BTreeSet<String>,
         affected: impl Fn(&str) -> bool,
-    ) -> Result<(), ProjectionError> {
+    ) -> Result<BTreeSet<String>, ProjectionError> {
         let mut seen = BTreeSet::new();
         for path in files {
             let native = layout::to_native(&self.root, path);
@@ -311,7 +308,6 @@ impl<G: GitBackend> StreamingExporter<G> {
                 Err(error) => return Err(ProjectionError::io(&native, &error)),
             };
             seen.insert(path.clone());
-            examined.insert(path.clone());
             if let Some(change) = Change::detect(&mut file, path, self.files.get(path))
                 .map_err(|error| ProjectionError::io(&native, &error))?
             {
@@ -325,7 +321,7 @@ impl<G: GitBackend> StreamingExporter<G> {
         {
             batch.push(&Payload::FileDelete { path: path.clone() })?;
         }
-        Ok(())
+        Ok(seen)
     }
 
     fn stage_change(

@@ -59,18 +59,26 @@ fn exported(store: &RefusingStore, agent: &AgentId) -> BTreeSet<String> {
                 if entries.is_empty() {
                     break;
                 }
-                for entry in entries {
-                    let bytes = txn.blob(&entry.payload_hash)?.expect("payload");
-                    if let Payload::FilePut { path, .. } =
-                        Payload::decode(entry.kind, &bytes).expect("decode")
-                    {
-                        paths.insert(path);
-                    }
-                }
+                collect_exported_paths(txn, entries, &mut paths)?;
             }
             Ok::<_, StoreError>(paths)
         })
         .expect("read log")
+}
+
+fn collect_exported_paths(
+    txn: &dyn core_store::Txn,
+    entries: Vec<core_store::StoredEntry>,
+    paths: &mut BTreeSet<String>,
+) -> Result<(), StoreError> {
+    for entry in entries {
+        let bytes = txn.blob(&entry.payload_hash)?.expect("payload");
+        if let Payload::FilePut { path, .. } = Payload::decode(entry.kind, &bytes).expect("decode")
+        {
+            paths.insert(path);
+        }
+    }
+    Ok(())
 }
 
 async fn eventually(what: &str, mut done: impl FnMut() -> bool) {

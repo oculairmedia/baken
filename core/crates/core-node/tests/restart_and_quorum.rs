@@ -289,19 +289,7 @@ async fn admission_can_run_while_holder_scan_waits_on_disk() {
     );
     let agent = AgentId::new("scan-latency");
     node.create_agent(&agent).await.expect("create agent");
-    let conversation = core_projection::layout::ConversationKey::Default {
-        agent: agent.as_str().into(),
-    };
-    let dir = backend.join("conversations").join(conversation.dir_name());
-    std::fs::create_dir_all(&dir).expect("conversation directory");
-    let path = dir.join("messages.jsonl");
-    assert!(
-        std::process::Command::new("mkfifo")
-            .arg(&path)
-            .status()
-            .expect("mkfifo")
-            .success()
-    );
+    let path = transcript_fifo(&backend, &agent);
     let handle = node.agent(&agent);
     let checkpoint = handle.checkpoint();
     tokio::pin!(checkpoint);
@@ -338,6 +326,24 @@ async fn admission_can_run_while_holder_scan_waits_on_disk() {
         .expect("placement lookup")
         .expect("known agent");
     assert_eq!(result.1, core_placement::Gate::Active);
+}
+
+#[cfg(unix)]
+fn transcript_fifo(backend: &std::path::Path, agent: &AgentId) -> std::path::PathBuf {
+    let conversation = core_projection::layout::ConversationKey::Default {
+        agent: agent.as_str().into(),
+    };
+    let dir = backend.join("conversations").join(conversation.dir_name());
+    std::fs::create_dir_all(&dir).expect("conversation directory");
+    let path = dir.join("messages.jsonl");
+    assert!(
+        std::process::Command::new("mkfifo")
+            .arg(&path)
+            .status()
+            .expect("mkfifo")
+            .success()
+    );
+    path
 }
 
 #[derive(Default)]

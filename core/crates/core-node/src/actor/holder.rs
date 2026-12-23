@@ -31,28 +31,43 @@ impl Dirty {
     fn mark(&self, change: Change) -> bool {
         let mut pending = lock(&self.0);
         let wake = pending.is_none();
-        if let Pending::Paths(paths) =
-            pending.get_or_insert_with(|| Pending::Paths(BTreeSet::new()))
-        {
-            match change {
-                Change::Rescan => *pending = Some(Pending::Full),
-                Change::Paths(new) => {
-                    for path in new {
-                        if path.len() > 4096 {
-                            *pending = Some(Pending::Full);
-                            break;
-                        }
-                        paths.insert(path);
-                        if paths.len() > MAX_DIRTY_PATHS {
-                            *pending = Some(Pending::Full);
-                            break;
-                        }
-                    }
-                }
+        let Pending::Paths(paths) = pending.get_or_insert_with(|| Pending::Paths(BTreeSet::new()))
+        else {
+            return wake;
+        };
+        let Change::Paths(new) = change else {
+            *pending = Some(Pending::Full);
+            return wake;
+        };
+        for path in new {
+            if path.len() > 4096 {
+                *pending = Some(Pending::Full);
+                break;
+            }
+            paths.insert(path);
+            if paths.len() > MAX_DIRTY_PATHS {
+                *pending = Some(Pending::Full);
+                break;
             }
         }
         wake
     }
+}
+
+fn start_watcher(
+    backend: &std::path::Path,
+    debounce: std::time::Duration,
+    tx: tokio::sync::mpsc::UnboundedSender<Command>,
+) -> (Arc<Dirty>, Option<BackendWatcher>) {
+    let dirty = Arc::new(Dirty::default());
+    let watcher_dirty = Arc::clone(&dirty);
+    let watcher = BackendWatcher::start(backend, debounce, move |change| {
+        if watcher_dirty.mark(change) {
+            let _ = tx.send(Command::Changed(Arc::clone(&watcher_dirty)));
+        }
+    })
+    .ok();
+    (dirty, watcher)
 }
 
 impl<S: Store + 'static> Actor<S> {
@@ -151,15 +166,7 @@ impl<S: Store + 'static> Actor<S> {
                     exporter.add_subagent(sub.as_str());
                 }
                 exporter.seed(seed.payloads.iter())?;
-                let dirty = Arc::new(Dirty::default());
-                let watcher_dirty = Arc::clone(&dirty);
-                let watcher =
-                    BackendWatcher::start(backend, inner.config.watch_debounce, move |change| {
-                        if watcher_dirty.mark(change) {
-                            let _ = tx.send(Command::Changed(Arc::clone(&watcher_dirty)));
-                        }
-                    })
-                    .ok();
+                let (dirty, watcher) = start_watcher(backend, inner.config.watch_debounce, tx);
                 target_projection::ensure_dir(&hooks_dir)
                     .map_err(|e| NodeError::Refused(e.to_string()))?;
                 Ok::<_, NodeError>(Some(Holder {
