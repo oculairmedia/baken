@@ -292,6 +292,7 @@ class AdminRpcRouter(
             return json.encodeFailure(invocation.requestId, AdminRpcErrors.unknownMethod(invocation.method))
         }
         val denial = when {
+            !invocation.allowsTurnCommand() -> "authz.turn_command_denied"
             isAgentScopeDenied(invocation) -> "authz.agent_scope_denied"
             !conversationsInScope(invocation.method, invocation.params, invocation.context) -> "authz.conversation_owner_denied"
             !recordOwnedInScope(recordOwners[invocation.method], invocation) -> "authz.record_owner_denied"

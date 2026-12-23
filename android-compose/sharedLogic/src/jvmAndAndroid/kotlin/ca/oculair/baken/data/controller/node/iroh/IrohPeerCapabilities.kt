@@ -376,7 +376,7 @@ object IrohPeerCapabilities {
 
     // Voice endpoint v1: speaking and listening through the host act for the device like a chat send.
     private val CHAT_SEND_METHODS = setOf(
-        "approval.submit", "voice.transcribe", "voice.speech",
+        TURN_COMMAND, "approval.submit", "voice.transcribe", "voice.speech",
         HostVoiceV2Wire.DEVICE_SELECT, HostVoiceV2Wire.DEVICE_RELEASE,
         HostVoiceV2Wire.TURN_START, HostVoiceV2Wire.TURN_CANCEL, HostVoiceV2Wire.TURN_REJOIN,
         HostVoiceV2Wire.LIVE_START, HostVoiceV2Wire.LIVE_END,

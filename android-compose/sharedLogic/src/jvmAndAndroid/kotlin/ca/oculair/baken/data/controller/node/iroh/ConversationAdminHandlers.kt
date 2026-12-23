@@ -98,6 +98,7 @@ object ConversationAdminHandlers {
         controller: ca.oculair.baken.data.controller.AppServerController? = null,
     ) {
         val nativeClient = tiers.nativeClient
+        router.registerTurnCommand(nativeClient)
         router.conversationOwner = { conversation -> conversationOwner(nativeClient, conversation) }
         // Without a local store there is no cheap change signal, so every list is fetched as before.
         val heldList = tiers.localBackendStore?.let { store ->

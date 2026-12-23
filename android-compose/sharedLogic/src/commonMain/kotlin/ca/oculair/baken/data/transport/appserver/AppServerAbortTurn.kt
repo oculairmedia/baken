@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.transport.appserver.turn.AppServerStopOutcome
 import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.CancellationException
@@ -10,11 +11,11 @@ import kotlinx.coroutines.ensureActive
 suspend fun AppServerClient.abortTurn(
     runtime: AppServerRuntimeScope,
     turn: AppServerTurnId,
-    requestId: String,
+    requestId: RequestId,
 ): AppServerStopOutcome = try {
-    val response = abort(AppServerCommand.AbortMessage(runtime, requestId, turnId = turn))
+    val response = abort(AppServerCommand.AbortMessage(runtime, requestId.value, turnId = turn))
     when {
-        response.requestId != requestId || response.runtime != runtime -> AppServerStopOutcome.Pending
+        response.requestId != requestId.value || response.runtime != runtime -> AppServerStopOutcome.Pending
         !response.success -> AppServerStopOutcome.Failed(response.error)
         response.aborted -> AppServerStopOutcome.Stopped
         response.reason == "stale_turn" -> AppServerStopOutcome.StaleTurn

@@ -82,7 +82,8 @@ class WireContractsTest {
                 // New fixture families must supply a real host-state adapter, never be skipped.
                 val known = setOf(
                     "controller_state", "conversations", "hidden_agent_ids", "visibility_index",
-                    "reflection_settings", "monitor_success", "toolset_response", "cron_control", "execute_command_response", "voice",
+                    "reflection_settings", "monitor_success", "turn_stop",
+                    "toolset_response", "cron_control", "execute_command_response", "voice",
                     "pins", "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
                     "messages", "subagent_stop", "web_push_enrolled", "pairing_ready", "block_agents", "cron_calls",
                 )
@@ -388,6 +389,7 @@ class WireContractsTest {
     private fun fixtureNative(host: JsonObject?): AppServerClient = when {
         host?.containsKey("agents") == true -> agentNative(host)
         host?.containsKey("messages") == true -> messagesNative(host)
+        host?.containsKey("turn_stop") == true -> StopClient()
         host?.containsKey("monitor_success") == true -> monitorNative(host)
         host?.containsKey("subagent_stop") == true -> subagentStopNative(host)
         host?.containsKey("toolset_response") == true -> toolsetNative(host)

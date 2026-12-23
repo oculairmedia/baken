@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.transport.appserver
 
 import app.cash.turbine.test
+import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.CompactAgentProfile
 import ca.oculair.baken.data.runtime.AppServerTurnEngine
@@ -50,7 +51,7 @@ class AppServerClientTest {
                 transport.emitControl(refused.copy(runtime = scope.copy(agentId = "other"), aborted = true))
                 transport.emitControl(reply)
             }
-            return client.abortTurn(scope, turn, "stop")
+            return client.abortTurn(scope, turn, RequestId("stop"))
         }
         assertEquals(AppServerStopOutcome.NotStopped, stop(refused))
         assertEquals(AppServerStopOutcome.NotStopped, stop(refused.copy(reason = "unknown")))
@@ -66,9 +67,9 @@ class AppServerClientTest {
         val client = DefaultAppServerClient(transport, parentScope = backgroundScope, requestTimeoutMs = 1_000)
         val scope = AppServerRuntimeScope("agent", "conv")
         val turn = AppServerTurnId("T")
-        assertEquals(AppServerStopOutcome.Pending, client.abortTurn(scope, turn, "timeout"))
+        assertEquals(AppServerStopOutcome.Pending, client.abortTurn(scope, turn, RequestId("timeout")))
         transport.onControlCommand = { transport.connectedState.value = false }
-        assertEquals(AppServerStopOutcome.Pending, client.abortTurn(scope, turn, "disconnect"))
+        assertEquals(AppServerStopOutcome.Pending, client.abortTurn(scope, turn, RequestId("disconnect")))
     }
 
     @Test
