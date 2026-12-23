@@ -130,7 +130,7 @@ async fn close_twice_is_harmless() {
         link.close(0, "closed".into());
         assert_eq!(
             link.closed().await.unwrap(),
-            CarrierClosure::App {
+            CarrierClosure::AppClosed {
                 code: 4403,
                 reason: "peer_revoked".into()
             }
@@ -255,7 +255,7 @@ async fn listener_queue_refuses_excess_and_closes_waiting_links() {
         let excess = dial_serving(&client, &server).await;
         assert_eq!(
             excess.closed().await.unwrap(),
-            CarrierClosure::App {
+            CarrierClosure::AppClosed {
                 code: 4503,
                 reason: "busy".into()
             }
@@ -264,7 +264,7 @@ async fn listener_queue_refuses_excess_and_closes_waiting_links() {
         for link in queued {
             assert_eq!(
                 link.closed().await.unwrap(),
-                CarrierClosure::App {
+                CarrierClosure::AppClosed {
                     code: 4504,
                     reason: "listener_closed".into()
                 }
@@ -287,7 +287,7 @@ async fn dropping_server_closes_queued_links() {
         drop(server);
         assert_eq!(
             link.closed().await.unwrap(),
-            CarrierClosure::App {
+            CarrierClosure::AppClosed {
                 code: 4504,
                 reason: "listener_closed".into()
             }

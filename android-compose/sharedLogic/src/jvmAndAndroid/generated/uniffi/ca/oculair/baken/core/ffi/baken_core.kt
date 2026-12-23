@@ -12246,7 +12246,7 @@ sealed class CarrierClosure {
     /**
      * Application close.
      */
-    data class App(
+    data class AppClosed(
         /**
          * Application code.
          */
@@ -12284,7 +12284,7 @@ sealed class CarrierClosure {
 public object FfiConverterTypeCarrierClosure : FfiConverterRustBuffer<CarrierClosure>{
     override fun read(buf: ByteBuffer): CarrierClosure {
         return when(buf.getInt()) {
-            1 -> CarrierClosure.App(
+            1 -> CarrierClosure.AppClosed(
                 FfiConverterULong.read(buf),
                 FfiConverterString.read(buf),
                 )
@@ -12294,7 +12294,7 @@ public object FfiConverterTypeCarrierClosure : FfiConverterRustBuffer<CarrierClo
     }
 
     override fun allocationSize(value: CarrierClosure): ULong = when(value) {
-        is CarrierClosure.App -> {
+        is CarrierClosure.AppClosed -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
@@ -12312,7 +12312,7 @@ public object FfiConverterTypeCarrierClosure : FfiConverterRustBuffer<CarrierClo
 
     override fun write(value: CarrierClosure, buf: ByteBuffer) {
         when(value) {
-            is CarrierClosure.App -> {
+            is CarrierClosure.AppClosed -> {
                 buf.putInt(1)
                 FfiConverterULong.write(value.`code`, buf)
                 FfiConverterString.write(value.`reason`, buf)

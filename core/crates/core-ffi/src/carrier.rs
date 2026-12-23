@@ -24,7 +24,7 @@ pub use serve::{CarrierIncomingLink, CarrierListener};
 #[derive(Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum CarrierClosure {
     /// Application close.
-    App {
+    AppClosed {
         /// Application code.
         code: u64,
         /// Known reason or `unknown`.
@@ -38,7 +38,7 @@ impl From<LinkClosure> for CarrierClosure {
     fn from(value: LinkClosure) -> Self {
         match value {
             LinkClosure::Lost => Self::Lost,
-            LinkClosure::App(close) => Self::App {
+            LinkClosure::App(close) => Self::AppClosed {
                 code: close.code,
                 reason: known_reason(close.code, &close.reason).into(),
             },
