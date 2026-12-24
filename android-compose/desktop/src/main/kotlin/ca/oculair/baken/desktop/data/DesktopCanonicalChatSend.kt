@@ -7,6 +7,7 @@ import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.transport.WsChatBridge
+import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.data.transport.appserver.stop.SessionChatStops
 import ca.oculair.baken.desktop.chat.DesktopChatSendSurface
 import ca.oculair.baken.desktop.chat.DesktopChatSendUiSink
@@ -38,9 +39,10 @@ internal class DesktopCanonicalSendBindings(
  * for a conversation owned by another.
  */
 internal class DesktopCanonicalChatSend(
+    transport: IChannelTransport,
     private val bindings: DesktopCanonicalSendBindings,
-    private val stops: SessionChatStops,
 ) {
+    private val stops = SessionChatStops(transport, bindings.scope)
     private val coordinators = mutableMapOf<Key, ChatSendCoordinator>()
 
     /**

@@ -115,10 +115,7 @@ internal class AdminChatSendPipeline(
                     .takeIf { it.isNotEmpty() }
                     ?.let { runtimeEventOutbox.appendAll(it) }
             },
-        ).also {
-            it.isTurnActive = isTurnActive
-            it.stopRunningReply = hooks.stopRunningReply
-        }
+        ).also { it.isTurnActive = isTurnActive; it.stopRunningReply = hooks.stopRunningReply }
     }
 
     /**

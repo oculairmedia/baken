@@ -5,7 +5,6 @@ import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.transport.WsChatBridge
-import ca.oculair.baken.data.transport.appserver.stop.SessionChatStops
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.desktop.chat.DesktopCanonicalOpenRequest
 import ca.oculair.baken.desktop.chat.DesktopChatController
@@ -49,7 +48,7 @@ class DesktopCanonicalTimelineHost(
         // page but not send is a transcript the user cannot reply in, and nothing downstream would
         // report that as broken.
         val coordinators = DesktopCanonicalChatSend(
-            DesktopCanonicalSendBindings(
+            send.frameSource, DesktopCanonicalSendBindings(
                 runtimeFor = ::runtimeFor,
                 bridge = WsChatBridge(send.frameSource),
                 conversationRepository = send.conversationRepository,
@@ -73,7 +72,6 @@ class DesktopCanonicalTimelineHost(
                 startTimelineObserver = {},
                 clientVersion = send.clientVersion,
             ),
-            stops = SessionChatStops(send.frameSource, send.scope),
         )
         controller.canonicalSendFor = coordinators::forAgent
         controller.canonicalOpen = { request ->
