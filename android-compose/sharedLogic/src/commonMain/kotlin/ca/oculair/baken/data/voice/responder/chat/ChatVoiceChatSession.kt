@@ -13,6 +13,7 @@ import ca.oculair.baken.data.voice.responder.SentUtterance
 import ca.oculair.baken.data.voice.responder.VoiceChatSession
 import ca.oculair.baken.data.voice.responder.VoiceChatState
 import ca.oculair.baken.ui.chat.session.ChatSessionPort
+import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -75,7 +76,11 @@ class ChatVoiceChatSession(
     }
 
     override fun stopRun() {
-        page.actions.stopRun()
+        when (val stop = page.stop?.value) {
+            null -> page.actions.stopRun()
+            is ChatStop.Offered -> stop.press()
+            ChatStop.Hidden, ChatStop.Stopping -> Unit
+        }
     }
 
     /** The agent of the chat that is open now. */

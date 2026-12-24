@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +17,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ComposeUiTest
@@ -68,6 +70,7 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.session.ChatWorkingDirectoryUiState
 import ca.oculair.baken.ui.chat.session.message
+import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.ChatSurfacePlatform
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
 import ca.oculair.baken.ui.modelcontrol.ModelPickerEffortTags
@@ -76,6 +79,7 @@ import ca.oculair.baken.ui.modelcontrol.RecordedPicks
 import ca.oculair.baken.ui.modelcontrol.pickerModel
 import ca.oculair.baken.ui.modelcontrol.testModelPicker
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.awt.datatransfer.StringSelection
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -365,6 +369,41 @@ class ChatComposerPanelUiTest {
             measured = onNodeWithTag(ComposerTestTags.CONTROLS).getUnclippedBoundsInRoot().width
         }
         assertTrue(measured <= ChatColumnMaxWidth, "composer spanned $measured of a $wide window")
+    }
+
+    @Test
+    fun composerDrawsTheOwnersStopState() = runComposeUiTest {
+        val stop = MutableStateFlow<ChatStop>(ChatStop.Hidden)
+        val actions = RecordingChatActions()
+        setContent {
+            Panel(ComposerInputs(ready(text = ""), actions, ChatUiState(isStreaming = true), stop = stop.collectAsState().value))
+        }
+        onNodeWithTag(ComposerTestTags.STOP).assertDoesNotExist()
+        var presses = 0
+        stop.value = stopOffer { presses++ }
+        onNodeWithTag(ComposerTestTags.STOP).performClick()
+        assertEquals(1, presses)
+        stop.value = ChatStop.Stopping
+        onNodeWithTag(ComposerTestTags.STOP).assertIsNotEnabled()
+        assertEquals(0, actions.count("stopRun"))
+    }
+
+    @Test
+    fun pressUsesTheDrawnOfferAfterTheFlowMovesOn() = runComposeUiTest {
+        val actions = RecordingChatActions()
+        val pressed = mutableListOf<String>()
+        val stop = MutableStateFlow<ChatStop>(stopOffer { pressed += "T" })
+        setContent { Panel(ComposerInputs(ready(text = ""), actions, stop = stop.collectAsState().value)) }
+        val click = onNodeWithTag(ComposerTestTags.STOP).fetchSemanticsNode().config[SemanticsActions.OnClick].action
+        runOnIdle {
+            stop.value = stopOffer { pressed += "U" }
+            checkNotNull(click).invoke()
+            assertEquals(listOf("T"), pressed)
+        }
+    }
+
+    private fun stopOffer(onPress: () -> Unit): ChatStop.Offered = object : ChatStop.Offered {
+        override fun press() = onPress()
     }
 
     @Test

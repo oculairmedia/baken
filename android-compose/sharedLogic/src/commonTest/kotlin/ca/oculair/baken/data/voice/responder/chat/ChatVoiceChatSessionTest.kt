@@ -11,6 +11,7 @@ import ca.oculair.baken.data.voice.responder.ClientMessageId
 import ca.oculair.baken.data.voice.responder.VoiceConversationKey
 import ca.oculair.baken.data.voice.responder.VoiceRowKind
 import ca.oculair.baken.data.voice.responder.VoiceRunId
+import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -63,6 +64,22 @@ class ChatVoiceChatSessionTest {
     fun stopIsThePagesOwnStop() {
         session.stopRun()
         assertEquals(1, page.stops)
+    }
+
+    @Test
+    fun voicePressesOnlyTheCurrentOffer() {
+        val stop = MutableStateFlow<ChatStop>(ChatStop.Hidden)
+        page.stop = stop
+        session.stopRun()
+        var presses = 0
+        stop.value = object : ChatStop.Offered {
+            override fun press() { presses++ }
+        }
+        session.stopRun()
+        stop.value = ChatStop.Stopping
+        session.stopRun()
+        assertEquals(1, presses)
+        assertEquals(0, page.stops)
     }
 
     @Test

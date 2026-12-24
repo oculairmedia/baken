@@ -3,9 +3,11 @@ package ca.oculair.baken.ui.chat.surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import ca.oculair.baken.data.chat.branch.PendingComposerDrafts
 import ca.oculair.baken.ui.chat.render.ConversationState
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
+import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
 import ca.oculair.baken.ui.chat.surface.recents.RecentInteractionsActions
 import ca.oculair.baken.ui.chat.surface.recents.RecentInteractionsContent
@@ -23,7 +25,7 @@ internal class TouchDockParts(val bar: TouchBarMetrics, val bubble: CanvasBubble
 
 /**
  * The canvas bubble for [frame]: [state], the exchange and the composer the docked panel would
- * show, Stop while the turn is [busy], and the recent interactions. Seeing another conversation
+ * show, the owner's Stop state (or legacy Stop while the turn is [busy]), and the recent interactions. Seeing another conversation
  * (a hop landing) closes the recents; Back folds the card.
  */
 @Composable
@@ -31,13 +33,19 @@ internal fun rememberTouchBubble(frame: ChatSurfaceFrame, state: CanvasBubbleSta
     ObserveBubbleConversation(frame, state)
     SystemBackHandler(enabled = state.expanded && frame.mode == ChatSurfaceMode.Docked, onBack = state::back)
     val recents = frame.recents
+    val port = frame.session.port
+    val stop = port.stop?.collectAsState()?.value
     return TouchBubble(
         state = state,
         exchange = { modifier -> DockedChatLane(frame, modifier) },
         composer = { DockComposer(frame, ChatSurfaceMode.Docked, collapsed = true) },
         recents = recents?.let { frame.bubbleRecents(state, it) },
-        onStop = if (busy) frame.session.port.actions::stopRun else null,
+        stop = stop ?: if (busy) legacyBubbleStop(port.actions::stopRun) else ChatStop.Hidden,
     )
+}
+
+private fun legacyBubbleStop(stop: () -> Unit): ChatStop.Offered = object : ChatStop.Offered {
+    override fun press() = stop()
 }
 
 /** Tells [state] which conversation the page shows, so a hop landing closes the recents. */
@@ -59,7 +67,9 @@ internal fun ObserveBubbleConversation(frame: ChatSurfaceFrame, state: CanvasBub
 internal fun rememberDockedRecents(frame: ChatSurfaceFrame): BubbleRecents? {
     val state = rememberCanvasBubbleState(expanded = true)
     ObserveBubbleConversation(frame, state)
-    val recents = frame.recents ?: return null
+    val recents = frame.recents
+    val port = frame.session.port
+    val stop = port.stop?.collectAsState()?.value ?: return null
     return frame.bubbleRecents(state, recents)
 }
 

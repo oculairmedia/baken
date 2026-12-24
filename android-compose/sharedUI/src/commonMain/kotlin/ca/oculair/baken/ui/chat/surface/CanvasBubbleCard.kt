@@ -59,6 +59,7 @@ import ca.oculair.baken.sharedui.resources.chat_surface_bubble_card_unnamed
 import ca.oculair.baken.sharedui.resources.chat_surface_bubble_collapse
 import ca.oculair.baken.sharedui.resources.chat_surface_recents_close
 import ca.oculair.baken.sharedui.resources.chat_surface_recents_open
+import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.recents.RecentInteractionsList
 import ca.oculair.baken.ui.components.disclosure.LettaFoldButton
 import ca.oculair.baken.ui.icons.LettaIcons
@@ -91,8 +92,8 @@ internal class TouchBubble(
     val composer: @Composable () -> Unit,
     /** The "+"'s recent interactions and their hop; null: the host has none to offer, and there is no "+". */
     val recents: BubbleRecents?,
-    /** Stops the turn from the collapsed bubble; null while nothing runs. */
-    val onStop: (() -> Unit)?,
+    /** The Stop state drawn by the collapsed bubble. */
+    val stop: ChatStop,
 )
 
 /** Where the head is, which the card and the "+" are anchored to. */

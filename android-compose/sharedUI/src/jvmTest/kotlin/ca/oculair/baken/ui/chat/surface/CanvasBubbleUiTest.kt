@@ -30,6 +30,7 @@ import ca.oculair.baken.ui.chat.session.ChatSessionPort
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
+import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.composer.ComposerTestTags
 import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
 import ca.oculair.baken.ui.chat.surface.recents.RECENTS_EMPTY_TAG
@@ -57,7 +58,7 @@ class CanvasBubbleUiTest {
     private val prompt = UiMessage(id = "u1", role = "user", content = "Sketch a kitchen layout.", timestamp = "2026-09-30T18:02:00Z")
     private val reply = UiMessage(id = "a1", role = "assistant", content = "Here's an L-shaped plan.", timestamp = "2026-09-30T18:02:09Z", runId = "run-1")
 
-    private class Port : ChatSessionPort {
+    private class Port(override val stop: MutableStateFlow<ChatStop>? = null) : ChatSessionPort {
         override val uiState = MutableStateFlow(
             ChatUiState(
                 conversationState = ConversationState.Ready("conv-1"),
@@ -252,6 +253,29 @@ class CanvasBubbleUiTest {
         onNodeWithTag(TOUCH_POPUP_TAG).assertExists()
         onNodeWithTag(BUBBLE_STOP_TAG).performClick()
         assertEquals(1, port.recorded.count("stopRun"))
+    }
+
+    @Test
+    fun collapsedBubbleFollowsTheOwnersStopState() = runComposeUiTest {
+        val stop = MutableStateFlow<ChatStop>(ChatStop.Hidden)
+        val port = Port(stop)
+        port.uiState.value = port.uiState.value.copy(messages = persistentListOf(prompt), isStreaming = true)
+        mainClock.autoAdvance = false
+        showTouch(port, Hops())
+        mainClock.advanceTimeBy(SETTLE_MILLIS)
+        onNodeWithTag(TOUCH_POPUP_TAG).assertExists()
+        onAllNodesWithTag(BUBBLE_STOP_TAG).assertCountEquals(0)
+        var pressed = 0
+        stop.value = object : ChatStop.Offered {
+            override fun press() { pressed++ }
+        }
+        mainClock.advanceTimeBy(SETTLE_MILLIS)
+        onNodeWithTag(BUBBLE_STOP_TAG).performClick()
+        assertEquals(1, pressed)
+        stop.value = ChatStop.Stopping
+        mainClock.advanceTimeBy(SETTLE_MILLIS)
+        onAllNodesWithTag(BUBBLE_STOP_TAG).assertCountEquals(0)
+        assertEquals(0, port.recorded.count("stopRun"))
     }
 
     @Test

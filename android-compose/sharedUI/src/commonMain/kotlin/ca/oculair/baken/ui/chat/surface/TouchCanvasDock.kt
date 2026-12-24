@@ -90,12 +90,14 @@ import ca.oculair.baken.sharedui.resources.chat_surface_docked_reply_dismiss
 import ca.oculair.baken.sharedui.resources.chat_surface_docked_reply_expand
 import ca.oculair.baken.sharedui.resources.chat_surface_head
 import ca.oculair.baken.sharedui.resources.chat_surface_head_agent
+import ca.oculair.baken.sharedui.resources.composer_stopping
 import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
 import ca.oculair.baken.ui.components.gesture.SwipeAwayExit
 import ca.oculair.baken.ui.components.gesture.SwipeAwayRelease
 import ca.oculair.baken.ui.components.gesture.SwipeAwaySpec
 import ca.oculair.baken.ui.components.gesture.SwipeAwayThreshold
 import ca.oculair.baken.ui.components.gesture.swipeAway
+import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.composer.CompanionSeatAnchor
 import ca.oculair.baken.ui.chat.surface.composer.LocalCompanionSeatAnchors
 import ca.oculair.baken.ui.mascot.AgentAvatar
@@ -249,7 +251,7 @@ private fun TouchChatHead(content: TouchHeadContent) {
     var dismissedTurn by rememberSaveable { mutableStateOf<String?>(null) }
     var hidden by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(turn.turnKey) { hidden = false }
-    val hasReply = turn.hasReply && turn.dismissKey != dismissedTurn
+    val hasReply = hasPopupContent(turn, bubble?.stop) && turn.dismissKey != dismissedTurn
     // A question waiting in the input tray outranks the reply: the popup steps aside rather than
     // sit under the tray, and comes back once it is answered. The open card says it all itself.
     val popupShown = hasReply && !hidden && !content.inputPending && bubble?.state?.expanded != true
@@ -265,7 +267,7 @@ private fun TouchChatHead(content: TouchHeadContent) {
                 turn,
                 visible = popupShown,
                 dismiss = { dismissedTurn = turn.dismissKey },
-                stop = bubble?.onStop.takeIf { turn.busy },
+                stop = bubble?.stop,
             ),
             content = content,
             placement = PopupPlacement(lane, right, position),
@@ -279,6 +281,9 @@ private fun TouchChatHead(content: TouchHeadContent) {
         if (turn.busy && !turn.hasReply) ThinkingAnnouncement(content.agentName)
     }
 }
+
+private fun hasPopupContent(turn: CollapsedTurn, stop: ChatStop?): Boolean =
+    turn.hasReply || stop is ChatStop.Offered || stop == ChatStop.Stopping
 
 /**
  * The turn as the head's popup tells it. In the canvas bubble the popup also stands for the run
@@ -466,7 +471,7 @@ private fun HeadPopup(reply: PopupTurn, content: TouchHeadContent, placement: Po
  * the turn runs in the canvas bubble, how it is stopped.
  */
 @Immutable
-private class PopupTurn(val turn: CollapsedTurn, val visible: Boolean, val dismiss: () -> Unit, val stop: (() -> Unit)? = null)
+private class PopupTurn(val turn: CollapsedTurn, val visible: Boolean, val dismiss: () -> Unit, val stop: ChatStop? = null)
 
 /**
  * Lays the popup out over the head: as wide as it needs up to [PopupPlacement.maxWidthDp], its
@@ -546,7 +551,11 @@ private fun popupAnnouncement(turn: CollapsedTurn, agentName: String, working: S
 private fun PopupReply(reply: PopupTurn, content: TouchHeadContent, placement: PopupPlacement) {
     val turn = reply.turn
     val openLabel = stringResource(Res.string.chat_surface_docked_reply_expand)
-    val working = if (turn.working) collapsedWorkingLabel(turn) else null
+    val working = when {
+        reply.stop == ChatStop.Stopping -> stringResource(Res.string.composer_stopping)
+        turn.working -> collapsedWorkingLabel(turn)
+        else -> null
+    }
     val announcement = popupAnnouncement(turn, content.agentName, working)
     val onOpen = content.openChat
     Column(
@@ -566,17 +575,19 @@ private fun PopupReply(reply: PopupTurn, content: TouchHeadContent, placement: P
     ) {
         // A short reply hugs its words; the working line and the chip want the full width.
         if (turn.text.isNotBlank()) PopupText(turn, placement, hug = working == null && !turn.needsInput)
-        if (working != null) PopupWorkingRow(working, reply.stop)
+        val offer = reply.stop as? ChatStop.Offered
+        if (working != null) PopupWorkingRow(working, offer)
+        else if (offer != null) BubbleStopButton(offer::press)
         if (turn.needsInput) NeedsInputChip(onOpen)
     }
 }
 
 /** The working line; in the canvas bubble, with Stop at its end (the bar's Stop is not on screen). */
 @Composable
-private fun PopupWorkingRow(working: String, stop: (() -> Unit)?) {
+private fun PopupWorkingRow(working: String, stop: ChatStop.Offered?) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
         Box(Modifier.weight(1f, fill = false)) { WorkingLine(working) }
-        stop?.let { BubbleStopButton(it) }
+        stop?.let { BubbleStopButton(it::press) }
     }
 }
 

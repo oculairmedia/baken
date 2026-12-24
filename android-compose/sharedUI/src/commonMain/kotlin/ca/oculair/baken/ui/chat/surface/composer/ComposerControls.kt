@@ -246,7 +246,7 @@ internal fun ComposerActionButton(
     seat: Dp = LettaDimens.Control.actionButton,
     leadingGap: Dp = 0.dp,
 ) {
-    val stops = model.decisions.action == ComposerAction.Stop
+    val stops = model.decisions.action != ComposerAction.Send
     Box {
         AnimatedVisibility(
             visible = stops || model.composer.hasPayload,
@@ -273,7 +273,7 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
     )
     Surface(
         onClick = rememberActionPress(model, stops),
-        enabled = enabled,
+        enabled = enabled && model.decisions.action != ComposerAction.Stopping,
         modifier = Modifier
             .size(LettaDimens.Control.actionButton)
             .testTag(if (stops) ComposerTestTags.STOP else ComposerTestTags.SEND)
@@ -299,8 +299,10 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
 private fun rememberActionPress(model: ComposerModel, stops: Boolean): () -> Unit {
     val haptics = LocalHaptics.current
     val interruptCooldown = remember { InterruptCooldown() }
+    if (model.decisions.action == ComposerAction.Stopping) return {}
+    val legacyStop = stops && model.decisions.offer == null
     return {
-        if (!stops || interruptCooldown.admit()) {
+        if (!legacyStop || interruptCooldown.admit()) {
             haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
             model.runAction()
         }

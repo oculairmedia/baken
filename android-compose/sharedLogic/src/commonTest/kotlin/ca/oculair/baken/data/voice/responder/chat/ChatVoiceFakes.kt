@@ -10,6 +10,7 @@ import ca.oculair.baken.ui.chat.session.ChatActions
 import ca.oculair.baken.ui.chat.session.ChatComposerUiState
 import ca.oculair.baken.ui.chat.session.ChatSessionPort
 import ca.oculair.baken.ui.chat.session.FakeChatSessionPort
+import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.update
 internal class FakeChatPage : ChatSessionPort {
     private val ui = MutableStateFlow(ChatUiState())
     private val base = FakeChatSessionPort()
+    override var stop: StateFlow<ChatStop>? = null
     var stops = 0
         private set
     var onStop: () -> Unit = {}
