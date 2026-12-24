@@ -12,22 +12,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Result of stopping the App Server reply observed at the press. */
-enum class RunningReplyStop {
-    /** The server accepted the stop. */
-    Accepted,
-    /** The command was sent but the answer is uncertain. */
-    Pending,
-    /** The selected reply has already ended. */
-    Stale,
-    /** The server refused the stop. */
-    Refused,
-    /** There is no observed reply. */
-    Idle,
-    /** There is not enough information to stop a reply. */
-    Unknown,
-}
-
 internal sealed interface StopAnswer {
     data object Accepted : StopAnswer
     data object Pending : StopAnswer

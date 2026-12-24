@@ -19357,6 +19357,18 @@ public final class ca/oculair/baken/data/chat/stop/ChatStop$Stopping : ca/oculai
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/chat/stop/RunningReplyStop : java/lang/Enum {
+	public static final field Accepted Lca/oculair/baken/data/chat/stop/RunningReplyStop;
+	public static final field Idle Lca/oculair/baken/data/chat/stop/RunningReplyStop;
+	public static final field Pending Lca/oculair/baken/data/chat/stop/RunningReplyStop;
+	public static final field Refused Lca/oculair/baken/data/chat/stop/RunningReplyStop;
+	public static final field Stale Lca/oculair/baken/data/chat/stop/RunningReplyStop;
+	public static final field Unknown Lca/oculair/baken/data/chat/stop/RunningReplyStop;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/chat/stop/RunningReplyStop;
+	public static fun values ()[Lca/oculair/baken/data/chat/stop/RunningReplyStop;
+}
+
 public final class ca/oculair/baken/data/chat/tools/CommandMatch {
 	public fun <init> (Lca/oculair/baken/data/chat/tools/CommandPresenter;Lca/oculair/baken/data/chat/tools/shell/ShellCommandLine;)V
 	public final fun getCommand ()Lca/oculair/baken/data/chat/tools/shell/ShellCommandLine;
@@ -80413,18 +80425,6 @@ public final class ca/oculair/baken/data/transport/appserver/stop/ConversationSt
 	public final fun getConversation-EcBLaDw ()Ljava/lang/String;
 	public final fun getRefusals ()Lkotlinx/coroutines/flow/Flow;
 	public final fun stopRunning (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class ca/oculair/baken/data/transport/appserver/stop/RunningReplyStop : java/lang/Enum {
-	public static final field Accepted Lca/oculair/baken/data/transport/appserver/stop/RunningReplyStop;
-	public static final field Idle Lca/oculair/baken/data/transport/appserver/stop/RunningReplyStop;
-	public static final field Pending Lca/oculair/baken/data/transport/appserver/stop/RunningReplyStop;
-	public static final field Refused Lca/oculair/baken/data/transport/appserver/stop/RunningReplyStop;
-	public static final field Stale Lca/oculair/baken/data/transport/appserver/stop/RunningReplyStop;
-	public static final field Unknown Lca/oculair/baken/data/transport/appserver/stop/RunningReplyStop;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/stop/RunningReplyStop;
-	public static fun values ()[Lca/oculair/baken/data/transport/appserver/stop/RunningReplyStop;
 }
 
 public final class ca/oculair/baken/data/transport/appserver/stop/SessionChatStops {

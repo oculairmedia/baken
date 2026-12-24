@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.transport.appserver.stop
 
 import ca.oculair.baken.data.chat.stop.ChatStop
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.transport.iroh.IrohChannelTransport
 
 import ca.oculair.baken.data.model.AgentId

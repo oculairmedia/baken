@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
-import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.chat.sentruns.IdentifiedChatSend
 import ca.oculair.baken.data.chat.sentruns.IdentifiedPipelineSend

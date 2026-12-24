@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
-import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.transport.WsChatBridge

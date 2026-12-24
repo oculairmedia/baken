@@ -967,6 +967,21 @@ final enum class ca.oculair.baken.data.chat.send/ServerQueueBlocker : kotlin/Enu
     final fun values(): kotlin/Array<ca.oculair.baken.data.chat.send/ServerQueueBlocker> // ca.oculair.baken.data.chat.send/ServerQueueBlocker.values|values#static(){}[0]
 }
 
+final enum class ca.oculair.baken.data.chat.stop/RunningReplyStop : kotlin/Enum<ca.oculair.baken.data.chat.stop/RunningReplyStop> { // ca.oculair.baken.data.chat.stop/RunningReplyStop|null[0]
+    enum entry Accepted // ca.oculair.baken.data.chat.stop/RunningReplyStop.Accepted|null[0]
+    enum entry Idle // ca.oculair.baken.data.chat.stop/RunningReplyStop.Idle|null[0]
+    enum entry Pending // ca.oculair.baken.data.chat.stop/RunningReplyStop.Pending|null[0]
+    enum entry Refused // ca.oculair.baken.data.chat.stop/RunningReplyStop.Refused|null[0]
+    enum entry Stale // ca.oculair.baken.data.chat.stop/RunningReplyStop.Stale|null[0]
+    enum entry Unknown // ca.oculair.baken.data.chat.stop/RunningReplyStop.Unknown|null[0]
+
+    final val entries // ca.oculair.baken.data.chat.stop/RunningReplyStop.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<ca.oculair.baken.data.chat.stop/RunningReplyStop> // ca.oculair.baken.data.chat.stop/RunningReplyStop.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): ca.oculair.baken.data.chat.stop/RunningReplyStop // ca.oculair.baken.data.chat.stop/RunningReplyStop.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<ca.oculair.baken.data.chat.stop/RunningReplyStop> // ca.oculair.baken.data.chat.stop/RunningReplyStop.values|values#static(){}[0]
+}
+
 final enum class ca.oculair.baken.data.chat.tools.steps/ToolActivity : kotlin/Enum<ca.oculair.baken.data.chat.tools.steps/ToolActivity> { // ca.oculair.baken.data.chat.tools.steps/ToolActivity|null[0]
     enum entry Called // ca.oculair.baken.data.chat.tools.steps/ToolActivity.Called|null[0]
     enum entry Delegated // ca.oculair.baken.data.chat.tools.steps/ToolActivity.Delegated|null[0]
@@ -4565,21 +4580,6 @@ final enum class ca.oculair.baken.data.transport.api/HostTurnState : kotlin/Enum
 
     final fun valueOf(kotlin/String): ca.oculair.baken.data.transport.api/HostTurnState // ca.oculair.baken.data.transport.api/HostTurnState.valueOf|valueOf#static(kotlin.String){}[0]
     final fun values(): kotlin/Array<ca.oculair.baken.data.transport.api/HostTurnState> // ca.oculair.baken.data.transport.api/HostTurnState.values|values#static(){}[0]
-}
-
-final enum class ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop : kotlin/Enum<ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop> { // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop|null[0]
-    enum entry Accepted // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop.Accepted|null[0]
-    enum entry Idle // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop.Idle|null[0]
-    enum entry Pending // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop.Pending|null[0]
-    enum entry Refused // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop.Refused|null[0]
-    enum entry Stale // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop.Stale|null[0]
-    enum entry Unknown // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop.Unknown|null[0]
-
-    final val entries // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop> // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop> // ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop.values|values#static(){}[0]
 }
 
 final enum class ca.oculair.baken.data.transport.appserver/AppServerChannel : kotlin/Enum<ca.oculair.baken.data.transport.appserver/AppServerChannel> { // ca.oculair.baken.data.transport.appserver/AppServerChannel|null[0]
@@ -42948,7 +42948,7 @@ final class ca.oculair.baken.data.chat.runtime/SubagentStack { // ca.oculair.bak
 }
 
 final class ca.oculair.baken.data.chat.send/ChatSendCoordinator { // ca.oculair.baken.data.chat.send/ChatSendCoordinator|null[0]
-    constructor <init>(kotlinx.coroutines/CoroutineScope, kotlin/String, kotlin/Function0<ca.oculair.baken.data.model/LettaConfig?>, ca.oculair.baken.data.transport/WsChatBridge, ca.oculair.baken.data.timeline.api/TimelineExternalTransportWriter, ca.oculair.baken.data.repository.api/IConversationRepository, ca.oculair.baken.data.chat.send/ChatSendUiSink, kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/String?>, kotlin/Function1<kotlin/String, kotlin/Unit>, kotlin/Function1<kotlin/String, kotlin/Unit>, kotlin/Function0<kotlin/String>, kotlin/Function0<kotlin/String>, kotlin.coroutines/SuspendFunction1<kotlin.collections/List<ca.oculair.baken.data.chat.send/ScopedRuntimeEvent>, kotlin/Unit> = ..., kotlin.coroutines/SuspendFunction1<kotlin/String, kotlin/Unit> = ..., kotlin.coroutines/SuspendFunction1<ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.transport.appserver.stop/RunningReplyStop> = ...) // ca.oculair.baken.data.chat.send/ChatSendCoordinator.<init>|<init>(kotlinx.coroutines.CoroutineScope;kotlin.String;kotlin.Function0<ca.oculair.baken.data.model.LettaConfig?>;ca.oculair.baken.data.transport.WsChatBridge;ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter;ca.oculair.baken.data.repository.api.IConversationRepository;ca.oculair.baken.data.chat.send.ChatSendUiSink;kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.String?>;kotlin.Function1<kotlin.String,kotlin.Unit>;kotlin.Function1<kotlin.String,kotlin.Unit>;kotlin.Function0<kotlin.String>;kotlin.Function0<kotlin.String>;kotlin.coroutines.SuspendFunction1<kotlin.collections.List<ca.oculair.baken.data.chat.send.ScopedRuntimeEvent>,kotlin.Unit>;kotlin.coroutines.SuspendFunction1<kotlin.String,kotlin.Unit>;kotlin.coroutines.SuspendFunction1<ca.oculair.baken.data.model.ConversationId,ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop>){}[0]
+    constructor <init>(kotlinx.coroutines/CoroutineScope, kotlin/String, kotlin/Function0<ca.oculair.baken.data.model/LettaConfig?>, ca.oculair.baken.data.transport/WsChatBridge, ca.oculair.baken.data.timeline.api/TimelineExternalTransportWriter, ca.oculair.baken.data.repository.api/IConversationRepository, ca.oculair.baken.data.chat.send/ChatSendUiSink, kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/String?>, kotlin/Function1<kotlin/String, kotlin/Unit>, kotlin/Function1<kotlin/String, kotlin/Unit>, kotlin/Function0<kotlin/String>, kotlin/Function0<kotlin/String>, kotlin.coroutines/SuspendFunction1<kotlin.collections/List<ca.oculair.baken.data.chat.send/ScopedRuntimeEvent>, kotlin/Unit> = ..., kotlin.coroutines/SuspendFunction1<kotlin/String, kotlin/Unit> = ..., kotlin.coroutines/SuspendFunction1<ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.chat.stop/RunningReplyStop> = ...) // ca.oculair.baken.data.chat.send/ChatSendCoordinator.<init>|<init>(kotlinx.coroutines.CoroutineScope;kotlin.String;kotlin.Function0<ca.oculair.baken.data.model.LettaConfig?>;ca.oculair.baken.data.transport.WsChatBridge;ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter;ca.oculair.baken.data.repository.api.IConversationRepository;ca.oculair.baken.data.chat.send.ChatSendUiSink;kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.String?>;kotlin.Function1<kotlin.String,kotlin.Unit>;kotlin.Function1<kotlin.String,kotlin.Unit>;kotlin.Function0<kotlin.String>;kotlin.Function0<kotlin.String>;kotlin.coroutines.SuspendFunction1<kotlin.collections.List<ca.oculair.baken.data.chat.send.ScopedRuntimeEvent>,kotlin.Unit>;kotlin.coroutines.SuspendFunction1<kotlin.String,kotlin.Unit>;kotlin.coroutines.SuspendFunction1<ca.oculair.baken.data.model.ConversationId,ca.oculair.baken.data.chat.stop.RunningReplyStop>){}[0]
 
     final val eventSubscription // ca.oculair.baken.data.chat.send/ChatSendCoordinator.eventSubscription|{}eventSubscription[0]
         final fun <get-eventSubscription>(): ca.oculair.baken.data.chat.send/ChatSendEventSubscription // ca.oculair.baken.data.chat.send/ChatSendCoordinator.eventSubscription.<get-eventSubscription>|<get-eventSubscription>(){}[0]

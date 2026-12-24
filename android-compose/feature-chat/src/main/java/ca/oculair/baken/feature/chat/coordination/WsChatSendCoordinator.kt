@@ -1,6 +1,6 @@
 package ca.oculair.baken.feature.chat.coordination
 
-import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.ChatSendCoordinator
 import ca.oculair.baken.data.chat.send.ChatSendQueueControls
 import ca.oculair.baken.data.chat.send.ConversationSendQueue

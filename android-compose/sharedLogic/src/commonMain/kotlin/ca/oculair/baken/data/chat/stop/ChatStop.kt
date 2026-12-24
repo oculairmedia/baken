@@ -17,3 +17,19 @@ sealed interface ChatStop {
     /** The stop was asked for and the reply has not ended yet. */
     data object Stopping : ChatStop
 }
+
+/** Result of stopping the App Server reply observed at the press. */
+enum class RunningReplyStop {
+    /** The server accepted the stop. */
+    Accepted,
+    /** The command was sent but the answer is uncertain. */
+    Pending,
+    /** The selected reply has already ended. */
+    Stale,
+    /** The server refused the stop. */
+    Refused,
+    /** There is no observed reply. */
+    Idle,
+    /** There is not enough information to stop a reply. */
+    Unknown,
+}

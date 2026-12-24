@@ -1,6 +1,6 @@
 package ca.oculair.baken.feature.chat.screen
 
-import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import android.content.Context
 import ca.oculair.baken.data.chat.stop.ChatStop

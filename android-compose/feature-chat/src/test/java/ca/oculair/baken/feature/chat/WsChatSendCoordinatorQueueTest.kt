@@ -1,6 +1,6 @@
 package ca.oculair.baken.feature.chat
 
-import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.QueueConversationId
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.Conversation
