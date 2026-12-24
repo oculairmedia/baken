@@ -1,7 +1,5 @@
 // Klib ABI Dump
 // Targets: [mingwX64.hostNative, wasmJs]
-// Targets: [mingwX64.hostNative]
-// Targets: [wasmJs]
 // Rendering settings:
 // - Signature version: 2
 // - Show manifest properties: true
@@ -94726,6 +94724,7 @@ final suspend fun ca.oculair.baken.data.transport.appserver/openAppServerWebSock
 final suspend fun ca.oculair.baken.ui.chat.render/chatSearchRemoteHits(ca.oculair.baken.data.model/AgentId, kotlin/String, kotlin.coroutines/SuspendFunction1<ca.oculair.baken.data.model/MessageSearchRequest, kotlin.collections/List<ca.oculair.baken.data.model/ParsedSearchMessage>>): kotlin.collections/List<ca.oculair.baken.data.model/ParsedSearchMessage> // ca.oculair.baken.ui.chat.render/chatSearchRemoteHits|chatSearchRemoteHits(ca.oculair.baken.data.model.AgentId;kotlin.String;kotlin.coroutines.SuspendFunction1<ca.oculair.baken.data.model.MessageSearchRequest,kotlin.collections.List<ca.oculair.baken.data.model.ParsedSearchMessage>>){}[0]
 final suspend inline fun <#A: kotlin/Any?> ca.oculair.baken.util/runCatchingCancellable(kotlin.coroutines/SuspendFunction0<#A>): kotlin/Result<#A> // ca.oculair.baken.util/runCatchingCancellable|runCatchingCancellable(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]
 
+// Targets: [mingwX64.hostNative]
 final class ca.oculair.baken.data.timeline/PendingTimelinePersistenceDelta : kotlinx.atomicfu.locks/SynchronizedObject { // ca.oculair.baken.data.timeline/PendingTimelinePersistenceDelta|null[0]
     constructor <init>() // ca.oculair.baken.data.timeline/PendingTimelinePersistenceDelta.<init>|<init>(){}[0]
 
@@ -94770,6 +94769,7 @@ final class ca.oculair.baken.data.timeline/PendingTimelinePersistenceDelta : kot
     }
 }
 
+// Targets: [wasmJs]
 final class ca.oculair.baken.data.timeline/PendingTimelinePersistenceDelta { // ca.oculair.baken.data.timeline/PendingTimelinePersistenceDelta|null[0]
     constructor <init>() // ca.oculair.baken.data.timeline/PendingTimelinePersistenceDelta.<init>|<init>(){}[0]
 
