@@ -955,6 +955,10 @@ accidental encoding. Keep frame contracts in `data.transport` and byte framing i
 
 Channel/control interfaces consumed by session, chat and repository code. Explicit no-op/unavailable implementations support hosts lacking a particular connection capability. Keep unsupported optional operations explicit rather than simulating them; implement [IChannelTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-i-channel-transport/index.html) and opt into capability interfaces such as [CronControlTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-cron-control-transport/index.html) or [LivenessProbingChannelTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-liveness-probing-channel-transport/index.html) only when supported.
 
+# Package ca.oculair.baken.data.transport.appserver.turn
+
+The App Server's own turn identity and the definite outcomes of stopping a named turn.
+
 # Package ca.oculair.baken.data.transport.appserver
 
 App Server commands/frames, correlated requests, WebSocket transport and client adapters. Generations/retry classes constrain replay; workspace/provider operations share client boundaries with chat. Keep blind retries of non-idempotent operations outside client dispatch; supply a connection through [AppServerTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.appserver/-app-server-transport/index.html) and adapt it with [AppServerTransportAdapter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.appserver/-app-server-transport-adapter/index.html).
