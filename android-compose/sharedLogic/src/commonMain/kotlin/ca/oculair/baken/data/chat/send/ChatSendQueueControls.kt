@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
+import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.transport.WsChatBridge
@@ -48,6 +49,8 @@ internal class CoordinatorQueueTurns(
     private val lock: Mutex,
     private val bridge: WsChatBridge,
     private val dispatchSend: suspend (QueuedChatSend, Boolean) -> Boolean,
+    private val stopReply: suspend (QueueConversationId) -> RunningReplyStop,
+    private val onSteerRefused: (QueueConversationId) -> Unit,
 ) : QueuedSendTurns {
     override suspend fun <T> serialized(block: suspend () -> T): T = lock.withLock { block() }
 
@@ -55,6 +58,10 @@ internal class CoordinatorQueueTurns(
         bridge.hasActiveChatTurn(conversationId.value)
 
     override fun abortTurn(conversationId: QueueConversationId): Deferred<TurnStopOutcome>? = bridge.cancel(conversationId.value)
+
+    override suspend fun stopRunningReply(conversationId: QueueConversationId) = stopReply(conversationId)
+
+    override fun steerRefused(conversationId: QueueConversationId) = onSteerRefused(conversationId)
 
     override suspend fun dispatch(item: QueuedChatSend, clearComposer: Boolean): Boolean = dispatchSend(item, clearComposer)
 

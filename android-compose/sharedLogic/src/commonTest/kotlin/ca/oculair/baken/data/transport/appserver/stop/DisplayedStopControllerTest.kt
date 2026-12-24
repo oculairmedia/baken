@@ -6,6 +6,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.toList
@@ -55,6 +56,27 @@ class DisplayedStopControllerTest {
     private fun TestScope.answer(value: StopAnswer) {
         replies.trySend(value)
         runCurrent()
+    }
+
+    @Test fun sendNowJoinsExactStopAndDoesNotRetarget() = runTest {
+        start()
+        val first = async { controller.stopRunning() }
+        runCurrent()
+        assertEquals(t, calls.single().first)
+        val duplicate = async { controller.stopRunning() }
+        runCurrent()
+        show(StopAvailability.Offered(u))
+        answer(StopAnswer.Stale)
+        assertEquals(RunningReplyStop.Stale, first.await())
+        assertEquals(RunningReplyStop.Stale, duplicate.await())
+        assertEquals(listOf(t), calls.map { it.first })
+    }
+
+    @Test fun sendNowWithUnknownStateDoesNotSendACommand() = runTest {
+        start()
+        show(unknown)
+        assertEquals(RunningReplyStop.Unknown, controller.stopRunning())
+        assertEquals(emptyList(), calls)
     }
 
     @Test fun offersCompareByHandle() = runTest {

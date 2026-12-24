@@ -1,5 +1,6 @@
 package ca.oculair.baken.feature.chat.coordination
 
+import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.ChatSendCoordinator
 import ca.oculair.baken.data.chat.send.ChatSendQueueControls
 import ca.oculair.baken.data.chat.send.ConversationSendQueue
@@ -57,6 +58,7 @@ internal class WsChatSendCoordinator(
     private val backendDescriptor: () -> BackendDescriptor? = { null },
     private val runtimeEventSink: suspend (List<RuntimeEventDraft>) -> Unit = {},
     prepareConversation: suspend (String) -> Unit = {},
+    stopRunningReply: suspend (ca.oculair.baken.data.model.ConversationId) -> RunningReplyStop = { RunningReplyStop.Unknown },
 ) {
     var isTurnActive: () -> Boolean = { uiState.value.isStreaming }
 
@@ -172,6 +174,7 @@ internal class WsChatSendCoordinator(
         setActiveConversationId = setActiveConversationId,
         startTimelineObserver = startTimelineObserver,
         prepareConversation = prepareConversation,
+        stopRunningReply = stopRunningReply,
         clientVersion = { clientVersionProvider.clientVersion },
         otidGenerator = { "cm-android-${UUID.randomUUID()}" },
         recordRuntimeEvents = ::recordRuntimeEvents,

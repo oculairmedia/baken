@@ -23,6 +23,7 @@ internal class DesktopCanonicalSendBindings(
     val setActiveConversationId: (String) -> Unit,
     val startTimelineObserver: (String) -> Unit,
     val clientVersion: () -> String,
+    val stops: ca.oculair.baken.data.transport.appserver.stop.SessionChatStops,
 )
 
 /**
@@ -61,6 +62,10 @@ internal class DesktopCanonicalChatSend(
             setActiveConversationId = bindings.setActiveConversationId,
             startTimelineObserver = bindings.startTimelineObserver,
             clientVersion = bindings.clientVersion,
+            prepareConversation = { bindings.stops.owner(ca.oculair.baken.data.model.AgentId(agentId), ca.oculair.baken.data.model.ConversationId(it)) },
+            stopRunningReply = { conversation ->
+                bindings.stops.owner(ca.oculair.baken.data.model.AgentId(agentId), conversation).stopRunning()
+            },
             otidGenerator = { "${ca.oculair.baken.data.model.IdFormats.COMPOSER_MESSAGE_PREFIX}desktop-${UUID.randomUUID()}" },
         )
     }

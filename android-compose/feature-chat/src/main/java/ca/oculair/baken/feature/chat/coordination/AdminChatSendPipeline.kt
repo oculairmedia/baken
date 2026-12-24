@@ -1,5 +1,6 @@
 package ca.oculair.baken.feature.chat.coordination
 
+import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.AskUserQuestion
 import ca.oculair.baken.data.model.BackendKind
@@ -47,6 +48,7 @@ internal data class AdminChatSendHooks(
      * folds these through the shared run-phase reducer so the registry carries honest phases;
      * the pipeline itself stays a wire and owns no presence logic.
      */
+    val stopRunningReply: suspend (ca.oculair.baken.data.model.ConversationId) -> RunningReplyStop,
     val runtimeEventObserver: (List<ca.oculair.baken.runtime.RuntimeEventDraft>) -> Unit = {},
 )
 
@@ -102,6 +104,7 @@ internal class AdminChatSendPipeline(
             setActiveConversationId = setActiveConversationId,
             startTimelineObserver = startTimelineObserver,
             clientVersionProvider = clientVersionProvider,
+            stopRunningReply = hooks.stopRunningReply,
             prepareConversation = { conversation -> selectedOwner?.ready(conversation) },
             backendDescriptor = {
                 selectedOwner?.let { it.requireCurrent(); it.descriptor } ?: sessionManager.current.backendDescriptor

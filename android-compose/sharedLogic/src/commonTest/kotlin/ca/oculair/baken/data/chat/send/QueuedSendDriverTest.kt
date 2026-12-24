@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
+import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import ca.oculair.baken.util.Telemetry
@@ -595,6 +596,10 @@ class QueuedSendDriverTest {
         override suspend fun <T> serialized(block: suspend () -> T): T = lock.withLock { block() }
         override fun hasActiveTurn(conversationId: QueueConversationId): Boolean = busy
         // Like the transport: an outcome only for a conversation with an active turn.
+        override suspend fun stopRunningReply(conversationId: QueueConversationId): RunningReplyStop =
+            if (hasActiveTurn(conversationId) && abortTurn(conversationId) != null) RunningReplyStop.Accepted
+            else RunningReplyStop.Idle
+
         override fun abortTurn(conversationId: QueueConversationId): Deferred<TurnStopOutcome>? {
             aborted += conversationId
             return if (busy) CompletableDeferred(TurnStopOutcome.Stopped) else null

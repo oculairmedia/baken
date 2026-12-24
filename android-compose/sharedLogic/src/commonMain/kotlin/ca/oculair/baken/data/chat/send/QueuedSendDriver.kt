@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
+import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.util.Telemetry
@@ -10,6 +11,8 @@ import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
@@ -27,6 +30,12 @@ internal interface QueuedSendTurns {
 
     /** Asks the transport to stop [conversationId]'s turn; null when it had none to stop. */
     fun abortTurn(conversationId: QueueConversationId): Deferred<TurnStopOutcome>?
+
+    /** Stops the reply observed for this conversation. */
+    suspend fun stopRunningReply(conversationId: QueueConversationId): RunningReplyStop
+
+    /** Reports one refused Send now request. */
+    fun steerRefused(conversationId: QueueConversationId) = Unit
 
     /** Dispatches [item] as a new turn (optimistic row included); false when not accepted. Locked. */
     suspend fun dispatch(item: QueuedChatSend, clearComposer: Boolean = false): Boolean
@@ -68,6 +77,8 @@ internal class QueuedSendDriver(
     /** Fast retirement retry cadence before capped backoff begins. */
     data class DrainRetry(val delayMs: Long = DRAIN_RETRY_DELAY_MS, val attempts: Int = DRAIN_RETRY_ATTEMPTS)
 
+    private val requestingSteer = mutableSetOf<QueueConversationId>()
+    private val steerTerminal = mutableSetOf<QueueConversationId>()
     private val stopHolds = mutableMapOf<QueueConversationId, Long>()
     private var nextStopHold = 0L
     private val drainLock = SynchronizedObject()
@@ -124,6 +135,7 @@ internal class QueuedSendDriver(
 
     /** The conversation's turn reached its terminal (caller holds the turn lock). */
     suspend fun onTurnFinishedLocked(conversationId: QueueConversationId) {
+        if (conversationId in requestingSteer) steerTerminal.add(conversationId)
         otherClientHold.reset(conversationId)
         if (queue.hasItems(conversationId)) drainLocked(conversationId)
     }
@@ -135,11 +147,15 @@ internal class QueuedSendDriver(
     fun holdForOtherClientLocked(item: QueuedChatSend) {
         queue.holdForOtherClient(item)
         report(QueueEvent.HeldByOtherClient, item.conversationId, item.id)
-        otherClientHold.schedule(item.conversationId)
+        if (item.conversationId !in requestingSteer) otherClientHold.schedule(item.conversationId)
     }
 
     /** A terminal this device does not own: another client's turn may have ended, so try again. */
-    suspend fun onForeignTerminalLocked(alreadyDrained: QueueConversationId? = null) {
+    suspend fun onForeignTerminalLocked(
+        alreadyDrained: QueueConversationId? = null,
+        ended: QueueConversationId? = null,
+    ) {
+        if (ended != null && ended in requestingSteer) steerTerminal.add(ended)
         queue.state.value.keys.toList().forEach {
             when {
                 queue.queueFor(it).heldByOtherClient -> releaseOtherClientHoldLocked(it)
@@ -225,23 +241,47 @@ internal class QueuedSendDriver(
      * Makes [id] the next message to run and ends the current turn so it runs now. Items it
      * jumps keep their order behind it. With no turn running it simply drains.
      */
-    suspend fun sendNow(id: QueuedSendId): Boolean = turns.serialized {
-        val conversationId = queue.conversationOf(id) ?: return@serialized false
-        val head = queue.queueFor(conversationId).items.firstOrNull()
-        if (head?.executing == true) return@serialized false
-        if (head?.failure != null && head.id != id) return@serialized false
-        stopHolds.remove(conversationId)
-        queue.promote(id)
-        queue.resume(conversationId)
-        queue.releaseOtherClientHold(conversationId)
-        report(QueueEvent.SendNow, conversationId, id)
-        // An aborted turn drains from its own terminal; without one, drain now.
-        if (!abortRunningTurn(conversationId)) drainLocked(conversationId)
-        true
+    suspend fun sendNow(id: QueuedSendId): Boolean {
+        val conversationId = turns.serialized { prepareSendNow(id) } ?: return false
+        var answer: RunningReplyStop? = null
+        try {
+            answer = turns.stopRunningReply(conversationId)
+        } finally {
+            withContext(NonCancellable) {
+                turns.serialized { settleSendNow(conversationId, answer) }
+            }
+        }
+        return true
     }
 
-    private fun abortRunningTurn(conversationId: QueueConversationId): Boolean =
-        turns.hasActiveTurn(conversationId) && turns.abortTurn(conversationId) != null
+    private suspend fun settleSendNow(conversationId: QueueConversationId, answer: RunningReplyStop?) {
+        requestingSteer.remove(conversationId)
+        val terminal = steerTerminal.remove(conversationId)
+        when {
+            answer == RunningReplyStop.Refused -> turns.steerRefused(conversationId)
+            terminal || answer == RunningReplyStop.Idle || answer == RunningReplyStop.Stale -> {
+                queue.releaseOtherClientHold(conversationId)
+                drainLocked(conversationId)
+            }
+        }
+    }
+
+    private fun prepareSendNow(id: QueuedSendId): QueueConversationId? {
+        val conversationId = queue.conversationOf(id) ?: return null
+        val head = queue.queueFor(conversationId).items.firstOrNull()
+        if (head?.executing == true || conversationId in requestingSteer) return null
+        if (head?.failure != null && head.id != id) return null
+        stopHolds.remove(conversationId)
+        requestingSteer.add(conversationId)
+        queue.promote(id)
+        queue.resume(conversationId)
+        otherClientHold.cancel(conversationId)
+        otherClientHold.reset(conversationId)
+        cancelDrain(conversationId)
+        queue.releaseOtherClientHold(conversationId)
+        report(QueueEvent.SendNow, conversationId, id)
+        return conversationId
+    }
 
     /** Runs the head now, interrupting any pending backoff on a readiness signal. */
     private suspend fun drainLocked(conversationId: QueueConversationId) {
@@ -292,6 +332,7 @@ internal class QueuedSendDriver(
 
     /** True when the drain is finished (dispatched, or nothing runnable); false to retry. */
     private suspend fun drainOnceLocked(conversationId: QueueConversationId): Boolean {
+        if (conversationId in requestingSteer) return true
         val next = runnableHead(conversationId)?.takeUnless { it.executing } ?: return true
         if (turns.hasActiveTurn(conversationId)) return false
         if (next.kind is QueuedKind.Move) {

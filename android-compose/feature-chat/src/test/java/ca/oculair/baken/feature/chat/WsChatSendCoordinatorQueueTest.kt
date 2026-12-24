@@ -1,5 +1,6 @@
 package ca.oculair.baken.feature.chat
 
+import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.QueueConversationId
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.Conversation
@@ -119,7 +120,7 @@ class WsChatSendCoordinatorQueueTest {
     }
 
     @Test
-    fun `send now aborts the running turn and runs the chosen message first`() = runTest {
+    fun `send now uses exact stop and runs the chosen message first`() = runTest {
         val rig = QueueRig(this, BridgeScript(sendResults = listOf(false)))
         rig.coordinator.send("first").join()
         rig.coordinator.send("second").join()
@@ -128,7 +129,8 @@ class WsChatSendCoordinatorQueueTest {
 
         rig.coordinator.sendQueue.sendNow(second.id).join()
         runCurrent()
-        verify(exactly = 1) { rig.bridge.cancel("conv-1") }
+        verify(exactly = 0) { rig.bridge.cancel(any()) }
+        assertEquals(listOf("conv-1"), rig.exactStops)
         assertEquals(listOf("second", "first"), rig.visibleQueueTexts())
 
         every { rig.bridge.send(any(), any(), any(), any(), any(), any()) } returns true
@@ -156,6 +158,7 @@ class WsChatSendCoordinatorQueueTest {
         val timeline = FakeTimelineExternalTransportWriter()
         val uiState = MutableStateFlow(ChatUiState(agentName = "Agent"))
         val bridge: WsChatBridge = scriptedBridge(script) { busy }
+        val exactStops = mutableListOf<String>()
         val coordinator = WsChatSendCoordinator(
             scope = scope.backgroundScope,
             agentId = AGENT,
@@ -169,6 +172,10 @@ class WsChatSendCoordinatorQueueTest {
             setActiveConversationId = {},
             startTimelineObserver = {},
             clientVersionProvider = CLIENT_VERSION,
+            stopRunningReply = { conversation ->
+                exactStops += conversation.value
+                RunningReplyStop.Accepted
+            },
         )
 
         fun visibleQueueTexts(): List<String> = uiState.value.sendQueue.items.map { it.text }

@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
+import ca.oculair.baken.data.transport.appserver.stop.RunningReplyStop
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.chat.sentruns.IdentifiedChatSend
 import ca.oculair.baken.data.chat.sentruns.IdentifiedPipelineSend
@@ -77,6 +78,7 @@ class ChatSendCoordinator(
     private val otidGenerator: () -> String,
     recordRuntimeEvents: suspend (List<ScopedRuntimeEvent>) -> Unit = {},
     private val prepareConversation: suspend (String) -> Unit = {},
+    private val stopRunningReply: suspend (ConversationId) -> RunningReplyStop = { RunningReplyStop.Unknown },
 ) {
     // Send acceptance, transport events, and cleanup all mutate one ownership graph. Serializing
     // their suspend paths makes the lifecycle decision and the matching UI/OTID mutation atomic.
@@ -90,7 +92,11 @@ class ChatSendCoordinator(
     // letta-mobile-1n5py: messages sent while their conversation is busy wait here, unbounded,
     // and run in order once the turn ahead ends. See [QueuedSendDriver].
     private val queuedSends = ChatSendQueue()
-    private val queueTurns = CoordinatorQueueTurns(turnStateMutex, wsChatBridge, ::dispatchPendingSend)
+    private val queueTurns = CoordinatorQueueTurns(
+        turnStateMutex, wsChatBridge, ::dispatchPendingSend,
+        stopReply = { stopRunningReply(ConversationId(it.value)) },
+        onSteerRefused = { foreground.error(ConversationId(it.value), "Could not stop this reply.") },
+    )
     private val queueDriver = QueuedSendDriver(scope, queuedSends, queueTurns)
 
     private val serverQueueMarks = ServerQueueMarks(
@@ -713,7 +719,10 @@ class ChatSendCoordinator(
     private suspend fun recordRunStateOnly(event: WsTimelineEvent.RunActivity) {
         runtimeEventBatcher.enqueue(event, namedOrLastActive(event.conversationId))
         val phase = event.payload as? ca.oculair.baken.runtime.RuntimeEventPayload.LoopPhaseChanged
-        if (phase?.status == LOOP_WAITING_ON_INPUT) queueDriver.onForeignTerminalLocked()
+        if (phase?.status == LOOP_WAITING_ON_INPUT) {
+            val ended = event.conversationId?.let(::QueueConversationId)
+            queueDriver.onForeignTerminalLocked(ended = ended)
+        }
     }
 
     /** A frame's own (alias-resolved) conversation, else the conversation this chat last sent on. */

@@ -71,6 +71,7 @@ class DesktopCanonicalTimelineHost(
                 // observer the Android host starts here already exists by the time this is called.
                 startTimelineObserver = {},
                 clientVersion = send.clientVersion,
+                stops = ca.oculair.baken.data.transport.appserver.stop.SessionChatStops(send.frameSource, send.scope),
             ),
         )
         controller.canonicalSendFor = coordinators::forAgent
