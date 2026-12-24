@@ -83,3 +83,81 @@ async fn desktop_direct_generation() {
             .is_err()
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn desktop_reconnect() {
+    let group = constellation();
+    let dir = tempfile::tempdir().expect("dir");
+    let a = address();
+    let b = address();
+    let session = "1".repeat(32);
+    let add = "2".repeat(64);
+    let make = |seed, bind_addr| {
+        CoreNode::new(
+            options(
+                &dir.path().join(format!("node-{seed}")),
+                &group.id,
+                vec![group.genesis.clone(), group.add.clone()],
+            ),
+            Transport::Iroh {
+                bind_addr,
+                relays: vec![],
+            },
+            Arc::new(ReadyHost::default()),
+            Hooks::new(seed),
+        )
+        .expect("node")
+    };
+    let host = make(1, a.clone());
+    let pc = make(2, b.clone());
+    host.start_desktop(peer(2, &b), session.clone(), add.clone(), false)
+        .await
+        .expect("accept");
+    assert!(host.authorize_desktop(session.clone()).is_err());
+    assert!(host.connect(peer(2, &b)).await.is_err());
+    pc.start_desktop(peer(1, &a), session.clone(), add.clone(), true)
+        .await
+        .expect("dial");
+    for node in [&host, &pc] {
+        assert_eq!(event(node, &session).await, Some(Event::Matched));
+    }
+    assert!(host.connect(peer(2, &b)).await.is_err());
+    for node in [&host, &pc] {
+        node.authorize_desktop(session.clone()).expect("authorize");
+    }
+    let agent = "agent-test".to_string();
+    host.create_agent(agent.clone()).await.expect("create");
+    assert!(
+        host.set_desktop_readiness(agent.clone(), session.clone(), "ready".into())
+            .is_err()
+    );
+    assert!(
+        host.set_desktop_readiness("unknown".into(), session.clone(), "READY".into())
+            .is_err()
+    );
+    host.set_desktop_readiness(agent.clone(), session.clone(), "READY".into())
+        .expect("ready");
+    for node in [&host, &pc] {
+        node.stop().await.expect("stop");
+    }
+    let fresh = "3".repeat(32);
+    host.start_desktop(peer(2, &b), fresh.clone(), add.clone(), false)
+        .await
+        .expect("accept");
+    pc.start_desktop(peer(1, &a), fresh.clone(), add, true)
+        .await
+        .expect("dial");
+    for node in [&host, &pc] {
+        assert_eq!(event(node, &fresh).await, Some(Event::Matched));
+        node.authorize_desktop(fresh.clone()).expect("authorize");
+    }
+    assert!(
+        host.set_desktop_readiness(agent.clone(), session, "READY".into())
+            .is_err()
+    );
+    host.set_desktop_readiness(agent, fresh, "READY".into())
+        .expect("fresh");
+    for node in [&host, &pc] {
+        node.stop().await.expect("stop");
+    }
+}

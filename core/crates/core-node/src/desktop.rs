@@ -32,7 +32,7 @@ enum Phase {
     Waiting,
     Exchanging,
     Matched,
-    Authorized,
+    Authorized(std::collections::BTreeMap<super::LogId, String>),
     Ended,
 }
 
@@ -97,8 +97,30 @@ impl Session {
         if *phase != Phase::Matched {
             return false;
         }
-        *phase = Phase::Authorized;
+        *phase = Phase::Authorized(std::collections::BTreeMap::new());
         self.gate.authorized.store(true, Ordering::Release);
+        true
+    }
+    /// Publish only for a live authorized attempt.
+    #[must_use]
+    pub fn set_readiness(&self, agent: &super::AgentId, state: &str) -> bool {
+        if !matches!(
+            state,
+            "READY"
+                | "NOT_ADMITTED"
+                | "NOT_LINKED"
+                | "WRITER_UNAVAILABLE"
+                | "NOT_CAUGHT_UP"
+                | "RUNTIME_MISMATCH"
+                | "PROVIDER_UNAVAILABLE"
+        ) {
+            return false;
+        }
+        let mut phase = lock(&self.phase);
+        let Phase::Authorized(entries) = &mut *phase else {
+            return false;
+        };
+        entries.insert(core_log::hashes::log_id(agent), state.to_owned());
         true
     }
     /// Revoke access and wake the endpoint shutdown watcher.
@@ -206,6 +228,23 @@ async fn exchange(io: &mut dyn ByteStream, expected: &[u8; 96], dialer: bool) ->
     };
     matches!(timeout(LIMIT, exchange).await, Ok(Ok(true)))
 }
+/// Keep the vote and enqueue atomic with withdrawal and link loss.
+pub(crate) fn vote<T>(
+    session: Option<&Arc<Session>>,
+    agent: super::LogId,
+    send: impl FnOnce(Option<String>) -> T,
+) -> T {
+    let Some(session) = session else {
+        return send(None);
+    };
+    let phase = lock(&session.phase);
+    let state = match &*phase {
+        Phase::Authorized(entries) => entries.get(&agent).map_or("NOT_LINKED", String::as_str),
+        _ => "NOT_LINKED",
+    };
+    send((state != "READY").then(|| format!("desktop_{}", state.to_ascii_lowercase())))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

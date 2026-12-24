@@ -232,7 +232,14 @@ async fn target_lost_grant(removed: &str) {
     b.node.shutdown().await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn desktop_sealed_recovery() {
+    recover(Delivery::MissingFeed, true).await;
+}
 async fn move_without_commit(delivery: Delivery) {
+    recover(delivery, false).await;
+}
+async fn recover(delivery: Delivery, desktop: bool) {
     let temp = tempfile::tempdir().expect("tempdir");
     let cluster = Cluster::new(temp.path(), None);
     let (a, mut source) = Exchange::start(&cluster, 1).await;
@@ -261,6 +268,16 @@ async fn move_without_commit(delivery: Delivery) {
     assert!(a.node.agent(&agent).flush().await.is_err());
     assert_open_parent(&b, &agent, opened, seal);
     if let Some(entry) = missing {
+        if desktop {
+            let mut addr = core_carrier::NodeAddr::new(id(1));
+            addr.direct.push("127.0.0.1:12345".parse().expect("addr"));
+            let pc =
+                core_node::desktop::Session::new(addr, &"1".repeat(32), &"2".repeat(64), false)
+                    .expect("session");
+            let _protocols = b.node.desktop_protocols(pc.clone());
+            pc.end();
+            assert!(!pc.set_readiness(&agent, "READY"));
+        }
         // Serialize behind the installation attempt, then deliver just the missing bytes.
         assert!(b.node.agent(&agent).flush().await.is_err());
         assert!(pending_install(&b, &agent).is_some());

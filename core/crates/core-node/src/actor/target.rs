@@ -65,10 +65,26 @@ impl<S: Store + 'static> Actor<S> {
             return;
         };
         let view = self.inner.membership.view();
-        let checked = check_prepare(&prepare, &view, &self.me(), &facts)
-            .and_then(|complete| self.prepare_receiver(prepare, record.as_ref(), complete));
-        self.inner
-            .send_place(from, &Self::prepare_response(checked));
+        let checked = check_prepare(&prepare, &view, &self.me(), &facts).and_then(|complete| {
+            self.check_epoch(&prepare, record.as_ref())
+                .map(|()| complete)
+        });
+        let inner = self.inner.clone();
+        crate::desktop::vote(inner.desktop.get(), self.log_id, |desktop| {
+            if let (Ok(_), Some(reason)) = (&checked, desktop) {
+                inner.send_place(
+                    from,
+                    &PlaceMessage::Refused {
+                        reason,
+                        detail: vec![],
+                    },
+                );
+                return;
+            }
+            let checked = checked.map(|complete| self.prepare_receiver(prepare, complete));
+            self.inner
+                .send_place(from, &Self::prepare_response(checked));
+        });
     }
 
     fn prepare_response(checked: Result<Pos, PrepareRefusal>) -> PlaceMessage {
@@ -81,12 +97,11 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    fn prepare_receiver(
-        &mut self,
-        prepare: Prepare,
+    fn check_epoch(
+        &self,
+        prepare: &Prepare,
         record: Option<&PlacementRecord>,
-        complete: Pos,
-    ) -> Result<Pos, PrepareRefusal> {
+    ) -> Result<(), PrepareRefusal> {
         if !record.is_some_and(|r| {
             r.epoch == prepare.from
                 && r.may_append(&prepare.from.claimant)
@@ -94,11 +109,17 @@ impl<S: Store + 'static> Actor<S> {
         }) {
             return Err(PrepareRefusal::BadEpoch);
         }
+        if self.target.as_ref().is_some_and(|target| {
+            target.source != prepare.from || target.proposed != prepare.proposed
+        }) {
+            return Err(PrepareRefusal::BadEpoch);
+        }
+        Ok(())
+    }
+    fn prepare_receiver(&mut self, prepare: Prepare, complete: Pos) -> Pos {
         // A repeated prepare must not rewind verification or replace its staging.
         if let Some(target) = &self.target {
-            return (target.source == prepare.from && target.proposed == prepare.proposed)
-                .then_some(target.complete)
-                .ok_or(PrepareRefusal::BadEpoch);
+            return target.complete;
         }
         self.inner.note_move(prepare.from.claimant, self.log_id);
         self.target = Some(TargetMove {
@@ -110,7 +131,7 @@ impl<S: Store + 'static> Actor<S> {
             materialized: None,
             mismatch: None,
         });
-        Ok(complete)
+        complete
     }
 
     fn target_facts(&self, replica: Option<Pos>) -> Result<TargetFacts, NodeError> {
@@ -223,9 +244,15 @@ impl<S: Store + 'static> Actor<S> {
                     .unwrap_or(TargetEvent::Materialized { matches: false }),
             ),
             TargetAction::SendVerified(checkpoint) => {
-                self.inner
-                    .send_place(source, &PlaceMessage::Verified { checkpoint });
-                None
+                crate::desktop::vote(self.inner.desktop.get(), self.log_id, |desktop| {
+                    if let Some(reason) = desktop {
+                        self.send_verify_failed(source);
+                        return Some(TargetEvent::PeerAborted(reason));
+                    }
+                    self.inner
+                        .send_place(source, &PlaceMessage::Verified { checkpoint });
+                    None
+                })
             }
             TargetAction::SendVerifyFailed => {
                 self.send_verify_failed(source);

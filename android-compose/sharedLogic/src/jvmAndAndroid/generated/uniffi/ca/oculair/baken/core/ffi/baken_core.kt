@@ -1082,6 +1082,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_runtime_parity(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_set_desktop_readiness(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_start(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_start_desktop(
@@ -1269,6 +1271,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_runtime_parity(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_method_corenode_set_desktop_readiness(`ptr`: Long,`agent`: RustBuffer.ByValue,`session`: RustBuffer.ByValue,`state`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_baken_core_fn_method_corenode_start(`ptr`: Long,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_start_desktop(`ptr`: Long,`peer`: RustBuffer.ByValue,`session`: RustBuffer.ByValue,`add`: RustBuffer.ByValue,`dialer`: Byte,
@@ -1656,6 +1660,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_runtime_parity() and 0xFFFF) != 27023) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_set_desktop_readiness() and 0xFFFF) != 48477) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_start() and 0xFFFF) != 29268) {
@@ -2996,6 +3003,13 @@ public interface CoreNodeInterface {
     fun `runtimeParity`(): kotlin.String
     
     /**
+     * Publish the local agent readiness for a live desktop session.
+     * # Errors
+     * Unknown agent, invalid state or stale session.
+     */
+    fun `setDesktopReadiness`(`agent`: kotlin.String, `session`: kotlin.String, `state`: kotlin.String)
+    
+    /**
      * Starts the node: asks the platform for the node key, opens the store, starts the node's
      * runtime, binds the transport and attaches the platform's events. Returns the node id, hex.
      *
@@ -4203,6 +4217,27 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
     }
     )
     }
+    
+
+    
+    /**
+     * Publish the local agent readiness for a live desktop session.
+     * # Errors
+     * Unknown agent, invalid state or stale session.
+     */
+    @Throws(CoreException::class)override fun `setDesktopReadiness`(`agent`: kotlin.String, `session`: kotlin.String, `state`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_corenode_set_desktop_readiness(
+        it,
+        
+        FfiConverterString.lower(`agent`),
+        FfiConverterString.lower(`session`),
+        FfiConverterString.lower(`state`),_status)
+}
+    }
+    
     
 
     

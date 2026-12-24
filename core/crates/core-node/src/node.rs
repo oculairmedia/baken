@@ -188,6 +188,7 @@ pub(crate) struct Inner<S> {
     /// Move checks this node sent and awaits, by nonce (placement-v1 A2-5).
     pub(crate) checks: crate::move_check::Checks,
     /// A move check's target facts per (log, canonical tip) (A2-7).
+    pub(crate) desktop: std::sync::OnceLock<Arc<desktop::Session>>,
     pub(crate) facts_cache: crate::move_check::FactsCache,
     pub(crate) backend_jobs: BackendJobs,
 }
@@ -880,6 +881,7 @@ impl<S: Store + 'static> Node<S> {
             agent_doc_creation: tokio::sync::Mutex::new(()),
             pending_catalog: Mutex::new(BTreeSet::new()),
             checks: crate::move_check::Checks::default(),
+            desktop: std::sync::OnceLock::new(),
             facts_cache: crate::move_check::FactsCache::default(),
             backend_jobs: backend_lease.jobs(),
         });
@@ -956,6 +958,7 @@ impl<S: Store + 'static> Node<S> {
     /// Serve a single pinned direct generation, initially admitting only the join protocol.
     #[must_use]
     pub fn desktop_protocols(&self, session: Arc<desktop::Session>) -> Protocols {
+        let session = self.inner.desktop.get_or_init(|| session).clone();
         self.protocol_builder(Some(Arc::clone(&session.gate)))
             .accept_stream(handlers::JOIN_ALPN, desktop::Join(session))
             .build()

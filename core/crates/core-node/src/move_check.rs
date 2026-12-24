@@ -194,19 +194,22 @@ impl<S: Store + 'static> Inner<S> {
         };
         let view = self.membership.view();
         let refusal = check_move((store_format, runtime_parity), &view, &self.id, &facts).err();
-        let reason = refusal
-            .as_ref()
-            .map(|r| r.code().to_owned())
-            .unwrap_or_default();
-        let detail = refusal.map(|r| r.detail()).unwrap_or_default();
-        self.send_place(
-            from,
-            &PlaceMessage::MoveCheckResult {
-                nonce,
-                reason,
-                detail,
-            },
-        );
+        crate::desktop::vote(self.desktop.get(), log_id, |desktop| {
+            let reason = refusal
+                .as_ref()
+                .map(|r| r.code().to_owned())
+                .or(desktop)
+                .unwrap_or_default();
+            let detail = refusal.map(|r| r.detail()).unwrap_or_default();
+            self.send_place(
+                from,
+                &PlaceMessage::MoveCheckResult {
+                    nonce,
+                    reason,
+                    detail,
+                },
+            );
+        });
     }
 
     /// The holder side of one move check (A2-1, A2-5): only an online, eligible member is asked, one check per

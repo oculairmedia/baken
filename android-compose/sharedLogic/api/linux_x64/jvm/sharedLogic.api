@@ -405,6 +405,7 @@ public class ca/oculair/baken/core/ffi/CoreNode : ca/oculair/baken/core/ffi/Core
 	public fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun presence ()Ljava/util/List;
 	public fun runtimeParity ()Ljava/lang/String;
+	public fun setDesktopReadiness (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun startDesktop (Lca/oculair/baken/core/ffi/PeerAddress;Ljava/lang/String;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -458,6 +459,7 @@ public abstract interface class ca/oculair/baken/core/ffi/CoreNodeInterface {
 	public abstract fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun presence ()Ljava/util/List;
 	public abstract fun runtimeParity ()Ljava/lang/String;
+	public abstract fun setDesktopReadiness (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public abstract fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun startDesktop (Lca/oculair/baken/core/ffi/PeerAddress;Ljava/lang/String;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

@@ -292,3 +292,108 @@ async fn an_old_node_drops_the_check_and_reads_unconfirmed() {
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+async fn managed(a: &TestNode, b: &TestNode) -> Arc<core_node::desktop::Session> {
+    use core_node::desktop::{Event, Session};
+    let network = InProcessNetwork::new();
+    let make = |id, dialer| {
+        let mut addr = NodeAddr::new(id);
+        addr.direct.push("127.0.0.1:12345".parse().expect("addr"));
+        Session::new(addr, &"1".repeat(32), &"2".repeat(64), dialer).expect("session")
+    };
+    let pc = make(a.node.id(), false);
+    let host = make(b.node.id(), true);
+    network.serve(b.node.id(), b.node.desktop_protocols(pc.clone()));
+    let carrier = network.carrier(VerifiedPeer::Node(a.node.id()));
+    tokio::spawn(async move {
+        host.dial(&carrier).await;
+    });
+    assert_eq!(pc.next().await, Some(Event::Matched));
+    assert!(pc.authorize());
+    pc
+}
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn desktop_states() {
+    let temp = tempfile::tempdir().expect("dir");
+    let (a, b, agent, _network) = holder_and_member(temp.path()).await;
+    let pc = managed(&a, &b).await;
+    let options = MoveOptions {
+        quiesce_timeout_ms: 10000,
+        stop_turn: false,
+    };
+    for state in [
+        "",
+        "NOT_ADMITTED",
+        "NOT_LINKED",
+        "WRITER_UNAVAILABLE",
+        "NOT_CAUGHT_UP",
+        "RUNTIME_MISMATCH",
+        "PROVIDER_UNAVAILABLE",
+        "READY",
+    ] {
+        if !state.is_empty() {
+            assert!(pc.set_readiness(&agent, state));
+        }
+        let reason = format!(
+            "desktop_{}",
+            if state.is_empty() {
+                "not_linked".into()
+            } else {
+                state.to_ascii_lowercase()
+            }
+        );
+        let answer = a
+            .node
+            .move_check(&agent, vec![b.node.id()])
+            .await
+            .expect("check")[0]
+            .clone()
+            .expect("answer");
+        assert_eq!(
+            answer.reason.as_deref(),
+            (state != "READY").then_some(reason.as_str())
+        );
+        assert!(answer.detail.is_empty());
+        let result = a.node.agent(&agent).move_to(b.node.id(), options).await;
+        if state == "READY" {
+            result.expect("move");
+        } else {
+            assert!(
+                matches!(result,Err(core_node::NodeError::MoveAborted{refusal:Some(code),detail,..}) if code==reason && detail.is_empty())
+            );
+        }
+    }
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+async fn withdraw(lost: bool) {
+    let temp = tempfile::tempdir().expect("dir");
+    let (a, b, agent, mut options) = super::holder_with_a_turn_in_flight(temp.path()).await;
+    let pc = managed(&a, &b).await;
+    assert!(pc.set_readiness(&agent, "READY"));
+    options.quiesce_timeout_ms = 10000;
+    let handle = a.node.agent(&agent);
+    let target = b.node.id();
+    let moved = tokio::spawn(async move { handle.move_to(target, options).await });
+    gate_reads(&a.node, &agent, Gate::Moving, "prepared").await;
+    if lost {
+        pc.end();
+    } else {
+        assert!(pc.set_readiness(&agent, "PROVIDER_UNAVAILABLE"));
+    }
+    a.host.finish_turn();
+    assert!(
+        matches!(moved.await.expect("join"),Err(core_node::NodeError::MoveAborted{reason,..}) if reason=="verify_failed")
+    );
+    super::assert_source_kept_ownership(&a, &b, &agent);
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn desktop_provider_loss() {
+    withdraw(false).await;
+}
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn desktop_link_loss() {
+    withdraw(true).await;
+}

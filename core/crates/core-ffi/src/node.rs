@@ -417,6 +417,30 @@ impl CoreNode {
             Err(CoreError::invalid("desktop not matched"))
         }
     }
+    /// Publish the local agent readiness for a live desktop session.
+    /// # Errors
+    /// Unknown agent, invalid state or stale session.
+    pub fn set_desktop_readiness(
+        &self,
+        agent: String,
+        session: String,
+        state: String,
+    ) -> Result<(), CoreError> {
+        let running = self.current()?;
+        let agent = AgentId::new(agent);
+        let attempt = running
+            .desktop
+            .as_ref()
+            .filter(|s| s.matches(&session))
+            .ok_or_else(|| CoreError::invalid("unknown desktop session"))?;
+        if running.node.placement(&agent)?.is_none() {
+            return Err(CoreError::invalid("unknown agent"));
+        }
+        if !attempt.set_readiness(&agent, &state) {
+            return Err(CoreError::invalid("invalid readiness or inactive session"));
+        }
+        Ok(())
+    }
     /// Permanently fence this attempt and close the endpoint. Call stop before restarting.
     /// # Errors
     /// Invalid or stopped generation.
