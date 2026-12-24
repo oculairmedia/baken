@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
 import androidx.compose.animation.animateColorAsState
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatGuard
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
@@ -30,6 +31,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -264,6 +267,7 @@ internal fun ComposerActionButton(
 
 @Composable
 private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
+    if (stops) TrackDrawnStop(model)
     val enabled = stops || model.decisions.sendEnabled
     val colors = actionButtonColors(stops = stops, enabled = enabled)
     val scale by animateFloatAsState(
@@ -297,17 +301,37 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
  */
 @Composable
 private fun rememberActionPress(model: ComposerModel, stops: Boolean): () -> Unit {
+    val seat = LocalActionSeatGuard.current
     val haptics = LocalHaptics.current
     val interruptCooldown = remember { InterruptCooldown() }
     if (model.decisions.action == ComposerAction.Stopping) return {}
     val legacyStop = stops && model.decisions.offer == null
     return {
-        if (!legacyStop || interruptCooldown.admit()) {
-            haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
-            model.runAction()
+        if (stops || seat?.blocksSend(model.actionDraftKey()) != true) {
+            performActionPress(model, allowed = !legacyStop || interruptCooldown.admit(), haptics = {
+                haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
+            })
         }
     }
 }
+
+private fun performActionPress(model: ComposerModel, allowed: Boolean, haptics: () -> Unit) {
+    if (allowed) {
+        haptics()
+        model.runAction()
+    }
+}
+
+@Composable
+private fun TrackDrawnStop(model: ComposerModel) {
+    val seat = LocalActionSeatGuard.current ?: return
+    SideEffect { seat.stopDrawn(model.actionDraftKey()) }
+    DisposableEffect(seat) {
+        onDispose { seat.stopGone() }
+    }
+}
+
+private fun ComposerModel.actionDraftKey() = composer.text to composer.attachments
 
 @Composable
 private fun ComposerActionIcon(stops: Boolean, stopping: Boolean) {

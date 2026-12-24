@@ -60,6 +60,7 @@ import ca.oculair.baken.sharedui.resources.composer_actions_open
 import ca.oculair.baken.sharedui.resources.composer_attach_image
 import ca.oculair.baken.sharedui.resources.composer_open_canvas
 import ca.oculair.baken.sharedui.resources.voice_mode_sheet_row
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.ActionSeat
 import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
 import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.haptics.LettaHapticCue
@@ -389,24 +390,32 @@ private fun TouchTrailingSlot(model: ComposerModel, voiceMode: Boolean) {
     val visible = model.dynamicBar || model.streaming || !keyboard
     // The gap before the slot rides inside it, so it comes and goes with Send or Stop.
     val gap = if (voiceMode) TouchComposerDimens.itemSpacing else 0.dp
-    Row(
-        modifier = Modifier.testTag(ComposerTestTags.TRAILING_ACTIONS),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (voiceMode) ComposerVoiceModeButton(size = TouchComposerDimens.actionTarget, iconSize = TouchComposerDimens.actionIcon)
-        AnimatedVisibility(
-            visible = visible,
-            enter = touchSlotEnter(),
-            exit = touchSlotExit(),
-            label = "touchTrailingSlot",
+    ActionSeat {
+        Row(
+            modifier = Modifier.testTag(ComposerTestTags.TRAILING_ACTIONS),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // AnimatedVisibility keeps the same action composed through its exit.
-            ComposerActionButton(
-                model,
-                Modifier.testTag(ComposerTestTags.SEND_SLOT),
-                seat = TouchComposerDimens.actionTarget,
-                leadingGap = gap,
-            )
+            if (voiceMode) {
+                ComposerVoiceModeButton(
+                    size = TouchComposerDimens.actionTarget,
+                    iconSize = TouchComposerDimens.actionIcon,
+                    replacesStop = !model.composer.hasPayload,
+                )
+            }
+            AnimatedVisibility(
+                visible = visible,
+                enter = touchSlotEnter(),
+                exit = touchSlotExit(),
+                label = "touchTrailingSlot",
+            ) {
+                // AnimatedVisibility keeps the same action composed through its exit.
+                ComposerActionButton(
+                    model,
+                    Modifier.testTag(ComposerTestTags.SEND_SLOT),
+                    seat = TouchComposerDimens.actionTarget,
+                    leadingGap = gap,
+                )
+            }
         }
     }
 }

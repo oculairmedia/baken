@@ -73,6 +73,7 @@ import ca.oculair.baken.ui.chat.session.ChatWorkingDirectoryUiState
 import ca.oculair.baken.ui.chat.session.message
 import ca.oculair.baken.ui.chat.surface.ChatSurfacePlatform
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatClock
 import ca.oculair.baken.ui.modelcontrol.ModelPickerEffortTags
 import ca.oculair.baken.ui.modelcontrol.ModelPickerTags
 import ca.oculair.baken.ui.modelcontrol.RecordedPicks
@@ -400,6 +401,25 @@ class ChatComposerPanelUiTest {
             checkNotNull(click).invoke()
             assertEquals(listOf("T"), pressed)
         }
+    }
+
+    @Test
+    fun stopDoesNotTurnIntoAnAccidentalSendOfTheSameDraft() = runComposeUiTest {
+        var time = 0L
+        val stop = MutableStateFlow<ChatStop>(stopOffer {})
+        val actions = RecordingChatActions()
+        setPointerContent {
+            CompositionLocalProvider(LocalActionSeatClock provides { time }) {
+                Panel(ComposerInputs(ready(), actions, stop = stop.collectAsState().value))
+            }
+        }
+        onNodeWithTag(ComposerTestTags.STOP).assertExists()
+        runOnIdle { stop.value = ChatStop.Hidden }
+        onNodeWithTag(ComposerTestTags.SEND).performClick()
+        assertEquals(0, actions.count("send"))
+        time = 700
+        onNodeWithTag(ComposerTestTags.SEND).performClick()
+        assertEquals(1, actions.count("send"))
     }
 
     private fun stopOffer(onPress: () -> Unit): ChatStop.Offered = object : ChatStop.Offered {

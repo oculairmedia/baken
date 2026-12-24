@@ -282,8 +282,9 @@ private fun TouchChatHead(content: TouchHeadContent) {
     }
 }
 
-private fun hasPopupContent(turn: CollapsedTurn, stop: ChatStop?): Boolean =
-    turn.hasReply || stop is ChatStop.Offered || stop == ChatStop.Stopping
+private fun hasPopupContent(turn: CollapsedTurn, stop: ChatStop?): Boolean {
+    return turn.hasReply || stop is ChatStop.Offered || stop == ChatStop.Stopping
+}
 
 /**
  * The turn as the head's popup tells it. In the canvas bubble the popup also stands for the run
@@ -318,7 +319,10 @@ internal class HeadLane(val widthDp: Float, val heightDp: Float) {
     val leftX: Float = margin
     val rightX: Float = (widthDp - margin - size).coerceAtLeast(margin)
 
-    fun rest(right: Boolean, lane: Float): Offset = Offset(if (right) rightX else leftX, top + (bottom - top) * lane.coerceIn(0f, 1f))
+    fun rest(right: Boolean, lane: Float): Offset {
+        val x = if (right) rightX else leftX
+        return Offset(x, top + (bottom - top) * lane.coerceIn(0f, 1f))
+    }
 
     /** The nearer side and the lane fraction for a head whose top-left is at [at]. */
     fun snap(at: Offset): Pair<Boolean, Float> {
@@ -414,7 +418,9 @@ private fun ChatHead(content: TouchHeadContent, place: HeadPlace, onTap: () -> U
 @Immutable
 private class PopupPlacement(val lane: HeadLane, val headOnRight: Boolean, val head: () -> Offset) {
     /** High on the screen the popup opens downward from the head; elsewhere upward from it. */
-    fun opensBelow(): Boolean = head().y + lane.size / 2f < lane.heightDp / 2f
+    fun opensBelow(): Boolean {
+        return head().y + lane.size / 2f < lane.heightDp / 2f
+    }
 
     /** Widest the popup grows, in dp: the screen less its margins, a share of it, and a fixed cap. */
     val maxWidthDp: Float = minOf(
