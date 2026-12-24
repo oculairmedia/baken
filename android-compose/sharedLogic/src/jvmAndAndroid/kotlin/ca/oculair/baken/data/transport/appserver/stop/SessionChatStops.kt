@@ -16,9 +16,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** A conversation's Stop survives page rebinding and retires with the session scope. */
-class ConversationStop internal constructor(controller: StopController) {
+class ConversationStop internal constructor(private val controller: StopController) {
     /** The control for this conversation, including the exact press callback. */
     val button: StateFlow<ChatStop> = controller.chatStop()
+
+    /** Runs a local queue hold before pressing the same exact Stop button. */
+    fun buttonWithQueueHold(hold: suspend (ConversationId) -> suspend (Boolean) -> Unit): StateFlow<ChatStop> =
+        controller.chatStop(hold)
 
     /** Each refusal is delivered to just one observer. */
     val refusals: Flow<Unit> = controller.notices.map { Unit }

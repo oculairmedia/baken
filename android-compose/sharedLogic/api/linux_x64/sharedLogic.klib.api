@@ -42985,6 +42985,7 @@ final class ca.oculair.baken.data.chat.send/ChatSendQueueControls { // ca.oculai
     final fun move(ca.oculair.baken.data.chat.send/QueueConversationId, ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move, ca.oculair.baken.data.chat.send/QueuedSendId? = ...): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendQueueControls.move|move(ca.oculair.baken.data.chat.send.QueueConversationId;ca.oculair.baken.data.chat.send.kinds.QueuedKind.Move;ca.oculair.baken.data.chat.send.QueuedSendId?){}[0]
     final fun resume(ca.oculair.baken.data.chat.send/QueueConversationId): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendQueueControls.resume|resume(ca.oculair.baken.data.chat.send.QueueConversationId){}[0]
     final fun sendNow(ca.oculair.baken.data.chat.send/QueuedSendId): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendQueueControls.sendNow|sendNow(ca.oculair.baken.data.chat.send.QueuedSendId){}[0]
+    final suspend fun holdForStop(ca.oculair.baken.data.chat.send/QueueConversationId): kotlin.coroutines/SuspendFunction1<kotlin/Boolean, kotlin/Unit> // ca.oculair.baken.data.chat.send/ChatSendQueueControls.holdForStop|holdForStop(ca.oculair.baken.data.chat.send.QueueConversationId){}[0]
 }
 
 final class ca.oculair.baken.data.chat.send/ConversationSendQueue { // ca.oculair.baken.data.chat.send/ConversationSendQueue|null[0]

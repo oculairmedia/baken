@@ -106,6 +106,37 @@ class QueuedSendDriverTest {
     }
 
     @Test
+    fun acceptedExactStopHoldsAcrossTerminalAndResumeSendsOnce() = runTest {
+        for (terminalFirst in listOf(false, true)) {
+            val rig = rig(busy = true)
+            rig.enqueue("a")
+            val settle = rig.driver.holdForStop(CONV)
+            if (terminalFirst) rig.finishTurn()
+            settle(true)
+            if (!terminalFirst) rig.finishTurn()
+            assertTrue(rig.turns.dispatched.isEmpty())
+            rig.driver.resume(CONV)
+            advanceUntilIdle()
+            assertEquals(listOf("a"), rig.turns.dispatched)
+        }
+    }
+
+    @Test
+    fun refusedExactStopReleasesOnlyItsOwnHold() = runTest {
+        for (alreadyPaused in listOf(false, true)) {
+            val rig = rig(busy = true)
+            rig.enqueue("a")
+            if (alreadyPaused) rig.driver.onStopped(CONV)
+            val settle = rig.driver.holdForStop(CONV)
+            rig.finishTurn()
+            assertTrue(rig.turns.dispatched.isEmpty())
+            settle(false)
+            assertEquals(alreadyPaused, rig.queue.isPaused(CONV))
+            assertEquals(if (alreadyPaused) emptyList() else listOf("a"), rig.turns.dispatched)
+        }
+    }
+
+    @Test
     fun aNewSendReleasesAPausedQueue() = runTest {
         val rig = rig(busy = true)
         rig.enqueue("a")

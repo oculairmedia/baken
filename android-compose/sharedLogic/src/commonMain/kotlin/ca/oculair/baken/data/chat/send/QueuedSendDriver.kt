@@ -68,6 +68,8 @@ internal class QueuedSendDriver(
     /** Fast retirement retry cadence before capped backoff begins. */
     data class DrainRetry(val delayMs: Long = DRAIN_RETRY_DELAY_MS, val attempts: Int = DRAIN_RETRY_ATTEMPTS)
 
+    private val stopHolds = mutableMapOf<QueueConversationId, Long>()
+    private var nextStopHold = 0L
     private val drainLock = SynchronizedObject()
     private val drains = HashMap<QueueConversationId, Job>()
     private val backoff = OtherClientHold.Backoff(initialMs = DRAIN_BACKOFF_INITIAL_MS)
@@ -112,6 +114,7 @@ internal class QueuedSendDriver(
     }
 
     suspend fun enqueueLocked(item: QueuedChatSend): Int {
+        stopHolds.remove(item.conversationId)
         val position = queue.enqueue(item)
         // A new send is the "next input" that releases a paused queue on the App Server too.
         if (queue.queueFor(item.conversationId).items.firstOrNull()?.failure == null) queue.resume(item.conversationId)
@@ -163,6 +166,26 @@ internal class QueuedSendDriver(
         drainLocked(conversationId)
     }
 
+    /** Installs a provisional pause before the RPC can publish a terminal. */
+    suspend fun holdForStop(conversationId: QueueConversationId): suspend (Boolean) -> Unit = turns.serialized {
+        if (queue.isPaused(conversationId) || !queue.hasItems(conversationId)) return@serialized {}
+        val generation = ++nextStopHold
+        stopHolds[conversationId] = generation
+        onStopped(conversationId)
+        val finish: suspend (Boolean) -> Unit = { keep ->
+            turns.serialized {
+                if (stopHolds[conversationId] == generation) {
+                    stopHolds.remove(conversationId)
+                    if (!keep) {
+                        queue.resume(conversationId)
+                        drainLocked(conversationId)
+                    }
+                }
+            }
+        }
+        finish
+    }
+
     /** A user Stop: hold what is queued. */
     fun onStopped(conversationId: QueueConversationId) {
         cancelDrain(conversationId)
@@ -171,6 +194,7 @@ internal class QueuedSendDriver(
 
     /** A terminal disconnect: hold every queue rather than drop what the user typed. */
     fun onDisconnected() {
+        stopHolds.clear()
         queue.pauseAll().forEach {
             cancelDrain(it)
             report(QueueEvent.Paused, it)
@@ -191,6 +215,7 @@ internal class QueuedSendDriver(
     }
 
     suspend fun resume(conversationId: QueueConversationId) = turns.serialized {
+        stopHolds.remove(conversationId)
         queue.resume(conversationId)
         report(QueueEvent.Resumed, conversationId)
         drainLocked(conversationId)
@@ -205,6 +230,7 @@ internal class QueuedSendDriver(
         val head = queue.queueFor(conversationId).items.firstOrNull()
         if (head?.executing == true) return@serialized false
         if (head?.failure != null && head.id != id) return@serialized false
+        stopHolds.remove(conversationId)
         queue.promote(id)
         queue.resume(conversationId)
         queue.releaseOtherClientHold(conversationId)

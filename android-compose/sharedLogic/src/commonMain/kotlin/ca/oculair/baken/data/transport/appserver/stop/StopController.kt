@@ -2,6 +2,7 @@ package ca.oculair.baken.data.transport.appserver.stop
 
 import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.model.RequestId
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.flow.DerivedStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
@@ -46,8 +47,8 @@ internal class StopController(private val scope: CoroutineScope, availability: F
         scope.launch { availability.collect { events.send { observe(it) } } }
     }
 
-    fun press(handle: DisplayedStop) {
-        events.trySend { begin(handle) }
+    fun press(handle: DisplayedStop, hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)? = null) {
+        events.trySend { begin(handle, hold) }
     }
 
     private fun observe(next: StopAvailability) {
@@ -79,7 +80,7 @@ internal class StopController(private val scope: CoroutineScope, availability: F
     }
 
     @OptIn(ExperimentalUuidApi::class)
-    private fun begin(handle: DisplayedStop) {
+    private fun begin(handle: DisplayedStop, hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)?) {
         if (handle == stopping || !sending.add(handle)) return
         val current = visible == StopAvailability.Offered(handle)
         val key = retry?.takeIf { it.first == handle }?.second ?: RequestId(Uuid.random().toString())
@@ -89,7 +90,9 @@ internal class StopController(private val scope: CoroutineScope, availability: F
             render()
         }
         scope.launch {
+            val settle = hold?.invoke(handle.conversation)
             val answer = handle.endpoint.stop(handle.agent, handle.conversation, handle.turn, key)
+            settle?.invoke(answer == StopAnswer.Accepted || answer == StopAnswer.Pending)
             events.send { finish(handle, key, answer) }
         }
     }
@@ -128,18 +131,23 @@ internal class StopController(private val scope: CoroutineScope, availability: F
     }
 }
 
-internal fun StopController.chatStop() = DerivedStateFlow(state.map { control(it) }) { control(state.value) }
+internal fun StopController.chatStop(hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)? = null) =
+    DerivedStateFlow(state.map { control(it, hold) }) { control(state.value, hold) }
 
-private fun StopController.control(button: StopButton): ChatStop =
+private fun StopController.control(
+    button: StopButton,
+    hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)?,
+): ChatStop =
     when (button) {
         StopButton.Hidden -> ChatStop.Hidden
         is StopButton.Stopping -> ChatStop.Stopping
-        is StopButton.Offered -> ControllerStopOffer(button.handle, this)
+        is StopButton.Offered -> ControllerStopOffer(button.handle, this, hold)
     }
 
 private data class ControllerStopOffer(
     private val handle: DisplayedStop,
     private val controller: StopController,
+    private val hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)?,
 ) : ChatStop.Offered {
-    override fun press() = controller.press(handle)
+    override fun press() = controller.press(handle, hold)
 }

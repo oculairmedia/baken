@@ -19220,6 +19220,7 @@ public final class ca/oculair/baken/data/chat/send/ChatSendQueue {
 public final class ca/oculair/baken/data/chat/send/ChatSendQueueControls {
 	public final fun cancel-P14jOYk (Ljava/lang/String;)Lkotlinx/coroutines/Job;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun holdForStop-ZiakuSo (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun move-2lu1duc (Ljava/lang/String;Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;)Lkotlinx/coroutines/Job;
 	public static synthetic fun move-2lu1duc$default (Lca/oculair/baken/data/chat/send/ChatSendQueueControls;Ljava/lang/String;Lca/oculair/baken/data/chat/send/kinds/QueuedKind$Move;Ljava/lang/String;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
 	public final fun resume-8h_EYVw (Ljava/lang/String;)Lkotlinx/coroutines/Job;
@@ -82690,6 +82691,7 @@ public final class ca/oculair/baken/data/transport/appserver/connection/AppServe
 }
 
 public final class ca/oculair/baken/data/transport/appserver/stop/ConversationStop {
+	public final fun buttonWithQueueHold (Lkotlin/jvm/functions/Function2;)Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getButton ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getRefusals ()Lkotlinx/coroutines/flow/Flow;
 }

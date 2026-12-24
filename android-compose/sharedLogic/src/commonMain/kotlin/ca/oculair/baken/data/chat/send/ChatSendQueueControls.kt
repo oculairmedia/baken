@@ -35,6 +35,10 @@ class ChatSendQueueControls internal constructor(
     /** Aborts the running turn and runs [id] next, ahead of anything queued before it. */
     fun sendNow(id: QueuedSendId): Job = scope.launch { driver.sendNow(id) }
 
+    /** Pauses before the Stop request; invoke the result with false only for a definite refusal. */
+    suspend fun holdForStop(conversationId: QueueConversationId): suspend (Boolean) -> Unit =
+        driver.holdForStop(conversationId)
+
     /** Releases a queue a Stop (or a disconnect) paused. */
     fun resume(conversationId: QueueConversationId): Job = scope.launch { driver.resume(conversationId) }
 }

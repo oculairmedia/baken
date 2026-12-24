@@ -1,5 +1,5 @@
 // Klib ABI Dump
-// Targets: [mingwX64.hostNative, wasmJs]
+// Targets: [linuxX64.hostNative, wasmJs]
 // Rendering settings:
 // - Signature version: 2
 // - Show manifest properties: true
@@ -42985,6 +42985,7 @@ final class ca.oculair.baken.data.chat.send/ChatSendQueueControls { // ca.oculai
     final fun move(ca.oculair.baken.data.chat.send/QueueConversationId, ca.oculair.baken.data.chat.send.kinds/QueuedKind.Move, ca.oculair.baken.data.chat.send/QueuedSendId? = ...): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendQueueControls.move|move(ca.oculair.baken.data.chat.send.QueueConversationId;ca.oculair.baken.data.chat.send.kinds.QueuedKind.Move;ca.oculair.baken.data.chat.send.QueuedSendId?){}[0]
     final fun resume(ca.oculair.baken.data.chat.send/QueueConversationId): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendQueueControls.resume|resume(ca.oculair.baken.data.chat.send.QueueConversationId){}[0]
     final fun sendNow(ca.oculair.baken.data.chat.send/QueuedSendId): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendQueueControls.sendNow|sendNow(ca.oculair.baken.data.chat.send.QueuedSendId){}[0]
+    final suspend fun holdForStop(ca.oculair.baken.data.chat.send/QueueConversationId): kotlin.coroutines/SuspendFunction1<kotlin/Boolean, kotlin/Unit> // ca.oculair.baken.data.chat.send/ChatSendQueueControls.holdForStop|holdForStop(ca.oculair.baken.data.chat.send.QueueConversationId){}[0]
 }
 
 final class ca.oculair.baken.data.chat.send/ConversationSendQueue { // ca.oculair.baken.data.chat.send/ConversationSendQueue|null[0]
@@ -94727,7 +94728,7 @@ final suspend fun ca.oculair.baken.data.transport.appserver/openAppServerWebSock
 final suspend fun ca.oculair.baken.ui.chat.render/chatSearchRemoteHits(ca.oculair.baken.data.model/AgentId, kotlin/String, kotlin.coroutines/SuspendFunction1<ca.oculair.baken.data.model/MessageSearchRequest, kotlin.collections/List<ca.oculair.baken.data.model/ParsedSearchMessage>>): kotlin.collections/List<ca.oculair.baken.data.model/ParsedSearchMessage> // ca.oculair.baken.ui.chat.render/chatSearchRemoteHits|chatSearchRemoteHits(ca.oculair.baken.data.model.AgentId;kotlin.String;kotlin.coroutines.SuspendFunction1<ca.oculair.baken.data.model.MessageSearchRequest,kotlin.collections.List<ca.oculair.baken.data.model.ParsedSearchMessage>>){}[0]
 final suspend inline fun <#A: kotlin/Any?> ca.oculair.baken.util/runCatchingCancellable(kotlin.coroutines/SuspendFunction0<#A>): kotlin/Result<#A> // ca.oculair.baken.util/runCatchingCancellable|runCatchingCancellable(kotlin.coroutines.SuspendFunction0<0:0>){0§<kotlin.Any?>}[0]
 
-// Targets: [mingwX64.hostNative]
+// Targets: [linuxX64.hostNative]
 final class ca.oculair.baken.data.timeline/PendingTimelinePersistenceDelta : kotlinx.atomicfu.locks/SynchronizedObject { // ca.oculair.baken.data.timeline/PendingTimelinePersistenceDelta|null[0]
     constructor <init>() // ca.oculair.baken.data.timeline/PendingTimelinePersistenceDelta.<init>|<init>(){}[0]
 

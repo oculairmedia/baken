@@ -691,8 +691,12 @@ class DesktopChatController(
         val coordinator = activeTurnCoordinator(conversationId) ?: return
         val captured = coordinator.state.value
         val turn = ActiveTurnIdentity(captured.runId ?: return, captured.turnId ?: return)
+        val queue = selectedQueueTarget()?.takeIf { it.conversationId.value == conversationId }
         coordinator.interrupt(turn, java.util.UUID.randomUUID().toString()) {
-            activeTurns.abortCaptured(captured, turn, gateway as? DesktopTurnAborter, conversationChanges)
+            val settle = queue?.controls?.holdForStop(QueueConversationId(conversationId))
+            val accepted = activeTurns.abortCaptured(captured, turn, gateway as? DesktopTurnAborter, conversationChanges)
+            settle?.invoke(accepted)
+            accepted
         }
     }
 
