@@ -119,6 +119,40 @@ class SingleLifecycleTest {
         assertEquals(listOf("T", "turn_finished", "U"), viewer.states())
     }
 
+    @Test fun stalledLifecycleViewerIsDroppedWithoutBlockingAnotherViewer() = runTest {
+        val healthy = ServerStartedTurnViewer("healthy")
+        val stalled = object : ViewerHandle {
+            override val connectionId = "stalled"
+            override suspend fun writeFrame(frame: String): Boolean = kotlinx.coroutines.awaitCancellation()
+        }
+        val dropped = mutableListOf<ViewerHandle>()
+        val delivery = TurnFanoutDelivery(
+            viewersFor = { setOf(stalled, healthy) },
+            unregisterViewer = { _, viewer -> dropped.add(viewer) },
+            observerWriteTimeoutMs = 10,
+        )
+        val lifecycle = HostLifecycle(backgroundScope, ObserverWriteQueue(backgroundScope))
+        lifecycle.apply(ServerStartedTurnFixtures.RUNTIME_SCOPE, status("T"), delivery)
+        testScheduler.advanceTimeBy(11)
+        assertEquals(listOf(stalled) to listOf("T"), dropped to healthy.states())
+    }
+
+    @Test fun syncIdleStillAcceptsOnlyTheKnownEnd() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.frames.emit(status("T"))
+        testScheduler.runCurrent()
+        node.host.lifecycle.requestSync = {}
+        node.host.lifecycle.refresh(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(decode(envelope(EnvelopeType.LoopStatus) {
+            put("loop_status", IDLE.getValue("loop_status"))
+        }))
+        node.frames.emit(end("U"))
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "WAITING_ON_INPUT", "turn_finished"), viewer.states())
+    }
+
     @Test fun followingStatusWaitsForHeldTerminalAndClosesItsJournal() = runTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }

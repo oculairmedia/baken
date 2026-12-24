@@ -20,9 +20,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 /** Only lifecycle writer. The mutex covers selection and enqueue, never network I/O. */
-internal class HostLifecycle(private val scope: CoroutineScope, private val writes: ObserverWriteQueue) {
+internal class HostLifecycle(
+    private val scope: CoroutineScope,
+    private val writes: ObserverWriteQueue,
+    private val isInitiator: (AppServerRuntimeScope, ViewerHandle) -> Boolean = { _, _ -> false },
+) {
     private val lock = Mutex()
     private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
     private val tails = mutableMapOf<AppServerRuntimeScope, MutableList<suspend () -> Unit>>()
@@ -66,7 +71,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
             val joined = install()
             if (joined == true && !replay(conversation, viewer, agent)) {
                 // A null agent_id is an invalidation, never an upstream request or a guessed owner.
-                writes.lifecycleFrame(viewer, AppServerRuntimeScope(AppServerRuntimeScope.AGENT_FREE, conversation.value), UNKNOWN)
+                send(viewer, AppServerRuntimeScope(AppServerRuntimeScope.AGENT_FREE, conversation.value), UNKNOWN)
                 scope.launch {
                     yield()
                     val resolved = owner(conversation) ?: return@launch
@@ -82,7 +87,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         val key = agent?.let { AppServerRuntimeScope(it, conversation.value) }
             ?: state.keys.singleOrNull { it.conversationId == conversation.value } ?: return false
         val fields = state.getOrPut(key) { UNKNOWN }
-        writes.lifecycleFrame(viewer, key, fields)
+        send(viewer, key, fields)
         if (fields == UNKNOWN) sync(key)
         return true
     }
@@ -155,9 +160,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         if (loop.status == "WAITING_ON_INPUT" || !loop.turnId?.value.isNullOrBlank()) {
             loop.turnId?.let { leases[key] = it }
             retry.remove(key)
-            val requested = syncing.remove(key)
-            requested?.complete(Unit)
-            if (requested != null && loop.status == "WAITING_ON_INPUT") leases.remove(key)
+            syncing.remove(key)?.complete(Unit)
             publish(key, fields)
         } else invalidate(key)
         return true
@@ -165,7 +168,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
 
     private suspend fun finish(key: AppServerRuntimeScope, frame: AppServerInboundFrame.TurnFinished, raw: JsonObject): Boolean {
         if (frame.turnId == null || leases[key] != frame.turnId) {
-            if (key !in syncing) invalidate(key)
+            if (key !in syncing && !isIdle(key)) invalidate(key)
             return false
         }
         leases.remove(key)
@@ -174,6 +177,9 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         return true
     }
 
+
+    private fun isIdle(key: AppServerRuntimeScope): Boolean =
+        state[key]?.get("loop_status")?.jsonObject?.get("status") == IDLE["loop_status"]?.jsonObject?.get("status")
 
     private val invalidate: suspend (AppServerRuntimeScope) -> Unit = { key ->
         leases.remove(key)
@@ -204,8 +210,11 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         }
     }
 
+    private fun send(viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject) =
+        writes.lifecycleFrame(viewer, key, fields, delivery.takeUnless { isInitiator(key, viewer) })
+
     private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
         state[key] = fields
-        delivery?.viewersFor?.invoke(key.conversationId)?.forEach { writes.lifecycleFrame(it, key, fields) }
+        delivery?.viewersFor?.invoke(key.conversationId)?.forEach { send(it, key, fields) }
     }
 }

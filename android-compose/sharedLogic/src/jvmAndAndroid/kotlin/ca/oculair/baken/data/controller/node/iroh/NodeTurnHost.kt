@@ -233,7 +233,9 @@ class NodeTurnHost internal constructor(
     internal fun clientSent(conversation: ConversationId, clientMessageIds: Collection<String>): Boolean =
         clientTurns[conversation]?.any { it.clientMessageId in clientMessageIds } == true
 
-    internal val lifecycle = HostLifecycle(scope, observerWrites)
+    internal val lifecycle = HostLifecycle(scope, observerWrites) { runtime, viewer ->
+        clientTurns[ConversationId(runtime.conversationId)].orEmpty().any { it.initiatorEndpointId == viewer.connectionId }
+    }
 
     internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle) =
         lifecycle.register(conversation, viewer) { true } == true

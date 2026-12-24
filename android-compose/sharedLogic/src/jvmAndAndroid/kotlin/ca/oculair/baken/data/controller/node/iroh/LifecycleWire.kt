@@ -7,6 +7,7 @@ import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
@@ -30,12 +31,24 @@ private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId?): Boolea
     else -> false
 }
 
-internal fun ObserverWriteQueue.lifecycleFrame(viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject) {
+/** A null policy keeps the initiator's unbounded delivery contract. */
+internal fun ObserverWriteQueue.lifecycleFrame(
+    viewer: ViewerHandle,
+    key: AppServerRuntimeScope,
+    fields: JsonObject,
+    observer: TurnFanoutDelivery?,
+) {
     val type = if ("loop_status" in fields) "update_loop_status" else "turn_finished"
     enqueue(viewer) {
         yield()
-        if (viewer is IrohViewerHandle) viewer.writeProtocolFrame(type, key, fields)
-        else viewer.writeFrame(protocolFrame(type, key, fields, null).toString())
+        val write: suspend () -> Boolean = {
+            if (viewer is IrohViewerHandle) viewer.writeProtocolFrame(type, key, fields)
+            else viewer.writeFrame(protocolFrame(type, key, fields, null).toString())
+        }
+        if (observer == null) write()
+        else if (withTimeoutOrNull(observer.observerWriteTimeoutMs) { write() } != true) {
+            runCatching { observer.unregisterViewer(key.conversationId, viewer) }
+        }
     }
 }
 
