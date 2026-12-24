@@ -162,13 +162,7 @@ class LifecycleConnectionTest {
             sleep = { retries.receive() },
         )
         controller = DefaultAppServerController(client, parentCoroutineContext = backgroundScope.coroutineContext)
-        node.host.lifecycle.connect(controller)
-        backgroundScope.launch {
-            controller.observeRuntimeFrames().collect { frame ->
-                received += frame
-                node.frames.emit(frame)
-            }
-        }
+        observeController(controller, node, received)
         client.start(backgroundScope)
         testScheduler.runCurrent()
         generations[0].client.emitted.emit(status("T1"))
@@ -204,6 +198,20 @@ class LifecycleConnectionTest {
         generations[3].fail("last served transport dropped")
         testScheduler.runCurrent()
         assertEquals(received.map { it.connectionGeneration }, disconnects)
+    }
+
+    private fun kotlinx.coroutines.test.TestScope.observeController(
+        controller: DefaultAppServerController,
+        node: ServerStartedTurnNode,
+        received: MutableList<AppServerReceivedFrame>,
+    ) {
+        node.host.lifecycle.connect(controller)
+        backgroundScope.launch {
+            controller.observeRuntimeFrames().collect { frame ->
+                received += frame
+                node.frames.emit(frame)
+            }
+        }
     }
 
     private suspend fun failAfterFrame(client: FakeGenerationClient, gate: Channel<Unit>) {

@@ -140,7 +140,7 @@ internal class HostLifecycle(
         if (!next.followsGeneration(previous, failedGeneration)) return false
         disconnected = false
         generation = next
-        if (!reconnecting && previous?.let { next > it } == true) reset(true)
+        if (advancesWithoutDisconnect(reconnecting, previous, next)) reset(true)
         reconnecting = false
         return true
     }
@@ -252,3 +252,6 @@ internal class HostLifecycle(
         delivery.viewersFor(key.conversationId).forEach { send(it, key, fields) }
     }
 }
+
+private fun advancesWithoutDisconnect(reconnecting: Boolean, previous: Long?, next: Long): Boolean =
+    !reconnecting && previous != null && next > previous
