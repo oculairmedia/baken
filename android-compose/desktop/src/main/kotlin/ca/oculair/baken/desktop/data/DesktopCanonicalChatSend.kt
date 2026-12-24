@@ -38,10 +38,7 @@ internal class DesktopCanonicalSendBindings(
  * with an agent id and a writer captured for that agent, and a captured writer must never answer
  * for a conversation owned by another.
  */
-internal class DesktopCanonicalChatSend(
-    transport: IChannelTransport,
-    private val bindings: DesktopCanonicalSendBindings,
-) {
+internal class DesktopCanonicalChatSend(transport: IChannelTransport, private val bindings: DesktopCanonicalSendBindings) {
     private val stops = SessionChatStops(transport, bindings.scope)
     private val coordinators = mutableMapOf<Key, ChatSendCoordinator>()
 
