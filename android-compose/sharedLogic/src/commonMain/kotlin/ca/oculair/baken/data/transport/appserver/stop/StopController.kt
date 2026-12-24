@@ -1,0 +1,121 @@
+package ca.oculair.baken.data.transport.appserver.stop
+
+import ca.oculair.baken.data.model.RequestId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+internal sealed interface StopButton {
+    data object Hidden : StopButton
+    data class Offered(val handle: DisplayedStop) : StopButton
+    data class Stopping(val handle: DisplayedStop) : StopButton
+}
+
+/** Session-scoped. Serialize evidence and presses, but never block observation on an RPC. */
+internal class StopController(private val scope: CoroutineScope, availability: Flow<StopAvailability>) {
+    private val button = MutableStateFlow<StopButton>(StopButton.Hidden)
+    val state = button.asStateFlow()
+    private val refusals = Channel<StopAnswer.Refused>(Channel.UNLIMITED)
+    val notices = refusals.receiveAsFlow()
+    private val events = Channel<() -> Unit>(Channel.UNLIMITED)
+    private val sending = mutableSetOf<DisplayedStop>()
+    private var visible: StopAvailability = StopAvailability.Idle
+    private var stopping: DisplayedStop? = null
+    private var retry: Pair<DisplayedStop, RequestId>? = null
+
+    init {
+        scope.launch {
+            try {
+                for (applyEvent in events) applyEvent()
+            } finally {
+                events.cancel()
+                refusals.close()
+            }
+        }
+        scope.launch { availability.collect { events.send { observe(it) } } }
+    }
+
+    fun press(handle: DisplayedStop) {
+        events.trySend { begin(handle) }
+    }
+
+    private fun observe(next: StopAvailability) {
+        when (next) {
+            StopAvailability.Idle -> clear()
+            is StopAvailability.Offered -> {
+                if (next.handle != stopping && next.handle != retry?.first) clear()
+                if (retry != null) stopping = null
+            }
+            is StopAvailability.Unknown -> {
+                if ((stopping ?: retry?.first)?.endpoint != next.endpoint) clear()
+                if (visible != next) refresh(next)
+            }
+        }
+        visible = next
+        render()
+    }
+
+    private fun clear() {
+        stopping = null
+        retry = null
+    }
+
+    private fun render() {
+        val offer = visible as? StopAvailability.Offered
+        button.value = stopping?.let { StopButton.Stopping(it) }
+            ?: offer?.let { StopButton.Offered(it.handle) }
+            ?: StopButton.Hidden
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
+    private fun begin(handle: DisplayedStop) {
+        if (handle == stopping || !sending.add(handle)) return
+        val current = visible == StopAvailability.Offered(handle)
+        val key = retry?.takeIf { it.first == handle }?.second ?: RequestId(Uuid.random().toString())
+        if (current) {
+            retry = null
+            stopping = handle
+            render()
+        }
+        scope.launch {
+            val answer = handle.endpoint.stop(handle.agent, handle.conversation, handle.turn, key)
+            events.send { finish(handle, key, answer) }
+        }
+    }
+
+    private fun finish(handle: DisplayedStop, key: RequestId, answer: StopAnswer) {
+        sending.remove(handle)
+        if (handle != stopping) return
+        when (answer) {
+            StopAnswer.Accepted -> Unit
+            StopAnswer.Pending, StopAnswer.Stale -> {
+                if (answer == StopAnswer.Pending) retry = handle to key else clear()
+                val target = StopAvailability.Unknown(handle.agent to handle.conversation, handle.endpoint)
+                if (answer == StopAnswer.Stale) visible = target
+                refresh(target)
+            }
+            is StopAnswer.Refused -> {
+                clear()
+                refusals.trySend(answer)
+            }
+        }
+        render()
+    }
+
+    private fun refresh(target: StopAvailability.Unknown) {
+        scope.launch {
+            val (agent, conversation) = target.route
+            runCatching { target.endpoint.resync(agent, conversation) }.onFailure {
+                currentCoroutineContext().ensureActive()
+            }
+        }
+    }
+}

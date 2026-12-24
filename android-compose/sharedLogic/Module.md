@@ -1547,3 +1547,7 @@ Checks whether the embedded node may claim a backend directory.
 # Package ca.oculair.baken.data.node.managed
 
 Coordinates desktop enrollment, writer ownership, and startup of the managed trial host.
+
+# Package ca.oculair.baken.data.transport.appserver.stop
+
+A displayed Stop captures the scoped App Server turn and its feed endpoint. The session controller serializes button state and answers independently of the transport request, so a later reply cannot inherit an earlier cancellation.
