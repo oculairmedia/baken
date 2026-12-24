@@ -88,7 +88,7 @@ internal class ServerStartedTurnNode(
 }
 
 /** A [ServerStartedTurnNode] with its server-started relay running, delivering to [viewers]. */
-internal fun TestScope.startedTurnNode(viewers: () -> Set<ViewerHandle>): ServerStartedTurnNode {
+internal fun TestScope.startedTurnNode(sharedWrites: Boolean = false, viewers: () -> Set<ViewerHandle>): ServerStartedTurnNode {
     val journal = FeedJournalStore()
     val hostScope = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext[Job]))
     val host = NodeTurnHost(hostScope, journal)
@@ -96,7 +96,7 @@ internal fun TestScope.startedTurnNode(viewers: () -> Set<ViewerHandle>): Server
     val node = ServerStartedTurnNode(host, journal, frames)
     // The relay's clock is virtual time plus a manual offset, so tests can age a turn with or without running its timer.
     val clock = { testScheduler.currentTime + node.nowMs }
-    host.relayServerStartedTurns(frames, TurnFanoutDelivery(viewersFor = { viewers() }), nowMs = clock)
+    host.relayServerStartedTurns(frames, TurnFanoutDelivery(viewersFor = { viewers() }, observerWrites = host.observerWrites.takeIf { sharedWrites }), nowMs = clock)
     runCurrent()
     return node
 }

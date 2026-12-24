@@ -256,7 +256,7 @@ class SingleLifecycleTest {
 
     private suspend fun kotlinx.coroutines.test.TestScope.queuedSuccessor(withIdle: Boolean): Int {
         val viewer = ServerStartedTurnViewer("phone")
-        val node = startedTurnNode { setOf(viewer) }
+        val node = startedTurnNode(sharedWrites = true) { setOf(viewer) }
         val lifecycle = node.host.lifecycle
         val key = ServerStartedTurnFixtures.RUNTIME_SCOPE
         val releaseT = lifecycle.hold(key)
