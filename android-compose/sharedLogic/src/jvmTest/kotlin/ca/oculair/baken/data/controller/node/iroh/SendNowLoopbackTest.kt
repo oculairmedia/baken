@@ -122,8 +122,7 @@ private class LoopbackSendNow {
             conversationRepository = FakeConversationRepository(), ui = NoopUiSink(),
             clearComposerAfterSend = {}, activeConversationId = { ROUTE.conversationId }, setActiveConversationId = {},
             startTimelineObserver = {}, clientVersion = { "test" }, otidGenerator = { "otid-${ids.incrementAndGet()}" },
-            stopRunningReply = { stop.stopRunning() },
-        )
+        ).also { it.stopRunningReply = { stop.stopRunning() } }
     }
 
     suspend fun prepare(step: Int) {
