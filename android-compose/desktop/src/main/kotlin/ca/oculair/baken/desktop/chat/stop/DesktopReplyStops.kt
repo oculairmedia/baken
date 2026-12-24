@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 
 /** Owns the displayed replies' Stop controls for one desktop controller generation. */
 internal class DesktopReplyStops(
@@ -32,7 +33,7 @@ internal class DesktopReplyStops(
     private val gateway get() = controller.activeGateway
 
     private val stopJob = transport?.let { SupervisorJob(scope.coroutineContext[Job]) }
-    private val stopScope = CoroutineScope(scope.coroutineContext + (stopJob ?: kotlin.coroutines.EmptyCoroutineContext))
+    private val stopScope = scope + (stopJob ?: kotlin.coroutines.EmptyCoroutineContext)
     private val chatStops = transport?.let { SessionChatStops(it, stopScope) }
     private val watchedStops = mutableSetOf<ConversationStop>()
 
