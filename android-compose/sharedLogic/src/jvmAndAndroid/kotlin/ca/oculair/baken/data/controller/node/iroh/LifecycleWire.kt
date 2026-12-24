@@ -31,12 +31,11 @@ internal fun lifecycleHolder(predecessor: AppServerTurnId?, input: MessageId?): 
     var excluded = predecessor
     val foreign = mutableSetOf<AppServerTurnId>()
     val note: (AppServerInboundFrame, AppServerTurnId?) -> Unit = note@{ frame, lease ->
-        if (frame is AppServerInboundFrame.TurnFinished && input != null && frame.turnId != null) {
-            if (frame.clientMessageIds.isNotEmpty()) {
-                if (input.value in frame.clientMessageIds) {
-                    if (excluded == frame.turnId) excluded = null
-                } else foreign.add(frame.turnId)
-            }
+        val terminal = frame as? AppServerInboundFrame.TurnFinished
+        val turn = terminal?.turnId
+        if (turn != null && input != null && terminal.clientMessageIds.isNotEmpty()) {
+            if (input.value !in terminal.clientMessageIds) foreign.add(turn)
+            else excluded = excluded.takeUnless { it == turn }
         }
         val status = (frame as? AppServerInboundFrame.UpdateLoopStatus)?.loopStatus ?: return@note
         if ((status.turnId ?: lease) != excluded) return@note
