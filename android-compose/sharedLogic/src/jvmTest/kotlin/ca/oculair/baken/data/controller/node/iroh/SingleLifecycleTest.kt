@@ -160,6 +160,36 @@ class SingleLifecycleTest {
         assertEquals(listOf("T", "WAITING_ON_INPUT", "turn_finished"), viewer.states())
     }
 
+    @Test fun syncIdleWaitsForTheEndOrAReplacement() = runTest {
+        for (terminal in listOf(true, false)) {
+            val node = startedTurnNode { emptySet() }
+            node.frames.emit(status("T"))
+            node.frames.emit(decode(ServerStartedTurnFixtures.assistant("text")))
+            testScheduler.runCurrent()
+            node.host.lifecycle.requestSync = {}
+            node.host.lifecycle.refresh(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+            node.frames.emit(decode(ServerStartedTurnFixtures.idleLoopStatus()))
+            testScheduler.runCurrent()
+            assertEquals("stream_delta", journalEntries(node.journal).last().kind)
+            node.frames.emit(if (terminal) end("T") else status("U"))
+            testScheduler.runCurrent()
+            assertEquals(terminal.toString(), journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
+        }
+    }
+
+    @Test fun staleSyncTimeoutCannotOverwriteFinishedIdle() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.frames.emit(status("T"))
+        testScheduler.runCurrent()
+        node.host.lifecycle.requestSync = { kotlinx.coroutines.awaitCancellation() }
+        node.host.lifecycle.refresh(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        testScheduler.runCurrent()
+        node.frames.emit(end("T"))
+        testScheduler.advanceTimeBy(30_001)
+        assertEquals(listOf("T", "turn_finished"), viewer.states())
+    }
+
     @Test fun aNewCollectorDoesNotHoldItsPredecessorsEnd() = runTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
@@ -197,6 +227,8 @@ class SingleLifecycleTest {
         testScheduler.runCurrent()
         assertEquals(listOf("T", "turn_finished", "U"), viewer.states())
         endFirst()
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "turn_finished", "U", "turn_finished", "V"), viewer.states())
         endSecond()
         testScheduler.runCurrent()
         assertEquals(listOf("T", "turn_finished", "U", "turn_finished", "V"), viewer.states())

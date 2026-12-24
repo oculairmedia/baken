@@ -31,7 +31,7 @@ internal class HostLifecycle(
 ) {
     private val lock = Mutex()
     private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
-    private val tails = mutableMapOf<AppServerRuntimeScope, MutableList<suspend () -> Unit>>()
+    private val tails = mutableMapOf<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>()
     private val holders = mutableMapOf<AppServerRuntimeScope, MutableSet<LifecycleHolder>>()
     private val permits = Semaphore(4)
     private var wave = SupervisorJob(scope.coroutineContext[Job])
@@ -107,11 +107,12 @@ internal class HostLifecycle(
         // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
         // the lease here: a later status can already be current when the relay consumes it.
         val tail = tails[key]
-        val deferred = frame.waitsForDrain(tail, leases[key] ?: awaitingEnd[key], holders[key].orEmpty())
+        val blockers = frame.holdersNeeded(leases[key] ?: awaitingEnd[key], holders[key].orEmpty())
+        val deferred = !tail.isNullOrEmpty() || blockers.isNotEmpty()
         val process: suspend () -> Unit = {
-            if (received.processLifecycle(key, ::status, ::finish)) accepted(leases[key])
+            if (received.processLifecycle(key, ::status, ::finish)) accepted(leases[key] ?: awaitingEnd[key])
         }
-        if (deferred) tails.appendHeld(key, holders, process) else process()
+        if (deferred) tails.appendHeld(key, holders, blockers to process) else process()
         !deferred && !frame.isLifecycle()
     }
 
@@ -182,6 +183,8 @@ internal class HostLifecycle(
         }
         leases.remove(key)
         awaitingEnd.remove(key)
+        syncing.remove(key)?.complete(Unit)
+        retry.remove(key)
         publish(key, JsonObject(raw.filterKeys { it in TERMINAL_FIELDS }))
         state[key] = IDLE
         return true

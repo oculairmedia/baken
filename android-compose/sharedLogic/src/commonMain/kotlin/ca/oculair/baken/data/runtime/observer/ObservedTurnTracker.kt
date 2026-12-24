@@ -161,6 +161,7 @@ internal class ObservedTurnTracker<Conversation : Any> {
             if (isCompletedLocked(incoming)) return@synchronized
             if (messageType == null) return@synchronized
             if (messageType in setOf("ping", "heartbeat")) return@synchronized
+            if (keepsUncertain(incoming)) return@synchronized
             if (incoming.turnId != null && incoming.runId != null) completedRunIds.remove(incoming.runId)
             completedWithoutTurnConversations.remove(incoming.conversationId)
             uncertain.remove(incoming.conversationId)
@@ -168,6 +169,9 @@ internal class ObservedTurnTracker<Conversation : Any> {
             activeByConversation[incoming.conversationId] = incoming.after(previous, messageType)
         }
     }
+
+    private fun keepsUncertain(incoming: ObservedTurn<Conversation>): Boolean =
+        incoming.turnId == null && incoming.runId == null && incoming.conversationId in uncertain
 
     fun completeOnIdleLoop(conversation: Conversation): ObservedTurn<Conversation>? {
         return synchronized(lock) {

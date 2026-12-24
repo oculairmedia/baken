@@ -38,15 +38,16 @@ internal fun lifecycleHolder(predecessor: AppServerTurnId?, input: MessageId?): 
     }
 }
 
-/** Start a FIFO only for an eligible collector; never overtake an existing FIFO. */
-internal fun AppServerInboundFrame.waitsForDrain(
-    tail: List<*>?,
+/** A queued frame and the release tokens that can block it. */
+internal typealias HeldLifecycleFrame = Pair<Set<LifecycleHolder>, suspend () -> Unit>
+
+/** Capture only holders this frame needs, while observing input attribution on every frame. */
+internal fun AppServerInboundFrame.holdersNeeded(
     lease: AppServerTurnId?,
     holders: Set<LifecycleHolder>,
-): Boolean {
-    if (!tail.isNullOrEmpty()) return true
-    val eligible = holders.map { it(this, lease) }.any { it }
-    return eligible && belongsToTail(lease)
+): Set<LifecycleHolder> {
+    val boundary = belongsToTail(lease)
+    return holders.filterTo(mutableSetOf()) { it(this, lease) && boundary }
 }
 
 private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId?): Boolean = when (this) {
@@ -92,7 +93,7 @@ internal suspend fun AppServerReceivedFrame.processLifecycle(
 internal suspend fun Mutex.holdLifecycle(
     key: AppServerRuntimeScope,
     holders: MutableMap<AppServerRuntimeScope, MutableSet<LifecycleHolder>>,
-    tails: MutableMap<AppServerRuntimeScope, MutableList<suspend () -> Unit>>,
+    tails: MutableMap<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>,
     create: () -> LifecycleHolder,
 ): suspend () -> Unit {
     val holder = withLock {
@@ -101,7 +102,11 @@ internal suspend fun Mutex.holdLifecycle(
     return {
         withLock {
             val active = holders[key] ?: return@withLock
-            if (active.remove(holder) && active.isEmpty()) tails.drainHeld(key, holders)
+            if (!active.remove(holder)) return@withLock
+            if (active.isEmpty()) holders.remove(key)
+            val tail = tails[key] ?: return@withLock
+            tail.drainReady(active)
+            if (tail.isEmpty()) tails.remove(key)
         }
     }
 }
@@ -110,13 +115,13 @@ internal suspend fun Mutex.holdLifecycle(
 // prefer early delivery over retaining another reply behind a stuck collector.
 private const val MAX_HELD_FRAMES = 128
 
-internal suspend fun MutableMap<AppServerRuntimeScope, MutableList<suspend () -> Unit>>.appendHeld(
+internal suspend fun MutableMap<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>.appendHeld(
     key: AppServerRuntimeScope,
     holders: MutableMap<AppServerRuntimeScope, MutableSet<LifecycleHolder>>,
-    process: suspend () -> Unit,
+    frame: HeldLifecycleFrame,
 ) {
-    val tail = getOrPut(key) { mutableListOf() }
-    tail.add(process)
+    val tail = getOrPut(key) { ArrayDeque() }
+    tail.addLast(frame)
     if (tail.size < MAX_HELD_FRAMES) return
     Telemetry.event(
         "IrohNode", "turn.hold_limit",
@@ -126,12 +131,15 @@ internal suspend fun MutableMap<AppServerRuntimeScope, MutableList<suspend () ->
     drainHeld(key, holders)
 }
 
-internal suspend fun MutableMap<AppServerRuntimeScope, MutableList<suspend () -> Unit>>.drainHeld(
+internal suspend fun MutableMap<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>.drainHeld(
     key: AppServerRuntimeScope,
     holders: MutableMap<AppServerRuntimeScope, MutableSet<LifecycleHolder>>,
 ) {
     holders.remove(key)
     val tail = remove(key) ?: return
-    tail.forEach { it() }
-    tail.clear() // Outstanding release tokens still reference the detached list.
+    tail.drainReady(emptySet())
+}
+
+private suspend fun ArrayDeque<HeldLifecycleFrame>.drainReady(active: Set<LifecycleHolder>) {
+    while (isNotEmpty() && first().first.none { it in active }) removeFirst().second()
 }

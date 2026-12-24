@@ -253,6 +253,19 @@ internal class IrohObserverReattachTest : IrohObserverFixture() {
         connection.stopAndJoin()
     }
 
+    @Test
+    fun unstampedTextDoesNotEraseTheUncertainTerminal() = testScope.runTest {
+        ready()
+        receive(running())
+        receive(loopStatusFrame(LoopFrameSpec(agent.value, conversation.value, 3L, "UNKNOWN")))
+        receive(streamDelta(agent.value, conversation.value, 4L, """{"message_type":"assistant_message","content":"text"}"""))
+        receive(idle())
+        assertTrue(emitted.none { it is ServerFrame.TurnDone })
+        receive(finished("local-run-55"))
+        assertEquals(1, emitted.filterIsInstance<ServerFrame.TurnDone>().size)
+        connection.stopAndJoin()
+    }
+
     private fun ready(features: Set<String> = emptySet()) {
         connection.onReady(IrohConnectionHandle(
             config = IrohConnectConfig("iroh://ticket", "", "device", "test"),
