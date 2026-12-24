@@ -581,6 +581,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [toolset.update v1](reference/contracts/toolset.update/toolset-v1.md)
 
+### reference/contracts/turn.command
+
+- [Turn authority v1: letta-mobile-p3hlw](reference/contracts/turn.command/turn-authority-v1.md)
+
 ### reference/contracts/voice-backend-plugin-v1
 
 - [Voice Backend Plugin v1: the host relay and an out-of-process live-voice backend](reference/contracts/voice-backend-plugin-v1/voice-backend-plugin-v1.md)
