@@ -67,8 +67,7 @@ class DesktopCanonicalTimelineHost(
                         controller.selectConversation(conversationId)
                     }
                 },
-                // Selecting the conversation is what opens its presentation on this route, so the
-                // observer the Android host starts here already exists by the time this is called.
+                // Selecting the conversation already opens its presentation.
                 startTimelineObserver = {},
                 clientVersion = send.clientVersion,
                 stops = ca.oculair.baken.data.transport.appserver.stop.SessionChatStops(send.frameSource, send.scope),
