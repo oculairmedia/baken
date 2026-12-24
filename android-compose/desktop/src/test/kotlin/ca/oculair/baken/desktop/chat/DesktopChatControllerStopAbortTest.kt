@@ -245,6 +245,26 @@ class DesktopChatControllerStopAbortTest {
     }
 
     @Test
+    fun gatewayWithoutAbortDoesNotOfferStop() = runTest {
+        val controller = testController(FakeDesktopChatGateway(), SuspendingSendLoop("conv-1"))
+        controller.start()
+        runCurrent()
+        controller.selectConversation("conv-1")
+        runCurrent()
+        controller.updateComposerText("keep running")
+        controller.send()
+        runCurrent()
+        val port = DesktopChatSessionPort(controller, backgroundScope)
+        assertTrue(port.uiState.value.isStreaming)
+        assertEquals(ca.oculair.baken.data.chat.stop.ChatStop.Hidden, port.stop.value)
+        port.actions.stopRun()
+        runCurrent()
+        assertTrue(port.uiState.value.isStreaming)
+        assertNull(controller.cancellingConversationId.value)
+        controller.close()
+    }
+
+    @Test
     fun selectedCancellationIsProjectedEvenWhenAnotherConversationIsAlsoStopping() = runTest {
         val gateway = object : FakeDesktopChatGateway(listOf("conv-1", "conv-2")), DesktopTurnAborter {
             override suspend fun abortConversationTurn(conversationId: String): Boolean = kotlinx.coroutines.awaitCancellation()

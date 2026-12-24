@@ -84,10 +84,17 @@ class NowActiveBarTest {
 
     @Test
     fun stoppingIsDisabledAndNamedWithoutRetryInstructions() = runComposeUiTest {
-        val actions = NowActiveBarActions({}, {}, ChatStop.Stopping)
-        setContent { MaterialTheme { NowActiveRunControls(state(), actions) } }
-        onNodeWithTag(NowActiveBarTags.STOP).assertIsNotEnabled()
+        var presses = 0
+        var stop by mutableStateOf<ChatStop>(ChatStop.Stopping)
+        val offer = object : ChatStop.Offered {
+            override fun press() { presses++ }
+        }
+        setContent { MaterialTheme { NowActiveRunControls(state(), NowActiveBarActions({}, {}, stop)) } }
+        onNodeWithTag(NowActiveBarTags.STOP).assertExists().assertIsNotEnabled().performClick()
         onNode(hasContentDescription("Stopping run")).assertExists()
+        runOnIdle { assertEquals(0, presses); stop = offer }
+        onNodeWithTag(NowActiveBarTags.STOP).performClick()
+        runOnIdle { assertEquals(1, presses) }
     }
 
     @Test
