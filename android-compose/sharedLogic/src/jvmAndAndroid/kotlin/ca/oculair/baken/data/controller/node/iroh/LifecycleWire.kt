@@ -3,6 +3,7 @@ package ca.oculair.baken.data.controller.node.iroh
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,8 +19,11 @@ internal val IDLE = snapshot("WAITING_ON_INPUT")
 internal fun AppServerInboundFrame.isLifecycle() =
     this is AppServerInboundFrame.UpdateLoopStatus || this is AppServerInboundFrame.TurnFinished
 
-internal fun AppServerInboundFrame.belongsToTail(lease: String?): Boolean = when (this) {
-    is AppServerInboundFrame.TurnFinished -> lease != null && turnId?.value == lease
+internal fun AppServerInboundFrame.waitsForDrain(tail: List<*>?, lease: AppServerTurnId?): Boolean =
+    tail != null && (tail.isNotEmpty() || belongsToTail(lease))
+
+private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId?): Boolean = when (this) {
+    is AppServerInboundFrame.TurnFinished -> lease != null && turnId == lease
     is AppServerInboundFrame.UpdateLoopStatus -> loopStatus.status == "WAITING_ON_INPUT"
     else -> false
 }
@@ -36,10 +40,6 @@ internal fun ObserverWriteQueue.lifecycleFrame(viewer: ViewerHandle, key: AppSer
 internal fun Long.followsGeneration(previous: Long?, disconnected: Boolean): Boolean =
     previous == null || this > previous || (this == previous && !disconnected)
 
-internal suspend fun MutableList<suspend () -> Unit>?.dispatchLifecycle(wait: Boolean, apply: suspend () -> Unit) {
-    if (this == null || (isEmpty() && !wait)) apply() else add(apply)
-}
-
 internal suspend fun AppServerReceivedFrame.processLifecycle(
     key: AppServerRuntimeScope,
     status: suspend (AppServerRuntimeScope, AppServerInboundFrame.UpdateLoopStatus, JsonObject) -> Boolean,
@@ -47,7 +47,7 @@ internal suspend fun AppServerReceivedFrame.processLifecycle(
 ): Boolean = when (val event = frame) {
     is AppServerInboundFrame.UpdateLoopStatus -> status(key, event, raw)
     is AppServerInboundFrame.TurnFinished -> finish(key, event, raw)
-    else -> false
+    else -> true
 }
 
 internal suspend fun Mutex.holdLifecycle(

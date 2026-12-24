@@ -256,11 +256,11 @@ internal class IrohObserverIngestor(
         val scope = loopStatusFrame.runtime
         val localTurn = turnRegistry.getActiveTurn(IrohConversationId(scope.conversationId))
         recordFrameOwnership(scope.conversationId, localTurn)
-        if (localTurn != null) {
+        val status = loopStatusFrame.loopStatus
+        if (localTurn != null || status.status == "UNKNOWN") {
             observedTurns.clearConversation(ConversationId(scope.conversationId))
             return
         }
-        val status = loopStatusFrame.loopStatus
         if (replayedTurns?.accepts(generation, scope, status) == false) return
         val replay = replayedTurns?.current(generation, scope.conversationId)
         val activeRun = status.activeRunIds.firstOrNull { it.isNotBlank() }

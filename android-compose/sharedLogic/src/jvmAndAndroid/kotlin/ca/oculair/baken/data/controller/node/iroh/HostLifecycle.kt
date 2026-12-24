@@ -6,6 +6,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
@@ -29,8 +30,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
     private val permits = Semaphore(4)
     private var wave = SupervisorJob(scope.coroutineContext[Job])
     val journals = java.util.concurrent.ConcurrentHashMap.newKeySet<AppServerRuntimeScope>()
-    private val leases = java.util.concurrent.ConcurrentHashMap<AppServerRuntimeScope, String>()
-    val activeLease: (AppServerRuntimeScope) -> String? = { leases[it] }
+    private val leases = mutableMapOf<AppServerRuntimeScope, AppServerTurnId>()
     private val syncing = mutableMapOf<AppServerRuntimeScope, CompletableDeferred<Unit>>()
     private val retry = mutableSetOf<AppServerRuntimeScope>()
     private var disconnected = false
@@ -91,18 +91,21 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         key: AppServerRuntimeScope,
         received: AppServerReceivedFrame,
         target: TurnFanoutDelivery,
-        accepted: () -> Unit = {},
+        accepted: (AppServerTurnId?) -> Unit = {},
     ): Boolean = lock.withLock {
         delivery = target
         if (!advance(received.connectionGeneration)) return@withLock false
         val frame = received.frame
         if (frame !is AppServerInboundFrame.UpdateLoopStatus && retry.remove(key)) sync(key)
-        if (!frame.isLifecycle()) return@withLock true
+        // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
+        // the lease here: a later status can already be current when the relay consumes it.
+        val tail = tails[key]
+        val deferred = frame.waitsForDrain(tail, leases[key])
         val process: suspend () -> Unit = {
-            if (received.processLifecycle(key, ::status, ::finish)) accepted()
+            if (received.processLifecycle(key, ::status, ::finish)) accepted(leases[key])
         }
-        tails[key].dispatchLifecycle(frame.belongsToTail(leases[key]), process)
-        false
+        if (deferred) checkNotNull(tail).add(process) else process()
+        !deferred && !frame.isLifecycle()
     }
 
     /** Every collector owns one release; disconnect retires all outstanding tokens. */
@@ -148,7 +151,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         val loop = frame.loopStatus
         val fields = JsonObject(raw.filterKeys { it == "loop_status" })
         if (loop.status == "WAITING_ON_INPUT" || !loop.turnId?.value.isNullOrBlank()) {
-            loop.turnId?.value?.let { leases[key] = it }
+            loop.turnId?.let { leases[key] = it }
             retry.remove(key)
             val requested = syncing.remove(key)
             requested?.complete(Unit)
@@ -159,7 +162,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
     }
 
     private suspend fun finish(key: AppServerRuntimeScope, frame: AppServerInboundFrame.TurnFinished, raw: JsonObject): Boolean {
-        if (frame.turnId == null || leases[key] != frame.turnId.value) {
+        if (frame.turnId == null || leases[key] != frame.turnId) {
             if (key !in syncing) invalidate(key)
             return false
         }

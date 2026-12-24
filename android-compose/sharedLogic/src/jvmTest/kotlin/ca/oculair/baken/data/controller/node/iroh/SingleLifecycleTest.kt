@@ -136,6 +136,49 @@ class SingleLifecycleTest {
         assertEquals("true", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
     }
 
+    @Test fun nextDeltaCannotEnterTheHeldTurnsJournal() = runTest {
+        val node = startedTurnNode { emptySet() }
+        val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(status("T"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("one")))
+        node.frames.emit(end("T"))
+        node.frames.emit(status("U"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("two")))
+        testScheduler.runCurrent()
+        release()
+        testScheduler.runCurrent()
+        val entries = journalEntries(node.journal)
+        assertEquals(listOf("turn_open", "stream_delta", "turn_closed", "turn_open", "stream_delta"), entries.map { it.kind })
+        assertEquals("true", entries[2].payload?.get("terminal_observed").toString())
+    }
+
+    @Test fun releaseDoesNotRunJournalCodeOnTheCaller() = runTest {
+        val node = startedTurnNode { emptySet() }
+        val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(status("T"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("one")))
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        release()
+        assertEquals("stream_delta", journalEntries(node.journal).last().kind)
+        node.nowMs += SERVER_TURN_SILENCE_MS
+        testScheduler.advanceTimeBy(SILENCE_CHECK_MS + 1)
+        assertEquals("true", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
+    }
+
+    @Test fun shutdownCannotRunTheReleaseCallbackTwice() = runTest {
+        val node = startedTurnNode { emptySet() }
+        val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(status("T"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("one")))
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        node.host.scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        release()
+        testScheduler.runCurrent()
+        assertEquals(1, journalEntries(node.journal).count { it.kind == "turn_closed" })
+    }
+
     @Test fun releaseIsOncePerCollector() = runTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
