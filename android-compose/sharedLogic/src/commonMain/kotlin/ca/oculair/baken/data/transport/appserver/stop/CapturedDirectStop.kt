@@ -30,13 +30,13 @@ fun captureDirectStop(
 }
 
 /** Callbacks are not part of the displayed handle's identity. */
-internal class CapturedStopOffer<Owner, Handle>(owner: Owner, handle: Handle, private val action: () -> Unit) : ChatStop.Offered {
-    private val identity = owner to handle
+internal data class CapturedStopOffer<Owner, Handle>(private val owner: Owner, private val handle: Handle) : ChatStop.Offered {
+    private var action: () -> Unit = {}
 
-    // Kotlin requires Any? at the equality boundary.
-    @Suppress("NoAnyType")
-    override fun equals(other: Any?) = other is CapturedStopOffer<*, *> && identity == other.identity
-    override fun hashCode() = identity.hashCode()
+    constructor(owner: Owner, handle: Handle, action: () -> Unit) : this(owner, handle) {
+        this.action = action
+    }
+
     override fun press() = action()
 }
 

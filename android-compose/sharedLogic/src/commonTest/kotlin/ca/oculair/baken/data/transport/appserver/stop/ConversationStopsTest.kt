@@ -53,6 +53,7 @@ class ConversationStopsTest {
         assertEquals(1, calls)
         answer.complete(false)
         runCurrent()
+        assertEquals(ActiveTurnPhase.Thinking, owner.state.value.phase)
         offer().press()
         runCurrent()
         assertEquals(2, calls)

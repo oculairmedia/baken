@@ -33,8 +33,6 @@ class ActiveTurnApproval(
 }
 
 /** Session-bound owner of one conversation with ownership verified before construction. */
-// Direct refusal must release the attempt under the same lock as interruption.
-@Suppress("TooManyFunctions")
 class ActiveTurnCoordinator(
     conversationId: ConversationId,
     agentId: AgentId,
@@ -154,7 +152,7 @@ class ActiveTurnCoordinator(
         }
         val timeout = (CANCEL_TIMEOUT_MS - (now() - requestedAt)).coerceAtLeast(0L)
         val abortJob = scope.launch {
-            val stillCurrent = synchronized(lock) { cancelling(turn, attached) }
+            val stillCurrent = synchronized(lock) { state.value.isCancelling(turn, deleted) && attachment == attached }
             if (!stillCurrent) return@launch
             val result = runCatching { abort() }
             if (!result.getOrDefault(false)) clearCancelling(turn, attached)
@@ -209,13 +207,10 @@ class ActiveTurnCoordinator(
         }
     }
 
-    private fun cancelling(turn: ActiveTurnIdentity, attached: Long): Boolean =
-        attachment == attached && state.value.isActive(turn, deleted) && state.value.phase == ActiveTurnPhase.Cancelling
-
     /** Release an explicitly refused direct Stop without retiring the displayed reply. */
     internal fun refuseDirectStop(captured: ActiveTurnState, turn: ActiveTurnIdentity, operation: String) {
         synchronized(lock) {
-            if (!cancelling(turn, attachment) || !operations.remove(operation)) return
+            if (!state.value.isCancelling(turn, deleted) || !operations.remove(operation)) return
             attachment += 1
             mutableState.value = state.value.copy(phase = captured.phase)
         }
@@ -224,7 +219,7 @@ class ActiveTurnCoordinator(
     /** Only the Stop that began under the current [attachment] may clear its own cancellation. */
     private fun clearCancelling(turn: ActiveTurnIdentity, attached: Long) {
         synchronized(lock) {
-            if (cancelling(turn, attached)) {
+            if (state.value.isCancelling(turn, deleted) && attachment == attached) {
                 close(turn, ActiveTurnTerminalKind.LocalClear)
             }
         }
@@ -320,3 +315,6 @@ private fun rethrowAbortFailure(failure: Throwable) {
         else -> throw failure
     }
 }
+
+private fun ActiveTurnState.isCancelling(turn: ActiveTurnIdentity, deleted: Boolean): Boolean =
+    isActive(turn, deleted) && phase == ActiveTurnPhase.Cancelling
