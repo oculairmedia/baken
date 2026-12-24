@@ -4,6 +4,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
+import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -156,5 +157,33 @@ class DisplayedStopControllerTest {
         controller.press(t)
         runCurrent()
         assertNotEquals(calls.first().second, calls.last().second)
+    }
+
+    @Test fun drawnStopStillTargetsItsOwnTurn() = runTest {
+        start()
+        val chat = controller.chatStop(backgroundScope)
+        runCurrent()
+        val drawn = chat.value as? ChatStop.Offered
+        show(StopAvailability.Offered(u))
+        drawn?.press()
+        runCurrent()
+        assertEquals(listOf(t), calls.map { it.first })
+        show(unknown)
+        assertEquals(ChatStop.Hidden, chat.value)
+    }
+
+    @Test fun rebindingKeepsStoppingAndAnotherConversationIsIndependent() = runTest {
+        start()
+        val second = StopController(backgroundScope, availability)
+        val chat = controller.chatStop(backgroundScope)
+        val other = second.chatStop(backgroundScope)
+        runCurrent()
+        show(StopAvailability.Offered(t))
+        (chat.value as? ChatStop.Offered)?.press()
+        answer(StopAnswer.Accepted)
+        val rebound = controller.chatStop(backgroundScope)
+        runCurrent()
+        assertEquals(ChatStop.Stopping, rebound.value)
+        assertEquals(true, other.value is ChatStop.Offered)
     }
 }

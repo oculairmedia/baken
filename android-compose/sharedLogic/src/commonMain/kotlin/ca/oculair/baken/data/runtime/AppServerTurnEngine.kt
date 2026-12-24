@@ -185,6 +185,11 @@ class AppServerTurnEngine(
     /** The saved default cwd a conversation with no working directory yet starts in. */
     private val agentDefaults: AgentDefaultsRepository? = null,
 ) : TurnEngine {
+    internal suspend fun refreshDisplayedTurn(runtime: AppServerRuntimeScope) {
+        val sync = AppServerCommand.Sync(runtime, requestIdFactory(), recoverApprovals = true, forceDeviceStatus = true)
+        check(client.sync(sync).success) { "Turn refresh failed" }
+    }
+
     internal val approvalSender = ApprovalResponseSender(client, approvalDecisionCache, requestIdFactory)
 
     /**
