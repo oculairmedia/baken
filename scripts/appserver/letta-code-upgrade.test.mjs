@@ -103,7 +103,6 @@ test("embeddedPatchOrder reads the real staging task in pipeline order", () => {
     ["transform-unicode-property.mjs", ["--max-old-space-size=8192"]],
     ["patch-vision-model-input.mjs", []],
     ["patch-image-url-shape.mjs", []],
-    ["patch-provider-abort.mjs", []],
     ["patch-embedded-letta-code-tool-groups.cjs", []],
   ]);
 });

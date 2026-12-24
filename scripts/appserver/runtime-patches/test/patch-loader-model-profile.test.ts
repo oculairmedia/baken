@@ -254,7 +254,10 @@ const MOD_PATH = fileURLToPath(MOD_URL);
 type UpstreamCall = { tag: string; model: string; kind: string | null; auth: string | null };
 
 /** A fake OpenAI-compatible (LM Studio shaped) upstream that records which model each turn asked for. */
-async function startFakeUpstream(tag: string, calls: UpstreamCall[], models: string[]): Promise<{ port: number; close: () => Promise<void> }> {
+type HoldStream = (body: string, response: import("node:http").ServerResponse,
+  chunk: (delta: unknown, finish: string | null) => void, complete: () => void) => void;
+
+async function startFakeUpstream(tag: string, calls: UpstreamCall[], models: string[], hold?: HoldStream): Promise<{ port: number; close: () => Promise<void> }> {
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (chunk) => { body += chunk; });
@@ -280,11 +283,15 @@ async function startFakeUpstream(tag: string, calls: UpstreamCall[], models: str
       res.writeHead(200, { "content-type": "text/event-stream" });
       const chunk = (delta: unknown, finish: string | null) =>
         res.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", created: 0, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
-      chunk({ role: "assistant", content: text }, null);
-      chunk({}, "stop");
-      res.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", created: 0, model, choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })}\n\n`);
-      res.write("data: [DONE]\n\n");
-      res.end();
+      const complete = () => {
+        chunk({ role: "assistant", content: text }, null);
+        chunk({}, "stop");
+        res.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", created: 0, model, choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })}\n\n`);
+        res.write("data: [DONE]\n\n");
+        res.end();
+      };
+      if (hold) hold(body, res, chunk, complete);
+      else complete();
     });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -515,3 +522,87 @@ test("contract: agent and conversation records stay byte-equal under two binding
     assert.doesNotMatch(record, /lmstudio|a-main|a-fast|b-main|b-fast|127\.0\.0\.1/, "no node binding leaks into replicated state");
   }
 });
+
+for (const mode of ["silent", "dripping"]) {
+  test(`stop closes the ${mode} provider stream without disturbing another turn`, { timeout: 110_000 }, async (t) => {
+    const bundle = deployedBundleOrSkip(t);
+    if (!bundle) return;
+    const root = mkdtempSync(join(tmpdir(), "lcp-provider-stop-"));
+    const catalog = join(root, "profiles.json");
+    writeFileSync(catalog, JSON.stringify(CATALOG));
+    const held = new Map<string, { complete: () => void; closed?: boolean }>();
+    const upstream = await startFakeUpstream("stop", [], ["stop-model"], (body, res, chunk, complete) => {
+      const label = JSON.stringify(JSON.parse(body).messages.filter((msg) => msg.role === "user").at(-1)?.content);
+      const tag = ["primary-hold", "other-hold", "next-input"].find((key) => label?.includes(key));
+      if (!tag) return complete();
+      const stream: { complete: () => void; closed?: boolean } = { complete };
+      held.set(tag, stream);
+      const drip = tag === "primary-hold" && mode === "dripping" ? setInterval(() => chunk({ content: "drip-text" }, null), 30) : undefined;
+      res.on("close", () => { clearInterval(drip); stream.closed = res.writableEnded; });
+      res.flushHeaders();
+      if (tag === "next-input") complete();
+    });
+    let server: Awaited<ReturnType<typeof startAppServer>> | undefined;
+    const sockets: WebSocket[] = [];
+    t.after(async () => {
+      for (const ws of sockets) ws.close();
+      server?.stop();
+      for (const stream of held.values()) if (stream.closed === undefined) stream.complete();
+      await upstream.close();
+      rmSync(root, { recursive: true, force: true });
+    });
+    const dirs = layOutNode(root, "stop", { main: { handle: "lmstudio/stop-model" } }, upstream.port, catalog);
+    server = await startAppServer(dirs, bundle);
+    const url = server.url;
+    async function until<T>(probe: () => T | undefined, label: string, ms = 7000): Promise<T> {
+      const deadline = performance.now() + ms;
+      do {
+        const value = probe();
+        if (value !== undefined) return value;
+        await delay(10);
+      } while (performance.now() < deadline);
+      throw new Error(`timed out waiting for ${label}`);
+    }
+    async function conversation(tag: string) {
+      const socket = new WebSocket(url);
+      sockets.push(socket);
+      const frames: { message: Record<string, any>; at: number }[] = [];
+      socket.addEventListener("message", ({ data }) => frames.push({ message: JSON.parse(data), at: performance.now() }));
+      await until(() => socket.readyState === WebSocket.OPEN || undefined, "WebSocket open");
+      const send = (frame: Record<string, unknown>) => socket.send(JSON.stringify(frame));
+      send({ type: "runtime_start", request_id: tag, mode: "unrestricted", create_agent: { body: { name: tag, model: "profile/main" } }, create_conversation: {} });
+      const { message } = await until(() => frames.find(({ message: m }) => m.type === "runtime_start_response"), tag);
+      assert.equal(message.success, true, JSON.stringify(message));
+      const runtime = message.runtime;
+      return { frames, stop: () => send({ type: "abort_message", request_id: `stop-${tag}`, runtime }),
+        input: (label: string) => send(turnSteps(runtime.agent_id, runtime.conversation_id, label)[1].send),
+        finished: (from = 0) => frames.slice(from).find(({ message: m }) => m.type === "turn_finished") };
+    }
+    const primary = await conversation("primary");
+    const other = await conversation("other");
+    other.input("other-hold");
+    const survivor = await until(() => held.get("other-hold"), "other provider stream");
+    primary.input("primary-hold");
+    const target = await until(() => held.get("primary-hold"), "primary provider stream");
+    if (mode === "dripping") await until(() => primary.frames.find(({ message }) => JSON.stringify(message).includes("drip-text")), "streamed text");
+    const stopAt = performance.now();
+    primary.stop();
+    const [finished, normalClose] = await Promise.all([
+      until(() => primary.finished(), "cancelled turn_finished", 1000),
+      until(() => target.closed, "cancelled provider connection close", 1000),
+    ]);
+    assert.equal(normalClose, false);
+    assert.equal(finished.message.stop_reason, "cancelled");
+    assert.ok(finished.at - stopAt < 1000);
+    t.diagnostic(`${mode}: stop to turn_finished ${(finished.at - stopAt).toFixed(1)} ms`);
+    assert.equal(survivor.closed, undefined, "unrelated connection still open");
+    const from = primary.frames.length;
+    primary.input("next-input");
+    const next = await until(() => held.get("next-input"), "next input reaches provider");
+    assert.equal((await until(() => primary.finished(from), "next turn_finished")).message.stop_reason, "end_turn");
+    assert.equal(next.closed, true, "normal completion does not abort the provider response");
+    survivor.complete();
+    assert.equal((await until(() => other.finished(), "other turn_finished")).message.stop_reason, "end_turn");
+    assert.equal(survivor.closed, true);
+  });
+}

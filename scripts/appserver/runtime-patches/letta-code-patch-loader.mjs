@@ -4397,6 +4397,40 @@ function turnAuthorityCapability(state) {
   }], "turn authority support is not advertised")(state);
 }
 
+// The local executor does not give its adapter a constructor signal. Tie the request (and
+// any provider backoff) to this turn's stream controller instead of shared adapter state.
+const PROVIDER_EXECUTE = `  async execute(input2) {
+    const providerInput = buildProviderTurnInput(input2);
+    const events = await this.adapter.stream(providerInput);
+    return createProviderLettaStream(events, estimateProviderContextTokens(providerInput));
+  }`;
+
+function providerAbort(state) {
+  const assignment = "this.abortSignal = options.abortSignal;";
+  const resolution = "...this.abortSignal ? { abortSignal: this.abortSignal } : {}";
+  const request = "...this.abortSignal ? { signal: this.abortSignal } : {}";
+  const backoff = "await sleepWithAbort(delayMs, this.abortSignal);";
+  const counts = [[PROVIDER_EXECUTE, 1], [assignment, 1], [resolution, 2], [request, 1], [backoff, 1], ["this.abortSignal", 8]];
+  if (counts.some(([token, count]) => countOccurrences(state.patched, token) !== count)) {
+    state.skippedPatches += 1;
+    if (state.warn) process.stderr.write(`[letta-code-patch] WARN: lcp-provider-request-cancel anchors drifted in ${state.path}; Stop does not abort the provider request\n`);
+    return;
+  }
+  state.patched = state.patched.replace(PROVIDER_EXECUTE, `  async execute(input2) {
+    const providerInput = buildProviderTurnInput(input2);
+    const providerAbortController = new AbortController();
+    providerInput.abortSignal = providerAbortController.signal;
+    const events = await this.adapter.stream(providerInput);
+    const stream = createProviderLettaStream(events, estimateProviderContextTokens(providerInput));
+    stream.controller.signal.addEventListener("abort", () => providerAbortController.abort(), { once: true });
+    return stream;
+  }`);
+  for (const site of [resolution, request, backoff]) {
+    state.patched = state.patched.replaceAll(site, site.replaceAll("this.abortSignal", "(input2.abortSignal ?? this.abortSignal)"));
+  }
+  state.appliedPatches += 1;
+}
+
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
@@ -4441,6 +4475,7 @@ const PATCH_STEPS = {
   mailboxChatReceipts,
   liveTokens,
   abortOrphanedRun,
+  providerAbort,
   turnIdentity,
   conditionalTurnAbort,
   detachedCronTurn,
