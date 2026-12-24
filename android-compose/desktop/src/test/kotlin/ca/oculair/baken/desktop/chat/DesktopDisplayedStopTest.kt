@@ -37,6 +37,18 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopDisplayedStopTest {
     @Test
+    fun stoppingRefusesBothSendPaths() = withStop { rig ->
+        rig.status(0, "T")
+        assertIs<ChatStop.Offered>(rig.port.stop.value).press()
+        runCurrent()
+        rig.controller.updateComposerText("draft")
+        rig.controller.send()
+        assertEquals(STOPPING_SEND_BLOCKED_MESSAGE, rig.controller.state.value.composerErrorMessage)
+        rig.controller.sendText("direct")
+        assertEquals(STOPPING_SEND_BLOCKED_MESSAGE, rig.controller.state.value.errorMessage)
+    }
+
+    @Test
     fun retainedOfferStopsDrawnTurn() = withStop { rig ->
         rig.status(0, "T")
         val drawn = assertIs<ChatStop.Offered>(rig.port.stop.value)

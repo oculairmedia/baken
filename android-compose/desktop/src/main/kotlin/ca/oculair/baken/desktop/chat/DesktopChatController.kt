@@ -749,7 +749,7 @@ class DesktopChatController(
             workspaceOwner?.page?.kind == ca.oculair.baken.data.shell.ShellPageKind.Chat)
 
     private fun stopBlocksSend(): Boolean =
-        activeTurnStates.value[_state.value.selectedConversationId]?.phase == ActiveTurnPhase.Cancelling
+        observeStop(_state.value.selectedConversation).value == ca.oculair.baken.data.chat.stop.ChatStop.Stopping
 
     /** [draft]'s nextState is the composer after the send: emptied by [send], untouched by [sendText]. */
     private fun dispatchSend(draft: ChatComposerSendDraft, onRefused: (String) -> Unit, onNotConnected: () -> Unit) {

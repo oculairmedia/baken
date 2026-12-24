@@ -9,6 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -78,6 +80,14 @@ class NowActiveBarTest {
         status = NowActiveStatus.Idle
         onNodeWithText("responding…").assertDoesNotExist()
         onNodeWithText("thinking…").assertDoesNotExist()
+    }
+
+    @Test
+    fun stoppingIsDisabledAndNamedWithoutRetryInstructions() = runComposeUiTest {
+        val actions = NowActiveBarActions({}, {}, ChatStop.Stopping)
+        setContent { MaterialTheme { NowActiveRunControls(state(), actions) } }
+        onNodeWithTag(NowActiveBarTags.STOP).assertIsNotEnabled()
+        onNode(hasContentDescription("Stopping run")).assertExists()
     }
 
     @Test

@@ -5,11 +5,10 @@ import ca.oculair.baken.data.presence.ActiveTurnCoordinator
 import ca.oculair.baken.data.presence.ActiveTurnIdentity
 import ca.oculair.baken.data.presence.ActiveTurnPhase
 import ca.oculair.baken.data.presence.ActiveTurnState
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** Captures the displayed direct turn; a late callback cannot interrupt its replacement. */
-@OptIn(ExperimentalUuidApi::class)
 fun captureDirectStop(
     coordinator: ActiveTurnCoordinator,
     stillCurrent: () -> Boolean,
@@ -19,11 +18,26 @@ fun captureDirectStop(
     if (state.phase == ActiveTurnPhase.Idle) return ChatStop.Hidden
     if (state.phase == ActiveTurnPhase.Cancelling) return ChatStop.Stopping
     val identity = state.identity() ?: return ChatStop.Hidden
-    return object : ChatStop.Offered {
-        override fun press() {
-            if (stillCurrent()) coordinator.interrupt(identity, Uuid.random().toString()) { abort(state, identity) }
+    val key = "direct:${identity.runId.length}:${identity.runId}:${identity.turnId}"
+    return CapturedStopOffer(coordinator, identity) {
+        if (stillCurrent()) coordinator.interrupt(identity, key) {
+            val accepted = runCatching { abort(state, identity) }.getOrDefault(false)
+            currentCoroutineContext().ensureActive()
+            if (!accepted) coordinator.refuseDirectStop(state, identity, key)
+            accepted
         }
     }
+}
+
+/** Callbacks are not part of the displayed handle's identity. */
+internal data class CapturedStopOffer<Owner, Handle>(private val owner: Owner, private val handle: Handle) : ChatStop.Offered {
+    private var action: () -> Unit = {}
+
+    constructor(owner: Owner, handle: Handle, action: () -> Unit) : this(owner, handle) {
+        this.action = action
+    }
+
+    override fun press() = action()
 }
 
 private fun ActiveTurnState.identity(): ActiveTurnIdentity? {

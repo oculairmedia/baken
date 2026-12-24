@@ -246,7 +246,9 @@ class DesktopChatControllerStopAbortTest {
 
     @Test
     fun selectedCancellationIsProjectedEvenWhenAnotherConversationIsAlsoStopping() = runTest {
-        val gateway = FakeDesktopChatGateway(conversationIds = listOf("conv-1", "conv-2"))
+        val gateway = object : FakeDesktopChatGateway(listOf("conv-1", "conv-2")), DesktopTurnAborter {
+            override suspend fun abortConversationTurn(conversationId: String): Boolean = kotlinx.coroutines.awaitCancellation()
+        }
         val controller = DesktopChatController(
             defaultDesktopBootstrapState(), backgroundScope, rosterProvider = TEST_ROSTER, gatewayFactory = { gateway },
         )

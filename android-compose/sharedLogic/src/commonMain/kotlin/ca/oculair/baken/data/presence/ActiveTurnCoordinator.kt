@@ -210,6 +210,15 @@ class ActiveTurnCoordinator(
     private fun cancelling(turn: ActiveTurnIdentity, attached: Long): Boolean =
         attachment == attached && state.value.isActive(turn, deleted) && state.value.phase == ActiveTurnPhase.Cancelling
 
+    /** Release an explicitly refused direct Stop without retiring the displayed reply. */
+    internal fun refuseDirectStop(captured: ActiveTurnState, turn: ActiveTurnIdentity, operation: String) {
+        synchronized(lock) {
+            if (!cancelling(turn, attachment) || !operations.remove(operation)) return
+            attachment += 1
+            mutableState.value = state.value.copy(phase = captured.phase)
+        }
+    }
+
     /** Only the Stop that began under the current [attachment] may clear its own cancellation. */
     private fun clearCancelling(turn: ActiveTurnIdentity, attached: Long) {
         synchronized(lock) {

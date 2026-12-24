@@ -175,10 +175,11 @@ private fun StopRunButton(stopping: Boolean, onClick: () -> Unit) {
     LettaIconButton(
         icon = LettaButtonIcon(
             imageVector = Icons.Outlined.StopCircle,
-            contentDescription = if (stopping) "Stopping run — click again to force stop" else "Stop run",
+            contentDescription = if (stopping) "Stopping run" else "Stop run",
             glyph = LettaIconStyle(tint = MaterialTheme.colorScheme.error),
         ),
         onClick = onClick,
+        enabled = !stopping,
         modifier = Modifier.testTag(NowActiveBarTags.STOP),
     )
 }
