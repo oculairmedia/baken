@@ -28,6 +28,9 @@ class SessionGraph internal constructor(
     val contextBreakdown: ContextBreakdownLoader
         get() = repositories.contextBreakdown
 
+    /** Exact Stop owners share the transport generation, not the lifetime of a page. */
+    val chatStops by lazy { ca.oculair.baken.data.transport.iroh.SessionChatStops(channelTransport, scope) }
+
     override fun close() {
         scope.cancel()
         repositories.close()

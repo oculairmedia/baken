@@ -11,6 +11,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import ca.oculair.baken.ui.chat.session.stop.ChatStop
+import io.mockk.mockk
+import io.mockk.every
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -80,7 +84,7 @@ class AdminChatViewModelStartupTest {
     }
 
     @Test
-    fun `session turn survives presentation handoff and stop waits for exact terminal`() = runTest {
+    fun `session stop survives presentation handoff without replaying refusals`() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val agent = TestData.agent("agent-owner", "Owner")
         val owner = ca.oculair.baken.data.presence.ActiveTurnCoordinator(
@@ -88,7 +92,12 @@ class AdminChatViewModelStartupTest {
         )
         val turn = ca.oculair.baken.data.presence.ActiveTurnIdentity("run-owner", "turn-owner")
         owner.start(turn)
-        var aborts = 0; var opens = 0
+        var opens = 0
+        val notices = kotlinx.coroutines.channels.Channel<Unit>(1)
+        val button = MutableStateFlow<ChatStop>(ChatStop.Stopping)
+        val control = mockk<ca.oculair.baken.data.transport.iroh.ConversationStop>()
+        every { control.button } returns button
+        every { control.refusals } returns notices.receiveAsFlow()
         val host = ChatPagingHost().apply {
             openCanonical = { suppliedAgent, conversation, _, _ ->
                 require(suppliedAgent == agent.id.value && conversation == "conversation-owner")
@@ -97,11 +106,7 @@ class AdminChatViewModelStartupTest {
                     settled = flowOf(PagingData.empty()), live = MutableStateFlow(emptyList()), close = {},
                 ).apply {
                     activeTurnCoordinator = owner
-                    abortActiveTurn = { captured ->
-                        require(captured.runId == owner.state.value.runId && captured.turnId == owner.state.value.turnId)
-                        aborts++
-                        true
-                    }
+                    chatStop = control
                 }
             }
         }
@@ -113,29 +118,18 @@ class AdminChatViewModelStartupTest {
             first.pagingPresentation.value!!.requestTail()
             assertEquals(2, opens)
             assertTrue(first.uiState.value.isStreaming)
-            first.interruptRun().also { testScheduler.runCurrent() }
-            assertEquals(ca.oculair.baken.data.presence.ActiveTurnPhase.Cancelling, owner.state.value.phase)
-            assertTrue(first.uiState.value.isCancelling)
-            assertEquals(1, aborts)
+            assertEquals(ChatStop.Stopping, first.chatStop.value)
+            notices.trySend(Unit)
+            testScheduler.runCurrent()
+            assertEquals("Could not stop this reply.", first.composerState.value.error)
+            first.clearComposerError()
             first.viewModelScope.cancel()
-            // Terminal during observer handoff must be visible to a recreated screen.
-            owner.terminate(turn, ca.oculair.baken.data.presence.ActiveTurnTerminalKind.Cancelled)
             val recreated = openedChatViewModel(host, agent, "conversation-owner", "owner")
             model = recreated
-            assertFalse(recreated.uiState.value.isStreaming)
-            assertFalse(recreated.uiState.value.isCancelling)
-            assertEquals(1, aborts)
-            val next = ca.oculair.baken.data.presence.ActiveTurnIdentity("next-run", "next-turn")
-            owner.start(next)
-            assertTrue(recreated.uiState.value.isStreaming)
-            // A second deliberate stop clears locally and never dispatches another abort.
-            recreated.interruptRun().also { testScheduler.runCurrent() }
-            assertEquals(2, aborts)
-            assertTrue(recreated.uiState.value.isCancelling)
-            recreated.interruptRun().also { testScheduler.runCurrent() }
-            assertEquals(2, aborts)
-            assertEquals(ca.oculair.baken.data.presence.ActiveTurnPhase.Idle, owner.state.value.phase)
-            assertFalse(recreated.uiState.value.isStreaming)
+            assertEquals(ChatStop.Stopping, recreated.chatStop.value)
+            assertEquals(null, recreated.composerState.value.error)
+            button.value = ChatStop.Hidden
+            assertEquals(ChatStop.Hidden, recreated.chatStop.value)
         } finally {
             model?.viewModelScope?.cancel()
             Dispatchers.resetMain()

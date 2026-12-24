@@ -5,21 +5,16 @@ import ca.oculair.baken.data.model.AskUserQuestion
 import ca.oculair.baken.data.model.BackendKind
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.repository.api.ISlashCommandRepository
-import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import ca.oculair.baken.feature.chat.send.ChatSendStrategySelector
 import ca.oculair.baken.feature.chat.state.ChatBannerController
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.render.ConversationState
-import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -181,28 +176,5 @@ class AdminChatComposerCoordinatorTest {
         coordinator.rerunMessage(message)
         
         verify(exactly = 0) { chatSendStrategySelector.send(any(), any(), any()) }
-    }
-    
-    @Test
-    fun `interruptRun does nothing if not streaming`() = runTest {
-        uiState.value = ChatUiState(isStreaming = false)
-        coordinator.interruptRun()
-
-        verify(exactly = 0) { chatBannerController.beginCancelling() }
-    }
-    
-    @Test
-    fun `interruptRun cancels the turn through the channel route`() {
-        coEvery { chatSendStrategySelector.cancel() } returns TurnStopOutcome.Stopped
-        uiState.value = ChatUiState(isStreaming = true)
-
-        coordinator.interruptRun()
-        testScope.runCurrent()
-
-        // letta-mobile-lgns8.19: the UI enters CANCELLING — it is NOT optimistically
-        // cleared. The idle transition happens on the terminal frame instead.
-        verify { chatBannerController.beginCancelling() }
-        verify(exactly = 0) { chatBannerController.forceClearStreamingAfterInterrupt() }
-        coVerify { chatSendStrategySelector.cancel() }
     }
 }

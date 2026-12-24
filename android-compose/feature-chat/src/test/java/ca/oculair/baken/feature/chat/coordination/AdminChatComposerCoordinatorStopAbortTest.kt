@@ -3,33 +3,19 @@ package ca.oculair.baken.feature.chat.coordination
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.BackendKind
 import ca.oculair.baken.data.repository.api.ISlashCommandRepository
-import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import ca.oculair.baken.feature.chat.send.ChatSendStrategySelector
 import ca.oculair.baken.feature.chat.state.ChatBannerController
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.render.ConversationState
-import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * letta-mobile-lgns8.19 — Stop must not optimistically settle the UI.
- *
- * These tests drive a REAL [ChatBannerController] over a real [ChatUiState]
- * flow (the production coordinator's only route to streaming state), so they
- * fail on revert of the cancelling-state change rather than merely restating
- * the mock interactions.
- */
 class AdminChatComposerCoordinatorStopAbortTest {
 
     private val testScope = TestScope()
@@ -44,11 +30,6 @@ class AdminChatComposerCoordinatorStopAbortTest {
     @Before
     fun setup() {
         every { composerController.state } returns MutableStateFlow(ChatComposerState())
-        // The server confirms the abort unless a test says otherwise.
-        coEvery { chatSendStrategySelector.cancel() } returns TurnStopOutcome.Stopped
-        every { composerController.payloadForSend(any()) } answers {
-            ComposerSendPayload(text = firstArg(), attachments = emptyList())
-        }
         bannerController = ChatBannerController(uiState, composerController)
         coordinator = AdminChatComposerCoordinator(
             scope = testScope,
@@ -79,85 +60,10 @@ class AdminChatComposerCoordinatorStopAbortTest {
     }
 
     @Test
-    fun `stop holds streaming and cancelling visible until the terminal frame`() {
-        beginStreamingTurn()
-
-        coordinator.interruptRun()
-
-        // No optimistic clear: the server turn is still running, so the UI must
-        // still read as busy, now explicitly "cancelling".
-        assertTrue("streaming must survive the cancel request", uiState.value.isStreaming)
-        assertTrue(uiState.value.isCancelling)
-        assertTrue(uiState.value.isCancellingRun)
-
-        testScope.runCurrent()
-        coVerify { chatSendStrategySelector.cancel() }
-        assertTrue("still cancelling after the abort is confirmed", uiState.value.isCancellingRun)
-
-        deliverTerminalFrame()
-        testScope.runCurrent()
-
-        assertFalse(uiState.value.isStreaming)
-        assertFalse(uiState.value.isCancelling)
-        assertFalse(uiState.value.isCancellingRun)
-    }
-
-    @Test
-    fun `send is rejected while a stop is pending so frames cannot interleave`() {
-        beginStreamingTurn()
-        coordinator.interruptRun()
-        testScope.runCurrent()
-
-        // A frame lands between Stop and the terminal — the turn is still alive.
-        uiState.value = uiState.value.copy(isAgentTyping = true)
-
-        coordinator.sendMessage("a new message")
-        coordinator.submitComposer("a new message")
-        testScope.runCurrent()
-
-        verify(exactly = 0) { chatSendStrategySelector.send(any(), any(), any()) }
-        verify(atLeast = 1) {
-            composerController.setError(
-                AdminChatComposerCoordinator.STOPPING_SEND_BLOCKED_MESSAGE,
-            )
-        }
-        assertTrue(uiState.value.isCancellingRun)
-    }
-
-    @Test
-    fun `send is accepted again once the terminal frame settles the cancelled turn`() {
-        beginStreamingTurn()
-        coordinator.interruptRun()
-        testScope.runCurrent()
-        deliverTerminalFrame()
-        testScope.runCurrent()
-
-        coordinator.sendMessage("clean next turn")
-        testScope.runCurrent()
-
-        verify(exactly = 1) { chatSendStrategySelector.send(eq("clean next turn"), any(), any()) }
-    }
-
-    @Test
-    fun `second stop press force clears locally as the escape hatch`() {
-        beginStreamingTurn()
-        coordinator.interruptRun()
-        testScope.runCurrent()
-        assertTrue(uiState.value.isStreaming)
-
-        coordinator.interruptRun()
-
-        assertFalse("second stop press force-clears the local UI", uiState.value.isStreaming)
-        assertFalse(uiState.value.isCancelling)
-        assertFalse(uiState.value.isAgentTyping)
-    }
-
-    @Test
     fun `late frames after the cancelled turn's terminal do not reopen streaming`() {
         beginStreamingTurn()
-        coordinator.interruptRun()
-        testScope.runCurrent()
         deliverTerminalFrame()
+        coordinator.guardAgainstLateFrames()
         testScope.runCurrent()
 
         // Ghost resume: the killed turn's tail arrives and tries to re-open the
@@ -167,69 +73,5 @@ class AdminChatComposerCoordinatorStopAbortTest {
 
         assertFalse("late frame must not resurrect the cancelled turn", uiState.value.isStreaming)
         assertFalse(uiState.value.isAgentTyping)
-    }
-
-    @Test
-    fun `a failed abort dispatch falls back to the local clear instead of wedging`() {
-        beginStreamingTurn()
-        coEvery { chatSendStrategySelector.cancel() } throws IllegalStateException("socket down")
-
-        coordinator.interruptRun()
-        assertTrue(uiState.value.isCancellingRun)
-        testScope.runCurrent()
-
-        assertFalse(uiState.value.isStreaming)
-        assertFalse(uiState.value.isCancelling)
-    }
-
-    @Test
-    fun `stop is a no-op when nothing is streaming`() {
-        uiState.value = ChatUiState(isStreaming = false)
-
-        coordinator.interruptRun()
-        testScope.runCurrent()
-
-        assertFalse(uiState.value.isCancelling)
-        assertEquals(false, uiState.value.isCancellingRun)
-        coVerify(exactly = 0) { chatSendStrategySelector.cancel() }
-    }
-
-    @Test
-    fun `an abort the server answered with aborted false clears the run locally`() {
-        beginStreamingTurn()
-        // abort_message_response: success = true, aborted = false — no run of this turn was stopped.
-        coEvery { chatSendStrategySelector.cancel() } returns TurnStopOutcome.NotStopped(TurnStopOutcome.NOT_ABORTED)
-
-        coordinator.interruptRun()
-        assertTrue(uiState.value.isCancellingRun)
-        testScope.runCurrent()
-
-        assertFalse("an unconfirmed stop must not leave the run looking stopped", uiState.value.isStreaming)
-        assertFalse(uiState.value.isCancelling)
-    }
-
-    @Test
-    fun `an abort the server refused clears the run locally`() {
-        beginStreamingTurn()
-        coEvery { chatSendStrategySelector.cancel() } returns
-            TurnStopOutcome.NotStopped(TurnStopOutcome.REFUSED, "runtime not found")
-
-        coordinator.interruptRun()
-        testScope.runCurrent()
-
-        assertFalse(uiState.value.isStreaming)
-        assertFalse(uiState.value.isCancelling)
-    }
-
-    @Test
-    fun `an abort that got no answer in time clears the run locally`() {
-        beginStreamingTurn()
-        coEvery { chatSendStrategySelector.cancel() } returns TurnStopOutcome.NotStopped(TurnStopOutcome.UNANSWERED)
-
-        coordinator.interruptRun()
-        testScope.runCurrent()
-
-        assertFalse(uiState.value.isStreaming)
-        assertFalse(uiState.value.isCancelling)
     }
 }
