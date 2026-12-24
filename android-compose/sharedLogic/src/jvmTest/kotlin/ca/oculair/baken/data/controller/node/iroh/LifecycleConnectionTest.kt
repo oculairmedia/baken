@@ -9,6 +9,17 @@ import ca.oculair.baken.data.controller.AppServerControllerState
 import kotlinx.coroutines.flow.MutableStateFlow
 import ca.oculair.baken.data.controller.node.iroh.auth.IrohAuthPolicy
 import ca.oculair.baken.data.node.serveIrohCarrierLink
+import ca.oculair.baken.data.controller.DefaultAppServerController
+import ca.oculair.baken.data.controller.reconnect.ReconnectingAppServerClient
+import ca.oculair.baken.data.controller.reconnect.ReconnectingAppServerClientTest.FakeGeneration
+import ca.oculair.baken.data.controller.reconnect.ReconnectingAppServerClientTest.FakeGenerationClient
+import ca.oculair.baken.data.controller.reconnect.ReconnectingClientListener
+import ca.oculair.baken.data.transport.appserver.AppServerClient
+import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
+import kotlinx.coroutines.channels.Channel
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.test.assertIs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
@@ -32,13 +43,7 @@ class LifecycleConnectionTest {
     })
 
     @Test fun reconnectRejectsTheFailedGeneration() = runTest {
-        val viewer = ServerStartedTurnViewer("phone")
-        val node = startedTurnNode { setOf(viewer) }
-        node.frames.emit(status("T").copy(connectionGeneration = 4))
-        testScheduler.runCurrent()
-        node.host.lifecycle.disconnected()
-        node.host.lifecycle.connect(controllerRunning { kotlinx.coroutines.flow.emptyFlow() })
-        testScheduler.runCurrent()
+        val (viewer, node) = reconnect(4)
         node.frames.emit(status("stale").copy(connectionGeneration = 4))
         node.frames.emit(status("U").copy(connectionGeneration = 5))
         testScheduler.runCurrent()
@@ -85,16 +90,23 @@ class LifecycleConnectionTest {
     }
 
     @Test fun unstampedStreamResumesAfterConnected() = runTest {
+        val (viewer, node) = reconnect(null)
+        node.frames.emit(status("U").copy(connectionGeneration = null))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "UNKNOWN", "U"), viewer.states())
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.reconnect(
+        generation: Long?,
+    ): Pair<ServerStartedTurnViewer, ServerStartedTurnNode> {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
-        node.frames.emit(status("T").copy(connectionGeneration = null))
+        node.frames.emit(status("T").copy(connectionGeneration = generation))
         testScheduler.runCurrent()
         node.host.lifecycle.disconnected()
         node.host.lifecycle.connect(controllerRunning { kotlinx.coroutines.flow.emptyFlow() })
         testScheduler.runCurrent()
-        node.frames.emit(status("U").copy(connectionGeneration = null))
-        testScheduler.runCurrent()
-        assertEquals(listOf("T", "UNKNOWN", "U"), viewer.states())
+        return viewer to node
     }
 
     @Test fun endpointWithoutRuntimeFramesEvictsStalledReplayViewer() = runTest {
@@ -118,6 +130,88 @@ class LifecycleConnectionTest {
         }
         testScheduler.advanceTimeBy(5_001)
         assertEquals(emptySet(), registry.viewersFor(CONVERSATION.value))
+    }
+
+    @Test fun controllerFenceMatchesEveryPipedGeneration() = runTest(timeout = 15.seconds) {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val generations = List(4) { FakeGeneration().apply { ready() } }
+        val received = mutableListOf<AppServerReceivedFrame>()
+        val disconnects = mutableListOf<Long?>()
+        val retries = Channel<Unit>()
+        val recoveryMayFinish = Channel<Unit>()
+        var attempt = 0
+        lateinit var controller: DefaultAppServerController
+        val client = ReconnectingAppServerClient(
+            connect = {
+                val next = attempt++
+                if (next == 1) error("connect failed before pipe")
+                generations[next].handle()
+            },
+            listener = object : ReconnectingClientListener {
+                override suspend fun onDisconnected(reason: String?) {
+                    controller.onTransportDisconnected(reason)
+                    disconnects += assertIs<AppServerControllerState.Disconnected>(controller.state.value).failedGeneration
+                }
+
+                override suspend fun onRecovered(client: AppServerClient) {
+                    val turn = "T$attempt"
+                    if (attempt == 3) recoveryMayFinish.receive()
+                    if (attempt == 3) (client as FakeGenerationClient).emitted.emit(status(turn))
+                    if (attempt == 3) recoveryMayFinish.receive()
+                    if (attempt == 3) error("recovery failed after status")
+                    controller.markConnected()
+                }
+            },
+            sleep = { retries.receive() },
+        )
+        controller = DefaultAppServerController(client, parentCoroutineContext = backgroundScope.coroutineContext)
+        node.host.lifecycle.connect(controller)
+        backgroundScope.launch {
+            controller.observeRuntimeFrames().collect { frame ->
+                received += frame
+                node.frames.emit(frame)
+            }
+        }
+        client.start(backgroundScope)
+        testScheduler.runCurrent()
+        generations[0].client.emitted.emit(status("T1"))
+        testScheduler.runCurrent()
+        assertEquals(0L, received.single().connectionGeneration)
+        generations[0].fail("served transport dropped")
+        testScheduler.runCurrent()
+        assertEquals(listOf(received[0].connectionGeneration), disconnects)
+        signal(retries, "retry after served drop")
+        testScheduler.runCurrent()
+        assertEquals(2, attempt)
+        assertEquals(1, disconnects.size)
+        assertEquals(1, received.size)
+        signal(retries, "retry after connect failure")
+        testScheduler.runCurrent()
+        signal(recoveryMayFinish, "emit during recovery")
+        testScheduler.runCurrent()
+        assertEquals("T3", viewer.states().last())
+        signal(recoveryMayFinish, "fail recovery after frame")
+        testScheduler.runCurrent()
+        assertEquals(1L, received[1].connectionGeneration)
+        assertEquals(received.map { it.connectionGeneration }, disconnects)
+        assertEquals("UNKNOWN", viewer.states().last())
+        node.frames.emit(status("late").copy(connectionGeneration = 1))
+        testScheduler.runCurrent()
+        assertEquals("UNKNOWN", viewer.states().last())
+        signal(retries, "retry after failed recovery")
+        testScheduler.runCurrent()
+        generations[3].client.emitted.emit(status("T4"))
+        testScheduler.runCurrent()
+        assertEquals(2L, received[2].connectionGeneration)
+        assertEquals("T4", viewer.states().last())
+        generations[3].fail("last served transport dropped")
+        testScheduler.runCurrent()
+        assertEquals(received.map { it.connectionGeneration }, disconnects)
+    }
+
+    private suspend fun signal(gate: Channel<Unit>, step: String) {
+        check(withTimeoutOrNull(1_000) { gate.send(Unit); true } == true) { "Timed out: $step" }
     }
 
     @Test fun attachedRedialUsesObserverTimeout() = runTest {

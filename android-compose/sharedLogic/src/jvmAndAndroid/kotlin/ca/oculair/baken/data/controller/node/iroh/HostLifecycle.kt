@@ -148,7 +148,7 @@ internal class HostLifecycle(
     private var reconnecting = false
     suspend fun disconnected() = lock.withLock { resetDisconnected(generation) }
 
-    private val resetDisconnected: suspend (Long?) -> Unit = { failed ->
+    private suspend fun resetDisconnected(failed: Long?) {
         if (failed != null) failedGeneration = maxOf(failedGeneration, failed)
         if (failed == null || (generation ?: failed) <= failed) reset(false)
     }
