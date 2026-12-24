@@ -86,8 +86,6 @@ jobs:
       # It re-verifies what Linux apiCheck (required `shared-multiplatform`) already
       # proves, host-independently, so PRs that touch no public-API surface skip it
       # and required-test's `WINDOWS_API_RESULT` turns green in ~1m instead of 22.
-      # The Linux jobs that always run keep a moved or stale mingw_x64 dump caught
-      # by scripts/ci/api-dump-mirror-check.sh in the required `test` workload.
       - name: Resolve whether the Windows API contract must run
         id: win_api
         shell: bash
@@ -376,8 +374,6 @@ jobs:
           bash scripts/tests/apt-install-retry-test.sh
           # A flaky upstream mirror must not fail an Android build script's tarball fetch.
           bash scripts/tests/download-with-retry-test.sh
-          # A stale mingw_x64 API dump is otherwise seen only by the Windows runner.
-          bash scripts/ci/api-dump-mirror-check.sh
 
       # letta-mobile-2frn5: the desktop packaging script contracts self-test on
       # every PR. They used to ride desktop.yml's pull_request runs, which no

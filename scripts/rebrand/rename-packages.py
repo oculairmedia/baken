@@ -18,9 +18,8 @@ What it does, deterministically (a second run changes nothing):
    (`com\\.letta\\.mobile`), uniffi.toml and the generated uniffi Kotlin, scripts, workflows and docs.
 
 3. Not done here (it needs a compiler): the JVM API dumps name value-class members by a hash of the
-   fully qualified name, so after the rename run `./gradlew apiDump` from android-compose/ and copy
-   each `api/linux_x64/{jvm,android}/*.api` over its `api/mingw_x64` mirror
-   (scripts/ci/api-dump-mirror-check.sh verifies the mirror).
+   fully qualified name, so after the rename run `./gradlew apiDump` from android-compose/ and
+   review the updated API references.
 
 Left alone, because they are not package references (see `protected`):
 - the root-debug application id `com.letta.mobile.dev` (track A owns application ids);
@@ -232,7 +231,7 @@ def rename(root: Path) -> int:
     print(f"  files rewritten:    {rewritten}")
     print(f"  references changed: {references}")
     if moved or rewritten:
-        print("  next: ./gradlew apiDump (android-compose/), mirror linux_x64 JVM dumps to mingw_x64, then commit")
+        print("  next: ./gradlew apiDump (android-compose/), review and commit")
     return 0
 
 
