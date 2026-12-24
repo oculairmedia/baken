@@ -25,6 +25,7 @@ import ca.oculair.baken.data.transport.WsConnectionState
 import ca.oculair.baken.data.transport.WsTimelineEvent
 import ca.oculair.baken.data.transport.api.ActiveTurnSteeringOutcome
 import ca.oculair.baken.data.transport.api.RedialWhileTurnActive
+import ca.oculair.baken.data.runtime.delivery.INPUT_REFUSED_TURN_ENDING_KIND
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.backendUrlTelemetryDescriptor
 import kotlinx.coroutines.CancellationException
@@ -76,8 +77,10 @@ class ChatSendCoordinator(
     private val otidGenerator: () -> String,
     recordRuntimeEvents: suspend (List<ScopedRuntimeEvent>) -> Unit = {},
     private val prepareConversation: suspend (String) -> Unit = {},
-    private val stopRunningReply: suspend (ConversationId) -> RunningReplyStop = { RunningReplyStop.Unknown },
 ) {
+    /** Stops exactly the reply running now for Send now; a host without an exact Stop leaves it unknown. */
+    var stopRunningReply: suspend (ConversationId) -> RunningReplyStop = { RunningReplyStop.Unknown }
+
     // Send acceptance, transport events, and cleanup all mutate one ownership graph. Serializing
     // their suspend paths makes the lifecycle decision and the matching UI/OTID mutation atomic.
     private val turnStateMutex = Mutex()
@@ -928,12 +931,13 @@ class ChatSendCoordinator(
         val send = owner.inFlightSend
         val bounced = otherClientBounce(send, event.status, owner)
         if (bounced != null) {
+            val ownTurnEnding = owner.bufferedErrorKind == INPUT_REFUSED_TURN_ENDING_KIND
             owner.otid = null
             owner.reachedTerminal = true
             terminalOwnership.clear(owner, reason = "otherClientBusy")
             timelineRepository.clearExternalTransportActive(bounced.conversationId.value)
             foreground.visuallyComplete(ConversationId(bounced.conversationId.value))
-            queueDriver.holdForOtherClientLocked(bounced)
+            queueDriver.holdForOtherClientLocked(bounced, ownTurnEnding)
             foreground.queued(bounced, clearComposer = false)
             return
         }

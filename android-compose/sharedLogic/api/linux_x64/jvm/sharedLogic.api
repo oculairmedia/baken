@@ -19178,8 +19178,8 @@ public final class ca/oculair/baken/data/chat/runtime/SubagentStack {
 }
 
 public final class ca/oculair/baken/data/chat/send/ChatSendCoordinator {
-	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/transport/WsChatBridge;Lca/oculair/baken/data/timeline/api/TimelineExternalTransportWriter;Lca/oculair/baken/data/repository/api/IConversationRepository;Lca/oculair/baken/data/chat/send/ChatSendUiSink;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
-	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/transport/WsChatBridge;Lca/oculair/baken/data/timeline/api/TimelineExternalTransportWriter;Lca/oculair/baken/data/repository/api/IConversationRepository;Lca/oculair/baken/data/chat/send/ChatSendUiSink;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/transport/WsChatBridge;Lca/oculair/baken/data/timeline/api/TimelineExternalTransportWriter;Lca/oculair/baken/data/repository/api/IConversationRepository;Lca/oculair/baken/data/chat/send/ChatSendUiSink;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lca/oculair/baken/data/chat/stop/ConversationStopBinding;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/transport/WsChatBridge;Lca/oculair/baken/data/timeline/api/TimelineExternalTransportWriter;Lca/oculair/baken/data/repository/api/IConversationRepository;Lca/oculair/baken/data/chat/send/ChatSendUiSink;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lca/oculair/baken/data/chat/stop/ConversationStopBinding;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getEventSubscription ()Lca/oculair/baken/data/chat/send/ChatSendEventSubscription;
 	public final fun getIdentifiedSend ()Lca/oculair/baken/data/chat/sentruns/IdentifiedChatSend;
 	public final fun getSendQueue ()Lca/oculair/baken/data/chat/send/ChatSendQueueControls;
@@ -19453,6 +19453,14 @@ public final class ca/oculair/baken/data/chat/stop/ChatStop$Stopping : ca/oculai
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/chat/stop/ConversationStopBinding {
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getPrepare ()Lkotlin/jvm/functions/Function2;
+	public final fun getStopRunning ()Lkotlin/jvm/functions/Function2;
 }
 
 public final class ca/oculair/baken/data/chat/stop/RunningReplyStop : java/lang/Enum {

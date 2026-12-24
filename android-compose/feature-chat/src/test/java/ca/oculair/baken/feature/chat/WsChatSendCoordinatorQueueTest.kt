@@ -138,9 +138,23 @@ class WsChatSendCoordinatorQueueTest {
         assertEquals(listOf("first"), rig.visibleQueueTexts())
     }
 
+    @Test
+    fun `a refused send now keeps the message and says so`() = runTest {
+        val rig = QueueRig(this, BridgeScript(sendResults = listOf(false), exactStop = RunningReplyStop.Refused))
+        rig.coordinator.send("first").join()
+        runCurrent()
+
+        rig.coordinator.sendQueue.sendNow(rig.uiState.value.sendQueue.items.single().id).join()
+        runCurrent()
+
+        assertEquals(listOf("first"), rig.visibleQueueTexts())
+        assertEquals("Could not stop this reply.", rig.uiState.value.error)
+    }
+
     /** How the fake bridge answers: send acceptance in order, and whether a Stop is accepted. */
     private data class BridgeScript(
         val sendResults: List<Boolean>,
+        val exactStop: RunningReplyStop = RunningReplyStop.Accepted,
     )
 
     /** One coordinator over a scripted bridge whose turn stays live until [finishTurn]. */
@@ -168,11 +182,12 @@ class WsChatSendCoordinatorQueueTest {
             setActiveConversationId = {},
             startTimelineObserver = {},
             clientVersionProvider = CLIENT_VERSION,
-            stopRunningReply = { conversation ->
+        ).also {
+            it.stopRunningReply = { conversation ->
                 exactStops += conversation.value
-                RunningReplyStop.Accepted
-            },
-        )
+                script.exactStop
+            }
+        }
 
         fun visibleQueueTexts(): List<String> = uiState.value.sendQueue.items.map { it.text }
 

@@ -104,7 +104,6 @@ internal class AdminChatSendPipeline(
             setActiveConversationId = setActiveConversationId,
             startTimelineObserver = startTimelineObserver,
             clientVersionProvider = clientVersionProvider,
-            stopRunningReply = hooks.stopRunningReply,
             prepareConversation = { conversation -> selectedOwner?.ready(conversation) },
             backendDescriptor = {
                 selectedOwner?.let { it.requireCurrent(); it.descriptor } ?: sessionManager.current.backendDescriptor
@@ -116,7 +115,10 @@ internal class AdminChatSendPipeline(
                     .takeIf { it.isNotEmpty() }
                     ?.let { runtimeEventOutbox.appendAll(it) }
             },
-        ).also { it.isTurnActive = isTurnActive }
+        ).also {
+            it.isTurnActive = isTurnActive
+            it.stopRunningReply = hooks.stopRunningReply
+        }
     }
 
     /**

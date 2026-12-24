@@ -58,7 +58,6 @@ internal class WsChatSendCoordinator(
     private val backendDescriptor: () -> BackendDescriptor? = { null },
     private val runtimeEventSink: suspend (List<RuntimeEventDraft>) -> Unit = {},
     prepareConversation: suspend (String) -> Unit = {},
-    stopRunningReply: suspend (ca.oculair.baken.data.model.ConversationId) -> RunningReplyStop = { RunningReplyStop.Unknown },
 ) {
     var isTurnActive: () -> Boolean = { uiState.value.isStreaming }
 
@@ -174,11 +173,13 @@ internal class WsChatSendCoordinator(
         setActiveConversationId = setActiveConversationId,
         startTimelineObserver = startTimelineObserver,
         prepareConversation = prepareConversation,
-        stopRunningReply = stopRunningReply,
         clientVersion = { clientVersionProvider.clientVersion },
         otidGenerator = { "cm-android-${UUID.randomUUID()}" },
         recordRuntimeEvents = ::recordRuntimeEvents,
     )
+
+    /** See [ChatSendCoordinator.stopRunningReply]. */
+    var stopRunningReply: suspend (ca.oculair.baken.data.model.ConversationId) -> RunningReplyStop by delegate::stopRunningReply
 
     fun send(
         text: String,

@@ -1,10 +1,13 @@
 package ca.oculair.baken.desktop.data
 
 import ca.oculair.baken.data.chat.send.ChatSendCoordinator
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.transport.WsChatBridge
+import ca.oculair.baken.data.transport.appserver.stop.SessionChatStops
 import ca.oculair.baken.desktop.chat.DesktopChatSendSurface
 import ca.oculair.baken.desktop.chat.DesktopChatSendUiSink
 import java.util.UUID
@@ -23,7 +26,6 @@ internal class DesktopCanonicalSendBindings(
     val setActiveConversationId: (String) -> Unit,
     val startTimelineObserver: (String) -> Unit,
     val clientVersion: () -> String,
-    val stops: ca.oculair.baken.data.transport.appserver.stop.SessionChatStops,
 )
 
 /**
@@ -37,6 +39,7 @@ internal class DesktopCanonicalSendBindings(
  */
 internal class DesktopCanonicalChatSend(
     private val bindings: DesktopCanonicalSendBindings,
+    private val stops: SessionChatStops,
 ) {
     private val coordinators = mutableMapOf<Key, ChatSendCoordinator>()
 
@@ -62,12 +65,9 @@ internal class DesktopCanonicalChatSend(
             setActiveConversationId = bindings.setActiveConversationId,
             startTimelineObserver = bindings.startTimelineObserver,
             clientVersion = bindings.clientVersion,
-            prepareConversation = { bindings.stops.owner(ca.oculair.baken.data.model.AgentId(agentId), ca.oculair.baken.data.model.ConversationId(it)) },
-            stopRunningReply = { conversation ->
-                bindings.stops.owner(ca.oculair.baken.data.model.AgentId(agentId), conversation).stopRunning()
-            },
+            prepareConversation = { stops.owner(AgentId(agentId), ConversationId(it)) },
             otidGenerator = { "${ca.oculair.baken.data.model.IdFormats.COMPOSER_MESSAGE_PREFIX}desktop-${UUID.randomUUID()}" },
-        )
+        ).also { it.stopRunningReply = { conversation -> stops.owner(AgentId(agentId), conversation).stopRunning() } }
     }
 
     private data class Key(val agentId: String, val timelineTransport: TimelineTransport)

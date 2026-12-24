@@ -54,7 +54,8 @@ class TurnBoundaryGateTest {
     @Test
     fun idleLoopStatusAfterAbortCancels() {
         gate.decideFrame(run1.assistantDelta())
-        gate.noteAbortRequested()
+        gate.beginAbort(1)
+        gate.finishAbort(1, confirmed = true)
         val idle = assertIs<TurnBoundaryDecision.LoopIdle>(gate.decideFrame(TestLoopState.WaitingOnInput.frame(), leaseRun = run1))
         assertEquals(RuntimeRunStatus.Cancelled, idle.status)
     }
@@ -124,7 +125,8 @@ class TurnBoundaryGateTest {
         // Nobody can answer a parked approval once the turn is aborted, and a server that sends no
         // turn_finished must still be able to end it.
         gate.decideFrame(run1.assistantDelta())
-        gate.noteAbortRequested()
+        gate.beginAbort(1)
+        gate.finishAbort(1, confirmed = true)
         val idle = assertIs<TurnBoundaryDecision.LoopIdle>(
             gate.decideFrame(TestLoopState.WaitingOnInput.frame(), leaseRun = run1, approvalOutstanding = true),
         )
@@ -152,7 +154,8 @@ class TurnBoundaryGateTest {
     @Test
     fun idleBetweenRoundsAfterAbortCancels() {
         gate.decideFrame(run1.stopDelta(TestStopReason.RequiresApproval))
-        gate.noteAbortRequested()
+        gate.beginAbort(1)
+        gate.finishAbort(1, confirmed = true)
         val idle = assertIs<TurnBoundaryDecision.LoopIdle>(gate.decideFrame(TestLoopState.WaitingOnInput.frame(), leaseRun = run1))
         assertEquals(RuntimeRunStatus.Cancelled, idle.status)
     }
@@ -168,7 +171,8 @@ class TurnBoundaryGateTest {
     @Test
     fun newLeaseResetsEvidenceAndAbort() {
         gate.decideFrame(run1.assistantDelta())
-        gate.noteAbortRequested()
+        gate.beginAbort(1)
+        gate.finishAbort(1, confirmed = true)
         gate.beginLease(2)
         assertEquals(TurnBoundaryDecision.Project, gate.decideFrame(TestLoopState.WaitingOnInput.frame()))
         gate.decideFrame(run2.assistantDelta())

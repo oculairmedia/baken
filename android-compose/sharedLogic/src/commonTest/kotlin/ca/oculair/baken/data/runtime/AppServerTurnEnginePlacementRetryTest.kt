@@ -280,7 +280,7 @@ class AppServerTurnEnginePlacementRetryTest {
             },
             { slot.updateLease { it?.copy(phase = TurnLeasePhase.Retiring) } },
             { slot.updateLease { it?.copy(runId = "already-started") } },
-            { slot.boundaryGate.noteAbortRequested() },
+            { slot.boundaryGate.beginAbort(checkNotNull(slot.lease).token) },
             { emit(TurnEngineTestFrames(scope).streamDelta("assistant_message")) },
             { slot.runtimeScope = null },
         )

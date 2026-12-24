@@ -21,6 +21,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -56,6 +59,56 @@ class AppServerTurnEngineActiveInputTest {
         } finally {
             turn.job.cancel()
         }
+    }
+
+    @Test
+    fun unsuccessfulAbortAllowsFollowUp() = runTest {
+        val turn = startHeldTurn {
+            abort = { command ->
+                AppServerInboundFrame.AbortMessageResponse(
+                    command.requestId.orEmpty(), command.runtime, aborted = true, success = false,
+                )
+            }
+        }
+        try {
+            assertEquals(false, requireNotNull(turn.engine.abort(null)).success)
+            assertFollowUpStillAccepted(turn)
+        } finally {
+            turn.job.cancel()
+        }
+    }
+
+    @Test
+    fun thrownAbortAllowsFollowUp() = runTest {
+        val turn = startHeldTurn { abort = { error("abort failed") } }
+        try {
+            assertFailsWith<IllegalStateException> { turn.engine.abort(null) }
+            assertFollowUpStillAccepted(turn)
+        } finally {
+            turn.job.cancel()
+        }
+    }
+
+    @Test
+    fun cancellingAbortCallerAllowsFollowUp() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val turn = startHeldTurn { abort = { started.complete(Unit); awaitCancellation() } }
+        try {
+            val caller = launch { turn.engine.abort(null) }
+            started.await()
+            assertNull(turn.engine.captureActiveTurnInputTarget(initial, ownerMessage))
+            caller.cancelAndJoin()
+            assertFollowUpStillAccepted(turn)
+        } finally {
+            turn.job.cancel()
+        }
+    }
+
+    private suspend fun assertFollowUpStillAccepted(turn: HeldTurn) {
+        val target = requireNotNull(turn.engine.captureActiveTurnInputTarget(initial, ownerMessage))
+        assertIs<ActiveTurnInputSubmission.Accepted>(
+            turn.engine.submitInputToActiveTurn(followUp("next", "follow-up"), target),
+        )
     }
 
     @Test
@@ -269,7 +322,7 @@ class AppServerTurnEngineActiveInputTest {
         var generationProvider: () -> Long = { 0L }
         var ackGate: CompletableDeferred<AppServerInboundFrame.InputAccepted>? = null
         var supportsAck = true
-        var abort: ((AppServerCommand.AbortMessage) -> AppServerInboundFrame.AbortMessageResponse)? = null
+        var abort: (suspend (AppServerCommand.AbortMessage) -> AppServerInboundFrame.AbortMessageResponse)? = null
     }
 
     private class HeldTurn(

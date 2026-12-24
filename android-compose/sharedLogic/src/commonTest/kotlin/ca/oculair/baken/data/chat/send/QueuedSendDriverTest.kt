@@ -7,6 +7,7 @@ import ca.oculair.baken.util.TelemetryRecorder
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -215,6 +216,73 @@ class QueuedSendDriverTest {
         rig.foreignTerminal()
         assertEquals(listOf("a"), rig.turns.dispatched)
         assertFalse(rig.queue.queueFor(CONV).heldByOtherClient)
+    }
+
+    @Test
+    fun aSendRefusedByTheOwnEndingTurnRetriesAtOnce() = runTest {
+        val rig = rig(busy = false)
+        rig.holdForOtherClient("a", ownTurnEnding = true)
+        advanceTimeBy(99)
+        runCurrent()
+        assertTrue(rig.turns.attempts.isEmpty())
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals(listOf("a"), rig.turns.dispatched)
+        advanceUntilIdle()
+        assertEquals(1, rig.turns.attempts.size)
+    }
+
+    @Test
+    fun aThirdRefusalByTheEndingTurnFallsBackToTheOrdinaryWait() = runTest {
+        val rig = rig(busy = false)
+        for (waitMs in listOf(100L, 200L, 400L, HOLD_INITIAL_MS)) {
+            rig.turns.busy = false
+            rig.holdForOtherClient("a", ownTurnEnding = true)
+            val before = rig.turns.attempts.size
+            advanceTimeBy(waitMs - 1)
+            runCurrent()
+            assertEquals(before, rig.turns.attempts.size, "not before $waitMs ms")
+            advanceTimeBy(2)
+            runCurrent()
+            assertEquals(before + 1, rig.turns.attempts.size, "after $waitMs ms")
+        }
+    }
+
+    @Test
+    fun removingAMessageDuringTheShortWaitSendsNothing() = runTest {
+        val rig = rig(busy = false)
+        rig.holdForOtherClient("a", ownTurnEnding = true)
+        rig.driver.cancel(QueuedSendId("otid-a"))
+        advanceUntilIdle()
+        assertTrue(rig.turns.attempts.isEmpty())
+    }
+
+    @Test
+    fun aSecondSendNowWhileTheFirstIsStoppingSendsOnce() = runTest {
+        val rig = rig(busy = true)
+        rig.enqueue("a")
+        val gate = CompletableDeferred<Unit>()
+        rig.turns.stopGate = gate
+        val first = backgroundScope.async { rig.driver.sendNow(QueuedSendId("otid-a")) }
+        runCurrent()
+        assertFalse(rig.driver.sendNow(QueuedSendId("otid-a")))
+        rig.finishTurn()
+        gate.complete(Unit)
+        assertTrue(first.await())
+        advanceUntilIdle()
+        assertEquals(listOf(CONV), rig.turns.aborted)
+        assertEquals(listOf("a"), rig.turns.dispatched)
+    }
+
+    @Test
+    fun aRefusedSendNowKeepsTheMessageAndReportsOnce() = runTest {
+        val rig = rig(busy = true)
+        rig.enqueue("a")
+        rig.turns.stopAnswer = RunningReplyStop.Refused
+        rig.driver.sendNow(QueuedSendId("otid-a"))
+        assertEquals(listOf("a"), rig.queuedTexts())
+        assertEquals(listOf(CONV), rig.turns.refusals)
+        assertTrue(rig.turns.attempts.isEmpty())
     }
 
     @Test
@@ -574,14 +642,19 @@ class QueuedSendDriverTest {
         val dispatched = mutableListOf<String>()
         val composerClears = mutableListOf<Boolean>()
         val aborted = mutableListOf<QueueConversationId>()
+        var stopAnswer = RunningReplyStop.Accepted
+        var stopGate: CompletableDeferred<Unit>? = null
+        val refusals = mutableListOf<QueueConversationId>()
 
         override suspend fun <T> serialized(block: suspend () -> T): T = lock.withLock { block() }
         override fun hasActiveTurn(conversationId: QueueConversationId): Boolean = busy
         override suspend fun stopRunningReply(conversationId: QueueConversationId): RunningReplyStop {
             if (!busy) return RunningReplyStop.Idle
             aborted += conversationId
-            return RunningReplyStop.Accepted
+            stopGate?.await()
+            return stopAnswer
         }
+        override fun steerRefused(conversationId: QueueConversationId) { refusals += conversationId }
         override suspend fun dispatch(item: QueuedChatSend, clearComposer: Boolean): Boolean {
             attempts += item
             val queued = queue.queueFor(item.conversationId).items
@@ -620,8 +693,9 @@ class QueuedSendDriverTest {
         fun queuedTexts() = queue.queueFor(CONV).items.map { it.text }
 
         /** The wrapper bounced [text]'s send off another client's turn. */
-        suspend fun holdForOtherClient(text: String) {
-            turns.serialized { driver.holdForOtherClientLocked(QueuedChatSend(QueuedSendId("otid-$text"), CONV, text)) }
+        suspend fun holdForOtherClient(text: String, ownTurnEnding: Boolean = false) {
+            val send = QueuedChatSend(QueuedSendId("otid-$text"), CONV, text)
+            turns.serialized { driver.holdForOtherClientLocked(send, ownTurnEnding) }
         }
 
         /** A terminal this device does not own reached the coordinator. */

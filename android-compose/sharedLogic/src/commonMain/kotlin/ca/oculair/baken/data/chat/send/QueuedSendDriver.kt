@@ -128,11 +128,12 @@ internal class QueuedSendDriver(
     /**
      * [item] bounced off another client's turn in its conversation (caller
      * holds the turn lock). It waits at the head for that turn's end, never failing.
+     * [ownTurnEnding]: the host refused it only because this device's last turn was still ending.
      */
-    fun holdForOtherClientLocked(item: QueuedChatSend) {
+    fun holdForOtherClientLocked(item: QueuedChatSend, ownTurnEnding: Boolean = false) {
         queue.holdForOtherClient(item)
         report(QueueEvent.HeldByOtherClient, item.conversationId, item.id)
-        if (item.conversationId !in requestingSteer) otherClientHold.schedule(item.conversationId)
+        if (item.conversationId !in requestingSteer) otherClientHold.schedule(item.conversationId, ownTurnEnding)
     }
 
     /** A terminal this device does not own: another client's turn may have ended, so try again. */
@@ -317,8 +318,8 @@ internal class QueuedSendDriver(
 
     /** True when the drain is finished (dispatched, or nothing runnable); false to retry. */
     private suspend fun drainOnceLocked(conversationId: QueueConversationId): Boolean {
-        if (conversationId in requestingSteer) return true
-        val next = runnableHead(conversationId)?.takeUnless { it.executing } ?: return true
+        val next = runnableHead(conversationId)
+            ?.takeUnless { it.executing || conversationId in requestingSteer } ?: return true
         if (turns.hasActiveTurn(conversationId)) return false
         if (next.kind is QueuedKind.Move) {
             startMove(next, next.kind)

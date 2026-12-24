@@ -5,6 +5,7 @@ import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.transport.WsChatBridge
+import ca.oculair.baken.data.transport.appserver.stop.SessionChatStops
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.desktop.chat.DesktopCanonicalOpenRequest
 import ca.oculair.baken.desktop.chat.DesktopChatController
@@ -67,11 +68,12 @@ class DesktopCanonicalTimelineHost(
                         controller.selectConversation(conversationId)
                     }
                 },
-                // Selecting the conversation already opens its presentation.
+                // Selecting the conversation is what opens its presentation on this route, so the
+                // observer the Android host starts here already exists by the time this is called.
                 startTimelineObserver = {},
                 clientVersion = send.clientVersion,
-                stops = ca.oculair.baken.data.transport.appserver.stop.SessionChatStops(send.frameSource, send.scope),
             ),
+            stops = SessionChatStops(send.frameSource, send.scope),
         )
         controller.canonicalSendFor = coordinators::forAgent
         controller.canonicalOpen = { request ->

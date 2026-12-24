@@ -653,13 +653,7 @@ class AppServerTurnEngine(
         val owner = slot?.lease
         queueHygiene.noteAbortRequested(runtime)
         val command = AppServerCommand.AbortMessage(runtime, requestId = requestIdFactory(), runId = runId)
-        val startedAbort = owner != null && slot.beginAbort(owner.token)
-        var confirmed = false
-        val response = try {
-            client.abort(command).also { confirmed = it.success && it.aborted }
-        } finally {
-            if (startedAbort && owner != null) slot.boundaryGate.finishAbort(owner.token, confirmed)
-        }
+        val response = slot?.sendAbort(command, owner?.token) ?: client.abort(command)
         if (owner != null) {
             val relay = relayListeners.value[owner.token]
             if (relay != null && owner.stillOwnsAbort(slot, runId, connectionGenerationProvider())) {
@@ -676,6 +670,19 @@ class AppServerTurnEngine(
         // gates (which also hold off the idle watchdog) must not outlive it.
         if (response.success && response.aborted) approvals.clearKey(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
         return response
+    }
+
+    private suspend fun TurnLeaseSlot.sendAbort(
+        command: AppServerCommand.AbortMessage,
+        token: Long?,
+    ): AppServerInboundFrame.AbortMessageResponse {
+        if (token == null || !beginAbort(token)) return client.abort(command)
+        var confirmed = false
+        return try {
+            client.abort(command).also { confirmed = it.success && it.aborted }
+        } finally {
+            boundaryGate.finishAbort(token, confirmed)
+        }
     }
 
     /**

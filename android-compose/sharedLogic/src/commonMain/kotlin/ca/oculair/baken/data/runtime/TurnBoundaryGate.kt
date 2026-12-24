@@ -98,9 +98,6 @@ internal class TurnBoundaryGate {
         boundary.fire(BoundaryEvent.LeaseBegan)
     }
 
-    /** An `abort_message` was sent for this key: a later idle loop status reads as Cancelled. */
-    fun noteAbortRequested(): Unit = synchronized(lock) { boundary.fire(BoundaryEvent.AbortRequested) }
-
     /** Blocks new input while an abort has not yet been answered. */
     internal fun beginAbort(token: Long): Boolean = synchronized(lock) {
         if (leaseToken != token) return@synchronized false
@@ -223,19 +220,6 @@ internal class TurnBoundaryGate {
         return TurnBoundaryDecision.LoopIdle(status)
     }
 
-    private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean = when (frame.loopStatus.status) {
-        LoopPhase.Indeterminate.wire -> false
-        LOOP_WAITING_ON_INPUT -> frame.loopStatus.activeRunIds.isNotEmpty()
-        else -> true
-    }
-
-    /**
-     * A parked approval holds the turn open, unless the turn was aborted: nobody can answer it then,
-     * and a server that sends no turn_finished must still be able to end the turn.
-     */
-    private fun heldByApproval(input: TurnBoundaryInput, abortRequested: Boolean) =
-        input.approvalOutstanding && !abortRequested
-
     /** Insertion-ordered, bounded ids and the run each belongs to: the oldest is evicted past [capacity]. */
     private class RecentIds<T>(private val capacity: Int) {
         private val runs = LinkedHashMap<T, RunId?>()
@@ -259,3 +243,16 @@ internal class TurnBoundaryGate {
         private const val STOP_REASON = "stop_reason"
     }
 }
+
+private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean = when (frame.loopStatus.status) {
+    LoopPhase.Indeterminate.wire -> false
+    TurnBoundaryGate.LOOP_WAITING_ON_INPUT -> frame.loopStatus.activeRunIds.isNotEmpty()
+    else -> true
+}
+
+/**
+ * A parked approval holds the turn open, unless the turn was aborted: nobody can answer it then,
+ * and a server that sends no turn_finished must still be able to end the turn.
+ */
+private fun heldByApproval(input: TurnBoundaryInput, abortRequested: Boolean) =
+    input.approvalOutstanding && !abortRequested
