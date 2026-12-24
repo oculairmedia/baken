@@ -306,32 +306,24 @@ private fun rememberActionPress(model: ComposerModel, stops: Boolean): () -> Uni
     val interruptCooldown = remember { InterruptCooldown() }
     if (model.decisions.action == ComposerAction.Stopping) return {}
     val legacyStop = stops && model.decisions.offer == null
-    return {
-        if (stops || seat?.blocksSend(model.actionDraftKey()) != true) {
-            performActionPress(model, allowed = !legacyStop || interruptCooldown.admit(), haptics = {
-                haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
-            })
+    val draftKey = model.composer.text to model.composer.attachments
+    return press@{
+        if (!stops && seat?.blocksSend(draftKey) == true) return@press
+        if (!legacyStop || interruptCooldown.admit()) {
+            haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
+            model.runAction()
         }
-    }
-}
-
-private fun performActionPress(model: ComposerModel, allowed: Boolean, haptics: () -> Unit) {
-    if (allowed) {
-        haptics()
-        model.runAction()
     }
 }
 
 @Composable
 private fun TrackDrawnStop(model: ComposerModel) {
     val seat = LocalActionSeatGuard.current ?: return
-    SideEffect { seat.stopDrawn(model.actionDraftKey()) }
+    SideEffect { seat.stopDrawn(model.composer.text to model.composer.attachments) }
     DisposableEffect(seat) {
         onDispose { seat.stopGone() }
     }
 }
-
-private fun ComposerModel.actionDraftKey() = composer.text to composer.attachments
 
 @Composable
 private fun ComposerActionIcon(stops: Boolean, stopping: Boolean) {
