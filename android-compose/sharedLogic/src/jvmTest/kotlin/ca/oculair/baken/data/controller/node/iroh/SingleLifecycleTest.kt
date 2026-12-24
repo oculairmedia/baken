@@ -134,7 +134,8 @@ class SingleLifecycleTest {
         val lifecycle = HostLifecycle(backgroundScope, ObserverWriteQueue(backgroundScope))
         lifecycle.apply(ServerStartedTurnFixtures.RUNTIME_SCOPE, status("T"), delivery)
         testScheduler.advanceTimeBy(11)
-        assertEquals(listOf(stalled) to listOf("T"), dropped to healthy.states())
+        assertEquals(listOf<ViewerHandle>(stalled), dropped.toList())
+        assertEquals(listOf("T"), healthy.states())
     }
 
     @Test fun syncIdleStillAcceptsOnlyTheKnownEnd() = runTest {
