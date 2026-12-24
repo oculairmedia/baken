@@ -36,6 +36,7 @@ internal class HostLifecycle(
     private var wave = SupervisorJob(scope.coroutineContext[Job])
     val journals = java.util.concurrent.ConcurrentHashMap.newKeySet<AppServerRuntimeScope>()
     private val leases = mutableMapOf<AppServerRuntimeScope, AppServerTurnId>()
+    private val awaitingEnd = mutableMapOf<AppServerRuntimeScope, AppServerTurnId>()
     private val syncing = mutableMapOf<AppServerRuntimeScope, CompletableDeferred<Unit>>()
     private val retry = mutableSetOf<AppServerRuntimeScope>()
     private var disconnected = false
@@ -105,7 +106,7 @@ internal class HostLifecycle(
         // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
         // the lease here: a later status can already be current when the relay consumes it.
         val tail = tails[key]
-        val deferred = frame.waitsForDrain(tail, leases[key])
+        val deferred = frame.waitsForDrain(tail, leases[key] ?: awaitingEnd[key])
         val process: suspend () -> Unit = {
             if (received.processLifecycle(key, ::status, ::finish)) accepted(leases[key])
         }
@@ -141,6 +142,7 @@ internal class HostLifecycle(
         reconnecting = !refresh
         wave = SupervisorJob(scope.coroutineContext[Job])
         leases.clear()
+        awaitingEnd.clear()
         syncing.values.forEach { it.cancel() }
         syncing.clear()
         retry.clear()
@@ -158,20 +160,25 @@ internal class HostLifecycle(
         val loop = frame.loopStatus
         val fields = JsonObject(raw.filterKeys { it == "loop_status" })
         if (loop.status == "WAITING_ON_INPUT" || !loop.turnId?.value.isNullOrBlank()) {
-            loop.turnId?.let { leases[key] = it }
+            loop.turnId?.let { awaitingEnd.remove(key); leases[key] = it }
             retry.remove(key)
-            syncing.remove(key)?.complete(Unit)
+            val answer = syncing.remove(key)
+            answer?.complete(Unit)
+            if (answer != null && loop.status == "WAITING_ON_INPUT") {
+                leases.remove(key)?.let { awaitingEnd[key] = it }
+            }
             publish(key, fields)
         } else invalidate(key)
         return true
     }
 
     private suspend fun finish(key: AppServerRuntimeScope, frame: AppServerInboundFrame.TurnFinished, raw: JsonObject): Boolean {
-        if (frame.turnId == null || leases[key] != frame.turnId) {
+        if (frame.turnId == null || (leases[key] ?: awaitingEnd[key]) != frame.turnId) {
             if (key !in syncing && !isIdle(key)) invalidate(key)
             return false
         }
         leases.remove(key)
+        awaitingEnd.remove(key)
         publish(key, JsonObject(raw.filterKeys { it in TERMINAL_FIELDS }))
         state[key] = IDLE
         return true
@@ -183,6 +190,7 @@ internal class HostLifecycle(
 
     private val invalidate: suspend (AppServerRuntimeScope) -> Unit = { key ->
         leases.remove(key)
+        awaitingEnd.remove(key)
         if (state[key] != UNKNOWN) publish(key, UNKNOWN)
         sync(key)
     }
