@@ -1,6 +1,5 @@
 package ca.oculair.baken.desktop.chat
 
-import kotlinx.coroutines.flow.Flow
 
 import ca.oculair.baken.ui.chat.surface.timeline.collectReplyPreview
 import ca.oculair.baken.util.attr
@@ -173,7 +172,7 @@ class DesktopChatController(
         scope, runRegistry, _thinkingConversationId,
     ) { forceLocalStopClear(it, "Local clear") }
     /** Stop controls bound to this controller generation. */
-    internal val stops = DesktopReplyStops(scope, conversationChanges, activeTurns, this)
+    internal val stops = DesktopReplyStops(scope, conversationChanges, { directStop(it, activeTurns) }, ::showComposerError)
     val thinkingConversationId get() = activeTurns.thinkingConversationId
 
     internal fun bindActiveTurns(sessions: StateFlow<ca.oculair.baken.data.presence.ActiveTurnSession?>) =
@@ -353,7 +352,9 @@ class DesktopChatController(
     private var conversationPushJob: Job? = null
 
     private var started = false
-    private var closed = false
+    /** True once this desktop controller has retired. */
+    internal var closed = false
+        private set
 
     private fun closeActiveLoopAsync() {
         val loop = activeLoop ?: return

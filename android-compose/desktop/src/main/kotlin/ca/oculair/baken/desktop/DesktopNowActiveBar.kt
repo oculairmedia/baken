@@ -1,5 +1,7 @@
 package ca.oculair.baken.desktop
 
+import ca.oculair.baken.desktop.chat.currentStop
+import ca.oculair.baken.desktop.chat.observeStop
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 
