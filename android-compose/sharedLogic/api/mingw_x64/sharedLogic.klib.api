@@ -3294,6 +3294,7 @@ final enum class ca.oculair.baken.data.runtime/CommandState : kotlin/Enum<ca.ocu
 final enum class ca.oculair.baken.data.runtime/LoopPhase : kotlin/Enum<ca.oculair.baken.data.runtime/LoopPhase> { // ca.oculair.baken.data.runtime/LoopPhase|null[0]
     enum entry ExecutingClientTool // ca.oculair.baken.data.runtime/LoopPhase.ExecutingClientTool|null[0]
     enum entry ExecutingCommand // ca.oculair.baken.data.runtime/LoopPhase.ExecutingCommand|null[0]
+    enum entry Indeterminate // ca.oculair.baken.data.runtime/LoopPhase.Indeterminate|null[0]
     enum entry ProcessingResponse // ca.oculair.baken.data.runtime/LoopPhase.ProcessingResponse|null[0]
     enum entry Retrying // ca.oculair.baken.data.runtime/LoopPhase.Retrying|null[0]
     enum entry SendingRequest // ca.oculair.baken.data.runtime/LoopPhase.SendingRequest|null[0]

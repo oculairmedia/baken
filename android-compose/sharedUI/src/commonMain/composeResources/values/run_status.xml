@@ -7,6 +7,8 @@
     <string name="run_status_tool">Running a tool…</string>
     <string name="run_status_command">Running a command…</string>
     <string name="run_status_approval">Waiting for your approval</string>
+    <string name="run_status_working">Working…</string>
+    <string name="run_status_hint_unreported">A run is active, but no current step was reported.</string>
     <string name="run_status_unavailable">Run status unavailable</string>
     <string name="run_status_retrying">Retrying…</string>
     <!-- Expectation-setting line under the phase: what the person will (not) see while it lasts. -->

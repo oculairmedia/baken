@@ -58835,6 +58835,7 @@ public final class ca/oculair/baken/data/runtime/LoopPhase : java/lang/Enum {
 	public static final field Companion Lca/oculair/baken/data/runtime/LoopPhase$Companion;
 	public static final field ExecutingClientTool Lca/oculair/baken/data/runtime/LoopPhase;
 	public static final field ExecutingCommand Lca/oculair/baken/data/runtime/LoopPhase;
+	public static final field Indeterminate Lca/oculair/baken/data/runtime/LoopPhase;
 	public static final field ProcessingResponse Lca/oculair/baken/data/runtime/LoopPhase;
 	public static final field Retrying Lca/oculair/baken/data/runtime/LoopPhase;
 	public static final field SendingRequest Lca/oculair/baken/data/runtime/LoopPhase;

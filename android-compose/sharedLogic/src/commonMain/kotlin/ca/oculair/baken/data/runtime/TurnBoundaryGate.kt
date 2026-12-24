@@ -207,7 +207,7 @@ internal class TurnBoundaryGate {
     }
 
     private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean = when (frame.loopStatus.status) {
-        LOOP_UNKNOWN -> false
+        LoopPhase.Indeterminate.wire -> false
         LOOP_WAITING_ON_INPUT -> frame.loopStatus.activeRunIds.isNotEmpty()
         else -> true
     }
@@ -237,9 +237,6 @@ internal class TurnBoundaryGate {
     }
 
     companion object {
-        /** The host cannot confirm either activity or completion. */
-        const val LOOP_UNKNOWN: String = "UNKNOWN"
-
         const val LOOP_WAITING_ON_INPUT: String = "WAITING_ON_INPUT"
         private const val RECENT_CAPACITY = 32
         private const val STOP_REASON = "stop_reason"

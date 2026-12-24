@@ -350,7 +350,7 @@ private fun silenceTicks(): Flow<Unit> = flow {
 private fun LoopPhase.waitsLong(): Boolean = when (this) {
     LoopPhase.ExecutingClientTool, LoopPhase.WaitingOnApproval -> true
     LoopPhase.SendingRequest, LoopPhase.WaitingForResponse, LoopPhase.Retrying, LoopPhase.ProcessingResponse,
-    LoopPhase.ExecutingCommand, LoopPhase.WaitingOnInput, LoopPhase.Unknown,
+    LoopPhase.ExecutingCommand, LoopPhase.WaitingOnInput, LoopPhase.Unknown, LoopPhase.Indeterminate,
     -> false
 }
 

@@ -45,6 +45,7 @@ import ca.oculair.baken.sharedui.resources.run_status_compacting
 import ca.oculair.baken.sharedui.resources.run_status_hint_approval
 import ca.oculair.baken.sharedui.resources.run_status_hint_command
 import ca.oculair.baken.sharedui.resources.run_status_hint_tool
+import ca.oculair.baken.sharedui.resources.run_status_hint_unreported
 import ca.oculair.baken.sharedui.resources.run_status_hint_waiting
 import ca.oculair.baken.sharedui.resources.run_status_latest_phase
 import ca.oculair.baken.sharedui.resources.run_status_processing
@@ -54,8 +55,9 @@ import ca.oculair.baken.sharedui.resources.run_status_retry_provider
 import ca.oculair.baken.sharedui.resources.run_status_retrying
 import ca.oculair.baken.sharedui.resources.run_status_sending
 import ca.oculair.baken.sharedui.resources.run_status_tool
-import ca.oculair.baken.sharedui.resources.run_status_waiting
 import ca.oculair.baken.sharedui.resources.run_status_unavailable
+import ca.oculair.baken.sharedui.resources.run_status_waiting
+import ca.oculair.baken.sharedui.resources.run_status_working
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.components.foundation.LettaSpinner
 import ca.oculair.baken.ui.components.row.LocalLettaRowTooltip
@@ -153,7 +155,8 @@ internal fun phaseLabel(status: RuntimeLiveStatus): PhaseLabel? {
         LoopPhase.ExecutingCommand -> PhaseLabel.Fixed(Res.string.run_status_command)
         LoopPhase.WaitingOnApproval -> PhaseLabel.Fixed(Res.string.run_status_approval)
         LoopPhase.WaitingOnInput -> null
-        LoopPhase.Unknown -> PhaseLabel.Unavailable
+        LoopPhase.Unknown -> PhaseLabel.Fixed(Res.string.run_status_working)
+        LoopPhase.Indeterminate -> PhaseLabel.Unavailable
     }
 }
 
@@ -170,6 +173,7 @@ internal fun phaseHint(status: RuntimeLiveStatus): StringResource? {
         LoopPhase.ExecutingClientTool -> Res.string.run_status_hint_tool
         LoopPhase.ExecutingCommand -> Res.string.run_status_hint_command
         LoopPhase.WaitingOnApproval -> Res.string.run_status_hint_approval
+        LoopPhase.Unknown -> Res.string.run_status_hint_unreported
         else -> null
     }
 }
