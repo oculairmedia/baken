@@ -106,6 +106,7 @@ internal class IrohRelayedTurnProtocol(
      * initiator's connection is not held for it. Null runs it before [relayTurn] returns (tests).
      */
     var postTurnScope: CoroutineScope? = null
+    var lifecycle: HostLifecycle? = null
 
     /** Installed around the engine's collect so the engine's acceptance reaches [acknowledge]. */
     val listener = TurnInputAcknowledgementListener { ack -> acknowledge(ack) }.also { it.relaysInput = true }
@@ -197,6 +198,7 @@ internal suspend fun relayTurn(
     val frames = controller.observeRuntimeFrames()?.filter { it.frame.runtime?.sameRuntimeAs(runtime) == true }
     val tap = ServerFrameTap.open(frames, postTurnScope ?: this)
     var tapHandedOff = false
+    val release = protocol.lifecycle?.hold(runtime)
     try {
         val relay = OrderedTurnRelay(protocol.fanout, protocol, tap)
         val collected = runCatching {
@@ -205,6 +207,7 @@ internal suspend fun relayTurn(
             }
         }
         val released = runCatching { relay.releaseHeldTerminal() }
+        withContext(NonCancellable) { release?.invoke() }
         val error = collected.exceptionOrNull() ?: released.exceptionOrNull()
         if (error == null) {
             tapHandedOff = relayQueueAfterTurn(tap, protocol, postTurnScope)
@@ -216,6 +219,7 @@ internal suspend fun relayTurn(
         onFailure(error)
     } finally {
         if (!tapHandedOff) tap?.close()
+        withContext(NonCancellable) { release?.invoke() }
     }
 }
 
@@ -249,6 +253,7 @@ private suspend fun relayQueueAfterTurn(
 internal fun IrohRelayedTurnProtocol.onHost(host: NodeTurnHost): IrohRelayedTurnProtocol =
     apply {
         postTurnScope = host.scope
+        lifecycle = host.lifecycle
     }
 
 /** How long after `turn_finished` the conversation's queue updates are still relayed. */

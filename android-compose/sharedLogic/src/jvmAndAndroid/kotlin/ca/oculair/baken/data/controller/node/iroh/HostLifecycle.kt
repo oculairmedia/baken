@@ -20,6 +20,8 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
     private val lock = Mutex()
     private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
     private val sequence = mutableMapOf<AppServerRuntimeScope, Long>()
+    private val tails = mutableMapOf<AppServerRuntimeScope, MutableList<AppServerReceivedFrame>>()
+    private val leases = mutableMapOf<AppServerRuntimeScope, String>()
     private val syncing = mutableSetOf<AppServerRuntimeScope>()
     private var generation: Long? = null
     private var controller: AppServerController? = null
@@ -48,8 +50,6 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         }
     }
 
-    suspend fun join(conversation: ConversationId, viewer: ViewerHandle) = lock.withLock { replay(conversation, viewer, null) }
-
     private fun replay(conversation: ConversationId, viewer: ViewerHandle, agent: String?): Boolean {
         val key = agent?.let { AppServerRuntimeScope(it, conversation.value) }
             ?: state.keys.singleOrNull { it.conversationId == conversation.value } ?: return false
@@ -63,10 +63,36 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         delivery = target
         if (!advance(received.connectionGeneration)) return@withLock false
         val frame = received.frame
+        val tail = tails[key]?.takeUnless { key in syncing }
+        if (tail != null && frame.belongsToTail(leases[key])) {
+            tail.add(received)
+            return@withLock false
+        }
         when (frame) {
             is AppServerInboundFrame.UpdateLoopStatus -> status(key, frame, received.raw)
             is AppServerInboundFrame.TurnFinished -> finish(key, frame, received.raw)
             else -> true
+        }
+    }
+
+    /** Hold the raw tail until the engine has enqueued the last delta. A superseded owner cannot release a later tail. */
+    suspend fun hold(runtime: AppServerRuntimeScope): suspend () -> Unit {
+        val key = runtime.copy(actingUserId = null)
+        val tail = mutableListOf<AppServerReceivedFrame>()
+        lock.withLock { tails.putIfAbsent(key, tail) }
+        return {
+            lock.withLock {
+                if (tails[key] === tail) {
+                    tails.remove(key)
+                    for (item in tail.sortedBy { it.raw["event_seq"].toString().toLongOrNull() }) {
+                        when (val frame = item.frame) {
+                            is AppServerInboundFrame.UpdateLoopStatus -> status(key, frame, item.raw)
+                            is AppServerInboundFrame.TurnFinished -> finish(key, frame, item.raw)
+                            else -> Unit
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -83,6 +109,8 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
 
     private suspend fun reset(refresh: Boolean) {
         sequence.clear()
+        leases.clear()
+        tails.clear()
         syncing.clear()
         state.keys.forEach { key ->
             publish(key, UNKNOWN)
@@ -95,6 +123,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         val loop = frame.loopStatus
         val fields = JsonObject(raw.filterKeys { it == "loop_status" })
         if (loop.status == "WAITING_ON_INPUT" || !loop.turnId?.value.isNullOrBlank()) {
+            loop.turnId?.value?.let { leases[key] = it }
             syncing.remove(key)
             publish(key, fields)
         } else invalidate(key)
@@ -104,11 +133,11 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
     private suspend fun finish(key: AppServerRuntimeScope, frame: AppServerInboundFrame.TurnFinished, raw: JsonObject): Boolean {
         // sync can replay old durable terminals before its uncorrelated status snapshot.
         if (key in syncing || !sequence.accept(key, frame.eventSeq)) return false
-        val known = state[key]?.get("loop_status") as? JsonObject
-        if (frame.turnId == null || known?.get("turn_id") != raw["turn_id"]) {
+        if (frame.turnId == null || leases[key] != frame.turnId.value) {
             invalidate(key)
             return false
         }
+        leases.remove(key)
         publish(key, JsonObject(raw.filterKeys { it in TERMINAL_FIELDS }))
         state[key] = IDLE
         return true
@@ -153,4 +182,10 @@ private fun MutableMap<AppServerRuntimeScope, Long>.accept(key: AppServerRuntime
     if (seq <= (this[key] ?: Long.MIN_VALUE)) return false
     this[key] = seq
     return true
+}
+
+private fun AppServerInboundFrame.belongsToTail(lease: String?): Boolean = when (this) {
+    is AppServerInboundFrame.TurnFinished -> lease != null && turnId?.value == lease
+    is AppServerInboundFrame.UpdateLoopStatus -> loopStatus.status == "WAITING_ON_INPUT"
+    else -> false
 }

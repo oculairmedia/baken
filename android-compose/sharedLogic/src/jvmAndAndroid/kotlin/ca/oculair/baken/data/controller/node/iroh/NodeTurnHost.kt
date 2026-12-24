@@ -236,7 +236,7 @@ class NodeTurnHost internal constructor(
     internal val lifecycle = HostLifecycle(scope, observerWrites)
 
     internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle) =
-        lifecycle.join(conversation, viewer)
+        lifecycle.register(conversation, viewer) { true } == true
 
     /**
      * Runs [turn] on the node scope and waits for it. If the caller (the initiator's connection)
