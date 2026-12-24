@@ -11,6 +11,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerChannel
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -29,30 +30,22 @@ import kotlinx.serialization.json.jsonObject
 /** A viewer of the conversation's feed that records every frame written to it. */
 internal class ServerStartedTurnViewer(override val connectionId: String) : ViewerHandle {
     val allFrames = mutableListOf<String>()
-    private var offset = 0
-    private val terminals = mutableSetOf<String>()
+    private val terminals = mutableSetOf<AppServerTurnId>()
     private val lifecycleKeys = mutableSetOf<String>()
-    private var active: String? = null
-    val frames: MutableList<String> get() = object : AbstractMutableList<String>() {
-        private val deltas = allFrames.drop(offset).filter { it.wire().text("type") == "stream_delta" }
-        override val size get() = deltas.size
-        override fun get(index: Int) = deltas[index]
-        override fun clear() { offset = allFrames.size }
-        override fun removeAt(index: Int): String = error("capture is read-only")
-        override fun set(index: Int, element: String): String = error("capture is read-only")
-        override fun add(index: Int, element: String) = error("capture is read-only")
-    }
+    private var active: AppServerTurnId? = null
+    val frames = mutableListOf<String>()
 
     private fun String.wire() = Json.parseToJsonElement(this).jsonObject
 
     override suspend fun writeFrame(frame: String): Boolean {
         val event = frame.wire()
         allFrames += frame
+        if (event.text("type") == "stream_delta") frames += frame
         check("subagent_id" !in event)
         if (event.text("type") != "stream_delta") check(lifecycleKeys.add(event.getValue("idempotency_key").toString()))
         when (event.text("type")) {
-            "update_loop_status" -> (event["loop_status"] as JsonObject).text("turn_id")?.let { active = it }
-            "turn_finished" -> check(terminals.add(requireNotNull(event.text("turn_id"))))
+            "update_loop_status" -> (event["loop_status"] as JsonObject).text("turn_id")?.let { active = AppServerTurnId(it) }
+            "turn_finished" -> check(terminals.add(AppServerTurnId(requireNotNull(event.text("turn_id")))))
             "stream_delta" -> if (active in terminals) {
                 check(event.getValue("delta").jsonObject.text("message_type") == "user_message")
                 active = null
@@ -147,6 +140,7 @@ internal object ServerStartedTurnFixtures {
     val AGENT = AgentId("agent-c356b54a-8b37-4d53-b9d0-b43164749b6f")
     val CONVERSATION = ConversationId("local-conv-95806538")
     val RUN = RunId("local-run-1207")
+    private val leaseId = AppServerTurnId("turn-4d1c")
     val RUNTIME_SCOPE = AppServerRuntimeScope(AGENT.value, CONVERSATION.value)
     const val REPLY = "task_42 finished; dispatching the review."
     private val RUNTIME_JSON = AppServerProtocol.json.encodeToJsonElement(AppServerRuntimeScope.serializer(), RUNTIME_SCOPE)
@@ -207,7 +201,7 @@ internal object ServerStartedTurnFixtures {
 
     private fun loopStatusOf(wire: String, runs: List<RunId>): String = envelope(EnvelopeType.LoopStatus) {
         val active = runs.joinToString(",") { "\"${it.value}\"" }
-        val lease = if (wire == "WAITING_ON_INPUT") "" else ""","turn_id":"turn-4d1c""""
+        val lease = if (wire == "WAITING_ON_INPUT") "" else ""","turn_id":"${leaseId.value}""""
         put("loop_status", Json.parseToJsonElement("""{"status":"$wire","active_run_ids":[$active]$lease}"""))
     }
 
@@ -222,7 +216,7 @@ internal object ServerStartedTurnFixtures {
 
     fun turnFinished(run: RunId = RUN): AppServerReceivedFrame = decode(
         envelope(EnvelopeType.TurnFinished) {
-            put("turn_id", JsonPrimitive("turn-4d1c"))
+            put("turn_id", JsonPrimitive(leaseId.value))
             put("stop_reason", JsonPrimitive(ServerStopReason.EndTurn.wire))
             put("run_id", JsonPrimitive(run.value))
         },

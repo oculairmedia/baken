@@ -45,27 +45,26 @@ class SingleLifecycleTest {
     }
 
     @Test fun failedSyncRetriesOnlyOnAnotherEvent() = runTest {
-        val viewer = ServerStartedTurnViewer("phone")
-        val node = startedTurnNode { setOf(viewer) }
-        node.host.lifecycle.requestSync = { node.syncs++; error("transport failed") }
-        node.frames.emit(status("T"))
-        node.frames.emit(end(null))
-        testScheduler.runCurrent()
-        assertEquals(1, node.syncs)
-        assertEquals("UNKNOWN", viewer.states().last())
-        node.frames.emit(end("T"))
-        testScheduler.runCurrent()
-        assertEquals(2, node.syncs)
-        assertEquals("UNKNOWN", viewer.states().last())
+        checkSyncRetry({ error("transport failed") }) { viewer ->
+            testScheduler.runCurrent()
+            assertEquals("UNKNOWN", viewer.states().last())
+        }
     }
 
     @Test fun stalledSyncRetriesWithoutPublishingOldState() = runTest {
+        checkSyncRetry({ kotlinx.coroutines.awaitCancellation() }) { testScheduler.advanceTimeBy(90_000) }
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.checkSyncRetry(
+        attempt: suspend () -> Unit,
+        awaitFailure: (ServerStartedTurnViewer) -> Unit,
+    ) {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
-        node.host.lifecycle.requestSync = { node.syncs++; kotlinx.coroutines.awaitCancellation() }
+        node.host.lifecycle.requestSync = { node.syncs++; attempt() }
         node.frames.emit(status("T"))
         node.frames.emit(end(null))
-        testScheduler.advanceTimeBy(90_000)
+        awaitFailure(viewer)
         assertEquals(1, node.syncs)
         node.frames.emit(end("T"))
         testScheduler.runCurrent()
