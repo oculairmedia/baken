@@ -323,6 +323,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [\`cron.update\` v1](reference/contracts/cron.update/scoped-record-v1.md)
 
+### reference/contracts/desktop.join
+
+- [Desktop node join v1](reference/contracts/desktop.join/desktop-node-join-v1.md)
+
 ### reference/contracts/embedded-node-peering
 
 - [Embedded node peering v1: a desktop's node offered to its paired devices](reference/contracts/embedded-node-peering/embedded-node-peering-v1.md)
