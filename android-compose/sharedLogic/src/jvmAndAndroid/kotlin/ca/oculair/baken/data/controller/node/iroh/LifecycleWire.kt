@@ -23,36 +23,30 @@ internal val IDLE = snapshot("WAITING_ON_INPUT")
 internal fun AppServerInboundFrame.isLifecycle() =
     this is AppServerInboundFrame.UpdateLoopStatus || this is AppServerInboundFrame.TurnFinished
 
-/** Per-collector predicate, also observing status evidence that the input joined its predecessor. */
-internal typealias LifecycleHolder = (AppServerInboundFrame, AppServerTurnId?) -> Boolean
+/** Arrival-time input attribution and a separate, read-only ownership predicate. */
+internal typealias LifecycleHolder = Pair<(AppServerInboundFrame, AppServerTurnId?) -> Unit, (AppServerTurnId) -> Boolean>
 
 /** A lease already running before input submission belongs to the predecessor. */
 internal fun lifecycleHolder(predecessor: AppServerTurnId?, input: MessageId?): LifecycleHolder {
     var excluded = predecessor
-    return { frame, lease ->
-        val status = (frame as? AppServerInboundFrame.UpdateLoopStatus)?.loopStatus
-        if (input != null && status?.clientMessageIdsByRunId?.values.orEmpty().any { input.value in it }) {
-            excluded = null
-        }
-        lease == null || excluded != lease
+    val note: (AppServerInboundFrame, AppServerTurnId?) -> Unit = note@{ frame, lease ->
+        val status = (frame as? AppServerInboundFrame.UpdateLoopStatus)?.loopStatus ?: return@note
+        if ((status.turnId ?: lease) != excluded) return@note
+        if (input != null && status.clientMessageIdsByRunId.values.any { input.value in it }) excluded = null
     }
+    return note to { lease -> excluded != lease }
 }
 
-/** A queued frame and the release tokens that can block it. */
-internal typealias HeldLifecycleFrame = Pair<Set<LifecycleHolder>, suspend () -> Unit>
+/** A frame's boundary check and action; only the check is run again at the front. */
+internal typealias HeldLifecycleFrame = Pair<(Set<LifecycleHolder>) -> Boolean, suspend () -> Unit>
 
-/** Capture only holders this frame needs, while observing input attribution on every frame. */
-internal fun AppServerInboundFrame.holdersNeeded(
-    lease: AppServerTurnId?,
-    holders: Set<LifecycleHolder>,
-): Set<LifecycleHolder> {
-    val boundary = belongsToTail(lease)
-    return holders.filterTo(mutableSetOf()) { it(this, lease) && boundary }
-}
+/** Only a boundary for the current turn can block the queue. */
+internal fun AppServerInboundFrame.needsHolder(lease: AppServerTurnId?, holders: Set<LifecycleHolder>): Boolean =
+    lease != null && belongsToTail(lease) && holders.any { it.second(lease) }
 
-private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId?): Boolean = when (this) {
-    is AppServerInboundFrame.TurnFinished -> lease != null && turnId == lease
-    is AppServerInboundFrame.UpdateLoopStatus -> lease != null && loopStatus.status == "WAITING_ON_INPUT"
+private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId): Boolean = when (this) {
+    is AppServerInboundFrame.TurnFinished -> turnId == lease
+    is AppServerInboundFrame.UpdateLoopStatus -> loopStatus.status == "WAITING_ON_INPUT"
     else -> false
 }
 
@@ -141,5 +135,5 @@ internal suspend fun MutableMap<AppServerRuntimeScope, ArrayDeque<HeldLifecycleF
 }
 
 private suspend fun ArrayDeque<HeldLifecycleFrame>.drainReady(active: Set<LifecycleHolder>) {
-    while (isNotEmpty() && first().first.none { it in active }) removeFirst().second()
+    while (isNotEmpty() && !first().first(active)) removeFirst().second()
 }

@@ -118,9 +118,11 @@ internal class HostLifecycle(
 
     private val deferFrame: suspend (AppServerRuntimeScope, AppServerInboundFrame, suspend () -> Unit) -> Boolean =
         defer@{ key, frame, process ->
-            val blockers = frame.holdersNeeded(knownTurn(key), holders[key].orEmpty())
-            if (tails[key].isNullOrEmpty() && blockers.isEmpty()) return@defer false
-            tails.appendHeld(key, holders, blockers to process)
+            val active = holders[key].orEmpty()
+            active.forEach { it.first(frame, knownTurn(key)) }
+            val blocked: (Set<LifecycleHolder>) -> Boolean = { frame.needsHolder(knownTurn(key), it) }
+            if (tails[key].isNullOrEmpty() && !blocked(active)) return@defer false
+            tails.appendHeld(key, holders, blocked to process)
             true
         }
 

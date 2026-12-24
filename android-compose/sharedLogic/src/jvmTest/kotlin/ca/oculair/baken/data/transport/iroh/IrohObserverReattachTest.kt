@@ -262,7 +262,8 @@ internal class IrohObserverReattachTest : IrohObserverFixture() {
         receive(idle())
         assertTrue(emitted.none { it is ServerFrame.TurnDone })
         receive(finished("local-run-55"))
-        assertEquals(1, emitted.filterIsInstance<ServerFrame.TurnDone>().size)
+        val done = emitted.filterIsInstance<ServerFrame.TurnDone>().single()
+        assertEquals("prompt" to "local-run-55", done.turnId to done.runId)
         connection.stopAndJoin()
     }
 

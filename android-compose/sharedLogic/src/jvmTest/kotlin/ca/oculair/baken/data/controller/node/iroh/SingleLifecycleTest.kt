@@ -250,6 +250,39 @@ class SingleLifecycleTest {
         })
     })
 
+    @Test fun successorEndWaitsForItsOwnCollector() = runTest { queuedSuccessor(false) }
+
+    @Test fun successorIdleWaitsForItsOwnCollector() = runTest { queuedSuccessor(true) }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.queuedSuccessor(withIdle: Boolean) {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val lifecycle = node.host.lifecycle
+        val key = ServerStartedTurnFixtures.RUNTIME_SCOPE
+        val releaseT = lifecycle.hold(key)
+        node.frames.emit(status("T"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("old")))
+        testScheduler.runCurrent()
+        val releaseU = lifecycle.hold(key, MessageId("input-U"))
+        node.frames.emit(end("T"))
+        node.frames.emit(status("U", "input-U"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("new")))
+        if (withIdle) node.frames.emit(idleFor("U"))
+        node.frames.emit(end("U"))
+        testScheduler.runCurrent()
+        releaseT()
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "stream_delta", "turn_finished", "U", "stream_delta"), viewer.states())
+        assertEquals(1, journalEntries(node.journal).count { it.kind == "turn_closed" })
+        releaseU()
+        testScheduler.runCurrent()
+        val suffix = if (withIdle) listOf("U", "turn_finished") else listOf("stream_delta", "turn_finished")
+        assertEquals(suffix, viewer.states().takeLast(2))
+        assertEquals(2, viewer.states().count { it == "turn_finished" })
+        assertEquals(listOf("true", "true"), journalEntries(node.journal).filter { it.kind == "turn_closed" }
+            .map { it.payload?.get("terminal_observed").toString() })
+    }
+
     @Test fun eachCollectorUsesItsOwnPredecessor() = runTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
