@@ -250,11 +250,11 @@ class SingleLifecycleTest {
         })
     })
 
-    @Test fun successorEndWaitsForItsOwnCollector() = runTest { queuedSuccessor(false) }
+    @Test fun successorEndWaitsForItsOwnCollector() = runTest { assertEquals(2, queuedSuccessor(false)) }
 
-    @Test fun successorIdleWaitsForItsOwnCollector() = runTest { queuedSuccessor(true) }
+    @Test fun successorIdleWaitsForItsOwnCollector() = runTest { assertEquals(2, queuedSuccessor(true)) }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.queuedSuccessor(withIdle: Boolean) {
+    private suspend fun kotlinx.coroutines.test.TestScope.queuedSuccessor(withIdle: Boolean): Int {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
         val lifecycle = node.host.lifecycle
@@ -278,9 +278,9 @@ class SingleLifecycleTest {
         testScheduler.runCurrent()
         val suffix = if (withIdle) listOf("U", "turn_finished") else listOf("stream_delta", "turn_finished")
         assertEquals(suffix, viewer.states().takeLast(2))
-        assertEquals(2, viewer.states().count { it == "turn_finished" })
         assertEquals(listOf("true", "true"), journalEntries(node.journal).filter { it.kind == "turn_closed" }
             .map { it.payload?.get("terminal_observed").toString() })
+        return viewer.states().count { it == "turn_finished" }
     }
 
     @Test fun eachCollectorUsesItsOwnPredecessor() = runTest {
