@@ -366,6 +366,7 @@ public class ca/oculair/baken/core/ffi/CoreNode : ca/oculair/baken/core/ffi/Core
 	public fun <init> (Lca/oculair/baken/core/ffi/NodeOptions;Lca/oculair/baken/core/ffi/Transport;Lca/oculair/baken/core/ffi/RuntimeHost;Lca/oculair/baken/core/ffi/PlatformHooks;)V
 	public fun <init> (Lca/oculair/baken/core/ffi/UniffiWithHandle;J)V
 	public fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun addMembershipOpsAt (Ljava/util/List;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun address ()Lca/oculair/baken/core/ffi/PeerAddress;
 	public fun appendFeed-qJGtvoU (Ljava/lang/String;Lca/oculair/baken/core/ffi/FeedAppendRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun authorizeDesktop (Ljava/lang/String;)V
@@ -423,6 +424,7 @@ public final class ca/oculair/baken/core/ffi/CoreNode$Companion {
 public abstract interface class ca/oculair/baken/core/ffi/CoreNodeInterface {
 	public static final field Companion Lca/oculair/baken/core/ffi/CoreNodeInterface$Companion;
 	public abstract fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun addMembershipOpsAt (Ljava/util/List;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun address ()Lca/oculair/baken/core/ffi/PeerAddress;
 	public abstract fun appendFeed-qJGtvoU (Ljava/lang/String;Lca/oculair/baken/core/ffi/FeedAppendRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun authorizeDesktop (Ljava/lang/String;)V
