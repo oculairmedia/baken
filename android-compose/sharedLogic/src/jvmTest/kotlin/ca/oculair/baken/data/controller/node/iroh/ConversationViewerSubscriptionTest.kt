@@ -12,6 +12,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.atomic.AtomicBoolean
+import ca.oculair.baken.data.controller.node.iroh.feed.FeedJournalStore
+import ca.oculair.baken.data.controller.node.iroh.feed.FeedRoutes
+import ca.oculair.baken.data.feed.wire.ConversationFeedWire
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -66,6 +71,43 @@ class ConversationViewerSubscriptionTest {
      * letta-mobile-wisqe.2 F2: two admin_rpc message.list calls run on separate streams. When the
      * older one (X) fails AFTER a newer one (Y) succeeded, settling X must not undo Y.
      */
+    @Test fun unknownFeedOwnerDoesNotObserve() = runTest { assertFeedRefused(null, null, AgentScopeGuard.DENIED) }
+
+    @Test fun foreignFeedOwnerDoesNotObserve() = runTest { assertFeedRefused("agent-B", null, AgentScopeGuard.DENIED) }
+
+    @Test fun feedOutsideConversationScopeDoesNotObserve() = runTest {
+        assertFeedRefused("agent-A", setOf("convA"), "forbidden: conversation out of authorized scope")
+    }
+
+    private suspend fun assertFeedRefused(owner: String?, conversations: Set<String>?, expected: String) {
+        val router = AdminRpcRouter().apply {
+            conversationOwner = { owner }
+            FeedRoutes.forHost(FeedJournalStore(), pushes = true).register(this)
+        }
+        val context = AdminRpcRequestContext(true, conversations, setOf("agent-A"))
+        val request = AdminRpcInvocation("feed", ConversationFeedWire.SUBSCRIBE, buildJsonObject {
+            put("conversation_id", "convB")
+            put("agent_id", "agent-A")
+        }, context)
+        val response = router.dispatchObserving(request, { error("refused read attempted to observe") }, router::dispatch) { _, _ -> }
+        assertEquals(expected, json.parseToJsonElement(response).jsonObject["error"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun aFailedFeedReadLeavesOrdinaryFanoutEnabledAndClearsPushEligibility() = runTest {
+        val (registry, connViewer, subscription) = viewingA()
+        val conversation = ConversationId("convA")
+        val settleView = subscription.observe(conversation)
+        val settleFeed = subscription.observeFeed(conversation, true)
+        assertTrue(subscription.hasFeedReads)
+        assertFalse(subscription.readsFeed(conversation.value), "ordinary fanout must still be enabled")
+        settleFeed(false)
+        settleView(false)
+        assertFalse(subscription.hasFeedReads)
+        assertFalse(subscription.readsFeed(conversation.value))
+        assertEquals(setOf<ViewerHandle>(connViewer), registry.viewersFor(conversation.value))
+    }
+
     @Test
     fun anOlderFailedObservationDoesNotUndoANewerSuccess() = runTest {
         val (registry, connViewer, subscription) = viewingA()

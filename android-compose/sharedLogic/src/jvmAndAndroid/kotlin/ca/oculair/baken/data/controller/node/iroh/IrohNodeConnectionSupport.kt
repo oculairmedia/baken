@@ -109,6 +109,30 @@ internal class ConversationViewerSubscription(
     private val mutex = Mutex()
     private val viewer: ViewerHandle = registration.viewer
 
+    private val feedLock = Any()
+    private val openFeedReads = mutableMapOf<String, Int>()
+    private val committedFeedReads = mutableSetOf<String>()
+
+    val hasFeedReads: Boolean get() = synchronized(feedLock) {
+        openFeedReads.isNotEmpty() || committedFeedReads.isNotEmpty()
+    }
+
+    fun readsFeed(conversation: String): Boolean = synchronized(feedLock) { conversation in committedFeedReads }
+
+    /** Allow authorized pushes immediately, but preserve ordinary stream fanout until the page succeeds. */
+    fun observeFeed(conversation: ConversationId, feed: Boolean): (Boolean) -> Unit {
+        if (!feed) return {}
+        val id = conversation.value
+        synchronized(feedLock) { openFeedReads[id] = (openFeedReads[id] ?: 0) + 1 }
+        return { succeeded -> settleFeed(id, succeeded) }
+    }
+
+    private fun settleFeed(id: String, succeeded: Boolean) = synchronized(feedLock) {
+        val count = openFeedReads[id] ?: return@synchronized
+        if (count == 1) openFeedReads.remove(id) else openFeedReads[id] = count - 1
+        if (succeeded) committedFeedReads.add(id)
+    }
+
     /** Conversations a completed request (or a direct [subscribe]) confirmed, least recently read first. */
     private val followed = LinkedHashSet<String>()
 
@@ -195,6 +219,7 @@ internal class ConversationViewerSubscription(
             confirmed = null
             confirmedAt = signals
             val all = followed + inFlight.values
+            synchronized(feedLock) { openFeedReads.clear(); committedFeedReads.clear() }
             inFlight.clear()
             deferredEvictions.clear()
             followed.clear()
@@ -225,6 +250,7 @@ internal class ConversationViewerSubscription(
                 continue
             }
             runCatching { registry.unregister(eldest, viewer) }
+            synchronized(feedLock) { committedFeedReads.remove(eldest) }
             runCatching { onEvicted(ConversationId(eldest)) }
         }
         followedSnapshot = followed.toList()

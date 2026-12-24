@@ -20,6 +20,25 @@ import kotlin.test.assertEquals
 
 class ChannelTurnEventTapTest {
     @Test
+    fun throwingObserverDoesNotBlockQueuedClose() {
+        val run = RunId("run")
+        val open = HostTurnRecord(AgentId("agent"), ConversationId("chat"), run, run, HostTurnState.Open)
+        val close = open.copy(state = HostTurnState.Unobserved)
+        val tap = ChannelTurnEventTap({ run }, { _, _, _ -> false })
+        val failure = IllegalStateException("observer failed")
+        val received = mutableListOf<HostTurnRecord>()
+        tap.observeHostTurns {
+            if (it == open) {
+                tap.reportHostTurns(listOf(close))
+                throw failure
+            }
+        }
+        tap.observeHostTurns { received += it }
+        kotlin.test.assertSame(failure, kotlin.test.assertFailsWith<IllegalStateException> { tap.reportHostTurns(listOf(open)) })
+        assertEquals(listOf(open, close), received)
+    }
+
+    @Test
     fun recoveryNeedsAConnectionAndStopsOnlyWithAWorkingPushPath() = runTest {
         val channel = object : NoOpChannelTransport() {
             override val state = MutableStateFlow<ChannelTransportState>(ChannelTransportState.Idle)

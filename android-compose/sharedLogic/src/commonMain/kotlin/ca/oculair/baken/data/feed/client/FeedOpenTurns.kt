@@ -55,6 +55,8 @@ internal class FeedOpenTurns(private val scope: AppServerRuntimeScope) {
      * What to tell the session now. [complete] is false while the read has more pages: until the whole read is in, a page may
      * end between an old turn's deltas and its close, so nothing is told; a snapshot's turns are judged once it is read.
      */
+    fun clearReports() = reported.clear()
+
     fun report(complete: Boolean): List<FeedTurnReport> {
         if (!complete) return emptyList()
         // Ends first: the owner frees a closed turn before it is told of the next one.

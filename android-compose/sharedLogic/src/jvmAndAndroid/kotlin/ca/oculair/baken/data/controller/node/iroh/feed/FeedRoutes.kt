@@ -63,7 +63,7 @@ internal class FeedRouteSet(private val journal: FeedJournalStore, private val p
             if (!journal.epochPersisted) refuse(OUTCOME_UNAVAILABLE, UNAVAILABLE)
             val request = FeedRequest.parse(params)
             if (!mayReadFeed(request.conversation.value, null, context)) refuse(OUTCOME_CONVERSATION_SCOPE, DENIED_CONVERSATION)
-            val page = pageFor(request, context)
+            val page = pageFor(request, context, router)
             Telemetry.event(
                 TAG, "request.answered", "outcome" attr OUTCOME_OK, "mode" attr page.mode, "entries" attr page.entries.size,
                 "hasMore" attr page.hasMore,
@@ -74,26 +74,30 @@ internal class FeedRouteSet(private val journal: FeedJournalStore, private val p
         if (pushes) router.featureCapabilities += ConversationFeedWire.PUSH_CAPABILITY
     }
 
-    private fun pageFor(request: FeedRequest, context: AdminRpcRequestContext): FeedPage {
-        val owner = owner(request, context.authorizedAgentIds)
-            ?: return journal.emptyPage(request.from)
-        return journal.page(JournalKey(owner, request.targetConversation), request.from, request.limit)
+    private suspend fun pageFor(request: FeedRequest, context: AdminRpcRequestContext, router: AdminRpcRouter): FeedPage {
+        val owner = owner(request, context.authorizedAgentIds, router)
+        context.observeAuthorizedFeed?.invoke()
+        return if (owner == null) journal.emptyPage(request.from)
+        else journal.page(JournalKey(owner, request.targetConversation), request.from, request.limit)
     }
 
-    /**
-     * The agent whose journal is read: the alias's own agent, else the named one, else the one the journal recorded. A scoped
-     * peer must name or resolve an in-scope owner, and the named one must be the recorded one; a mismatch is refused, never
-     * quietly answered with an empty page that would tell the peer the conversation is someone else's.
-     */
-    private fun owner(request: FeedRequest, scope: Set<String>?): AgentId? {
-        val recorded = journal.ownerOf(request.targetConversation)
-        val resolved = request.aliasOwner ?: request.agent ?: recorded
-        if (scope == null) return resolved
-        val agent = resolved ?: refuse(OUTCOME_OWNER_UNKNOWN, AgentScopeGuard.DENIED)
-        val mismatch = recorded != null && recorded != agent
-        if (mismatch || !IrohPeerCapabilities.isAgentInScope(scope, agent.value)) refuse(OUTCOME_AGENT_SCOPE, AgentScopeGuard.DENIED)
+    private suspend fun owner(request: FeedRequest, scope: Set<String>?, router: AdminRpcRouter): AgentId? {
+        val verified = localOwner(request) ?: lookupOwner(request, scope, router)
+        val named = request.agent
+        if (scope == null) return verified ?: named
+        val agent = verified ?: refuse(OUTCOME_OWNER_UNKNOWN, AgentScopeGuard.DENIED)
+        val mismatch = named != null && named != agent
+        val allowed = IrohPeerCapabilities.isAgentInScope(scope, agent.value)
+        if (mismatch || !allowed) refuse(OUTCOME_AGENT_SCOPE, AgentScopeGuard.DENIED)
         return agent
     }
+
+    private fun localOwner(request: FeedRequest): AgentId? = request.aliasOwner
+        ?: journal.ownerOf(request.targetConversation)
+        ?: request.agent.takeIf { request.targetConversation.value == IdFormats.DEFAULT_CONVERSATION_ID }
+
+    private suspend fun lookupOwner(request: FeedRequest, scope: Set<String>?, router: AdminRpcRouter): AgentId? =
+        if (scope == null) null else router.conversationOwner(request.conversation)?.let(::AgentId)
 
     private fun refuse(outcome: String, message: String): Nothing {
         Telemetry.event(TAG, "request.answered", "outcome" attr outcome)

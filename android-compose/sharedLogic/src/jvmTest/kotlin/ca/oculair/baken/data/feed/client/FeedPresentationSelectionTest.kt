@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.feed.client
 
 import androidx.paging.PagingSource
+import ca.oculair.baken.data.timeline.presentation.FeedFrame
 import ca.oculair.baken.data.transport.appserver.appServerAdminRpcParams
 import io.ktor.http.encodeURLParameter
 import ca.oculair.baken.data.model.AssistantMessage
@@ -44,6 +45,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import ca.oculair.baken.data.timeline.RecordingPresenter
+import ca.oculair.baken.data.timeline.presentation.FeedRouteGeneration
+import ca.oculair.baken.data.timeline.presentation.RoutedFeedRows
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -217,6 +224,115 @@ class FeedPresentationSelectionTest {
         assertEquals(0, opened.ledger.reads, "a feed-backed conversation never merges a message.list page into the ledger")
         presentation.close()
     }
+
+    @Test
+    fun attachPublishesOnlyTheNewHolderFrame() = runTest { assertSwitch("A", "B") }
+
+    @Test
+    fun detachPublishesOnlyThePrimaryFrame() = runTest { assertSwitch("B", "A") }
+
+    private suspend fun TestScope.assertSwitch(previous: String, next: String) {
+        val conversation = Conv.default.conversation
+        val opened = ledgerFor(conversation)
+        val generation = FeedRouteGeneration()
+        val feed = MutableStateFlow<List<ChatRenderItem>?>(RoutedFeedRows(generation, null, snapshotRows(conversation, previous)))
+        opened.ledger.archive = { request ->
+            val key = (request.continuation as TimelineContinuation.Before).messageId.value
+            val messages = listOf("past-$key", key).map { AssistantMessage(it, JsonPrimitive(it)) }
+            TimelineRemotePageAdapter.fromMessages(request, messages, false)
+        }
+        val presentation = CanonicalTimelinePresentation.open(opened.coordinator, opened.owner, backgroundScope, feed = { feed })
+        val frames = assertNotNull(presentation.feedFrame)
+        val observed = mutableListOf<List<String>?>()
+        backgroundScope.launch {
+            frames.collectLatest { frame ->
+                if (frame == null) observed.add(null) else recordFrameRows(frame, observed)
+            }
+        }
+        runCurrent()
+        assertEquals(listOf(previous, "past-$previous"), observed.last())
+        val nextGeneration = FeedRouteGeneration()
+        feed.value = RoutedFeedRows(nextGeneration, null, null)
+        runCurrent()
+        assertNull(observed.last())
+        feed.value = RoutedFeedRows(nextGeneration, null, snapshotRows(conversation, next))
+        runCurrent()
+        assertEquals(listOf(next, "past-$next"), observed.last())
+        assertTrue(observed.filterNotNull().all { rows ->
+            rows.toSet().size == rows.size && (rows.all { it.endsWith(previous) } || rows.all { it.endsWith(next) })
+        }, observed.toString())
+        presentation.close()
+    }
+
+    private suspend fun TestScope.recordFrameRows(
+        frame: FeedFrame<List<ChatRenderItem>, CanonicalTimelinePresentation.Row>,
+        observed: MutableList<List<String>?>,
+    ) = kotlinx.coroutines.coroutineScope {
+        val presenter = RecordingPresenter<CanonicalTimelinePresentation.Row>(backgroundScope.coroutineContext)
+        launch { frame.settled.collectLatest(presenter::collectFrom) }
+        presenter.onPagesUpdatedFlow.collect {
+            observed.add((frame.live + presenter.snapshot().items.map { it.item }).map { it.text() })
+        }
+    }
+
+    @Test
+    fun closingPresentationRetiresFeedAndArchiveWhileParentRemainsAlive() = runTest {
+        val conversation = Conv.default.conversation
+        val opened = ledgerFor(conversation)
+        val feed = MutableStateFlow<List<ChatRenderItem>?>(snapshotRows(conversation, "first"))
+        val presentation = CanonicalTimelinePresentation.open(opened.coordinator, opened.owner, backgroundScope, feed = { feed })
+        val frames = assertNotNull(presentation.feedFrame)
+        val presenter = RecordingPresenter<CanonicalTimelinePresentation.Row>(backgroundScope.coroutineContext)
+        backgroundScope.launch { presentation.settled.collectLatest(presenter::collectFrom) }
+        runCurrent()
+        assertNotNull(frames.value)
+        assertEquals(1, opened.ledger.reads)
+        presentation.close()
+        feed.value = snapshotRows(conversation, "after-close")
+        runCurrent()
+        assertTrue(backgroundScope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true)
+        assertEquals(0, feed.subscriptionCount.value)
+        assertEquals(1, opened.ledger.reads)
+        assertNull(frames.value, "Closing must not retain a frame with an archive handle")
+    }
+
+    @Test
+    fun oneHundredLiveUpdatesKeepTheOriginalArchiveRequest() = runTest { assertPinnedRequests(routed = true) }
+
+    @Test
+    fun noAttachedRouteKeepsTheOriginalPagingRequests() = runTest { assertPinnedRequests(routed = false) }
+
+    private suspend fun TestScope.assertPinnedRequests(routed: Boolean) {
+        val conversation = Conv.default.conversation
+        val opened = ledgerFor(conversation)
+        val generation = FeedRouteGeneration()
+        fun rows(id: String): List<ChatRenderItem> {
+            val items = snapshotRows(conversation, id)
+            return if (routed) RoutedFeedRows(generation, null, items) else items
+        }
+        val feed = MutableStateFlow<List<ChatRenderItem>?>(rows("first"))
+        val requests = mutableListOf<TimelineContinuation?>()
+        opened.ledger.archive = { request ->
+            requests.add(request.continuation)
+            TimelineRemotePageAdapter.fromMessages(request, emptyList(), false)
+        }
+        val presentation = CanonicalTimelinePresentation.open(opened.coordinator, opened.owner, backgroundScope, feed = { feed })
+        val presenter = RecordingPresenter<CanonicalTimelinePresentation.Row>(backgroundScope.coroutineContext)
+        backgroundScope.launch { presentation.settled.collectLatest(presenter::collectFrom) }
+        runCurrent()
+        repeat(100) { index ->
+            feed.value = rows("live-$index")
+            runCurrent()
+        }
+        assertEquals(listOf<TimelineContinuation?>(TimelineContinuation.Before(TimelineMessageId("first"))), requests)
+        presentation.close()
+    }
+
+    private fun snapshotRows(conversation: ConversationId, id: String): List<ChatRenderItem> =
+        reduceProductionMutation(
+            TimelineReducerState(Timeline(conversationId = conversation.value)),
+            TimelineMutation.ReconcileSnapshot(1L, listOf(AssistantMessage(id, JsonPrimitive(id)))),
+        ).next.feedItems(Ids.agent)
 
     @Test
     fun aHostWithoutThePushCapabilityKeepsTheLedgerPathUnchanged() = runTest {

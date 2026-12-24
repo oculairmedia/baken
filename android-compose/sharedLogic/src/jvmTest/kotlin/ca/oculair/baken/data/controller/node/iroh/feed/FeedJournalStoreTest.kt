@@ -27,6 +27,30 @@ import kotlinx.serialization.json.jsonPrimitive
  * written out here, not read back through the production helpers that produced them.
  */
 class FeedJournalStoreTest : FeedJournalTestBase() {
+    @Test fun legacyEmptyHeaderSurvivesAppend() = assertLegacyHeader(0, 0)
+
+    @Test fun legacyRetainedHeaderSurvivesAppend() = assertLegacyHeader(0, 3)
+
+    @Test fun legacyCompactedHeaderSurvivesAppend() = assertLegacyHeader(3, 3)
+
+    private fun assertLegacyHeader(base: Int, head: Int) {
+        val dir = directory()
+        val turn = TurnScript(TurnName("cm-new"), listOf(Delta.toolCall(CallId("new"))))
+        start(dir).write(Conv.default, TurnScript(TurnName("cm-old"), listOf(Delta.toolCall(CallId("old")))))
+        val file = fileOf(dir)
+        val header = """{"v":1,"base":$base,"head":$head,"agent_id":"${Ids.agent.value}","conversation_id":"${Ids.conversation.value}"}"""
+        val prefix = "$header\n" + if (base == 0 && head > 0) file.readText().substringAfter('\n') else ""
+        file.writeText(prefix)
+        val host = start(dir)
+        val existing = if (base == 0 && head > 0) 3 else 0
+        assertEquals(existing, host.pageOf(Conv.default, null, 100).entries.size)
+        host.write(Conv.default, turn)
+        val written = Files.readAllBytes(file)
+        assertContentEquals(prefix.encodeToByteArray(), written.copyOf(prefix.length))
+        assertEquals(existing + 3, start(dir).pageOf(Conv.default, null, 100).entries.size)
+        assertContentEquals(written, Files.readAllBytes(file))
+    }
+
     @Test
     fun childTailWithoutSubagentIdNeverEntersTheDurableFeed() {
         val store = start(directory())
@@ -212,6 +236,8 @@ class FeedJournalStoreTest : FeedJournalTestBase() {
         val replay = assertNotNull(restarted.replayFor(Conv.default, TurnName("cm-1")))
         assertFalse(replay.terminalObserved, "so the legacy path, not the journal, decides what an old client is told")
         assertEquals(1, replay.deltas.size)
+        val reread = start(dir).pageOf(Conv.default, null, 100)
+        assertEquals(page.entries.map { it.seq to it.kind }, reread.entries.map { it.seq to it.kind })
     }
 
     @Test

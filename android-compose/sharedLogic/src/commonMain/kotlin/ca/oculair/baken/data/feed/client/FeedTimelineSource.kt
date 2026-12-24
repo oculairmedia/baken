@@ -27,7 +27,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import ca.oculair.baken.data.transport.api.reportFeedTurns
+import ca.oculair.baken.data.transport.api.retireFeedTurns
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -117,22 +121,30 @@ class FeedTimelineSource(
 
     /** Starts following. Calling it again while following does nothing. */
     fun start() {
-        if (job?.isActive == true) return
-        job = scope.launch {
+        val previous = job
+        if (previous?.isActive == true) return
+        job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            // The old follower still owns the projection until its cancellation cleanup runs.
+            if (previous != null) withContext(NonCancellable) { previous.join() }
+            currentCoroutineContext().ensureActive()
             val events = Channel<Event>(EVENT_BUFFER, BufferOverflow.DROP_OLDEST)
             launch {
                 link.connection.distinctUntilChanged().collectLatest { connection ->
                     if (connection != null) subscribe(events)
                 }
             }
-            consume(events)
+            try {
+                consume(events)
+            } finally {
+                turns?.let { it.retireFeedTurns(checkNotNull(coroutineContext[Job])) }
+                openTurns.clearReports()
+            }
         }
     }
 
     /** Stops following; the rows stay as they are. */
     fun stop() {
         job?.cancel()
-        job = null
     }
 
     /** Subscribe before the cursor read so a push racing that reply is buffered on its own connection. */
@@ -246,11 +258,13 @@ class FeedTimelineSource(
         projector.apply(entry).forEach { sink(it) }
     }
 
-    private fun reportTurns(complete: Boolean) {
+    private suspend fun reportTurns(complete: Boolean) {
         val target = turns ?: return
         val reports = openTurns.report(complete)
         if (reports.isEmpty()) return
-        target.reportHostTurns(reports.map { HostTurnRecord(agentId, viewedAs, RunId(it.turn), RunId(it.run), it.state) })
+        target.reportFeedTurns(checkNotNull(kotlin.coroutines.coroutineContext[Job]), reports.map {
+            HostTurnRecord(agentId, viewedAs, RunId(it.turn), RunId(it.run), it.state)
+        })
     }
 
     /** Publishes the rows when they changed, keeping every unchanged row's instance. */

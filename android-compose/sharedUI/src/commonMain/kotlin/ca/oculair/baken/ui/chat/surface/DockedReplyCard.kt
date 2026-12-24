@@ -140,8 +140,23 @@ private fun rememberMessageHistory(state: ChatUiState, appearance: ChatSurfaceAp
 /** The paged route: live rows (the turn in flight) over the newest settled rows. */
 @Composable
 private fun rememberPagedHistory(presentation: CanonicalTimelinePresentation): List<ChatRenderItem> {
-    val live by presentation.live.collectForChatSurface()
-    val settled = presentation.settled.collectAsLazyPagingItems()
+    val frames = presentation.feedFrame
+    if (frames == null) {
+        val live by presentation.live.collectForChatSurface()
+        return rememberPagedHistoryRows(presentation, live, presentation.settled)
+    }
+    val frame by frames.collectForChatSurface()
+    val ready = frame ?: return emptyList()
+    return androidx.compose.runtime.key(ready.settled) { rememberPagedHistoryRows(presentation, ready.live, ready.settled) }
+}
+
+@Composable
+private fun rememberPagedHistoryRows(
+    presentation: CanonicalTimelinePresentation,
+    live: List<ChatRenderItem>,
+    pages: kotlinx.coroutines.flow.Flow<androidx.paging.PagingData<CanonicalTimelinePresentation.Row>>,
+): List<ChatRenderItem> {
+    val settled = pages.collectAsLazyPagingItems()
     // Docked is the default view: without this the live overlay would never drain while docked.
     ObserveResidentRows(presentation, settled)
     val snapshot = settled.itemSnapshotList

@@ -181,12 +181,18 @@ internal class IrohDialer(
     }
 
     /**
-     * Attaches a direct ws:// [dial] as one dial of this engine: admin_rpc
-     * in process, the socket's stream deltas for the observer, and the socket closing reported as the
-     * connection loss the QUIC watcher reports for an Iroh dial.
+     * Attaches a direct [dial] (WebSocket or an already-open Iroh node session) to this engine.
+     * Iroh handles use the bare ticket or address for host identity lookup, as on the normal dial path.
      */
-    suspend fun attachDirect(dial: DirectAppServerDial, config: IrohConnectConfig): IrohConnectionHandle =
-        attachSession(dial, config, config.baseShimUrl, endpoint = null, ownedEndpoint = null)
+    suspend fun attachDirect(dial: DirectAppServerDial, config: IrohConnectConfig): IrohConnectionHandle {
+        val ticket = try {
+            if (IrohChannelTransport.isIrohUrl(config.baseShimUrl)) extractTicket(config, null) else config.baseShimUrl
+        } catch (failure: IllegalStateException) {
+            withContext(NonCancellable) { dial.close("invalid_direct_iroh_address") }
+            throw failure
+        }
+        return attachSession(dial, config, ticket, endpoint = null, ownedEndpoint = null)
+    }
 
     private suspend fun attachSession(
         dial: DirectAppServerDial,

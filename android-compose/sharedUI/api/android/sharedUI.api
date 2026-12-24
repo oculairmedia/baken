@@ -2069,6 +2069,11 @@ public final class ca/oculair/baken/ui/chat/surface/timeline/PendingToolAnnounce
 	public static final fun PendingToolAnnouncementEffect (Ljava/util/List;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
 }
 
+public final class ca/oculair/baken/ui/chat/surface/timeline/ReplyPreviewCollectionKt {
+	public static final fun collectReplyPreview (Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun collectReplyPreview-yX-KP2s (Lca/oculair/baken/data/timeline/CanonicalTimelinePresentation;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class ca/oculair/baken/ui/chat/surface/timeline/TimelineDeferredBodyKt {
 	public static final fun TimelineDeferredBody (Ljava/lang/String;Lkotlin/jvm/functions/Function3;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }

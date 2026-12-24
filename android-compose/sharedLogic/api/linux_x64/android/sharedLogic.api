@@ -66014,6 +66014,7 @@ public final class ca/oculair/baken/data/timeline/CanonicalTimelinePresentation 
 	public static final field Companion Lca/oculair/baken/data/timeline/CanonicalTimelinePresentation$Companion;
 	public final fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun dismiss-LWOZ0Wk (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getFeedFrame ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getLive ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMissingTarget ()Ljava/lang/String;
 	public final fun getSettled ()Lkotlinx/coroutines/flow/Flow;
@@ -69932,6 +69933,11 @@ public final class ca/oculair/baken/data/timeline/headless/TimelineAssertionRepo
 	public final fun getPassed ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/timeline/presentation/FeedFrame {
+	public final fun getLive ()Ljava/lang/Object;
+	public final fun getSettled ()Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class ca/oculair/baken/data/timeline/session/CanonicalTimelineChatSession : ca/oculair/baken/ui/chat/session/TimelineChatSession {

@@ -79,6 +79,8 @@ data class AdminRpcRequestContext(
     // Background work must recheck the connection that authorized this dispatch.
     internal var refreshFromConnection: (() -> AdminRpcRequestContext?)? = null
 
+    internal var observeAuthorizedFeed: (suspend () -> Unit)? = null
+
     fun canAccessConversation(conversationId: String): Boolean =
         authenticated && (authorizedConversationIds == null || conversationId in authorizedConversationIds)
 
@@ -103,7 +105,7 @@ data class AdminRpcInvocation(
 class AdminRpcRouter(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
-    private val handlers = mutableMapOf<String, suspend (JsonObject?, AdminRpcRequestContext) -> JsonElement>()
+    internal val handlers = mutableMapOf<String, suspend (JsonObject?, AdminRpcRequestContext) -> JsonElement>()
     private val streamedHandlers = mutableMapOf<String, AdminRpcStreamedHandler>()
 
     /** The host control binding checks the live administrator and samples the running core on each call. */
@@ -206,6 +208,7 @@ class AdminRpcRouter(
         dispatch: suspend (AdminRpcInvocation) -> String,
         settle: suspend ((suspend (Boolean) -> Unit)?, Boolean) -> Unit,
     ): String {
+        if (invocation.method == "feed.subscribe") return dispatchObservingFeed(invocation, observe, dispatch, settle)
         val observesFirst = mayObserveBeforeDispatch(invocation)
         val early = if (observesFirst) observe() else null
         var answered = false
@@ -219,6 +222,25 @@ class AdminRpcRouter(
         val late = if (!observesFirst && succeeded) observe() else null
         settle(early ?: late, succeeded)
         return response
+    }
+
+    private suspend fun dispatchObservingFeed(
+        invocation: AdminRpcInvocation,
+        observe: suspend () -> (suspend (Boolean) -> Unit)?,
+        dispatch: suspend (AdminRpcInvocation) -> String,
+        settle: suspend ((suspend (Boolean) -> Unit)?, Boolean) -> Unit,
+    ): String {
+        var registration: (suspend (Boolean) -> Unit)? = null
+        var succeeded = false
+        val context = invocation.context.copy().also {
+            it.refreshFromConnection = invocation.context.refreshFromConnection
+            it.observeAuthorizedFeed = { registration = observe() }
+        }
+        try {
+            return dispatch(invocation.copy(context = context)).also { succeeded = !isAdminRpcFailureEnvelope(it) }
+        } finally {
+            settle(registration, succeeded)
+        }
     }
 
     /** The streamed handler of [invocation]'s method, or null when it answers with a single response. */

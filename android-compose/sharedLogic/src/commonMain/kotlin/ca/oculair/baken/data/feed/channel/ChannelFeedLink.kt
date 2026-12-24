@@ -1,16 +1,33 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package ca.oculair.baken.data.feed.channel
 
+import ca.oculair.baken.data.chat.projection.ChatRenderItem
+import ca.oculair.baken.data.timeline.TimelineRemotePageException
+import ca.oculair.baken.data.timeline.presentation.FeedRouteGeneration
+import ca.oculair.baken.data.timeline.presentation.RoutedFeedRows
 import ca.oculair.baken.data.feed.client.FeedLink
 import ca.oculair.baken.data.feed.client.FeedReply
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.transport.ChannelTransportState
 import ca.oculair.baken.data.transport.ServerFrame
+import ca.oculair.baken.data.transport.api.AttachedFeeds
 import ca.oculair.baken.data.transport.api.IChannelTransport
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /** The feed link over a session's channel transport: one `admin_rpc` per read, and the host's `feed_delta` pushes. */
@@ -69,10 +86,35 @@ fun channelFeedRows(
     transport: IChannelTransport,
     agent: ca.oculair.baken.data.model.AgentId,
     conversation: ca.oculair.baken.data.model.ConversationId,
-): ca.oculair.baken.data.feed.client.FeedRowsFactory? =
-    ca.oculair.baken.data.feed.client.FeedTimelineSource.rowsFor(
-        channelFeedLink(transport), agent, conversation, transport.activeTurnEvents,
-    )
+): ca.oculair.baken.data.feed.client.FeedRowsFactory? {
+    val primary = fixedFeedRows(transport, agent, conversation) ?: return null
+    val route = transport.activeTurnEvents as? AttachedFeeds ?: return primary
+    return { scope ->
+        val presented = MutableStateFlow<List<ca.oculair.baken.data.chat.projection.ChatRenderItem>?>(null)
+        scope.launch {
+            route.feedTransport(agent to conversation).distinctUntilChanged().flatMapLatest { selected ->
+                flow {
+                    val generation = FeedRouteGeneration()
+                    val holder = selected.takeUnless { it === transport }?.let(::archiveReader)
+                    emit(RoutedFeedRows<ChatRenderItem>(generation, holder, null))
+                    coroutineScope {
+                        val factory = selected.state.mapNotNull { fixedFeedRows(selected, agent, conversation) }.first()
+                        emitAll(factory(this).filterNotNull().map { RoutedFeedRows(generation, holder, it) })
+                    }
+                }
+            }.buffer(0).collect { presented.value = it }
+        }
+        presented.asStateFlow()
+    }
+}
+
+private fun fixedFeedRows(
+    transport: IChannelTransport,
+    agent: ca.oculair.baken.data.model.AgentId,
+    conversation: ca.oculair.baken.data.model.ConversationId,
+) = ca.oculair.baken.data.feed.client.FeedTimelineSource.rowsFor(
+    channelFeedLink(transport), agent, conversation, transport.activeTurnEvents,
+)
 
 /** [channelFeedRows] for the conversation a ledger [scope] names, over [transport] when there is one; null keeps the ledger. */
 fun channelFeedRows(
@@ -84,4 +126,10 @@ fun channelFeedRows(
     return channelFeedRows(
         transport, ca.oculair.baken.data.model.AgentId(agent), ca.oculair.baken.data.model.ConversationId(scope.conversationId),
     )
+}
+
+private fun archiveReader(transport: IChannelTransport): suspend (String) -> JsonElement? = { path ->
+    val reply = transport.adminRpc(method = "message.list", path = path, body = null)
+    if (!reply.success) throw TimelineRemotePageException.Transport("Holder message.list failed")
+    reply.result
 }
