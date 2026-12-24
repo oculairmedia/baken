@@ -955,6 +955,10 @@ accidental encoding. Keep frame contracts in `data.transport` and byte framing i
 
 Channel/control interfaces consumed by session, chat and repository code. Explicit no-op/unavailable implementations support hosts lacking a particular connection capability. Keep unsupported optional operations explicit rather than simulating them; implement [IChannelTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-i-channel-transport/index.html) and opt into capability interfaces such as [CronControlTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-cron-control-transport/index.html) or [LivenessProbingChannelTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-liveness-probing-channel-transport/index.html) only when supported.
 
+# Package ca.oculair.baken.data.transport.appserver.connection
+
+Connection-level failures shared by App Server request registration and reconnecting clients. A not-connected failure means the request was not sent.
+
 # Package ca.oculair.baken.data.transport.appserver.turn
 
 The App Server's own turn identity and the definite outcomes of stopping a named turn.

@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.reconnect
 
+import ca.oculair.baken.data.transport.appserver.connection.AppServerNotConnectedException
 import ca.oculair.baken.data.transport.ChannelTransportState
 import ca.oculair.baken.data.transport.appserver.AppServerChannel
 import ca.oculair.baken.data.transport.appserver.AppServerClient

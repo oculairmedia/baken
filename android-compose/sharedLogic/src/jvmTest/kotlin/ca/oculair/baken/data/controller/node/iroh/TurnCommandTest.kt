@@ -28,6 +28,7 @@ internal fun stopParams(turn: String? = "T") = buildJsonObject {
 }
 
 internal class StopClient : AppServerClient by FakeNativeClient() {
+    override val currentConnection: AppServerClient get() = this
     override val serverInfo = MutableStateFlow<AppServerInfoData?>(
         AppServerInfoData(
             capabilities = buildJsonObject { put("turn_authority_v1", true) },

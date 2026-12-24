@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -28,6 +30,9 @@ import kotlinx.serialization.json.JsonObject
  * failure domain from the connection that owns live runtimes.
  */
 interface AppServerClient {
+    /** The client for the connection that is current now. Throws when no connection is available. */
+    val currentConnection: AppServerClient get() = this
+
     /** Every inbound frame, in socket order where the transport has one ([AppServerTransport.inboundFrames]). */
     val events: Flow<AppServerReceivedFrame>
 
@@ -304,10 +309,13 @@ class DefaultAppServerClient(
      * Updated automatically after a successful [appServerInfo] call. Null until
      * discovery completes.
      */
-    private val stopDiscovery = NamedStopDiscovery()
+    private val stopDiscoveryMutex = Mutex()
+    private val stopDiscoveryIds = AppServerRequestIdFactory("named-stop-info")
 
-    /** Learns whether this connection supports a named Stop, unless it already answered. */
-    internal suspend fun discoverNamedStop() = stopDiscovery.discover(this)
+    /** Ask this connection for capabilities until it has answered. */
+    internal suspend fun discoverNamedStop() = stopDiscoveryMutex.withLock {
+        if (serverInfo.value == null) requestNamedStopInfo(stopDiscoveryIds())
+    }
 
     private val _serverInfo = MutableStateFlow<AppServerInfoData?>(null)
     override val serverInfo: StateFlow<AppServerInfoData?> = _serverInfo.asStateFlow()

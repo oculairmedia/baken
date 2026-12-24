@@ -25,8 +25,8 @@ class DualLaneAppServerClient(
     override val connectionEpoch: Flow<Long?>? = runtime.connectionEpoch
     override val serverInfo: StateFlow<AppServerInfoData?> get() = runtime.serverInfo
 
-    /** The runtime connection owns aborts and must advertise support itself. */
-    internal fun namedStopTarget(): AppServerClient = runtime
+    /** Exact-turn writes belong to the runtime connection. */
+    override val currentConnection: AppServerClient get() = runtime.currentConnection
 
     /** The runtime lane delivers the tool call frames, so its trust is the one that counts. */
     override val vouchesForRuntimeScope: Boolean get() = runtime.vouchesForRuntimeScope

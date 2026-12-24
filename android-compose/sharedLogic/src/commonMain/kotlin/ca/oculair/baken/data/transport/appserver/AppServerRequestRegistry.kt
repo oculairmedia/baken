@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.transport.appserver.connection.AppServerNotConnectedException
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -134,7 +135,7 @@ internal class AppServerRequestRegistry(
         await: suspend () -> T,
     ): T = coroutineScope {
         synchronized(lock) {
-            if (failed) throw AppServerGenerationFailedException()
+            if (failed) throw AppServerNotConnectedException("generation already failed")
             check(requestId !in pending) {
                 "duplicate request_id: $requestId"
             }
@@ -283,6 +284,3 @@ class AppServerRequestTimeoutException(
 class AppServerRequestFailedException(
     cause: Throwable,
 ) : Exception("request failed: ${cause.message}", cause)
-
-/** Registration was refused before any request could be sent. */
-internal class AppServerGenerationFailedException : IllegalStateException("generation already failed")

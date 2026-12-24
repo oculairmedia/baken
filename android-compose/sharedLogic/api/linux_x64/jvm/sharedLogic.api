@@ -26043,10 +26043,6 @@ public final class ca/oculair/baken/data/controller/reconnect/AppServerClientGen
 	public final fun getConnectionState ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
-public final class ca/oculair/baken/data/controller/reconnect/AppServerNotConnectedException : java/lang/IllegalStateException {
-	public fun <init> (Ljava/lang/String;)V
-}
-
 public abstract interface class ca/oculair/baken/data/controller/reconnect/ExternalToolRegistrar {
 	public abstract fun reRegisterAll (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -26091,6 +26087,7 @@ public abstract class ca/oculair/baken/data/controller/reconnect/ForwardingAppSe
 	public fun disconnectProvider (Lca/oculair/baken/data/transport/appserver/AppServerCommand$DisconnectProvider;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun executeCommand (Lca/oculair/baken/data/transport/appserver/AppServerCommand$ExecuteCommand;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getConnectionEpoch ()Lkotlinx/coroutines/flow/Flow;
+	public fun getCurrentConnection ()Lca/oculair/baken/data/transport/appserver/AppServerClient;
 	public fun getCwdMap (Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetCwdMap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getReflectionSettings (Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetReflectionSettings;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getServerInfo ()Lkotlinx/coroutines/flow/StateFlow;
@@ -75979,6 +75976,7 @@ public abstract interface class ca/oculair/baken/data/transport/appserver/AppSer
 	public fun disconnectProvider (Lca/oculair/baken/data/transport/appserver/AppServerCommand$DisconnectProvider;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun executeCommand (Lca/oculair/baken/data/transport/appserver/AppServerCommand$ExecuteCommand;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getConnectionEpoch ()Lkotlinx/coroutines/flow/Flow;
+	public fun getCurrentConnection ()Lca/oculair/baken/data/transport/appserver/AppServerClient;
 	public fun getCwdMap (Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetCwdMap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getEvents ()Lkotlinx/coroutines/flow/Flow;
 	public fun getReflectionSettings (Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetReflectionSettings;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -76042,6 +76040,7 @@ public final class ca/oculair/baken/data/transport/appserver/AppServerClient$Def
 	public static fun disconnectProvider (Lca/oculair/baken/data/transport/appserver/AppServerClient;Lca/oculair/baken/data/transport/appserver/AppServerCommand$DisconnectProvider;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun executeCommand (Lca/oculair/baken/data/transport/appserver/AppServerClient;Lca/oculair/baken/data/transport/appserver/AppServerCommand$ExecuteCommand;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun getConnectionEpoch (Lca/oculair/baken/data/transport/appserver/AppServerClient;)Lkotlinx/coroutines/flow/Flow;
+	public static fun getCurrentConnection (Lca/oculair/baken/data/transport/appserver/AppServerClient;)Lca/oculair/baken/data/transport/appserver/AppServerClient;
 	public static fun getCwdMap (Lca/oculair/baken/data/transport/appserver/AppServerClient;Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetCwdMap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun getReflectionSettings (Lca/oculair/baken/data/transport/appserver/AppServerClient;Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetReflectionSettings;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun getServerInfo (Lca/oculair/baken/data/transport/appserver/AppServerClient;)Lkotlinx/coroutines/flow/StateFlow;
@@ -82470,6 +82469,7 @@ public final class ca/oculair/baken/data/transport/appserver/DefaultAppServerCli
 	public fun executeCommand (Lca/oculair/baken/data/transport/appserver/AppServerCommand$ExecuteCommand;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun failPendingRequests (Ljava/lang/String;)V
 	public fun getConnectionEpoch ()Lkotlinx/coroutines/flow/Flow;
+	public fun getCurrentConnection ()Lca/oculair/baken/data/transport/appserver/AppServerClient;
 	public fun getCwdMap (Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetCwdMap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getEvents ()Lkotlinx/coroutines/flow/Flow;
 	public fun getReflectionSettings (Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetReflectionSettings;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -82536,6 +82536,7 @@ public final class ca/oculair/baken/data/transport/appserver/DualLaneAppServerCl
 	public fun disconnectProvider (Lca/oculair/baken/data/transport/appserver/AppServerCommand$DisconnectProvider;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun executeCommand (Lca/oculair/baken/data/transport/appserver/AppServerCommand$ExecuteCommand;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getConnectionEpoch ()Lkotlinx/coroutines/flow/Flow;
+	public fun getCurrentConnection ()Lca/oculair/baken/data/transport/appserver/AppServerClient;
 	public fun getCwdMap (Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetCwdMap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getEvents ()Lkotlinx/coroutines/flow/Flow;
 	public fun getReflectionSettings (Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetReflectionSettings;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -82657,6 +82658,10 @@ public final class ca/oculair/baken/data/transport/appserver/WorkspaceRelayMetho
 	public final fun forCommandType (Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/WorkspaceRelayMethod;
 	public final fun forMethod (Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/WorkspaceRelayMethod;
 	public final fun getMethods ()Ljava/util/Set;
+}
+
+public final class ca/oculair/baken/data/transport/appserver/connection/AppServerNotConnectedException : java/lang/IllegalStateException {
+	public fun <init> (Ljava/lang/String;)V
 }
 
 public abstract interface class ca/oculair/baken/data/transport/appserver/turn/AppServerStopOutcome {
@@ -92662,6 +92667,7 @@ public final class ca/oculair/baken/data/workspace/relay/WorkspaceRelayClient : 
 	public fun disconnectProvider (Lca/oculair/baken/data/transport/appserver/AppServerCommand$DisconnectProvider;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun executeCommand (Lca/oculair/baken/data/transport/appserver/AppServerCommand$ExecuteCommand;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getConnectionEpoch ()Lkotlinx/coroutines/flow/Flow;
+	public fun getCurrentConnection ()Lca/oculair/baken/data/transport/appserver/AppServerClient;
 	public fun getCwdMap (Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetCwdMap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getEvents ()Lkotlinx/coroutines/flow/Flow;
 	public fun getReflectionSettings (Lca/oculair/baken/data/transport/appserver/AppServerCommand$GetReflectionSettings;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

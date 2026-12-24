@@ -14,8 +14,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerWorkspaceCommand
 abstract class ForwardingAppServerClient : AppServerClient {
     protected abstract fun target(): AppServerClient
 
-    /** Snapshot the delegate so named Stop checks and writes on the same connection. */
-    internal fun namedStopTarget(): AppServerClient = target()
+    override val currentConnection: AppServerClient get() = target().currentConnection
 
     /** The current connection's trust; false while there is none. */
     override val vouchesForRuntimeScope: Boolean

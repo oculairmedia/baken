@@ -9030,6 +9030,8 @@ abstract interface ca.oculair.baken.data.transport.appserver/AppServerClient { /
         abstract fun <get-events>(): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.transport.appserver/AppServerReceivedFrame> // ca.oculair.baken.data.transport.appserver/AppServerClient.events.<get-events>|<get-events>(){}[0]
     open val connectionEpoch // ca.oculair.baken.data.transport.appserver/AppServerClient.connectionEpoch|{}connectionEpoch[0]
         open fun <get-connectionEpoch>(): kotlinx.coroutines.flow/Flow<kotlin/Long?>? // ca.oculair.baken.data.transport.appserver/AppServerClient.connectionEpoch.<get-connectionEpoch>|<get-connectionEpoch>(){}[0]
+    open val currentConnection // ca.oculair.baken.data.transport.appserver/AppServerClient.currentConnection|{}currentConnection[0]
+        open fun <get-currentConnection>(): ca.oculair.baken.data.transport.appserver/AppServerClient // ca.oculair.baken.data.transport.appserver/AppServerClient.currentConnection.<get-currentConnection>|<get-currentConnection>(){}[0]
     open val isConnected // ca.oculair.baken.data.transport.appserver/AppServerClient.isConnected|{}isConnected[0]
         open fun <get-isConnected>(): kotlinx.coroutines.flow/Flow<kotlin/Boolean> // ca.oculair.baken.data.transport.appserver/AppServerClient.isConnected.<get-isConnected>|<get-isConnected>(){}[0]
     open val serverInfo // ca.oculair.baken.data.transport.appserver/AppServerClient.serverInfo|{}serverInfo[0]
@@ -31895,6 +31897,8 @@ abstract class ca.oculair.baken.data.canvas/StateCanvasDeliveryStore : ca.oculai
 abstract class ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient : ca.oculair.baken.data.transport.appserver/AppServerClient { // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient|null[0]
     constructor <init>() // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient.<init>|<init>(){}[0]
 
+    open val currentConnection // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient.currentConnection|{}currentConnection[0]
+        open fun <get-currentConnection>(): ca.oculair.baken.data.transport.appserver/AppServerClient // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient.currentConnection.<get-currentConnection>|<get-currentConnection>(){}[0]
     open val vouchesForRuntimeScope // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient.vouchesForRuntimeScope|{}vouchesForRuntimeScope[0]
         open fun <get-vouchesForRuntimeScope>(): kotlin/Boolean // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient.vouchesForRuntimeScope.<get-vouchesForRuntimeScope>|<get-vouchesForRuntimeScope>(){}[0]
 
@@ -45833,10 +45837,6 @@ final class ca.oculair.baken.data.controller.reconnect/AppServerClientGeneration
         final fun <get-close>(): kotlin/Function1<kotlin/String?, kotlin/Unit> // ca.oculair.baken.data.controller.reconnect/AppServerClientGeneration.close.<get-close>|<get-close>(){}[0]
     final val connectionState // ca.oculair.baken.data.controller.reconnect/AppServerClientGeneration.connectionState|{}connectionState[0]
         final fun <get-connectionState>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.transport.appserver/AppServerConnectionState> // ca.oculair.baken.data.controller.reconnect/AppServerClientGeneration.connectionState.<get-connectionState>|<get-connectionState>(){}[0]
-}
-
-final class ca.oculair.baken.data.controller.reconnect/AppServerNotConnectedException : kotlin/IllegalStateException { // ca.oculair.baken.data.controller.reconnect/AppServerNotConnectedException|null[0]
-    constructor <init>(kotlin/String) // ca.oculair.baken.data.controller.reconnect/AppServerNotConnectedException.<init>|<init>(kotlin.String){}[0]
 }
 
 final class ca.oculair.baken.data.controller.reconnect/FullJitterBackoff { // ca.oculair.baken.data.controller.reconnect/FullJitterBackoff|null[0]
@@ -76215,6 +76215,10 @@ final class ca.oculair.baken.data.transport.api/ToolsetStatusStore { // ca.ocula
     final fun observe(ca.oculair.baken.data.transport.appserver/AppServerReceivedFrame, kotlin/Long? = ...) // ca.oculair.baken.data.transport.api/ToolsetStatusStore.observe|observe(ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame;kotlin.Long?){}[0]
 }
 
+final class ca.oculair.baken.data.transport.appserver.connection/AppServerNotConnectedException : kotlin/IllegalStateException { // ca.oculair.baken.data.transport.appserver.connection/AppServerNotConnectedException|null[0]
+    constructor <init>(kotlin/String) // ca.oculair.baken.data.transport.appserver.connection/AppServerNotConnectedException.<init>|<init>(kotlin.String){}[0]
+}
+
 final class ca.oculair.baken.data.transport.appserver/AppServerBackgroundProcess { // ca.oculair.baken.data.transport.appserver/AppServerBackgroundProcess|null[0]
     constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/Long? = ..., ca.oculair.baken.data.transport.appserver/AppServerWorkflowProgress? = ...) // ca.oculair.baken.data.transport.appserver/AppServerBackgroundProcess.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.Long?;ca.oculair.baken.data.transport.appserver.AppServerWorkflowProgress?){}[0]
 
@@ -78037,6 +78041,8 @@ final class ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient : 
 
     final val connectionEpoch // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.connectionEpoch|{}connectionEpoch[0]
         final fun <get-connectionEpoch>(): kotlinx.coroutines.flow/Flow<kotlin/Long?>? // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.connectionEpoch.<get-connectionEpoch>|<get-connectionEpoch>(){}[0]
+    final val currentConnection // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.currentConnection|{}currentConnection[0]
+        final fun <get-currentConnection>(): ca.oculair.baken.data.transport.appserver/AppServerClient // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.currentConnection.<get-currentConnection>|<get-currentConnection>(){}[0]
     final val events // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.events|{}events[0]
         final fun <get-events>(): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.transport.appserver/AppServerReceivedFrame> // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.events.<get-events>|<get-events>(){}[0]
     final val isConnected // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.isConnected|{}isConnected[0]
