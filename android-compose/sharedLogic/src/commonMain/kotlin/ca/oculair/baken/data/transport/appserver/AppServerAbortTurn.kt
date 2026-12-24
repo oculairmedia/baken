@@ -61,16 +61,14 @@ private suspend fun AppServerClient.sendNamedStop(
     AppServerStopOutcome.Pending
 }
 
-/** Serializes the first Stop's discovery on one socket; a successor gets a fresh instance. */
+/** Asks one connection for its capabilities until it has answered; a successor gets a fresh instance. */
 internal class NamedStopDiscovery {
     private val mutex = Mutex()
     private val requestIds = AppServerRequestIdFactory("named-stop-info")
-    private var attempted = false
 
     suspend fun discover(client: AppServerClient) = mutex.withLock {
-        if (attempted || client.serverInfo.value != null) return@withLock
-        attempted = true
-        requestInfo(client)
+        // No answer yet: ask again, so one lost reply does not disable Stop for the whole connection.
+        if (client.serverInfo.value == null) requestInfo(client)
     }
 
     private suspend fun requestInfo(client: AppServerClient) {

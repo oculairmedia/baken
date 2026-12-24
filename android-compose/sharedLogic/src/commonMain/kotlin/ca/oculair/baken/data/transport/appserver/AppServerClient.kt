@@ -306,7 +306,7 @@ class DefaultAppServerClient(
      */
     private val stopDiscovery = NamedStopDiscovery()
 
-    /** Probe at most once for named Stop on this client generation. */
+    /** Learns whether this connection supports a named Stop, unless it already answered. */
     internal suspend fun discoverNamedStop() = stopDiscovery.discover(this)
 
     private val _serverInfo = MutableStateFlow<AppServerInfoData?>(null)

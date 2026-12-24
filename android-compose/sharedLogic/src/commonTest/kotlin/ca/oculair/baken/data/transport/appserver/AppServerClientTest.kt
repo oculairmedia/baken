@@ -92,10 +92,22 @@ class AppServerClientTest {
         runCurrent()
         assertEquals(null, client.serverInfo.value)
         val routed = DualLaneAppServerClient(runtime = client, admin = initial)
-        repeat(2) { assertEquals(AppServerStopOutcome.Unsupported, routed.stopNamedTurn()) }
+        assertEquals(AppServerStopOutcome.Unsupported, routed.stopNamedTurn())
         assertTrue(first.sentControlCommands.none { it is AppServerCommand.AbortMessage })
         assertEquals(1, second.sentControlCommands.filterIsInstance<AppServerCommand.AppServerInfo>().size)
         assertTrue(second.sentControlCommands.none { it is AppServerCommand.AbortMessage })
+    }
+
+    @Test
+    fun namedStopAsksAgainAfterALostCapabilityAnswer() = runTest {
+        val transport = FakeAppServerTransport()
+        val client = DefaultAppServerClient(transport, parentScope = backgroundScope, requestTimeoutMs = 100)
+        assertEquals(AppServerStopOutcome.Unsupported, client.stopNamedTurn())
+        assertTrue(transport.sentControlCommands.none { it is AppServerCommand.AbortMessage })
+        transport.answerStopInfo("""{"turn_authority_v1":true}""")
+        assertEquals(AppServerStopOutcome.Pending, client.stopNamedTurn())
+        assertEquals(2, transport.sentControlCommands.filterIsInstance<AppServerCommand.AppServerInfo>().size)
+        assertEquals(1, transport.sentControlCommands.filterIsInstance<AppServerCommand.AbortMessage>().size)
     }
 
     private suspend fun AppServerClient.stopNamedTurn() =
