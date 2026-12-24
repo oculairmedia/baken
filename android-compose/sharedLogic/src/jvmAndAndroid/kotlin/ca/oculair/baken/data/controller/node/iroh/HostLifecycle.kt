@@ -21,14 +21,21 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
     private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
     private val sequence = mutableMapOf<AppServerRuntimeScope, Long>()
     private val tails = mutableMapOf<AppServerRuntimeScope, MutableList<AppServerReceivedFrame>>()
-    private val leases = mutableMapOf<AppServerRuntimeScope, String>()
+    private val leases = java.util.concurrent.ConcurrentHashMap<AppServerRuntimeScope, String>()
+    val activeLease: (AppServerRuntimeScope) -> String? = { leases[it] }
     private val syncing = mutableSetOf<AppServerRuntimeScope>()
     private var generation: Long? = null
-    private var controller: AppServerController? = null
+    var requestSync: (suspend (AppServerRuntimeScope) -> Unit)? = null
+    val refresh: suspend (AppServerRuntimeScope) -> Boolean = { key ->
+        lock.withLock {
+            sync(key)
+            key in syncing
+        }
+    }
     private var delivery: TurnFanoutDelivery? = null
 
     fun connect(source: AppServerController) {
-        controller = source
+        requestSync = { source.sync(it) }
         scope.launch {
             source.state.collect { status ->
                 lock.withLock {
@@ -124,7 +131,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         val fields = JsonObject(raw.filterKeys { it == "loop_status" })
         if (loop.status == "WAITING_ON_INPUT" || !loop.turnId?.value.isNullOrBlank()) {
             loop.turnId?.value?.let { leases[key] = it }
-            syncing.remove(key)
+            if (syncing.remove(key) && loop.status == "WAITING_ON_INPUT") leases.remove(key)
             publish(key, fields)
         } else invalidate(key)
         return true
@@ -150,11 +157,11 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
     }
 
     private fun sync(key: AppServerRuntimeScope) {
-        val source = controller ?: return
+        val source = requestSync ?: return
         if (!syncing.add(key)) return
         scope.launch {
             yield()
-            runCatching { source.sync(key) }
+            runCatching { source(key) }
         }
     }
 

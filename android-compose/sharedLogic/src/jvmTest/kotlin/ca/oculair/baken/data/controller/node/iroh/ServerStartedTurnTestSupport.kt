@@ -28,9 +28,36 @@ import kotlinx.serialization.json.jsonObject
 
 /** A viewer of the conversation's feed that records every frame written to it. */
 internal class ServerStartedTurnViewer(override val connectionId: String) : ViewerHandle {
-    val frames = mutableListOf<String>()
+    val allFrames = mutableListOf<String>()
+    private var offset = 0
+    private val terminals = mutableSetOf<String>()
+    private val lifecycleKeys = mutableSetOf<String>()
+    private var active: String? = null
+    val frames: MutableList<String> get() = object : AbstractMutableList<String>() {
+        private val deltas = allFrames.drop(offset).filter { it.wire().text("type") == "stream_delta" }
+        override val size get() = deltas.size
+        override fun get(index: Int) = deltas[index]
+        override fun clear() { offset = allFrames.size }
+        override fun removeAt(index: Int): String = error("capture is read-only")
+        override fun set(index: Int, element: String): String = error("capture is read-only")
+        override fun add(index: Int, element: String) = error("capture is read-only")
+    }
+
+    private fun String.wire() = Json.parseToJsonElement(this).jsonObject
+
     override suspend fun writeFrame(frame: String): Boolean {
-        frames += frame
+        val event = frame.wire()
+        allFrames += frame
+        check("subagent_id" !in event)
+        if (event.text("type") != "stream_delta") check(lifecycleKeys.add(event.getValue("idempotency_key").toString()))
+        when (event.text("type")) {
+            "update_loop_status" -> (event["loop_status"] as JsonObject).text("turn_id")?.let { active = it }
+            "turn_finished" -> check(terminals.add(requireNotNull(event.text("turn_id"))))
+            "stream_delta" -> if (active in terminals) {
+                check(event.getValue("delta").jsonObject.text("message_type") == "user_message")
+                active = null
+            }
+        }
         return true
     }
 }
@@ -42,6 +69,21 @@ internal class ServerStartedTurnNode(
     val frames: MutableSharedFlow<AppServerReceivedFrame>,
 ) {
     var nowMs = 0L
+    var syncs = 0
+    var pending: AppServerReceivedFrame? = null
+    var snapshot: AppServerReceivedFrame? = null
+    val responses = mutableListOf<String>()
+
+    fun serveSync() {
+        host.lifecycle.requestSync = {
+            syncs++
+            snapshot?.let { status ->
+                pending?.let { frames.emit(ServerStartedTurnFixtures.onWire(it)) }
+                frames.emit(ServerStartedTurnFixtures.onWire(status))
+                responses += "sync_response"
+            }
+        }
+    }
 }
 
 /** A [ServerStartedTurnNode] with its server-started relay running, delivering to [viewers]. */
@@ -157,11 +199,16 @@ internal object ServerStartedTurnFixtures {
 
     private fun loopStatusOf(wire: String, runs: List<RunId>): String = envelope(EnvelopeType.LoopStatus) {
         val active = runs.joinToString(",") { "\"${it.value}\"" }
-        put("loop_status", Json.parseToJsonElement("""{"status":"$wire","active_run_ids":[$active]}"""))
+        val lease = if (wire == "WAITING_ON_INPUT") "" else ""","turn_id":"turn-4d1c""""
+        put("loop_status", Json.parseToJsonElement("""{"status":"$wire","active_run_ids":[$active]$lease}"""))
     }
 
     /** What the App Server says when no turn runs on the runtime: waiting for input, no active run. */
     fun idleLoopStatus(): String = loopStatus(LoopPhase.WaitingOnInput, emptyList())
+
+    // The server allocates event_seq when sending, not when constructing a scripted response.
+    fun onWire(frame: AppServerReceivedFrame): AppServerReceivedFrame =
+        decode(JsonObject(frame.raw + ("event_seq" to JsonPrimitive(++seq))).toString())
 
     fun decode(raw: String): AppServerReceivedFrame = AppServerProtocol.decodeFrame(raw, AppServerChannel.Stream)
 
@@ -184,6 +231,8 @@ internal object ServerStartedTurnFixtures {
                 ),
             ),
         ),
+        // /tmp/stop-p6-probe.log:15-33: user echo, working status, reply, usage, stop, idle, terminal.
+        loopStatus(LoopPhase.ProcessingResponse, listOf(RUN)),
         assistant(REPLY),
         frame(
             delta(
@@ -195,6 +244,7 @@ internal object ServerStartedTurnFixtures {
             ),
         ),
         stop(RUN),
+        idleLoopStatus(),
     ).map(::decode) + turnFinished()
 
     fun childSubagentDelta() = decode(

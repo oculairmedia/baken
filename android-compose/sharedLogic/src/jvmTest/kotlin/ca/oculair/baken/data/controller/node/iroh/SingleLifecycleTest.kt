@@ -24,7 +24,7 @@ class SingleLifecycleTest {
         if (turn != null) put("turn_id", turn)
     })
 
-    private fun ServerStartedTurnViewer.states() = frames.map { raw ->
+    private fun ServerStartedTurnViewer.states() = allFrames.map { raw ->
         val frame = Json.parseToJsonElement(raw).jsonObject
         val status = frame["loop_status"]?.jsonObject
         status?.text("turn_id") ?: status?.text("status") ?: frame.text("type")

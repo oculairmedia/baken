@@ -59,6 +59,8 @@ internal class ServerStartedTurnRelay(
      * Open turns per runtime, with when each last showed it was alive, the App Server generation it began on, its runs,
      * and whether the server last said it is waiting on a tool or an approval. Collector-only.
      */
+    private val journalLeases = mutableMapOf<AppServerRuntimeScope, String>()
+    private val checking = mutableSetOf<AppServerRuntimeScope>()
     private val open = HashMap<AppServerRuntimeScope, NodeTurn>()
     private val seenAtMs = HashMap<AppServerRuntimeScope, Long>()
     private val generations = HashMap<AppServerRuntimeScope, Long>()
@@ -100,9 +102,12 @@ internal class ServerStartedTurnRelay(
     }
 
     /** The silence tick counts each sleep as one ordinary interval. Frames received after a wake keep their real timestamps. */
-    private fun closeSilent() {
+    private suspend fun closeSilent() {
         sleepGaps.shiftPastSleeps(seenAtMs)
-        open.keys.filter(::isSilent).forEach { close(it, terminalObserved = false, why = "silent") }
+        for (key in open.keys.filter(::isSilent)) {
+            if (checking.add(key) && host.lifecycle.refresh(key)) continue
+            close(key, terminalObserved = false, why = "silent")
+        }
     }
 
     /** A frame from a newer App Server connection: every turn begun on an older one lost its `turn_finished`. */
@@ -118,10 +123,10 @@ internal class ServerStartedTurnRelay(
         val key = frame.runtime?.let { AppServerRuntimeScope(it.agentId, it.conversationId) } ?: return
         if (!host.lifecycle.apply(key, received, delivery)) return
         closeOlderGenerations(received.connectionGeneration)
-        closeIfLost(key, received)
+        if (key !in checking) closeIfLost(key, received)
         when (frame) {
             is AppServerInboundFrame.StreamDelta -> onDelta(key, frame, received)
-            is AppServerInboundFrame.TurnFinished -> close(key, terminalObserved = true, why = frame.stopReason)
+            is AppServerInboundFrame.TurnFinished -> close(key, journalLeases[key] == frame.turnId?.value, frame.stopReason)
             is AppServerInboundFrame.UpdateLoopStatus -> onLoopStatus(key, received, frame.loopStatus)
             else -> Unit
         }
@@ -135,6 +140,9 @@ internal class ServerStartedTurnRelay(
             if (host.clientOwns(ConversationId(key.conversationId), run)) return
             openTurn(key, received.connectionGeneration)
         }
+        if (key !in journalLeases && delta["message_type"]?.toString() != "\"user_message\"") {
+            host.lifecycle.refresh(key)
+        }
         seenAtMs[key] = nowMs()
         gates[key]?.decide(received.boundaryInput())
         run?.let { runs.getOrPut(key) { HashSet() } += it }
@@ -144,7 +152,20 @@ internal class ServerStartedTurnRelay(
 
     /** The active run is a running client turn's: it is that turn's, whatever this relay assumed so far. */
     private fun onLoopStatus(key: AppServerRuntimeScope, received: AppServerReceivedFrame, status: AppServerLoopStatus) {
-        if (key in open) noteLoopStatus(key, received, status)
+        if (key in open) {
+            val previous = journalLeases[key]
+            val active = host.lifecycle.activeLease(key)
+            val answered = checking.remove(key)
+            when {
+                active != null && previous != null && active != previous -> close(key, false, "replaced")
+                active == null && status.phase == LoopPhase.WaitingOnInput -> close(key, false, "idle_snapshot")
+                else -> {
+                    if (active != null) journalLeases[key] = active
+                    if (answered) seenAtMs[key] = nowMs()
+                    noteLoopStatus(key, received, status)
+                }
+            }
+        }
         val clientRuns = status.activeRunIds.filter { run ->
             host.clientSent(ConversationId(key.conversationId), status.clientMessageIdsByRunId[run].orEmpty())
         }
@@ -225,6 +246,7 @@ internal class ServerStartedTurnRelay(
         )
         val opened = NodeTurn(runtime.conversationId, clientMessageId = null, fanout, writer) {}
         open[runtime] = opened
+        host.lifecycle.activeLease(runtime)?.let { journalLeases[runtime] = it }
         gates[runtime] = TurnBoundaryGate()
         seenAtMs[runtime] = nowMs()
         generation?.let { generations[runtime] = it }
@@ -234,6 +256,8 @@ internal class ServerStartedTurnRelay(
 
     private fun close(key: AppServerRuntimeScope, terminalObserved: Boolean, why: String) {
         val closed = open.remove(key) ?: return
+        journalLeases.remove(key)
+        checking.remove(key)
         seenAtMs.remove(key)
         generations.remove(key)
         runs.remove(key)

@@ -19,13 +19,13 @@ class ServerStartedTurnSleepTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
         val turn = serverStartedTurn()
-        turn.take(2).forEach { node.frames.emit(it) }
+        turn.take(3).forEach { node.frames.emit(it) }
         runCurrent()
 
         node.nowMs += 1.hours.inWholeMilliseconds
         advanceTimeBy(SILENCE_CHECK_MS)
         runCurrent()
-        turn.drop(2).forEach { node.frames.emit(it) }
+        turn.drop(3).forEach { node.frames.emit(ServerStartedTurnFixtures.onWire(it)) }
         runCurrent()
 
         val journal = journalEntries(node.journal)
@@ -40,7 +40,7 @@ class ServerStartedTurnSleepTest {
     @Test
     fun theTurnStillTimesOutAfterItsRemainingAwakeTime() = runTest {
         val node = startedTurnNode { emptySet() }
-        serverStartedTurn().take(2).forEach { node.frames.emit(it) }
+        serverStartedTurn().take(3).forEach { node.frames.emit(it) }
         runCurrent()
         advanceTimeBy(SERVER_TURN_SILENCE_MS - 2 * SILENCE_CHECK_MS)
         runCurrent()
@@ -61,13 +61,13 @@ class ServerStartedTurnSleepTest {
     fun aFrameThatBeatTheWakeTimerDoesNotGainAnExtraHourOfSilence() = runTest {
         val node = startedTurnNode { emptySet() }
         val turn = serverStartedTurn()
-        turn.take(2).forEach { node.frames.emit(it) }
+        turn.take(3).forEach { node.frames.emit(it) }
         runCurrent()
         advanceTimeBy(SILENCE_CHECK_MS)
         runCurrent()
 
         node.nowMs += 1.hours.inWholeMilliseconds
-        node.frames.emit(turn[2])
+        node.frames.emit(turn[3])
         runCurrent()
         advanceTimeBy(SERVER_TURN_SILENCE_MS)
         runCurrent()
@@ -81,7 +81,7 @@ class ServerStartedTurnSleepTest {
     fun aLoopStatusNamingTheRunThatBeatTheWakeTimerKeepsTheOriginalTurn() = runTest {
         val node = startedTurnNode { emptySet() }
         val turn = serverStartedTurn()
-        turn.take(2).forEach { node.frames.emit(it) }
+        turn.take(3).forEach { node.frames.emit(it) }
         runCurrent()
 
         node.nowMs += 1.hours.inWholeMilliseconds
@@ -89,7 +89,7 @@ class ServerStartedTurnSleepTest {
         runCurrent()
         advanceTimeBy(SILENCE_CHECK_MS)
         runCurrent()
-        turn.drop(2).forEach { node.frames.emit(it) }
+        turn.drop(3).forEach { node.frames.emit(ServerStartedTurnFixtures.onWire(it)) }
         runCurrent()
 
         val journal = journalEntries(node.journal)
@@ -101,17 +101,17 @@ class ServerStartedTurnSleepTest {
     fun aFrameJustBeforeSleepAfterALateTickStillCountsAsPreSleep() = runTest {
         val node = startedTurnNode { emptySet() }
         val turn = serverStartedTurn()
-        turn.take(2).forEach { node.frames.emit(it) }
+        turn.take(3).forEach { node.frames.emit(it) }
         runCurrent()
 
         // The first tick is due at 30 s but has not run yet when a frame arrives at 30.001 s and the machine sleeps.
         node.nowMs += SILENCE_CHECK_MS + 1
-        node.frames.emit(turn[2])
+        node.frames.emit(turn[3])
         runCurrent()
         node.nowMs += 1.hours.inWholeMilliseconds
         advanceTimeBy(SILENCE_CHECK_MS)
         runCurrent()
-        turn.drop(3).forEach { node.frames.emit(it) }
+        turn.drop(4).forEach { node.frames.emit(it) }
         runCurrent()
 
         val journal = journalEntries(node.journal)
