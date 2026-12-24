@@ -105,7 +105,7 @@ class AdminRpcContractTest {
 
         fun miscMethods() = setOf(
             "approval.submit",
-            "monitor.stop",
+            "monitor.stop", "turn.command",
             "permission_mode.get",
             "permission_mode.set",
             "archive.list",

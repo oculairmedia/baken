@@ -9030,6 +9030,8 @@ abstract interface ca.oculair.baken.data.transport.appserver/AppServerClient { /
         abstract fun <get-events>(): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.transport.appserver/AppServerReceivedFrame> // ca.oculair.baken.data.transport.appserver/AppServerClient.events.<get-events>|<get-events>(){}[0]
     open val connectionEpoch // ca.oculair.baken.data.transport.appserver/AppServerClient.connectionEpoch|{}connectionEpoch[0]
         open fun <get-connectionEpoch>(): kotlinx.coroutines.flow/Flow<kotlin/Long?>? // ca.oculair.baken.data.transport.appserver/AppServerClient.connectionEpoch.<get-connectionEpoch>|<get-connectionEpoch>(){}[0]
+    open val currentConnection // ca.oculair.baken.data.transport.appserver/AppServerClient.currentConnection|{}currentConnection[0]
+        open fun <get-currentConnection>(): ca.oculair.baken.data.transport.appserver/AppServerClient // ca.oculair.baken.data.transport.appserver/AppServerClient.currentConnection.<get-currentConnection>|<get-currentConnection>(){}[0]
     open val isConnected // ca.oculair.baken.data.transport.appserver/AppServerClient.isConnected|{}isConnected[0]
         open fun <get-isConnected>(): kotlinx.coroutines.flow/Flow<kotlin/Boolean> // ca.oculair.baken.data.transport.appserver/AppServerClient.isConnected.<get-isConnected>|<get-isConnected>(){}[0]
     open val serverInfo // ca.oculair.baken.data.transport.appserver/AppServerClient.serverInfo|{}serverInfo[0]
@@ -22724,6 +22726,51 @@ sealed interface ca.oculair.baken.data.transport.api/TurnStopOutcome { // ca.ocu
     }
 }
 
+sealed interface ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome { // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome|null[0]
+    final class Failed : ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome { // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Failed|null[0]
+        constructor <init>(kotlin/String?) // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Failed.<init>|<init>(kotlin.String?){}[0]
+
+        final val error // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Failed.error|{}error[0]
+            final fun <get-error>(): kotlin/String? // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Failed.error.<get-error>|<get-error>(){}[0]
+
+        final fun component1(): kotlin/String? // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Failed.component1|component1(){}[0]
+        final fun copy(kotlin/String? = ...): ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Failed // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Failed.copy|copy(kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Failed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Failed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Failed.toString|toString(){}[0]
+    }
+
+    final object NotStopped : ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome { // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.NotStopped|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.NotStopped.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.NotStopped.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.NotStopped.toString|toString(){}[0]
+    }
+
+    final object Pending : ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome { // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Pending|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Pending.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Pending.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Pending.toString|toString(){}[0]
+    }
+
+    final object StaleTurn : ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome { // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.StaleTurn|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.StaleTurn.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.StaleTurn.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.StaleTurn.toString|toString(){}[0]
+    }
+
+    final object Stopped : ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome { // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Stopped|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Stopped.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Stopped.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Stopped.toString|toString(){}[0]
+    }
+
+    final object Unsupported : ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome { // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Unsupported|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Unsupported.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Unsupported.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Unsupported.toString|toString(){}[0]
+    }
+}
+
 sealed interface ca.oculair.baken.data.transport.appserver/AppServerApprovalResponseDecision { // ca.oculair.baken.data.transport.appserver/AppServerApprovalResponseDecision|null[0]
     final class Allow : ca.oculair.baken.data.transport.appserver/AppServerApprovalResponseDecision { // ca.oculair.baken.data.transport.appserver/AppServerApprovalResponseDecision.Allow|null[0]
         constructor <init>(kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String>? = ...) // ca.oculair.baken.data.transport.appserver/AppServerApprovalResponseDecision.Allow.<init>|<init>(kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>?){}[0]
@@ -22793,7 +22840,7 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerApprovalResp
 
 sealed interface ca.oculair.baken.data.transport.appserver/AppServerCommand { // ca.oculair.baken.data.transport.appserver/AppServerCommand|null[0]
     final class AbortMessage : ca.oculair.baken.data.transport.appserver/AppServerCommand { // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage|null[0]
-        constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, kotlin/String? = ..., kotlin/String? = ...) // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.String?;kotlin.String?){}[0]
+        constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, kotlin/String? = ..., kotlin/String? = ..., ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? = ...) // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.String?;kotlin.String?;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId?){}[0]
 
         final val requestId // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.requestId|{}requestId[0]
             final fun <get-requestId>(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.requestId.<get-requestId>|<get-requestId>(){}[0]
@@ -22801,11 +22848,14 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerCommand { //
             final fun <get-runId>(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.runId.<get-runId>|<get-runId>(){}[0]
         final val runtime // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.runtime|{}runtime[0]
             final fun <get-runtime>(): ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.runtime.<get-runtime>|<get-runtime>(){}[0]
+        final val turnId // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.turnId|{}turnId[0]
+            final fun <get-turnId>(): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.turnId.<get-turnId>|<get-turnId>(){}[0]
 
         final fun component1(): ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.component1|component1(){}[0]
         final fun component2(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.component2|component2(){}[0]
         final fun component3(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.component3|component3(){}[0]
-        final fun copy(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope = ..., kotlin/String? = ..., kotlin/String? = ...): ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.copy|copy(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.String?;kotlin.String?){}[0]
+        final fun component4(): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.component4|component4(){}[0]
+        final fun copy(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope = ..., kotlin/String? = ..., kotlin/String? = ..., ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? = ...): ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.copy|copy(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.String?;kotlin.String?;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId?){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerCommand.AbortMessage.toString|toString(){}[0]
@@ -24759,12 +24809,14 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
         abstract fun <get-type>(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.type.<get-type>|<get-type>(){}[0]
 
     final class AbortMessageResponse : ca.oculair.baken.data.transport.appserver/AppServerInboundFrame { // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse|null[0]
-        constructor <init>(kotlin/String, ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, kotlin/Boolean, kotlin/Boolean, kotlin/String? = ...) // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.<init>|<init>(kotlin.String;ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
+        constructor <init>(kotlin/String, ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, kotlin/Boolean, kotlin/Boolean, kotlin/String? = ..., kotlin/String? = ...) // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.<init>|<init>(kotlin.String;ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.String?){}[0]
 
         final val aborted // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.aborted|{}aborted[0]
             final fun <get-aborted>(): kotlin/Boolean // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.aborted.<get-aborted>|<get-aborted>(){}[0]
         final val error // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.error|{}error[0]
             final fun <get-error>(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.error.<get-error>|<get-error>(){}[0]
+        final val reason // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.reason|{}reason[0]
+            final fun <get-reason>(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.reason.<get-reason>|<get-reason>(){}[0]
         final val requestId // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.requestId|{}requestId[0]
             final fun <get-requestId>(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.requestId.<get-requestId>|<get-requestId>(){}[0]
         final val runtime // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.runtime|{}runtime[0]
@@ -24779,7 +24831,8 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
         final fun component3(): kotlin/Boolean // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.component3|component3(){}[0]
         final fun component4(): kotlin/Boolean // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.component4|component4(){}[0]
         final fun component5(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.component5|component5(){}[0]
-        final fun copy(kotlin/String = ..., ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...): ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.copy|copy(kotlin.String;ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
+        final fun component6(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.component6|component6(){}[0]
+        final fun copy(kotlin/String = ..., ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ..., kotlin/String? = ...): ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.copy|copy(kotlin.String;ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.String?){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.AbortMessageResponse.toString|toString(){}[0]
@@ -26811,7 +26864,7 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
     }
 
     final class StreamDelta : ca.oculair.baken.data.transport.appserver/AppServerInboundFrame { // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta|null[0]
-        constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, kotlin/Long, kotlin/String, kotlin/String, kotlinx.serialization.json/JsonElement, kotlin/String? = ...) // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;kotlinx.serialization.json.JsonElement;kotlin.String?){}[0]
+        constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, kotlin/Long, kotlin/String, kotlin/String, kotlinx.serialization.json/JsonElement, kotlin/String? = ..., ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? = ...) // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;kotlinx.serialization.json.JsonElement;kotlin.String?;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId?){}[0]
 
         final val delta // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.delta|{}delta[0]
             final fun <get-delta>(): kotlinx.serialization.json/JsonElement // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.delta.<get-delta>|<get-delta>(){}[0]
@@ -26827,6 +26880,8 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
             final fun <get-runtime>(): ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.runtime.<get-runtime>|<get-runtime>(){}[0]
         final val subagentId // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.subagentId|{}subagentId[0]
             final fun <get-subagentId>(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.subagentId.<get-subagentId>|<get-subagentId>(){}[0]
+        final val turnId // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.turnId|{}turnId[0]
+            final fun <get-turnId>(): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.turnId.<get-turnId>|<get-turnId>(){}[0]
         final val type // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.type|{}type[0]
             final fun <get-type>(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.type.<get-type>|<get-type>(){}[0]
 
@@ -26836,7 +26891,8 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
         final fun component4(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.component4|component4(){}[0]
         final fun component5(): kotlinx.serialization.json/JsonElement // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.component5|component5(){}[0]
         final fun component6(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.component6|component6(){}[0]
-        final fun copy(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/String = ..., kotlinx.serialization.json/JsonElement = ..., kotlin/String? = ...): ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.copy|copy(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;kotlinx.serialization.json.JsonElement;kotlin.String?){}[0]
+        final fun component7(): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.component7|component7(){}[0]
+        final fun copy(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/String = ..., kotlinx.serialization.json/JsonElement = ..., kotlin/String? = ..., ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? = ...): ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.copy|copy(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;kotlinx.serialization.json.JsonElement;kotlin.String?;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId?){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.StreamDelta.toString|toString(){}[0]
@@ -26939,7 +26995,7 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
     }
 
     final class TurnFinished : ca.oculair.baken.data.transport.appserver/AppServerInboundFrame { // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished|null[0]
-        constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, kotlin/Long, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String> = ...) // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>){}[0]
+        constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, kotlin/Long, kotlin/String, kotlin/String, ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? = ..., kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String> = ...) // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId?;kotlin.String;kotlin.String?;kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>){}[0]
 
         final val emittedAt // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.emittedAt|{}emittedAt[0]
             final fun <get-emittedAt>(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.emittedAt.<get-emittedAt>|<get-emittedAt>(){}[0]
@@ -26960,7 +27016,7 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
         final val terminalConsumerIds // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.terminalConsumerIds|{}terminalConsumerIds[0]
             final fun <get-terminalConsumerIds>(): kotlin.collections/List<kotlin/String> // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.terminalConsumerIds.<get-terminalConsumerIds>|<get-terminalConsumerIds>(){}[0]
         final val turnId // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.turnId|{}turnId[0]
-            final fun <get-turnId>(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.turnId.<get-turnId>|<get-turnId>(){}[0]
+            final fun <get-turnId>(): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.turnId.<get-turnId>|<get-turnId>(){}[0]
         final val type // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.type|{}type[0]
             final fun <get-type>(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.type.<get-type>|<get-type>(){}[0]
         final val usage // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.usage|{}usage[0]
@@ -26971,12 +27027,12 @@ sealed interface ca.oculair.baken.data.transport.appserver/AppServerInboundFrame
         final fun component2(): kotlin/Long // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.component2|component2(){}[0]
         final fun component3(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.component3|component3(){}[0]
         final fun component4(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.component4|component4(){}[0]
-        final fun component5(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.component5|component5(){}[0]
+        final fun component5(): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.component5|component5(){}[0]
         final fun component6(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.component6|component6(){}[0]
         final fun component7(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.component7|component7(){}[0]
         final fun component8(): kotlin/String? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.component8|component8(){}[0]
         final fun component9(): kotlinx.serialization.json/JsonObject? // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.component9|component9(){}[0]
-        final fun copy(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String> = ...): ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.copy|copy(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>){}[0]
+        final fun copy(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/String = ..., ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/String? = ..., kotlinx.serialization.json/JsonObject? = ..., kotlin.collections/List<kotlin/String> = ...): ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.copy|copy(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;kotlin.Long;kotlin.String;kotlin.String;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId?;kotlin.String;kotlin.String?;kotlin.String?;kotlinx.serialization.json.JsonObject?;kotlin.collections.List<kotlin.String>){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.TurnFinished.toString|toString(){}[0]
@@ -31841,6 +31897,8 @@ abstract class ca.oculair.baken.data.canvas/StateCanvasDeliveryStore : ca.oculai
 abstract class ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient : ca.oculair.baken.data.transport.appserver/AppServerClient { // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient|null[0]
     constructor <init>() // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient.<init>|<init>(){}[0]
 
+    open val currentConnection // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient.currentConnection|{}currentConnection[0]
+        open fun <get-currentConnection>(): ca.oculair.baken.data.transport.appserver/AppServerClient // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient.currentConnection.<get-currentConnection>|<get-currentConnection>(){}[0]
     open val vouchesForRuntimeScope // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient.vouchesForRuntimeScope|{}vouchesForRuntimeScope[0]
         open fun <get-vouchesForRuntimeScope>(): kotlin/Boolean // ca.oculair.baken.data.controller.reconnect/ForwardingAppServerClient.vouchesForRuntimeScope.<get-vouchesForRuntimeScope>|<get-vouchesForRuntimeScope>(){}[0]
 
@@ -45779,10 +45837,6 @@ final class ca.oculair.baken.data.controller.reconnect/AppServerClientGeneration
         final fun <get-close>(): kotlin/Function1<kotlin/String?, kotlin/Unit> // ca.oculair.baken.data.controller.reconnect/AppServerClientGeneration.close.<get-close>|<get-close>(){}[0]
     final val connectionState // ca.oculair.baken.data.controller.reconnect/AppServerClientGeneration.connectionState|{}connectionState[0]
         final fun <get-connectionState>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.transport.appserver/AppServerConnectionState> // ca.oculair.baken.data.controller.reconnect/AppServerClientGeneration.connectionState.<get-connectionState>|<get-connectionState>(){}[0]
-}
-
-final class ca.oculair.baken.data.controller.reconnect/AppServerNotConnectedException : kotlin/IllegalStateException { // ca.oculair.baken.data.controller.reconnect/AppServerNotConnectedException|null[0]
-    constructor <init>(kotlin/String) // ca.oculair.baken.data.controller.reconnect/AppServerNotConnectedException.<init>|<init>(kotlin.String){}[0]
 }
 
 final class ca.oculair.baken.data.controller.reconnect/FullJitterBackoff { // ca.oculair.baken.data.controller.reconnect/FullJitterBackoff|null[0]
@@ -76161,6 +76215,10 @@ final class ca.oculair.baken.data.transport.api/ToolsetStatusStore { // ca.ocula
     final fun observe(ca.oculair.baken.data.transport.appserver/AppServerReceivedFrame, kotlin/Long? = ...) // ca.oculair.baken.data.transport.api/ToolsetStatusStore.observe|observe(ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame;kotlin.Long?){}[0]
 }
 
+final class ca.oculair.baken.data.transport.appserver.connection/AppServerNotConnectedException : kotlin/IllegalStateException { // ca.oculair.baken.data.transport.appserver.connection/AppServerNotConnectedException|null[0]
+    constructor <init>(kotlin/String) // ca.oculair.baken.data.transport.appserver.connection/AppServerNotConnectedException.<init>|<init>(kotlin.String){}[0]
+}
+
 final class ca.oculair.baken.data.transport.appserver/AppServerBackgroundProcess { // ca.oculair.baken.data.transport.appserver/AppServerBackgroundProcess|null[0]
     constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/Long? = ..., ca.oculair.baken.data.transport.appserver/AppServerWorkflowProgress? = ...) // ca.oculair.baken.data.transport.appserver/AppServerBackgroundProcess.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.Long?;ca.oculair.baken.data.transport.appserver.AppServerWorkflowProgress?){}[0]
 
@@ -77241,7 +77299,7 @@ final class ca.oculair.baken.data.transport.appserver/AppServerInputMessage { //
 }
 
 final class ca.oculair.baken.data.transport.appserver/AppServerLoopStatus { // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus|null[0]
-    constructor <init>(kotlin/String, kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin.collections/List<kotlin/String> = ...) // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.<init>|<init>(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.collections.List<kotlin.String>){}[0]
+    constructor <init>(kotlin/String, kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin.collections/List<kotlin/String> = ..., ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? = ...) // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.<init>|<init>(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.collections.List<kotlin.String>;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId?){}[0]
 
     final val activeRunIds // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.activeRunIds|{}activeRunIds[0]
         final fun <get-activeRunIds>(): kotlin.collections/List<kotlin/String> // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.activeRunIds.<get-activeRunIds>|<get-activeRunIds>(){}[0]
@@ -77251,12 +77309,15 @@ final class ca.oculair.baken.data.transport.appserver/AppServerLoopStatus { // c
         final fun <get-executingToolCallIds>(): kotlin.collections/List<kotlin/String> // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.executingToolCallIds.<get-executingToolCallIds>|<get-executingToolCallIds>(){}[0]
     final val status // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.status|{}status[0]
         final fun <get-status>(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.status.<get-status>|<get-status>(){}[0]
+    final val turnId // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.turnId|{}turnId[0]
+        final fun <get-turnId>(): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.turnId.<get-turnId>|<get-turnId>(){}[0]
 
     final fun component1(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.component1|component1(){}[0]
     final fun component2(): kotlin.collections/List<kotlin/String> // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.component2|component2(){}[0]
     final fun component3(): kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.component3|component3(){}[0]
     final fun component4(): kotlin.collections/List<kotlin/String> // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.component4|component4(){}[0]
-    final fun copy(kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin.collections/List<kotlin/String> = ...): ca.oculair.baken.data.transport.appserver/AppServerLoopStatus // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.copy|copy(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.collections.List<kotlin.String>){}[0]
+    final fun component5(): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin.collections/List<kotlin/String> = ..., ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId? = ...): ca.oculair.baken.data.transport.appserver/AppServerLoopStatus // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.copy|copy(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.collections.List<kotlin.String>;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver/AppServerLoopStatus.toString|toString(){}[0]
@@ -77980,6 +78041,8 @@ final class ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient : 
 
     final val connectionEpoch // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.connectionEpoch|{}connectionEpoch[0]
         final fun <get-connectionEpoch>(): kotlinx.coroutines.flow/Flow<kotlin/Long?>? // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.connectionEpoch.<get-connectionEpoch>|<get-connectionEpoch>(){}[0]
+    final val currentConnection // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.currentConnection|{}currentConnection[0]
+        final fun <get-currentConnection>(): ca.oculair.baken.data.transport.appserver/AppServerClient // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.currentConnection.<get-currentConnection>|<get-currentConnection>(){}[0]
     final val events // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.events|{}events[0]
         final fun <get-events>(): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.transport.appserver/AppServerReceivedFrame> // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.events.<get-events>|<get-events>(){}[0]
     final val isConnected // ca.oculair.baken.data.transport.appserver/DualLaneAppServerClient.isConnected|{}isConnected[0]
@@ -86284,6 +86347,30 @@ final value class ca.oculair.baken.data.transport.api/CronTaskRef { // ca.oculai
     final fun toString(): kotlin/String // ca.oculair.baken.data.transport.api/CronTaskRef.toString|toString(){}[0]
 }
 
+final value class ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId { // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId|null[0]
+    constructor <init>(kotlin/String) // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.<init>|<init>(kotlin.String){}[0]
+
+    final val value // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.value|{}value[0]
+        final fun <get-value>(): kotlin/String // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId> { // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.$serializer|null[0]
+        final val descriptor // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId) // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId){}[0]
+    }
+
+    final object Companion { // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId> // ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final value class ca.oculair.baken.data.transport.appserver/AppServerAdminMethod { // ca.oculair.baken.data.transport.appserver/AppServerAdminMethod|null[0]
     constructor <init>(kotlin/String) // ca.oculair.baken.data.transport.appserver/AppServerAdminMethod.<init>|<init>(kotlin.String){}[0]
 
@@ -94579,6 +94666,7 @@ final suspend fun (ca.oculair.baken.data.transport.api/IChannelTransport).ca.ocu
 final suspend fun (ca.oculair.baken.data.transport.api/IChannelTransport).ca.oculair.baken.data.transport.api/stopBackgroundProcess(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.model.process/ProcessId, kotlin/Function2<ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.model.process/ProcessId, ca.oculair.baken.data.model/AgentId?>? = ...) // ca.oculair.baken.data.transport.api/stopBackgroundProcess|stopBackgroundProcess@ca.oculair.baken.data.transport.api.IChannelTransport(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;ca.oculair.baken.data.model.process.ProcessId;kotlin.Function2<ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope,ca.oculair.baken.data.model.process.ProcessId,ca.oculair.baken.data.model.AgentId?>?){}[0]
 final suspend fun (ca.oculair.baken.data.transport.appserver/AppServerClient).ca.oculair.baken.data.compaction/executeCommandAnswer(ca.oculair.baken.data.transport.appserver/AppServerCommand.ExecuteCommand): ca.oculair.baken.data.compaction/CommandAnswer // ca.oculair.baken.data.compaction/executeCommandAnswer|executeCommandAnswer@ca.oculair.baken.data.transport.appserver.AppServerClient(ca.oculair.baken.data.transport.appserver.AppServerCommand.ExecuteCommand){}[0]
 final suspend fun (ca.oculair.baken.data.transport.appserver/AppServerClient).ca.oculair.baken.data.controller.reconnect/reattachRuntimes(kotlin.collections/List<ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope>, kotlin/Function1<ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.transport.appserver/AppServerCommand.RuntimeStart>) // ca.oculair.baken.data.controller.reconnect/reattachRuntimes|reattachRuntimes@ca.oculair.baken.data.transport.appserver.AppServerClient(kotlin.collections.List<ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope>;kotlin.Function1<ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope,ca.oculair.baken.data.transport.appserver.AppServerCommand.RuntimeStart>){}[0]
+final suspend fun (ca.oculair.baken.data.transport.appserver/AppServerClient).ca.oculair.baken.data.transport.appserver/abortTurn(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.transport.appserver.turn/AppServerTurnId, ca.oculair.baken.data.model/RequestId): ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome // ca.oculair.baken.data.transport.appserver/abortTurn|abortTurn@ca.oculair.baken.data.transport.appserver.AppServerClient(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId;ca.oculair.baken.data.model.RequestId){}[0]
 final suspend fun (ca.oculair.baken.data.transport.appserver/AppServerClient).ca.oculair.baken.data.transport.appserver/stopBackgroundProcess(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.model.process/ProcessId) // ca.oculair.baken.data.transport.appserver/stopBackgroundProcess|stopBackgroundProcess@ca.oculair.baken.data.transport.appserver.AppServerClient(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;ca.oculair.baken.data.model.process.ProcessId){}[0]
 final suspend fun (ca.oculair.baken.data.transport.appserver/AppServerClient).ca.oculair.baken.data.transport.appserver/stopBackgroundProcess(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.model.process/ProcessId, kotlin.collections/Map<ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.transport.appserver/AppServerReceivedFrame>, kotlin/Function2<ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.model.process/ProcessId, ca.oculair.baken.data.model/AgentId?>?) // ca.oculair.baken.data.transport.appserver/stopBackgroundProcess|stopBackgroundProcess@ca.oculair.baken.data.transport.appserver.AppServerClient(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;ca.oculair.baken.data.model.process.ProcessId;kotlin.collections.Map<ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope,ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame>;kotlin.Function2<ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope,ca.oculair.baken.data.model.process.ProcessId,ca.oculair.baken.data.model.AgentId?>?){}[0]
 final suspend fun (ca.oculair.baken.data.transport.appserver/AppServerClient).ca.oculair.baken.data.transport.appserver/stopSubagentProcess(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.transport.appserver/stopSubagentProcess|stopSubagentProcess@ca.oculair.baken.data.transport.appserver.AppServerClient(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;ca.oculair.baken.data.model.AgentId){}[0]

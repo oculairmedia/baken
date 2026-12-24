@@ -1,5 +1,7 @@
 # feed.subscribe: conversation feed v1
 
+> Matched release: [turn authority v1](../turn.command/turn-authority-v1.md) replaces feature negotiation, compatibility, restart closure, turn identity and inferred client state; read authorization still applies.
+
 - Method: `feed.subscribe` over the authenticated Iroh `admin_rpc` channel. Capability: `chat.read`.
 - Contract: [conversation feed v1](../conversation-feed-v1.md). The host advertises `conversation_feed_v1`.
 - Params: `{"conversation_id", "agent_id"?, "from"?: {"epoch", "seq"}, "limit"?: 1..500}`.

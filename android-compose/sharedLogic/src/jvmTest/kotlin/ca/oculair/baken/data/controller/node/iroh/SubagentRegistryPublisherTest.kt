@@ -8,6 +8,7 @@ import ca.oculair.baken.data.subagents.SubagentChipState
 import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.data.transport.ServerFrameSerializer
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.util.Telemetry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -265,7 +266,7 @@ class SubagentRegistryPublisherTest {
         eventSeq = 9,
         emittedAt = "t",
         idempotencyKey = "turn-9",
-        turnId = "turn-9",
+        turnId = AppServerTurnId("turn-9"),
         stopReason = "end_turn",
     )
 

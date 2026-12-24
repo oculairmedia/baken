@@ -57,6 +57,17 @@ class WireContractsTest {
     }
 
     @Test
+    fun turnAuthorityExamplesDistinguishImplementedAndPlannedOperations() {
+        val fixture = File(root, "docs/reference/contracts/turn.command/turn-authority-v1.json")
+        val doc = Json.parseToJsonElement(fixture.readText()).jsonObject
+        fun operations(group: String) = doc.getValue(group).jsonArray.map {
+            it.jsonObject.getValue("params").jsonObject.getValue("op").jsonPrimitive.content
+        }.toSet()
+        assertEquals(setOf("stop"), operations("independent_examples"))
+        assertEquals(setOf("send", "approve", "remove", "resume", "tool_result"), operations("planned_examples"))
+    }
+
+    @Test
     fun everyRegisteredMethodHasAContractOrAnUncoveredBaselineEntry() = runTest {
         withRouter(AppServerControllerState.Connected) { router ->
             val baseline = File(root, "scripts/ci/wire-contract-uncovered-baseline.txt").readLines()
@@ -82,7 +93,8 @@ class WireContractsTest {
                 // New fixture families must supply a real host-state adapter, never be skipped.
                 val known = setOf(
                     "controller_state", "conversations", "hidden_agent_ids", "visibility_index",
-                    "reflection_settings", "monitor_success", "toolset_response", "cron_control", "execute_command_response", "voice",
+                    "reflection_settings", "monitor_success", "turn_stop",
+                    "toolset_response", "cron_control", "execute_command_response", "voice",
                     "pins", "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
                     "messages", "subagent_stop", "web_push_enrolled", "pairing_ready", "block_agents", "cron_calls",
                 )
@@ -388,6 +400,7 @@ class WireContractsTest {
     private fun fixtureNative(host: JsonObject?): AppServerClient = when {
         host?.containsKey("agents") == true -> agentNative(host)
         host?.containsKey("messages") == true -> messagesNative(host)
+        host?.containsKey("turn_stop") == true -> StopClient()
         host?.containsKey("monitor_success") == true -> monitorNative(host)
         host?.containsKey("subagent_stop") == true -> subagentStopNative(host)
         host?.containsKey("toolset_response") == true -> toolsetNative(host)

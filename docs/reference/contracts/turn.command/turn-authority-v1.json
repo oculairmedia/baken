@@ -1,0 +1,285 @@
+{
+  "method": "turn.command",
+  "independent_examples": [
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k1",
+        "op": "stop",
+        "turn": "T"
+      },
+      "result": {
+        "key": "k1",
+        "status": "accepted"
+      }
+    }
+  ],
+  "other_results": [
+    {
+      "key": "k1",
+      "status": "pending"
+    },
+    {
+      "key": "k1",
+      "status": "rejected",
+      "code": "stale_turn"
+    },
+    {
+      "key": "k1",
+      "status": "rejected",
+      "code": "unsupported"
+    }
+  ],
+  "entry_examples": [
+    {
+      "epoch": "E",
+      "seq": 1,
+      "kind": "authority",
+      "turn": null,
+      "payload": {
+        "state": "idle"
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 2,
+      "kind": "queue",
+      "turn": null,
+      "payload": {
+        "items": [
+          {
+            "client_message_id": "k0",
+            "text": "hi",
+            "paused": true
+          }
+        ]
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 3,
+      "kind": "turn_open",
+      "turn": "T",
+      "payload": {
+        "origin": "device",
+        "keys": [
+          "k0"
+        ]
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 4,
+      "kind": "action",
+      "turn": "T",
+      "payload": {
+        "call": "A",
+        "kind": "approval",
+        "body": {
+          "tool": "read"
+        }
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 5,
+      "kind": "action",
+      "turn": "T",
+      "payload": {
+        "call": "D",
+        "kind": "device",
+        "body": {
+          "tool": "camera"
+        },
+        "device": "P",
+        "deadline_ms": 1900000000000
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 6,
+      "kind": "action",
+      "turn": "T",
+      "payload": {
+        "call": "D",
+        "kind": "resolved"
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 7,
+      "kind": "authority",
+      "turn": "T",
+      "payload": {
+        "state": "unknown"
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 8,
+      "kind": "authority",
+      "turn": "T",
+      "payload": {
+        "state": "running"
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 9,
+      "kind": "turn_closed",
+      "turn": "T",
+      "payload": {
+        "terminal_observed": true,
+        "reason": "completed"
+      }
+    },
+    {
+      "epoch": "E",
+      "seq": 10,
+      "kind": "authority",
+      "turn": null,
+      "payload": {
+        "state": "idle"
+      }
+    }
+  ],
+  "tests": [
+    {
+      "name": "RunReuse",
+      "drive": "restart after T; run V using T run id; stop T",
+      "expect": "stale_turn; V completes normally"
+    },
+    {
+      "name": "LateStop",
+      "drive": "T runs r1 then r2; B stops T from r1 view; finish T; retry after U opens",
+      "expect": "one T terminal; same and fresh key stale_turn; U approval and queue unchanged; no interrupt"
+    },
+    {
+      "name": "ReplyIsolation",
+      "drive": "overlap stop request 7 and send 8; inject upstream reply 8 for stop; deliver correct replies reversed",
+      "expect": "no false success; stop result only on 7"
+    },
+    {
+      "name": "FinishRace",
+      "drive": "send I before, at and after terminal commit in separate trials",
+      "expect": "accepted once each trial; no busy refusal"
+    },
+    {
+      "name": "DoubleStop",
+      "drive": "stop V twice while cancelling",
+      "expect": "one logical terminal"
+    },
+    {
+      "name": "CrashClose",
+      "drive": "kill after outcome persisted before delivery",
+      "expect": "recover same V once"
+    },
+    {
+      "name": "Discovery",
+      "drive": "schedule while offline; sync before first viewer",
+      "expect": "stored rows once; missing outcome unknown"
+    },
+    {
+      "name": "Loss",
+      "drive": "disconnect host with call pending; repeat killing AS",
+      "expect": "sync and resume interrupted work; old call void"
+    },
+    {
+      "name": "Queue",
+      "drive": "stop T with I pending; send J; separately restart while paused and replay old remove after item id reuse",
+      "expect": "send resumes I; reflect actual restart state; never remove successor"
+    },
+    {
+      "name": "Upload",
+      "drive": "send >1 MiB attachment; repeat with unrelated principal; compare voice and chat policy",
+      "expect": "correct bytes and effective preferences; unauthorized reference rejected"
+    },
+    {
+      "name": "Calls",
+      "drive": "race approval; replay old device result during successor",
+      "expect": "one decision; stale_call for old result"
+    },
+    {
+      "name": "Gap",
+      "drive": "delay last text past finish; drop final push; no more writes",
+      "expect": "both views settle complete text once"
+    },
+    {
+      "name": "Upgrade",
+      "drive": "upgrade populated stores; revoke one viewer",
+      "expect": "history memory pairing intact; no further read or write by revoked viewer"
+    }
+  ],
+  "planned_examples": [
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k0",
+        "op": "send",
+        "text": "hi",
+        "attachments": []
+      },
+      "result": {
+        "key": "k0",
+        "status": "accepted"
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k2",
+        "op": "approve",
+        "turn": "T",
+        "call": "A",
+        "allow": true
+      },
+      "result": {
+        "key": "k2",
+        "status": "accepted"
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k3",
+        "op": "remove",
+        "client_message_id": "k0"
+      },
+      "result": {
+        "key": "k3",
+        "status": "accepted"
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k6",
+        "op": "resume"
+      },
+      "result": {
+        "key": "k6",
+        "status": "accepted"
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k8",
+        "op": "tool_result",
+        "turn": "T",
+        "call": "D",
+        "result": "ok"
+      },
+      "result": {
+        "key": "k8",
+        "status": "accepted"
+      }
+    }
+  ]
+}

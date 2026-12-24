@@ -153,7 +153,7 @@ internal class TurnBoundaryGate {
 
     /** Why [frame] repeats a terminal this key already saw; null when it is new. */
     private fun repeatReason(frame: AppServerInboundFrame.TurnFinished): String? = when {
-        frame.turnId in finishedTurnIds -> "duplicate_turn_id"
+        frame.turnId?.value in finishedTurnIds -> "duplicate_turn_id"
         frame.idempotencyKey in seenTerminalKeys -> "replayed_terminal"
         else -> null
     }
@@ -173,7 +173,7 @@ internal class TurnBoundaryGate {
         val runId = frame.runId?.takeIf { it.isNotBlank() }
         if (runId != null) {
             if (runId in settledRunIds) {
-                if (terminal) finishedTurnIds.add(frame.turnId, RunId(runId))
+                if (terminal && frame.turnId != null) finishedTurnIds.add(frame.turnId.value, RunId(runId))
                 return TurnBoundaryDecision.Drop("run_already_settled")
             }
             if (leaseRunId != null && runId != leaseRunId) {
@@ -181,7 +181,7 @@ internal class TurnBoundaryGate {
             }
         }
         if (!terminal) return TurnBoundaryDecision.Project
-        finishedTurnIds.add(frame.turnId, runId?.let(::RunId))
+        frame.turnId?.let { finishedTurnIds.add(it.value, runId?.let(::RunId)) }
         if (runId == null && previousTurnFinishedPending) {
             previousTurnFinishedPending = false
             return TurnBoundaryDecision.Drop("previous_turn_terminal")
@@ -220,7 +220,7 @@ internal class TurnBoundaryGate {
     private class RecentIds<T>(private val capacity: Int) {
         private val runs = LinkedHashMap<T, RunId?>()
 
-        operator fun contains(id: T): Boolean = runs.containsKey(id)
+        operator fun contains(id: T?): Boolean = id != null && runs.containsKey(id)
 
         fun add(id: T, run: RunId?) {
             runs.remove(id)

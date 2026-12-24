@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.transport.iroh
 
-import ca.oculair.baken.data.controller.reconnect.AppServerNotConnectedException
+import ca.oculair.baken.data.transport.appserver.connection.AppServerNotConnectedException
 import ca.oculair.baken.data.controller.reconnect.ForwardingAppServerClient
 import ca.oculair.baken.data.transport.appserver.AppServerClient
 import ca.oculair.baken.data.transport.appserver.AppServerInfoData

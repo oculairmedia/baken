@@ -26,7 +26,7 @@ The upstream source commit is distinct from the Git blob identities below. Hashe
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 834c64902e863f4f55f53c6f6b8e0ee4db8d92049b784ff5260ef576bef30402 | 2b6893d0a7ce7c96582632d8106a8a4ceea2d130 |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | c7d8d0659b8be542b7e5d73965f2e62c990772c4d8726d0cc4ef7a8512778a7f | ce51240285a31579cc39c9e4fd984f55d121eaa0 |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | 1a6c860ba9559d7f4ec0aada961c460ffd198b98fcb62325b06ebf5c671af4d1 | 6a58417bf2009475fce3df3cf51c9ec396194896 |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | a26ff6ed9f90eda757df8f414b7179bda60f33be880e3b286d62d325879e044b | bca407c5d6c27cbbeeefb2dd20f7fd4e097336ad |
 
 Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json), [admin ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json) and [contract matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json). These source files may contain dated annotations; this generator does not upgrade their evidence dates.
@@ -299,13 +299,13 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 | write&#95;file&#95;response |
 | write&#95;memory&#95;file&#95;response |
 
-## Admin ownership (210 methods)
+## Admin ownership (211 methods)
 
 These are declared ownership decisions, not newly observed production execution. Method-registration parity remains enforced by [IrohAdminOwnershipMatrixTest](../../android-compose/sharedLogic/src/jvmTest/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohAdminOwnershipMatrixTest.kt); the generator does not parse Kotlin or replace that test.
 
 | Owner | Method count |
 | --- | --- |
-| app&#95;server&#95;v2 | 62 |
+| app&#95;server&#95;v2 | 63 |
 | beads&#95;service | 21 |
 | capability&#95;gated&#95;unsupported | 17 |
 | controller&#95;native | 83 |
@@ -316,7 +316,7 @@ These are declared ownership decisions, not newly observed production execution.
 | Fallback | Method count |
 | --- | --- |
 | deny&#95;fail&#95;closed | 93 |
-| none | 117 |
+| none | 118 |
 
 | Method | Owner | Fallback | Authorization | Handler | Public contract |
 | --- | --- | --- | --- | --- | --- |
@@ -508,6 +508,7 @@ These are declared ownership decisions, not newly observed production execution.
 | tool.update | capability&#95;gated&#95;unsupported | deny&#95;fail&#95;closed | admin&#95;write | ToolAdminHandlers.kt | explicit capability denial pending a native tool-library command |
 | tool&#95;return.get | app&#95;server&#95;v2 | none | conversation&#95;scoped | ConversationAdminHandlers.kt | conversation&#95;messages&#95;list |
 | toolset.update | app&#95;server&#95;v2 | none | conversation&#95;scoped | ModelAdminHandlers.kt | docs/reference/contracts/toolset.update/toolset-v1.md |
+| turn.command | app&#95;server&#95;v2 | none | runtime&#95;write | TurnCommandHandler.kt | docs/reference/contracts/turn.command/turn-authority-v1.md |
 | voice.models.list | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | VoiceSetupHandlers.kt | docs/reference/contracts/voice-endpoint-v1.md |
 | voice.setup.clear | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | VoiceSetupHandlers.kt | docs/reference/contracts/voice-endpoint-v1.md |
 | voice.setup.get | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | VoiceSetupHandlers.kt | docs/reference/contracts/voice-endpoint-v1.md |

@@ -4211,6 +4211,192 @@ function cronPlacement(state) {
   state.appliedPatches += 1;
 }
 
+// Weak ownership ensures old correlations cannot leak into the next lease.
+const turnIdentity = exactOncePatch("lcp-turn-identity", [{
+  token: 'function buildLoopStatus(runtime, params) {',
+  replacement: `var authorityTurnInputs = new WeakMap;
+function authorityTurnIdentity(lease) {
+  return lease ? { turn_id: lease.id, client_message_ids: authorityTurnInputs.get(lease)?.() ?? [] } : {};
+}
+function buildLoopStatus(runtime, params) {`,
+}, {
+  token: '    ...buildTurnCorrelationSnapshot(listener, scopedAgentId, scopedConversationId),',
+  replacement: `    ...buildTurnCorrelationSnapshot(listener, scopedAgentId, scopedConversationId),
+    ...authorityTurnIdentity(conversationRuntime?.turnLifecycle.currentLease),`,
+}, {
+  token: `    throw new Error("Cannot continue a turn with a stale lifecycle lease");
+  const turnAbortSignal = turnLease.signal;`,
+  replacement: `    throw new Error("Cannot continue a turn with a stale lifecycle lease");
+  authorityTurnInputs.set(turnLease, turnCorrelation.resolveClientMessageIds);
+  const turnAbortSignal = turnLease.signal;`,
+}, {
+  token: '    type: "turn_finished",\n    turn_id: options.turnId,',
+  replacement: `    type: "turn_finished",
+    ...authorityTurnIdentity(lease),`,
+}], "loop and terminal messages do not expose a common turn identity");
+
+const conditionalTurnAbort = exactOncePatch("lcp-conditional-turn-abort", [{
+  token: 'async function handleAbortMessageInput(listener, params, deps = {}) {',
+  replacement: `const staleTurnCommands = new WeakSet();
+async function handleAbortMessageInput(listener, params, deps = {}) {`,
+}, {
+  token: '              aborted: aborted3,',
+  replacement: `              aborted: aborted3,
+              ...(staleTurnCommands.delete(parsed) ? { reason: "stale_turn" } : {}),`,
+}, {
+  token: '  return hasRequestId && hasRunId;',
+  replacement: `  const hasTurnId = candidate.turn_id === undefined || (typeof candidate.turn_id === "string" && candidate.turn_id.length > 0);
+  return hasRequestId && hasRunId && hasTurnId;`,
+}, {
+  token: `  const hasCurrentTurn = lifecycleSnapshot.kind === "active" || lifecycleSnapshot.kind === "cancelling" && scopedRuntime.turnLifecycle.currentLease?.id === lifecycleSnapshot.lease.id;`,
+  replacement: `  const hasCurrentTurn = lifecycleSnapshot.kind === "active" || lifecycleSnapshot.kind === "cancelling" && scopedRuntime.turnLifecycle.currentLease?.id === lifecycleSnapshot.lease.id;
+  if (params.command.turn_id !== undefined) {
+    if (!hasCurrentTurn || scopedRuntime.turnLifecycle.currentLease?.id !== params.command.turn_id) {
+      staleTurnCommands.add(params.command);
+      return false;
+    }
+    if (lifecycleSnapshot.kind === "cancelling") return true;
+  } else {`,
+}, {
+  token: '  const cancellation = scopedRuntime.turnLifecycle.requestCancellation({',
+  replacement: `  }
+  const cancellation = scopedRuntime.turnLifecycle.requestCancellation({`,
+
+}, {
+  token: '  const cancelRunId = interruptedRunId ?? params.command.run_id ?? null;',
+  replacement: '  const cancelRunId = interruptedRunId ?? (params.command.turn_id === undefined ? params.command.run_id : null) ?? null;',
+}], "turn-scoped abort is unavailable");
+
+// Cron prompts are process-owned; an absent subscriber only prevents delivery of events.
+const detachedCronTurn = exactOncePatch("lcp-detached-cron-turn", [{
+  token: 'function resolveQueuePumpTransport(runtime, socket) {\n  const first = runtime.queueRuntime.peekReady()[0];',
+  replacement: `function resolveQueuePumpTransport(runtime, socket) {
+  const first = runtime.queueRuntime.peekReady()[0];
+  if (first?.kind === "cron_prompt" && runtime.queueRuntime.peekReady().every(item => item.source !== "user")) {
+    return getOrCreateProcessTransport(runtime.listener);
+  }`,
+}], "cron work cannot drain with no connected client");
+
+const turnOutcome = exactOncePatch("lcp-turn-outcome", [{
+  token: 'function buildLoopStatus(runtime, params) {',
+  replacement: `import * as authorityFs from "node:fs";
+import * as authorityPath from "node:path";
+var authorityProcessId = crypto.randomUUID();
+function authorityOutcomePath(listener) {
+  const ledger = listener.acceptedInputDispositionLedger;
+  const path = ledger?.persistentPath ?? inputDispositionPersistentPath(getServerUrl());
+  return authorityPath.join(authorityPath.dirname(path), "turn-outcomes-v1.json");
+}
+function authorityReadOutcomes(path) {
+  try {
+    if (authorityFs.statSync(path).size > 2097152) throw new Error("oversize outcome ledger");
+    const rows = JSON.parse(authorityFs.readFileSync(path, "utf8"));
+    if (!Array.isArray(rows) || !rows.every(row => row && typeof row.turn_id === "string" &&
+        typeof row.scope === "string" && typeof row.process === "string" &&
+        Array.isArray(row.client_message_ids) && row.client_message_ids.every(id => typeof id === "string") &&
+        (row.stop_reason === undefined || typeof row.stop_reason === "string"))) throw new Error("invalid outcome ledger");
+    return rows;
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+}
+var authorityFailedWrites = new WeakSet;
+function authorityRecordOutcome(runtime, lease, stopReason) {
+  if (authorityFailedWrites.has(lease)) return;
+  let temp;
+  try {
+    const path = authorityOutcomePath(runtime.listener);
+    const rows = authorityReadOutcomes(path).filter(row => row.turn_id !== lease.id);
+    const identity = authorityTurnIdentity(lease);
+    rows.push({ ...identity, scope: runtime.key, process: authorityProcessId, stop_reason: stopReason });
+    const retained = rows.slice(-512);
+    while (Buffer.byteLength(JSON.stringify(retained)) > 2097152 && retained.length > 1) retained.shift();
+    const wire = JSON.stringify(retained);
+    if (Buffer.byteLength(wire) > 2097152) throw new Error("oversize outcome");
+    authorityFs.mkdirSync(authorityPath.dirname(path), { recursive: true, mode: 448 });
+    temp = path + ".tmp-" + authorityProcessId;
+    authorityFs.writeFileSync(temp, wire, { mode: 384, flush: true });
+    authorityFs.renameSync(temp, path);
+  } catch (error) {
+    authorityFailedWrites.add(lease);
+    if (temp) try { authorityFs.unlinkSync(temp); } catch {}
+    console.error("[lcp-turn-outcome] outcome write failed:", error.message);
+  }
+}
+function authorityLookupOutcome(listener, command) {
+  const scope = command.runtime;
+  const key = getConversationRuntimeKey(scope.agent_id, scope.conversation_id);
+  const unknown = { status: "unknown" };
+  try {
+    const records = authorityReadOutcomes(authorityOutcomePath(listener)).filter(row => row.scope === key &&
+      (command.turn_id !== undefined ? row.turn_id === command.turn_id : row.client_message_ids.includes(command.client_message_id)));
+    if (records.length !== 1) return unknown;
+    const row = records[0];
+    const lease = getConversationRuntime(listener, scope.agent_id, scope.conversation_id)?.turnLifecycle.currentLease;
+    if (lease?.id === row.turn_id && authorityFailedWrites.has(lease)) return unknown;
+    if (row.stop_reason !== undefined) return { status: "finished", turn_id: row.turn_id, stop_reason: row.stop_reason };
+    if (lease?.id === row.turn_id && row.process === authorityProcessId) return { status: "running", turn_id: row.turn_id };
+  } catch (error) {
+    console.error("[lcp-turn-outcome] outcome read failed:", error.message);
+  }
+  return unknown;
+}
+function buildLoopStatus(runtime, params) {`,
+}, {
+  token: '  authorityTurnInputs.set(turnLease, turnCorrelation.resolveClientMessageIds);',
+  replacement: `  authorityTurnInputs.set(turnLease, turnCorrelation.resolveClientMessageIds);
+  authorityRecordOutcome(runtime, turnLease);`,
+}, {
+  token: `        clientMessageIds.add(clientMessageId);
+      }
+    },
+    observeRun(runId) {`,
+  replacement: `        clientMessageIds.add(clientMessageId);
+      }
+      const lease = runtime.turnLifecycle.currentLease;
+      if (lease && authorityTurnInputs.get(lease) === this.resolveClientMessageIds) authorityRecordOutcome(runtime, lease);
+    },
+    observeRun(runId) {`,
+}, {
+  token: '  if (mayEmit && options.socket && turnFinishedMessage && preparedTurnFinished && !options.teleportHandoff) {',
+  replacement: `  if (!options.teleportHandoff && transition.interruptionCause !== "transport") authorityRecordOutcome(runtime, lease, options.stopReason);
+  if (mayEmit && options.socket && turnFinishedMessage && preparedTurnFinished && !options.teleportHandoff) {`,
+}, {
+  token: '  return c.type === "sync" && isRuntimeScope(c.runtime)',
+  replacement: `  if (c.type === "turn_outcome") {
+    const valid = value => typeof value === "string" && value.length > 0 && value.length <= 4096;
+    return isRuntimeScope(c.runtime) && valid(c.request_id) &&
+      (valid(c.turn_id) && c.client_message_id === undefined || valid(c.client_message_id) && c.turn_id === undefined);
+  }
+  return c.type === "sync" && isRuntimeScope(c.runtime)`,
+}, {
+  token: '      if (parsed.type === "sync") {',
+  replacement: `      if (parsed.type === "turn_outcome") {
+        const key = getConversationRuntimeKey(parsed.runtime.agent_id, parsed.runtime.conversation_id);
+        const allowed = runtime === getActiveRuntime() && !runtime.intentionallyClosed && runtime.connections.get(connectionId)?.subscriptions.has(key);
+        safeSocketSend2(socket, { type: "turn_outcome_response", request_id: parsed.request_id, runtime: parsed.runtime,
+          ...(allowed ? authorityLookupOutcome(runtime, parsed) : { status: "unknown" }) }, "turn_outcome_response", "turn_outcome");
+        return;
+      }
+      if (parsed.type === "sync") {`,
+}], "read-only turn outcome lookup is unavailable");
+
+function turnAuthorityCapability(state) {
+  if (!state.patched.includes("function authorityLookupOutcome(listener, command)") ||
+      !state.patched.includes("currentLease?.id !== params.command.turn_id")) {
+    state.skippedPatches++;
+    if (state.warn) process.stderr.write("[letta-code-patch] WARN: lcp-turn-authority-capability requires identity, abort and outcome patches\n");
+    return;
+  }
+  exactOncePatch("lcp-turn-authority-capability", [{
+    token: '    protocol_version: APP_SERVER_PROTOCOL_VERSION,\n    capabilities: {',
+    replacement: `    protocol_version: APP_SERVER_PROTOCOL_VERSION,
+    capabilities: {
+      turn_authority_v1: true,`,
+  }], "turn authority support is not advertised")(state);
+}
+
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
@@ -4255,6 +4441,11 @@ const PATCH_STEPS = {
   mailboxChatReceipts,
   liveTokens,
   abortOrphanedRun,
+  turnIdentity,
+  conditionalTurnAbort,
+  detachedCronTurn,
+  turnOutcome,
+  turnAuthorityCapability,
   leanSubagent,
   subagentModelSettings,
   subagentNoTools,

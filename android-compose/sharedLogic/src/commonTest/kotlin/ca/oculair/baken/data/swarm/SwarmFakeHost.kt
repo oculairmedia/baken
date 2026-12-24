@@ -7,6 +7,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerInputPayload
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -218,7 +219,7 @@ internal class SwarmFakeHost(
             eventSeq = 2,
             emittedAt = EMITTED_AT,
             idempotencyKey = "turn_finished:1",
-            turnId = "turn-1",
+            turnId = AppServerTurnId("turn-1"),
             stopReason = "end_turn",
             runId = RUN_ID,
         )

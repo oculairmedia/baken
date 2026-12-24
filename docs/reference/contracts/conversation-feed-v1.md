@@ -1,5 +1,7 @@
 # Conversation feed v1: the host's durable, resumable record of every turn
 
+> Matched release: [turn authority v1](turn.command/turn-authority-v1.md) replaces feature negotiation, compatibility, restart closure, turn identity and inferred client state; read authorization still applies.
+
 Status: **v1, host journal, `feed.subscribe` and the live `feed_delta` push implemented; the shared chat presentation draws a conversation from them behind the capabilities, and a feed reader leaves the `stream_delta` fanout for it. Turn commands and removing the old client path are later stages.**
 Epic: letta-mobile-p3hlw (host owns turns and the canonical timeline; clients become views).
 
