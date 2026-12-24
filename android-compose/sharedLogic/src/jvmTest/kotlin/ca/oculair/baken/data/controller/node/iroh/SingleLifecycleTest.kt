@@ -212,6 +212,44 @@ class SingleLifecycleTest {
         assertEquals(listOf("U", "stream_delta", "turn_finished"), viewer.states().takeLast(3))
     }
 
+    @Test fun idleBetweenTurnsDoesNotHideTheNewRunningTurn() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val runtime = ServerStartedTurnFixtures.RUNTIME_SCOPE
+        node.frames.emit(status("T"))
+        node.frames.emit(idleFor("T"))
+        testScheduler.runCurrent()
+        val protocol = IrohRelayedTurnProtocol(
+            runtime, null, ConversationTurnFanout(runtime.conversationId, runtime, TurnFanoutDelivery(viewersFor = { emptySet() }), null),
+            writeControl = {},
+        ).onHost(node.host)
+        val running = controllerRunning {
+            kotlinx.coroutines.flow.flow {
+                node.frames.emit(end("T"))
+                node.frames.emit(idleFor(null))
+                node.frames.emit(status("U"))
+                testScheduler.runCurrent()
+                assertEquals(listOf("T", "T", "turn_finished", "WAITING_ON_INPUT", "U"), viewer.states())
+                node.frames.emit(decode(ServerStartedTurnFixtures.assistant("first")))
+                node.frames.emit(idleFor(null))
+                node.frames.emit(end("U"))
+                testScheduler.runCurrent()
+                assertEquals("stream_delta", viewer.states().last())
+            }
+        }
+        relayTurn(running, turnCommandFor(runtime, "input-U"), protocol) { throw it }
+        testScheduler.runCurrent()
+        assertEquals(listOf("stream_delta", "WAITING_ON_INPUT", "turn_finished"), viewer.states().takeLast(3))
+        assertEquals("true", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
+    }
+
+    private fun idleFor(turn: String?) = decode(envelope(EnvelopeType.LoopStatus) {
+        put("loop_status", buildJsonObject {
+            put("status", "WAITING_ON_INPUT")
+            turn?.let { put("turn_id", it) }
+        })
+    })
+
     @Test fun eachCollectorUsesItsOwnPredecessor() = runTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }

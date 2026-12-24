@@ -52,7 +52,7 @@ internal fun AppServerInboundFrame.holdersNeeded(
 
 private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId?): Boolean = when (this) {
     is AppServerInboundFrame.TurnFinished -> lease != null && turnId == lease
-    is AppServerInboundFrame.UpdateLoopStatus -> loopStatus.status == "WAITING_ON_INPUT"
+    is AppServerInboundFrame.UpdateLoopStatus -> lease != null && loopStatus.status == "WAITING_ON_INPUT"
     else -> false
 }
 
