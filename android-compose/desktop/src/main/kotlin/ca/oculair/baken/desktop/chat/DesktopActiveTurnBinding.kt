@@ -1,9 +1,10 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.transport.appserver.stop.captureDirectStop
 import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.flow.DerivedStateFlow
-import ca.oculair.baken.desktop.chat.stop.DesktopReplyStops
 import kotlinx.coroutines.flow.map
+
 
 import java.lang.AutoCloseable
 
@@ -95,6 +96,18 @@ internal class DesktopActiveTurnBinding(
         val agent = conversation.agentId ?: return
         session.reconcile(ConversationId(conversation.id), AgentId(agent))
     }
+    fun directStop(conversation: ConversationId, controller: DesktopChatController): DerivedStateFlow<ChatStop> {
+        val offer = {
+            val aborter = controller.activeGateway as? DesktopTurnAborter
+            val coordinator = controller.activeTurnCoordinator(conversation.value)
+            if (aborter == null || coordinator == null) ChatStop.Hidden
+            else captureDirectStop(coordinator, { !controller.closed && controller.activeGateway === aborter }) { state, turn ->
+                abortCaptured(state, turn, aborter)
+            }
+        }
+        return DerivedStateFlow(states.map { offer() }, offer)
+    }
+
     suspend fun abortCaptured(
         captured: ca.oculair.baken.data.presence.ActiveTurnState,
         turn: ActiveTurnIdentity,
@@ -115,48 +128,5 @@ internal class DesktopActiveTurnBinding(
         sessionJob?.cancel()
         clearObserver.cancel()
         if (fallback.isInitialized()) fallback.value.close()
-    }
-}
-
-/** Resolve the conversation summary at the desktop boundary. */
-internal fun DesktopReplyStops.observeStop(conversation: DesktopConversationSummary?) = observeStop(
-    conversation?.agentId?.takeIf(String::isNotBlank)?.let(::AgentId),
-    conversation?.id?.let(::ConversationId),
-)
-
-/** Read the offer immediately for an action, without starting observation. */
-internal fun DesktopReplyStops.currentStop(conversation: DesktopConversationSummary?) = observeStop(conversation).value
-
-/** Project the direct App Server's captured controls. */
-internal fun DesktopChatController.directStop(conversation: ConversationId, binding: DesktopActiveTurnBinding) =
-    DerivedStateFlow(activeTurnStates.map { captureDirectStop(conversation, binding) }) {
-        captureDirectStop(conversation, binding)
-    }
-
-private fun DesktopChatController.captureDirectStop(conversation: ConversationId, binding: DesktopActiveTurnBinding): ChatStop {
-    val aborter = activeGateway as? DesktopTurnAborter ?: return ChatStop.Hidden
-    val coordinator = activeTurnCoordinator(conversation.value) ?: return ChatStop.Hidden
-    val captured = coordinator.state.value
-    return when (captured.phase) {
-        ca.oculair.baken.data.presence.ActiveTurnPhase.Idle -> ChatStop.Hidden
-        ca.oculair.baken.data.presence.ActiveTurnPhase.Cancelling -> ChatStop.Stopping
-        else -> capturedOffer(binding, coordinator, captured, aborter)
-    }
-}
-
-private fun DesktopChatController.capturedOffer(
-    binding: DesktopActiveTurnBinding,
-    coordinator: ca.oculair.baken.data.presence.ActiveTurnCoordinator,
-    captured: ca.oculair.baken.data.presence.ActiveTurnState,
-    aborter: DesktopTurnAborter,
-): ChatStop {
-    val turn = ActiveTurnIdentity(captured.runId ?: return ChatStop.Hidden, captured.turnId ?: return ChatStop.Hidden)
-    return object : ChatStop.Offered {
-        override fun press() {
-            if (closed || activeGateway !== aborter) return
-            coordinator.interrupt(turn, java.util.UUID.randomUUID().toString()) {
-                binding.abortCaptured(captured, turn, aborter)
-            }
-        }
     }
 }

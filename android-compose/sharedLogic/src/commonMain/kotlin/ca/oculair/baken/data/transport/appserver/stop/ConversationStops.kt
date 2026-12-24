@@ -1,0 +1,59 @@
+package ca.oculair.baken.data.transport.appserver.stop
+
+import ca.oculair.baken.data.chat.stop.ChatStop
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.transport.ConversationRouteKey
+import ca.oculair.baken.data.transport.appserver.AppServerCommand
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse
+import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.observation.ServerTurnObservation
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonObject
+
+/** A conversation's Stop survives page rebinding and retires with the session scope. */
+class ConversationStop internal constructor(controller: StopController) {
+    /** The control for this conversation, including the exact press callback. */
+    val button: StateFlow<ChatStop> = controller.chatStop()
+
+    /** Each refusal is delivered to just one observer. */
+    val refusals: Flow<Unit> = controller.notices.map { Unit }
+}
+
+/** Keeps one Stop controller per conversation for the lifetime of a connection. */
+class ConversationStops internal constructor(
+    private val scope: CoroutineScope,
+    private val available: (ConversationRouteKey) -> Flow<StopAvailability>,
+) {
+    private val lock = SynchronizedObject()
+    private val owners = mutableMapOf<ConversationRouteKey, ConversationStop>()
+
+    /** Returns the same control each time this conversation is opened. */
+    fun owner(agent: AgentId, conversation: ConversationId): ConversationStop = synchronized(lock) {
+        val route = agent to conversation
+        owners.getOrPut(route) { ConversationStop(StopController(scope, available(route))) }
+    }
+}
+
+/** Binds a host's exact turn commands and read-only status refresh to this connection. */
+fun createConversationStops(
+    scope: CoroutineScope,
+    observation: ServerTurnObservation,
+    adminRpc: suspend (String, JsonObject) -> AdminRpcResponse,
+    sync: suspend (AppServerCommand.Sync) -> Unit,
+): ConversationStops {
+    val endpoint = ChannelStopEndpoint(adminRpc) { agent, conversation ->
+        sync(AppServerCommand.Sync(
+            runtime = AppServerRuntimeScope(agent.value, conversation.value),
+            recoverApprovals = false,
+            forceDeviceStatus = false,
+            resumeInterruptedTurn = false,
+        ))
+    }
+    return ConversationStops(scope, StopFeed(endpoint, observation.runningServerTurns)::availability)
+}

@@ -1,11 +1,9 @@
-package ca.oculair.baken.desktop.chat.stop
+package ca.oculair.baken.data.transport.appserver.stop
 
 import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.transport.api.IChannelTransport
-import ca.oculair.baken.data.transport.appserver.stop.ConversationStop
-import ca.oculair.baken.data.transport.appserver.stop.SessionChatStops
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -14,7 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 
 /** Owns the displayed replies' Stop controls for one desktop controller generation. */
-internal class DesktopReplyStops(
+class PresentedConversationStops(
     scope: CoroutineScope,
     transport: IChannelTransport?,
     private val directStop: (ConversationId) -> StateFlow<ChatStop>,

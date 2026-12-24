@@ -1,7 +1,5 @@
 package ca.oculair.baken.desktop
 
-import ca.oculair.baken.desktop.chat.currentStop
-import ca.oculair.baken.desktop.chat.observeStop
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 
@@ -111,8 +109,8 @@ internal fun DesktopNowActiveBarHost(
         NowActiveBarHostState(background, false), turn)
         ?: return DesktopHeaderIdentity(state = null, actions = NowActiveBarActions.None)
     val stop = key(chatController, selected?.agentId, selected?.id) {
-        val flow = remember { chatController.stops.observeStop(selected) }
-        flow.collectAsState(initial = chatController.stops.currentStop(selected)).value
+        val flow = remember { chatController.observeStop(selected) }
+        flow.collectAsState().value
     }
     return DesktopHeaderIdentity(
         state = pin.state,

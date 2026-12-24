@@ -37,7 +37,7 @@ import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.conversationChanges
 import ca.oculair.baken.data.repository.observeConversationInvalidations
 import ca.oculair.baken.data.transport.api.IChannelTransport
-import ca.oculair.baken.desktop.chat.stop.DesktopReplyStops
+import ca.oculair.baken.data.transport.appserver.stop.PresentedConversationStops
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.timeline.Timeline
 import ca.oculair.baken.data.timeline.holdTimelinePresentation
@@ -172,11 +172,16 @@ class DesktopChatController(
         scope, runRegistry, _thinkingConversationId,
     ) { forceLocalStopClear(it, "Local clear") }
     /** Stop controls bound to this controller generation. */
-    internal val stops = DesktopReplyStops(scope, conversationChanges, { directStop(it, activeTurns) }, ::showComposerError)
+    internal val stops = PresentedConversationStops(scope, conversationChanges, { activeTurns.directStop(it, this) }, ::showComposerError)
     val thinkingConversationId get() = activeTurns.thinkingConversationId
 
     internal fun bindActiveTurns(sessions: StateFlow<ca.oculair.baken.data.presence.ActiveTurnSession?>) =
         activeTurns.bindSessions(sessions)
+    /** Observe the selected desktop row's shared Stop. */
+    internal fun observeStop(row: DesktopConversationSummary?) = stops.observeStop(
+        row?.agentId?.takeIf(String::isNotBlank)?.let(::AgentId), row?.id?.let(::ConversationId),
+    )
+
     internal val activeTurnStates get() = activeTurns.states
     val streamingConversationId: StateFlow<String?> get() = activeTurns.streamingConversationId
 
@@ -352,7 +357,7 @@ class DesktopChatController(
     private var conversationPushJob: Job? = null
 
     private var started = false
-    /** True once this desktop controller has retired. */
+    /** Whether this controller may still dispatch actions. */
     internal var closed = false
         private set
 

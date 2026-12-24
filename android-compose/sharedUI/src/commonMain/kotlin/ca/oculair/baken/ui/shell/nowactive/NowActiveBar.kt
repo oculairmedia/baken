@@ -61,13 +61,11 @@ data class NowActiveBarActions(
     val onOpenConversation: () -> Unit,
     /** Jump to the conversation doing background work (chip click). */
     val onJumpToBackgroundWork: () -> Unit,
-    /** Interrupt the pinned conversation's in-flight run (stop button). */
-    val onStopRun: () -> Unit = {},
     /** Exact Stop for hosts that observe the displayed reply. */
-    val stop: ChatStop? = null,
+    val stop: ChatStop,
 ) {
     companion object {
-        val None = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = {})
+        val None = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = {}, stop = ChatStop.Hidden)
     }
 }
 
@@ -168,9 +166,6 @@ fun NowActiveRunControls(state: NowActiveBarState, actions: NowActiveBarActions,
             ChatStop.Hidden -> Unit
             ChatStop.Stopping -> StopRunButton(stopping = true, onClick = {})
             is ChatStop.Offered -> StopRunButton(stopping = false, onClick = stop::press)
-            null -> if (state.status.isLiveRun) {
-                StopRunButton(stopping = state.status == NowActiveStatus.Stopping, onClick = actions.onStopRun)
-            }
         }
     }
 }

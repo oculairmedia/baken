@@ -114,7 +114,7 @@ class DesktopChatControllerStopAbortTest {
         runCurrent()
 
         assertEquals(ca.oculair.baken.data.chat.stop.ChatStop.Hidden,
-            controller.stops.currentStop(controller.state.value.conversations.firstOrNull { it.id == "conv-other" }))
+            controller.observeStop(controller.state.value.conversations.firstOrNull { it.id == "conv-other" }).value)
         runCurrent()
 
         assertTrue(gateway.abortedConversations.isEmpty())

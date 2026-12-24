@@ -141,7 +141,7 @@ class DesktopChatControllerRunPhasesTest {
             controller.runs.collect { phases += it["conv-1"]?.phase }
         }
         val conversation = controller.state.value.conversations.first { it.id == "conv-1" }
-        val stop = controller.stops.currentStop(conversation)
+        val stop = controller.observeStop(conversation).value
         kotlin.test.assertIs<ca.oculair.baken.data.chat.stop.ChatStop.Offered>(stop).press()
         runCurrent()
 
