@@ -18164,6 +18164,7 @@ public final class ca/oculair/baken/data/chat/routing/SlashCommandSessionPort : 
 	public fun getComposer ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getLiveStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getStop ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
@@ -82923,6 +82924,11 @@ public final class ca/oculair/baken/data/transport/iroh/CanvasPresenceWirePacket
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class ca/oculair/baken/data/transport/iroh/ConversationStop {
+	public final fun getButton ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getRefusals ()Lkotlinx/coroutines/flow/Flow;
+}
+
 public final class ca/oculair/baken/data/transport/iroh/DeliveryOutcome {
 	public fun <init> (ZLjava/lang/String;)V
 	public synthetic fun <init> (ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -83982,6 +83988,11 @@ public final class ca/oculair/baken/data/transport/iroh/RuntimeEventServerFrameM
 	public final fun getTurnId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/transport/iroh/SessionChatStops {
+	public fun <init> (Lca/oculair/baken/data/transport/api/IChannelTransport;Lkotlinx/coroutines/CoroutineScope;)V
+	public final fun owner-RBqAleA (Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/transport/iroh/ConversationStop;
 }
 
 public final class ca/oculair/baken/data/transport/iroh/readiness/IrohReadinessProbe {
@@ -94240,6 +94251,7 @@ public abstract interface class ca/oculair/baken/ui/chat/session/ChatSessionPort
 	public abstract fun getComposer ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getLiveStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getStop ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
@@ -94247,6 +94259,7 @@ public final class ca/oculair/baken/ui/chat/session/ChatSessionPort$DefaultImpls
 	public static fun getCapabilities (Lca/oculair/baken/ui/chat/session/ChatSessionPort;)Lkotlinx/coroutines/flow/StateFlow;
 	public static fun getLiveStatus (Lca/oculair/baken/ui/chat/session/ChatSessionPort;)Lkotlinx/coroutines/flow/StateFlow;
 	public static fun getRecompileStatus (Lca/oculair/baken/ui/chat/session/ChatSessionPort;)Lkotlinx/coroutines/flow/StateFlow;
+	public static fun getStop (Lca/oculair/baken/ui/chat/session/ChatSessionPort;)Lkotlinx/coroutines/flow/StateFlow;
 }
 
 public final class ca/oculair/baken/ui/chat/session/ChatSurfaceCapabilities {
@@ -94495,6 +94508,7 @@ public final class ca/oculair/baken/ui/chat/session/ClientCommandSessionPort : c
 	public fun getComposer ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getLiveStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getStop ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
@@ -94609,6 +94623,7 @@ public final class ca/oculair/baken/ui/chat/session/ReadOnlySubagentSessionPort 
 	public fun getComposer ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getLiveStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getStop ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
@@ -94735,6 +94750,7 @@ public final class ca/oculair/baken/ui/chat/session/TimelineChatSessionPort : ca
 	public fun getComposer ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getLiveStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getStop ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
@@ -94896,6 +94912,27 @@ public final class ca/oculair/baken/ui/chat/session/TimelineSyncLoopSession : ca
 public final class ca/oculair/baken/ui/chat/session/VoiceModeTelemetryKt {
 	public static final fun getLiveCallTelemetry ()Lca/oculair/baken/data/voice/live/call/LiveCallTrace;
 	public static final fun getVoiceModeTelemetry ()Lca/oculair/baken/data/voice/session/telemetry/VoiceTelemetrySink;
+}
+
+public abstract interface class ca/oculair/baken/ui/chat/session/stop/ChatStop {
+}
+
+public final class ca/oculair/baken/ui/chat/session/stop/ChatStop$Hidden : ca/oculair/baken/ui/chat/session/stop/ChatStop {
+	public static final field INSTANCE Lca/oculair/baken/ui/chat/session/stop/ChatStop$Hidden;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class ca/oculair/baken/ui/chat/session/stop/ChatStop$Offered : ca/oculair/baken/ui/chat/session/stop/ChatStop {
+	public abstract fun press ()V
+}
+
+public final class ca/oculair/baken/ui/chat/session/stop/ChatStop$Stopping : ca/oculair/baken/ui/chat/session/stop/ChatStop {
+	public static final field INSTANCE Lca/oculair/baken/ui/chat/session/stop/ChatStop$Stopping;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/ui/common/GroupPosition : java/lang/Enum {

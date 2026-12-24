@@ -161,7 +161,7 @@ class DisplayedStopControllerTest {
 
     @Test fun drawnStopStillTargetsItsOwnTurn() = runTest {
         start()
-        val chat = controller.chatStop(backgroundScope)
+        val chat = controller.chatStop()
         runCurrent()
         val drawn = chat.value as? ChatStop.Offered
         show(StopAvailability.Offered(u))
@@ -175,13 +175,13 @@ class DisplayedStopControllerTest {
     @Test fun rebindingKeepsStoppingAndAnotherConversationIsIndependent() = runTest {
         start()
         val second = StopController(backgroundScope, availability)
-        val chat = controller.chatStop(backgroundScope)
-        val other = second.chatStop(backgroundScope)
+        val chat = controller.chatStop()
+        val other = second.chatStop()
         runCurrent()
         show(StopAvailability.Offered(t))
         (chat.value as? ChatStop.Offered)?.press()
         answer(StopAnswer.Accepted)
-        val rebound = controller.chatStop(backgroundScope)
+        val rebound = controller.chatStop()
         runCurrent()
         assertEquals(ChatStop.Stopping, rebound.value)
         assertEquals(true, other.value is ChatStop.Offered)

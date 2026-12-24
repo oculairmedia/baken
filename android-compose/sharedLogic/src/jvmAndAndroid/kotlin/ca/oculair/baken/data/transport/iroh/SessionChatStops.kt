@@ -20,9 +20,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** A conversation's Stop survives page rebinding and retires with the session scope. */
-class ConversationStop internal constructor(controller: StopController, scope: CoroutineScope) {
+class ConversationStop internal constructor(controller: StopController) {
     /** The control for this conversation, including the exact press callback. */
-    val button: StateFlow<ChatStop> = controller.chatStop(scope)
+    val button: StateFlow<ChatStop> = controller.chatStop()
 
     /** Each refusal is delivered to just one observer. */
     val refusals: Flow<Unit> = controller.notices.map { Unit }
@@ -35,7 +35,7 @@ class SessionChatStops(private val transport: IChannelTransport, private val sco
     /** Reopening the page does not restart observation or forget a pending press. */
     fun owner(agent: AgentId, conversation: ConversationId): ConversationStop = synchronized(owners) {
         val route = agent to conversation
-        owners.getOrPut(route) { ConversationStop(StopController(scope, available(route)), scope) }
+        owners.getOrPut(route) { ConversationStop(StopController(scope, available(route))) }
     }
 
     private fun available(route: ConversationRouteKey): Flow<StopAvailability> {

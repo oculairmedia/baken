@@ -2,9 +2,8 @@ package ca.oculair.baken.data.transport.appserver.stop
 
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.ui.chat.session.stop.ChatStop
-import kotlinx.coroutines.flow.SharingStarted
+import ca.oculair.baken.data.flow.DerivedStateFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -129,12 +128,13 @@ internal class StopController(private val scope: CoroutineScope, availability: F
     }
 }
 
-internal fun StopController.chatStop(scope: CoroutineScope) = state.map { button ->
+internal fun StopController.chatStop() = DerivedStateFlow(state.map { control(it) }) { control(state.value) }
+
+private fun StopController.control(button: StopButton): ChatStop =
     when (button) {
         StopButton.Hidden -> ChatStop.Hidden
         is StopButton.Stopping -> ChatStop.Stopping
         is StopButton.Offered -> object : ChatStop.Offered {
-            override fun press() = this@chatStop.press(button.handle)
+            override fun press() = this@control.press(button.handle)
         }
     }
-}.stateIn(scope, SharingStarted.Eagerly, ChatStop.Hidden)
