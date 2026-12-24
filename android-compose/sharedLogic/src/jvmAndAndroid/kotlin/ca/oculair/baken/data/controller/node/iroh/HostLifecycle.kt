@@ -114,7 +114,7 @@ internal class HostLifecycle(
         !frame.isLifecycle()
     }
 
-    private fun knownTurn(key: AppServerRuntimeScope) = leases[key] ?: awaitingEnd[key]
+    private val knownTurn: (AppServerRuntimeScope) -> AppServerTurnId? = { leases[it] ?: awaitingEnd[it] }
 
     private suspend fun deferFrame(
         key: AppServerRuntimeScope,
