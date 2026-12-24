@@ -96,7 +96,8 @@ internal fun TestScope.startedTurnNode(sharedWrites: Boolean = false, viewers: (
     val node = ServerStartedTurnNode(host, journal, frames)
     // The relay's clock is virtual time plus a manual offset, so tests can age a turn with or without running its timer.
     val clock = { testScheduler.currentTime + node.nowMs }
-    host.relayServerStartedTurns(frames, TurnFanoutDelivery(viewersFor = { viewers() }, observerWrites = host.observerWrites.takeIf { sharedWrites }), nowMs = clock)
+    val delivery = TurnFanoutDelivery(viewersFor = { viewers() }, observerWrites = host.observerWrites.takeIf { sharedWrites })
+    host.relayServerStartedTurns(frames, delivery, nowMs = clock)
     runCurrent()
     return node
 }
