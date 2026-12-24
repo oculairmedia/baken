@@ -4,9 +4,11 @@ import ca.oculair.baken.data.controller.node.iroh.ServerStartedTurnFixtures.CONV
 import ca.oculair.baken.data.controller.node.iroh.ServerStartedTurnFixtures.decode
 import ca.oculair.baken.data.controller.node.iroh.ServerStartedTurnFixtures.envelope
 import ca.oculair.baken.data.model.MessageId
+import ca.oculair.baken.data.controller.node.iroh.feed.FeedJournalStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -185,21 +187,68 @@ class SingleLifecycleTest {
         val lifecycle = node.host.lifecycle
         val key = ServerStartedTurnFixtures.RUNTIME_SCOPE
         val first = lifecycle.hold(key)
+        node.frames.emit(status("S"))
+        node.frames.emit(end("S"))
         node.frames.emit(status("T"))
         node.frames.emit(end("T"))
         node.frames.emit(status("U"))
         testScheduler.runCurrent()
         val second = lifecycle.hold(key, MessageId("mine"))
-        node.frames.emit(status("T", "mine"))
-        node.frames.emit(status("U", "mine"))
-        node.frames.emit(end("U", "mine"))
-        testScheduler.runCurrent()
         first()
         testScheduler.runCurrent()
-        assertEquals(listOf("T", "turn_finished", "U", "T", "U"), viewer.states())
-        second()
+        assertEquals(listOf("S", "turn_finished", "T", "turn_finished", "U"), viewer.states())
+        node.frames.emit(idleFor("U"))
+        node.frames.emit(end("U", "mine"))
         testScheduler.runCurrent()
         assertEquals(2, viewer.states().count { it == "turn_finished" })
+        second()
+        testScheduler.runCurrent()
+        assertEquals(listOf("U", "turn_finished"), viewer.states().takeLast(2))
+    }
+
+    @Test fun detachedRedialUsesObserverTimeout() = runTest {
+        assertEquals(listOf("U", "peer"), clientTurnWrite(detach = true))
+    }
+
+    @Test fun liveInitiatorCanWritePastObserverTimeout() = runTest {
+        assertEquals(listOf("U", "delivered"), clientTurnWrite(detach = false))
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.clientTurnWrite(detach: Boolean): List<String> {
+        val initiator = ServerStartedTurnViewer("peer")
+        val healthy = ServerStartedTurnViewer("healthy")
+        val journal = FeedJournalStore()
+        val key = ServerStartedTurnFixtures.RUNTIME_SCOPE
+        val host = NodeTurnHost(backgroundScope, journal)
+        val outcomes = mutableListOf<String>()
+        val slow = object : ViewerHandle {
+            override val connectionId = "peer"
+            override suspend fun writeFrame(frame: String): Boolean {
+                kotlinx.coroutines.delay(25)
+                outcomes += "delivered"
+                return true
+            }
+        }
+        val fanout = ConversationTurnFanout(key.conversationId, key, TurnFanoutDelivery(viewersFor = { emptySet() }), initiator)
+        val writer = journal.openTurn(ca.oculair.baken.data.model.AgentId(key.agentId), CONVERSATION, "mine")
+        val turn = NodeTurn(key.conversationId, "mine", fanout, writer, initiatorEndpointId = "peer") {
+            kotlinx.coroutines.awaitCancellation()
+        }
+        val caller = backgroundScope.launch { host.run(turn) }
+        testScheduler.runCurrent()
+        if (detach) caller.cancel()
+        testScheduler.runCurrent()
+        host.lifecycle.delivery = TurnFanoutDelivery(
+            viewersFor = { setOf(healthy) },
+            unregisterViewer = { _, viewer -> outcomes += viewer.connectionId },
+            observerWriteTimeoutMs = 10,
+        )
+        host.lifecycle.register(CONVERSATION, slow) { true }
+        host.lifecycle.apply(key, status("U"), host.lifecycle.delivery)
+        testScheduler.runCurrent()
+        outcomes += healthy.states()
+        testScheduler.advanceTimeBy(30)
+        return outcomes
     }
 
     @Test fun stalledInitialReplayTimesOut() = runTest {
