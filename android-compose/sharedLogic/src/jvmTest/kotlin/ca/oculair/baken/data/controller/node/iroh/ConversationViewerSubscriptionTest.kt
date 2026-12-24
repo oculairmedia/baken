@@ -20,6 +20,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 import kotlin.time.Duration.Companion.milliseconds
@@ -249,11 +250,13 @@ class ConversationViewerSubscriptionTest {
         subscription.observe(ConversationId("convA"))(true)
         subscription.observe(ConversationId("convB"))(true)
         // A reread of convA is in flight when convC pushes convA past the bound: its eviction is deferred.
+        subscription.observeFeed(ConversationId("convA"), feed = true)(true)
         val rereadA = subscription.observe(ConversationId("convA"))
         subscription.observe(ConversationId("convC"))(true)
         assertEquals(emptyList(), evicted, "an in-flight read keeps its conversation until it settles")
 
         rereadA(false)
+        assertFalse(subscription.readsFeed("convA"))
         assertEquals(listOf("convA"), evicted, "the deferred eviction is reported once the read fails")
         assertTrue(registry.viewersFor("convA").isEmpty())
         assertEquals(listOf("convB", "convC"), subscription.followedConversations)
@@ -268,10 +271,12 @@ class ConversationViewerSubscriptionTest {
 
         subscription.observe(ConversationId("convA"))(true)
         subscription.observe(ConversationId("convB"))(true)
+        subscription.observeFeed(ConversationId("convA"), feed = true)(true)
         val rereadA = subscription.observe(ConversationId("convA"))
         subscription.observe(ConversationId("convC"))(true)
 
         rereadA(true)
+        assertTrue(subscription.readsFeed("convA"))
         assertEquals(listOf("convB"), evicted, "the successful reread refreshes convA, so convB is the eldest")
         assertEquals(setOf<ViewerHandle>(v), registry.viewersFor("convA"), "convA stays followed")
         assertEquals(listOf("convC", "convA"), subscription.followedConversations)

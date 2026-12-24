@@ -13,6 +13,7 @@ import ca.oculair.baken.data.transport.ChannelTransportState
 import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.data.transport.api.AttachedFeeds
 import ca.oculair.baken.data.transport.api.IChannelTransport
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -128,8 +129,16 @@ fun channelFeedRows(
     )
 }
 
-private fun archiveReader(transport: IChannelTransport): suspend (String) -> JsonElement? = { path ->
-    val reply = transport.adminRpc(method = "message.list", path = path, body = null)
+// Transport implementations can throw different exceptions for the same failed RPC.
+@Suppress("TooGenericExceptionCaught")
+internal fun archiveReader(transport: IChannelTransport): suspend (String) -> JsonElement? = { path ->
+    val reply = try {
+        transport.adminRpc(method = "message.list", path = path, body = null)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        throw TimelineRemotePageException.Transport("Holder message.list failed", failure)
+    }
     if (!reply.success) throw TimelineRemotePageException.Transport("Holder message.list failed")
     reply.result
 }

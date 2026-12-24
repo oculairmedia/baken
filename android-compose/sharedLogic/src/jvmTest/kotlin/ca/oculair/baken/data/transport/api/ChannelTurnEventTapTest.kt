@@ -20,6 +20,38 @@ import kotlin.test.assertEquals
 
 class ChannelTurnEventTapTest {
     @Test
+    fun replayUsesLatestRunEvenWhenTheFirstReporterUpdates() {
+        val run = RunId("run")
+        val first = kotlinx.coroutines.Job()
+        val second = kotlinx.coroutines.Job()
+        val tap = ChannelTurnEventTap({ run }, { _, _, _ -> false })
+        val open = HostTurnRecord(AgentId("agent"), ConversationId("chat"), run, run, HostTurnState.Open)
+        val latest = open.copy(serverRunId = RunId("latest"))
+        tap.reportOwnedTurns(first, listOf(open))
+        tap.reportOwnedTurns(second, listOf(open))
+        tap.reportOwnedTurns(first, listOf(latest))
+        val replay = mutableListOf<HostTurnRecord>()
+        tap.observeHostTurns { replay += it }.invoke()
+        tap.retireOwnedTurns(first)
+        tap.observeHostTurns { replay += it }.invoke()
+        assertEquals(listOf(latest, latest), replay)
+    }
+
+    @Test
+    fun failedReplayDoesNotLeaveTheObserverRegistered() {
+        val run = RunId("run")
+        val tap = ChannelTurnEventTap({ run }, { _, _, _ -> false })
+        val open = HostTurnRecord(AgentId("agent"), ConversationId("chat"), run, run, HostTurnState.Open)
+        tap.reportHostTurns(listOf(open))
+        var deliveries = 0
+        kotlin.test.assertFailsWith<IllegalStateException> {
+            tap.observeHostTurns { deliveries++; error("replay failed") }
+        }
+        tap.reportHostTurns(listOf(open.copy(state = HostTurnState.Unobserved)))
+        assertEquals(1, deliveries)
+    }
+
+    @Test
     fun throwingObserverDoesNotBlockQueuedClose() {
         val run = RunId("run")
         val open = HostTurnRecord(AgentId("agent"), ConversationId("chat"), run, run, HostTurnState.Open)

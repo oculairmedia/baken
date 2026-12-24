@@ -28,7 +28,10 @@ import ca.oculair.baken.data.model.ConversationId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
@@ -144,7 +147,12 @@ class NodeCompositionIrohRouteTest {
                 val session = NodeSession.open(carrier, NodeOpenRequest(address, NodeCredential.Token(token)), scope)
                 try {
                     val push = async(start = CoroutineStart.UNDISPATCHED) {
-                        session.inbound.first { it.frame.type == ConversationFeedWire.FRAME_TYPE }
+                        session.inbound.filter { it.frame.type == ConversationFeedWire.FRAME_TYPE }
+                            .map { LettaJson.wire.decodeFromJsonElement(FeedDeltaFrame.serializer(), it.frame.json) }
+                            .transformWhile { frame ->
+                                emit(frame)
+                                frame.entries.none { it.kind == ConversationFeedWire.KIND_TURN_CLOSED }
+                            }.toList()
                     }
                     val answer = async {
                         session.adminRpc(ConversationFeedWire.SUBSCRIBE, buildJsonObject {
@@ -156,11 +164,11 @@ class NodeCompositionIrohRouteTest {
                     val writer = node.feedJournal.openTurn(AgentId("agent-race"), ConversationId("conv-race"), "cm-race")
                     writer.append("""{"message_type":"assistant_message","id":"race-msg","content":"race"}""")
                     writer.close(false)
-                    val frame = LettaJson.wire.decodeFromJsonElement(FeedDeltaFrame.serializer(), push.await().frame.json)
-                    assertEquals("conv-race", frame.conversation)
+                    val frames = push.await()
+                    frames.forEach { assertEquals("conv-race", it.conversation) }
                     releasePage.complete(Unit)
                     val page = LettaJson.wire.decodeFromJsonElement(FeedPage.serializer(), requireNotNull(answer.await().json["result"]))
-                    assertRaceProjection(page, frame)
+                    assertRaceProjection(page, frames)
                 } finally {
                     session.close()
                 }
@@ -174,12 +182,12 @@ class NodeCompositionIrohRouteTest {
         Unit
     }
 
-    private fun assertRaceProjection(page: FeedPage, frame: FeedDeltaFrame) {
+    private fun assertRaceProjection(page: FeedPage, frames: List<FeedDeltaFrame>) {
         val follower = FeedFollower()
         assertTrue(follower.onPage(page).entries.isEmpty())
-        val outcome = follower.onFrame(frame) as FeedFrameOutcome.Applied
-        assertEquals(listOf("turn_open", "stream_delta", "turn_closed"), outcome.entries.map { it.kind })
-        assertEquals(FeedFrameOutcome.Stale, follower.onFrame(frame))
+        val entries = frames.flatMap { (follower.onFrame(it) as FeedFrameOutcome.Applied).entries }
+        assertEquals(listOf("turn_open", "stream_delta", "turn_closed"), entries.map { it.kind })
+        frames.forEach { assertEquals(FeedFrameOutcome.Stale, follower.onFrame(it)) }
     }
 
     private companion object {

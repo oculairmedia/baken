@@ -16,6 +16,7 @@ class ChannelTurnEventTap(
     private val hostObservers = java.util.concurrent.CopyOnWriteArraySet<(HostTurnRecord) -> Unit>()
     private val hostLock = Any()
     private val openHostTurns = mutableMapOf<ca.oculair.baken.runtime.RunId, MutableMap<Job?, HostTurnRecord>>()
+    private val latestHostTurns = mutableMapOf<ca.oculair.baken.runtime.RunId, HostTurnRecord>()
     /** Turns whose stream this client lost: their synthetic `failed` terminal is a detach, not the turn's end. */
     private val lostTurns = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
@@ -32,7 +33,13 @@ class ChannelTurnEventTap(
     override fun observeHostTurns(observer: (HostTurnRecord) -> Unit): () -> Unit {
         updateHostTurns {
             check(hostObservers.add(observer)) { "Session already has this host turn observer" }
-            openHostTurns.values.forEach { owners -> enqueue(owners.values.last(), listOf(observer)) }
+            latestHostTurns.values.forEach { record ->
+                hostNotifications.addLast {
+                    if (observer in hostObservers) {
+                        runCatching { observer(record) }.onFailure { hostObservers.remove(observer) }.getOrThrow()
+                    }
+                }
+            }
         }
         return { hostObservers.remove(observer) }
     }
@@ -46,11 +53,13 @@ class ChannelTurnEventTap(
             when (record.state) {
                 HostTurnState.Open -> {
                     openHostTurns.getOrPut(id) { mutableMapOf() }[reporter] = record
+                    latestHostTurns[id] = record
                     enqueue(record)
                 }
                 HostTurnState.Unobserved -> release(reporter, record)
                 else -> {
                     openHostTurns.remove(id)
+                    latestHostTurns.remove(id)
                     enqueue(record)
                 }
             }
@@ -70,7 +79,7 @@ class ChannelTurnEventTap(
             if (owners.isNotEmpty()) return
         }
         openHostTurns.remove(record.logicalRunId)
-        enqueue(record)
+        enqueue(latestHostTurns.remove(record.logicalRunId)?.copy(state = record.state) ?: record)
     }
 
     private val hostNotifications = ArrayDeque<() -> Unit>()

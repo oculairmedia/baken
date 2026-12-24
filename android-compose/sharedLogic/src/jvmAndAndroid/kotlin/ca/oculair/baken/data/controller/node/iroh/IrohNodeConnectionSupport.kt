@@ -205,7 +205,10 @@ internal class ConversationViewerSubscription(
                 }
             } else if (target !in followed && target !in inFlight.values) {
                 runCatching { registry.unregister(target, viewer) }
-                if (deferredEvictions.remove(target)) runCatching { onEvicted(ConversationId(target)) }
+                if (deferredEvictions.remove(target)) {
+                    synchronized(feedLock) { committedFeedReads.remove(target) }
+                    runCatching { onEvicted(ConversationId(target)) }
+                }
             }
             val newest = inFlight.filterKeys { it > confirmedAt }.maxByOrNull { it.key }?.value
             viewed = (newest ?: confirmed)?.takeIf { it in followed || it in inFlight.values }

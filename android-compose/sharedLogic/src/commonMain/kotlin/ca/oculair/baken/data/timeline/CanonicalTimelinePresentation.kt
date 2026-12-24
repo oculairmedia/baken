@@ -191,10 +191,16 @@ class CanonicalTimelinePresentation private constructor(
 
     private suspend fun publishFeedFrames(rows: StateFlow<List<ChatRenderItem>?>) {
         val frames = checkNotNull(mutableFeedFrame)
+        var previousArchive: Flow<PagingData<Row>>? = null
         try {
             feedFrames(rows, ::feedProjection) { initial ->
                 feedArchive(owner.selection, owner.session.transport, owner.session.engine.budget, initial)
-            }.collect { frames.value = it }
+            }.collect { frame ->
+                val archive = frame?.settled
+                if (previousArchive != null && previousArchive !== archive) viewport = null
+                previousArchive = archive
+                frames.value = frame
+            }
         } finally {
             frames.value = null
         }

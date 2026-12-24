@@ -256,6 +256,11 @@ class FeedPresentationSelectionTest {
         }
         runCurrent()
         assertEquals(listOf(previous, "past-$previous"), observed.last())
+        val saved = "past-$previous" to 12
+        presentation.viewport = saved
+        feed.value = RoutedFeedRows(generation, null, snapshotRows(conversation, previous))
+        runCurrent()
+        assertEquals(saved, presentation.viewport)
         val nextGeneration = FeedRouteGeneration()
         feed.value = RoutedFeedRows(nextGeneration, null, null)
         runCurrent()
@@ -263,6 +268,7 @@ class FeedPresentationSelectionTest {
         feed.value = RoutedFeedRows(nextGeneration, null, snapshotRows(conversation, next))
         runCurrent()
         assertEquals(listOf(next, "past-$next"), observed.last())
+        assertNull(presentation.viewport, "The previous holder archive anchor must not be restored")
         assertTrue(observed.filterNotNull().all { rows ->
             rows.toSet().size == rows.size && (rows.all { it.endsWith(previous) } || rows.all { it.endsWith(next) })
         }, observed.toString())
