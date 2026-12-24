@@ -303,7 +303,7 @@ test("accounting: the loader reports the patch, a drifted anchor skips only it",
   assert.ok(bundlePath);
   const raw = readFileSync(bundlePath, "utf8");
   const result = patchLettaCodeSourceResultForTest(raw);
-  const expected = raw.includes("  loadAgentRecord(agentId) {") ? 53 : 49;
+  const expected = raw.includes("  loadAgentRecord(agentId) {") ? 54 : 49;
   assert.equal(result.appliedPatches, expected);
   assert.equal(result.skippedPatches, 0);
   assert.ok(result.appliedIds.includes("memoryBatchedRead"));

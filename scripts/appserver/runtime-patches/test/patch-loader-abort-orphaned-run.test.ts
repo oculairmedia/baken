@@ -72,7 +72,7 @@ test("pinned anchors apply once and drift is atomic", () => {
   const result = patchLettaCodeSourceResultForTest(raw);
   // 0.34.98 loads new agents natively; only the older bundle needs agentLazyload.
   const nativeLoading = raw.includes("  loadAgentRecord(agentId) {");
-  const expected = nativeLoading ? 53 : 49;
+  const expected = nativeLoading ? 54 : 49;
   assert.equal(result.appliedIds.includes("agentLazyload"), !nativeLoading);
   assert.equal(result.appliedPatches, expected);
   assert.equal(result.skippedPatches, 0);
@@ -81,4 +81,20 @@ test("pinned anchors apply once and drift is atomic", () => {
   assert.equal(drift.skippedPatches, 1);
   assert.deepEqual(drift.appliedIds, result.appliedIds.filter(id => id !== "abortOrphanedRun"));
   assert.ok(!drift.source.includes("lcp-abort-orphaned-run"));
+});
+
+test("provider abort validates all sites before changing the bundle", () => {
+  assert.ok(path);
+  const raw = readFileSync(path, "utf8");
+  const result = patchLettaCodeSourceResultForTest(raw);
+  assert.ok(result.appliedIds.includes("providerAbort"));
+  const site = "await sleepWithAbort(delayMs, this.abortSignal);";
+  assert.equal(raw.split(site).length, 2);
+  for (const changed of [raw.replace(site, "await sleepWithAbort(delayMs,  this.abortSignal);"), `${raw}\n// ${site}`]) {
+    const drift = patchLettaCodeSourceResultForTest(changed);
+    assert.equal(drift.skippedPatches, 1);
+    assert.deepEqual(drift.appliedIds, result.appliedIds.filter(id => id !== "providerAbort"));
+    assert.ok(!drift.source.includes("providerAbortController"));
+    assert.ok(!drift.source.includes("input2.abortSignal ?? this.abortSignal"));
+  }
 });
