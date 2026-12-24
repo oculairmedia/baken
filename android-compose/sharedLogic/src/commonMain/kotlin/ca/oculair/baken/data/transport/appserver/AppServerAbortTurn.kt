@@ -8,6 +8,7 @@ import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+/** Asks the App Server to cancel exactly [turn] in [runtime]. Never retries and never names another turn. */
 suspend fun AppServerClient.abortTurn(
     runtime: AppServerRuntimeScope,
     turn: AppServerTurnId,

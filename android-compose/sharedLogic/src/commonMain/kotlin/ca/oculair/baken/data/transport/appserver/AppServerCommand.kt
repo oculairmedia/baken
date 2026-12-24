@@ -136,6 +136,7 @@ sealed interface AppServerCommand {
         val runtime: AppServerRuntimeScope,
         @SerialName("request_id") val requestId: String? = null,
         @SerialName("run_id") val runId: String? = null,
+        /** The turn to cancel; null keeps the older request that names only a run. */
         @SerialName("turn_id") val turnId: AppServerTurnId? = null,
     ) : AppServerCommand
 

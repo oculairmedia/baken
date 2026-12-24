@@ -2,9 +2,17 @@ package ca.oculair.baken.data.transport.appserver.turn
 
 /** Stopped means cancellation was accepted, not that the terminal event arrived. */
 sealed interface AppServerStopOutcome {
+    /** The App Server accepted the cancellation of the named turn. */
     data object Stopped : AppServerStopOutcome
+    /** The named turn had already ended; nothing was cancelled. */
     data object StaleTurn : AppServerStopOutcome
+    /** The App Server answered that it cancelled nothing, without naming the turn stale. */
     data object NotStopped : AppServerStopOutcome
-    data class Failed(val error: String?) : AppServerStopOutcome
+    /** The App Server refused the request with [error]. */
+    data class Failed(
+        /** The App Server's message, if it sent one. */
+        val error: String?,
+    ) : AppServerStopOutcome
+    /** No matching answer arrived, so it is unknown whether the turn was cancelled. */
     data object Pending : AppServerStopOutcome
 }

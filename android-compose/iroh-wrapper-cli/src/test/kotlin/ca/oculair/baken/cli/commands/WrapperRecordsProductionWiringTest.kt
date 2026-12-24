@@ -51,6 +51,7 @@ class WrapperRecordsProductionWiringTest {
             reflection.set run.list slash_command.execute subagent.dismiss subagent.list subagent.todos
             tool_return.get toolset.update canvas.mount.resolve canvas.mount.binding.bind
             canvas.mount.binding.replace canvas.mount.candidates
+            turn.command
         """),
         "global" to words("""
             agent.count agent.create agent.list archive.list block.create block.delete block.get block.list block.update

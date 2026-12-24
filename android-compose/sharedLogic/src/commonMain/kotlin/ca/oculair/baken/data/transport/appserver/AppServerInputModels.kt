@@ -157,6 +157,7 @@ data class AppServerLoopStatus(
     val clientMessageIdsByRunId: Map<String, List<String>> = emptyMap(),
     /** Tool call ids executing client-side; populated only while `EXECUTING_CLIENT_SIDE_TOOL`. */
     @SerialName("executing_tool_call_ids") val executingToolCallIds: List<String> = emptyList(),
+    /** The turn that is running, or null when none runs or the App Server did not name it. */
     @SerialName("turn_id") val turnId: AppServerTurnId? = null,
 ) {
     /** [status] as a [LoopPhase]; a status this client does not know yet is [LoopPhase.Unknown]. */
