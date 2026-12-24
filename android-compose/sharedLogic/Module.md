@@ -597,6 +597,10 @@ Read-only core identity and membership snapshots for presentation. The diagnosti
 
 What a node tells a peer about itself and how a peer judges the answer: the `node.info` wire shape (identity, protocol and store format versions, runtime patch set), the service that assembles it from host facts, the handshake that asks for it, and the compatibility rule that turns the answer into a verdict with named reasons. Hosts supply facts through ports; nothing here reads a platform.
 
+# Package ca.oculair.baken.data.node.join
+
+Desktop admission, private writer lifecycle and direct core link contracts. Only a live, verified grant and an agent-specific readiness check permit selection.
+
 # Package ca.oculair.baken.data.node.core
 
 The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle interface: suspend calls, cold callbackFlow streams over the core's listener and TaskHandle streams, and the Kotlin sides of the core's two foreign traits, a RuntimeHost over LocalAppServerHost and PlatformHooks over the node key store and the platform's foreground and network signals. The host's quiesce and abort_turn answer from the App Server turns in flight (TrackedRuntimeTurnControl over the AppServerTurnLedger each turn engine exposes, gathered in a TurnLedgerRegistry). The generated UniFFI bindings live in `ca.oculair.baken.core.ffi` and are used only from here. CorePlacementGate reads the core's placement gate for the node's turn input. CoreNodeActivation verifies the host identity and active membership before publishing a loopback-only handle. Desktop uses the bundled runtime when enabled. Android runs an opt-in phone node with NoRuntimeHost, process foreground and default-network signals, and a private no-backup store. The contract is `docs/reference/contracts/ffi/ffi-v1.md`.
