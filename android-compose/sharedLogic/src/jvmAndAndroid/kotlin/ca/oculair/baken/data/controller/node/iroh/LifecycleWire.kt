@@ -13,12 +13,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 internal val TERMINAL_FIELDS = setOf("turn_id", "run_id", "stop_reason", "error", "usage")
 private fun snapshot(status: String) = buildJsonObject { put("loop_status", buildJsonObject { put("status", status) }) }
 internal val UNKNOWN = snapshot("UNKNOWN")
 internal val IDLE = snapshot("WAITING_ON_INPUT")
+
+/** Whether this shown state is idle, with or without a turn id. */
+internal fun JsonObject?.isIdle(): Boolean = this?.loopState() == IDLE.loopState()
+
+private fun JsonObject.loopState() = get("loop_status")?.jsonObject?.get("status")
 
 internal fun AppServerInboundFrame.isLifecycle() =
     this is AppServerInboundFrame.UpdateLoopStatus || this is AppServerInboundFrame.TurnFinished
@@ -30,19 +36,27 @@ internal typealias LifecycleHolder = Pair<(AppServerInboundFrame, AppServerTurnI
 internal fun lifecycleHolder(predecessor: AppServerTurnId?, input: MessageId?): LifecycleHolder {
     var excluded = predecessor
     val foreign = mutableSetOf<AppServerTurnId>()
-    val note: (AppServerInboundFrame, AppServerTurnId?) -> Unit = note@{ frame, lease ->
-        val terminal = frame as? AppServerInboundFrame.TurnFinished
-        val turn = terminal?.turnId
-        if (turn != null && input != null && terminal.clientMessageIds.isNotEmpty()) {
-            if (input.value !in terminal.clientMessageIds) foreign.add(turn)
-            else excluded = excluded.takeUnless { it == turn }
+    val note: (AppServerInboundFrame, AppServerTurnId?) -> Unit = { frame, lease ->
+        when (frame) {
+            is AppServerInboundFrame.TurnFinished -> when (frame.answers(input)) {
+                true -> excluded = excluded.takeUnless { it == frame.turnId }
+                false -> frame.turnId?.let(foreign::add)
+                null -> Unit
+            }
+            is AppServerInboundFrame.UpdateLoopStatus ->
+                if ((frame.loopStatus.turnId ?: lease) == excluded && frame.names(input)) excluded = null
+            else -> Unit
         }
-        val status = (frame as? AppServerInboundFrame.UpdateLoopStatus)?.loopStatus ?: return@note
-        if ((status.turnId ?: lease) != excluded) return@note
-        if (input != null && status.clientMessageIdsByRunId.values.any { input.value in it }) excluded = null
     }
     return note to { lease -> excluded != lease && lease !in foreign }
 }
+
+/** Whether [input] belongs to the ended turn; null when the end or the holder names no input. */
+private fun AppServerInboundFrame.TurnFinished.answers(input: MessageId?): Boolean? =
+    input?.takeIf { clientMessageIds.isNotEmpty() }?.let { it.value in clientMessageIds }
+
+private fun AppServerInboundFrame.UpdateLoopStatus.names(input: MessageId?): Boolean =
+    input != null && loopStatus.clientMessageIdsByRunId.values.any { input.value in it }
 
 /** A frame's boundary check and action; only the check is run again at the front. */
 internal typealias HeldLifecycleFrame = Pair<(Set<LifecycleHolder>) -> Boolean, suspend () -> Unit>

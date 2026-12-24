@@ -21,7 +21,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 
 /** Only lifecycle writer. The mutex covers selection and enqueue, never network I/O. */
 internal class HostLifecycle(
@@ -188,11 +187,8 @@ internal class HostLifecycle(
     }
 
     private suspend fun finish(key: AppServerRuntimeScope, frame: AppServerInboundFrame.TurnFinished, raw: JsonObject): Boolean {
-        if (frame.turnId == null || (knownTurn(key)) != frame.turnId) {
-            if (!isIdle(key)) {
-                if (frame.turnId == null && state[key] != UNKNOWN) publish(key, UNKNOWN)
-                if (frame.turnId == null || knownTurn(key) == null) sync(key)
-            }
+        if (frame.turnId == null || knownTurn(key) != frame.turnId) {
+            if (!state[key].isIdle()) questionEnd(key, anonymous = frame.turnId == null)
             return false
         }
         leases.remove(key)
@@ -205,9 +201,11 @@ internal class HostLifecycle(
         return true
     }
 
-
-    private fun isIdle(key: AppServerRuntimeScope): Boolean =
-        state[key]?.get("loop_status")?.jsonObject?.get("status") == IDLE["loop_status"]?.jsonObject?.get("status")
+    /** An end that does not match the known turn: only one without an id makes the state unknown. */
+    private suspend fun questionEnd(key: AppServerRuntimeScope, anonymous: Boolean) {
+        if (anonymous && state[key] != UNKNOWN) publish(key, UNKNOWN)
+        if (anonymous || knownTurn(key) == null) sync(key)
+    }
 
     private val invalidate: suspend (AppServerRuntimeScope) -> Unit = { key ->
         leases.remove(key)
