@@ -118,7 +118,7 @@ internal class HostLifecycle(
     /** Every collector owns one release; disconnect retires all outstanding tokens. */
     suspend fun hold(runtime: AppServerRuntimeScope, input: MessageId? = null): suspend () -> Unit {
         val key = runtime.copy(actingUserId = null)
-        return lock.holdLifecycle(key, holders, tails) { LifecycleHolder(leases[key] ?: awaitingEnd[key], input) }
+        return lock.holdLifecycle(key, holders, tails) { lifecycleHolder(leases[key] ?: awaitingEnd[key], input) }
     }
 
     private suspend fun advance(next: Long?): Boolean {

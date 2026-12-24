@@ -23,13 +23,18 @@ internal val IDLE = snapshot("WAITING_ON_INPUT")
 internal fun AppServerInboundFrame.isLifecycle() =
     this is AppServerInboundFrame.UpdateLoopStatus || this is AppServerInboundFrame.TurnFinished
 
-/** A collector cannot own a lease that was already active before it sent input. */
-internal class LifecycleHolder(var predecessor: AppServerTurnId?, private val input: MessageId?) {
-    /** A status can confirm the server consumed the input in that same turn. */
-    fun noteInput(frame: AppServerInboundFrame) {
-        val message = input?.value ?: return
-        val status = (frame as? AppServerInboundFrame.UpdateLoopStatus)?.loopStatus ?: return
-        if (status.clientMessageIdsByRunId.values.any { message in it }) predecessor = null
+/** Per-collector predicate, also observing status evidence that the input joined its predecessor. */
+internal typealias LifecycleHolder = (AppServerInboundFrame, AppServerTurnId?) -> Boolean
+
+/** A lease already running before input submission belongs to the predecessor. */
+internal fun lifecycleHolder(predecessor: AppServerTurnId?, input: MessageId?): LifecycleHolder {
+    var excluded = predecessor
+    return { frame, lease ->
+        val status = (frame as? AppServerInboundFrame.UpdateLoopStatus)?.loopStatus
+        if (input != null && status?.clientMessageIdsByRunId?.values.orEmpty().any { input.value in it }) {
+            excluded = null
+        }
+        lease == null || excluded != lease
     }
 }
 
@@ -40,8 +45,8 @@ internal fun AppServerInboundFrame.waitsForDrain(
     holders: Set<LifecycleHolder>,
 ): Boolean {
     if (!tail.isNullOrEmpty()) return true
-    holders.forEach { it.noteInput(this) }
-    return belongsToTail(lease) && holders.any { lease == null || it.predecessor != lease }
+    val eligible = holders.map { it(this, lease) }.any { it }
+    return eligible && belongsToTail(lease)
 }
 
 private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId?): Boolean = when (this) {
