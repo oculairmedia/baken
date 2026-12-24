@@ -3,6 +3,7 @@ package ca.oculair.baken.data.controller.node.iroh
 import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.controller.AppServerControllerState
 import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
@@ -31,7 +32,7 @@ internal class HostLifecycle(
     private val lock = Mutex()
     private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
     private val tails = mutableMapOf<AppServerRuntimeScope, MutableList<suspend () -> Unit>>()
-    private val holders = mutableMapOf<AppServerRuntimeScope, Int>()
+    private val holders = mutableMapOf<AppServerRuntimeScope, MutableSet<LifecycleHolder>>()
     private val permits = Semaphore(4)
     private var wave = SupervisorJob(scope.coroutineContext[Job])
     val journals = java.util.concurrent.ConcurrentHashMap.newKeySet<AppServerRuntimeScope>()
@@ -106,7 +107,7 @@ internal class HostLifecycle(
         // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
         // the lease here: a later status can already be current when the relay consumes it.
         val tail = tails[key]
-        val deferred = frame.waitsForDrain(tail, leases[key] ?: awaitingEnd[key])
+        val deferred = frame.waitsForDrain(tail, leases[key] ?: awaitingEnd[key], holders[key].orEmpty())
         val process: suspend () -> Unit = {
             if (received.processLifecycle(key, ::status, ::finish)) accepted(leases[key])
         }
@@ -115,8 +116,10 @@ internal class HostLifecycle(
     }
 
     /** Every collector owns one release; disconnect retires all outstanding tokens. */
-    suspend fun hold(runtime: AppServerRuntimeScope): suspend () -> Unit =
-        lock.holdLifecycle(runtime, holders, tails)
+    suspend fun hold(runtime: AppServerRuntimeScope, input: MessageId? = null): suspend () -> Unit {
+        val key = runtime.copy(actingUserId = null)
+        return lock.holdLifecycle(key, holders, tails) { LifecycleHolder(leases[key] ?: awaitingEnd[key], input) }
+    }
 
     private suspend fun advance(next: Long?): Boolean {
         if (next == null) return !disconnected
@@ -137,7 +140,7 @@ internal class HostLifecycle(
         // recovery there, then invalidate even a Running snapshot just drained.
         disconnected = true
         wave.cancel()
-        tails.keys.toList().forEach { tails.drainHeld(it, holders) }
+        holders.keys.toList().forEach { tails.drainHeld(it, holders) }
         disconnected = !refresh
         reconnecting = !refresh
         wave = SupervisorJob(scope.coroutineContext[Job])

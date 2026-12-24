@@ -119,11 +119,13 @@ internal class ObservedTurnTracker<Conversation : Any> {
         if (previous.agentId != incoming.agentId) return null
         val turn = incoming.turnId
         val run = incoming.runId
-        if (run == null) return previous.takeIf { turn != null && it.turnId == turn }
-        if (previous.runId != run) return null
-        return when (turn) {
-            null, run, previous.turnId -> previous
-            else -> null
+        return when {
+            run == null -> previous.takeIf { turn != null && it.turnId == turn }
+            previous.runId != run -> null
+            else -> when (turn) {
+                null, run, previous.turnId -> previous
+                else -> null
+            }
         }
     }
 

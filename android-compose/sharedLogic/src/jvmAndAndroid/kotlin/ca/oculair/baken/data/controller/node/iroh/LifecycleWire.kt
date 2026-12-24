@@ -4,6 +4,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
+import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
 import kotlinx.coroutines.yield
@@ -22,8 +23,26 @@ internal val IDLE = snapshot("WAITING_ON_INPUT")
 internal fun AppServerInboundFrame.isLifecycle() =
     this is AppServerInboundFrame.UpdateLoopStatus || this is AppServerInboundFrame.TurnFinished
 
-internal fun AppServerInboundFrame.waitsForDrain(tail: List<*>?, lease: AppServerTurnId?): Boolean =
-    tail != null && (tail.isNotEmpty() || belongsToTail(lease))
+/** A collector cannot own a lease that was already active before it sent input. */
+internal class LifecycleHolder(var predecessor: AppServerTurnId?, private val input: MessageId?) {
+    /** A status can confirm the server consumed the input in that same turn. */
+    fun noteInput(frame: AppServerInboundFrame) {
+        val message = input?.value ?: return
+        val status = (frame as? AppServerInboundFrame.UpdateLoopStatus)?.loopStatus ?: return
+        if (status.clientMessageIdsByRunId.values.any { message in it }) predecessor = null
+    }
+}
+
+/** Start a FIFO only for an eligible collector; never overtake an existing FIFO. */
+internal fun AppServerInboundFrame.waitsForDrain(
+    tail: List<*>?,
+    lease: AppServerTurnId?,
+    holders: Set<LifecycleHolder>,
+): Boolean {
+    if (!tail.isNullOrEmpty()) return true
+    holders.forEach { it.noteInput(this) }
+    return belongsToTail(lease) && holders.any { lease == null || it.predecessor != lease }
+}
 
 private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId?): Boolean = when (this) {
     is AppServerInboundFrame.TurnFinished -> lease != null && turnId == lease
@@ -66,22 +85,18 @@ internal suspend fun AppServerReceivedFrame.processLifecycle(
 }
 
 internal suspend fun Mutex.holdLifecycle(
-    runtime: AppServerRuntimeScope,
-    holders: MutableMap<AppServerRuntimeScope, Int>,
+    key: AppServerRuntimeScope,
+    holders: MutableMap<AppServerRuntimeScope, MutableSet<LifecycleHolder>>,
     tails: MutableMap<AppServerRuntimeScope, MutableList<suspend () -> Unit>>,
+    create: () -> LifecycleHolder,
 ): suspend () -> Unit {
-    val key = runtime.copy(actingUserId = null)
-    val tail = withLock {
-        holders[key] = (holders[key] ?: 0) + 1
-        tails.getOrPut(key) { mutableListOf() }
+    val holder = withLock {
+        create().also { holders.getOrPut(key) { mutableSetOf() }.add(it) }
     }
-    var released = false
     return {
         withLock {
-            if (released || tails[key] !== tail) return@withLock
-            released = true
-            val remaining = holders.getValue(key) - 1
-            if (remaining > 0) holders[key] = remaining else tails.drainHeld(key, holders)
+            val active = holders[key] ?: return@withLock
+            if (active.remove(holder) && active.isEmpty()) tails.drainHeld(key, holders)
         }
     }
 }
@@ -92,10 +107,10 @@ private const val MAX_HELD_FRAMES = 128
 
 internal suspend fun MutableMap<AppServerRuntimeScope, MutableList<suspend () -> Unit>>.appendHeld(
     key: AppServerRuntimeScope,
-    holders: MutableMap<AppServerRuntimeScope, Int>,
+    holders: MutableMap<AppServerRuntimeScope, MutableSet<LifecycleHolder>>,
     process: suspend () -> Unit,
 ) {
-    val tail = getValue(key)
+    val tail = getOrPut(key) { mutableListOf() }
     tail.add(process)
     if (tail.size < MAX_HELD_FRAMES) return
     Telemetry.event(
@@ -108,7 +123,7 @@ internal suspend fun MutableMap<AppServerRuntimeScope, MutableList<suspend () ->
 
 internal suspend fun MutableMap<AppServerRuntimeScope, MutableList<suspend () -> Unit>>.drainHeld(
     key: AppServerRuntimeScope,
-    holders: MutableMap<AppServerRuntimeScope, Int>,
+    holders: MutableMap<AppServerRuntimeScope, MutableSet<LifecycleHolder>>,
 ) {
     holders.remove(key)
     val tail = remove(key) ?: return

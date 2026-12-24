@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.model.MessageId
+import ca.oculair.baken.runtime.TurnInput
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.runtime.TurnInputAcknowledgement
@@ -198,7 +200,8 @@ internal suspend fun relayTurn(
     val frames = controller.observeRuntimeFrames()?.filter { it.frame.runtime?.sameRuntimeAs(runtime) == true }
     val tap = ServerFrameTap.open(frames, postTurnScope ?: this)
     var tapHandedOff = false
-    val release = protocol.lifecycle?.hold(runtime)
+    val input = (command.input as? TurnInput.UserMessage)?.localMessageId?.let(::MessageId)
+    val release = protocol.lifecycle?.hold(runtime, input)
     try {
         val relay = OrderedTurnRelay(protocol.fanout, protocol, tap)
         val collected = runCatching {

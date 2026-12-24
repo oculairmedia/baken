@@ -3,6 +3,7 @@ package ca.oculair.baken.data.controller.node.iroh
 import ca.oculair.baken.data.controller.node.iroh.ServerStartedTurnFixtures.CONVERSATION
 import ca.oculair.baken.data.controller.node.iroh.ServerStartedTurnFixtures.decode
 import ca.oculair.baken.data.controller.node.iroh.ServerStartedTurnFixtures.envelope
+import ca.oculair.baken.data.model.MessageId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
@@ -12,10 +13,15 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 class SingleLifecycleTest {
-    private fun status(turn: String) = decode(envelope(EnvelopeType.LoopStatus) {
+    private fun status(turn: String, prompt: String? = null) = decode(envelope(EnvelopeType.LoopStatus) {
         put("loop_status", buildJsonObject {
             put("status", "PROCESSING_API_RESPONSE")
             put("turn_id", turn)
+            prompt?.let {
+                put("client_message_ids_by_run_id", buildJsonObject {
+                    put("run", kotlinx.serialization.json.buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive(it)) })
+                })
+            }
         })
     })
 
@@ -152,6 +158,63 @@ class SingleLifecycleTest {
         node.frames.emit(end("T"))
         testScheduler.runCurrent()
         assertEquals(listOf("T", "WAITING_ON_INPUT", "turn_finished"), viewer.states())
+    }
+
+    @Test fun aNewCollectorDoesNotHoldItsPredecessorsEnd() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.frames.emit(status("T"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("old text")))
+        testScheduler.runCurrent()
+        val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(decode(ServerStartedTurnFixtures.idleLoopStatus()))
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "stream_delta", "WAITING_ON_INPUT", "turn_finished"), viewer.states())
+        assertEquals("true", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
+        node.frames.emit(status("U"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("new text")))
+        node.frames.emit(end("U"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("U", "stream_delta"), viewer.states().takeLast(2))
+        release()
+        testScheduler.runCurrent()
+        assertEquals(listOf("U", "stream_delta", "turn_finished"), viewer.states().takeLast(3))
+    }
+
+    @Test fun eachCollectorUsesItsOwnPredecessor() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.frames.emit(status("T"))
+        testScheduler.runCurrent()
+        val endFirst = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(end("T"))
+        node.frames.emit(status("U"))
+        testScheduler.runCurrent()
+        val endSecond = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(end("U"))
+        node.frames.emit(status("V"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "turn_finished", "U"), viewer.states())
+        endFirst()
+        endSecond()
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "turn_finished", "U", "turn_finished", "V"), viewer.states())
+    }
+
+    @Test fun aStatusNamingTheNewInputMakesThePredecessorOwned() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.frames.emit(status("T"))
+        testScheduler.runCurrent()
+        val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE, MessageId("input"))
+        node.frames.emit(status("T", "input"))
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "T"), viewer.states())
+        release()
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "T", "turn_finished"), viewer.states())
     }
 
     @Test fun followingStatusWaitsForHeldTerminalAndClosesItsJournal() = runTest {
