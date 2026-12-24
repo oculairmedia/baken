@@ -39,7 +39,7 @@ class Inbox {
     try {
       return await bound(new Promise(resolve => {
         notify = () => {
-          const match = this.items.slice(from).find(predicate);
+          const match = this.items.slice(from).find(item => predicate(item));
           if (match) resolve(match);
         };
         this.listeners.add(notify);
@@ -51,14 +51,19 @@ class Inbox {
   }
 }
 
+function modelListing(url) {
+  if (url.endsWith('/models')) return {object: 'list', data: [{id: 'probe-model', object: 'model'}]};
+  if (url.startsWith('/api/')) return {models: [{name: 'probe-model', context_length: 128000}]};
+}
+
 function fakeModel(model) {
   let count = 0;
   return createServer(async (req,res)=>{
     try {
       let body=''; for await(const chunk of req) body+=chunk;
       const json=value=>{res.setHeader('Content-Type','application/json'); res.end(JSON.stringify(value));};
-      if(req.url.endsWith('/models')) return json({object:'list',data:[{id:'probe-model',object:'model'}]});
-      if(req.url.startsWith('/api/')) return json({models:[{name:'probe-model',context_length:128000}]});
+      const listing = modelListing(req.url);
+      if (listing) return json(listing);
       const data=JSON.parse(body);
       const text=JSON.stringify(data.messages.filter(m=>m.role==='user').at(-1)?.content);
       const n=++count;
@@ -104,7 +109,7 @@ function appServer(provider) {
       'env', '-u', 'NODE_OPTIONS', 'DISABLE_AUTOUPDATER=1', '/usr/bin/node', '--import', preload,
       entry, 'server', '--backend', 'local', '--listen', 'ws://127.0.0.1:0'];
     child = spawn('systemd-run', args, {cwd: home, env: {
-      PATH: process.env.PATH, HOME: home, DISABLE_AUTOUPDATER: '1', LETTA_CONFIG_DIR: join(home, '.letta'),
+      PATH: '/usr/bin:/bin', HOME: home, DISABLE_AUTOUPDATER: '1', LETTA_CONFIG_DIR: join(home, '.letta'),
       LETTA_CLI_PATH_REAL: entry, LETTA_LOCAL_BACKEND_EXPERIMENTAL: '1', LETTA_LOCAL_BACKEND_DIR: join(home, 'state'),
       OLLAMA_BASE_URL: `http://127.0.0.1:${provider.address().port}/v1`, LETTA_DISABLE_TELEMETRY: '1',
     }});
