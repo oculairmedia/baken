@@ -17,7 +17,10 @@ sealed interface ServerTurnState {
     data object Unknown : ServerTurnState
     /** The server reported that no turn is running. */
     data object Idle : ServerTurnState
-    /** The server identified the exact running turn. */
+    /**
+     * The server identified the exact running turn.
+     * @property id The turn a Stop must name.
+     */
     data class Running(val id: AppServerTurnId) : ServerTurnState
 }
 
