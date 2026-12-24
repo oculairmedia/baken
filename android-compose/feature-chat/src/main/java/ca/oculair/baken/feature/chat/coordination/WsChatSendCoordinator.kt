@@ -188,12 +188,6 @@ internal class WsChatSendCoordinator(
     /** Sends that publish their identity and the runs they start (voice mode follows its replies by them). */
     val identifiedSend: ca.oculair.baken.data.chat.sentruns.IdentifiedChatSend get() = delegate.identifiedSend
 
-    /** Stops the active turn; null when there is none. See [ca.oculair.baken.data.chat.send.ChatSendCoordinator.cancel]. */
-    fun cancel() = delegate.cancel()
-
-    /** [cancel], awaited; see [ca.oculair.baken.data.chat.send.ChatSendCoordinator.stopActiveTurn]. */
-    suspend fun stopActiveTurn() = delegate.stopActiveTurn()
-
     /** letta-mobile-1n5py: the send queue; the UI reads the visible one from [ChatUiState.sendQueue]. */
     val sendQueue: ChatSendQueueControls get() = delegate.sendQueue
 

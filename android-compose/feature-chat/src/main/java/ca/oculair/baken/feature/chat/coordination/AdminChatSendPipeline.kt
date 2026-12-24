@@ -125,7 +125,7 @@ internal class AdminChatSendPipeline(
      */
     val chatSendStrategySelector: ChatSendStrategySelector by lazy {
         ChatSendStrategySelector(
-            ChatSendStrategy("channel", wsChatSendCoordinator::send) { wsChatSendCoordinator.stopActiveTurn() },
+            ChatSendStrategy("channel", wsChatSendCoordinator::send),
         )
     }
 

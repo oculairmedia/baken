@@ -2,7 +2,6 @@ package ca.oculair.baken.feature.chat.send
 
 import ca.oculair.baken.data.model.BackendKind
 import ca.oculair.baken.data.model.MessageContentPart
-import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import kotlinx.coroutines.Job
 
 internal data class ChatSendContext(
@@ -18,10 +17,6 @@ internal data class ChatSendContext(
 internal class ChatSendStrategy(
     val routeName: String,
     private val sendVia: (String, List<MessageContentPart.Image>) -> Job,
-    private val cancelVia: suspend () -> TurnStopOutcome,
 ) {
     fun send(text: String, attachments: List<MessageContentPart.Image>): Job = sendVia(text, attachments)
-
-    /** Stops the active turn and returns how the Stop ended (only [TurnStopOutcome.stopped] confirms it). */
-    suspend fun cancel(): TurnStopOutcome = cancelVia()
 }

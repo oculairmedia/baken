@@ -42957,10 +42957,8 @@ final class ca.oculair.baken.data.chat.send/ChatSendCoordinator { // ca.oculair.
     final val sendQueue // ca.oculair.baken.data.chat.send/ChatSendCoordinator.sendQueue|{}sendQueue[0]
         final fun <get-sendQueue>(): ca.oculair.baken.data.chat.send/ChatSendQueueControls // ca.oculair.baken.data.chat.send/ChatSendCoordinator.sendQueue.<get-sendQueue>|<get-sendQueue>(){}[0]
 
-    final fun cancel(): kotlinx.coroutines/Deferred<ca.oculair.baken.data.transport.api/TurnStopOutcome>? // ca.oculair.baken.data.chat.send/ChatSendCoordinator.cancel|cancel(){}[0]
     final fun send(kotlin/String, kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image> = ...): kotlinx.coroutines/Job // ca.oculair.baken.data.chat.send/ChatSendCoordinator.send|send(kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>){}[0]
     final suspend fun handleEvent(ca.oculair.baken.data.transport/WsTimelineEvent) // ca.oculair.baken.data.chat.send/ChatSendCoordinator.handleEvent|handleEvent(ca.oculair.baken.data.transport.WsTimelineEvent){}[0]
-    final suspend fun stopActiveTurn(): ca.oculair.baken.data.transport.api/TurnStopOutcome // ca.oculair.baken.data.chat.send/ChatSendCoordinator.stopActiveTurn|stopActiveTurn(){}[0]
 }
 
 final class ca.oculair.baken.data.chat.send/ChatSendEventSubscription { // ca.oculair.baken.data.chat.send/ChatSendEventSubscription|null[0]
@@ -78282,7 +78280,6 @@ final class ca.oculair.baken.data.transport/WsChatBridge { // ca.oculair.baken.d
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.transport/ChannelTransportState> // ca.oculair.baken.data.transport/WsChatBridge.state.<get-state>|<get-state>(){}[0]
 
     final fun bye(): kotlin/Boolean // ca.oculair.baken.data.transport/WsChatBridge.bye|bye(){}[0]
-    final fun cancel(kotlin/String): kotlinx.coroutines/Deferred<ca.oculair.baken.data.transport.api/TurnStopOutcome>? // ca.oculair.baken.data.transport/WsChatBridge.cancel|cancel(kotlin.String){}[0]
     final fun hasActiveChatTurn(kotlin/String): kotlin/Boolean // ca.oculair.baken.data.transport/WsChatBridge.hasActiveChatTurn|hasActiveChatTurn(kotlin.String){}[0]
     final fun isConnected(): kotlin/Boolean // ca.oculair.baken.data.transport/WsChatBridge.isConnected|isConnected(){}[0]
     final fun probeNow() // ca.oculair.baken.data.transport/WsChatBridge.probeNow|probeNow(){}[0]

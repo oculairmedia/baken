@@ -92,10 +92,9 @@ class WsChatSendCoordinatorQueueTest {
         rig.coordinator.send("two").join()
 
         rig.activeConversation = "conv-a"
-        assertTrue(rig.coordinator.cancel() != null)
+        rig.coordinator.sendQueue.holdForStop(QueueConversationId("conv-a"))(true)
         advanceUntilIdle()
 
-        verify(exactly = 1) { rig.bridge.cancel("conv-a") }
         assertEquals(true, rig.queueOf("conv-a")?.paused)
         assertEquals(false, rig.queueOf("conv-b")?.paused)
         assertTrue(rig.timeline.failedLocals.isEmpty())
@@ -105,12 +104,12 @@ class WsChatSendCoordinatorQueueTest {
     fun `a rejected stop leaves the queue running into the next turn`() = runTest {
         val rig = QueueRig(
             this,
-            BridgeScript(sendResults = listOf(false, true), cancelResult = null),
+            BridgeScript(sendResults = listOf(false, true)),
             activeConversation = "conv-a",
         )
         rig.coordinator.send("one").join()
 
-        assertEquals(null, rig.coordinator.cancel())
+        rig.coordinator.sendQueue.holdForStop(QueueConversationId("conv-a"))(false)
         advanceUntilIdle()
         assertEquals(false, rig.queueOf("conv-a")?.paused)
 
@@ -129,7 +128,6 @@ class WsChatSendCoordinatorQueueTest {
 
         rig.coordinator.sendQueue.sendNow(second.id).join()
         runCurrent()
-        verify(exactly = 0) { rig.bridge.cancel(any()) }
         assertEquals(listOf("conv-1"), rig.exactStops)
         assertEquals(listOf("second", "first"), rig.visibleQueueTexts())
 
@@ -143,8 +141,6 @@ class WsChatSendCoordinatorQueueTest {
     /** How the fake bridge answers: send acceptance in order, and whether a Stop is accepted. */
     private data class BridgeScript(
         val sendResults: List<Boolean>,
-        val cancelResult: ca.oculair.baken.data.transport.api.TurnStopOutcome? =
-            ca.oculair.baken.data.transport.api.TurnStopOutcome.Stopped,
     )
 
     /** One coordinator over a scripted bridge whose turn stays live until [finishTurn]. */
@@ -222,7 +218,6 @@ class WsChatSendCoordinatorQueueTest {
             every { isConnected() } returns true
             coEvery { awaitConnected() } returns WsConnectionState.Connected(a2uiEnabled = false, catalog = null)
             every { send(any(), any(), any(), any(), any(), any()) } returnsMany script.sendResults
-            every { cancel(any()) } answers { script.cancelResult?.let { kotlinx.coroutines.CompletableDeferred(it) } }
             every { hasActiveChatTurn(any()) } answers { busy() }
         }
 

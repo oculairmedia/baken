@@ -34,7 +34,4 @@ internal class ChatSendStrategySelector(
         )
         return channelStrategy.send(text, attachments)
     }
-
-    /** Stops the active turn through the channel route; see [ChatSendStrategy.cancel]. */
-    suspend fun cancel(): ca.oculair.baken.data.transport.api.TurnStopOutcome = channelStrategy.cancel()
 }

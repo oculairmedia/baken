@@ -19180,14 +19180,12 @@ public final class ca/oculair/baken/data/chat/runtime/SubagentStack {
 public final class ca/oculair/baken/data/chat/send/ChatSendCoordinator {
 	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/transport/WsChatBridge;Lca/oculair/baken/data/timeline/api/TimelineExternalTransportWriter;Lca/oculair/baken/data/repository/api/IConversationRepository;Lca/oculair/baken/data/chat/send/ChatSendUiSink;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
 	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/transport/WsChatBridge;Lca/oculair/baken/data/timeline/api/TimelineExternalTransportWriter;Lca/oculair/baken/data/repository/api/IConversationRepository;Lca/oculair/baken/data/chat/send/ChatSendUiSink;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun cancel ()Lkotlinx/coroutines/Deferred;
 	public final fun getEventSubscription ()Lca/oculair/baken/data/chat/send/ChatSendEventSubscription;
 	public final fun getIdentifiedSend ()Lca/oculair/baken/data/chat/sentruns/IdentifiedChatSend;
 	public final fun getSendQueue ()Lca/oculair/baken/data/chat/send/ChatSendQueueControls;
 	public final fun handleEvent (Lca/oculair/baken/data/transport/WsTimelineEvent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun send (Ljava/lang/String;Ljava/util/List;)Lkotlinx/coroutines/Job;
 	public static synthetic fun send$default (Lca/oculair/baken/data/chat/send/ChatSendCoordinator;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
-	public final fun stopActiveTurn (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/chat/send/ChatSendEventSubscription {
@@ -74954,7 +74952,6 @@ public final class ca/oculair/baken/data/transport/WsChatBridge {
 	public fun <init> (Lca/oculair/baken/data/transport/api/IChannelTransport;)V
 	public final fun awaitConnected (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun bye ()Z
-	public final fun cancel (Ljava/lang/String;)Lkotlinx/coroutines/Deferred;
 	public final fun connect (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun disconnect (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAgentScopes ()Lca/oculair/baken/data/transport/AgentEventScopes;

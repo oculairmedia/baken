@@ -25,12 +25,10 @@ import ca.oculair.baken.data.transport.WsConnectionState
 import ca.oculair.baken.data.transport.WsTimelineEvent
 import ca.oculair.baken.data.transport.api.ActiveTurnSteeringOutcome
 import ca.oculair.baken.data.transport.api.RedialWhileTurnActive
-import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.backendUrlTelemetryDescriptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -483,22 +481,6 @@ class ChatSendCoordinator(
         }
         return config
     }
-
-    /**
-     * Stops the active conversation's turn. Null when it has none; otherwise the turn's output stops
-     * at once and the returned value completes with the server's answer (see [ca.oculair.baken.data.transport.api.IChannelTransport.cancel]).
-     */
-    fun cancel(): Deferred<TurnStopOutcome>? {
-        val conversationId = activeConversationId() ?: turnRegistry.lastActiveConversationId ?: return null
-        return queueDriver.stop(QueueConversationId(conversationId))
-    }
-
-    /**
-     * [cancel], awaited: the server's answer for the active turn, or [TurnStopOutcome.NO_ACTIVE_TURN]
-     * when there is none.
-     */
-    suspend fun stopActiveTurn(): TurnStopOutcome =
-        cancel()?.await() ?: TurnStopOutcome.NotStopped(TurnStopOutcome.NO_ACTIVE_TURN)
 
     private suspend fun dispatchPendingSend(
         pending: QueuedChatSend,

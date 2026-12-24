@@ -7,9 +7,7 @@ import ca.oculair.baken.util.Telemetry
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
-import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -27,9 +25,6 @@ internal interface QueuedSendTurns {
 
     /** The transport still owns a turn for [conversationId]. */
     fun hasActiveTurn(conversationId: QueueConversationId): Boolean
-
-    /** Asks the transport to stop [conversationId]'s turn; null when it had none to stop. */
-    fun abortTurn(conversationId: QueueConversationId): Deferred<TurnStopOutcome>?
 
     /** Stops the reply observed for this conversation. */
     suspend fun stopRunningReply(conversationId: QueueConversationId): RunningReplyStop
@@ -97,16 +92,6 @@ internal class QueuedSendDriver(
     suspend fun submitLocked(item: QueuedChatSend): Int? =
         if (!queue.hasItems(item.conversationId) && turns.dispatch(item, clearComposer = true)) null
         else enqueueLocked(item)
-
-    /**
-     * A user Stop, dispatched synchronously: the queue pauses only when the transport had a turn to
-     * stop. The returned value completes with how that Stop ended; null when there was no turn.
-     */
-    fun stop(conversationId: QueueConversationId): Deferred<TurnStopOutcome>? {
-        val outcome = turns.abortTurn(conversationId) ?: return null
-        onStopped(conversationId)
-        return outcome
-    }
 
     /** Move and edit requests use the same lock and FIFO as submitted messages. */
     @OptIn(ExperimentalUuidApi::class)

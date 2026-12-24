@@ -2,13 +2,11 @@ package ca.oculair.baken.data.chat.send
 
 import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
-import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.TelemetryRecorder
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -20,8 +18,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -292,20 +288,6 @@ class QueuedSendDriverTest {
         assertEquals(listOf("next"), rig.queuedTexts())
         rig.finishTurn()
         assertEquals(listOf("head", "next"), rig.turns.dispatched)
-    }
-
-    @Test
-    fun stopPausesOnlyWhenTheTransportAcceptsIt() = runTest {
-        val rig = rig(busy = true)
-        rig.enqueue("head")
-        rig.turns.busy = false
-        assertNull(rig.driver.stop(CONV))
-        assertFalse(rig.queue.isPaused(CONV))
-        rig.turns.busy = true
-        assertNotNull(rig.driver.stop(CONV))
-        assertTrue(rig.queue.isPaused(CONV))
-        rig.finishTurn()
-        assertTrue(rig.turns.dispatched.isEmpty())
     }
 
     @Test
@@ -595,14 +577,10 @@ class QueuedSendDriverTest {
 
         override suspend fun <T> serialized(block: suspend () -> T): T = lock.withLock { block() }
         override fun hasActiveTurn(conversationId: QueueConversationId): Boolean = busy
-        // Like the transport: an outcome only for a conversation with an active turn.
-        override suspend fun stopRunningReply(conversationId: QueueConversationId): RunningReplyStop =
-            if (hasActiveTurn(conversationId) && abortTurn(conversationId) != null) RunningReplyStop.Accepted
-            else RunningReplyStop.Idle
-
-        override fun abortTurn(conversationId: QueueConversationId): Deferred<TurnStopOutcome>? {
+        override suspend fun stopRunningReply(conversationId: QueueConversationId): RunningReplyStop {
+            if (!busy) return RunningReplyStop.Idle
             aborted += conversationId
-            return if (busy) CompletableDeferred(TurnStopOutcome.Stopped) else null
+            return RunningReplyStop.Accepted
         }
         override suspend fun dispatch(item: QueuedChatSend, clearComposer: Boolean): Boolean {
             attempts += item

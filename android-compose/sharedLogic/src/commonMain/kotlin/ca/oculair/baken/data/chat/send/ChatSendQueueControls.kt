@@ -4,10 +4,8 @@ import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.transport.WsChatBridge
-import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import ca.oculair.baken.util.Telemetry
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -57,7 +55,6 @@ internal class CoordinatorQueueTurns(
     override fun hasActiveTurn(conversationId: QueueConversationId): Boolean =
         bridge.hasActiveChatTurn(conversationId.value)
 
-    override fun abortTurn(conversationId: QueueConversationId): Deferred<TurnStopOutcome>? = bridge.cancel(conversationId.value)
 
     override suspend fun stopRunningReply(conversationId: QueueConversationId) = stopReply(conversationId)
 
