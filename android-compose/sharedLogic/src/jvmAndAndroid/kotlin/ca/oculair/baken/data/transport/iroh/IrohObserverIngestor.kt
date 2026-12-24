@@ -277,8 +277,9 @@ internal class IrohObserverIngestor(
 
     private fun observeUnknown(scope: AppServerRuntimeScope, generation: Long) {
         observedTurns.markUncertain(ConversationId(scope.conversationId), scope.agentId)
-        val replay = replayedTurns?.current(generation, scope.conversationId) ?: return
-        if (replay.agentId.value == scope.agentId) replayedTurns.finish(generation, replay, HostTurnState.Unobserved)
+        val replays = replayedTurns ?: return
+        val replay = replays.current(generation, scope.conversationId) ?: return
+        if (replay.agentId.value == scope.agentId) replays.finish(generation, replay, HostTurnState.Unobserved)
     }
 
     private suspend fun observeIdleLoop(
