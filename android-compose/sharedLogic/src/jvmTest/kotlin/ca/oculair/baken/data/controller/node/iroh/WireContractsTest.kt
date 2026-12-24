@@ -57,6 +57,17 @@ class WireContractsTest {
     }
 
     @Test
+    fun turnAuthorityExamplesDistinguishImplementedAndPlannedOperations() {
+        val fixture = File(root, "docs/reference/contracts/turn.command/turn-authority-v1.json")
+        val doc = Json.parseToJsonElement(fixture.readText()).jsonObject
+        fun operations(group: String) = doc.getValue(group).jsonArray.map {
+            it.jsonObject.getValue("params").jsonObject.getValue("op").jsonPrimitive.content
+        }.toSet()
+        assertEquals(setOf("stop"), operations("independent_examples"))
+        assertEquals(setOf("send", "approve", "remove", "resume", "tool_result"), operations("planned_examples"))
+    }
+
+    @Test
     fun everyRegisteredMethodHasAContractOrAnUncoveredBaselineEntry() = runTest {
         withRouter(AppServerControllerState.Connected) { router ->
             val baseline = File(root, "scripts/ci/wire-contract-uncovered-baseline.txt").readLines()

@@ -80418,6 +80418,13 @@ public final class ca/oculair/baken/data/transport/appserver/turn/AppServerStopO
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/transport/appserver/turn/AppServerStopOutcome$Unsupported : ca/oculair/baken/data/transport/appserver/turn/AppServerStopOutcome {
+	public static final field INSTANCE Lca/oculair/baken/data/transport/appserver/turn/AppServerStopOutcome$Unsupported;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/data/transport/appserver/turn/AppServerTurnId {
 	public static final field Companion Lca/oculair/baken/data/transport/appserver/turn/AppServerTurnId$Companion;
 	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/turn/AppServerTurnId;

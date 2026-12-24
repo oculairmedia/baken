@@ -8,9 +8,12 @@ sealed interface AppServerStopOutcome {
     data object StaleTurn : AppServerStopOutcome
     /** The App Server answered that it cancelled nothing, without naming the turn stale. */
     data object NotStopped : AppServerStopOutcome
-    /** The App Server refused the request with [error]. */
+    /** This connection did not advertise exact-turn cancellation; nothing was sent. */
+    data object Unsupported : AppServerStopOutcome
+
+    /** The request was refused or could not be sent. */
     data class Failed(
-        /** The App Server's message, if it sent one. */
+        /** The upstream error or a local reason, if available. */
         val error: String?,
     ) : AppServerStopOutcome
     /** No matching answer arrived, so it is unknown whether the turn was cancelled. */

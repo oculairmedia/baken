@@ -134,7 +134,7 @@ internal class AppServerRequestRegistry(
         await: suspend () -> T,
     ): T = coroutineScope {
         synchronized(lock) {
-            check(!failed) { "generation already failed" }
+            if (failed) throw AppServerGenerationFailedException()
             check(requestId !in pending) {
                 "duplicate request_id: $requestId"
             }
@@ -283,3 +283,6 @@ class AppServerRequestTimeoutException(
 class AppServerRequestFailedException(
     cause: Throwable,
 ) : Exception("request failed: ${cause.message}", cause)
+
+/** Registration was refused before any request could be sent. */
+internal class AppServerGenerationFailedException : IllegalStateException("generation already failed")

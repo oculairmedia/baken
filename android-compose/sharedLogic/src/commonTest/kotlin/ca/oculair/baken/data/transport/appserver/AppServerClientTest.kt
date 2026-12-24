@@ -1,6 +1,11 @@
 package ca.oculair.baken.data.transport.appserver
 
 import app.cash.turbine.test
+import ca.oculair.baken.data.controller.reconnect.AppServerClientGeneration
+import ca.oculair.baken.data.controller.reconnect.ReconnectingAppServerClient
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.CompactAgentProfile
@@ -38,6 +43,65 @@ import kotlinx.serialization.json.put
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppServerClientTest {
     @Test
+    fun namedStopRefusesMissingFalseMalformedOrUndiscoveredCapability() = runTest {
+        listOf(null, "{}", "{\"turn_authority_v1\":false}", "{\"turn_authority_v1\":\"true\"}").forEach { caps ->
+            val transport = FakeAppServerTransport()
+            val client = DefaultAppServerClient(transport, parentScope = backgroundScope, requestTimeoutMs = 100)
+            transport.answerStopInfo(caps)
+            if (caps != null) client.appServerInfo(AppServerCommand.AppServerInfo("info"))
+            val result = client.abortTurn(AppServerRuntimeScope("a", "c"), AppServerTurnId("T"), RequestId("stop"))
+            assertEquals(AppServerStopOutcome.Unsupported, result)
+            assertTrue(transport.sentControlCommands.none { it is AppServerCommand.AbortMessage })
+        }
+    }
+
+    @Test
+    fun namedStopWhileReconnectClientIsNotReadyWasNotSent() = runTest {
+        val client = ReconnectingAppServerClient(connect = { error("must not connect") })
+        assertEquals(AppServerStopOutcome.Failed("not_sent"), client.stopNamedTurn())
+    }
+
+    @Test
+    fun namedStopOnFailedRegistryWasNotSent() = runTest {
+        val transport = FakeAppServerTransport()
+        val client = DefaultAppServerClient(transport, parentScope = backgroundScope)
+        discoverStop(client, transport)
+        transport.connectedState.value = false
+        runCurrent()
+        assertEquals(AppServerStopOutcome.Failed("not_sent"), client.stopNamedTurn())
+        assertTrue(transport.sentControlCommands.none { it is AppServerCommand.AbortMessage })
+    }
+
+    @Test
+    fun namedStopDoesNotReuseCapabilityAfterReconnect() = runTest {
+        val first = FakeAppServerTransport()
+        val second = FakeAppServerTransport()
+        val state = MutableStateFlow<AppServerConnectionState>(AppServerConnectionState.Ready)
+        val initial = DefaultAppServerClient(first, parentScope = backgroundScope)
+        val successor = DefaultAppServerClient(second, parentScope = backgroundScope, requestTimeoutMs = 100)
+        discoverStop(initial, first)
+        val generations = listOf(
+            AppServerClientGeneration(initial, state, {}),
+            AppServerClientGeneration(successor, MutableStateFlow(AppServerConnectionState.Ready), {}),
+        ).iterator()
+        val client = ReconnectingAppServerClient(connect = { generations.next() }, sleep = {})
+        client.start(backgroundScope)
+        runCurrent()
+        assertEquals(true, client.serverInfo.value?.capability("turn_authority_v1"))
+        state.value = AppServerConnectionState.Failed(terminal = false, reason = "test disconnect")
+        runCurrent()
+        assertEquals(null, client.serverInfo.value)
+        val routed = DualLaneAppServerClient(runtime = client, admin = initial)
+        repeat(2) { assertEquals(AppServerStopOutcome.Unsupported, routed.stopNamedTurn()) }
+        assertTrue(first.sentControlCommands.none { it is AppServerCommand.AbortMessage })
+        assertEquals(1, second.sentControlCommands.filterIsInstance<AppServerCommand.AppServerInfo>().size)
+        assertTrue(second.sentControlCommands.none { it is AppServerCommand.AbortMessage })
+    }
+
+    private suspend fun AppServerClient.stopNamedTurn() =
+        abortTurn(AppServerRuntimeScope("a", "c"), AppServerTurnId("T"), RequestId("stop"))
+
+    @Test
     fun abortTurnChecksRequestAndRuntimeAndReportsOutcome() = runTest {
         val transport = FakeAppServerTransport()
         val client = DefaultAppServerClient(transport, parentScope = backgroundScope, requestTimeoutMs = 1_000)
@@ -45,7 +109,10 @@ class AppServerClientTest {
         val turn = AppServerTurnId("T")
         val refused = AppServerInboundFrame.AbortMessageResponse("stop", scope, aborted = false, success = true)
         suspend fun stop(reply: AppServerInboundFrame.AbortMessageResponse): AppServerStopOutcome {
-            transport.onControlCommand = {
+            transport.answerStopInfo("""{"turn_authority_v1":true}""")
+            val answerInfo = transport.onControlCommand
+            transport.onControlCommand = command@{
+                if (it is AppServerCommand.AppServerInfo) return@command answerInfo(it)
                 assertEquals(AppServerCommand.AbortMessage(scope, "stop", turnId = turn), it)
                 transport.emitControl(refused.copy(requestId = "other", aborted = true))
                 transport.emitControl(refused.copy(runtime = scope.copy(agentId = "other"), aborted = true))
@@ -59,14 +126,18 @@ class AppServerClientTest {
         assertEquals(AppServerStopOutcome.Stopped, stop(refused.copy(aborted = true)))
         val failed = refused.copy(success = false, reason = "stale_turn", error = "inactive")
         assertEquals(AppServerStopOutcome.Failed("inactive"), stop(failed))
+        assertEquals(5, transport.sentControlCommands.filterIsInstance<AppServerCommand.AbortMessage>().size)
+        assertEquals(1, transport.sentControlCommands.filterIsInstance<AppServerCommand.AppServerInfo>().size)
     }
 
     @Test
     fun abortTurnRemainsPendingOnTimeoutOrDisconnect() = runTest {
         val transport = FakeAppServerTransport()
         val client = DefaultAppServerClient(transport, parentScope = backgroundScope, requestTimeoutMs = 1_000)
+        discoverStop(client, transport)
         val scope = AppServerRuntimeScope("agent", "conv")
         val turn = AppServerTurnId("T")
+        transport.onControlCommand = {}
         assertEquals(AppServerStopOutcome.Pending, client.abortTurn(scope, turn, RequestId("timeout")))
         transport.onControlCommand = { transport.connectedState.value = false }
         assertEquals(AppServerStopOutcome.Pending, client.abortTurn(scope, turn, RequestId("disconnect")))
@@ -572,3 +643,18 @@ private fun streamDelta(): AppServerInboundFrame.StreamDelta =
             put("message_type", "stop_reason")
         },
     )
+
+private suspend fun discoverStop(client: AppServerClient, transport: FakeAppServerTransport) {
+    transport.answerStopInfo("""{"turn_authority_v1":true}""")
+    client.appServerInfo(AppServerCommand.AppServerInfo("info"))
+}
+
+private fun FakeAppServerTransport.answerStopInfo(capabilities: String?) {
+    onControlCommand = { command ->
+        if (command is AppServerCommand.AppServerInfo && capabilities != null) {
+            emitControl(AppServerInboundFrame.AppServerInfoResponse(
+                command.requestId, true, capabilities = Json.parseToJsonElement(capabilities).jsonObject,
+            ))
+        }
+    }
+}

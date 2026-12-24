@@ -10,6 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.MutableStateFlow
+import ca.oculair.baken.data.transport.appserver.AppServerInfoData
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -26,6 +28,11 @@ internal fun stopParams(turn: String? = "T") = buildJsonObject {
 }
 
 internal class StopClient : AppServerClient by FakeNativeClient() {
+    override val serverInfo = MutableStateFlow<AppServerInfoData?>(
+        AppServerInfoData(
+            capabilities = buildJsonObject { put("turn_authority_v1", true) },
+        ),
+    )
     val commands = mutableListOf<AppServerCommand.AbortMessage>()
     var reply: AbortMessageResponse? = AbortMessageResponse("", AppServerRuntimeScope("a", "c"), true, true)
 
@@ -48,6 +55,13 @@ class TurnCommandTest {
         val frame = Json.parseToJsonElement(router.dispatch(request)).jsonObject
         assertEquals(JsonPrimitive("outer"), frame["request_id"])
         return frame
+    }
+
+    @Test
+    fun unsupportedStopReturnsRejectedWithoutSending() = runTest {
+        client.serverInfo.value = null
+        assertEquals(Json.parseToJsonElement("""{"key":"k1","status":"rejected","code":"unsupported"}"""), call()["result"])
+        assertTrue(client.commands.isEmpty())
     }
 
     @Test

@@ -304,6 +304,11 @@ class DefaultAppServerClient(
      * Updated automatically after a successful [appServerInfo] call. Null until
      * discovery completes.
      */
+    private val stopDiscovery = NamedStopDiscovery()
+
+    /** Probe at most once for named Stop on this client generation. */
+    internal suspend fun discoverNamedStop() = stopDiscovery.discover(this)
+
     private val _serverInfo = MutableStateFlow<AppServerInfoData?>(null)
     override val serverInfo: StateFlow<AppServerInfoData?> = _serverInfo.asStateFlow()
 

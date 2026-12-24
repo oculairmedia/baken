@@ -22761,6 +22761,12 @@ sealed interface ca.oculair.baken.data.transport.appserver.turn/AppServerStopOut
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Stopped.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Stopped.toString|toString(){}[0]
     }
+
+    final object Unsupported : ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome { // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Unsupported|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Unsupported.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Unsupported.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.transport.appserver.turn/AppServerStopOutcome.Unsupported.toString|toString(){}[0]
+    }
 }
 
 sealed interface ca.oculair.baken.data.transport.appserver/AppServerApprovalResponseDecision { // ca.oculair.baken.data.transport.appserver/AppServerApprovalResponseDecision|null[0]

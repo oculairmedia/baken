@@ -5,81 +5,12 @@
       "params": {
         "agent_id": "a",
         "conversation_id": "c",
-        "key": "k0",
-        "op": "send",
-        "text": "hi",
-        "attachments": []
-      },
-      "result": {
-        "key": "k0",
-        "status": "accepted"
-      }
-    },
-    {
-      "params": {
-        "agent_id": "a",
-        "conversation_id": "c",
         "key": "k1",
         "op": "stop",
         "turn": "T"
       },
       "result": {
         "key": "k1",
-        "status": "accepted"
-      }
-    },
-    {
-      "params": {
-        "agent_id": "a",
-        "conversation_id": "c",
-        "key": "k2",
-        "op": "approve",
-        "turn": "T",
-        "call": "A",
-        "allow": true
-      },
-      "result": {
-        "key": "k2",
-        "status": "accepted"
-      }
-    },
-    {
-      "params": {
-        "agent_id": "a",
-        "conversation_id": "c",
-        "key": "k3",
-        "op": "remove",
-        "client_message_id": "k0"
-      },
-      "result": {
-        "key": "k3",
-        "status": "accepted"
-      }
-    },
-    {
-      "params": {
-        "agent_id": "a",
-        "conversation_id": "c",
-        "key": "k6",
-        "op": "resume"
-      },
-      "result": {
-        "key": "k6",
-        "status": "accepted"
-      }
-    },
-    {
-      "params": {
-        "agent_id": "a",
-        "conversation_id": "c",
-        "key": "k8",
-        "op": "tool_result",
-        "turn": "T",
-        "call": "D",
-        "result": "ok"
-      },
-      "result": {
-        "key": "k8",
         "status": "accepted"
       }
     }
@@ -93,6 +24,11 @@
       "key": "k1",
       "status": "rejected",
       "code": "stale_turn"
+    },
+    {
+      "key": "k1",
+      "status": "rejected",
+      "code": "unsupported"
     }
   ],
   "entry_examples": [
@@ -273,6 +209,77 @@
       "name": "Upgrade",
       "drive": "upgrade populated stores; revoke one viewer",
       "expect": "history memory pairing intact; no further read or write by revoked viewer"
+    }
+  ],
+  "planned_examples": [
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k0",
+        "op": "send",
+        "text": "hi",
+        "attachments": []
+      },
+      "result": {
+        "key": "k0",
+        "status": "accepted"
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k2",
+        "op": "approve",
+        "turn": "T",
+        "call": "A",
+        "allow": true
+      },
+      "result": {
+        "key": "k2",
+        "status": "accepted"
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k3",
+        "op": "remove",
+        "client_message_id": "k0"
+      },
+      "result": {
+        "key": "k3",
+        "status": "accepted"
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k6",
+        "op": "resume"
+      },
+      "result": {
+        "key": "k6",
+        "status": "accepted"
+      }
+    },
+    {
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k8",
+        "op": "tool_result",
+        "turn": "T",
+        "call": "D",
+        "result": "ok"
+      },
+      "result": {
+        "key": "k8",
+        "status": "accepted"
+      }
     }
   ]
 }

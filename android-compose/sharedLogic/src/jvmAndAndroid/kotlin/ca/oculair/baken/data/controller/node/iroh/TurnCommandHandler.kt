@@ -45,6 +45,7 @@ private fun AppServerStopOutcome.stopResult(key: String): JsonObject = buildJson
         AppServerStopOutcome.Pending -> put("status", "pending")
         AppServerStopOutcome.StaleTurn -> reject("stale_turn")
         AppServerStopOutcome.NotStopped -> reject("not_stopped")
+        AppServerStopOutcome.Unsupported -> reject("unsupported")
         is AppServerStopOutcome.Failed -> reject("abort_failed")
     }
 }
