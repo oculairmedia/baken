@@ -140,7 +140,7 @@ internal class ServerStartedTurnRelay(
             if (host.clientOwns(ConversationId(key.conversationId), run)) return
             openTurn(key, received.connectionGeneration)
         }
-        if (key !in journalLeases && delta["message_type"]?.toString() != "\"user_message\"") {
+        if (key !in journalLeases && (delta["message_type"] as? JsonPrimitive)?.contentOrNull != "user_message") {
             host.lifecycle.refresh(key)
         }
         seenAtMs[key] = nowMs()
@@ -157,8 +157,8 @@ internal class ServerStartedTurnRelay(
             val active = host.lifecycle.activeLease(key)
             val answered = checking.remove(key)
             when {
-                active != null && previous != null && active != previous -> close(key, false, "replaced")
-                active == null && status.phase == LoopPhase.WaitingOnInput -> close(key, false, "idle_snapshot")
+                previous.isReplacedBy(active) -> close(key, false, "replaced")
+                status.isIdleSnapshot(active) -> close(key, false, "idle_snapshot")
                 else -> {
                     if (active != null) journalLeases[key] = active
                     if (answered) seenAtMs[key] = nowMs()
@@ -328,3 +328,7 @@ internal const val SILENCE_CHECK_MS = 30_000L
 
 /** A server-started turn with no frame for this long lost its `turn_finished`: the engine's turn idle bound. */
 internal const val SERVER_TURN_SILENCE_MS = 300_000L
+
+private fun String?.isReplacedBy(active: String?): Boolean = this != null && active != null && this != active
+
+private fun AppServerLoopStatus.isIdleSnapshot(active: String?): Boolean = active == null && phase == LoopPhase.WaitingOnInput

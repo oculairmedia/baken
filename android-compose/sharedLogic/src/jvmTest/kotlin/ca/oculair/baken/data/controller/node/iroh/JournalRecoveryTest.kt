@@ -47,6 +47,20 @@ class JournalRecoveryTest {
         assertEquals("false", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
     }
 
+    @Test fun silenceSyncCanConfirmTheSameLease() = runTest {
+        val node = startedTurnNode { emptySet() }
+        node.snapshot = decode(loopStatus(LoopPhase.ProcessingResponse, listOf(RUN)))
+        node.serveSync()
+        serverStartedTurn().take(3).forEach { node.frames.emit(it) }
+        testScheduler.advanceTimeBy(SERVER_TURN_SILENCE_MS + SILENCE_CHECK_MS)
+        testScheduler.runCurrent()
+        assertEquals(1, node.syncs)
+        assertEquals("stream_delta", journalEntries(node.journal).last().kind)
+        node.frames.emit(turnFinished())
+        testScheduler.runCurrent()
+        assertEquals("true", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
+    }
+
     @Test fun unansweredSyncDoesNotSpinOrClaimAnEnd() = runTest {
         val node = startedTurnNode { emptySet() }
         node.serveSync()

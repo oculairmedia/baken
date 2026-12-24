@@ -80,7 +80,15 @@ internal class ServerStartedTurnNode(
             snapshot?.let { status ->
                 pending?.let { frames.emit(ServerStartedTurnFixtures.onWire(it)) }
                 frames.emit(ServerStartedTurnFixtures.onWire(status))
-                responses += "sync_response"
+                val reply = buildJsonObject {
+                    put("type", JsonPrimitive("sync_response"))
+                    put("runtime", status.raw.getValue("runtime"))
+                    put("request_id", JsonPrimitive("fixture-sync-$syncs"))
+                    put("success", JsonPrimitive(true))
+                }
+                val ack = AppServerProtocol.decodeFrame(reply.toString(), AppServerChannel.Control)
+                frames.emit(ack)
+                responses += requireNotNull(ack.frame.type)
             }
         }
     }
@@ -231,7 +239,7 @@ internal object ServerStartedTurnFixtures {
                 ),
             ),
         ),
-        // /tmp/stop-p6-probe.log:15-33: user echo, working status, reply, usage, stop, idle, terminal.
+        // /tmp/stop-p6c-cron.log:18-33: user echo, working status, reply, usage, stop, idle, terminal.
         loopStatus(LoopPhase.ProcessingResponse, listOf(RUN)),
         assistant(REPLY),
         frame(
