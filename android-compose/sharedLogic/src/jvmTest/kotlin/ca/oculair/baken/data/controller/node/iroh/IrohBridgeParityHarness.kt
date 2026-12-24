@@ -154,7 +154,6 @@ internal class FakePhoneLink(
         val lifecycle = host.lifecycle
         val initial = lease ?: AppServerTurnId("fixture-lease")
         val starting = lifecycleFrame("update_loop_status", 0, initial)
-        lifecycle.apply(runtime, starting, TurnFanoutDelivery(viewersFor = { emptySet() }))
         val source = controller.observeRuntimeFrames()
         val subscription = writeScope.launch(start = CoroutineStart.LAZY) {
             if (source == null) {
@@ -166,6 +165,9 @@ internal class FakePhoneLink(
             protocol.lifecycle = lifecycle
             val driving = controllerRunning(source) { turn ->
                 controller.runTurn(turn).onStart {
+                    // The App Server names this turn only after the relay has sent its input. Reported
+                    // earlier, it would be a predecessor, whose end the relay does not hold.
+                    lifecycle.apply(runtime, starting, TurnFanoutDelivery(viewersFor = { emptySet() }))
                     subscription.start()
                     kotlinx.coroutines.yield()
                 }
