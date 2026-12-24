@@ -246,7 +246,7 @@ class SingleLifecycleTest {
         host.lifecycle.register(CONVERSATION, slow) { true }
         host.lifecycle.apply(key, status("U"), host.lifecycle.delivery)
         testScheduler.runCurrent()
-        outcomes += healthy.states()
+        outcomes.addAll(healthy.states().filterNotNull())
         testScheduler.advanceTimeBy(30)
         return outcomes
     }
