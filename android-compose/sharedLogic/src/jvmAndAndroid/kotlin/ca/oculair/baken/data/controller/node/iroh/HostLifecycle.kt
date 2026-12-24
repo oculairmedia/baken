@@ -243,8 +243,9 @@ internal class HostLifecycle(
         }
     }
 
-    private fun send(viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject) =
+    private val send = { viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject ->
         writes.lifecycleFrame(viewer, key, fields, delivery.takeUnless { isInitiator(key, viewer) })
+    }
 
     private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
         state[key] = fields

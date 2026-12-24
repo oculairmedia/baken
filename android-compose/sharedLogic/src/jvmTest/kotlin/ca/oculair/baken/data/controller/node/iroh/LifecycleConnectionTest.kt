@@ -155,11 +155,7 @@ class LifecycleConnectionTest {
                 }
 
                 override suspend fun onRecovered(client: AppServerClient) {
-                    val turn = "T$attempt"
-                    if (attempt == 3) recoveryMayFinish.receive()
-                    if (attempt == 3) (client as FakeGenerationClient).emitted.emit(status(turn))
-                    if (attempt == 3) recoveryMayFinish.receive()
-                    if (attempt == 3) error("recovery failed after status")
+                    if (attempt == 3) failAfterFrame(client as FakeGenerationClient, recoveryMayFinish)
                     controller.markConnected()
                 }
             },
@@ -208,6 +204,13 @@ class LifecycleConnectionTest {
         generations[3].fail("last served transport dropped")
         testScheduler.runCurrent()
         assertEquals(received.map { it.connectionGeneration }, disconnects)
+    }
+
+    private suspend fun failAfterFrame(client: FakeGenerationClient, gate: Channel<Unit>) {
+        gate.receive()
+        client.emitted.emit(status("T3"))
+        gate.receive()
+        error("recovery failed after status")
     }
 
     private suspend fun signal(gate: Channel<Unit>, step: String) {
