@@ -206,8 +206,11 @@ internal class TurnBoundaryGate {
         return TurnBoundaryDecision.LoopIdle(status)
     }
 
-    private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus) =
-        frame.loopStatus.activeRunIds.isNotEmpty() || frame.loopStatus.status != LOOP_WAITING_ON_INPUT
+    private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean = when (frame.loopStatus.status) {
+        LoopPhase.Indeterminate.wire -> false
+        LOOP_WAITING_ON_INPUT -> frame.loopStatus.activeRunIds.isNotEmpty()
+        else -> true
+    }
 
     /**
      * A parked approval holds the turn open, unless the turn was aborted: nobody can answer it then,

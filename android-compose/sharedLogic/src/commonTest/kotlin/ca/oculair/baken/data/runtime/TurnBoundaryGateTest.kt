@@ -184,6 +184,18 @@ class TurnBoundaryGateTest {
     }
 
     @Test
+    fun unknownDoesNotConsumeThePreviousTerminalFence() {
+        gate.decideFrame(run1.assistantDelta())
+        gate.decideFrame(TestLoopState.WaitingOnInput.frame(), leaseRun = run1)
+        gate.beginLease(2)
+        assertEquals(TurnBoundaryDecision.Project, gate.decideFrame(TestLoopState.Unknown.frame()))
+        assertEquals("previous_turn_terminal", assertIs<TurnBoundaryDecision.Drop>(
+            gate.decideFrame(noRun.turnFinished(1)),
+        ).reason)
+        assertEquals(TurnBoundaryDecision.ProjectAuthoritative, gate.decideFrame(noRun.turnFinished(2)))
+    }
+
+    @Test
     fun aTurnEndedByTurnFinishedOwesNoLateTerminal() {
         gate.decideFrame(run1.assistantDelta())
         gate.decideFrame(run1.turnFinished(1), leaseRun = run1)

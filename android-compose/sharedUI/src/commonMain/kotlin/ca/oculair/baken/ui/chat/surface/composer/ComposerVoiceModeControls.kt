@@ -77,10 +77,10 @@ import org.jetbrains.compose.resources.stringResource
  * voice conversation"; on (listening, hearing, waiting, speaking) it sits on the primary container,
  * reads "Stop voice conversation" ("Stop speaking and listen" while the reply is spoken, since a
  * press then only interrupts it) and says which of those it is; after a failure it shows a crossed
- * microphone. A press goes to [VoiceModeHandle.press].
+ * microphone. A press invokes [onPress].
  */
 @Composable
-internal fun VoiceModeButton(handle: VoiceModeHandle, size: Dp, iconSize: Dp, modifier: Modifier = Modifier) {
+internal fun VoiceModeButton(handle: VoiceModeHandle, size: Dp, iconSize: Dp, onPress: () -> Unit) {
     val state by handle.state.collectAsState()
     val look = buttonLook(state)
     val description = stringResource(buttonDescription(state))
@@ -88,11 +88,11 @@ internal fun VoiceModeButton(handle: VoiceModeHandle, size: Dp, iconSize: Dp, mo
     val container by animateColorAsState(look.container, colorSpec(), label = "voiceModeContainer")
     val content by animateColorAsState(look.content, colorSpec(), label = "voiceModeContent")
     Box(
-        modifier = modifier
+        modifier = Modifier
             .size(size)
             .clip(CircleShape)
             .background(container)
-            .toggleable(value = state.active, role = Role.Button, onValueChange = { handle.press() })
+            .toggleable(value = state.active, role = Role.Button, onValueChange = { onPress() })
             .semantics {
                 contentDescription = description
                 stateDescription = stateText

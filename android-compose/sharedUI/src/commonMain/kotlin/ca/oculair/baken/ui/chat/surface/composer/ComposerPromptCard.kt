@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.ActionSeat
 import ca.oculair.baken.ui.components.attached.LettaAttachedStatus
 import ca.oculair.baken.ui.components.attached.LettaAttachedStatusFrame
 import ca.oculair.baken.ui.components.field.lettaField
@@ -183,19 +184,21 @@ private fun DockedBarRow(model: ComposerModel, onAttachImage: () -> Unit, fieldH
  */
 @Composable
 private fun ComposerTrailingActions(model: ComposerModel, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .padding(top = LettaDimens.Space.sm, end = LettaDimens.Space.sm)
-            .testTag(ComposerTestTags.TRAILING_ACTIONS),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ComposerVoiceModeButton(size = LettaDimens.Control.actionButton)
-        // Send brings its own gap, so with no draft the voice button rests flush at the end.
-        ComposerActionButton(
-            model,
-            Modifier.testTag(ComposerTestTags.SEND_SLOT),
-            leadingGap = if (hasVoiceMode()) LettaDimens.Space.sm else 0.dp,
-        )
+    ActionSeat {
+        Row(
+            modifier = modifier
+                .padding(top = LettaDimens.Space.sm, end = LettaDimens.Space.sm)
+                .testTag(ComposerTestTags.TRAILING_ACTIONS),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ComposerVoiceModeButton(size = LettaDimens.Control.actionButton, replacesStop = !model.composer.hasPayload)
+            // Send brings its own gap, so with no draft the voice button rests flush at the end.
+            ComposerActionButton(
+                model,
+                Modifier.testTag(ComposerTestTags.SEND_SLOT),
+                leadingGap = if (hasVoiceMode()) LettaDimens.Space.sm else 0.dp,
+            )
+        }
     }
 }
 

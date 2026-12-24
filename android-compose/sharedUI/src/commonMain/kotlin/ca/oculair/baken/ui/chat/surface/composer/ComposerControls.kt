@@ -1,6 +1,9 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
 import androidx.compose.animation.animateColorAsState
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatGuard
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.SeatDraft
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.TrackStopOffer
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
@@ -30,6 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -246,7 +251,7 @@ internal fun ComposerActionButton(
     seat: Dp = LettaDimens.Control.actionButton,
     leadingGap: Dp = 0.dp,
 ) {
-    val stops = model.decisions.action == ComposerAction.Stop
+    val stops = model.decisions.action != ComposerAction.Send
     Box {
         AnimatedVisibility(
             visible = stops || model.composer.hasPayload,
@@ -264,6 +269,7 @@ internal fun ComposerActionButton(
 
 @Composable
 private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
+    if (stops) TrackDrawnStop(model)
     val enabled = stops || model.decisions.sendEnabled
     val colors = actionButtonColors(stops = stops, enabled = enabled)
     val scale by animateFloatAsState(
@@ -273,7 +279,7 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
     )
     Surface(
         onClick = rememberActionPress(model, stops),
-        enabled = enabled,
+        enabled = enabled && model.decisions.action != ComposerAction.Stopping,
         modifier = Modifier
             .size(LettaDimens.Control.actionButton)
             .testTag(if (stops) ComposerTestTags.STOP else ComposerTestTags.SEND)
@@ -297,13 +303,29 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
  */
 @Composable
 private fun rememberActionPress(model: ComposerModel, stops: Boolean): () -> Unit {
+    val seat = LocalActionSeatGuard.current
     val haptics = LocalHaptics.current
     val interruptCooldown = remember { InterruptCooldown() }
-    return {
-        if (!stops || interruptCooldown.admit()) {
+    if (model.decisions.action == ComposerAction.Stopping) return {}
+    val offer = model.decisions.offer.takeIf { stops }
+    TrackStopOffer(offer)
+    val legacyStop = stops && offer == null
+    val draftKey = SeatDraft(model.composer.text, model.composer.attachments).takeUnless { stops }
+    return press@{
+        if (seat?.blocksPress(offer, draftKey) == true) return@press
+        if (!legacyStop || interruptCooldown.admit()) {
             haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
             model.runAction()
         }
+    }
+}
+
+@Composable
+private fun TrackDrawnStop(model: ComposerModel) {
+    val seat = LocalActionSeatGuard.current ?: return
+    SideEffect { seat.stopDrawn(SeatDraft(model.composer.text, model.composer.attachments)) }
+    DisposableEffect(seat) {
+        onDispose { seat.stopGone() }
     }
 }
 

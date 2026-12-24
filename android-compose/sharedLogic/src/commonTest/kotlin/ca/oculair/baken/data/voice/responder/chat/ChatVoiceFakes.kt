@@ -4,6 +4,7 @@ import ca.oculair.baken.data.chat.send.ConversationSendQueue
 import ca.oculair.baken.data.chat.sentruns.IdentifiedChatSend
 import ca.oculair.baken.data.chat.sentruns.SentMessageId
 import ca.oculair.baken.data.chat.sentruns.SentMessageRuns
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.session.ChatActions
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.update
 internal class FakeChatPage : ChatSessionPort {
     private val ui = MutableStateFlow(ChatUiState())
     private val base = FakeChatSessionPort()
+    override var stop: StateFlow<ChatStop>? = null
     var stops = 0
         private set
     var onStop: () -> Unit = {}

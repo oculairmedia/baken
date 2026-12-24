@@ -277,6 +277,10 @@ Retention remains unchanged: registry aliases are capped at 64, settled OTIDs at
 
 Which run each message this client sent started, by identity only. The send pipeline's turn state publishes an entry when the send's echo pairs its otid with a run, adds every later id of the same turn (a durable id promoting a provisional one), and ends the entry when the turn completes, fails, is stopped or is replaced. An echo that arrives only after its turn settled is still paired, as an ended run, when that run is among the recently settled ones. Entries are bounded; one whose run is in flight is never dropped. [IdentifiedChatSend](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.sentruns/-identified-chat-send/index.html) is what a chat owner offers when it can name the message a send enqueued; the shared send coordinator offers one as `identifiedSend`, returning the otid read under the same lock hold that enqueued the message.
 
+# Package ca.oculair.baken.data.chat.stop
+
+The state of the chat's Stop control. A control presses the value it drew, which names one reply.
+
 # Package ca.oculair.baken.data.chat.tools
 
 The tool presenter plugin contract: how a tool call reads as a timeline step on every host. A presenter claims calls by tool name (exact or globbed) and argument shape, and gives a cheap step line (verb, target, preview targets, failure) and an inset built only when the step opens. Shell tools hand each command they run to a second-level command presenter registry keyed on the program and its subcommands. Bundled presenters and the ones a plugin's manifest contributes register through the same calls; keep painting in `sharedUI`; register through [ToolPresenterRegistry](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools/-tool-presenter-registry/index.html) and implement [ToolPresenter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools/-tool-presenter/index.html) or [CommandPresenter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools/-command-presenter/index.html).
@@ -1547,3 +1551,7 @@ Checks whether the embedded node may claim a backend directory.
 # Package ca.oculair.baken.data.node.managed
 
 Coordinates desktop enrollment, writer ownership, and startup of the managed trial host.
+
+# Package ca.oculair.baken.data.transport.appserver.stop
+
+A displayed Stop captures the scoped App Server turn and its feed endpoint. The session controller serializes button state and answers independently of the transport request, so a later reply cannot inherit an earlier cancellation.

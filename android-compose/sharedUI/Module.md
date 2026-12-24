@@ -128,6 +128,10 @@ Ambient chat-panel glow rendering. Consume the glow modifier with supplied activ
 
 Prompt composer, autocomplete, attachments, model/permission controls and companion affordances. Session actions, composer inputs and platform image-ingress actuals connect the panel; network sends and durable draft policy stay behind the supplied session contracts.
 
+# Package ca.oculair.baken.ui.chat.surface.composer.actionseat
+
+Tracks when a drawn Stop leaves the trailing composer seat or canvas bubble, so a late press cannot activate a replacement control or stop a different reply.
+
 # Package ca.oculair.baken.ui.chat.surface.recents
 
 Recent-interaction lists for the canvas chat bubble. Bind the list to supplied recent-interaction data and open callbacks; fetching and persistence stay outside the component.

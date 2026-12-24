@@ -30,6 +30,14 @@ import kotlin.test.assertNull
 /** letta-mobile-bzvro.7 / .8 (F07, F08): the status line above the composer. */
 class RunStatusLineUiTest {
     @Test
+    fun unrecognizedStatusStillShowsWorking() = runComposeUiTest {
+        val status = RuntimeLiveStatus(phase = LoopPhase.fromWire("NEW_PHASE"))
+        setContent { MaterialTheme { RunStatusLine(status) } }
+        onNodeWithTag(RunStatusTestTags.PHASE).assertTextEquals("Working…")
+        onNodeWithTag(RunStatusTestTags.SPINNER).assertExists()
+    }
+
+    @Test
     fun nothingToSayDrawsNothing() = runComposeUiTest {
         setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus.Idle) } }
         onNodeWithTag(RunStatusTestTags.LINE).assertDoesNotExist()
@@ -89,7 +97,7 @@ class RunStatusLineUiTest {
         assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.WaitingForResponse, retry = retry)))
         assertNull(phaseHint(RuntimeLiveStatus.Idle))
         assertNotNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.WaitingOnApproval)))
-        assertNotNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.Unknown)))
+        assertNotNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.fromWire("NEW_PHASE"))))
     }
 
     @Test
@@ -149,6 +157,13 @@ class RunStatusLineUiTest {
     fun theLineClearsWhenTheLoopGoesBackToWaitingOnInput() = runComposeUiTest {
         var status by mutableStateOf(RuntimeLiveStatus(phase = LoopPhase.ProcessingResponse))
         setContent { MaterialTheme { RunStatusLine(status) } }
+        onNodeWithTag(RunStatusTestTags.PHASE).assertTextEquals("Processing the response…")
+        status = RuntimeLiveStatus(phase = LoopPhase.fromWire("UNKNOWN"))
+        waitForIdle()
+        onNodeWithTag(RunStatusTestTags.PHASE).assertTextEquals("Run status unavailable")
+        onNodeWithTag(RunStatusTestTags.SPINNER).assertDoesNotExist()
+        status = RuntimeLiveStatus(phase = LoopPhase.ProcessingResponse)
+        waitForIdle()
         onNodeWithTag(RunStatusTestTags.PHASE).assertTextEquals("Processing the response…")
         status = RuntimeLiveStatus.Idle
         waitForIdle()

@@ -31,6 +31,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -834,6 +835,7 @@ private fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifi
                 if (frame.appearance.displayOptions.showTokenUsage) it else it.copy(contextUsage = null)
             },
             uiState = frame.session.uiState,
+            stop = frame.session.port.stop?.collectAsState()?.value,
             actions = rememberSendFlightActions(actions, frame.session.composer.text),
             capabilities = frame.session.capabilities,
             host = frame.host,

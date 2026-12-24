@@ -1,9 +1,6 @@
 package ca.oculair.baken.feature.chat.coordination
 
 import ca.oculair.baken.util.attr
-import ca.oculair.baken.data.chat.runtime.ChatRunInterruptTelemetry
-import ca.oculair.baken.data.chat.runtime.ChatRunInterrupter
-import ca.oculair.baken.data.chat.runtime.ChatStopRequest
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.AskUserQuestion
 import ca.oculair.baken.data.model.BackendKind
@@ -11,7 +8,6 @@ import ca.oculair.baken.data.model.GoalStatus
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.repository.api.ISlashCommandRepository
-import ca.oculair.baken.data.chat.send.stoppedOrReport
 import ca.oculair.baken.feature.chat.send.ChatSendContext
 import ca.oculair.baken.feature.chat.send.ChatSendStrategySelector
 import ca.oculair.baken.feature.chat.state.ChatBannerController
@@ -20,7 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -46,17 +41,6 @@ internal class AdminChatComposerCoordinator(
     private val projectContextAvailable: Boolean,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
 ) {
-    /**
-     * letta-mobile-lgns8.19, by4vm.14: Stop's lifecycle (cancelling, abort, terminal watch, local
-     * escape hatch) lives in the shared [ChatRunInterrupter]; this screen only binds it to its
-     * banner state and its send strategies.
-     */
-    private val interrupter = ChatRunInterrupter(
-        scope = scope,
-        host = AdminChatInterruptHost(chatBannerController, ::guardAgainstLateFrames),
-        telemetry = ChatRunInterruptTelemetry(TELEMETRY_TAG, listOf("agentId" to agentId.value)),
-        nowMs = nowMs,
-    )
     private var lateFrameJob: Job? = null
 
     val state: StateFlow<ChatComposerState> = composerController.state
@@ -199,7 +183,6 @@ internal class AdminChatComposerCoordinator(
 
     /** A new turn starts: the previous one's stop bookkeeping must never touch it. */
     private fun retireCancel() {
-        interrupter.retire()
         lateFrameJob?.cancel()
         lateFrameJob = null
         chatBannerController.clearCancelling()
@@ -242,51 +225,15 @@ internal class AdminChatComposerCoordinator(
     )
 
     /**
-     * letta-mobile-lgns8.19: Stop.
-     *
-     * The UI no longer goes idle when the cancel is REQUESTED. It enters an
-     * explicit CANCELLING state ([ChatUiState.isCancellingRun]) that holds the
-     * composer blocked and shows "stopping…", and resolves to idle only when the
-     * authoritative terminal frame lands (or the transport's bounded
-     * synthetic-terminal fallback fires). A SECOND Stop press while cancelling is
-     * the escape hatch: it force-clears locally and is telemetered, because the
-     * server turn may still be running at that point.
-     */
-    fun interruptRun() {
-        if (!uiState.value.isStreaming) return
-        val key = explicitConversationId.orEmpty()
-        val context = chatSendContext()
-        interrupter.request(
-            ChatStopRequest(
-                key = key,
-                transport = cancelTransportLabel(context),
-                abort = { dispatchCancel(context) },
-                // isStreaming goes false only on a terminal lifecycle frame (or the transport's
-                // synthetic fallback), so that is the run's terminal.
-                awaitTerminal = { uiState.first { !it.isStreaming } },
-            ),
-        )
-    }
-
-    /**
-     * Asks the transport to stop the turn: true only when the server confirmed it stopped the run.
-     * Anything else (no turn, refused, nothing to abort, no answer in time) is false, so the shared
-     * interrupter clears the run locally instead of trusting a Stop that may not have happened.
-     */
-    private suspend fun dispatchCancel(context: ChatSendContext): Boolean = chatSendStrategySelector.cancel().stoppedOrReport(
-        TELEMETRY_TAG,
-        listOf("agentId" to agentId.value, "conversationId" to explicitConversationId, "transport" to cancelTransportLabel(context)),
-    )
-
-    /**
      * Ghost-resume guard: for a short window after a CANCELLED turn's terminal,
      * any frame that tries to re-open the streaming UI without a new user send
      * belongs to the turn that was just killed. Drop it back to idle and
      * telemeter instead of letting the dead turn's tail render as a live reply.
      * A real new turn ([retireCancel]) stands this watcher down.
      */
-    private fun guardAgainstLateFrames() {
+    fun guardAgainstLateFrames() {
         lateFrameJob?.cancel()
+        val endedAt = nowMs()
         lateFrameJob = scope.launch {
             withTimeoutOrNull(LATE_FRAME_SUPPRESSION_WINDOW_MS.milliseconds) {
                 uiState.collect { state ->
@@ -294,6 +241,7 @@ internal class AdminChatComposerCoordinator(
                     Telemetry.event(
                         TELEMETRY_TAG,
                         "interrupt.lateFrameSuppressed",
+                        "sinceTerminalMs" attr (nowMs() - endedAt),
                         "agentId" attr agentId.value,
                         "conversationId" attr explicitConversationId,
                         level = Telemetry.Level.WARN,
@@ -302,12 +250,6 @@ internal class AdminChatComposerCoordinator(
                 }
             }
         }
-    }
-
-    private fun cancelTransportLabel(context: ChatSendContext): String = when (context.backendKind) {
-        BackendKind.IROH -> "iroh"
-        BackendKind.LOCAL_RUNTIME -> "localRuntime"
-        BackendKind.DIRECT_WS -> "appServer"
     }
 
     internal companion object {

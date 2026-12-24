@@ -50,7 +50,8 @@ internal data class ComposerModel(
     /** Sends (or, during a run with nothing to queue, stops). */
     fun runAction() {
         when (decisions.action) {
-            ComposerAction.Stop -> actions.stopRun()
+            ComposerAction.Stop -> decisions.offer?.press() ?: actions.stopRun()
+            ComposerAction.Stopping -> Unit
             ComposerAction.Send -> if (decisions.sendEnabled) actions.send()
         }
     }

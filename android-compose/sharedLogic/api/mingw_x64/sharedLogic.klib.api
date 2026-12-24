@@ -3294,6 +3294,7 @@ final enum class ca.oculair.baken.data.runtime/CommandState : kotlin/Enum<ca.ocu
 final enum class ca.oculair.baken.data.runtime/LoopPhase : kotlin/Enum<ca.oculair.baken.data.runtime/LoopPhase> { // ca.oculair.baken.data.runtime/LoopPhase|null[0]
     enum entry ExecutingClientTool // ca.oculair.baken.data.runtime/LoopPhase.ExecutingClientTool|null[0]
     enum entry ExecutingCommand // ca.oculair.baken.data.runtime/LoopPhase.ExecutingCommand|null[0]
+    enum entry Indeterminate // ca.oculair.baken.data.runtime/LoopPhase.Indeterminate|null[0]
     enum entry ProcessingResponse // ca.oculair.baken.data.runtime/LoopPhase.ProcessingResponse|null[0]
     enum entry Retrying // ca.oculair.baken.data.runtime/LoopPhase.Retrying|null[0]
     enum entry SendingRequest // ca.oculair.baken.data.runtime/LoopPhase.SendingRequest|null[0]
@@ -9611,6 +9612,8 @@ abstract interface ca.oculair.baken.ui.chat.session/ChatSessionPort { // ca.ocul
         open fun <get-liveStatus>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.runtime/RuntimeLiveStatus> // ca.oculair.baken.ui.chat.session/ChatSessionPort.liveStatus.<get-liveStatus>|<get-liveStatus>(){}[0]
     open val recompileStatus // ca.oculair.baken.ui.chat.session/ChatSessionPort.recompileStatus|{}recompileStatus[0]
         open fun <get-recompileStatus>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.recompile/RecompileStatus> // ca.oculair.baken.ui.chat.session/ChatSessionPort.recompileStatus.<get-recompileStatus>|<get-recompileStatus>(){}[0]
+    open val stop // ca.oculair.baken.ui.chat.session/ChatSessionPort.stop|{}stop[0]
+        open fun <get-stop>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.stop/ChatStop>? // ca.oculair.baken.ui.chat.session/ChatSessionPort.stop.<get-stop>|<get-stop>(){}[0]
 }
 
 abstract interface ca.oculair.baken.ui.chat.session/ChatTimelineViewActions { // ca.oculair.baken.ui.chat.session/ChatTimelineViewActions|null[0]
@@ -12942,6 +12945,24 @@ sealed interface ca.oculair.baken.data.chat.send.kinds/QueuedKind { // ca.oculai
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Message.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Message.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.chat.send.kinds/QueuedKind.Message.toString|toString(){}[0]
+    }
+}
+
+sealed interface ca.oculair.baken.data.chat.stop/ChatStop { // ca.oculair.baken.data.chat.stop/ChatStop|null[0]
+    abstract interface Offered : ca.oculair.baken.data.chat.stop/ChatStop { // ca.oculair.baken.data.chat.stop/ChatStop.Offered|null[0]
+        abstract fun press() // ca.oculair.baken.data.chat.stop/ChatStop.Offered.press|press(){}[0]
+    }
+
+    final object Hidden : ca.oculair.baken.data.chat.stop/ChatStop { // ca.oculair.baken.data.chat.stop/ChatStop.Hidden|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.stop/ChatStop.Hidden.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.stop/ChatStop.Hidden.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.chat.stop/ChatStop.Hidden.toString|toString(){}[0]
+    }
+
+    final object Stopping : ca.oculair.baken.data.chat.stop/ChatStop { // ca.oculair.baken.data.chat.stop/ChatStop.Stopping|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.chat.stop/ChatStop.Stopping.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.chat.stop/ChatStop.Stopping.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.chat.stop/ChatStop.Stopping.toString|toString(){}[0]
     }
 }
 
@@ -42286,6 +42307,8 @@ final class ca.oculair.baken.data.chat.routing/SlashCommandSessionPort : ca.ocul
         final fun <get-liveStatus>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.runtime/RuntimeLiveStatus> // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.liveStatus.<get-liveStatus>|<get-liveStatus>(){}[0]
     final val recompileStatus // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.recompileStatus|{}recompileStatus[0]
         final fun <get-recompileStatus>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.recompile/RecompileStatus> // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.recompileStatus.<get-recompileStatus>|<get-recompileStatus>(){}[0]
+    final val stop // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.stop|{}stop[0]
+        final fun <get-stop>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.stop/ChatStop>? // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.stop.<get-stop>|<get-stop>(){}[0]
     final val uiState // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.uiState|{}uiState[0]
         final fun <get-uiState>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.ui.chat.render/ChatUiState> // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.uiState.<get-uiState>|<get-uiState>(){}[0]
 }
@@ -84533,6 +84556,8 @@ final class ca.oculair.baken.ui.chat.session/ClientCommandSessionPort : ca.ocula
         final fun <get-liveStatus>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.runtime/RuntimeLiveStatus> // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.liveStatus.<get-liveStatus>|<get-liveStatus>(){}[0]
     final val recompileStatus // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.recompileStatus|{}recompileStatus[0]
         final fun <get-recompileStatus>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.recompile/RecompileStatus> // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.recompileStatus.<get-recompileStatus>|<get-recompileStatus>(){}[0]
+    final val stop // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.stop|{}stop[0]
+        final fun <get-stop>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.stop/ChatStop>? // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.stop.<get-stop>|<get-stop>(){}[0]
     final val uiState // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.uiState|{}uiState[0]
         final fun <get-uiState>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.ui.chat.render/ChatUiState> // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.uiState.<get-uiState>|<get-uiState>(){}[0]
 }
@@ -84658,6 +84683,8 @@ final class ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort : ca.oc
         final fun <get-liveStatus>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.runtime/RuntimeLiveStatus> // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.liveStatus.<get-liveStatus>|<get-liveStatus>(){}[0]
     final val recompileStatus // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.recompileStatus|{}recompileStatus[0]
         final fun <get-recompileStatus>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.recompile/RecompileStatus> // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.recompileStatus.<get-recompileStatus>|<get-recompileStatus>(){}[0]
+    final val stop // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.stop|{}stop[0]
+        final fun <get-stop>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.stop/ChatStop>? // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.stop.<get-stop>|<get-stop>(){}[0]
     final val uiState // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.uiState|{}uiState[0]
         final fun <get-uiState>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.ui.chat.render/ChatUiState> // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.uiState.<get-uiState>|<get-uiState>(){}[0]
 }

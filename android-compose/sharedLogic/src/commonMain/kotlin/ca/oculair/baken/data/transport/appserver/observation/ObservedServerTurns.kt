@@ -21,6 +21,8 @@ internal class ObservedServerTurns {
     private val active = MutableStateFlow<Map<AppServerRuntimeScope, ServerTurnState>>(emptyMap())
     val running = active.asStateFlow()
     private val sequences = mutableMapOf<AppServerRuntimeScope, Long>()
+    // Survives uncertainty for terminal matching only. Never expose as Stop authority.
+    private val unsettled = mutableMapOf<AppServerRuntimeScope, AppServerTurnId>()
     private var generation = 0L
 
     fun reset(next: Long) = synchronized(lock) {
@@ -36,21 +38,30 @@ internal class ObservedServerTurns {
         val next = when (frame) {
             is AppServerInboundFrame.UpdateLoopStatus -> frame.eventSeq to status(frame)
             is AppServerInboundFrame.TurnFinished -> {
-                val current = active.value[scope] as? ServerTurnState.Running ?: return@synchronized
-                if (current.id != frame.turnId) return@synchronized
+                if (frame.turnId == null || unsettled[scope] != frame.turnId) return@synchronized
                 frame.eventSeq to ServerTurnState.Idle
             }
             else -> return@synchronized
         }
         if (next.first <= (sequences[scope] ?: Long.MIN_VALUE)) return@synchronized
         sequences[scope] = next.first
-        active.value += scope to next.second
+        publish(scope, next.second)
+    }
+
+    private fun publish(scope: AppServerRuntimeScope, state: ServerTurnState) {
+        when (state) {
+            is ServerTurnState.Running -> unsettled[scope] = state.id
+            ServerTurnState.Idle -> unsettled.remove(scope)
+            ServerTurnState.Unknown -> Unit
+        }
+        active.value += scope to state
     }
 
     private fun status(frame: AppServerInboundFrame.UpdateLoopStatus): ServerTurnState {
         val status = frame.loopStatus
         val id = status.turnId?.takeIf { it.value.isNotBlank() }
         return when (status.status) {
+            "UNKNOWN" -> ServerTurnState.Unknown
             "WAITING_ON_INPUT", "IDLE" -> ServerTurnState.Idle
             else -> id?.let(ServerTurnState::Running) ?: ServerTurnState.Unknown
         }

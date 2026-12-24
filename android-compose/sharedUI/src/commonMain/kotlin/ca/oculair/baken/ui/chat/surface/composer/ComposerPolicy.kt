@@ -5,6 +5,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.composer.ActiveToken
 import ca.oculair.baken.data.composer.AutocompleteTrigger
 import ca.oculair.baken.data.composer.ComposerAutocomplete
@@ -27,7 +28,7 @@ import ca.oculair.baken.ui.chat.session.ChatPermissionModeUiState
 internal const val MaxCommandSuggestions = 8
 
 /** What the composer's one action button does right now. */
-internal enum class ComposerAction { Send, Stop }
+internal enum class ComposerAction { Send, Stop, Stopping }
 
 /** The composer's derived state for one frame: computed once, read by every part. */
 @Immutable
@@ -38,14 +39,16 @@ internal data class ComposerDecisions(
     /** A stop was requested and the terminal frame has not landed: the button reads "stopping". */
     val stopping: Boolean,
     val autocomplete: ComposerAutocompleteUi,
+    val offer: ChatStop.Offered? = null,
 ) {
     companion object {
-        fun of(composer: ChatComposerUiState, uiState: ChatUiState): ComposerDecisions {
+        fun of(composer: ChatComposerUiState, uiState: ChatUiState, stop: ChatStop? = null): ComposerDecisions {
             val run = ComposerRun.of(uiState)
             return ComposerDecisions(
                 sendEnabled = composerSendEnabled(composer, run),
-                action = composerAction(composer, run),
-                stopping = run.cancelling,
+                action = composerAction(composer, run, stop),
+                stopping = if (stop == null) run.cancelling else stop == ChatStop.Stopping,
+                offer = stop as? ChatStop.Offered,
                 autocomplete = composerAutocompleteUi(composer),
             )
         }
@@ -81,7 +84,16 @@ internal fun composerSendEnabled(composer: ChatComposerUiState, run: ComposerRun
  * field during a run it sends (queues) instead, and Stop returns once the field is empty.
  * A pending stop keeps the Stop button so a second press can force-clear.
  */
-internal fun composerAction(composer: ChatComposerUiState, run: ComposerRun): ComposerAction {
+internal fun composerAction(composer: ChatComposerUiState, run: ComposerRun, stop: ChatStop? = null): ComposerAction {
+    return when (stop) {
+        ChatStop.Hidden -> ComposerAction.Send
+        ChatStop.Stopping -> ComposerAction.Stopping
+        is ChatStop.Offered -> if (composer.canQueueWhileStreaming && composer.hasPayload) ComposerAction.Send else ComposerAction.Stop
+        null -> legacyComposerAction(composer, run)
+    }
+}
+
+private fun legacyComposerAction(composer: ChatComposerUiState, run: ComposerRun): ComposerAction {
     val stops = run.streaming && (run.cancelling || !composer.canQueueWhileStreaming || !composer.hasPayload)
     return if (stops) ComposerAction.Stop else ComposerAction.Send
 }

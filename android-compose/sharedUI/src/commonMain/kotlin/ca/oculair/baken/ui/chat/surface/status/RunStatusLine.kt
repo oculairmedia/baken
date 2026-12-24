@@ -55,6 +55,7 @@ import ca.oculair.baken.sharedui.resources.run_status_retry_provider
 import ca.oculair.baken.sharedui.resources.run_status_retrying
 import ca.oculair.baken.sharedui.resources.run_status_sending
 import ca.oculair.baken.sharedui.resources.run_status_tool
+import ca.oculair.baken.sharedui.resources.run_status_unavailable
 import ca.oculair.baken.sharedui.resources.run_status_waiting
 import ca.oculair.baken.sharedui.resources.run_status_working
 import ca.oculair.baken.ui.theme.LettaDimens
@@ -138,24 +139,25 @@ private fun RuntimeLiveStatus.hasNoDetail(): Boolean = notice == null && compact
 /** What the phase row says, before any retry countdown is filled in; null when nothing runs. */
 internal sealed interface PhaseLabel {
     data class Fixed(val text: StringResource) : PhaseLabel
+    data object Unavailable : PhaseLabel
 
     data class Retry(val retry: LiveRetry) : PhaseLabel
 }
 
 internal fun phaseLabel(status: RuntimeLiveStatus): PhaseLabel? {
     status.retry?.let { return PhaseLabel.Retry(it) }
-    val text = when (status.phase ?: return null) {
-        LoopPhase.SendingRequest -> Res.string.run_status_sending
-        LoopPhase.WaitingForResponse -> Res.string.run_status_waiting
-        LoopPhase.Retrying -> Res.string.run_status_retrying
-        LoopPhase.ProcessingResponse -> Res.string.run_status_processing
-        LoopPhase.ExecutingClientTool -> Res.string.run_status_tool
-        LoopPhase.ExecutingCommand -> Res.string.run_status_command
-        LoopPhase.WaitingOnApproval -> Res.string.run_status_approval
-        LoopPhase.WaitingOnInput -> return null
-        LoopPhase.Unknown -> Res.string.run_status_working
+    return when (status.phase ?: return null) {
+        LoopPhase.SendingRequest -> PhaseLabel.Fixed(Res.string.run_status_sending)
+        LoopPhase.WaitingForResponse -> PhaseLabel.Fixed(Res.string.run_status_waiting)
+        LoopPhase.Retrying -> PhaseLabel.Fixed(Res.string.run_status_retrying)
+        LoopPhase.ProcessingResponse -> PhaseLabel.Fixed(Res.string.run_status_processing)
+        LoopPhase.ExecutingClientTool -> PhaseLabel.Fixed(Res.string.run_status_tool)
+        LoopPhase.ExecutingCommand -> PhaseLabel.Fixed(Res.string.run_status_command)
+        LoopPhase.WaitingOnApproval -> PhaseLabel.Fixed(Res.string.run_status_approval)
+        LoopPhase.WaitingOnInput -> null
+        LoopPhase.Unknown -> PhaseLabel.Fixed(Res.string.run_status_working)
+        LoopPhase.Indeterminate -> PhaseLabel.Unavailable
     }
-    return PhaseLabel.Fixed(text)
 }
 
 /**
@@ -189,7 +191,7 @@ private fun PhaseRow(phase: PhaseLabel, now: () -> Long) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {
-        LatestPhaseSpinner()
+        if (phase != PhaseLabel.Unavailable) LatestPhaseSpinner()
         Text(
             text = phaseText(phase, now),
             style = MaterialTheme.typography.bodySmall,
@@ -235,6 +237,7 @@ private fun PhaseHint(hint: StringResource) {
 @Composable
 private fun phaseText(phase: PhaseLabel, now: () -> Long): String = when (phase) {
     is PhaseLabel.Fixed -> stringResource(phase.text)
+    PhaseLabel.Unavailable -> stringResource(Res.string.run_status_unavailable)
     is PhaseLabel.Retry -> retryText(phase.retry, now)
 }
 

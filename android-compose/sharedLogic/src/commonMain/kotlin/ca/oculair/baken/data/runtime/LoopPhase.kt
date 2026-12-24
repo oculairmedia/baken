@@ -16,6 +16,9 @@ enum class LoopPhase(val wire: String?) {
     WaitingOnApproval("WAITING_ON_APPROVAL"),
     WaitingOnInput("WAITING_ON_INPUT"),
     Unknown(null),
+
+    /** The host explicitly cannot tell whether a reply is running. */
+    Indeterminate("UNKNOWN"),
     ;
 
     /** The loop is parked waiting for the person's next message: nothing to show. */

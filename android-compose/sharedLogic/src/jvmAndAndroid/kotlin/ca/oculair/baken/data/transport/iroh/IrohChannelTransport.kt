@@ -170,6 +170,10 @@ class IrohChannelTransport(
     override val state: StateFlow<ChannelTransportState> = _state.asStateFlow()
 
     private val framePublisher = IrohFramePublisher(connectionGeneration = ::currentConnectionGeneration)
+    internal suspend fun refreshDisplayedTurn(runtime: ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope) {
+        checkNotNull(supervisor.ready().turnEngine).refreshDisplayedTurn(runtime)
+    }
+
     internal val runningServerTurns get() = connectionSession.serverTurns.running
     override val deviceStatuses get() = connectionSession.deviceStatuses
     override val events: SharedFlow<ServerFrame> = framePublisher.events

@@ -88,6 +88,7 @@ internal class TurnOwnerLivenessProbe(
             return@coroutineScope OwnerLiveness.Inconclusive
         }
         val status = loopStatus.await().loopStatus
+        if (status.status == LoopPhase.Indeterminate.wire) return@coroutineScope OwnerLiveness.Inconclusive
         val idle = status.status == TurnBoundaryGate.LOOP_WAITING_ON_INPUT && status.activeRunIds.isEmpty()
         if (idle) OwnerLiveness.Dead else OwnerLiveness.Alive
     }

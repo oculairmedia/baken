@@ -33,6 +33,15 @@ class ObservedServerTurnsTest {
         assertEquals(ServerTurnState.Idle, turns.running.value[scope])
     }
 
+    @Test fun matchingTerminalSettlesAfterUnknownWithoutRestoringStopAuthority() {
+        frame("T", "update_loop_status")
+        frame(null, "update_loop_status")
+        frame("U", "turn_finished")
+        assertEquals(ServerTurnState.Unknown, turns.running.value[scope])
+        frame("T", "turn_finished")
+        assertEquals(ServerTurnState.Idle, turns.running.value[scope])
+    }
+
     @Test fun lateDeltaCannotReplaceCurrent() {
         frame("U", "update_loop_status")
         frame("T")

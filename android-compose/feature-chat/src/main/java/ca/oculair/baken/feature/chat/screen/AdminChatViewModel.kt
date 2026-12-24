@@ -2,8 +2,9 @@ package ca.oculair.baken.feature.chat.screen
 
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import android.content.Context
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.node.core.ProcessPlatformSignals
-import ca.oculair.baken.data.presence.identity
+import kotlinx.coroutines.flow.collectLatest
 import ca.oculair.baken.data.push.policy.needsLiveReplyDelivery
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.flowOf
@@ -242,6 +243,13 @@ internal class AdminChatViewModel @Inject constructor(
     )
 
     private val activeTurnPresentation = MutableStateFlow<ChatPagingPresentation?>(null)
+    private val stopOwner = activeTurnPresentation.map { it?.chatStop }.distinctUntilChanged()
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val chatStop: StateFlow<ChatStop> = ca.oculair.baken.data.flow.DerivedStateFlow(
+        stopOwner.flatMapLatest { it?.button ?: flowOf(ChatStop.Hidden) },
+    ) { activeTurnPresentation.value?.chatStop?.button?.value ?: ChatStop.Hidden }
+
     private val _sessionState = MutableStateFlow(ChatSessionState())
 
     private fun updateSessionState(reducerUpdate: (ChatSessionState) -> ChatSessionState) {
@@ -927,19 +935,6 @@ internal class AdminChatViewModel @Inject constructor(
         pending.draft.images.forEach(::addAttachment)
         if (pending.sendNow) submitComposer(pending.draft.text)
     }
-    fun interruptRun() {
-        if (replacingSendRuntime) return
-        val binding = activeTurnPresentation.value
-        val owner = binding?.activeTurnCoordinator
-        val abort = binding?.abortActiveTurn
-        owner?.let { coordinator ->
-            val identity = coordinator.state.value.identity() ?: return@let
-            coordinator.interrupt(identity, java.util.UUID.randomUUID().toString()) { abort?.invoke(identity) ?: false }
-            return
-        }
-        runPhases.markInterrupting(RunScope(currentRunKey(), agentId.value))
-        composerCoordinator.interruptRun()
-    }
     val sendQueue: ca.oculair.baken.ui.chat.session.ChatSendQueueSource by lazy(LazyThreadSafetyMode.NONE) {
         object : ca.oculair.baken.ui.chat.session.ChatSendQueueSource {
             override val queue = uiState.map { it.sendQueue }
@@ -1017,7 +1012,22 @@ internal class AdminChatViewModel @Inject constructor(
         // letta-mobile-dxz5s: the host's per-conversation model and window, from cache and refreshes.
         modelCoordinator.followHostModels { conversationRepository.getConversations(agentId) }
     }
-    init { if (!routeArgs.workspaceOwned) startSession() }
+    init {
+        viewModelScope.launch {
+            stopOwner.collectLatest { owner ->
+                owner ?: return@collectLatest
+                kotlinx.coroutines.coroutineScope {
+                    launch { owner.refusals.collect { reportComposerError("Could not stop this reply.") } }
+                    var stopping = false
+                    owner.button.collect { value ->
+                        if (stopping && value == ChatStop.Hidden) composerCoordinator.guardAgainstLateFrames()
+                        stopping = value == ChatStop.Stopping
+                    }
+                }
+            }
+        }
+        if (!routeArgs.workspaceOwned) startSession()
+    }
     val canvasShareRecipient: ca.oculair.baken.data.canvas.CanvasConversationTarget =
         ca.oculair.baken.data.canvas.CanvasConversationTarget("chat-screen-${java.util.UUID.randomUUID()}")
     private fun observeCanvasShareAttachments() {

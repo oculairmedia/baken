@@ -185,6 +185,14 @@ class AppServerTurnEngine(
     /** The saved default cwd a conversation with no working directory yet starts in. */
     private val agentDefaults: AgentDefaultsRepository? = null,
 ) : TurnEngine {
+    internal suspend fun refreshDisplayedTurn(runtime: AppServerRuntimeScope) {
+        // Omitted recovery defaults to true upstream and may continue an approval without a user action.
+        val sync = AppServerCommand.Sync(
+            runtime, requestIdFactory(), recoverApprovals = false, forceDeviceStatus = false, resumeInterruptedTurn = false,
+        )
+        check(client.sync(sync).success) { "Turn refresh failed" }
+    }
+
     internal val approvalSender = ApprovalResponseSender(client, approvalDecisionCache, requestIdFactory)
 
     /**

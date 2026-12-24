@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.LocalChatLaneBounds
 import ca.oculair.baken.ui.chat.surface.LANE_CARD
 import ca.oculair.baken.ui.chat.surface.LANE_ABOVE_CARD
@@ -58,6 +59,7 @@ internal data class ComposerInputs(
     val platform: ChatSurfacePlatform = ChatSurfacePlatform.Default,
     val mode: ChatSurfaceMode = ChatSurfaceMode.FullScreen,
     val inChat: Boolean = false,
+    val stop: ChatStop? = null,
     val onIntent: (ChatSurfaceIntent) -> Unit = {},
 )
 
@@ -77,8 +79,8 @@ internal fun ChatComposerPanel(inputs: ComposerInputs, modifier: Modifier = Modi
     val uiState = inputs.uiState
     val actions = inputs.actions
     val mode = inputs.mode
-    val decisions = remember(composer, uiState.isStreaming, uiState.isCancellingRun) {
-        ComposerDecisions.of(composer, uiState)
+    val decisions = remember(composer, uiState.isStreaming, uiState.isCancellingRun, inputs.stop) {
+        ComposerDecisions.of(composer, uiState, inputs.stop)
     }
     val model = ComposerModel(
         composer = composer,
