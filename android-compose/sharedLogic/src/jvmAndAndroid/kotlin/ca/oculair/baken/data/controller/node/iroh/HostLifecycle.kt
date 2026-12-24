@@ -106,20 +106,31 @@ internal class HostLifecycle(
         if (frame !is AppServerInboundFrame.UpdateLoopStatus && retry.remove(key)) sync(key)
         // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
         // the lease here: a later status can already be current when the relay consumes it.
-        val tail = tails[key]
-        val blockers = frame.holdersNeeded(leases[key] ?: awaitingEnd[key], holders[key].orEmpty())
-        val deferred = !tail.isNullOrEmpty() || blockers.isNotEmpty()
         val process: suspend () -> Unit = {
-            if (received.processLifecycle(key, ::status, ::finish)) accepted(leases[key] ?: awaitingEnd[key])
+            if (received.processLifecycle(key, ::status, ::finish)) accepted(knownTurn(key))
         }
-        if (deferred) tails.appendHeld(key, holders, blockers to process) else process()
-        !deferred && !frame.isLifecycle()
+        if (deferFrame(key, frame, process)) return@withLock false
+        process()
+        !frame.isLifecycle()
+    }
+
+    private fun knownTurn(key: AppServerRuntimeScope) = leases[key] ?: awaitingEnd[key]
+
+    private suspend fun deferFrame(
+        key: AppServerRuntimeScope,
+        frame: AppServerInboundFrame,
+        process: suspend () -> Unit,
+    ): Boolean {
+        val blockers = frame.holdersNeeded(knownTurn(key), holders[key].orEmpty())
+        if (tails[key].isNullOrEmpty() && blockers.isEmpty()) return false
+        tails.appendHeld(key, holders, blockers to process)
+        return true
     }
 
     /** Every collector owns one release; disconnect retires all outstanding tokens. */
     suspend fun hold(runtime: AppServerRuntimeScope, input: MessageId? = null): suspend () -> Unit {
         val key = runtime.copy(actingUserId = null)
-        return lock.holdLifecycle(key, holders, tails) { lifecycleHolder(leases[key] ?: awaitingEnd[key], input) }
+        return lock.holdLifecycle(key, holders, tails) { lifecycleHolder(knownTurn(key), input) }
     }
 
     private suspend fun advance(next: Long?): Boolean {
@@ -177,7 +188,7 @@ internal class HostLifecycle(
     }
 
     private suspend fun finish(key: AppServerRuntimeScope, frame: AppServerInboundFrame.TurnFinished, raw: JsonObject): Boolean {
-        if (frame.turnId == null || (leases[key] ?: awaitingEnd[key]) != frame.turnId) {
+        if (frame.turnId == null || (knownTurn(key)) != frame.turnId) {
             if (key !in syncing && !isIdle(key)) invalidate(key)
             return false
         }
