@@ -42,7 +42,7 @@ internal typealias HeldLifecycleFrame = Pair<(Set<LifecycleHolder>) -> Boolean, 
 
 /** Only a boundary for the current turn can block the queue. */
 internal fun AppServerInboundFrame.needsHolder(lease: AppServerTurnId?, holders: Set<LifecycleHolder>): Boolean =
-    lease != null && belongsToTail(lease) && holders.any { it.second(lease) }
+    lease?.let { turn -> belongsToTail(turn) && holders.any { it.second(turn) } } ?: false
 
 private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId): Boolean = when (this) {
     is AppServerInboundFrame.TurnFinished -> turnId == lease
