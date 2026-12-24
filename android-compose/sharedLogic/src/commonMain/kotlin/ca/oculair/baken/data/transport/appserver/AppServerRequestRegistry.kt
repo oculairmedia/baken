@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.transport.appserver.connection.AppServerNotConnectedException
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -129,13 +130,13 @@ internal class AppServerRequestRegistry(
             }
         }
 
-    private fun register(requestId: String, entry: Pending) {
+    private fun register(requestId: RequestId, entry: Pending) {
         synchronized(lock) {
             if (failed) throw AppServerNotConnectedException("generation already failed")
-            check(requestId !in pending) {
-                "duplicate request_id: $requestId"
+            check(requestId.value !in pending) {
+                "duplicate request_id: ${requestId.value}"
             }
-            pending[requestId] = entry
+            pending[requestId.value] = entry
         }
     }
 
@@ -144,7 +145,7 @@ internal class AppServerRequestRegistry(
         entry: Pending,
         await: suspend () -> T,
     ): T = coroutineScope {
-        register(requestId, entry)
+        register(RequestId(requestId), entry)
 
         // When no long-lived router is active, route frames for this request's
         // lifetime only. Cancelled in finally so no collector leaks.

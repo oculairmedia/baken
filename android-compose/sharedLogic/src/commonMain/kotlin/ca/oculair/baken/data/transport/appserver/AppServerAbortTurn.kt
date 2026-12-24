@@ -51,9 +51,9 @@ private suspend fun AppServerClient.sendNamedStop(
 }
 
 /** Queries capability information without making a Stop delivery claim. */
-internal suspend fun AppServerClient.requestNamedStopInfo(requestId: String) {
+internal suspend fun AppServerClient.requestNamedStopInfo(requestId: RequestId) {
     try {
-        appServerInfo(AppServerCommand.AppServerInfo(requestId))
+        appServerInfo(AppServerCommand.AppServerInfo(requestId.value))
     } catch (_: AppServerRequestTimeoutException) {
         // No capability was learned. Fail closed.
     } catch (_: AppServerRequestFailedException) {

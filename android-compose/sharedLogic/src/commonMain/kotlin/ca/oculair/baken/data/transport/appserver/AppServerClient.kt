@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.runtime.delivery.PlacementRetryGuard
 import ca.oculair.baken.data.teleport.TeleportRuntime
 import ca.oculair.baken.data.teleport.TeleportWriter
@@ -314,7 +315,7 @@ class DefaultAppServerClient(
 
     /** Ask this connection for capabilities until it has answered. */
     internal suspend fun discoverNamedStop() = stopDiscoveryMutex.withLock {
-        if (serverInfo.value == null) requestNamedStopInfo(stopDiscoveryIds())
+        if (serverInfo.value == null) requestNamedStopInfo(RequestId(stopDiscoveryIds()))
     }
 
     private val _serverInfo = MutableStateFlow<AppServerInfoData?>(null)
