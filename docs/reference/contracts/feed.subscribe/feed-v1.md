@@ -17,3 +17,5 @@ types. The cases name their own host state (`host_state.feed.turns`): each turn 
 Live push: a host that advertises `conversation_feed_push_v1` also pushes `feed_delta` frames to the connections that have read
 this method for a conversation (see the contract's Live push section; fixture `feed-delta/v1.json`). Calling this method for a
 conversation registers the caller as a viewer of it; a refused call does not.
+
+An empty page describes the retained feed journal only. It does not establish that the underlying conversation has no messages. A holder without a journal cannot serve earlier transcript history through this method.

@@ -252,15 +252,6 @@ class IrohNodeConnection internal constructor(
      */
     private var viewerSubscription: ConversationViewerSubscription? = null
 
-    /** This connection has called `feed.subscribe`: only then is it pushed `feed_delta` frames, so a client that never reads the feed never receives them. */
-    private val readsFeed = java.util.concurrent.atomic.AtomicBoolean(false)
-
-    /**
-     * The conversations this connection has read with `feed.subscribe`: it takes their turns from the feed, not the stream
-     * fanout. A conversation evicted from [viewerSubscription] leaves it too, so it stays within the same bound.
-     */
-    private val feedConversations: MutableSet<ModelConversationId> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-
     /**
      * Build this connection's [selfViewer] once, bound to the push lane's
      * [push] sink. Idempotent — later calls return the existing handle
@@ -298,8 +289,8 @@ class IrohNodeConnection internal constructor(
         // capabilities and re-run the method's own checks on it; it is given only while authenticated.
         handle.bindViewerScope(::currentAdminRpcRequestContext) { viewerSubscription?.currentConversation }
         // A feed push is for a peer that has read the feed (feed.subscribe); its own scope is checked per push.
-        handle.feedPushGate = { authenticated.get() && readsFeed.get() }
-        handle.feedReaderGate = { conversation -> conversation in feedConversations }
+        handle.feedPushGate = { authenticated.get() && viewerSubscription?.hasFeedReads == true }
+        handle.feedReaderGate = { conversation -> viewerSubscription?.readsFeed(conversation.value) == true }
         selfViewer = handle
         return handle
     }
@@ -325,7 +316,6 @@ class IrohNodeConnection internal constructor(
 
     /** A conversation left the follow set past its bound: it stops receiving this connection's pushes. */
     private fun onFollowEvicted(conversation: ConversationId) {
-        feedConversations -= ModelConversationId(conversation.value)
         Telemetry.event(
             "IrohNode", "viewer.evicted",
             "remoteEndpointId" attr remoteEndpointId,
@@ -503,19 +493,19 @@ class IrohNodeConnection internal constructor(
      * failed read never leaves X followed.
      */
     private suspend fun observeAdminMethod(method: String, params: JsonObject?): (suspend (Boolean) -> Unit)? {
-        if (method == ConversationFeedWire.SUBSCRIBE) readsFeed.set(true)
         if (method != "message.list" && method != ConversationFeedWire.SUBSCRIBE) return null
         val conversationId = params?.get("conversation_id")?.let { (it as? JsonPrimitive)?.contentOrNull }
         if (conversationId.isNullOrEmpty()) return null
         val subscription = viewerSubscription ?: return null
         // letta-mobile-wbgpc: every page and catch-up re-observes a followed conversation; only a
         // real join (first read, re-join after eviction) is a registration worth reporting.
-        val settle = subscription.observe(ConversationId(conversationId)) { reportJoined(subscription, ConversationId(conversationId)) }
+        val conversation = ConversationId(conversationId)
+        val settle = subscription.observe(conversation) { reportJoined(subscription, conversation) }
+        val settleFeed = subscription.observeFeed(conversation, method == ConversationFeedWire.SUBSCRIBE)
         return { succeeded ->
+            settleFeed(succeeded)
             settle(succeeded)
-            // Only a read the host answered makes this connection a feed reader of the conversation (a refused one keeps the stream).
             if (succeeded && method == ConversationFeedWire.SUBSCRIBE) {
-                feedConversations += ModelConversationId(conversationId)
                 // The host attaches the followed conversation's runtime, so turns other clients run
                 // in it reach the feed this connection reads (the App Server routes a runtime only to who started it).
                 connectionRegistry?.feedFollowListener?.invoke(feedReadAgent(params), ModelConversationId(conversationId))

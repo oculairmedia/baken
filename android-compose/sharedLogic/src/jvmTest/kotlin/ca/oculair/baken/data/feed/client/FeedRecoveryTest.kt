@@ -154,6 +154,67 @@ class FeedRecoveryTest {
         assertEquals(2, host.reads.size, "the buffered push advanced the snapshot without another read")
     }
 
+    @Test
+    fun cancelledSourceDoesNotReplayAnOpenTurn() = runTest {
+        verifyFeedOwners(two = false)
+    }
+
+    @Test
+    fun onlyTheLastSourceRetractsAnOpenTurn() = runTest {
+        verifyFeedOwners(two = true)
+    }
+
+    private suspend fun TestScope.verifyFeedOwners(two: Boolean) {
+        val host = RouterFeedHost(backgroundScope)
+        val writer = host.journal.writerFor(conv, TurnName(running.logicalRunId.value))
+        writer.append(stamped("assistant_message", "lm-working") { put("content", "Working") })
+        val reports = mutableListOf<HostTurnRecord>()
+        val tap = observe(reports)
+        val first = FeedTimelineSource(host.device("first"), conv.agent, conversationId, backgroundScope, turns = tap)
+        val second = FeedTimelineSource(host.device("second"), conv.agent, conversationId, backgroundScope, turns = tap)
+        first.start()
+        if (two) second.start()
+        settle()
+        assertTrue(running in reports)
+        first.stop()
+        runCurrent()
+        if (two) {
+            val replay = mutableListOf<HostTurnRecord>()
+            tap.observeHostTurns { replay += it }.invoke()
+            assertEquals(listOf(running), replay)
+            assertTrue(reports.none { it.state == HostTurnState.Unobserved })
+            second.stop()
+            runCurrent()
+        }
+        writer.close(true)
+        runCurrent()
+        val replay = mutableListOf<HostTurnRecord>()
+        tap.observeHostTurns { replay += it }.invoke()
+        assertEquals(emptyList(), replay)
+        assertEquals(1, reports.count { it.state == HostTurnState.Unobserved })
+    }
+
+    @Test
+    fun immediateRestartWaitsForCancelledCollectionToRetire() = runTest {
+        val host = RouterFeedHost(backgroundScope)
+        val writer = host.journal.writerFor(conv, TurnName(running.logicalRunId.value))
+        writer.append(stamped("assistant_message", "lm-working") { put("content", "Working") })
+        val reports = mutableListOf<HostTurnRecord>()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val source = FeedTimelineSource(host.device("phone"), conv.agent, conversationId, backgroundScope, turns = observe(reports)) {
+            if (entered.complete(Unit)) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { release.await() }
+        }
+        source.start()
+        runCurrent()
+        assertTrue(entered.isCompleted)
+        source.stop()
+        source.start()
+        release.complete(Unit)
+        settle()
+        assertEquals(running, reports.lastOrNull(), "The replacement collection should publish the open turn")
+    }
+
     private fun observe(reports: MutableList<HostTurnRecord>) = ChannelTurnEventTap(
         logicalRun = { running.logicalRunId },
         abort = { _, _, _ -> error("reading a feed must never abort the run") },

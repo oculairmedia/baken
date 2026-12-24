@@ -3,6 +3,9 @@ package ca.oculair.baken.data.transport.iroh
 import ca.oculair.baken.data.controller.node.IrohRelayConfig
 import ca.oculair.baken.data.controller.node.iroh.IrohEndpointBinding
 import computer.iroh.Endpoint
+import computer.iroh.EndpointAddr
+import computer.iroh.EndpointId
+import computer.iroh.EndpointTicket
 import computer.iroh.EndpointOptions
 import computer.iroh.RelayMode
 import computer.iroh.presetMinimal
@@ -69,3 +72,6 @@ internal suspend fun Endpoint.release() {
     runCatching { shutdown() }
     runCatching { close() }
 }
+
+internal fun directTestTicket(identity: ByteArray, directAddress: String): String =
+    EndpointTicket.fromAddr(EndpointAddr(EndpointId.fromBytes(identity), null, listOf(directAddress))).toString()

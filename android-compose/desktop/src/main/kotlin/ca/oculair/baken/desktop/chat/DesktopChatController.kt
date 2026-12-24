@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.ui.chat.surface.timeline.collectReplyPreview
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.attachment.AttachmentLimits
 import ca.oculair.baken.data.chat.conversations.ConversationManagement
@@ -44,7 +45,6 @@ import ca.oculair.baken.ui.chat.render.ChatTimelinePresenter
 import ca.oculair.baken.ui.chat.render.TimelineProjection
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.data.chat.send.QueueConversationId
-import kotlinx.coroutines.flow.filter
 import ca.oculair.baken.ui.chat.session.ChatApprovalAnswer
 import ca.oculair.baken.ui.chat.session.ChatSendQueueSource
 import ca.oculair.baken.ui.chat.session.ChatSendQueueTarget
@@ -1023,7 +1023,7 @@ class DesktopChatController(
                 isCurrent = { isActiveSelection(generation) },
                 publish = { presentation ->
                     _canonicalPresentation.value = presentation
-                    launch { presentation.live.filter(List<*>::isNotEmpty).collect { liveReply = conversationId to it } }
+                    launch { presentation.collectReplyPreview(ConversationId(conversationId)) { liveReply = it } }
                     hydrateCompleted(generation)
                 },
                 close = { presentation ->

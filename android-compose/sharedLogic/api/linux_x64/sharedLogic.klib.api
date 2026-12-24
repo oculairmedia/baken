@@ -32108,6 +32108,13 @@ final class <#A: kotlin/Any?, #B: ca.oculair.baken.data.document/PeerPresence> c
     final suspend fun announce(#B) // ca.oculair.baken.data.document/DocumentPresence.announce|announce(1:1){}[0]
 }
 
+final class <#A: kotlin/Any?, #B: kotlin/Any> ca.oculair.baken.data.timeline.presentation/FeedFrame { // ca.oculair.baken.data.timeline.presentation/FeedFrame|null[0]
+    final val live // ca.oculair.baken.data.timeline.presentation/FeedFrame.live|{}live[0]
+        final fun <get-live>(): #A // ca.oculair.baken.data.timeline.presentation/FeedFrame.live.<get-live>|<get-live>(){}[0]
+    final val settled // ca.oculair.baken.data.timeline.presentation/FeedFrame.settled|{}settled[0]
+        final fun <get-settled>(): kotlinx.coroutines.flow/Flow<androidx.paging/PagingData<#B>> // ca.oculair.baken.data.timeline.presentation/FeedFrame.settled.<get-settled>|<get-settled>(){}[0]
+}
+
 final class <#A: kotlin/Any?, #B: kotlin/Any?, #C: kotlin/Any?> ca.oculair.baken.data.document/InMemoryOpArchive : ca.oculair.baken.data.document/OpArchive<#A, #B, #C> { // ca.oculair.baken.data.document/InMemoryOpArchive|null[0]
     constructor <init>() // ca.oculair.baken.data.document/InMemoryOpArchive.<init>|<init>(){}[0]
 
@@ -74168,6 +74175,8 @@ final class ca.oculair.baken.data.timeline/CanonicalTimelineEngine { // ca.ocula
 }
 
 final class ca.oculair.baken.data.timeline/CanonicalTimelinePresentation { // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation|null[0]
+    final val feedFrame // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.feedFrame|{}feedFrame[0]
+        final fun <get-feedFrame>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.timeline.presentation/FeedFrame<kotlin.collections/List<ca.oculair.baken.data.chat.projection/ChatRenderItem>, ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.Row>?>? // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.feedFrame.<get-feedFrame>|<get-feedFrame>(){}[0]
     final val isFeedBacked // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.isFeedBacked|{}isFeedBacked[0]
         final fun <get-isFeedBacked>(): kotlin/Boolean // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.isFeedBacked.<get-isFeedBacked>|<get-isFeedBacked>(){}[0]
     final val isOpenTraced // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.isOpenTraced|{}isOpenTraced[0]

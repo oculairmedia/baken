@@ -16,6 +16,24 @@ import ca.oculair.baken.data.transport.iroh.LOOPBACK_ANY_PORT
 import ca.oculair.baken.data.transport.iroh.bindLoopbackEndpoint
 import ca.oculair.baken.data.transport.iroh.release
 import computer.iroh.Endpoint
+import ca.oculair.baken.data.feed.client.FeedFollower
+import ca.oculair.baken.data.feed.client.FeedFrameOutcome
+import ca.oculair.baken.data.feed.wire.FeedDeltaFrame
+import ca.oculair.baken.data.feed.wire.FeedPage
+import ca.oculair.baken.data.serialization.LettaJson
+import ca.oculair.baken.data.controller.node.iroh.feed.observeFeedResponse
+import ca.oculair.baken.data.feed.wire.ConversationFeedWire
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.transformWhile
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.File
 import java.nio.file.Files
 import java.util.UUID
@@ -106,6 +124,70 @@ class NodeCompositionIrohRouteTest {
             }
         }
         Unit
+    }
+
+    @Test
+    fun turnAfterPageCaptureArrivesBeforeSubscriptionReturns() = runBlocking {
+        val endpoint = node.endpoint(NodeEndpointParts(authPolicy = IrohAuthPolicy.BearerToken(token)))
+        val connection = node.connect(appServer = null, tools = ExternalToolRegistry.factoryDefault())
+        node.installAdminRpc(endpoint, connection, NodeAdminExtras())
+        val captured = CompletableDeferred<Unit>()
+        val releasePage = CompletableDeferred<Unit>()
+        endpoint.adminRpcRouter.observeFeedResponse {
+            captured.complete(Unit)
+            releasePage.await()
+        }
+        val shell = bindLoopbackEndpoint()
+        try {
+            withTimeout(TEST_TIMEOUT) {
+                endpoint.create()
+                node.start(endpoint, connection)
+                val carrier = IrohNodeCarrier(shell, scope, connectTimeout = DIAL_TIMEOUT)
+                val address = NodeAddress("iroh://${endpoint.ticketString()}")
+                val session = NodeSession.open(carrier, NodeOpenRequest(address, NodeCredential.Token(token)), scope)
+                try {
+                    val push = async(start = CoroutineStart.UNDISPATCHED) {
+                        session.inbound.filter { it.frame.type == ConversationFeedWire.FRAME_TYPE }
+                            .map { LettaJson.wire.decodeFromJsonElement(FeedDeltaFrame.serializer(), it.frame.json) }
+                            .transformWhile { frame ->
+                                emit(frame)
+                                frame.entries.none { it.kind == ConversationFeedWire.KIND_TURN_CLOSED }
+                            }.toList()
+                    }
+                    val answer = async {
+                        session.adminRpc(ConversationFeedWire.SUBSCRIBE, buildJsonObject {
+                            put(ConversationFeedWire.AGENT_ID, "agent-race")
+                            put(ConversationFeedWire.CONVERSATION_ID, "conv-race")
+                        })
+                    }
+                    captured.await()
+                    val writer = node.feedJournal.openTurn(AgentId("agent-race"), ConversationId("conv-race"), "cm-race")
+                    writer.append("""{"message_type":"assistant_message","id":"race-msg","content":"race"}""")
+                    writer.close(false)
+                    val frames = push.await()
+                    frames.forEach { assertEquals("conv-race", it.conversation) }
+                    releasePage.complete(Unit)
+                    val page = LettaJson.wire.decodeFromJsonElement(FeedPage.serializer(), requireNotNull(answer.await().json["result"]))
+                    assertRaceProjection(page, frames)
+                } finally {
+                    session.close()
+                }
+            }
+        } finally {
+            withTimeoutOrNull(TEARDOWN_TIMEOUT) {
+                shell.release()
+                endpoint.shutdown()
+            }
+        }
+        Unit
+    }
+
+    private fun assertRaceProjection(page: FeedPage, frames: List<FeedDeltaFrame>) {
+        val follower = FeedFollower()
+        assertTrue(follower.onPage(page).entries.isEmpty())
+        val entries = frames.flatMap { (follower.onFrame(it) as FeedFrameOutcome.Applied).entries }
+        assertEquals(listOf("turn_open", "stream_delta", "turn_closed"), entries.map { it.kind })
+        frames.forEach { assertEquals(FeedFrameOutcome.Stale, follower.onFrame(it)) }
     }
 
     private companion object {

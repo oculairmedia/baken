@@ -905,6 +905,10 @@ Timeline reducers, synchronization and bounded canonical storage/presentation. G
 
 Canonical pending prompts retain their send-time position in paged history. Reconnect and history recovery preserve unconfirmed prompts as Not sent; only a persisted user echo with the same OTID confirms one. `CanonicalTimelinePresentation.retry(MessageId)` routes a failed prompt through its agent's captured send coordinator, preserving its conversation, OTID, text and attachments. `CanonicalTimelinePresentation.dismiss(MessageId)` explicitly removes only that conversation's failed prompt through `CanonicalPendingLocalStore.discardFailed`. Retry and Dismiss are available on both live and paged failed rows. Active streaming rows retain their established order while pending records are positioned by send time. A fresh send never implicitly discards an earlier failure.
 
+# Package ca.oculair.baken.data.timeline.presentation
+
+Transport-independent feed frames and route generations. A routed publication carries its live rows and the archive reader for the same holder.
+
 # Package ca.oculair.baken.data.timeline.session
 
 Adapters that expose the canonical paged timeline presentation through the shared `TimelineChatSession` contract without introducing a second timeline writer or duplicating projection logic.

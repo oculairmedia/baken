@@ -13,7 +13,15 @@ import ca.oculair.baken.data.chat.projection.timelineEventToUiMessage
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation.Row
+import ca.oculair.baken.data.timeline.presentation.RoutedFeedRows
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonElement
+import ca.oculair.baken.data.model.decodeAppServerMessageList
+import io.ktor.http.encodeURLParameter
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 
 private const val MAX_EMPTY_ARCHIVE_PAGES = 4
 
@@ -53,7 +61,8 @@ internal fun feedArchiveSource(
                 selection.scope, TimelineRequestId("archive-${visited.size}"), selection.generation,
                 TimelineRemoteOrder.NewestFirst, cursor, budget,
             )
-            val page = transport.listConversationMessagePage(request)
+            val route = initial as? RoutedFeedRows<*>
+            val page = route?.readArchive?.let { readRoutedArchive(it, request) } ?: transport.listConversationMessagePage(request)
             check(page is TimelineRemotePageResult.Page) { "Archive request did not return a page" }
             check(page.nextContinuation != cursor && page.nextContinuation !in visited) {
                 "Archive cursor did not advance"
@@ -119,3 +128,19 @@ internal fun TimelineReducerState.feedItemsFromMessages(
 
 private fun Map<String, List<CanvasArtifactReceipt>>.forEvent(event: TimelineEvent.Confirmed): List<CanvasArtifactReceipt> =
     if (isEmpty()) emptyList() else this[CanvasArtifactReceipts.eventKey(event)].orEmpty()
+
+private suspend fun readRoutedArchive(
+    read: suspend (String) -> JsonElement?,
+    request: TimelineRemotePageRequest,
+): TimelineRemotePageResult {
+    val cursor = (request.continuation as? TimelineContinuation.Before)?.messageId?.value
+    val before = cursor?.let { "&before=${it.encodeURLParameter()}" }.orEmpty()
+    val path = "/v1/conversations/${request.scope.conversationId}/messages?limit=${request.budget.maxMetadataRows}&order=desc$before"
+    val result = read(path)
+    val fields = result as? JsonObject
+    val messages = decodeAppServerMessageList(result)
+    val hasMore = (fields?.get("has_more") as? JsonPrimitive)?.booleanOrNull ?: (messages.size >= request.budget.maxMetadataRows)
+    val next = (fields?.get("next_before") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        ?.let { TimelineContinuation.Before(TimelineMessageId(it)) }
+    return TimelineRemotePageAdapter.fromMessages(request, messages, hasMore, next)
+}

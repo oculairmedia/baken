@@ -11,7 +11,7 @@ import ca.oculair.baken.data.model.visibleInLists
 import ca.oculair.baken.data.serialization.LettaJson
 import ca.oculair.baken.data.transport.appserver.AppServerAdminMethod
 import ca.oculair.baken.data.transport.appserver.AppServerMessagePage
-import ca.oculair.baken.data.transport.appserver.decodeAppServerMessageList
+import ca.oculair.baken.data.model.decodeAppServerMessageList
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
