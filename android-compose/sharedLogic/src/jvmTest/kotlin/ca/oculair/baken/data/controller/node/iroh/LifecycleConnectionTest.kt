@@ -4,10 +4,15 @@ import ca.oculair.baken.data.controller.node.iroh.ServerStartedTurnFixtures.CONV
 import ca.oculair.baken.data.controller.node.iroh.ServerStartedTurnFixtures.decode
 import ca.oculair.baken.data.controller.node.iroh.ServerStartedTurnFixtures.envelope
 import ca.oculair.baken.data.controller.node.iroh.feed.FeedJournalStore
+import ca.oculair.baken.data.controller.AppServerController
+import ca.oculair.baken.data.controller.AppServerControllerState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -38,6 +43,30 @@ class LifecycleConnectionTest {
         assertEquals(listOf("T", "UNKNOWN", "U"), viewer.states())
     }
 
+    @Test fun delayedDisconnectDoesNotEraseNewerGeneration() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val states = MutableStateFlow<AppServerControllerState>(AppServerControllerState.Connected)
+        val delegate = controllerRunning { kotlinx.coroutines.flow.emptyFlow() }
+        val controller = object : AppServerController by delegate {
+            override val state = states
+        }
+        node.host.lifecycle.connect(controller)
+        node.frames.emit(status("T").copy(connectionGeneration = 4))
+        node.frames.emit(status("U").copy(connectionGeneration = 5))
+        testScheduler.runCurrent()
+        states.value = AppServerControllerState.Disconnected("4", failedGeneration = 4)
+        testScheduler.runCurrent()
+        states.value = AppServerControllerState.Connected
+        node.frames.emit(status("V").copy(connectionGeneration = 5))
+        testScheduler.runCurrent()
+        assertEquals("V", viewer.states().last())
+    }
+
+    @Test fun attachedRedialUsesObserverTimeout() = runTest {
+        assertEquals(listOf("U", "peer"), clientTurnWrite(detach = false, redial = true))
+    }
+
     @Test fun detachedRedialUsesObserverTimeout() = runTest {
         assertEquals(listOf("U", "peer"), clientTurnWrite(detach = true))
     }
@@ -46,7 +75,7 @@ class LifecycleConnectionTest {
         assertEquals(listOf("U", "delivered"), clientTurnWrite(detach = false))
     }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.clientTurnWrite(detach: Boolean): List<String> {
+    private suspend fun kotlinx.coroutines.test.TestScope.clientTurnWrite(detach: Boolean, redial: Boolean = detach): List<String> {
         val initiator = ServerStartedTurnViewer("peer")
         val healthy = ServerStartedTurnViewer("healthy")
         val journal = FeedJournalStore()
@@ -61,7 +90,7 @@ class LifecycleConnectionTest {
                 return true
             }
         }
-        val fanout = ConversationTurnFanout(key.conversationId, key, TurnFanoutDelivery(viewersFor = { emptySet() }), initiator)
+        val fanout = ConversationTurnFanout(key.conversationId, key, TurnFanoutDelivery(viewersFor = { emptySet() }), if (redial) initiator else slow)
         val writer = journal.openTurn(ca.oculair.baken.data.model.AgentId(key.agentId), CONVERSATION, "mine")
         val turn = NodeTurn(key.conversationId, "mine", fanout, writer, initiatorEndpointId = "peer") {
             kotlinx.coroutines.awaitCancellation()
@@ -121,4 +150,10 @@ class LifecycleConnectionTest {
         assertEquals(listOf("T"), healthy.states())
     }
 
+}
+
+internal fun ServerStartedTurnViewer.states() = allFrames.map { raw ->
+    val frame = Json.parseToJsonElement(raw).jsonObject
+    val status = frame["loop_status"]?.jsonObject
+    status?.text("turn_id") ?: status?.text("status") ?: frame.text("type")
 }

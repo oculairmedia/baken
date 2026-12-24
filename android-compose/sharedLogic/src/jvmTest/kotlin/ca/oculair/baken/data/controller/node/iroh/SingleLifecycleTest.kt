@@ -31,12 +31,6 @@ class SingleLifecycleTest {
         input?.let { put("client_message_ids", kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive(it)))) }
     })
 
-    private fun ServerStartedTurnViewer.states() = allFrames.map { raw ->
-        val frame = Json.parseToJsonElement(raw).jsonObject
-        val status = frame["loop_status"]?.jsonObject
-        status?.text("turn_id") ?: status?.text("status") ?: frame.text("type")
-    }
-
     @Test fun disconnectFencesLateFrameEvenBeforeAnotherGeneration() = runTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }

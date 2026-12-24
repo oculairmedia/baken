@@ -664,7 +664,7 @@ internal class ConversationTurnFanout(
      * — the same identity check [broadcastDeltaBodyNoPark] used inline.
      */
     internal fun isLiveInitiator(viewer: ViewerHandle): Boolean =
-        !initiatorDetached && (viewer === initiatorViewer || initiatorViewer?.connectionId == viewer.connectionId)
+        !initiatorDetached && viewer === initiatorViewer
 
     private fun partitionViewersByInitiator(
         viewers: Set<ViewerHandle>,

@@ -484,17 +484,18 @@ class IrohNodeEndpoint(
         turnHost = host
         servingController = controller
         host.lifecycle.owner = { adminRpcRouter.recordedOwnerOf(it) }
+        host.lifecycle.delivery = TurnFanoutDelivery(
+            viewersFor = connectionRegistry::viewersFor,
+            unregisterViewer = connectionRegistry::unregister,
+            observerWrites = host.observerWrites,
+        )
         connectionRegistry.lifecycle = host.lifecycle
         host.lifecycle.connect(controller)
         attachFollowedRuntimes(host, controller)
         controller.observeRuntimeFrames()?.let { frames ->
             host.relayServerStartedTurns(
                 frames,
-                TurnFanoutDelivery(
-                    viewersFor = connectionRegistry::viewersFor,
-                    unregisterViewer = connectionRegistry::unregister,
-                    observerWrites = host.observerWrites,
-                ),
+                host.lifecycle.delivery,
             )
         }
         return host

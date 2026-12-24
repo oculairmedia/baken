@@ -13676,13 +13676,16 @@ sealed interface ca.oculair.baken.data.controller.reconnect/SuspendEvent { // ca
 
 sealed interface ca.oculair.baken.data.controller/AppServerControllerState { // ca.oculair.baken.data.controller/AppServerControllerState|null[0]
     final class Disconnected : ca.oculair.baken.data.controller/AppServerControllerState { // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected|null[0]
-        constructor <init>(kotlin/String? = ...) // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.<init>|<init>(kotlin.String?){}[0]
+        constructor <init>(kotlin/String? = ..., kotlin/Long? = ...) // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.<init>|<init>(kotlin.String?;kotlin.Long?){}[0]
 
+        final val failedGeneration // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.failedGeneration|{}failedGeneration[0]
+            final fun <get-failedGeneration>(): kotlin/Long? // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.failedGeneration.<get-failedGeneration>|<get-failedGeneration>(){}[0]
         final val reason // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.reason|{}reason[0]
             final fun <get-reason>(): kotlin/String? // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.reason.<get-reason>|<get-reason>(){}[0]
 
         final fun component1(): kotlin/String? // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.component1|component1(){}[0]
-        final fun copy(kotlin/String? = ...): ca.oculair.baken.data.controller/AppServerControllerState.Disconnected // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.copy|copy(kotlin.String?){}[0]
+        final fun component2(): kotlin/Long? // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.component2|component2(){}[0]
+        final fun copy(kotlin/String? = ..., kotlin/Long? = ...): ca.oculair.baken.data.controller/AppServerControllerState.Disconnected // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.copy|copy(kotlin.String?;kotlin.Long?){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.controller/AppServerControllerState.Disconnected.toString|toString(){}[0]
