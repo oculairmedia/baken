@@ -144,18 +144,17 @@ internal sealed interface PhaseLabel {
 
 internal fun phaseLabel(status: RuntimeLiveStatus): PhaseLabel? {
     status.retry?.let { return PhaseLabel.Retry(it) }
-    val text = when (status.phase ?: return null) {
-        LoopPhase.SendingRequest -> Res.string.run_status_sending
-        LoopPhase.WaitingForResponse -> Res.string.run_status_waiting
-        LoopPhase.Retrying -> Res.string.run_status_retrying
-        LoopPhase.ProcessingResponse -> Res.string.run_status_processing
-        LoopPhase.ExecutingClientTool -> Res.string.run_status_tool
-        LoopPhase.ExecutingCommand -> Res.string.run_status_command
-        LoopPhase.WaitingOnApproval -> Res.string.run_status_approval
-        LoopPhase.WaitingOnInput -> return null
-        LoopPhase.Unknown -> return PhaseLabel.Unavailable
+    return when (status.phase ?: return null) {
+        LoopPhase.SendingRequest -> PhaseLabel.Fixed(Res.string.run_status_sending)
+        LoopPhase.WaitingForResponse -> PhaseLabel.Fixed(Res.string.run_status_waiting)
+        LoopPhase.Retrying -> PhaseLabel.Fixed(Res.string.run_status_retrying)
+        LoopPhase.ProcessingResponse -> PhaseLabel.Fixed(Res.string.run_status_processing)
+        LoopPhase.ExecutingClientTool -> PhaseLabel.Fixed(Res.string.run_status_tool)
+        LoopPhase.ExecutingCommand -> PhaseLabel.Fixed(Res.string.run_status_command)
+        LoopPhase.WaitingOnApproval -> PhaseLabel.Fixed(Res.string.run_status_approval)
+        LoopPhase.WaitingOnInput -> null
+        LoopPhase.Unknown -> PhaseLabel.Unavailable
     }
-    return PhaseLabel.Fixed(text)
 }
 
 /**
