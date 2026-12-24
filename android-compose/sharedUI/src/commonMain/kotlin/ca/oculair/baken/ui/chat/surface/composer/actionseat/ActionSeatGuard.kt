@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import ca.oculair.baken.data.model.MessageContentPart
 import kotlin.time.TimeSource
 
 private const val GuardMillis = 700L
@@ -14,8 +13,8 @@ internal val LocalActionSeatClock = staticCompositionLocalOf<() -> Long> {
 }
 internal val LocalActionSeatGuard = staticCompositionLocalOf<ActionSeatGuard?> { null }
 
-/** What Send would send: its text and attachments. */
-internal typealias SeatDraft = Pair<String, List<MessageContentPart.Image>>
+/** What Send would send, compared by value: its text and its attachments. */
+internal data class SeatDraft(private val text: String, private val attachments: List<*>)
 
 /** Guards the old Stop target, independently of whether Stop was ever pressed. */
 internal class ActionSeatGuard(private val clockMs: () -> Long) {

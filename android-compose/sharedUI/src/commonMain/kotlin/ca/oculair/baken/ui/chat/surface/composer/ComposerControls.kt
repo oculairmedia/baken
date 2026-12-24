@@ -2,6 +2,7 @@ package ca.oculair.baken.ui.chat.surface.composer
 
 import androidx.compose.animation.animateColorAsState
 import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatGuard
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.SeatDraft
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
@@ -306,7 +307,7 @@ private fun rememberActionPress(model: ComposerModel, stops: Boolean): () -> Uni
     val interruptCooldown = remember { InterruptCooldown() }
     if (model.decisions.action == ComposerAction.Stopping) return {}
     val legacyStop = stops && model.decisions.offer == null
-    val draftKey = model.composer.text to model.composer.attachments
+    val draftKey = SeatDraft(model.composer.text, model.composer.attachments)
     return press@{
         if (!stops && seat?.blocksSend(draftKey) == true) return@press
         if (!legacyStop || interruptCooldown.admit()) {
@@ -319,7 +320,7 @@ private fun rememberActionPress(model: ComposerModel, stops: Boolean): () -> Uni
 @Composable
 private fun TrackDrawnStop(model: ComposerModel) {
     val seat = LocalActionSeatGuard.current ?: return
-    SideEffect { seat.stopDrawn(model.composer.text to model.composer.attachments) }
+    SideEffect { seat.stopDrawn(SeatDraft(model.composer.text, model.composer.attachments)) }
     DisposableEffect(seat) {
         onDispose { seat.stopGone() }
     }
