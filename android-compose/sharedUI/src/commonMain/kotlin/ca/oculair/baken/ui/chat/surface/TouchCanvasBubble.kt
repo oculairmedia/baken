@@ -67,9 +67,7 @@ internal fun ObserveBubbleConversation(frame: ChatSurfaceFrame, state: CanvasBub
 internal fun rememberDockedRecents(frame: ChatSurfaceFrame): BubbleRecents? {
     val state = rememberCanvasBubbleState(expanded = true)
     ObserveBubbleConversation(frame, state)
-    val recents = frame.recents
-    val port = frame.session.port
-    val stop = port.stop?.collectAsState()?.value ?: return null
+    val recents = frame.recents ?: return null
     return frame.bubbleRecents(state, recents)
 }
 
