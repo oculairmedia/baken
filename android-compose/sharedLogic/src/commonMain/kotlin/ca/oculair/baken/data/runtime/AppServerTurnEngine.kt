@@ -186,7 +186,10 @@ class AppServerTurnEngine(
     private val agentDefaults: AgentDefaultsRepository? = null,
 ) : TurnEngine {
     internal suspend fun refreshDisplayedTurn(runtime: AppServerRuntimeScope) {
-        val sync = AppServerCommand.Sync(runtime, requestIdFactory(), recoverApprovals = true, forceDeviceStatus = true)
+        // Omitted recovery defaults to true upstream and may continue an approval without a user action.
+        val sync = AppServerCommand.Sync(
+            runtime, requestIdFactory(), recoverApprovals = false, forceDeviceStatus = false, resumeInterruptedTurn = false,
+        )
         check(client.sync(sync).success) { "Turn refresh failed" }
     }
 
