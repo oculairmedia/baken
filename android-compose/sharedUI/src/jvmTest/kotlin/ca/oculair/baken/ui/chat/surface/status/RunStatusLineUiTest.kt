@@ -89,7 +89,7 @@ class RunStatusLineUiTest {
         assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.WaitingForResponse, retry = retry)))
         assertNull(phaseHint(RuntimeLiveStatus.Idle))
         assertNotNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.WaitingOnApproval)))
-        assertNotNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.Unknown)))
+        assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.Unknown)))
     }
 
     @Test
