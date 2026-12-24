@@ -59,7 +59,7 @@ internal class HostLifecycle(
                     if (status == AppServerControllerState.Connected) {
                         disconnected = false
                         refreshFollowed()
-                    } else reset(false, (status as? AppServerControllerState.Disconnected)?.failedGeneration)
+                    } else resetDisconnected((status as? AppServerControllerState.Disconnected)?.failedGeneration)
                 }
             }
         }
@@ -146,15 +146,15 @@ internal class HostLifecycle(
     }
 
     private var reconnecting = false
-    suspend fun disconnected() = lock.withLock { reset(false, generation) }
+    suspend fun disconnected() = lock.withLock { resetDisconnected(generation) }
 
-    private suspend fun reset(refresh: Boolean, failed: Long? = null) {
-        // The old transport is already gone. Drain its accepted work without starting
-        // recovery there, then invalidate even a Running snapshot just drained.
-        if (failed != null) {
-            failedGeneration = maxOf(failedGeneration, failed)
-            if ((generation ?: failed) > failed) return
-        }
+    private val resetDisconnected: suspend (Long?) -> Unit = { failed ->
+        if (failed != null) failedGeneration = maxOf(failedGeneration, failed)
+        if (failed == null || (generation ?: failed) <= failed) reset(false)
+    }
+
+    private suspend fun reset(refresh: Boolean) {
+        // Drain accepted work before invalidating the state it published.
         disconnected = true
         wave.cancel()
         holders.keys.toList().forEach { tails.drainHeld(it, holders) }

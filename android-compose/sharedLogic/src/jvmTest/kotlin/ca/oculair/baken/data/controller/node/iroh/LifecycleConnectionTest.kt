@@ -7,6 +7,8 @@ import ca.oculair.baken.data.controller.node.iroh.feed.FeedJournalStore
 import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.controller.AppServerControllerState
 import kotlinx.coroutines.flow.MutableStateFlow
+import ca.oculair.baken.data.controller.node.iroh.auth.IrohAuthPolicy
+import ca.oculair.baken.data.node.serveIrohCarrierLink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
@@ -61,6 +63,61 @@ class LifecycleConnectionTest {
         node.frames.emit(status("V").copy(connectionGeneration = 5))
         testScheduler.runCurrent()
         assertEquals("V", viewer.states().last())
+    }
+
+    @Test fun conflatedDisconnectStillInvalidatesOldGeneration() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val states = MutableStateFlow<AppServerControllerState>(AppServerControllerState.Connected)
+        val delegate = controllerRunning { kotlinx.coroutines.flow.emptyFlow() }
+        node.host.lifecycle.connect(object : AppServerController by delegate {
+            override val state = states
+        })
+        testScheduler.runCurrent()
+        node.frames.emit(status("T").copy(connectionGeneration = 4))
+        testScheduler.runCurrent()
+        states.value = AppServerControllerState.Disconnected(failedGeneration = 4)
+        states.value = AppServerControllerState.Connected
+        node.frames.emit(status("U").copy(connectionGeneration = 5))
+        node.frames.emit(status("stale").copy(connectionGeneration = 4))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "UNKNOWN", "U"), viewer.states())
+    }
+
+    @Test fun unstampedStreamResumesAfterConnected() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.frames.emit(status("T").copy(connectionGeneration = null))
+        testScheduler.runCurrent()
+        node.host.lifecycle.disconnected()
+        node.host.lifecycle.connect(controllerRunning { kotlinx.coroutines.flow.emptyFlow() })
+        testScheduler.runCurrent()
+        node.frames.emit(status("U").copy(connectionGeneration = null))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "UNKNOWN", "U"), viewer.states())
+    }
+
+    @Test fun endpointWithoutRuntimeFramesEvictsStalledReplayViewer() = runTest {
+        val registry = ConnectionRegistry()
+        val endpoint = IrohNodeEndpoint(
+            appServerLinks = ::serveIrohCarrierLink,
+            scope = backgroundScope,
+            authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly,
+            connectionRegistry = registry,
+        )
+        val controller = controllerRunning { kotlinx.coroutines.flow.emptyFlow() }
+        assertEquals(null, controller.observeRuntimeFrames())
+        val host = endpoint.startTurnHost(controller)
+        val stalled = object : ViewerHandle {
+            override val connectionId = "stalled"
+            override suspend fun writeFrame(frame: String): Boolean = kotlinx.coroutines.awaitCancellation()
+        }
+        host.lifecycle.register(CONVERSATION, stalled) {
+            registry.register(CONVERSATION.value, stalled)
+            true
+        }
+        testScheduler.advanceTimeBy(5_001)
+        assertEquals(emptySet(), registry.viewersFor(CONVERSATION.value))
     }
 
     @Test fun attachedRedialUsesObserverTimeout() = runTest {
