@@ -1,8 +1,9 @@
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
-import ca.oculair.baken.data.chat.stop.ChatStop
 
 package ca.oculair.baken.ui.shell.nowactive
+
+import ca.oculair.baken.data.chat.stop.ChatStop
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -74,7 +75,7 @@ class NowActiveBarTest {
         var status by mutableStateOf(NowActiveStatus.Streaming)
         setContent { MaterialTheme { NowActiveIdentity(state(status), NowActiveBarActions.None) } }
         onNodeWithText("responding…").assertExists()
-        showStop = false
+        status = NowActiveStatus.Idle
         onNodeWithText("responding…").assertDoesNotExist()
         onNodeWithText("thinking…").assertDoesNotExist()
     }
