@@ -4,13 +4,13 @@ import ca.oculair.baken.data.chat.send.ConversationSendQueue
 import ca.oculair.baken.data.chat.sentruns.IdentifiedChatSend
 import ca.oculair.baken.data.chat.sentruns.SentMessageId
 import ca.oculair.baken.data.chat.sentruns.SentMessageRuns
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.session.ChatActions
 import ca.oculair.baken.ui.chat.session.ChatComposerUiState
 import ca.oculair.baken.ui.chat.session.ChatSessionPort
 import ca.oculair.baken.ui.chat.session.FakeChatSessionPort
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

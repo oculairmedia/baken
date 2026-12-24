@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import ca.oculair.baken.data.chat.stop.ChatStop
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Square
 import ca.oculair.baken.sharedui.resources.Res
@@ -59,7 +60,6 @@ import ca.oculair.baken.sharedui.resources.chat_surface_bubble_card_unnamed
 import ca.oculair.baken.sharedui.resources.chat_surface_bubble_collapse
 import ca.oculair.baken.sharedui.resources.chat_surface_recents_close
 import ca.oculair.baken.sharedui.resources.chat_surface_recents_open
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.recents.RecentInteractionsList
 import ca.oculair.baken.ui.components.disclosure.LettaFoldButton
 import ca.oculair.baken.ui.icons.LettaIcons

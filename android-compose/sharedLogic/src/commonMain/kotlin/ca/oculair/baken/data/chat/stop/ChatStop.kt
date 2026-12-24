@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.chat.session.stop
+package ca.oculair.baken.data.chat.stop
 
 /**
  * What the chat's Stop control shows. The value a control renders already names the reply it would

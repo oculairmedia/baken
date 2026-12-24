@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import ca.oculair.baken.data.chat.branch.PendingComposerDrafts
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.render.ConversationState
@@ -30,7 +31,6 @@ import ca.oculair.baken.ui.chat.session.ChatSessionPort
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.composer.ComposerTestTags
 import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
 import ca.oculair.baken.ui.chat.surface.recents.RECENTS_EMPTY_TAG

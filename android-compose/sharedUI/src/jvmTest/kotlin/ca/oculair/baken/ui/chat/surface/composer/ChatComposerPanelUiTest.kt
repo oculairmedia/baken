@@ -51,6 +51,7 @@ import ca.oculair.baken.data.chat.runtime.ChatComposerError
 import ca.oculair.baken.data.chat.send.QueueConversationId
 import ca.oculair.baken.data.chat.send.QueuedChatSend
 import ca.oculair.baken.data.chat.send.QueuedSendId
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.composer.MentionKind
 import ca.oculair.baken.data.composer.Mentionable
 import ca.oculair.baken.data.repository.modelcontrol.ModelPickerCatalog
@@ -70,7 +71,6 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.session.ChatWorkingDirectoryUiState
 import ca.oculair.baken.ui.chat.session.message
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.ChatSurfacePlatform
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
 import ca.oculair.baken.ui.modelcontrol.ModelPickerEffortTags

@@ -73,7 +73,7 @@ internal class AdminChatActions(
 
     // Run
     override fun stopRun() {
-        (viewModel.chatStop.value as? ca.oculair.baken.ui.chat.session.stop.ChatStop.Offered)?.press()
+        (viewModel.chatStop.value as? ca.oculair.baken.data.chat.stop.ChatStop.Offered)?.press()
     }
 
     override fun rerun(message: UiMessage) = viewModel.rerunMessage(message)

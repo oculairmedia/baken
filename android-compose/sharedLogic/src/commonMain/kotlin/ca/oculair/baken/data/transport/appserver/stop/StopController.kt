@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.transport.appserver.stop
 
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.model.RequestId
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.data.flow.DerivedStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope

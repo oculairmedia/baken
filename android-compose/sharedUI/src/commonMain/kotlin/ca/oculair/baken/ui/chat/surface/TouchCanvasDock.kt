@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
+import ca.oculair.baken.data.chat.stop.ChatStop
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import ca.oculair.baken.sharedui.resources.Res
@@ -97,7 +98,6 @@ import ca.oculair.baken.ui.components.gesture.SwipeAwayRelease
 import ca.oculair.baken.ui.components.gesture.SwipeAwaySpec
 import ca.oculair.baken.ui.components.gesture.SwipeAwayThreshold
 import ca.oculair.baken.ui.components.gesture.swipeAway
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.composer.CompanionSeatAnchor
 import ca.oculair.baken.ui.chat.surface.composer.LocalCompanionSeatAnchors
 import ca.oculair.baken.ui.mascot.AgentAvatar

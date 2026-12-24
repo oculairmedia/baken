@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.LocalChatLaneBounds
 import ca.oculair.baken.ui.chat.surface.LANE_CARD
 import ca.oculair.baken.ui.chat.surface.LANE_ABOVE_CARD
@@ -37,7 +38,6 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.ChatSurfacePlatform
 import ca.oculair.baken.ui.chat.surface.liftAboveKeyboard
 import ca.oculair.baken.ui.chat.surface.touchStyle

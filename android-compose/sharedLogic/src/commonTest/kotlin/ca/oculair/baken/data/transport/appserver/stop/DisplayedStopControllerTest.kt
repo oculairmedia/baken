@@ -1,10 +1,10 @@
 package ca.oculair.baken.data.transport.appserver.stop
 
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow

@@ -1,9 +1,9 @@
 package ca.oculair.baken.ui.chat.session
 
 import ca.oculair.baken.data.chat.recompile.RecompileStatus
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.runtime.RuntimeLiveStatus
 import ca.oculair.baken.ui.chat.render.ChatUiState
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

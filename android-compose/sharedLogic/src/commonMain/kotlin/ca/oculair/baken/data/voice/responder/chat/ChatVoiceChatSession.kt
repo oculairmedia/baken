@@ -3,6 +3,7 @@ package ca.oculair.baken.data.voice.responder.chat
 import ca.oculair.baken.data.chat.projection.chronologicalMessages
 import ca.oculair.baken.data.chat.sentruns.IdentifiedChatSend
 import ca.oculair.baken.data.chat.sentruns.SentMessageId
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.flow.DerivedStateFlow
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.UiMessage
@@ -13,7 +14,6 @@ import ca.oculair.baken.data.voice.responder.SentUtterance
 import ca.oculair.baken.data.voice.responder.VoiceChatSession
 import ca.oculair.baken.data.voice.responder.VoiceChatState
 import ca.oculair.baken.ui.chat.session.ChatSessionPort
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

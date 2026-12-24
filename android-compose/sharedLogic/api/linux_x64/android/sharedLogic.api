@@ -92630,22 +92630,22 @@ public final class ca/oculair/baken/ui/chat/session/VoiceModeTelemetryKt {
 	public static final fun getVoiceModeTelemetry ()Lca/oculair/baken/data/voice/session/telemetry/VoiceTelemetrySink;
 }
 
-public abstract interface class ca/oculair/baken/ui/chat/session/stop/ChatStop {
+public abstract interface class ca/oculair/baken/data/chat/stop/ChatStop {
 }
 
-public final class ca/oculair/baken/ui/chat/session/stop/ChatStop$Hidden : ca/oculair/baken/ui/chat/session/stop/ChatStop {
-	public static final field INSTANCE Lca/oculair/baken/ui/chat/session/stop/ChatStop$Hidden;
+public final class ca/oculair/baken/data/chat/stop/ChatStop$Hidden : ca/oculair/baken/data/chat/stop/ChatStop {
+	public static final field INSTANCE Lca/oculair/baken/data/chat/stop/ChatStop$Hidden;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class ca/oculair/baken/ui/chat/session/stop/ChatStop$Offered : ca/oculair/baken/ui/chat/session/stop/ChatStop {
+public abstract interface class ca/oculair/baken/data/chat/stop/ChatStop$Offered : ca/oculair/baken/data/chat/stop/ChatStop {
 	public abstract fun press ()V
 }
 
-public final class ca/oculair/baken/ui/chat/session/stop/ChatStop$Stopping : ca/oculair/baken/ui/chat/session/stop/ChatStop {
-	public static final field INSTANCE Lca/oculair/baken/ui/chat/session/stop/ChatStop$Stopping;
+public final class ca/oculair/baken/data/chat/stop/ChatStop$Stopping : ca/oculair/baken/data/chat/stop/ChatStop {
+	public static final field INSTANCE Lca/oculair/baken/data/chat/stop/ChatStop$Stopping;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

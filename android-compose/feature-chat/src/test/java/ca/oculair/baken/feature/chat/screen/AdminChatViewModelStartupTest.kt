@@ -2,6 +2,7 @@ package ca.oculair.baken.feature.chat.screen
 
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.testutil.TestData
@@ -11,7 +12,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import io.mockk.mockk
 import io.mockk.every
 import kotlinx.coroutines.flow.receiveAsFlow

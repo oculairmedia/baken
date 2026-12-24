@@ -5,9 +5,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import ca.oculair.baken.data.chat.branch.PendingComposerDrafts
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.ui.chat.render.ConversationState
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
 import ca.oculair.baken.ui.chat.surface.recents.RecentInteractionsActions
 import ca.oculair.baken.ui.chat.surface.recents.RecentInteractionsContent

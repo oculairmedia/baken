@@ -5,6 +5,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.composer.ActiveToken
 import ca.oculair.baken.data.composer.AutocompleteTrigger
 import ca.oculair.baken.data.composer.ComposerAutocomplete
@@ -16,7 +17,6 @@ import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.session.ChatComposerCommand
 import ca.oculair.baken.ui.chat.session.ChatComposerUiState
 import ca.oculair.baken.ui.chat.session.ChatPermissionModeUiState
-import ca.oculair.baken.ui.chat.session.stop.ChatStop
 
 /**
  * The composer's pure decisions (what the action button does, when
