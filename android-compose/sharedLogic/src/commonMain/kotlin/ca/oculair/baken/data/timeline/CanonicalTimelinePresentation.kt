@@ -201,8 +201,10 @@ class CanonicalTimelinePresentation private constructor(
     }
 
     /** Pending prompts occupy their send-time position in the same paged list as history. */
+    val settled: Flow<PagingData<Row>> = settledPages()
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val settled: Flow<PagingData<Row>> = feedFrame?.map { it?.settled }?.distinctUntilChanged()?.flatMapLatest { pages ->
+    private fun settledPages(): Flow<PagingData<Row>> = feedFrame?.map { it?.settled }?.distinctUntilChanged()?.flatMapLatest { pages ->
         pages ?: kotlinx.coroutines.flow.flowOf(PagingData.empty())
     } ?: combine(settledRows, pendingInHistory) { rows, pending ->
         rows.insertPending(pending, owner.selection.scope)
@@ -269,7 +271,9 @@ class CanonicalTimelinePresentation private constructor(
     }
 
     // Durability alone is not presentation: retain live until the settled ledger is at the turn's revision.
-    private val liveProjection: Flow<List<ChatRenderItem>> = feedFrame?.map { it?.live.orEmpty() } ?: createLiveProjection()
+    private val liveProjection = liveRows()
+
+    private fun liveRows(): Flow<List<ChatRenderItem>> = feedFrame?.map { it?.live.orEmpty() } ?: createLiveProjection()
 
     /**
      * The feed's rows with the prompts still being sent that the feed does not carry yet, placed by send time. A row the
