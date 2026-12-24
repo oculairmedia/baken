@@ -29,12 +29,20 @@ internal typealias LifecycleHolder = Pair<(AppServerInboundFrame, AppServerTurnI
 /** A lease already running before input submission belongs to the predecessor. */
 internal fun lifecycleHolder(predecessor: AppServerTurnId?, input: MessageId?): LifecycleHolder {
     var excluded = predecessor
+    val foreign = mutableSetOf<AppServerTurnId>()
     val note: (AppServerInboundFrame, AppServerTurnId?) -> Unit = note@{ frame, lease ->
+        if (frame is AppServerInboundFrame.TurnFinished && input != null && frame.turnId != null) {
+            if (frame.clientMessageIds.isNotEmpty()) {
+                if (input.value in frame.clientMessageIds) {
+                    if (excluded == frame.turnId) excluded = null
+                } else foreign.add(frame.turnId)
+            }
+        }
         val status = (frame as? AppServerInboundFrame.UpdateLoopStatus)?.loopStatus ?: return@note
         if ((status.turnId ?: lease) != excluded) return@note
         if (input != null && status.clientMessageIdsByRunId.values.any { input.value in it }) excluded = null
     }
-    return note to { lease -> excluded != lease }
+    return note to { lease -> excluded != lease && lease !in foreign }
 }
 
 /** A frame's boundary check and action; only the check is run again at the front. */
@@ -98,9 +106,7 @@ internal suspend fun Mutex.holdLifecycle(
             val active = holders[key] ?: return@withLock
             if (!active.remove(holder)) return@withLock
             if (active.isEmpty()) holders.remove(key)
-            val tail = tails[key] ?: return@withLock
-            tail.drainReady(active)
-            if (tail.isEmpty()) tails.remove(key)
+            tails.drainReady(key, active)
         }
     }
 }
@@ -136,4 +142,13 @@ internal suspend fun MutableMap<AppServerRuntimeScope, ArrayDeque<HeldLifecycleF
 
 private suspend fun ArrayDeque<HeldLifecycleFrame>.drainReady(active: Set<LifecycleHolder>) {
     while (isNotEmpty() && !first().first(active)) removeFirst().second()
+}
+
+internal suspend fun MutableMap<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>.drainReady(
+    key: AppServerRuntimeScope,
+    active: Set<LifecycleHolder>,
+) {
+    val tail = this[key] ?: return
+    tail.drainReady(active)
+    if (tail.isEmpty()) remove(key)
 }

@@ -120,6 +120,7 @@ internal class HostLifecycle(
         defer@{ key, frame, process ->
             val active = holders[key].orEmpty()
             active.forEach { it.first(frame, knownTurn(key)) }
+            if (frame is AppServerInboundFrame.TurnFinished) tails.drainReady(key, active)
             val blocked: (Set<LifecycleHolder>) -> Boolean = { frame.needsHolder(knownTurn(key), it) }
             if (tails[key].isNullOrEmpty() && !blocked(active)) return@defer false
             tails.appendHeld(key, holders, blocked to process)
@@ -188,15 +189,19 @@ internal class HostLifecycle(
 
     private suspend fun finish(key: AppServerRuntimeScope, frame: AppServerInboundFrame.TurnFinished, raw: JsonObject): Boolean {
         if (frame.turnId == null || (knownTurn(key)) != frame.turnId) {
-            if (key !in syncing && !isIdle(key)) invalidate(key)
+            if (!isIdle(key)) {
+                if (frame.turnId == null && state[key] != UNKNOWN) publish(key, UNKNOWN)
+                if (frame.turnId == null || knownTurn(key) == null) sync(key)
+            }
             return false
         }
         leases.remove(key)
         awaitingEnd.remove(key)
         syncing.remove(key)?.complete(Unit)
         retry.remove(key)
+        val wasUnknown = state[key] == UNKNOWN
         publish(key, JsonObject(raw.filterKeys { it in TERMINAL_FIELDS }))
-        state[key] = IDLE
+        if (wasUnknown) publish(key, IDLE) else state[key] = IDLE
         return true
     }
 

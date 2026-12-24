@@ -25,9 +25,10 @@ class SingleLifecycleTest {
         })
     })
 
-    private fun end(turn: String?) = decode(envelope(EnvelopeType.TurnFinished) {
+    private fun end(turn: String?, input: String? = null) = decode(envelope(EnvelopeType.TurnFinished) {
         put("stop_reason", "end_turn")
         if (turn != null) put("turn_id", turn)
+        input?.let { put("client_message_ids", kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive(it)))) }
     })
 
     private fun ServerStartedTurnViewer.states() = allFrames.map { raw ->
@@ -52,12 +53,12 @@ class SingleLifecycleTest {
 
     @Test fun failedSyncRetriesOnlyOnAnotherEvent() = runTest {
         val outcome = syncRetry({ error("transport failed") }) { testScheduler.runCurrent() }
-        assertEquals(SyncRetry(1, "UNKNOWN", 2, "UNKNOWN"), outcome)
+        assertEquals(SyncRetry(1, "UNKNOWN", 1, "WAITING_ON_INPUT"), outcome)
     }
 
     @Test fun stalledSyncRetriesWithoutPublishingOldState() = runTest {
         val outcome = syncRetry({ kotlinx.coroutines.awaitCancellation() }) { testScheduler.advanceTimeBy(90_000) }
-        assertEquals(SyncRetry(1, "UNKNOWN", 2, "UNKNOWN"), outcome)
+        assertEquals(SyncRetry(1, "UNKNOWN", 1, "WAITING_ON_INPUT"), outcome)
     }
 
     private data class SyncRetry(val asked: Int, val state: String?, val askedAgain: Int, val stateAfter: String?)
@@ -95,7 +96,46 @@ class SingleLifecycleTest {
         testScheduler.runCurrent()
         assertEquals(1, node.syncs)
         assertEquals(listOf("T", "stream_delta", "UNKNOWN"), viewer.states())
-        assertEquals("turn_closed", journalEntries(node.journal).last().kind)
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        assertEquals("true", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
+    }
+
+    @Test fun attributedForeignEndOpensTheQueue() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE, MessageId("mine"))
+        node.frames.emit(status("U"))
+        node.frames.emit(idleFor("U"))
+        node.frames.emit(end("U", "other"))
+        node.frames.emit(status("V"))
+        node.frames.emit(end("V", "mine"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("U", "U", "turn_finished", "V"), viewer.states())
+        release()
+        testScheduler.runCurrent()
+        assertEquals("turn_finished", viewer.states().last())
+    }
+
+    @Test fun foreignEndDoesNotEraseRunningLease() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.frames.emit(status("T"))
+        node.frames.emit(end("U"))
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "turn_finished"), viewer.states())
+    }
+
+    @Test fun matchingEndRestoresIdleAfterIdLessEnd() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.frames.emit(status("T"))
+        node.frames.emit(end(null))
+        node.frames.emit(end("T"))
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "UNKNOWN", "turn_finished", "WAITING_ON_INPUT"), viewer.states())
     }
 
     @Test fun foreignTerminalDuringSyncLeavesTheJournalOpen() = runTest {
