@@ -194,7 +194,6 @@ internal class TurnBoundaryGate {
         frame: AppServerInboundFrame.UpdateLoopStatus,
         input: TurnBoundaryInput,
     ): TurnBoundaryDecision {
-        if (frame.loopStatus.status == LOOP_UNKNOWN) return TurnBoundaryDecision.Project
         // A run processing for this lease started after the previous turn's turn_finished, if any.
         if (isRunning(frame)) previousTurnFinishedPending = false
         val phase = boundary.phase
@@ -207,8 +206,11 @@ internal class TurnBoundaryGate {
         return TurnBoundaryDecision.LoopIdle(status)
     }
 
-    private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus) =
-        frame.loopStatus.activeRunIds.isNotEmpty() || frame.loopStatus.status != LOOP_WAITING_ON_INPUT
+    private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean = when (frame.loopStatus.status) {
+        LOOP_UNKNOWN -> false
+        LOOP_WAITING_ON_INPUT -> frame.loopStatus.activeRunIds.isNotEmpty()
+        else -> true
+    }
 
     /**
      * A parked approval holds the turn open, unless the turn was aborted: nobody can answer it then,
