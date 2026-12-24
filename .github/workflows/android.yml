@@ -134,12 +134,12 @@ jobs:
       - uses: actions/setup-java@v4
         if: steps.win_api.outputs.run == 'true'
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 21
       - uses: actions/setup-java@v4
         if: steps.win_api.outputs.run == 'true'
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
       - name: Expose JDK 21 to Gradle's daemon resolver
         if: steps.win_api.outputs.run == 'true'
@@ -237,12 +237,12 @@ jobs:
       - uses: actions/setup-java@v4
         if: steps.win_node.outputs.run == 'true'
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 21
       - uses: actions/setup-java@v4
         if: steps.win_node.outputs.run == 'true'
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
       - name: Expose JDK 21 to Gradle's daemon resolver
         if: steps.win_node.outputs.run == 'true'
@@ -296,7 +296,7 @@ jobs:
       - name: Setup Java 26
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -651,7 +651,7 @@ jobs:
         # Gradle build-cache entries stay under one JVM.
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -830,7 +830,7 @@ jobs:
       - name: Setup Java 21 for detekt
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 21
 
       - name: Setup Gradle
@@ -890,7 +890,7 @@ jobs:
       - name: Setup Java 26
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -951,7 +951,7 @@ jobs:
         # Java 26. detekt keeps JDK 21 (detekt 1.23.8 requires it).
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -1207,7 +1207,7 @@ jobs:
         if: steps.dokka_gate.outputs.run == 'true'
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         if: steps.dokka_gate.outputs.run == 'true'
@@ -1357,7 +1357,7 @@ jobs:
         if: steps.wasm_gates.outputs.heavy == 'true'
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -1584,7 +1584,7 @@ jobs:
       - name: Setup Java 26
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -1713,7 +1713,7 @@ jobs:
         if: steps.wrapper_scope.outputs.run == 'true'
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
