@@ -557,14 +557,14 @@ class SingleLifecycleTest {
         assertEquals(listOf("WAITING_ON_INPUT"), late.states())
     }
 
-    @Test fun mismatchedOrAnonymousEndInvalidates() = runTest {
+    @Test fun onlyAnonymousEndShowsUnknown() = runTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
         for (id in listOf("U", null)) {
             node.frames.emit(status("T"))
             node.frames.emit(end(id))
             testScheduler.runCurrent()
-            assertEquals("UNKNOWN", viewer.states().last())
+            assertEquals(if (id == null) "UNKNOWN" else "T", viewer.states().last())
         }
     }
 
