@@ -20,6 +20,7 @@ on:
       - "scripts/embedded-runtime/**"
       - "scripts/patch-embedded-letta-code-tool-groups.cjs"
       - "android-compose/letta-code-runtime/**"
+      - "scripts/appserver/runtime-patches/**"
       - "android-compose/build-logic/src/main/kotlin/ca/oculair/baken/embedded/**"
       - "android-compose/appserver-cli/**"
       - "android-compose/sharedLogic/src/*/kotlin/ca/oculair/baken/data/runtime/host/**"
