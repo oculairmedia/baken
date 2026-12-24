@@ -116,16 +116,13 @@ internal class HostLifecycle(
 
     private val knownTurn: (AppServerRuntimeScope) -> AppServerTurnId? = { leases[it] ?: awaitingEnd[it] }
 
-    private suspend fun deferFrame(
-        key: AppServerRuntimeScope,
-        frame: AppServerInboundFrame,
-        process: suspend () -> Unit,
-    ): Boolean {
-        val blockers = frame.holdersNeeded(knownTurn(key), holders[key].orEmpty())
-        if (tails[key].isNullOrEmpty() && blockers.isEmpty()) return false
-        tails.appendHeld(key, holders, blockers to process)
-        return true
-    }
+    private val deferFrame: suspend (AppServerRuntimeScope, AppServerInboundFrame, suspend () -> Unit) -> Boolean =
+        defer@{ key, frame, process ->
+            val blockers = frame.holdersNeeded(knownTurn(key), holders[key].orEmpty())
+            if (tails[key].isNullOrEmpty() && blockers.isEmpty()) return@defer false
+            tails.appendHeld(key, holders, blockers to process)
+            true
+        }
 
     /** Every collector owns one release; disconnect retires all outstanding tokens. */
     suspend fun hold(runtime: AppServerRuntimeScope, input: MessageId? = null): suspend () -> Unit {
