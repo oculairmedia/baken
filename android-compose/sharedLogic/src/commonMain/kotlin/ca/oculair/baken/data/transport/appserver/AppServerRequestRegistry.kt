@@ -129,11 +129,7 @@ internal class AppServerRequestRegistry(
             }
         }
 
-    private suspend fun <T> awaitRegistered(
-        requestId: String,
-        entry: Pending,
-        await: suspend () -> T,
-    ): T = coroutineScope {
+    private fun register(requestId: String, entry: Pending) {
         synchronized(lock) {
             if (failed) throw AppServerNotConnectedException("generation already failed")
             check(requestId !in pending) {
@@ -141,6 +137,14 @@ internal class AppServerRequestRegistry(
             }
             pending[requestId] = entry
         }
+    }
+
+    private suspend fun <T> awaitRegistered(
+        requestId: String,
+        entry: Pending,
+        await: suspend () -> T,
+    ): T = coroutineScope {
+        register(requestId, entry)
 
         // When no long-lived router is active, route frames for this request's
         // lifetime only. Cancelled in finally so no collector leaks.
