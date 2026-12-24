@@ -1014,6 +1014,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_add_membership_ops(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_add_membership_ops_at(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_address(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_append_feed(
@@ -1198,6 +1200,8 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_constructor_corenode_new(`options`: RustBuffer.ByValue,`transport`: RustBuffer.ByValue,`host`: Long,`hooks`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_add_membership_ops(`ptr`: Long,`envelopes`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_add_membership_ops_at(`ptr`: Long,`expectedHeads`: RustBuffer.ByValue,`envelopes`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_address(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1550,6 +1554,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_add_membership_ops() and 0xFFFF) != 19116) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_add_membership_ops_at() and 0xFFFF) != 27498) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_address() and 0xFFFF) != 28326) {
@@ -2650,6 +2657,14 @@ public interface CoreNodeInterface {
     suspend fun `addMembershipOps`(`envelopes`: List<kotlin.ByteArray>): kotlin.Boolean
     
     /**
+     * Compare the exact frontier and insert under one lock. Null means accepted (including
+     * duplicate envelopes); otherwise current heads and no writes. Reverify before retrying.
+     * # Errors
+     * Invalid heads or envelopes, stopped node, or store failure as in `add_membership_ops`.
+     */
+    suspend fun `addMembershipOpsAt`(`expectedHeads`: List<kotlin.String>, `envelopes`: List<kotlin.ByteArray>): List<kotlin.String>?
+    
+    /**
      * Where other nodes can dial this one: its id and, on iroh, the direct addresses and relay its
      * endpoint knows now.
      *
@@ -3258,6 +3273,35 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         { future -> UniffiLib.ffi_baken_core_rust_future_free_i8(future) },
         // lift function
         { FfiConverterBoolean.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Compare the exact frontier and insert under one lock. Null means accepted (including
+     * duplicate envelopes); otherwise current heads and no writes. Reverify before retrying.
+     * # Errors
+     * Invalid heads or envelopes, stopped node, or store failure as in `add_membership_ops`.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `addMembershipOpsAt`(`expectedHeads`: List<kotlin.String>, `envelopes`: List<kotlin.ByteArray>) : List<kotlin.String>? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_add_membership_ops_at(
+                uniffiHandle,
+                
+        FfiConverterSequenceString.lower(`expectedHeads`),
+        FfiConverterSequenceByteArray.lower(`envelopes`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalSequenceString.lift(it) },
         // Error FFI converter
         CoreException.ErrorHandler,
     )

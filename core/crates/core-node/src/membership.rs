@@ -189,8 +189,23 @@ impl Membership {
     /// never received, so inserting them again retries the write. The caller decides how to
     /// retry: an op signed on this node has no other source.
     pub fn insert(&self, ops: impl IntoIterator<Item = SignedOp>) -> Result<bool, WriteFailed> {
+        self.insert_at(None, ops).map(|(fresh, _)| fresh)
+    }
+
+    // Capture the observed frontier before releasing either lock. None means the comparison passed.
+    pub(crate) fn insert_at(
+        &self,
+        expected: Option<&std::collections::BTreeSet<OpId>>,
+        ops: impl IntoIterator<Item = SignedOp>,
+    ) -> Result<(bool, Option<Vec<OpId>>), WriteFailed> {
         let _update = self.updates.write().unwrap_or_else(PoisonError::into_inner);
         let mut log = self.log();
+        if let Some(expected) = expected {
+            let heads = log.heads();
+            if &heads != expected {
+                return Ok((false, Some(heads.into_iter().collect())));
+            }
+        }
         let mut fresh = false;
         let mut failed = None;
         for op in ops {
@@ -207,7 +222,7 @@ impl Membership {
             drop(log);
             self.view.send_replace(view);
         }
-        failed.map_or(Ok(fresh), |error| Err(WriteFailed { fresh, error }))
+        failed.map_or(Ok((fresh, None)), |error| Err(WriteFailed { fresh, error }))
     }
 
     /// Takes a peer's push (`ops`, and the peer's `heads`) and says how to answer it. A failed
@@ -376,6 +391,48 @@ mod tests {
             Some(genesis.id()),
         );
         (genesis, add)
+    }
+
+    #[test]
+    fn stale_frontier_rejects_revoke_without_publishing() {
+        let (genesis, add) = genesis_and_add();
+        let members = Membership::new(genesis.id(), [genesis.clone()]);
+        let checked = genesis.id();
+        let revoke = op(
+            OpPayload::Revoke {
+                subject: key(2).node_id(),
+                reason: None,
+            },
+            BTreeSet::from([checked]),
+            Some(checked),
+        );
+        std::thread::scope(|scope| {
+            scope.spawn(|| assert!(matches!(members.insert([add.clone()]), Ok(true))));
+        });
+        let watch = members.subscribe();
+        assert!(
+            matches!(members.insert_at(Some(&BTreeSet::from([checked])),[revoke]),Ok((false,Some(heads))) if heads==[add.id()])
+        );
+        assert_eq!(members.ops().len(), 2);
+        assert!(members.view().is_member(&key(2).node_id()));
+        assert!(!watch.has_changed().expect("watch"));
+    }
+
+    #[test]
+    fn repeated_envelope_at_current_frontier_is_a_noop() {
+        let (genesis, add) = genesis_and_add();
+        let members = Membership::new(genesis.id(), [genesis.clone()]);
+        assert!(matches!(
+            members.insert_at(Some(&BTreeSet::from([genesis.id()])), [add.clone()]),
+            Ok((true, None))
+        ));
+        let watch = members.subscribe();
+        assert!(matches!(
+            members.insert_at(Some(&BTreeSet::from([add.id()])), [add]),
+            Ok((false, None))
+        ));
+        assert_eq!(members.ops().len(), 2);
+        assert!(!watch.has_changed().expect("watch"));
     }
 
     #[test]

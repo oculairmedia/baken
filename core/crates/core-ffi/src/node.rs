@@ -834,6 +834,29 @@ impl CoreNode {
         .await??)
     }
 
+    /// Compare the exact frontier and insert under one lock. Null means accepted (including
+    /// duplicate envelopes); otherwise current heads and no writes. Reverify before retrying.
+    /// # Errors
+    /// Invalid heads or envelopes, stopped node, or store failure as in `add_membership_ops`.
+    pub async fn add_membership_ops_at(
+        &self,
+        expected_heads: Vec<String>,
+        envelopes: Vec<Vec<u8>>,
+    ) -> Result<Option<Vec<String>>, CoreError> {
+        let running = self.current()?;
+        let expected = expected_heads
+            .iter()
+            .map(|id| parse_hex32("expected head", id).map(OpId::from_bytes))
+            .collect::<Result<_, _>>()?;
+        let ops = decode_envelopes(&envelopes)?;
+        let task = Arc::clone(&running);
+        let conflict = hop(&running.runtime, async move {
+            task.node.add_membership_ops_at(expected, ops).await
+        })
+        .await??;
+        Ok(conflict.map(|heads| heads.iter().map(|h| hex::encode(h.as_bytes())).collect()))
+    }
+
     /// Every membership op the node holds, as its id and envelope, so the host can forward them.
     ///
     /// # Errors

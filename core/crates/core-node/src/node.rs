@@ -650,16 +650,21 @@ impl<S: Store + 'static> Inner<S> {
     /// band). New ops go to connected members, including a member receiving its own revocation.
     /// An unknown peer cannot receive the full log through this path. A failed store write is
     /// returned after the ops before it take effect, so the host can hand the ops again.
-    fn add_membership_ops(self: &Arc<Self>, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
+    fn add_membership_ops(
+        self: &Arc<Self>,
+        expected: Option<&BTreeSet<OpId>>,
+        ops: Vec<SignedOp>,
+    ) -> Result<(bool, Option<Vec<OpId>>), NodeError> {
         let previous = self.membership.view();
-        let (fresh, failed) = match self.membership.insert(ops) {
-            Ok(fresh) => (fresh, None),
+        let (fresh, failed) = match self.membership.insert_at(expected, ops) {
+            Ok((_, Some(heads))) => return Ok((false, Some(heads))),
+            Ok((fresh, None)) => (fresh, None),
             Err(failed) => (failed.fresh, Some(failed.error)),
         };
         if fresh {
             self.publish_membership(&previous, None);
         }
-        failed.map_or(Ok(fresh), |error| Err(persist_error(error)))
+        failed.map_or(Ok((fresh, None)), |error| Err(persist_error(error)))
     }
 
     fn on_place(self: &Arc<Self>, peer: NodeId, message: PlaceMessage) {
@@ -1082,7 +1087,20 @@ impl<S: Store + 'static> Node<S> {
     /// writing an op fails; the ops before it took effect, and handing the ops again retries.
     pub async fn add_membership_ops(&self, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
         let inner = Arc::clone(&self.inner);
-        self.on_node(async move { inner.add_membership_ops(ops) })
+        self.on_node(async move { inner.add_membership_ops(None, ops).map(|r| r.0) })
+            .await?
+    }
+
+    /// Compare and insert under the membership writer lock. Returns current heads on conflict only.
+    /// # Errors
+    /// As for [`Self::add_membership_ops`], including partial persistence on store failure.
+    pub async fn add_membership_ops_at(
+        &self,
+        expected: BTreeSet<OpId>,
+        ops: Vec<SignedOp>,
+    ) -> Result<Option<Vec<OpId>>, NodeError> {
+        let inner = Arc::clone(&self.inner);
+        self.on_node(async move { inner.add_membership_ops(Some(&expected), ops).map(|r| r.1) })
             .await?
     }
 
