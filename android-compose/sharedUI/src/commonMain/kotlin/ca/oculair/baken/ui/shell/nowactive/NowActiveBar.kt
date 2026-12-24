@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.shell.nowactive
 
+import ca.oculair.baken.data.chat.stop.ChatStop
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -61,6 +63,8 @@ data class NowActiveBarActions(
     val onJumpToBackgroundWork: () -> Unit,
     /** Interrupt the pinned conversation's in-flight run (stop button). */
     val onStopRun: () -> Unit = {},
+    /** Exact Stop for hosts that observe the displayed reply. */
+    val stop: ChatStop? = null,
 ) {
     companion object {
         val None = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = {})
@@ -160,8 +164,13 @@ fun NowActiveRunControls(state: NowActiveBarState, actions: NowActiveBarActions,
         state.backgroundWorkAgentName?.let { name ->
             BackgroundWorkChip(agentName = name, onClick = actions.onJumpToBackgroundWork)
         }
-        if (state.status.isLiveRun) {
-            StopRunButton(stopping = state.status == NowActiveStatus.Stopping, onClick = actions.onStopRun)
+        when (val stop = actions.stop) {
+            ChatStop.Hidden -> Unit
+            ChatStop.Stopping -> StopRunButton(stopping = true, onClick = {})
+            is ChatStop.Offered -> StopRunButton(stopping = false, onClick = stop::press)
+            null -> if (state.status.isLiveRun) {
+                StopRunButton(stopping = state.status == NowActiveStatus.Stopping, onClick = actions.onStopRun)
+            }
         }
     }
 }

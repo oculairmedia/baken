@@ -1,5 +1,12 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.chat.stop.ChatStop
+import ca.oculair.baken.data.transport.appserver.stop.SessionChatStops
+import ca.oculair.baken.data.transport.appserver.stop.ConversationStop
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+
 import ca.oculair.baken.ui.chat.surface.timeline.collectReplyPreview
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.attachment.AttachmentLimits
@@ -162,6 +169,47 @@ class DesktopChatController(
 
     /** The conversation awaiting a streamed reply; cleared on reply, failure, or timeout. */
     private val _thinkingConversationId = MutableStateFlow<String?>(null)
+
+    private val stopJob = conversationChanges?.let { SupervisorJob(scope.coroutineContext[Job]) }
+    private val stopScope = CoroutineScope(scope.coroutineContext + (stopJob ?: kotlin.coroutines.EmptyCoroutineContext))
+    private val chatStops = conversationChanges?.let { SessionChatStops(it, stopScope) }
+    private val watchedStops = mutableSetOf<ConversationStop>()
+
+    private fun stopOwner(conversation: DesktopConversationSummary): ConversationStop? {
+        val agent = conversation.agentId?.takeIf(String::isNotBlank) ?: return null
+        val owner = chatStops?.owner(AgentId(agent), ConversationId(conversation.id)) ?: return null
+        if (watchedStops.add(owner)) {
+            stopScope.launch { owner.refusals.collect { showComposerError("Could not stop this reply.") } }
+        }
+        return owner
+    }
+
+    internal fun currentStop(conversation: DesktopConversationSummary?): ChatStop {
+        val selected = conversation ?: return ChatStop.Hidden
+        if (closed || selected.agentId.isNullOrBlank()) return ChatStop.Hidden
+        return stopOwner(selected)?.button?.value ?: directStop(selected)
+    }
+
+    internal fun observeStop(conversation: DesktopConversationSummary?): Flow<ChatStop> {
+        if (closed || conversation?.agentId.isNullOrBlank()) return flowOf(ChatStop.Hidden)
+        val selected = checkNotNull(conversation)
+        return stopOwner(selected)?.button ?: activeTurnStates.map { directStop(selected) }
+    }
+
+    private fun directStop(conversation: DesktopConversationSummary): ChatStop {
+        if (chatStops != null || gateway !is DesktopTurnAborter) return ChatStop.Hidden
+        val coordinator = activeTurnCoordinator(conversation.id) ?: return ChatStop.Hidden
+        val captured = coordinator.state.value
+        if (captured.phase == ActiveTurnPhase.Idle) return ChatStop.Hidden
+        if (captured.phase == ActiveTurnPhase.Cancelling) return ChatStop.Stopping
+        val identity = ActiveTurnIdentity(captured.runId ?: return ChatStop.Hidden, captured.turnId ?: return ChatStop.Hidden)
+        val aborter = gateway as? DesktopTurnAborter ?: return ChatStop.Hidden
+        return object : ChatStop.Offered {
+            override fun press() {
+                if (!closed && gateway === aborter) interruptDirect(coordinator, captured, identity, aborter)
+            }
+        }
+    }
 
     private var thinkingGeneration = 0
 
@@ -411,6 +459,7 @@ class DesktopChatController(
     fun close() {
         if (closed) return
         closed = true
+        stopJob?.cancel()
         presenceJob.cancel()
         conversationPushJob?.cancel()
         runPhases.close()
@@ -687,12 +736,23 @@ class DesktopChatController(
     }
 
     fun stopActiveRun(conversationId: String) {
-        if (closed) return
+        if (closed || chatStops != null) return
         val coordinator = activeTurnCoordinator(conversationId) ?: return
         val captured = coordinator.state.value
         val turn = ActiveTurnIdentity(captured.runId ?: return, captured.turnId ?: return)
         coordinator.interrupt(turn, java.util.UUID.randomUUID().toString()) {
-            activeTurns.abortCaptured(captured, turn, gateway as? DesktopTurnAborter, conversationChanges)
+            activeTurns.abortCaptured(captured, turn, gateway as? DesktopTurnAborter)
+        }
+    }
+
+    private fun interruptDirect(
+        coordinator: ActiveTurnCoordinator,
+        captured: ca.oculair.baken.data.presence.ActiveTurnState,
+        turn: ActiveTurnIdentity,
+        aborter: DesktopTurnAborter,
+    ) {
+        coordinator.interrupt(turn, java.util.UUID.randomUUID().toString()) {
+            activeTurns.abortCaptured(captured, turn, aborter)
         }
     }
 

@@ -1,5 +1,10 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.chat.stop.ChatStop
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+
 import androidx.compose.runtime.snapshotFlow
 import ca.oculair.baken.data.a2ui.A2uiAction
 import ca.oculair.baken.data.chat.runtime.ChatStreamingPresence
@@ -68,6 +73,15 @@ internal class DesktopChatSessionPort(
         }) { state, _ -> state.projectWorkspace(owner, controller.isTargetCurrent()) },
             { controller.state.value.projectWorkspace(owner, controller.isTargetCurrent()) })
     } ?: controller.state
+    private fun stopTarget(state: DesktopChatSurfaceState) = state.selectedConversation
+        .takeIf { controller.isSelectionCurrent() }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val stop: StateFlow<ChatStop> = DerivedStateFlow(
+        surface.map(::stopTarget).distinctUntilChanged().flatMapLatest(controller::observeStop),
+        { controller.currentStop(stopTarget(surface.value)) },
+    )
+
     /** Shared conversation extensions, including the window-retained active-turn owner. */
     private val options = TimelineChatSessionOptions(
         workingDirectory = controller.workingDirectory,
@@ -221,7 +235,9 @@ internal class DesktopChatActions(
     }
 
     override fun stopRun() {
-        if (controller.isSelectionCurrent()) controller.state.value.selectedConversationId?.let(controller::stopActiveRun)
+        if (!controller.isSelectionCurrent()) return
+        val stop = controller.currentStop(controller.state.value.selectedConversation)
+        (stop as? ChatStop.Offered)?.press()
     }
 
     override fun submitApproval(answer: ChatApprovalAnswer) {

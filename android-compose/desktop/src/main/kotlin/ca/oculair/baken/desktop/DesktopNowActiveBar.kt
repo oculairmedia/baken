@@ -1,5 +1,8 @@
 package ca.oculair.baken.desktop
 
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
@@ -30,8 +33,6 @@ internal data class NowActiveBarHostState(
 internal data class NowActiveBarHostActions(
     /** Select + reveal the given conversation (identity block and work chip). */
     val onOpenConversation: (String) -> Unit,
-    /** Interrupt the given conversation's in-flight run. */
-    val onStopRun: (String) -> Unit,
 )
 
 /** Result of pinning a conversation for the header identity block: which
@@ -107,6 +108,10 @@ internal fun DesktopNowActiveBarHost(
     val pin = deriveNowActiveBarPin(ownerConversationId, null, null, chatState,
         NowActiveBarHostState(background, false), turn)
         ?: return DesktopHeaderIdentity(state = null, actions = NowActiveBarActions.None)
+    val stop = key(chatController, selected?.agentId, selected?.id) {
+        val flow = remember { chatController.observeStop(selected) }
+        flow.collectAsState(initial = chatController.currentStop(selected)).value
+    }
     return DesktopHeaderIdentity(
         state = pin.state,
         actions = NowActiveBarActions(
@@ -114,9 +119,7 @@ internal fun DesktopNowActiveBarHost(
             onJumpToBackgroundWork = {
                 background?.let(actions.onOpenConversation)
             },
-            // Scoped to the pinned conversation so an unrelated in-flight
-            // send can never be cancelled by mistake.
-            onStopRun = { actions.onStopRun(pin.conversationId) },
+            stop = stop,
         ),
     )
 }

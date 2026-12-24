@@ -47,6 +47,15 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopChatSessionPortTest {
     @Test
+    fun `no selected conversation hides Stop`() = runTest {
+        val controller = testController()
+        val port = DesktopChatSessionPort(controller, backgroundScope)
+        val session: ca.oculair.baken.ui.chat.session.ChatSessionPort = port
+        assertEquals(ca.oculair.baken.data.chat.stop.ChatStop.Hidden, session.stop?.value)
+        controller.close()
+    }
+
+    @Test
     fun uiStateMirrorsTheSelectedConversation() = runTest {
         val (controller, port) = startedPort()
 

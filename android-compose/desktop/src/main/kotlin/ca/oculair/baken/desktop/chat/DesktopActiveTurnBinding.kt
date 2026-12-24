@@ -96,16 +96,11 @@ internal class DesktopActiveTurnBinding(
         captured: ca.oculair.baken.data.presence.ActiveTurnState,
         turn: ActiveTurnIdentity,
         aborter: DesktopTurnAborter?,
-        transport: ca.oculair.baken.data.transport.api.IChannelTransport?,
     ): Boolean {
         val conversation = captured.conversationId
-        val channel = transport?.activeTurnEvents
         return when {
             aborter is DesktopAppServerChatGateway -> aborter.abortConversationTurn(
                 conversation, session.serverRunId(conversation, turn)?.let(::DesktopRunId),
-            )
-            channel != null -> ca.oculair.baken.data.session.graph.abortSessionTurn(
-                session, channel, captured.agentId, conversation, turn,
             )
             else -> aborter?.abortConversationTurn(conversation.value) ?: false
         }

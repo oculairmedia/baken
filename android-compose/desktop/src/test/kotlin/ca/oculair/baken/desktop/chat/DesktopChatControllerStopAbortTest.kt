@@ -252,11 +252,12 @@ class DesktopChatControllerStopAbortTest {
         runCurrent()
         assertEquals(NowActiveStatus.Stopping, controller.activeTurnStates.value.getValue("conv-1").toNowActiveStatus())
         assertTrue(DesktopChatSessionPort(controller, backgroundScope).uiState.value.isCancelling)
-        DesktopChatSessionPort(controller, backgroundScope).actions.stopRun()
+        val reopened = DesktopChatSessionPort(controller, backgroundScope)
+        assertEquals(ca.oculair.baken.data.chat.stop.ChatStop.Stopping, reopened.stop.value)
+        reopened.actions.stopRun()
         runCurrent()
         assertEquals(listOf("conv-1"), gateway.abortedConversations)
-        assertEquals(NowActiveStatus.Idle, controller.activeTurnStates.value.getValue("conv-1").toNowActiveStatus())
-        assertFalse(resized.uiState.value.isStreaming)
+        assertEquals(NowActiveStatus.Stopping, controller.activeTurnStates.value.getValue("conv-1").toNowActiveStatus())
         controller.close()
     }
 
