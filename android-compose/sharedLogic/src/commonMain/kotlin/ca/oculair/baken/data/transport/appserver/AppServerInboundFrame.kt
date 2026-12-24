@@ -137,8 +137,6 @@ sealed interface AppServerInboundFrame {
         @SerialName("idempotency_key") val idempotencyKey: String,
         val delta: JsonElement,
         @SerialName("subagent_id") val subagentId: String? = null,
-        /** The turn this delta belongs to, or null when the App Server did not name it. */
-        @SerialName("turn_id") val turnId: AppServerTurnId? = null,
     ) : AppServerInboundFrame {
         @Transient
         override val type: String = "stream_delta"
@@ -194,6 +192,8 @@ sealed interface AppServerInboundFrame {
          * to until each answers with `turn_finished_ack`. Empty on older servers.
          */
         @SerialName("terminal_consumer_ids") val terminalConsumerIds: List<String> = emptyList(),
+        /** The client message ids this turn answered; empty when the server names none. */
+        @SerialName("client_message_ids") val clientMessageIds: List<String> = emptyList(),
     ) : AppServerInboundFrame {
         @Transient
         override val type: String = "turn_finished"

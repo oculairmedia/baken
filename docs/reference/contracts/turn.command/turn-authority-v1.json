@@ -1,5 +1,6 @@
 {
   "method": "turn.command",
+  "unknown_status": {"type": "update_loop_status", "loop_status": {"status": "UNKNOWN"}},
   "independent_examples": [
     {
       "params": {

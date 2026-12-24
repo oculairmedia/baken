@@ -1,15 +1,14 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.model.MessageId
+import ca.oculair.baken.runtime.TurnInput
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.AppServerController
-import ca.oculair.baken.data.runtime.TurnBoundaryGate
 import ca.oculair.baken.data.runtime.TurnInputAcknowledgement
 import ca.oculair.baken.data.runtime.TurnInputAcknowledgementListener
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
-import ca.oculair.baken.data.transport.appserver.AppServerStopReason
-import ca.oculair.baken.data.transport.appserver.AppServerTurnBoundary
 import ca.oculair.baken.runtime.RuntimeEventDraft
 import ca.oculair.baken.runtime.RuntimeEventPayload
 import ca.oculair.baken.runtime.RuntimeRunStatus
@@ -27,7 +26,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -92,22 +90,12 @@ internal fun placementRefusalFrame(
     refusal.forEach { (key, value) -> put(key, value) }
 }.toString()
 
-/** How a relayed turn ended, in `turn_finished` terms. */
-internal data class RelayedTurnEnd(val stopReason: String, val error: String?)
-
 private val ENVELOPE_KEYS = setOf("type", "runtime", "event_seq", "emitted_at", "idempotency_key")
 
-private const val LOOP_PROCESSING = "PROCESSING_API_RESPONSE"
-
-/**
- * One relayed turn's protocol state for its initiator: the input ack on the control channel, and
- * the loop-status / queue / turn_finished frames on the stream channel. Frames reach the
- * initiator only; observers keep reconciling through message.list.
- */
+/** Input acknowledgement and queue updates only. Lifecycle belongs to the connection relay. */
 internal class IrohRelayedTurnProtocol(
     val runtime: AppServerRuntimeScope,
     private val requestId: String?,
-    private val clientMessageId: String?,
     val fanout: ConversationTurnFanout,
     private val writeControl: suspend (String) -> Unit,
     /** Runs once, right after an accepted ack (the observer user echo). */
@@ -115,20 +103,12 @@ internal class IrohRelayedTurnProtocol(
 ) {
     private val ackLock = Mutex()
     private var acknowledged = false
-    private var runId: String? = null
-    private var announcedRunId: String? = null
-    private var upstreamStopReason: String? = null
-    private var finished = false
-    private var idleForwarded = false
-
     /**
      * Where the post-turn queue relay runs (the node's turn host), so the
      * initiator's connection is not held for it. Null runs it before [relayTurn] returns (tests).
      */
     var postTurnScope: CoroutineScope? = null
-
-    /** The node's turn host, told while this turn's run is bound so a late viewer can learn it. */
-    var host: NodeTurnHost? = null
+    var lifecycle: HostLifecycle? = null
 
     /** Installed around the engine's collect so the engine's acceptance reaches [acknowledge]. */
     val listener = TurnInputAcknowledgementListener { ack -> acknowledge(ack) }.also { it.relaysInput = true }
@@ -148,128 +128,22 @@ internal class IrohRelayedTurnProtocol(
         if (ack.accepted) afterAccepted()
     }
 
-    /** Before the fanout forwards [draft]: settle the ack if the engine has not reported it yet. */
     suspend fun beforeDraft(draft: RuntimeEventDraft) {
-        draft.runId?.value?.takeIf { it.isNotBlank() }?.let { runId = it }
-        val payload = draft.payload
-        if (payload is RuntimeEventPayload.RunLifecycleChanged && payload.status == RuntimeRunStatus.Started) return
-        val end = turnEndOf(payload)
-        // A turn that fails before the engine reported acceptance never ran for the client.
-        if (end?.stopReason == STOP_ERROR) acknowledge(TurnInputAcknowledgement.rejected(end.error ?: STOP_ERROR))
-        acknowledge(TurnInputAcknowledgement.Started)
+        val lifecycle = draft.payload as? RuntimeEventPayload.RunLifecycleChanged
+        when (lifecycle?.status) {
+            RuntimeRunStatus.Started -> Unit
+            RuntimeRunStatus.Failed -> rejectInput(lifecycle.reason ?: "turn failed")
+            else -> acknowledge(TurnInputAcknowledgement.Started)
+        }
     }
 
-    /** After the fanout forwarded [draft]: loop status, queue snapshots and the terminal frames. */
     suspend fun afterDraft(draft: RuntimeEventDraft) {
-        when (val payload = draft.payload) {
-            is RuntimeEventPayload.RemoteStreamFrame -> if (payload.messageType == "stop_reason") {
-                upstreamStopReason = innerStopReason(payload) ?: upstreamStopReason
-            }
-            is RuntimeEventPayload.ExternalTransportFrame -> forwardQueueSnapshot(payload)
-            is RuntimeEventPayload.RunLifecycleChanged -> onLifecycle(payload, draft)
-            else -> Unit
-        }
+        (draft.payload as? RuntimeEventPayload.ExternalTransportFrame)?.let { forwardQueueSnapshot(it) }
     }
 
-    /** The input will not run (busy rejection of a concurrent send, or a failure before it ran). */
-    suspend fun rejectInput(errorText: String) {
-        acknowledge(TurnInputAcknowledgement.rejected(errorText))
-    }
+    suspend fun rejectInput(errorText: String) = acknowledge(TurnInputAcknowledgement.rejected(errorText))
 
-    /** The turn failed outside the engine's own terminal (exception out of the collector). */
-    suspend fun onTurnError(errorText: String) {
-        acknowledge(TurnInputAcknowledgement.rejected(errorText))
-        finish(RelayedTurnEnd(STOP_ERROR, errorText))
-    }
-
-    private suspend fun onLifecycle(payload: RuntimeEventPayload.RunLifecycleChanged, draft: RuntimeEventDraft) {
-        if (payload.status == RuntimeRunStatus.Running) {
-            draft.runId?.value?.takeIf { it.isNotBlank() }?.let { announceRunning(it) }
-            return
-        }
-        turnEndOf(payload)?.let { finish(it) }
-    }
-
-    private fun turnEndOf(payload: RuntimeEventPayload): RelayedTurnEnd? {
-        val lifecycle = payload as? RuntimeEventPayload.RunLifecycleChanged ?: return null
-        return when (lifecycle.status) {
-            RuntimeRunStatus.Completed -> RelayedTurnEnd(
-                lifecycle.reason ?: upstreamStopReason?.takeIf(::isCompletedReason) ?: STOP_END_TURN,
-                null,
-            )
-            RuntimeRunStatus.Cancelled -> RelayedTurnEnd(STOP_CANCELLED, lifecycle.reason)
-            RuntimeRunStatus.Failed -> RelayedTurnEnd(STOP_ERROR, lifecycle.reason ?: "turn failed")
-            else -> null
-        }
-    }
-
-    /** The run is bound: tell the client which run consumed its input ( on the phone). */
-    private suspend fun announceRunning(boundRunId: String) {
-        runId = boundRunId
-        if (announcedRunId == boundRunId || finished) return
-        announcedRunId = boundRunId
-        host?.markRunning(this)
-        fanout.writeInitiatorProtocolFrame("update_loop_status", loopStatusFields(LOOP_PROCESSING))
-    }
-
-    /** The processing loop status, to a viewer that joined after [announceRunning]; false once finished. */
-    suspend fun replayLoopStatusTo(viewer: ViewerHandle): Boolean {
-        if (finished || announcedRunId == null) return false
-        fanout.writeProtocolFrameTo(viewer, "update_loop_status", loopStatusFields(LOOP_PROCESSING))
-        Telemetry.event(
-            "IrohNode", "loop_status.replayed",
-            "conversationId" attr runtime.conversationId,
-            "runId" attr (runId ?: "<none>"),
-        )
-        return true
-    }
-
-    /** App Server order after the stop_reason delta: idle loop status, then turn_finished. */
-    private suspend fun finish(end: RelayedTurnEnd) {
-        if (finished) return
-        finished = true
-        host?.markIdle(this)
-        fanout.writeInitiatorProtocolFrame(
-            "update_loop_status",
-            loopStatusFields(TurnBoundaryGate.LOOP_WAITING_ON_INPUT),
-        )
-        val turnFinished = buildJsonObject {
-            put("turn_id", runId ?: clientMessageId?.let { "turn-$it" } ?: "turn-${UUID.randomUUID()}")
-            put("stop_reason", end.stopReason)
-            runId?.let { put("run_id", it) }
-            end.error?.let { put("error", it) }
-        }
-        fanout.writeInitiatorProtocolFrame("turn_finished", turnFinished, drain = true)
-        Telemetry.event(
-            "IrohNode", "turn.finished_relayed",
-            "conversationId" attr runtime.conversationId,
-            "stopReason" attr end.stopReason,
-            "runId" attr (runId ?: "<none>"),
-        )
-    }
-
-    /** Only the processing status lists the bound run as active; idle lists none. */
-    private fun loopStatusFields(status: String): JsonObject {
-        val run = runId
-        val active = status == LOOP_PROCESSING
-        return buildJsonObject {
-            put(
-                "loop_status",
-                buildJsonObject {
-                    put("status", status)
-                    put("active_run_ids", buildJsonArray { if (active && run != null) add(JsonPrimitive(run)) })
-                    put(
-                        "client_message_ids_by_run_id",
-                        buildJsonObject {
-                            if (run != null && clientMessageId != null) {
-                                put(run, buildJsonArray { add(JsonPrimitive(clientMessageId)) })
-                            }
-                        },
-                    )
-                },
-            )
-        }
-    }
+    suspend fun onTurnError(errorText: String) = rejectInput(errorText)
 
     /** Re-wraps an upstream `update_queue` for this runtime with the initiator's own envelope. */
     private suspend fun forwardQueueSnapshot(frame: RuntimeEventPayload.ExternalTransportFrame) {
@@ -279,38 +153,9 @@ internal class IrohRelayedTurnProtocol(
         fanout.writeInitiatorProtocolFrame("update_queue", fields)
     }
 
-    /**
-     * Pass on one App Server frame of the turn's tail (`update_loop_status`,
-     * `update_queue`) as the server sent it, re-enveloped for the initiator.
-     */
     suspend fun forwardServerFrame(frame: TapFrame) {
-        val type = frame.type ?: return
-        if (type == TapFrame.UPDATE_LOOP_STATUS && frame.loopStatus == TurnBoundaryGate.LOOP_WAITING_ON_INPUT) {
-            idleForwarded = true
-        }
-        fanout.writeInitiatorProtocolFrame(type, JsonObject(frame.raw.filterKeys { it !in ENVELOPE_KEYS }))
-    }
-
-    /**
-     * End the turn with the App Server's own [turnFinished], after the idle
-     * loop status (synthesized only when the server's tail did not carry one).
-     */
-    suspend fun finishWithServerFrame(turnFinished: TapFrame) {
-        if (finished) return
-        finished = true
-        host?.markIdle(this)
-        if (!idleForwarded) {
-            fanout.writeInitiatorProtocolFrame("update_loop_status", loopStatusFields(TurnBoundaryGate.LOOP_WAITING_ON_INPUT))
-        }
-        val fields = JsonObject(turnFinished.raw.filterKeys { it !in ENVELOPE_KEYS })
-        fanout.writeInitiatorProtocolFrame("turn_finished", fields, drain = true)
-        Telemetry.event(
-            "IrohNode", "turn.finished_relayed",
-            "conversationId" attr runtime.conversationId,
-            "stopReason" attr ((fields["stop_reason"] as? JsonPrimitive)?.contentOrNull ?: ""),
-            "runId" attr (runId ?: "<none>"),
-            "source" attr "app_server",
-        )
+        if (frame.type != TapFrame.UPDATE_QUEUE) return
+        fanout.writeInitiatorProtocolFrame(TapFrame.UPDATE_QUEUE, JsonObject(frame.raw.filterKeys { it !in ENVELOPE_KEYS }))
     }
 
     private suspend fun writeControlSafely(frame: String) {
@@ -328,19 +173,6 @@ internal class IrohRelayedTurnProtocol(
         }
     }
 
-    private fun innerStopReason(frame: RuntimeEventPayload.RemoteStreamFrame): String? = runCatching {
-        val delta = AppServerProtocol.json.parseToJsonElement(frame.body).jsonObject["delta"]?.jsonObject
-        (delta?.get("stop_reason") as? JsonPrimitive)?.contentOrNull
-    }.getOrNull()
-
-    private fun isCompletedReason(reason: String): Boolean =
-        AppServerStopReason.boundaryOf(reason) == AppServerTurnBoundary.Completed
-
-    private companion object {
-        const val STOP_END_TURN = "end_turn"
-        const val STOP_CANCELLED = "cancelled"
-        const val STOP_ERROR = "error"
-    }
 }
 
 /**
@@ -368,6 +200,8 @@ internal suspend fun relayTurn(
     val frames = controller.observeRuntimeFrames()?.filter { it.frame.runtime?.sameRuntimeAs(runtime) == true }
     val tap = ServerFrameTap.open(frames, postTurnScope ?: this)
     var tapHandedOff = false
+    val input = (command.input as? TurnInput.UserMessage)?.localMessageId?.let(::MessageId)
+    val release = protocol.lifecycle?.hold(runtime, input)
     try {
         val relay = OrderedTurnRelay(protocol.fanout, protocol, tap)
         val collected = runCatching {
@@ -376,6 +210,7 @@ internal suspend fun relayTurn(
             }
         }
         val released = runCatching { relay.releaseHeldTerminal() }
+        withContext(NonCancellable) { release?.invoke() }
         val error = collected.exceptionOrNull() ?: released.exceptionOrNull()
         if (error == null) {
             tapHandedOff = relayQueueAfterTurn(tap, protocol, postTurnScope)
@@ -387,6 +222,7 @@ internal suspend fun relayTurn(
         onFailure(error)
     } finally {
         if (!tapHandedOff) tap?.close()
+        withContext(NonCancellable) { release?.invoke() }
     }
 }
 
@@ -420,7 +256,7 @@ private suspend fun relayQueueAfterTurn(
 internal fun IrohRelayedTurnProtocol.onHost(host: NodeTurnHost): IrohRelayedTurnProtocol =
     apply {
         postTurnScope = host.scope
-        this.host = host
+        lifecycle = host.lifecycle
     }
 
 /** How long after `turn_finished` the conversation's queue updates are still relayed. */
@@ -468,7 +304,6 @@ internal fun relayedTurnProtocol(
 ) = IrohRelayedTurnProtocol(
     runtime = input.runtime,
     requestId = input.requestId,
-    clientMessageId = echo?.clientMessageId,
     fanout = fanout,
     writeControl = writeControl,
     afterAccepted = { echo?.let { runCatching { fanout.broadcastUserEcho(it.clientMessageId, it.text, it.contentParts) } } },

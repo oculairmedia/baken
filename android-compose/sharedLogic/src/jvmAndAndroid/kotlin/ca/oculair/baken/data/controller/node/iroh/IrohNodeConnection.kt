@@ -147,7 +147,6 @@ class IrohNodeConnection internal constructor(
     // connections/threads (P3).
     private val eventSeq = IrohEventSeqAllocator.newConnectionSeq()
     private val streamWriteMutex = Mutex()
-    private lateinit var observerWrites: ObserverWriteQueue
 
     // letta-mobile-qygvv.12: control responses and relayed turns' input_accepted acks share
     // the control stream, so writes to it are serialized.
@@ -583,7 +582,6 @@ class IrohNodeConnection internal constructor(
         controlOpen = true
         val activeTurnJobs = LinkedHashSet<Job>()
         val activeTurnJobsMutex = Mutex()
-        observerWrites = ObserverWriteQueue(this)
 
         try {
             wire.readControl(
@@ -1064,7 +1062,6 @@ class IrohNodeConnection internal constructor(
             viewersFor = { conversationId -> connectionRegistry?.viewersFor(conversationId) ?: emptySet() },
             unregisterViewer = { conversationId, viewer -> connectionRegistry?.unregister(conversationId, viewer) },
             observerWrites = turnHost.observerWrites,
-            initiatorWrites = observerWrites,
             claimFrame = { key, run -> turnHost.claimFrame(key, run, server = false) },
         ),
         initiatorViewer = ensureSelfViewer(push),
@@ -1224,8 +1221,6 @@ class IrohNodeConnection internal constructor(
             }
             if (!rejectedBusy) turn.fanout.settleIdentity()
         } finally {
-            // A turn that ended without its terminal frames must not keep telling late viewers it runs.
-            turnHost.markIdle(turn.protocol)
             if (!rejectedBusy) turn.fanout.abandonIdentity()
         }
     }

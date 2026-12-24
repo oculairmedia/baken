@@ -233,24 +233,12 @@ class NodeTurnHost internal constructor(
     internal fun clientSent(conversation: ConversationId, clientMessageIds: Collection<String>): Boolean =
         clientTurns[conversation]?.any { it.clientMessageId in clientMessageIds } == true
 
-    /** Each conversation's relayed turn whose run is bound and not finished. */
-    private val runningTurns = ConcurrentHashMap<String, IrohRelayedTurnProtocol>()
-
-    internal fun markRunning(protocol: IrohRelayedTurnProtocol) {
-        runningTurns[protocol.runtime.conversationId] = protocol
+    internal val lifecycle = HostLifecycle(scope, observerWrites) { runtime, viewer ->
+        clientTurns[ConversationId(runtime.conversationId)].orEmpty().any { it.initiatorEndpointId == viewer.connectionId }
     }
 
-    /** Clears [protocol]'s entry only: a newer turn of the same conversation keeps its own. */
-    internal fun markIdle(protocol: IrohRelayedTurnProtocol) {
-        runningTurns.remove(protocol.runtime.conversationId, protocol)
-    }
-
-    /**
-     * Tells [viewer], which just started viewing [conversation], about the turn running there:
-     * the same `update_loop_status` (active_run_ids, client_message_ids_by_run_id) its initiator got.
-     */
-    internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle): Boolean =
-        runningTurns[conversation.value]?.replayLoopStatusTo(viewer) ?: false
+    internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle) =
+        lifecycle.register(conversation, viewer) { true } == true
 
     /**
      * Runs [turn] on the node scope and waits for it. If the caller (the initiator's connection)

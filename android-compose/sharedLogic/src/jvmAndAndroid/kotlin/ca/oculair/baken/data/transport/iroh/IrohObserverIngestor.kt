@@ -256,11 +256,15 @@ internal class IrohObserverIngestor(
         val scope = loopStatusFrame.runtime
         val localTurn = turnRegistry.getActiveTurn(IrohConversationId(scope.conversationId))
         recordFrameOwnership(scope.conversationId, localTurn)
+        val status = loopStatusFrame.loopStatus
         if (localTurn != null) {
             observedTurns.clearConversation(ConversationId(scope.conversationId))
             return
         }
-        val status = loopStatusFrame.loopStatus
+        if (status.status == "UNKNOWN") {
+            observeUnknown(scope, generation)
+            return
+        }
         if (replayedTurns?.accepts(generation, scope, status) == false) return
         val replay = replayedTurns?.current(generation, scope.conversationId)
         val activeRun = status.activeRunIds.firstOrNull { it.isNotBlank() }
@@ -269,6 +273,13 @@ internal class IrohObserverIngestor(
             !idle -> activeRun?.let { observeRunningTurn(scope, it, status, generation) }
             activeRun == null -> observeIdleLoop(scope, status, generation, replay)
         }
+    }
+
+    private fun observeUnknown(scope: AppServerRuntimeScope, generation: Long) {
+        observedTurns.markUncertain(ConversationId(scope.conversationId), scope.agentId)
+        val replays = replayedTurns ?: return
+        val replay = replays.current(generation, scope.conversationId) ?: return
+        if (replay.agentId.value == scope.agentId) replays.finish(generation, replay, HostTurnState.Unobserved)
     }
 
     private suspend fun observeIdleLoop(

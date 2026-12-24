@@ -48,6 +48,18 @@ internal class IrohObserverMidTurnJoinTest : IrohObserverFixture() {
         assertEquals("completed", done.status)
     }
 
+    @Test
+    fun unknownDropsEvidenceWithoutSettling() = testScope.runTest {
+        val emitted = CopyOnWriteArrayList<ServerFrame>()
+        val ingestor = observerIngestor(IrohTurnRegistry(), emitted)
+        for ((index, phase) in listOf(PROCESSING, "UNKNOWN", "WAITING_ON_INPUT").withIndex()) {
+            val runs = if (index == 0) listOf(RUN) else emptyList()
+            val frame = loopStatusFrame(LoopFrameSpec(AGENT, CONVERSATION, index + 1L, phase, runs))
+            ingestor.ingestObserverFrame(ObserverFrameRequest(frame, 1L))
+        }
+        assertEquals(0, emitted.filterIsInstance<ServerFrame.TurnDone>().size)
+    }
+
     private companion object {
         const val AGENT = "agent-1"
         const val CONVERSATION = "local-conv-95806427"

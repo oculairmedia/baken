@@ -1,0 +1,247 @@
+package ca.oculair.baken.data.controller.node.iroh
+
+import ca.oculair.baken.data.controller.AppServerController
+import ca.oculair.baken.data.controller.AppServerControllerState
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.model.MessageId
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
+import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
+import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.yield
+import kotlinx.serialization.json.JsonObject
+
+/** Only lifecycle writer. The mutex covers selection and enqueue, never network I/O. */
+internal class HostLifecycle(
+    private val scope: CoroutineScope,
+    private val writes: ObserverWriteQueue,
+    private val isInitiator: (AppServerRuntimeScope, ViewerHandle) -> Boolean = { _, _ -> false },
+) {
+    private val lock = Mutex()
+    private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
+    private val tails = mutableMapOf<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>()
+    private val holders = mutableMapOf<AppServerRuntimeScope, MutableSet<LifecycleHolder>>()
+    private val permits = Semaphore(4)
+    private var wave = SupervisorJob(scope.coroutineContext[Job])
+    val journals = java.util.concurrent.ConcurrentHashMap.newKeySet<AppServerRuntimeScope>()
+    private val leases = mutableMapOf<AppServerRuntimeScope, AppServerTurnId>()
+    private val awaitingEnd = mutableMapOf<AppServerRuntimeScope, AppServerTurnId>()
+    private val syncing = mutableMapOf<AppServerRuntimeScope, CompletableDeferred<Unit>>()
+    private val retry = mutableSetOf<AppServerRuntimeScope>()
+    private var disconnected = false
+    private var generation: Long? = null
+    var requestSync: (suspend (AppServerRuntimeScope) -> Unit)? = null
+    val refresh: suspend (AppServerRuntimeScope) -> Boolean = { key ->
+        lock.withLock {
+            if (key !in retry) sync(key)
+            key in syncing
+        }
+    }
+    private var delivery: TurnFanoutDelivery? = null
+
+    fun connect(source: AppServerController) {
+        requestSync = { check(source.sync(it).success) }
+        scope.launch {
+            source.state.collect { status ->
+                lock.withLock {
+                    if (status == AppServerControllerState.Connected) {
+                        disconnected = false
+                        refreshFollowed()
+                    } else reset(false)
+                }
+            }
+        }
+    }
+
+    var owner: suspend (ConversationId) -> String? = { null }
+
+    suspend fun register(conversation: ConversationId, viewer: ViewerHandle, install: suspend () -> Boolean?): Boolean? {
+        val agent = owner(conversation)
+        return lock.withLock {
+            val joined = install()
+            if (joined == true && !replay(conversation, viewer, agent)) {
+                // A null agent_id is an invalidation, never an upstream request or a guessed owner.
+                send(viewer, AppServerRuntimeScope(AppServerRuntimeScope.AGENT_FREE, conversation.value), UNKNOWN)
+                scope.launch {
+                    yield()
+                    val resolved = owner(conversation) ?: return@launch
+                    val key = AppServerRuntimeScope(resolved, conversation.value)
+                    lock.withLock { if (state.getOrPut(key) { UNKNOWN } == UNKNOWN) sync(key) }
+                }
+            }
+            joined
+        }
+    }
+
+    private fun replay(conversation: ConversationId, viewer: ViewerHandle, agent: String?): Boolean {
+        val key = agent?.let { AppServerRuntimeScope(it, conversation.value) }
+            ?: state.keys.singleOrNull { it.conversationId == conversation.value } ?: return false
+        val fields = state.getOrPut(key) { UNKNOWN }
+        send(viewer, key, fields)
+        if (fields == UNKNOWN) sync(key)
+        return true
+    }
+
+    suspend fun apply(
+        key: AppServerRuntimeScope,
+        received: AppServerReceivedFrame,
+        target: TurnFanoutDelivery,
+        accepted: (AppServerTurnId?) -> Unit = {},
+    ): Boolean = lock.withLock {
+        if (!advance(received.connectionGeneration)) return@withLock false
+        delivery = target
+        val frame = received.frame
+        if (frame !is AppServerInboundFrame.UpdateLoopStatus && retry.remove(key)) sync(key)
+        // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
+        // the lease here: a later status can already be current when the relay consumes it.
+        val process: suspend () -> Unit = {
+            if (received.processLifecycle(key, ::status, ::finish)) accepted(knownTurn(key))
+        }
+        if (deferFrame(key, frame, process)) return@withLock false
+        process()
+        !frame.isLifecycle()
+    }
+
+    private val knownTurn: (AppServerRuntimeScope) -> AppServerTurnId? = { leases[it] ?: awaitingEnd[it] }
+
+    private val deferFrame: suspend (AppServerRuntimeScope, AppServerInboundFrame, suspend () -> Unit) -> Boolean =
+        defer@{ key, frame, process ->
+            val active = holders[key].orEmpty()
+            active.forEach { it.first(frame, knownTurn(key)) }
+            if (frame is AppServerInboundFrame.TurnFinished) tails.drainReady(key, active)
+            val blocked: (Set<LifecycleHolder>) -> Boolean = { frame.needsHolder(knownTurn(key), it) }
+            if (tails[key].isNullOrEmpty() && !blocked(active)) return@defer false
+            tails.appendHeld(key, holders, blocked to process)
+            true
+        }
+
+    /** Every collector owns one release; disconnect retires all outstanding tokens. */
+    suspend fun hold(runtime: AppServerRuntimeScope, input: MessageId? = null): suspend () -> Unit {
+        val key = runtime.copy(actingUserId = null)
+        return lock.holdLifecycle(key, holders, tails) { lifecycleHolder(knownTurn(key), input) }
+    }
+
+    private suspend fun advance(next: Long?): Boolean {
+        if (next == null) return !disconnected
+        val previous = generation
+        if (!next.followsGeneration(previous, disconnected)) return false
+        disconnected = false
+        generation = next
+        if (!reconnecting && previous?.let { next > it } == true) reset(true)
+        reconnecting = false
+        return true
+    }
+
+    private var reconnecting = false
+    suspend fun disconnected() = lock.withLock { reset(false) }
+
+    private suspend fun reset(refresh: Boolean) {
+        // The old transport is already gone. Drain its accepted work without starting
+        // recovery there, then invalidate even a Running snapshot just drained.
+        disconnected = true
+        wave.cancel()
+        holders.keys.toList().forEach { tails.drainHeld(it, holders) }
+        disconnected = !refresh
+        reconnecting = !refresh
+        wave = SupervisorJob(scope.coroutineContext[Job])
+        leases.clear()
+        awaitingEnd.clear()
+        syncing.values.forEach { it.cancel() }
+        syncing.clear()
+        retry.clear()
+        state.keys.toList().forEach { publish(it, UNKNOWN) }
+        if (refresh) refreshFollowed()
+    }
+
+    private val refreshFollowed: suspend () -> Unit = {
+        for (key in state.keys + journals) {
+            if (key in journals || !delivery?.viewersFor?.invoke(key.conversationId).isNullOrEmpty()) sync(key)
+        }
+    }
+
+    private suspend fun status(key: AppServerRuntimeScope, frame: AppServerInboundFrame.UpdateLoopStatus, raw: JsonObject): Boolean {
+        val loop = frame.loopStatus
+        val fields = JsonObject(raw.filterKeys { it == "loop_status" })
+        if (loop.status == "WAITING_ON_INPUT" || !loop.turnId?.value.isNullOrBlank()) {
+            loop.turnId?.let { awaitingEnd.remove(key); leases[key] = it }
+            retry.remove(key)
+            val answer = syncing.remove(key)
+            answer?.complete(Unit)
+            if (answer != null && loop.status == "WAITING_ON_INPUT") {
+                leases.remove(key)?.let { awaitingEnd[key] = it }
+            }
+            publish(key, fields)
+        } else invalidate(key)
+        return true
+    }
+
+    private suspend fun finish(key: AppServerRuntimeScope, frame: AppServerInboundFrame.TurnFinished, raw: JsonObject): Boolean {
+        if (frame.turnId == null || knownTurn(key) != frame.turnId) {
+            if (!state[key].isIdle()) questionEnd(key, anonymous = frame.turnId == null)
+            return false
+        }
+        leases.remove(key)
+        awaitingEnd.remove(key)
+        syncing.remove(key)?.complete(Unit)
+        retry.remove(key)
+        val wasUnknown = state[key] == UNKNOWN
+        publish(key, JsonObject(raw.filterKeys { it in TERMINAL_FIELDS }))
+        if (wasUnknown) publish(key, IDLE) else state[key] = IDLE
+        return true
+    }
+
+    /** An end that does not match the known turn: only one without an id makes the state unknown. */
+    private suspend fun questionEnd(key: AppServerRuntimeScope, anonymous: Boolean) {
+        if (anonymous && state[key] != UNKNOWN) publish(key, UNKNOWN)
+        if (anonymous || knownTurn(key) == null) sync(key)
+    }
+
+    private val invalidate: suspend (AppServerRuntimeScope) -> Unit = { key ->
+        leases.remove(key)
+        awaitingEnd.remove(key)
+        if (state[key] != UNKNOWN) publish(key, UNKNOWN)
+        sync(key)
+    }
+
+    private fun sync(key: AppServerRuntimeScope) {
+        val source = requestSync ?: return
+        if (key in syncing || disconnected) return
+        val answer = CompletableDeferred<Unit>()
+        syncing[key] = answer
+        scope.launch(wave) {
+            yield()
+            // The ack is not a snapshot. Bound both waits; retry only when another event arrives.
+            runCatching {
+                permits.withPermit {
+                    if (!answer.isCompleted) withTimeoutOrNull(30.seconds) { source(key); answer.await() }
+                }
+            }
+            lock.withLock {
+                if (syncing[key] === answer) {
+                    syncing.remove(key)
+                    retry.add(key)
+                    if (state[key] != UNKNOWN) publish(key, UNKNOWN)
+                }
+            }
+        }
+    }
+
+    private fun send(viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject) =
+        writes.lifecycleFrame(viewer, key, fields, delivery.takeUnless { isInitiator(key, viewer) })
+
+    private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
+        state[key] = fields
+        delivery?.viewersFor?.invoke(key.conversationId)?.forEach { send(it, key, fields) }
+    }
+}

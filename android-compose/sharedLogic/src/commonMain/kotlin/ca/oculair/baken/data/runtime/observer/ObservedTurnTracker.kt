@@ -44,6 +44,7 @@ internal class ObservedTurnTracker<Conversation : Any> {
     private val lock = SynchronizedObject()
     private var generation: Long? = null
     private val activeByConversation = HashMap<Conversation, ObservedTurn<Conversation>>()
+    private val uncertain = HashMap<Conversation, ObservedTurn<Conversation>>()
     private val completedTurnIds = LinkedHashSet<String>()
     private val completedRunIds = LinkedHashSet<String>()
     private val completedWithoutTurnConversations = HashSet<Conversation>()
@@ -55,6 +56,7 @@ internal class ObservedTurnTracker<Conversation : Any> {
         if (current != next) {
             generation = next
             activeByConversation.clear()
+            uncertain.clear()
             completedWithoutTurnConversations.clear()
         }
         true
@@ -66,8 +68,18 @@ internal class ObservedTurnTracker<Conversation : Any> {
 
     fun clearConversation(conversation: Conversation) {
         synchronized(lock) {
+            uncertain.remove(conversation)
             activeByConversation.remove(conversation)
             completedWithoutTurnConversations.remove(conversation)
+        }
+    }
+
+    /** Keep only terminal correlation, not evidence that the turn is running. */
+    fun markUncertain(conversation: Conversation, agent: String) = synchronized(lock) {
+        val current = activeByConversation[conversation]
+        if (current?.agentId == agent) {
+            uncertain[conversation] = current
+            activeByConversation.remove(conversation)
         }
     }
 
@@ -75,6 +87,7 @@ internal class ObservedTurnTracker<Conversation : Any> {
         synchronized(lock) {
             generation = null
             activeByConversation.clear()
+            uncertain.clear()
             completedTurnIds.clear()
             completedRunIds.clear()
             completedWithoutTurnConversations.clear()
@@ -88,12 +101,31 @@ internal class ObservedTurnTracker<Conversation : Any> {
     fun resolveTerminal(incoming: ObservedTurn<Conversation>): ObservedTurn<Conversation>? {
         return synchronized(lock) {
             val active = activeByConversation[incoming.conversationId]
+            if (active == null) {
+                if (consumeCompletedTurnFinished(incoming)) return@synchronized null
+                return@synchronized resolveUncertain(incoming)
+            }
             val effective = incoming.copy(
-                turnId = incoming.turnId ?: active?.turnId,
-                runId = incoming.runId ?: active?.runId,
+                turnId = incoming.turnId ?: active.turnId,
+                runId = incoming.runId ?: active.runId,
             )
             if (consumeCompletedTurnFinished(effective)) return@synchronized null
-            active?.takeIf { it.matches(effective) }?.let { effective }
+            active.takeIf { it.matches(effective) }?.let { effective }
+        }
+    }
+
+    private fun resolveUncertain(incoming: ObservedTurn<Conversation>): ObservedTurn<Conversation>? {
+        val previous = uncertain[incoming.conversationId] ?: return null
+        if (previous.agentId != incoming.agentId) return null
+        val turn = incoming.turnId
+        val run = incoming.runId
+        return when {
+            run == null -> previous.takeIf { turn != null && it.turnId == turn }
+            previous.runId != run -> null
+            else -> when (turn) {
+                null, run, previous.turnId -> previous
+                else -> null
+            }
         }
     }
 
@@ -112,6 +144,7 @@ internal class ObservedTurnTracker<Conversation : Any> {
 
     fun markCompleted(incoming: ObservedTurn<Conversation>) {
         synchronized(lock) {
+            uncertain.remove(incoming.conversationId)
             activeByConversation.remove(incoming.conversationId)
             rememberBounded(completedTurnIds, incoming.turnId)
             rememberBounded(completedRunIds, incoming.runId)
@@ -128,8 +161,10 @@ internal class ObservedTurnTracker<Conversation : Any> {
             if (isCompletedLocked(incoming)) return@synchronized
             if (messageType == null) return@synchronized
             if (messageType in setOf("ping", "heartbeat")) return@synchronized
+            if (incoming.isUnstamped && incoming.conversationId in uncertain) return@synchronized
             if (incoming.turnId != null && incoming.runId != null) completedRunIds.remove(incoming.runId)
             completedWithoutTurnConversations.remove(incoming.conversationId)
+            uncertain.remove(incoming.conversationId)
             val previous = activeByConversation[incoming.conversationId]
             activeByConversation[incoming.conversationId] = incoming.after(previous, messageType)
         }
@@ -165,3 +200,6 @@ internal class ObservedTurnTracker<Conversation : Any> {
         private const val MAX_COMPLETED_OBSERVER_TURNS = 32
     }
 }
+
+private val ObservedTurn<*>.isUnstamped: Boolean
+    get() = turnId == null && runId == null

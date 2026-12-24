@@ -80633,17 +80633,16 @@ public final class ca/oculair/baken/data/transport/appserver/AppServerInboundFra
 
 public final class ca/oculair/baken/data/transport/appserver/AppServerInboundFrame$StreamDelta : ca/oculair/baken/data/transport/appserver/AppServerInboundFrame {
 	public static final field Companion Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$StreamDelta$Companion;
-	public synthetic fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;
 	public final fun component2 ()J
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Lkotlinx/serialization/json/JsonElement;
 	public final fun component6 ()Ljava/lang/String;
-	public final fun component7-Nlj3PBM ()Ljava/lang/String;
-	public final fun copy-peQUzeE (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$StreamDelta;
-	public static synthetic fun copy-peQUzeE$default (Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$StreamDelta;Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$StreamDelta;
+	public final fun copy (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$StreamDelta;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$StreamDelta;Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$StreamDelta;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDelta ()Lkotlinx/serialization/json/JsonElement;
 	public final fun getEmittedAt ()Ljava/lang/String;
@@ -80652,7 +80651,6 @@ public final class ca/oculair/baken/data/transport/appserver/AppServerInboundFra
 	public fun getRequestId ()Ljava/lang/String;
 	public fun getRuntime ()Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;
 	public final fun getSubagentId ()Ljava/lang/String;
-	public final fun getTurnId-Nlj3PBM ()Ljava/lang/String;
 	public fun getType ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -80751,10 +80749,11 @@ public final class ca/oculair/baken/data/transport/appserver/AppServerInboundFra
 
 public final class ca/oculair/baken/data/transport/appserver/AppServerInboundFrame$TurnFinished : ca/oculair/baken/data/transport/appserver/AppServerInboundFrame {
 	public static final field Companion Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$TurnFinished$Companion;
-	public synthetic fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/util/List;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;
 	public final fun component10 ()Ljava/util/List;
+	public final fun component11 ()Ljava/util/List;
 	public final fun component2 ()J
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -80763,9 +80762,10 @@ public final class ca/oculair/baken/data/transport/appserver/AppServerInboundFra
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Ljava/lang/String;
 	public final fun component9 ()Lkotlinx/serialization/json/JsonObject;
-	public final fun copy-0no7nC4 (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/util/List;)Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$TurnFinished;
-	public static synthetic fun copy-0no7nC4$default (Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$TurnFinished;Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/util/List;ILjava/lang/Object;)Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$TurnFinished;
+	public final fun copy-mAYWj7M (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/util/List;Ljava/util/List;)Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$TurnFinished;
+	public static synthetic fun copy-mAYWj7M$default (Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$TurnFinished;Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lca/oculair/baken/data/transport/appserver/AppServerInboundFrame$TurnFinished;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClientMessageIds ()Ljava/util/List;
 	public final fun getEmittedAt ()Ljava/lang/String;
 	public final fun getError ()Ljava/lang/String;
 	public final fun getEventSeq ()J

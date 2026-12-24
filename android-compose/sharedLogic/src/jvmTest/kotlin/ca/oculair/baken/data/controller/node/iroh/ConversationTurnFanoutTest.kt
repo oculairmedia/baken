@@ -215,6 +215,35 @@ class ConversationTurnFanoutTest {
     )
 
     @Test
+    fun statusBeforeDeltaReachesEveryViewerAndLateJoiner() = runTest {
+        val sinks = List(3) { CapturingSink() }
+        val viewers = sinks.mapIndexed { index, sink -> viewer("peer-$index", sink) }
+        viewers.last().feedReaderGate = { true }
+        val node = startedTurnNode { viewers.toSet() }
+        val status = ServerStartedTurnFixtures.envelope(EnvelopeType.LoopStatus) {
+            put("loop_status", buildJsonObject {
+                put("status", "PROCESSING_API_RESPONSE")
+                put("turn_id", "U")
+            })
+        }
+        node.frames.emit(ServerStartedTurnFixtures.decode(status))
+        kotlinx.coroutines.yield()
+        testScheduler.runCurrent()
+        val joining = CapturingSink()
+        assertTrue(node.host.replayLoopStatus(ServerStartedTurnFixtures.CONVERSATION, viewer("late", joining)))
+        node.frames.emit(ServerStartedTurnFixtures.decode(ServerStartedTurnFixtures.assistant("hello")))
+        node.frames.emit(ServerStartedTurnFixtures.turnFinished())
+        testScheduler.runCurrent()
+        assertTrue(journalEntries(node.journal).none { it.kind == "turn_closed" })
+        for (sink in sinks + joining) {
+            val frames = sink.frames().map { json.parseToJsonElement(it).jsonObject }
+            val active = frames.single { it["loop_status"]?.jsonObject?.text("turn_id") == "U" }
+            assertEquals("U", active.getValue("loop_status").jsonObject.text("turn_id"))
+            assertTrue(frames.none { it.text("type") == "turn_finished" })
+        }
+    }
+
+    @Test
     fun idleProtocolSnapshotIsInitiatorOnlyEvenWithAnObserverSubscribed() = runTest {
         val registry = ConnectionRegistry()
         val initiatingSink = CapturingSink()

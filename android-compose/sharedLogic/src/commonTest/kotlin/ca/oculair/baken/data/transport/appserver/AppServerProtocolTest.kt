@@ -23,16 +23,11 @@ class AppServerProtocolTest {
         val runtime = """{"agent_id":"agent","conversation_id":"conv"}"""
         val fields = """"runtime":$runtime,"event_seq":1,"emitted_at":"now","idempotency_key":"key","run_id":"run""""
         val json = AppServerProtocol.json
-        fun delta(extra: String) = json.decodeFromString<AppServerInboundFrame.StreamDelta>(
-            """{$fields,"delta":{}$extra}""",
-        )
         fun end(extra: String) = json.decodeFromString<AppServerInboundFrame.TurnFinished>(
             """{$fields,"stop_reason":"end_turn"$extra}""",
         )
         val turn = ""","turn_id":"T""""
-        assertEquals(AppServerTurnId("T"), delta(turn).turnId)
         assertEquals(AppServerTurnId("T"), end(turn).turnId)
-        assertNull(delta("").turnId)
         assertNull(end("").turnId)
         val reply = json.decodeFromString<AppServerInboundFrame.AbortMessageResponse>(
             """{"runtime":$runtime,"request_id":"stop","success":true,"aborted":false,"reason":"stale_turn"}""",

@@ -11,10 +11,15 @@ import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerLoopStatus
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.util.time.SleepGapLedger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -59,6 +64,8 @@ internal class ServerStartedTurnRelay(
      * Open turns per runtime, with when each last showed it was alive, the App Server generation it began on, its runs,
      * and whether the server last said it is waiting on a tool or an approval. Collector-only.
      */
+    private val journalLeases = mutableMapOf<AppServerRuntimeScope, AppServerTurnId>()
+    private val checking = mutableSetOf<AppServerRuntimeScope>()
     private val open = HashMap<AppServerRuntimeScope, NodeTurn>()
     private val seenAtMs = HashMap<AppServerRuntimeScope, Long>()
     private val generations = HashMap<AppServerRuntimeScope, Long>()
@@ -86,12 +93,30 @@ internal class ServerStartedTurnRelay(
      */
     suspend fun relay(frames: Flow<AppServerReceivedFrame>, ticks: Flow<Unit> = silenceTicks()) {
         try {
-            // A null is a silence check: both reach this one collector, so no state is shared with another coroutine.
-            merge<AppServerReceivedFrame?>(frames, ticks.map { null }).collect { received ->
+            // Only this collector touches journal state, including on release from another
+            // dispatcher. Direct deltas wait for consumption to backpressure the raw input.
+            channelFlow<suspend () -> Unit> {
+                merge<AppServerReceivedFrame?>(frames, ticks.map { null }).collect { received ->
+                    if (received == null) send { closeSilent() } else {
+                        val key = received.frame.runtime?.copy(actingUserId = null) ?: return@collect
+                        val consumed = CompletableDeferred<Unit>()
+                        val direct = host.lifecycle.apply(key, received, delivery) { lease ->
+                            val result = trySend {
+                                try {
+                                    onFrame(key, received, lease)
+                                } finally {
+                                    consumed.complete(Unit)
+                                }
+                            }
+                            if (result.isFailure) consumed.relayClosed(key)
+                        }
+                        if (direct) consumed.await()
+                    }
+                }
+            }.buffer(Channel.UNLIMITED).collect { work ->
                 runCatching {
-                    // A sleep froze this collector, so whatever runs it first afterwards sees the gap.
                     sleepGaps.noteWake()
-                    if (received == null) closeSilent() else onFrame(received)
+                    work()
                 }.onFailure(::noteFailure)
             }
         } finally {
@@ -100,9 +125,12 @@ internal class ServerStartedTurnRelay(
     }
 
     /** The silence tick counts each sleep as one ordinary interval. Frames received after a wake keep their real timestamps. */
-    private fun closeSilent() {
+    private suspend fun closeSilent() {
         sleepGaps.shiftPastSleeps(seenAtMs)
-        open.keys.filter(::isSilent).forEach { close(it, terminalObserved = false, why = "silent") }
+        for (key in open.keys.filter(::isSilent)) {
+            if (checking.add(key) && host.lifecycle.refresh(key)) continue
+            close(key, terminalObserved = false, why = "silent")
+        }
     }
 
     /** A frame from a newer App Server connection: every turn begun on an older one lost its `turn_finished`. */
@@ -113,26 +141,35 @@ internal class ServerStartedTurnRelay(
             .forEach { close(it, terminalObserved = false, why = "generation_changed") }
     }
 
-    private suspend fun onFrame(received: AppServerReceivedFrame) {
-        val frame = received.frame
+    private suspend fun onFrame(key: AppServerRuntimeScope, received: AppServerReceivedFrame, lease: AppServerTurnId?) {
         closeOlderGenerations(received.connectionGeneration)
-        val key = frame.runtime?.let { AppServerRuntimeScope(it.agentId, it.conversationId) } ?: return
-        closeIfLost(key, received)
-        when (frame) {
-            is AppServerInboundFrame.StreamDelta -> onDelta(key, frame, received)
-            is AppServerInboundFrame.TurnFinished -> close(key, terminalObserved = true, why = frame.stopReason)
-            is AppServerInboundFrame.UpdateLoopStatus -> onLoopStatus(key, received, frame.loopStatus)
-            else -> Unit
+        when (val frame = received.frame) {
+            is AppServerInboundFrame.TurnFinished -> if (journalLeases[key] == frame.turnId) {
+                close(key, true, frame.stopReason)
+            }
+            is AppServerInboundFrame.UpdateLoopStatus -> onLoopStatus(key, received, frame.loopStatus, lease)
+            else -> {
+                if (key !in checking) closeIfLost(key, received)
+                if (frame is AppServerInboundFrame.StreamDelta) onDelta(key, frame, received, lease)
+            }
         }
     }
 
-    private suspend fun onDelta(key: AppServerRuntimeScope, frame: AppServerInboundFrame.StreamDelta, received: AppServerReceivedFrame) {
+    private suspend fun onDelta(
+        key: AppServerRuntimeScope,
+        frame: AppServerInboundFrame.StreamDelta,
+        received: AppServerReceivedFrame,
+        lease: AppServerTurnId?,
+    ) {
         if (frame.subagentId != null) return
         val delta = frame.delta as? JsonObject ?: return
         val run = delta.runOrNull()
         val current = open[key] ?: run {
             if (host.clientOwns(ConversationId(key.conversationId), run)) return
-            openTurn(key, received.connectionGeneration)
+            openTurn(key, received.connectionGeneration, lease)
+        }
+        if (key !in journalLeases && (delta["message_type"] as? JsonPrimitive)?.contentOrNull != "user_message") {
+            host.lifecycle.refresh(key)
         }
         seenAtMs[key] = nowMs()
         gates[key]?.decide(received.boundaryInput())
@@ -142,8 +179,25 @@ internal class ServerStartedTurnRelay(
     }
 
     /** The active run is a running client turn's: it is that turn's, whatever this relay assumed so far. */
-    private fun onLoopStatus(key: AppServerRuntimeScope, received: AppServerReceivedFrame, status: AppServerLoopStatus) {
-        if (key in open) noteLoopStatus(key, received, status)
+    private fun onLoopStatus(
+        key: AppServerRuntimeScope,
+        received: AppServerReceivedFrame,
+        status: AppServerLoopStatus,
+        active: AppServerTurnId?,
+    ) {
+        if (key in open) {
+            val previous = journalLeases[key]
+            val answered = checking.remove(key)
+            when {
+                previous.isReplacedBy(active) -> close(key, false, "replaced")
+                status.isIdleSnapshot(active) -> close(key, false, "idle_snapshot")
+                else -> {
+                    if (active != null) journalLeases[key] = active
+                    if (answered) seenAtMs[key] = nowMs()
+                    noteLoopStatus(key, received, status)
+                }
+            }
+        }
         val clientRuns = status.activeRunIds.filter { run ->
             host.clientSent(ConversationId(key.conversationId), status.clientMessageIdsByRunId[run].orEmpty())
         }
@@ -211,7 +265,7 @@ internal class ServerStartedTurnRelay(
         return named.any { it in mine }
     }
 
-    private fun openTurn(runtime: AppServerRuntimeScope, generation: Long?): NodeTurn {
+    private fun openTurn(runtime: AppServerRuntimeScope, generation: Long?, lease: AppServerTurnId?): NodeTurn {
         val turnId = "turn-${UUID.randomUUID()}"
         val writer = host.journal.openTurn(AgentId(runtime.agentId), ConversationId(runtime.conversationId), turnId)
         val fanout = ConversationTurnFanout(
@@ -224,6 +278,8 @@ internal class ServerStartedTurnRelay(
         )
         val opened = NodeTurn(runtime.conversationId, clientMessageId = null, fanout, writer) {}
         open[runtime] = opened
+        host.lifecycle.journals.add(runtime)
+        lease?.let { journalLeases[runtime] = it }
         gates[runtime] = TurnBoundaryGate()
         seenAtMs[runtime] = nowMs()
         generation?.let { generations[runtime] = it }
@@ -233,13 +289,16 @@ internal class ServerStartedTurnRelay(
 
     private fun close(key: AppServerRuntimeScope, terminalObserved: Boolean, why: String) {
         val closed = open.remove(key) ?: return
+        host.lifecycle.journals.remove(key)
+        journalLeases.remove(key)
+        checking.remove(key)
         seenAtMs.remove(key)
         generations.remove(key)
         runs.remove(key)
         busy.remove(key)
         idle.remove(key)
         gates.remove(key)
-        closed.journal.close(terminalObserved = terminalObserved || closed.fanout.anyTerminalWritten)
+        closed.journal.close(terminalObserved = terminalObserved)
         Telemetry.event(
             "IrohNode", "turn.server_started_closed",
             "conversationId" attr key.conversationId,
@@ -249,14 +308,15 @@ internal class ServerStartedTurnRelay(
     }
 
     /** One bad frame must not stop the relay for every conversation. */
-    private fun noteFailure(error: Throwable) {
-        if (error is kotlinx.coroutines.CancellationException) throw error
-        Telemetry.event(
-            "IrohNode", "turn.server_started_frame_failed",
-            "class" attr error::class.simpleName,
-            level = Telemetry.Level.WARN,
-        )
-    }
+}
+
+private fun noteFailure(error: Throwable) {
+    if (error is kotlinx.coroutines.CancellationException) throw error
+    Telemetry.event(
+        "IrohNode", "turn.server_started_frame_failed",
+        "class" attr error::class.simpleName,
+        level = Telemetry.Level.WARN,
+    )
 }
 
 private fun JsonObject.runOrNull(): RunId? =
@@ -302,3 +362,16 @@ internal const val SILENCE_CHECK_MS = 30_000L
 
 /** A server-started turn with no frame for this long lost its `turn_finished`: the engine's turn idle bound. */
 internal const val SERVER_TURN_SILENCE_MS = 300_000L
+
+private fun AppServerTurnId?.isReplacedBy(active: AppServerTurnId?): Boolean = this != null && active != null && this != active
+
+private fun AppServerLoopStatus.isIdleSnapshot(active: AppServerTurnId?): Boolean = active == null && phase == LoopPhase.WaitingOnInput
+
+private fun CompletableDeferred<Unit>.relayClosed(key: AppServerRuntimeScope) {
+    complete(Unit)
+    Telemetry.event(
+        "IrohNode", "turn.journal_relay_closed",
+        "agentId" attr key.agentId, "conversationId" attr key.conversationId,
+        level = Telemetry.Level.WARN,
+    )
+}
