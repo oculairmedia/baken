@@ -147,6 +147,13 @@ if [ "$kt_changed" -eq 1 ] || [ "$unknown_change_base" -eq 1 ]; then
     echo 0 >"$guard_dir/headroom.status"
     headroom_skipped=1
   fi
+  if [ -f "$repo_root/android-compose/architecture-tests/raw-id-params-baseline.txt" ]; then
+    run_guard ids "id_ratchet.py"
+  else
+    # A test fixture without the baselines: nothing to compare with.
+    : >"$guard_dir/ids.log"
+    echo 0 >"$guard_dir/ids.status"
+  fi
   wait || true
 
   declare -A GUARD_FIX=(
@@ -154,9 +161,10 @@ if [ "$kt_changed" -eq 1 ] || [ "$unknown_change_base" -eq 1 ]; then
     [kmp]="KMP leak check failed: commonMain/commonTest must also compile for hostNative and wasmJs. Replace the JVM-only API with its multiplatform counterpart (or move it into a platform source set) and push again."
     [api]="API package coverage failed: add an overview for each new production package to its module's Module.md and push again."
     [headroom]="Package headroom failed: split a full package (or lower stale structure-baseline lines) or drop the import that closes a cycle, then push again."
+    [ids]="Id ratchet failed: give the parameters above a typed id (AgentId, RequestId, ...) or use IdFormats, then push again. The baselines never go up."
   )
   guard_failed=0
-  for key in kdoc kmp api headroom; do
+  for key in kdoc kmp api headroom ids; do
     read -r guard_status <"$guard_dir/$key.status"
     if [ "$guard_status" != 0 ]; then
       guard_failed=1
@@ -170,6 +178,7 @@ if [ "$kt_changed" -eq 1 ] || [ "$unknown_change_base" -eq 1 ]; then
   printf '%s\n' "[pre-push] scripts/ci/check-kdoc-hygiene.py: clean." >&2
   printf '%s\n' "[pre-push] scripts/ci/check-kmp-common-leaks.py: clean." >&2
   printf '%s\n' "[pre-push] scripts/ci/check-api-package-coverage.py: clean." >&2
+  printf '%s\n' "[pre-push] scripts/ci/id_ratchet.py: clean." >&2
   if [ "${headroom_skipped:-0}" -eq 1 ]; then
     printf '%s\n' "[pre-push] skipping scripts/ci/package_headroom.py --changed (no merge base with origin/main or no structure-baseline.json)." >&2
   else
