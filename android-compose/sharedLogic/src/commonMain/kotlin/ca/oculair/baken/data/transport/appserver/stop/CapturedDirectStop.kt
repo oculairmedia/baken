@@ -30,13 +30,11 @@ fun captureDirectStop(
 }
 
 /** Callbacks are not part of the displayed handle's identity. */
-internal data class CapturedStopOffer<Owner, Handle>(private val owner: Owner, private val handle: Handle) : ChatStop.Offered {
-    private var action: () -> Unit = {}
+internal class CapturedStopOffer<Owner, Handle>(owner: Owner, handle: Handle, private val action: () -> Unit) : ChatStop.Offered {
+    private val identity = owner to handle
 
-    constructor(owner: Owner, handle: Handle, action: () -> Unit) : this(owner, handle) {
-        this.action = action
-    }
-
+    override fun equals(other: Any?) = other is CapturedStopOffer<*, *> && identity == other.identity
+    override fun hashCode() = identity.hashCode()
     override fun press() = action()
 }
 

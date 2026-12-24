@@ -33,6 +33,8 @@ class ActiveTurnApproval(
 }
 
 /** Session-bound owner of one conversation with ownership verified before construction. */
+// Direct refusal must release the attempt under the same lock as interruption.
+@Suppress("TooManyFunctions")
 class ActiveTurnCoordinator(
     conversationId: ConversationId,
     agentId: AgentId,
