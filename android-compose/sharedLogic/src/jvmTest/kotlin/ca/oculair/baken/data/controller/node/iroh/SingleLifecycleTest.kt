@@ -165,6 +165,62 @@ class SingleLifecycleTest {
         assertEquals(listOf("T", "turn_finished", "U"), viewer.states())
     }
 
+    @Test fun reconnectRejectsTheFailedGeneration() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.frames.emit(status("T").copy(connectionGeneration = 4))
+        testScheduler.runCurrent()
+        node.host.lifecycle.disconnected()
+        node.host.lifecycle.connect(controllerRunning { kotlinx.coroutines.flow.emptyFlow() })
+        testScheduler.runCurrent()
+        node.frames.emit(status("stale").copy(connectionGeneration = 4))
+        node.frames.emit(status("U").copy(connectionGeneration = 5))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "UNKNOWN", "U"), viewer.states())
+    }
+
+    @Test fun lateHolderDoesNotBlockAnEarlierEnd() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val lifecycle = node.host.lifecycle
+        val key = ServerStartedTurnFixtures.RUNTIME_SCOPE
+        val first = lifecycle.hold(key)
+        node.frames.emit(status("T"))
+        node.frames.emit(end("T"))
+        node.frames.emit(status("U"))
+        testScheduler.runCurrent()
+        val second = lifecycle.hold(key, MessageId("mine"))
+        node.frames.emit(status("T", "mine"))
+        node.frames.emit(status("U", "mine"))
+        node.frames.emit(end("U", "mine"))
+        testScheduler.runCurrent()
+        first()
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "turn_finished", "U", "T", "U"), viewer.states())
+        second()
+        testScheduler.runCurrent()
+        assertEquals(2, viewer.states().count { it == "turn_finished" })
+    }
+
+    @Test fun stalledInitialReplayTimesOut() = runTest {
+        val healthy = ServerStartedTurnViewer("healthy")
+        var stopped = false
+        val stalled = object : ViewerHandle {
+            override val connectionId = "stalled"
+            override suspend fun writeFrame(frame: String): Boolean = try {
+                kotlinx.coroutines.awaitCancellation()
+            } finally {
+                stopped = true
+            }
+        }
+        val lifecycle = HostLifecycle(backgroundScope, ObserverWriteQueue(backgroundScope))
+        lifecycle.register(CONVERSATION, stalled) { true }
+        lifecycle.register(CONVERSATION, healthy) { true }
+        testScheduler.advanceTimeBy(60_000)
+        assertEquals(true, stopped)
+        assertEquals(listOf("UNKNOWN"), healthy.states())
+    }
+
     @Test fun stalledLifecycleViewerIsDroppedWithoutBlockingAnotherViewer() = runTest {
         val healthy = ServerStartedTurnViewer("healthy")
         val stalled = object : ViewerHandle {

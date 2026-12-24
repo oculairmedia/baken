@@ -40,6 +40,7 @@ internal class HostLifecycle(
     private val syncing = mutableMapOf<AppServerRuntimeScope, CompletableDeferred<Unit>>()
     private val retry = mutableSetOf<AppServerRuntimeScope>()
     private var disconnected = false
+    private var failedGeneration = Long.MIN_VALUE
     private var generation: Long? = null
     var requestSync: (suspend (AppServerRuntimeScope) -> Unit)? = null
     val refresh: suspend (AppServerRuntimeScope) -> Boolean = { key ->
@@ -48,7 +49,7 @@ internal class HostLifecycle(
             key in syncing
         }
     }
-    private var delivery: TurnFanoutDelivery? = null
+    internal var delivery = TurnFanoutDelivery(viewersFor = { emptySet() })
 
     fun connect(source: AppServerController) {
         requestSync = { check(source.sync(it).success) }
@@ -118,9 +119,10 @@ internal class HostLifecycle(
     private val deferFrame: suspend (AppServerRuntimeScope, AppServerInboundFrame, suspend () -> Unit) -> Boolean =
         defer@{ key, frame, process ->
             val active = holders[key].orEmpty()
+            val present = active.toSet()
             active.forEach { it.first(frame, knownTurn(key)) }
             if (frame is AppServerInboundFrame.TurnFinished) tails.drainReady(key, active)
-            val blocked: (Set<LifecycleHolder>) -> Boolean = { frame.needsHolder(knownTurn(key), it) }
+            val blocked: (Set<LifecycleHolder>) -> Boolean = { frame.needsHolder(knownTurn(key), present.intersect(it)) }
             if (tails[key].isNullOrEmpty() && !blocked(active)) return@defer false
             tails.appendHeld(key, holders, blocked to process)
             true
@@ -135,7 +137,7 @@ internal class HostLifecycle(
     private suspend fun advance(next: Long?): Boolean {
         if (next == null) return !disconnected
         val previous = generation
-        if (!next.followsGeneration(previous, disconnected)) return false
+        if (!next.followsGeneration(previous, failedGeneration)) return false
         disconnected = false
         generation = next
         if (!reconnecting && previous?.let { next > it } == true) reset(true)
@@ -149,6 +151,7 @@ internal class HostLifecycle(
     private suspend fun reset(refresh: Boolean) {
         // The old transport is already gone. Drain its accepted work without starting
         // recovery there, then invalidate even a Running snapshot just drained.
+        if (!refresh) failedGeneration = generation ?: failedGeneration
         disconnected = true
         wave.cancel()
         holders.keys.toList().forEach { tails.drainHeld(it, holders) }
@@ -166,7 +169,7 @@ internal class HostLifecycle(
 
     private val refreshFollowed: suspend () -> Unit = {
         for (key in state.keys + journals) {
-            if (key in journals || !delivery?.viewersFor?.invoke(key.conversationId).isNullOrEmpty()) sync(key)
+            if (key in journals || delivery.viewersFor(key.conversationId).isNotEmpty()) sync(key)
         }
     }
 
@@ -242,6 +245,6 @@ internal class HostLifecycle(
 
     private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
         state[key] = fields
-        delivery?.viewersFor?.invoke(key.conversationId)?.forEach { send(it, key, fields) }
+        delivery.viewersFor(key.conversationId).forEach { send(it, key, fields) }
     }
 }

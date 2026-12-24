@@ -92,8 +92,8 @@ internal fun ObserverWriteQueue.lifecycleFrame(
     }
 }
 
-internal fun Long.followsGeneration(previous: Long?, disconnected: Boolean): Boolean =
-    previous == null || this > previous || (this == previous && !disconnected)
+internal fun Long.followsGeneration(previous: Long?, failed: Long): Boolean =
+    this > failed && (previous == null || this >= previous)
 
 internal suspend fun AppServerReceivedFrame.processLifecycle(
     key: AppServerRuntimeScope,

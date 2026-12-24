@@ -663,10 +663,12 @@ internal class ConversationTurnFanout(
      * doesn't need to repeat the `===` / `connectionId` identity dance
      * — the same identity check [broadcastDeltaBodyNoPark] used inline.
      */
+    internal fun isLiveInitiator(viewer: ViewerHandle): Boolean =
+        !initiatorDetached && (viewer === initiatorViewer || initiatorViewer?.connectionId == viewer.connectionId)
+
     private fun partitionViewersByInitiator(
         viewers: Set<ViewerHandle>,
     ): Pair<List<ViewerHandle>, List<ViewerHandle>> {
-        val initiatorId = initiatorViewer?.connectionId
         val detached = initiatorDetached
         val initiators = mutableListOf<ViewerHandle>()
         val observers = mutableListOf<ViewerHandle>()
@@ -675,7 +677,7 @@ internal class ConversationTurnFanout(
                 // letta-mobile-qygvv.3: the dead initiator handle gets nothing more. A NEW
                 // handle from the same peer (its redial) is an ordinary observer.
                 detached && viewer === initiatorViewer -> Unit
-                !detached && (viewer === initiatorViewer || (initiatorId != null && viewer.connectionId == initiatorId)) ->
+                isLiveInitiator(viewer) ->
                     initiators += viewer
                 // A feed reader takes this conversation from feed_delta alone: streaming it too would send every row twice.
                 // The live initiator above keeps its own turn's stream (its send and redial parking ride on it).
