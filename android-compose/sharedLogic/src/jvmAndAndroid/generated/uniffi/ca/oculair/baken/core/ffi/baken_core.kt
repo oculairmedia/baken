@@ -1018,6 +1018,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_append_feed(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_authorize_desktop(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_create_shell(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_documents(
@@ -1046,6 +1048,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_create_agent(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_end_desktop(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_failover_setting(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_flush(
@@ -1066,6 +1070,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_move_check(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_next_desktop_event(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_node_id(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_placement(
@@ -1075,6 +1081,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_baken_core_checksum_method_corenode_runtime_parity(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_start(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_start_desktop(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_stop(
     ): Int
@@ -1195,6 +1203,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_append_feed(`ptr`: Long,`agentId`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,
     ): Long
+    external fun uniffi_baken_core_fn_method_corenode_authorize_desktop(`ptr`: Long,`session`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_baken_core_fn_method_corenode_catalog_create_shell(`ptr`: Long,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_catalog_documents(`ptr`: Long,
@@ -1223,6 +1233,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_create_agent(`ptr`: Long,`agentId`: RustBuffer.ByValue,
     ): Long
+    external fun uniffi_baken_core_fn_method_corenode_end_desktop(`ptr`: Long,`session`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_baken_core_fn_method_corenode_failover_setting(`ptr`: Long,`agentId`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_flush(`ptr`: Long,`agentId`: RustBuffer.ByValue,
@@ -1243,6 +1255,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_move_check(`ptr`: Long,`agentId`: RustBuffer.ByValue,`targets`: RustBuffer.ByValue,
     ): Long
+    external fun uniffi_baken_core_fn_method_corenode_next_desktop_event(`ptr`: Long,`session`: RustBuffer.ByValue,
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_node_id(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_placement(`ptr`: Long,`agentId`: RustBuffer.ByValue,
@@ -1252,6 +1266,8 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_method_corenode_runtime_parity(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_start(`ptr`: Long,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_start_desktop(`ptr`: Long,`peer`: RustBuffer.ByValue,`session`: RustBuffer.ByValue,`add`: RustBuffer.ByValue,`dialer`: Byte,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_stop(`ptr`: Long,
     ): Long
@@ -1542,6 +1558,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_append_feed() and 0xFFFF) != 3888) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_authorize_desktop() and 0xFFFF) != 16620) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_create_shell() and 0xFFFF) != 8789) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1584,6 +1603,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_create_agent() and 0xFFFF) != 10495) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_end_desktop() and 0xFFFF) != 49260) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_failover_setting() and 0xFFFF) != 10680) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1614,6 +1636,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_move_check() and 0xFFFF) != 37311) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_next_desktop_event() and 0xFFFF) != 17592) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_node_id() and 0xFFFF) != 26599) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1627,6 +1652,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_start() and 0xFFFF) != 29268) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_start_desktop() and 0xFFFF) != 10385) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_stop() and 0xFFFF) != 56840) {
@@ -2641,6 +2669,13 @@ public interface CoreNodeInterface {
     suspend fun `appendFeed`(`agentId`: kotlin.String, `entry`: FeedAppendRequest): kotlin.ULong
     
     /**
+     * Open the normal protocol gates only after durable shell acknowledgement.
+     * # Errors
+     * Unknown, unmatched or ended attempt.
+     */
+    fun `authorizeDesktop`(`session`: kotlin.String)
+    
+    /**
      * Create the single shell document on the genesis node. Returns its URL on retry.
      *
      * # Errors
@@ -2789,6 +2824,13 @@ public interface CoreNodeInterface {
     suspend fun `createAgent`(`agentId`: kotlin.String)
     
     /**
+     * Permanently fence this attempt and close the endpoint. Call stop before restarting.
+     * # Errors
+     * Invalid or stopped generation.
+     */
+    fun `endDesktop`(`session`: kotlin.String)
+    
+    /**
      * What happens when the node holding `agent_id` goes away: a candidate takes over by itself
      * after a window, or only a user does (placement-v1 P-46). `None` when this node has no copy
      * of the agent's log.
@@ -2893,6 +2935,13 @@ public interface CoreNodeInterface {
     suspend fun `moveCheck`(`agentId`: kotlin.String, `targets`: List<kotlin.String>): List<MoveCheck>
     
     /**
+     * Wait for one event; null after the final disconnect. Use one consumer per session.
+     * # Errors
+     * Invalid or stopped generation.
+     */
+    suspend fun `nextDesktopEvent`(`session`: kotlin.String): DesktopLinkEvent?
+    
+    /**
      * The node id, hex.
      *
      * # Errors
@@ -2943,6 +2992,15 @@ public interface CoreNodeInterface {
      * locked, and [`CoreError::Transport`] when the endpoint cannot bind.
      */
     suspend fun `start`(): kotlin.String
+    
+    /**
+     * Start a single-use generation. The existing Iroh transport supplies the fixed local bind.
+     * A listener is armed on return; the dialing side starts the exchange automatically.
+     * Stop the previous generation before replacement, including after disconnect.
+     * # Errors
+     * Rejects non-direct transports, invalid pins, reused attempts and start failures.
+     */
+    suspend fun `startDesktop`(`peer`: PeerAddress, `session`: kotlin.String, `add`: kotlin.String, `dialer`: kotlin.Boolean): kotlin.String
     
     /**
      * Stops the node: detaches the platform's events, closes the transport, stops every agent
@@ -3256,6 +3314,25 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         CoreException.ErrorHandler,
     )
     }
+
+    
+    /**
+     * Open the normal protocol gates only after durable shell acknowledgement.
+     * # Errors
+     * Unknown, unmatched or ended attempt.
+     */
+    @Throws(CoreException::class)override fun `authorizeDesktop`(`session`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_corenode_authorize_desktop(
+        it,
+        
+        FfiConverterString.lower(`session`),_status)
+}
+    }
+    
+    
 
     
     /**
@@ -3681,6 +3758,25 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
 
     
     /**
+     * Permanently fence this attempt and close the endpoint. Call stop before restarting.
+     * # Errors
+     * Invalid or stopped generation.
+     */
+    @Throws(CoreException::class)override fun `endDesktop`(`session`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_corenode_end_desktop(
+        it,
+        
+        FfiConverterString.lower(`session`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * What happens when the node holding `agent_id` goes away: a candidate takes over by itself
      * after a window, or only a user does (placement-v1 P-46). `None` when this node has no copy
      * of the agent's log.
@@ -3945,6 +4041,33 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
 
     
     /**
+     * Wait for one event; null after the final disconnect. Use one consumer per session.
+     * # Errors
+     * Invalid or stopped generation.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `nextDesktopEvent`(`session`: kotlin.String) : DesktopLinkEvent? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_next_desktop_event(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`session`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeDesktopLinkEvent.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * The node id, hex.
      *
      * # Errors
@@ -4058,6 +4181,38 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
             UniffiLib.uniffi_baken_core_fn_method_corenode_start(
                 uniffiHandle,
                 
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Start a single-use generation. The existing Iroh transport supplies the fixed local bind.
+     * A listener is armed on return; the dialing side starts the exchange automatically.
+     * Stop the previous generation before replacement, including after disconnect.
+     * # Errors
+     * Rejects non-direct transports, invalid pins, reused attempts and start failures.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `startDesktop`(`peer`: PeerAddress, `session`: kotlin.String, `add`: kotlin.String, `dialer`: kotlin.Boolean) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_start_desktop(
+                uniffiHandle,
+                
+        FfiConverterTypePeerAddress.lower(`peer`),
+        FfiConverterString.lower(`session`),
+        FfiConverterString.lower(`add`),
+        FfiConverterBoolean.lower(`dialer`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
@@ -10606,6 +10761,53 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
 
 
 /**
+ * Ordered events for one generation; disconnection is terminal.
+ */
+
+enum class DesktopLinkEvent {
+    
+    /**
+     * The pinned peer echoed this attempt.
+     */
+    MATCHED,
+    /**
+     * Invalid or timed-out handshake.
+     */
+    MISMATCHED,
+    /**
+     * Closed permanently.
+     */
+    DISCONNECTED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDesktopLinkEvent: FfiConverterRustBuffer<DesktopLinkEvent> {
+    override fun read(buf: ByteBuffer) = try {
+        DesktopLinkEvent.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: DesktopLinkEvent) = 4UL
+
+    override fun write(value: DesktopLinkEvent, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * What happens when the node holding an agent goes away (placement-v1 P-46).
  */
 sealed class FailoverSetting {
@@ -11486,6 +11688,38 @@ public object FfiConverterOptionalTypeReplicationStatus: FfiConverterRustBuffer<
         } else {
             buf.put(1)
             FfiConverterTypeReplicationStatus.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeDesktopLinkEvent: FfiConverterRustBuffer<DesktopLinkEvent?> {
+    override fun read(buf: ByteBuffer): DesktopLinkEvent? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeDesktopLinkEvent.read(buf)
+    }
+
+    override fun allocationSize(value: DesktopLinkEvent?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeDesktopLinkEvent.allocationSize(value)
+        }
+    }
+
+    override fun write(value: DesktopLinkEvent?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeDesktopLinkEvent.write(value, buf)
         }
     }
 }

@@ -46,4 +46,5 @@ pub use core_placement::pipeline::MoveOptions;
 pub use host::{AgentRuntime, AppServerEndpoint, Quiesce, RuntimeError, RuntimeHost, RuntimeInfo};
 pub use info::{NodeInfo, node_info, runtime_parity};
 pub use move_check::{CHECK_TIMEOUT, MoveCheckAnswer};
+pub use node::desktop;
 pub use node::{Node, NodeConfig, NodeError};

@@ -368,6 +368,7 @@ public class ca/oculair/baken/core/ffi/CoreNode : ca/oculair/baken/core/ffi/Core
 	public fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun address ()Lca/oculair/baken/core/ffi/PeerAddress;
 	public fun appendFeed-qJGtvoU (Ljava/lang/String;Lca/oculair/baken/core/ffi/FeedAppendRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun authorizeDesktop (Ljava/lang/String;)V
 	public fun catalogCreateShell (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun catalogDocuments (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun catalogRecordBranch (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -384,6 +385,7 @@ public class ca/oculair/baken/core/ffi/CoreNode : ca/oculair/baken/core/ffi/Core
 	public fun coreBinding (Ljava/lang/String;)Lca/oculair/baken/core/ffi/CoreBinding;
 	public fun createAgent (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun destroy ()V
+	public fun endDesktop (Ljava/lang/String;)V
 	public fun failoverSetting (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun flush (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected final fun getCleanable ()Lca/oculair/baken/core/ffi/UniffiCleaner$Cleanable;
@@ -397,11 +399,13 @@ public class ca/oculair/baken/core/ffi/CoreNode : ca/oculair/baken/core/ffi/Core
 	public fun membershipOps ()Ljava/util/List;
 	public fun moveAgent-qJGtvoU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun moveCheck (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun nextDesktopEvent (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun nodeId ()Ljava/lang/String;
 	public fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun presence ()Ljava/util/List;
 	public fun runtimeParity ()Ljava/lang/String;
 	public fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun startDesktop (Lca/oculair/baken/core/ffi/PeerAddress;Ljava/lang/String;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun subscribeCatalogEvents (Lca/oculair/baken/core/ffi/CatalogEventListener;)Lca/oculair/baken/core/ffi/TaskHandle;
 	public fun subscribeHeldAgents (Lca/oculair/baken/core/ffi/HeldAgentsListener;)Lca/oculair/baken/core/ffi/TaskHandle;
@@ -421,6 +425,7 @@ public abstract interface class ca/oculair/baken/core/ffi/CoreNodeInterface {
 	public abstract fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun address ()Lca/oculair/baken/core/ffi/PeerAddress;
 	public abstract fun appendFeed-qJGtvoU (Ljava/lang/String;Lca/oculair/baken/core/ffi/FeedAppendRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun authorizeDesktop (Ljava/lang/String;)V
 	public abstract fun catalogCreateShell (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun catalogDocuments (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun catalogRecordBranch (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -435,6 +440,7 @@ public abstract interface class ca/oculair/baken/core/ffi/CoreNodeInterface {
 	public abstract fun connect (Lca/oculair/baken/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun coreBinding (Ljava/lang/String;)Lca/oculair/baken/core/ffi/CoreBinding;
 	public abstract fun createAgent (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun endDesktop (Ljava/lang/String;)V
 	public abstract fun failoverSetting (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun flush (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun heldAgents (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -445,11 +451,13 @@ public abstract interface class ca/oculair/baken/core/ffi/CoreNodeInterface {
 	public abstract fun membershipOps ()Ljava/util/List;
 	public abstract fun moveAgent-qJGtvoU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun moveCheck (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun nextDesktopEvent (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun nodeId ()Ljava/lang/String;
 	public abstract fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun presence ()Ljava/util/List;
 	public abstract fun runtimeParity ()Ljava/lang/String;
 	public abstract fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun startDesktop (Lca/oculair/baken/core/ffi/PeerAddress;Ljava/lang/String;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun subscribeCatalogEvents (Lca/oculair/baken/core/ffi/CatalogEventListener;)Lca/oculair/baken/core/ffi/TaskHandle;
 	public abstract fun subscribeHeldAgents (Lca/oculair/baken/core/ffi/HeldAgentsListener;)Lca/oculair/baken/core/ffi/TaskHandle;
@@ -461,6 +469,19 @@ public abstract interface class ca/oculair/baken/core/ffi/CoreNodeInterface {
 }
 
 public final class ca/oculair/baken/core/ffi/CoreNodeInterface$Companion {
+}
+
+public final class ca/oculair/baken/core/ffi/DesktopLinkEvent : java/lang/Enum {
+	public static final field Companion Lca/oculair/baken/core/ffi/DesktopLinkEvent$Companion;
+	public static final field DISCONNECTED Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+	public static final field MATCHED Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+	public static final field MISMATCHED Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+	public static fun values ()[Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+}
+
+public final class ca/oculair/baken/core/ffi/DesktopLinkEvent$Companion {
 }
 
 public abstract interface class ca/oculair/baken/core/ffi/Disposable {
@@ -715,6 +736,26 @@ public final class ca/oculair/baken/core/ffi/FfiConverterOptionalString : ca/ocu
 	public fun read (Ljava/nio/ByteBuffer;)Ljava/lang/String;
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 	public fun write (Ljava/lang/String;Ljava/nio/ByteBuffer;)V
+}
+
+public final class ca/oculair/baken/core/ffi/FfiConverterOptionalTypeDesktopLinkEvent : ca/oculair/baken/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lca/oculair/baken/core/ffi/FfiConverterOptionalTypeDesktopLinkEvent;
+	public fun allocationSize-I7RO_PI (Lca/oculair/baken/core/ffi/DesktopLinkEvent;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+	public synthetic fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+	public synthetic fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lca/oculair/baken/core/ffi/DesktopLinkEvent;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lca/oculair/baken/core/ffi/DesktopLinkEvent;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lca/oculair/baken/core/ffi/DesktopLinkEvent;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
 public final class ca/oculair/baken/core/ffi/FfiConverterOptionalTypeEndpointCounters : ca/oculair/baken/core/ffi/FfiConverterRustBuffer {
@@ -1283,6 +1324,26 @@ public final class ca/oculair/baken/core/ffi/FfiConverterTypeCoreNode : ca/ocula
 	public fun read (Ljava/nio/ByteBuffer;)Lca/oculair/baken/core/ffi/CoreNode;
 	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
 	public fun write (Lca/oculair/baken/core/ffi/CoreNode;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
+public final class ca/oculair/baken/core/ffi/FfiConverterTypeDesktopLinkEvent : ca/oculair/baken/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lca/oculair/baken/core/ffi/FfiConverterTypeDesktopLinkEvent;
+	public fun allocationSize-I7RO_PI (Lca/oculair/baken/core/ffi/DesktopLinkEvent;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+	public synthetic fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+	public synthetic fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lca/oculair/baken/core/ffi/DesktopLinkEvent;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lca/oculair/baken/core/ffi/DesktopLinkEvent;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lca/oculair/baken/core/ffi/DesktopLinkEvent;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lca/oculair/baken/core/ffi/DesktopLinkEvent;Ljava/nio/ByteBuffer;)V
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 

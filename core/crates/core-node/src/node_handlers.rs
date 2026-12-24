@@ -315,6 +315,8 @@ mod managed_access_tests {
             ));
             for alpn in [
                 core_catalog::ALPN,
+                crate::wire::BLOB_ALPN,
+                core_proto::alpn::Alpn::AppServer.as_bytes(),
                 LOG_ALPN,
                 MEMBER_ALPN,
                 PLACE_ALPN,

@@ -946,10 +946,23 @@ impl<S: Store + 'static> Node<S> {
     /// every id the view has not tombstoned; the catalog applies its own gate).
     #[must_use]
     pub fn protocols(&self) -> Protocols {
+        self.protocol_builder(None).build()
+    }
+    /// Serve a single pinned direct generation, initially admitting only the join protocol.
+    #[must_use]
+    pub fn desktop_protocols(&self, session: Arc<desktop::Session>) -> Protocols {
+        self.protocol_builder(Some(Arc::clone(&session.gate)))
+            .accept_stream(handlers::JOIN_ALPN, desktop::Join(session))
+            .build()
+    }
+    fn protocol_builder(
+        &self,
+        managed: Option<Arc<handlers::ManagedAccess>>,
+    ) -> core_carrier::ProtocolsBuilder {
         let inner = &self.inner;
         Protocols::builder()
             .access(NodeAccess {
-                managed: None,
+                managed,
                 catalog: inner.catalog.access_hook(),
                 members: MembershipAccess::new(MemberQuery(inner.membership.subscribe())),
                 view: inner.membership.subscribe(),
@@ -985,7 +998,6 @@ impl<S: Store + 'static> Node<S> {
                 },
             )
             .accept_stream(core_catalog::ALPN, inner.catalog.handler())
-            .build()
     }
 
     /// The foreground signal for this node's lifetime. Only phone redials follow the signal.
@@ -1297,3 +1309,6 @@ fn refused_as_stranger(error: &CarrierError) -> bool {
 #[path = "node_handlers.rs"]
 mod handlers;
 use handlers::{LogHandler, MemberHandler, NodeAccess, PlaceHandler, SessionHandler};
+
+#[path = "desktop.rs"]
+pub mod desktop;

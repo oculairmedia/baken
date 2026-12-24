@@ -38,7 +38,7 @@ mod transport;
 pub use address::{peer_address_from_string, peer_address_to_string};
 pub use error::{CoreError, HostError};
 pub use hooks::{PlatformEvents, PlatformHooks, RuntimeHost};
-pub use node::CoreNode;
+pub use node::{CoreNode, DesktopLinkEvent};
 pub use ops::{
     AddMemberRequest, FailoverPolicyRequest, GenesisRequest, GrantRequest, RevokeRequest,
     RotateRequest, SignedMembershipOp, node_id_of_secret_key, sign_add_member_op,

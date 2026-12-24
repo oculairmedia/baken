@@ -10,6 +10,7 @@ use core_carrier::{Carrier, NodeAddr, VerifiedPeer};
 use core_carrier_iroh::{IrohConfig, IrohNode};
 use core_catalog::{DocUrl, ViewContext};
 use core_membership::{OpId, SignedOp};
+use core_node::desktop::{Event, Session};
 use core_node::{MoveOptions, Node, NodeConfig};
 use core_proto::AgentId;
 use core_proto::crypto::NodeKey;
@@ -45,6 +46,7 @@ const STOP_DRAIN: Duration = Duration::from_secs(5);
 
 /// A running node and what its transport bound.
 struct Running {
+    desktop: Option<Arc<Session>>,
     node: Node<SqliteStore>,
     runtime: Handle,
     endpoint: Option<Arc<IrohNode>>,
@@ -73,6 +75,7 @@ pub struct CoreNode {
     hooks: Arc<dyn PlatformHooks>,
     lifecycle: Arc<tokio::sync::Mutex<()>>,
     running: Mutex<Option<Arc<Running>>>,
+    attempts: Mutex<std::collections::BTreeSet<String>>,
     events: broadcast::Sender<NodeEvent>,
 }
 
@@ -135,6 +138,7 @@ impl CoreNode {
         node: &Node<SqliteStore>,
         secret: [u8; 32],
         late: &LateCarrier,
+        desktop: Option<&Arc<Session>>,
     ) -> Result<
         (
             Option<Arc<IrohNode>>,
@@ -154,11 +158,18 @@ impl CoreNode {
                     relays: relays.clone(),
                     idle_timeout: None,
                 };
-                let bound = hop(&node.runtime(), IrohNode::bind(config, node.protocols()))
+                let bound = if let Some(session) = desktop {
+                    hop(
+                        &node.runtime(),
+                        IrohNode::bind_direct(config, node.desktop_protocols(Arc::clone(session))),
+                    )
                     .await?
-                    .map_err(|error| CoreError::Transport {
-                        detail: error.to_string(),
-                    })?;
+                } else {
+                    hop(&node.runtime(), IrohNode::bind(config, node.protocols())).await?
+                };
+                let bound = bound.map_err(|error| CoreError::Transport {
+                    detail: error.to_string(),
+                })?;
                 late.bind(bound.carrier());
                 Ok((Some(Arc::new(bound)), None))
             }
@@ -234,6 +245,7 @@ impl CoreNode {
             hooks,
             lifecycle: Arc::new(tokio::sync::Mutex::new(())),
             running: Mutex::new(None),
+            attempts: Mutex::default(),
             events,
         }))
     }
@@ -248,6 +260,30 @@ impl CoreNode {
     /// [`CoreError::Store`], [`CoreError::Refused`] when the backend is already in use or cannot be
     /// locked, and [`CoreError::Transport`] when the endpoint cannot bind.
     pub async fn start(&self) -> Result<String, CoreError> {
+        self.start_mode(None).await
+    }
+}
+
+/// Ordered events for one generation; disconnection is terminal.
+#[derive(uniffi::Enum, Debug, PartialEq, Eq)]
+pub enum DesktopLinkEvent {
+    /// The pinned peer echoed this attempt.
+    Matched,
+    /// Invalid or timed-out handshake.
+    Mismatched,
+    /// Closed permanently.
+    Disconnected,
+}
+
+impl CoreNode {
+    fn session(&self, id: &str) -> Result<Arc<Session>, CoreError> {
+        self.current()?
+            .desktop
+            .clone()
+            .filter(|s| s.matches(id))
+            .ok_or_else(|| CoreError::invalid("unknown desktop session"))
+    }
+    async fn start_mode(&self, desktop: Option<Arc<Session>>) -> Result<String, CoreError> {
         let lifecycle = Arc::clone(&self.lifecycle).lock_owned().await;
         if self.current().is_ok() {
             return Err(CoreError::AlreadyRunning);
@@ -261,7 +297,7 @@ impl CoreNode {
             lifecycle: _lifecycle,
         } = prepare_node_store(config.data_dir.clone(), lifecycle).await?;
         let store = Arc::new(store);
-        let late = Arc::new(LateCarrier::new(id));
+        let late = Arc::new(LateCarrier::new(id, desktop.clone()));
         let carrier: Arc<dyn Carrier> = match &self.transport {
             Transport::InProcess { network } => {
                 Arc::new(network.inner.carrier(VerifiedPeer::Node(id)))
@@ -270,7 +306,7 @@ impl CoreNode {
         };
         let host = Arc::new(HostAdapter(Arc::clone(&self.host)));
         let node = Node::start(config, store, carrier, host).await?;
-        let (endpoint, network) = match self.bind(&node, secret, &late).await {
+        let (endpoint, network) = match self.bind(&node, secret, &late, desktop.as_ref()).await {
             Ok(bound) => bound,
             Err(error) => {
                 node.shutdown().await;
@@ -278,6 +314,12 @@ impl CoreNode {
             }
         };
         let runtime = node.runtime();
+        if let (Some(session), Some(bound)) = (desktop.clone(), endpoint.clone()) {
+            runtime.spawn(async move {
+                session.ended().await;
+                bound.shutdown().await;
+            });
+        }
         let platform = Arc::new(PlatformEvents::new(
             self.events.clone(),
             runtime.clone(),
@@ -285,6 +327,7 @@ impl CoreNode {
             endpoint.clone(),
         ));
         *self.running.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(Running {
+            desktop,
             node,
             runtime,
             endpoint,
@@ -293,6 +336,93 @@ impl CoreNode {
         }));
         self.hooks.attach(platform);
         Ok(id.to_hex())
+    }
+}
+
+#[uniffi::export]
+impl CoreNode {
+    /// Start a single-use generation. The existing Iroh transport supplies the fixed local bind.
+    /// A listener is armed on return; the dialing side starts the exchange automatically.
+    /// Stop the previous generation before replacement, including after disconnect.
+    /// # Errors
+    /// Rejects non-direct transports, invalid pins, reused attempts and start failures.
+    pub async fn start_desktop(
+        &self,
+        peer: PeerAddress,
+        session: String,
+        add: String,
+        dialer: bool,
+    ) -> Result<String, CoreError> {
+        let Transport::Iroh { bind_addr, relays } = &self.transport else {
+            return Err(CoreError::invalid("requires Iroh"));
+        };
+        let local = parse_bind(bind_addr)?;
+        let remote = peer.to_core()?;
+        let fixed =
+            |a: &SocketAddr| a.port() != 0 && !a.ip().is_unspecified() && !a.ip().is_multicast();
+        if !fixed(&local)
+            || !remote.direct.iter().all(fixed)
+            || !(relays.is_empty() || relays == &["none"])
+        {
+            return Err(CoreError::invalid("requires fixed direct addresses"));
+        }
+        let attempt = Session::new(remote, &session, &add, dialer)
+            .ok_or_else(|| CoreError::invalid("invalid desktop attempt"))?;
+        if !self
+            .attempts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(session)
+        {
+            return Err(CoreError::invalid("reused desktop attempt"));
+        }
+        let id = self.start_mode(Some(Arc::clone(&attempt))).await?;
+        if dialer {
+            let running = self.current()?;
+            let carrier = running
+                .endpoint
+                .as_ref()
+                .ok_or(CoreError::Stopped)?
+                .carrier();
+            running.runtime.spawn(async move {
+                attempt.dial(&carrier).await;
+            });
+        }
+        Ok(id)
+    }
+    /// Wait for one event; null after the final disconnect. Use one consumer per session.
+    /// # Errors
+    /// Invalid or stopped generation.
+    pub async fn next_desktop_event(
+        &self,
+        session: String,
+    ) -> Result<Option<DesktopLinkEvent>, CoreError> {
+        Ok(self
+            .session(&session)?
+            .next()
+            .await
+            .map(|event| match event {
+                Event::Matched => DesktopLinkEvent::Matched,
+                Event::Mismatched => DesktopLinkEvent::Mismatched,
+                Event::Disconnected => DesktopLinkEvent::Disconnected,
+            }))
+    }
+    /// Open the normal protocol gates only after durable shell acknowledgement.
+    /// # Errors
+    /// Unknown, unmatched or ended attempt.
+    pub fn authorize_desktop(&self, session: String) -> Result<(), CoreError> {
+        if self.session(&session)?.authorize() {
+            Ok(())
+        } else {
+            Err(CoreError::invalid("desktop not matched"))
+        }
+    }
+    /// Permanently fence this attempt and close the endpoint. Call stop before restarting.
+    /// # Errors
+    /// Invalid or stopped generation.
+    pub fn end_desktop(&self, session: String) -> Result<(), CoreError> {
+        self.session(&session)?.end();
+        Ok(())
     }
 
     /// Stops the node: detaches the platform's events, closes the transport, stops every agent
@@ -312,6 +442,9 @@ impl CoreNode {
         else {
             return Ok(());
         };
+        if let Some(session) = &running.desktop {
+            session.end();
+        }
         self.hooks.detach();
         running.platform.close();
         // Replication streams end first (replication-v1 R-7), so none holds the node through the drain.
@@ -383,6 +516,9 @@ impl CoreNode {
     pub async fn connect(&self, peer: PeerAddress) -> Result<(), CoreError> {
         let running = self.current()?;
         let peer = peer.to_core()?;
+        if running.desktop.as_ref().is_some_and(|s| !s.permits(&peer)) {
+            return Err(CoreError::invalid("desktop fenced"));
+        }
         let task = Arc::clone(&running);
         hop(
             &running.runtime,

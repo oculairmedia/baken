@@ -1199,3 +1199,6 @@ async fn only_genesis_creates_the_shell_and_entries_round_trip_through_the_catal
     pair.a.stop().await.expect("stop a");
     pair.b.stop().await.expect("stop b");
 }
+
+#[path = "bridge_desktop_tests.rs"]
+mod desktop;

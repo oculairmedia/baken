@@ -55,13 +55,15 @@ pub enum Transport {
 pub(crate) struct LateCarrier {
     id: NodeId,
     carrier: OnceLock<IrohCarrier>,
+    desktop: Option<Arc<core_node::desktop::Session>>,
 }
 
 impl LateCarrier {
-    pub(crate) fn new(id: NodeId) -> Self {
+    pub(crate) fn new(id: NodeId, desktop: Option<Arc<core_node::desktop::Session>>) -> Self {
         Self {
             id,
             carrier: OnceLock::new(),
+            desktop,
         }
     }
 
@@ -69,7 +71,14 @@ impl LateCarrier {
         let _ = self.carrier.set(carrier);
     }
 
-    fn get(&self) -> Result<&IrohCarrier, CarrierError> {
+    fn get(&self, target: &NodeAddr) -> Result<&IrohCarrier, CarrierError> {
+        if self
+            .desktop
+            .as_ref()
+            .is_some_and(|gate| !gate.permits(target))
+        {
+            return Err(CarrierError::Unreachable("desktop fenced".into()));
+        }
         self.carrier
             .get()
             .ok_or_else(|| CarrierError::Unreachable("the endpoint is not bound yet".into()))
@@ -87,7 +96,7 @@ impl Carrier for LateCarrier {
     }
 
     async fn dial(&self, target: &NodeAddr, alpn: &[u8]) -> Result<DialedLink, CarrierError> {
-        self.get()?.dial(target, alpn).await
+        self.get(target)?.dial(target, alpn).await
     }
 
     async fn dial_stream(
@@ -95,6 +104,6 @@ impl Carrier for LateCarrier {
         target: &NodeAddr,
         alpn: &[u8],
     ) -> Result<StreamLink, CarrierError> {
-        self.get()?.dial_stream(target, alpn).await
+        self.get(target)?.dial_stream(target, alpn).await
     }
 }
