@@ -90,7 +90,8 @@ class LifecycleConnectionTest {
                 return true
             }
         }
-        val fanout = ConversationTurnFanout(key.conversationId, key, TurnFanoutDelivery(viewersFor = { emptySet() }), if (redial) initiator else slow)
+        val liveViewer = if (redial) initiator else slow
+        val fanout = ConversationTurnFanout(key.conversationId, key, TurnFanoutDelivery(viewersFor = { emptySet() }), liveViewer)
         val writer = journal.openTurn(ca.oculair.baken.data.model.AgentId(key.agentId), CONVERSATION, "mine")
         val turn = NodeTurn(key.conversationId, "mine", fanout, writer, initiatorEndpointId = "peer") {
             kotlinx.coroutines.awaitCancellation()
