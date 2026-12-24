@@ -11,15 +11,6 @@ import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.node.remoteNodeSessions
 import ca.oculair.baken.data.node.serveIrohCarrierLink
 import ca.oculair.baken.data.transport.WsChatBridge
-import ca.oculair.baken.data.transport.appserver.AppServerChannel
-import ca.oculair.baken.data.transport.appserver.AppServerClient
-import ca.oculair.baken.data.transport.appserver.AppServerCommand
-import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
-import ca.oculair.baken.data.transport.appserver.AppServerInfoData
-import ca.oculair.baken.data.transport.appserver.AppServerInputPayload
-import ca.oculair.baken.data.transport.appserver.AppServerProtocol
-import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
-import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.transport.appserver.stop.SessionChatStops
 import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.data.transport.iroh.IrohChannelTransport
@@ -35,24 +26,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.jsonPrimitive
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 class SendNowLoopbackTest {
     @Test fun duringToolSteps() = exercise { steer(3) }
@@ -66,7 +48,7 @@ class SendNowLoopbackTest {
         val previous = queuedId()
         within("T finishes naturally") { server.finish("end_turn") }
         assertEquals("next", within("U starts") { server.started.receive() })
-        within("U has a running tool step") { server.step(1, turn = "U") }
+        within("U has a running tool step") { server.step(1, turn = AppServerTurnId("U")) }
         within("U is offered") { awaitRunning("U") }
         within("obsolete Send now tap returns") { coordinator.sendQueue.sendNow(previous).join() }
         assertIs<ChatStop.Offered>(stop.button.value)
@@ -148,7 +130,7 @@ private class LoopbackSendNow {
         within("first send returned") { coordinator.send("first").join() }
         assertEquals("first", within("first admitted at the App Server") { server.started.receive() })
         for (index in 1..step) within("tool step $index emitted") { server.step(index) }
-        if (step == 4) within("last tool returned without ending T") { server.step(step, quiet = true) }
+        if (step == 4) within("last tool returned without ending T") { server.quiet() }
         within("Stop offered for T") { stop.button.first { it is ChatStop.Offered } }
         within("second send queued") { coordinator.send("next").join() }
     }
@@ -188,79 +170,6 @@ private class LoopbackSendNow {
         scope.cancel()
     }
 }
-
-private class StepServer : AppServerClient by FakeNativeClient() {
-    private val stream = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 32)
-    override val events = stream
-    override val currentConnection: AppServerClient get() = this
-    override val serverInfo = MutableStateFlow<AppServerInfoData?>(
-        AppServerInfoData(capabilities = buildJsonObject { put("turn_authority_v1", true) }),
-    )
-    val messages = CopyOnWriteArrayList<String>()
-    val started = Channel<String>(Channel.UNLIMITED)
-    val ended = Channel<String>(Channel.UNLIMITED)
-    val aborts = Channel<AppServerCommand.AbortMessage>(Channel.UNLIMITED)
-    val nextDelay = kotlinx.coroutines.CompletableDeferred<kotlin.time.Duration>()
-    private var terminal: TimeSource.Monotonic.ValueTimeMark? = null
-    private var currentRun = ""
-    private var messageId = ""
-    private val sequence = AtomicInteger()
-
-    override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) =
-        AppServerInboundFrame.RuntimeStartResponse(requestId = command.requestId, runtime = ROUTE, success = true)
-
-    override suspend fun sync(command: AppServerCommand.Sync) =
-        AppServerInboundFrame.SyncResponse(checkNotNull(command.requestId), command.runtime, true)
-
-    override suspend fun input(command: AppServerCommand.Input) {
-        accept(command)
-    }
-
-    override suspend fun inputAwaitingAcceptance(command: AppServerCommand.Input): AppServerInboundFrame.InputAccepted {
-        accept(command)
-        return AppServerInboundFrame.InputAccepted(checkNotNull(command.requestId), command.runtime, true, "started")
-    }
-
-    private fun accept(command: AppServerCommand.Input) {
-        val message = (command.payload as AppServerInputPayload.CreateMessage).messages.single()
-        messageId = checkNotNull(message.clientMessageId)
-        val text = message.content.jsonPrimitive.content
-        messages += text
-        terminal?.let { nextDelay.complete(it.elapsedNow()) }
-        started.trySend(text)
-    }
-
-    suspend fun step(index: Int, turn: String = "T", quiet: Boolean = false) {
-        currentRun = "run-$index"
-        val status = if (quiet) "WAITING_FOR_API_RESPONSE" else "EXECUTING_CLIENT_SIDE_TOOL"
-        frame("update_loop_status", """"loop_status":{"status":"$status","turn_id":"$turn",
-            "active_run_ids":["$currentRun"],"client_message_ids_by_run_id":{"$currentRun":["$messageId"]}}""")
-    }
-
-    override suspend fun abort(command: AppServerCommand.AbortMessage): AppServerInboundFrame.AbortMessageResponse {
-        aborts.send(command)
-        val stopped = command.turnId == AppServerTurnId("T") || command.turnId == null && command.runId == currentRun
-        if (stopped) finish("cancelled")
-        return AppServerInboundFrame.AbortMessageResponse(command.requestId.orEmpty(), command.runtime, stopped, true)
-    }
-
-    suspend fun finish(reason: String) {
-        terminal = TimeSource.Monotonic.markNow()
-        frame("turn_finished", """"turn_id":"T","run_id":"$currentRun","stop_reason":"$reason"""")
-        ended.send(reason)
-    }
-
-    private suspend fun frame(type: String, fields: String) {
-        val seq = sequence.incrementAndGet()
-        stream.emit(AppServerProtocol.decodeFrame(
-            """{"type":"$type","runtime":{"agent_id":"${ROUTE.agentId}","conversation_id":"${ROUTE.conversationId}"},
-                "event_seq":$seq,"emitted_at":"2026-12-24T00:00:00Z","idempotency_key":"frame-$seq",$fields}""",
-            AppServerChannel.Stream,
-        ))
-    }
-}
-
-private val ROUTE = AppServerRuntimeScope("agent-a", "local-conv-a")
 
 private suspend fun <T : Any> within(message: String, block: suspend () -> T): T =
     checkNotNull(withTimeoutOrNull(12.seconds) { block() }) { "Timed out: $message" }
