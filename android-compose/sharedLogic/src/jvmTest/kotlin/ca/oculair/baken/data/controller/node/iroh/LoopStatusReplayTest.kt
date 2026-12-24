@@ -67,7 +67,8 @@ class LoopStatusReplayTest {
         val connections = ConnectionRegistry().apply { lifecycle = host.lifecycle }
         val viewer = RecordingViewer("new")
         val delivery = TurnFanoutDelivery(viewersFor = connections::viewersFor)
-        host.lifecycle.owner = { runtime.agentId }
+        var attempts = 0
+        host.lifecycle.owner = { if (attempts++ == 0) null else runtime.agentId }
         host.lifecycle.requestSync = { scope ->
             host.lifecycle.apply(scope, status("""{"status":"PROCESSING_API_RESPONSE","turn_id":"U"}""", 1), delivery)
         }

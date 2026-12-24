@@ -30,6 +30,68 @@ class SingleLifecycleTest {
         status?.text("turn_id") ?: status?.text("status") ?: frame.text("type")
     }
 
+    @Test fun disconnectFencesLateFrameEvenBeforeAnotherGeneration() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.frames.emit(status("T").copy(connectionGeneration = 4))
+        testScheduler.runCurrent()
+        node.host.lifecycle.disconnected()
+        node.frames.emit(status("T").copy(connectionGeneration = 4))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "UNKNOWN"), viewer.states())
+        node.frames.emit(status("V").copy(connectionGeneration = 5))
+        testScheduler.runCurrent()
+        assertEquals("V", viewer.states().last())
+    }
+
+    @Test fun failedSyncRetriesOnlyOnAnotherEvent() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.host.lifecycle.requestSync = { node.syncs++; error("transport failed") }
+        node.frames.emit(status("T"))
+        node.frames.emit(end(null))
+        testScheduler.runCurrent()
+        assertEquals(1, node.syncs)
+        assertEquals("UNKNOWN", viewer.states().last())
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        assertEquals(2, node.syncs)
+        assertEquals("UNKNOWN", viewer.states().last())
+    }
+
+    @Test fun stalledSyncRetriesWithoutPublishingOldState() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        node.host.lifecycle.requestSync = { node.syncs++; kotlinx.coroutines.awaitCancellation() }
+        node.frames.emit(status("T"))
+        node.frames.emit(end(null))
+        testScheduler.advanceTimeBy(90_000)
+        assertEquals(1, node.syncs)
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        assertEquals(2, node.syncs)
+        assertEquals("UNKNOWN", viewer.states().last())
+    }
+
+    @Test fun lastViewerLeavingDoesNotSuppressTheJournalsAnswer() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val viewers = mutableSetOf(viewer)
+        val node = startedTurnNode { viewers.toSet() }
+        node.snapshot = decode(ServerStartedTurnFixtures.idleLoopStatus())
+        node.serveSync()
+        node.frames.emit(status("T"))
+        testScheduler.runCurrent()
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("visible")))
+        testScheduler.runCurrent()
+        val answer = requireNotNull(node.host.lifecycle.requestSync)
+        node.host.lifecycle.requestSync = { key -> viewers.clear(); answer(key) }
+        node.frames.emit(end(null))
+        testScheduler.runCurrent()
+        assertEquals(1, node.syncs)
+        assertEquals(listOf("T", "stream_delta", "UNKNOWN"), viewer.states())
+        assertEquals("turn_closed", journalEntries(node.journal).last().kind)
+    }
+
     @Test fun replayedTerminalDuringSyncCannotDecideState() = runTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }

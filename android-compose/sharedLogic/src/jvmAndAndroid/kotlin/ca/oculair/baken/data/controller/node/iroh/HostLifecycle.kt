@@ -6,7 +6,10 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,24 +26,28 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
     private val tails = mutableMapOf<AppServerRuntimeScope, MutableList<AppServerReceivedFrame>>()
     private val leases = java.util.concurrent.ConcurrentHashMap<AppServerRuntimeScope, String>()
     val activeLease: (AppServerRuntimeScope) -> String? = { leases[it] }
-    private val syncing = mutableSetOf<AppServerRuntimeScope>()
+    private val syncing = mutableMapOf<AppServerRuntimeScope, CompletableDeferred<Unit>>()
+    private val retry = mutableSetOf<AppServerRuntimeScope>()
+    private var disconnected = false
     private var generation: Long? = null
     var requestSync: (suspend (AppServerRuntimeScope) -> Unit)? = null
     val refresh: suspend (AppServerRuntimeScope) -> Boolean = { key ->
         lock.withLock {
-            sync(key)
+            if (key !in retry) sync(key)
             key in syncing
         }
     }
     private var delivery: TurnFanoutDelivery? = null
 
     fun connect(source: AppServerController) {
-        requestSync = { source.sync(it) }
+        requestSync = { check(source.sync(it).success) }
         scope.launch {
             source.state.collect { status ->
                 lock.withLock {
-                    if (status == AppServerControllerState.Connected) state.keys.forEach(::sync)
-                    else reset(false)
+                    if (status == AppServerControllerState.Connected) {
+                        disconnected = false
+                        state.keys.forEach(::sync)
+                    } else reset(false)
                 }
             }
         }
@@ -52,7 +59,16 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         val agent = owner(conversation)
         return lock.withLock {
             val joined = install()
-            if (joined == true) replay(conversation, viewer, agent)
+            if (joined == true && !replay(conversation, viewer, agent)) {
+                // A null agent_id is an invalidation, never an upstream request or a guessed owner.
+                enqueue(viewer, AppServerRuntimeScope(AppServerRuntimeScope.AGENT_FREE, conversation.value), UNKNOWN)
+                scope.launch {
+                    yield()
+                    val resolved = owner(conversation) ?: return@launch
+                    val key = AppServerRuntimeScope(resolved, conversation.value)
+                    lock.withLock { if (state.getOrPut(key) { UNKNOWN } == UNKNOWN) sync(key) }
+                }
+            }
             joined
         }
     }
@@ -70,6 +86,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         delivery = target
         if (!advance(received.connectionGeneration)) return@withLock false
         val frame = received.frame
+        if (frame !is AppServerInboundFrame.UpdateLoopStatus && retry.remove(key)) sync(key)
         val tail = tails[key]?.takeUnless { key in syncing }
         if (tail != null && frame.belongsToTail(leases[key])) {
             tail.add(received)
@@ -104,9 +121,11 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
     }
 
     private suspend fun advance(next: Long?): Boolean {
-        if (next == null) return true
+        if (next == null) return !disconnected
         val previous = generation
+        if (disconnected && next == previous) return false
         if (previous != null && next < previous) return false
+        disconnected = false
         generation = next
         if (previous != null && next > previous) reset(true)
         return true
@@ -115,10 +134,13 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
     suspend fun disconnected() = lock.withLock { reset(false) }
 
     private suspend fun reset(refresh: Boolean) {
+        disconnected = !refresh
         sequence.clear()
         leases.clear()
         tails.clear()
+        syncing.values.forEach { it.cancel() }
         syncing.clear()
+        retry.clear()
         state.keys.forEach { key ->
             publish(key, UNKNOWN)
             if (refresh) sync(key)
@@ -131,7 +153,10 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         val fields = JsonObject(raw.filterKeys { it == "loop_status" })
         if (loop.status == "WAITING_ON_INPUT" || !loop.turnId?.value.isNullOrBlank()) {
             loop.turnId?.value?.let { leases[key] = it }
-            if (syncing.remove(key) && loop.status == "WAITING_ON_INPUT") leases.remove(key)
+            retry.remove(key)
+            val requested = syncing.remove(key)
+            requested?.complete(Unit)
+            if (requested != null && loop.status == "WAITING_ON_INPUT") leases.remove(key)
             publish(key, fields)
         } else invalidate(key)
         return true
@@ -158,10 +183,20 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
 
     private fun sync(key: AppServerRuntimeScope) {
         val source = requestSync ?: return
-        if (!syncing.add(key)) return
+        if (key in syncing || disconnected) return
+        val answer = CompletableDeferred<Unit>()
+        syncing[key] = answer
         scope.launch {
             yield()
-            runCatching { source(key) }
+            // The ack is not a snapshot. Bound both waits; retry only when another event arrives.
+            runCatching { withTimeoutOrNull(30.seconds) { source(key); answer.await() } }
+            lock.withLock {
+                if (syncing[key] === answer) {
+                    syncing.remove(key)
+                    retry.add(key)
+                    if (state[key] != UNKNOWN) publish(key, UNKNOWN)
+                }
+            }
         }
     }
 
