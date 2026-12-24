@@ -45,31 +45,32 @@ class SingleLifecycleTest {
     }
 
     @Test fun failedSyncRetriesOnlyOnAnotherEvent() = runTest {
-        checkSyncRetry({ error("transport failed") }) { viewer ->
-            testScheduler.runCurrent()
-            assertEquals("UNKNOWN", viewer.states().last())
-        }
+        val outcome = syncRetry({ error("transport failed") }) { testScheduler.runCurrent() }
+        assertEquals(SyncRetry(1, "UNKNOWN", 2, "UNKNOWN"), outcome)
     }
 
     @Test fun stalledSyncRetriesWithoutPublishingOldState() = runTest {
-        checkSyncRetry({ kotlinx.coroutines.awaitCancellation() }) { testScheduler.advanceTimeBy(90_000) }
+        val outcome = syncRetry({ kotlinx.coroutines.awaitCancellation() }) { testScheduler.advanceTimeBy(90_000) }
+        assertEquals(SyncRetry(1, "UNKNOWN", 2, "UNKNOWN"), outcome)
     }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.checkSyncRetry(
+    private data class SyncRetry(val asked: Int, val state: String?, val askedAgain: Int, val stateAfter: String?)
+
+    private suspend fun kotlinx.coroutines.test.TestScope.syncRetry(
         attempt: suspend () -> Unit,
-        awaitFailure: (ServerStartedTurnViewer) -> Unit,
-    ) {
+        awaitFailure: () -> Unit,
+    ): SyncRetry {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
         node.host.lifecycle.requestSync = { node.syncs++; attempt() }
         node.frames.emit(status("T"))
         node.frames.emit(end(null))
-        awaitFailure(viewer)
-        assertEquals(1, node.syncs)
+        awaitFailure()
+        val asked = node.syncs
+        val state = viewer.states().last()
         node.frames.emit(end("T"))
         testScheduler.runCurrent()
-        assertEquals(2, node.syncs)
-        assertEquals("UNKNOWN", viewer.states().last())
+        return SyncRetry(asked, state, node.syncs, viewer.states().last())
     }
 
     @Test fun lastViewerLeavingDoesNotSuppressTheJournalsAnswer() = runTest {
@@ -135,11 +136,17 @@ class SingleLifecycleTest {
         assertEquals("true", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
     }
 
-    @Test fun disconnectDrainsTheNextReplyBeforeUnknown() = runTest { drainBeforeReset(false) }
+    @Test fun disconnectDrainsTheNextReplyBeforeUnknown() = runTest {
+        assertEquals(DRAINED, drainBeforeReset(newGeneration = false))
+    }
 
-    @Test fun newerGenerationDrainsTheNextReplyBeforeUnknown() = runTest { drainBeforeReset(true) }
+    @Test fun newerGenerationDrainsTheNextReplyBeforeUnknown() = runTest {
+        assertEquals(DRAINED, drainBeforeReset(newGeneration = true))
+    }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.drainBeforeReset(newGeneration: Boolean) {
+    private data class Drained(val kinds: List<String>, val nextReply: List<String?>, val nextTurns: Int, val state: String?)
+
+    private suspend fun kotlinx.coroutines.test.TestScope.drainBeforeReset(newGeneration: Boolean): Drained {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
         val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
@@ -160,11 +167,12 @@ class SingleLifecycleTest {
         release()
         testScheduler.runCurrent()
         val entries = journalEntries(node.journal)
-        val expected = listOf("turn_open", "stream_delta", "turn_closed", "turn_open", "stream_delta", "stream_delta")
-        assertEquals(expected, entries.map { it.kind })
-        assertEquals(listOf("second", "third"), entries.takeLast(2).map { it.payload?.text("content") })
-        assertEquals(1, entries.takeLast(3).map { it.turn }.distinct().size)
-        assertEquals("UNKNOWN", viewer.states().last { it != "stream_delta" && it != "V" })
+        return Drained(
+            kinds = entries.map { it.kind },
+            nextReply = entries.takeLast(2).map { it.payload?.text("content") },
+            nextTurns = entries.takeLast(3).map { it.turn }.distinct().size,
+            state = viewer.states().last { it != "stream_delta" && it != "V" },
+        )
     }
 
     @Test fun limitOpensTheLaneOnceInOrder() = runTest {
@@ -327,5 +335,14 @@ class SingleLifecycleTest {
         node.frames.emit(status("T").copy(connectionGeneration = 1))
         testScheduler.runCurrent()
         viewers.forEach { assertEquals(listOf("T", "UNKNOWN", "V"), it.states()) }
+    }
+
+    private companion object {
+        val DRAINED = Drained(
+            kinds = listOf("turn_open", "stream_delta", "turn_closed", "turn_open", "stream_delta", "stream_delta"),
+            nextReply = listOf("second", "third"),
+            nextTurns = 1,
+            state = "UNKNOWN",
+        )
     }
 }
