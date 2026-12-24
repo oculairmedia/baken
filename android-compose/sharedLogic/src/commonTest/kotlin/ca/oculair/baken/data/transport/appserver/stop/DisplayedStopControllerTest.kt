@@ -22,12 +22,16 @@ class DisplayedStopControllerTest {
     private val replies = Channel<StopAnswer>(Channel.UNLIMITED)
     private val notices = mutableListOf<StopAnswer.Refused>()
     private var refreshes = 0
+    private var failRefresh = false
     private val endpoint = object : StopEndpoint {
         override suspend fun stop(agent: AgentId, conversation: ConversationId, turn: AppServerTurnId, key: RequestId): StopAnswer {
             calls += DisplayedStop(agent, conversation, turn, this) to key
             return replies.receive()
         }
-        override suspend fun resync(agent: AgentId, conversation: ConversationId) { refreshes++ }
+        override suspend fun resync(agent: AgentId, conversation: ConversationId) {
+            refreshes++
+            check(!failRefresh)
+        }
     }
     private val t = DisplayedStop(AgentId("a"), ConversationId("default"), AppServerTurnId("T"), endpoint)
     private val u = t.copy(turn = AppServerTurnId("U"))
@@ -107,7 +111,19 @@ class DisplayedStopControllerTest {
         assertEquals(StopButton.Hidden, controller.state.value)
     }
 
-    @Test fun pendingRequiresFreshOfferAndExplicitPress() = runTest {
+    @Test fun pendingRefreshCanConfirmAnUnchangedSnapshot() = runTest {
+        start()
+        controller.press(t)
+        answer(StopAnswer.Pending)
+        assertEquals(StopButton.Offered(t), controller.state.value)
+        controller.press(t)
+        runCurrent()
+        assertEquals(2, calls.size)
+        assertEquals(calls.first().second, calls.last().second)
+    }
+
+    @Test fun failedRefreshRequiresFreshOfferAndExplicitPress() = runTest {
+        failRefresh = true
         start()
         controller.press(t)
         answer(StopAnswer.Pending)

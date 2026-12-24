@@ -100,7 +100,7 @@ internal class StopController(private val scope: CoroutineScope, availability: F
                 if (answer == StopAnswer.Pending) retry = handle to key else clear()
                 val target = StopAvailability.Unknown(handle.agent to handle.conversation, handle.endpoint)
                 if (answer == StopAnswer.Stale) visible = target
-                refresh(target)
+                refresh(target, retry)
             }
             is StopAnswer.Refused -> {
                 clear()
@@ -110,11 +110,16 @@ internal class StopController(private val scope: CoroutineScope, availability: F
         render()
     }
 
-    private fun refresh(target: StopAvailability.Unknown) {
+    private fun refresh(target: StopAvailability.Unknown, pending: Pair<DisplayedStop, RequestId>? = null) {
         scope.launch {
             val (agent, conversation) = target.route
-            runCatching { target.endpoint.resync(agent, conversation) }.onFailure {
+            runCatching { target.endpoint.resync(agent, conversation) }.getOrElse {
                 currentCoroutineContext().ensureActive()
+                return@launch
+            }
+            // A confirmed unchanged turn produces no StateFlow emission. Match this attempt, not just its reused key.
+            if (pending != null) events.send {
+                if (pending === retry && visible == StopAvailability.Offered(pending.first)) observe(visible)
             }
         }
     }
