@@ -422,6 +422,67 @@ class ChatComposerPanelUiTest {
         assertEquals(1, actions.count("send"))
     }
 
+    @Test
+    fun replacementStopWaitsAtTheSameSeat() = replacementStopWaits(null)
+
+    @Test
+    fun replacementStopWaitsAcrossHidden() = replacementStopWaits(ChatStop.Hidden)
+
+    @Test
+    fun replacementStopWaitsAcrossStopping() = replacementStopWaits(ChatStop.Stopping)
+
+    private fun replacementStopWaits(between: ChatStop?) = runComposeUiTest {
+        var time = 0L
+        var pressed = 0
+        val actions = RecordingChatActions()
+        val stop = MutableStateFlow<ChatStop>(stopOffer { pressed++ })
+        setPointerContent {
+            CompositionLocalProvider(LocalActionSeatClock provides { time }) {
+                Panel(ComposerInputs(ready(text = ""), actions, stop = stop.collectAsState().value))
+            }
+        }
+        val button = onNodeWithTag(ComposerTestTags.STOP)
+        button.performClick()
+        assertEquals(1, pressed)
+        if (between != null) {
+            runOnIdle { stop.value = between }
+            waitForIdle()
+            time = 160
+        }
+        runOnIdle { stop.value = stopOffer { pressed++ } }
+        button.performClick()
+        assertEquals(1, pressed)
+        time = 699
+        button.performClick()
+        assertEquals(1, pressed)
+        time = 700
+        button.performClick()
+        assertEquals(2, pressed)
+    }
+
+    @Test
+    fun anEqualOfferCanBePressedImmediatelyAfterStopping() = runComposeUiTest {
+        var pressed = 0
+        val press = { pressed++; Unit }
+        val stop = MutableStateFlow<ChatStop>(EqualStopOffer(press))
+        setPointerContent {
+            CompositionLocalProvider(LocalActionSeatClock provides { 0L }) {
+                Panel(ComposerInputs(ready(text = ""), RecordingChatActions(), stop = stop.collectAsState().value))
+            }
+        }
+        val button = onNodeWithTag(ComposerTestTags.STOP)
+        button.assertExists()
+        runOnIdle { stop.value = ChatStop.Stopping }
+        button.assertIsNotEnabled()
+        runOnIdle { stop.value = EqualStopOffer(press) }
+        button.performClick()
+        assertEquals(1, pressed)
+    }
+
+    private data class EqualStopOffer(val onPress: () -> Unit) : ChatStop.Offered {
+        override fun press() = onPress()
+    }
+
     private fun stopOffer(onPress: () -> Unit): ChatStop.Offered = object : ChatStop.Offered {
         override fun press() = onPress()
     }

@@ -134,7 +134,18 @@ private fun StopController.control(button: StopButton): ChatStop =
     when (button) {
         StopButton.Hidden -> ChatStop.Hidden
         is StopButton.Stopping -> ChatStop.Stopping
-        is StopButton.Offered -> object : ChatStop.Offered {
-            override fun press() = this@control.press(button.handle)
-        }
+        is StopButton.Offered -> ControllerStopOffer(button.handle, this)
     }
+
+private class ControllerStopOffer(
+    private val handle: DisplayedStop,
+    private val controller: StopController,
+) : ChatStop.Offered {
+    override fun press() = controller.press(handle)
+
+    override fun equals(other: Any?): Boolean {
+        return other is ControllerStopOffer && handle == other.handle
+    }
+
+    override fun hashCode(): Int = handle.hashCode()
+}

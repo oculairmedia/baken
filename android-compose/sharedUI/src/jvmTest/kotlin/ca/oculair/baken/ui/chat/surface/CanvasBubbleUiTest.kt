@@ -5,6 +5,7 @@ package ca.oculair.baken.ui.chat.surface
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,6 +33,7 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import ca.oculair.baken.ui.chat.surface.composer.ComposerTestTags
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatClock
 import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
 import ca.oculair.baken.ui.chat.surface.recents.RECENTS_EMPTY_TAG
 import ca.oculair.baken.ui.chat.surface.recents.RECENTS_LIST_TAG
@@ -99,20 +101,24 @@ class CanvasBubbleUiTest {
         PendingComposerDrafts.shared.take("conv-1")
     }
 
+    private var stopTime = 0L
+
     private fun ComposeUiTest.showTouch(port: Port, hops: Hops, recents: ChatRecentInteractions? = recents(hops)) {
         setContent {
             MaterialTheme {
-                ProvideLettaHost(LettaHost.Touch) {
-                    ChatSurface(
-                        port = port,
-                        presentation = ChatSurfacePresentation.CanvasFirst,
-                        onIntent = { hops.intents += it },
-                        host = ChatSurfaceHost(openCanvas = {}),
-                        modifier = Modifier.fillMaxSize(),
-                        platform = ChatSurfacePlatform(showKeyboardHints = false),
-                        canvas = { _ -> Box(Modifier.fillMaxSize().testTag(BOARD_TAG)) },
-                        recents = recents,
-                    )
+                CompositionLocalProvider(LocalActionSeatClock provides { stopTime }) {
+                    ProvideLettaHost(LettaHost.Touch) {
+                        ChatSurface(
+                            port = port,
+                            presentation = ChatSurfacePresentation.CanvasFirst,
+                            onIntent = { hops.intents += it },
+                            host = ChatSurfaceHost(openCanvas = {}),
+                            modifier = Modifier.fillMaxSize(),
+                            platform = ChatSurfacePlatform(showKeyboardHints = false),
+                            canvas = { _ -> Box(Modifier.fillMaxSize().testTag(BOARD_TAG)) },
+                            recents = recents,
+                        )
+                    }
                 }
             }
         }
@@ -276,6 +282,28 @@ class CanvasBubbleUiTest {
         mainClock.advanceTimeBy(SETTLE_MILLIS)
         onAllNodesWithTag(BUBBLE_STOP_TAG).assertCountEquals(0)
         assertEquals(0, port.recorded.count("stopRun"))
+    }
+
+    @Test
+    fun collapsedBubbleIgnoresALateTapOnAReplacementStop() = runComposeUiTest {
+        var pressed = 0
+        val stop = MutableStateFlow<ChatStop>(bubbleOffer { pressed++ })
+        val port = Port(stop)
+        port.uiState.value = port.uiState.value.copy(isStreaming = true)
+        showTouch(port, Hops())
+        val button = onNodeWithTag(BUBBLE_STOP_TAG)
+        button.performClick()
+        assertEquals(1, pressed)
+        runOnIdle { stop.value = bubbleOffer { pressed++ } }
+        button.performClick()
+        assertEquals(1, pressed)
+        stopTime = 700
+        button.performClick()
+        assertEquals(2, pressed)
+    }
+
+    private fun bubbleOffer(onPress: () -> Unit): ChatStop.Offered = object : ChatStop.Offered {
+        override fun press() = onPress()
     }
 
     @Test

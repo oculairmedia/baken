@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import ca.oculair.baken.data.chat.stop.ChatStop
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.ActionSeat
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import ca.oculair.baken.sharedui.resources.Res
@@ -465,9 +466,11 @@ private fun HeadPopup(reply: PopupTurn, content: TouchHeadContent, placement: Po
     val below by remember(placement) { derivedStateOf { placement.opensBelow() } }
     val style = PopupCardStyle(placement, below, ChatRowMotion(LocalReducedMotion.current))
     val origin = TransformOrigin(if (placement.headOnRight) 1f else 0f, if (below) 0f else 1f)
-    Box(popupLayout(style)) {
-        AnimatedVisibility(visible = reply.visible, enter = style.motion.popEnter(origin), exit = style.motion.popExit(origin)) {
-            PopupCard(reply, content, style)
+    ActionSeat {
+        Box(popupLayout(style)) {
+            AnimatedVisibility(visible = reply.visible, enter = style.motion.popEnter(origin), exit = style.motion.popExit(origin)) {
+                PopupCard(reply, content, style)
+            }
         }
     }
 }
@@ -583,7 +586,7 @@ private fun PopupReply(reply: PopupTurn, content: TouchHeadContent, placement: P
         if (turn.text.isNotBlank()) PopupText(turn, placement, hug = working == null && !turn.needsInput)
         val offer = reply.stop as? ChatStop.Offered
         if (working != null) PopupWorkingRow(working, offer)
-        else if (offer != null) BubbleStopButton(offer::press)
+        else if (offer != null) BubbleStopButton(offer)
         if (turn.needsInput) NeedsInputChip(onOpen)
     }
 }
@@ -593,7 +596,7 @@ private fun PopupReply(reply: PopupTurn, content: TouchHeadContent, placement: P
 private fun PopupWorkingRow(working: String, stop: ChatStop.Offered?) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
         Box(Modifier.weight(1f, fill = false)) { WorkingLine(working) }
-        stop?.let { BubbleStopButton(it::press) }
+        stop?.let { BubbleStopButton(it) }
     }
 }
 

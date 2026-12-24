@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatGuard
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.TrackStopOffer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
@@ -292,7 +294,10 @@ private fun BubblePlus(state: CanvasBubbleState, anchor: BubbleAnchor, motion: C
 
 /** Stops the turn from the collapsed bubble, beside its working line: a full touch target. */
 @Composable
-internal fun BubbleStopButton(onStop: () -> Unit) {
+internal fun BubbleStopButton(offer: ChatStop.Offered) {
+    val guard = LocalActionSeatGuard.current
+    TrackStopOffer(offer)
+    val onStop = { if (guard?.blocksPress(offer, draft = null) != true) offer.press() }
     IconButton(onClick = onStop, modifier = Modifier.size(ChatHeadDimens.plus).testTag(BUBBLE_STOP_TAG)) {
         Icon(
             Lucide.Square,

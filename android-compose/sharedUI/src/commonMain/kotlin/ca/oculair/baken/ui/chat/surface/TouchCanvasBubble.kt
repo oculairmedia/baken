@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import ca.oculair.baken.data.chat.branch.PendingComposerDrafts
 import ca.oculair.baken.data.chat.stop.ChatStop
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.LegacyStopOffer
 import ca.oculair.baken.ui.chat.render.ConversationState
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
@@ -40,12 +41,8 @@ internal fun rememberTouchBubble(frame: ChatSurfaceFrame, state: CanvasBubbleSta
         exchange = { modifier -> DockedChatLane(frame, modifier) },
         composer = { DockComposer(frame, ChatSurfaceMode.Docked, collapsed = true) },
         recents = recents?.let { frame.bubbleRecents(state, it) },
-        stop = stop ?: if (busy) legacyBubbleStop(port.actions::stopRun) else ChatStop.Hidden,
+        stop = stop ?: if (busy) LegacyStopOffer(port.actions::stopRun) else ChatStop.Hidden,
     )
-}
-
-private fun legacyBubbleStop(stop: () -> Unit): ChatStop.Offered = object : ChatStop.Offered {
-    override fun press() = stop()
 }
 
 /** Tells [state] which conversation the page shows, so a hop landing closes the recents. */

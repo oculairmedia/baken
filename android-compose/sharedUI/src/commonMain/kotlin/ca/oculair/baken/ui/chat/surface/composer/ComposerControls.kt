@@ -3,6 +3,7 @@ package ca.oculair.baken.ui.chat.surface.composer
 import androidx.compose.animation.animateColorAsState
 import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatGuard
 import ca.oculair.baken.ui.chat.surface.composer.actionseat.SeatDraft
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.TrackStopOffer
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
@@ -306,10 +307,12 @@ private fun rememberActionPress(model: ComposerModel, stops: Boolean): () -> Uni
     val haptics = LocalHaptics.current
     val interruptCooldown = remember { InterruptCooldown() }
     if (model.decisions.action == ComposerAction.Stopping) return {}
-    val legacyStop = stops && model.decisions.offer == null
-    val draftKey = SeatDraft(model.composer.text, model.composer.attachments)
+    val offer = model.decisions.offer.takeIf { stops }
+    TrackStopOffer(offer)
+    val legacyStop = stops && offer == null
+    val draftKey = SeatDraft(model.composer.text, model.composer.attachments).takeUnless { stops }
     return press@{
-        if (!stops && seat?.blocksSend(draftKey) == true) return@press
+        if (seat?.blocksPress(offer, draftKey) == true) return@press
         if (!legacyStop || interruptCooldown.admit()) {
             haptics.play(if (stops) LettaHapticCue.Confirm else LettaHapticCue.SendLaunch)
             model.runAction()

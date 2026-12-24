@@ -57,6 +57,15 @@ class DisplayedStopControllerTest {
         runCurrent()
     }
 
+    @Test fun offersCompareByHandle() = runTest {
+        start()
+        val stop = controller.chatStop()
+        val first = stop.value
+        assertEquals(first, stop.value)
+        show(StopAvailability.Offered(u))
+        assertNotEquals(first, stop.value)
+    }
+
     @Test fun capturedAfterReplacement() = runTest {
         start()
         show(StopAvailability.Offered(u))

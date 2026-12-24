@@ -130,7 +130,7 @@ Prompt composer, autocomplete, attachments, model/permission controls and compan
 
 # Package ca.oculair.baken.ui.chat.surface.composer.actionseat
 
-Tracks when a drawn Stop leaves the trailing composer seat so a late press cannot activate the control that takes its place.
+Tracks when a drawn Stop leaves the trailing composer seat or canvas bubble, so a late press cannot activate a replacement control or stop a different reply.
 
 # Package ca.oculair.baken.ui.chat.surface.recents
 
