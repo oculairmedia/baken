@@ -2,7 +2,6 @@ package ca.oculair.baken.data.node.join
 
 import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
 import ca.oculair.baken.data.model.AgentId
-import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.data.node.core.enrollment.DesktopEnvelope
 import ca.oculair.baken.data.node.core.enrollment.DesktopOffer
 import ca.oculair.baken.data.node.core.enrollment.DesktopSessionEpoch
@@ -23,7 +22,46 @@ internal enum class DesktopReadiness {
 
 /** On an authenticated shell session: null cursor for join, committed add op for resume. */
 @Serializable
-internal data class DesktopClaim(val genesis: String, val binding: NodeCoreBinding, val cursor: String?)
+internal data class DesktopClaim(
+    val genesis: String,
+    val cursor: String?,
+    val peer: DesktopPeer,
+    val session: String,
+)
+
+/** Host proof and complete bootstrap; verify before durable installation. */
+@Serializable
+internal data class DesktopBootstrap(
+    val session: String,
+    val peer: DesktopPeer,
+    val chain: List<DesktopEnvelope>,
+    val add: String,
+)
+
+/** PC durable acknowledgement and host confirmation both name the exact verified history. */
+@Serializable
+internal data class DesktopAck(val session: String, val add: String, val heads: List<String>)
+
+/** Terminal refusal on this stream; only the result name crosses the wire. */
+internal class DesktopRejected(val result: EnrollmentResult) : Exception(result.name)
+
+/** Local-only exchange, scoped to a single authenticated shell connection. */
+internal interface DesktopExchange : AutoCloseable {
+    /** Null until both bootstrap and fresh core authentication succeed. */
+    val grant: StateFlow<DesktopGrant?>
+}
+
+/** PC side. Reject errors by closing this exchange without publishing authority. */
+internal interface DesktopParticipant : DesktopExchange {
+    /** Start one fresh shell attempt with the pinned host. */
+    fun claim(session: String): DesktopClaim
+
+    /** Verify, persist, dial the authenticated core link and return the durable acknowledgement. */
+    suspend fun install(bootstrap: DesktopBootstrap, link: DesktopLink): DesktopAck
+
+    /** Publish only after the matching host confirmation. */
+    fun confirm(confirmation: DesktopAck): EnrollmentResult
+}
 
 /** Verified locally, never deserialized as authority. Loss invalidates the epoch permanently. */
 internal data class DesktopGrant(
@@ -33,18 +71,21 @@ internal data class DesktopGrant(
 )
 
 /** Owner side. Existing pairing handles single-use redemption before reconcile. */
-internal interface DesktopJoin {
+internal interface DesktopJoin : DesktopExchange {
     /** Reserve an empty slot only with explicit approval of both grants. */
     suspend fun invite(confirm: (DesktopOffer) -> Boolean): IrohPairingService.PairingInvite?
 
+    /** Fresh attempt ID for this authenticated stream, never reused for resume. */
+    fun begin(): String
+
     /** Verify against current transport facts and persisted consent, never request metadata alone. */
-    suspend fun reconcile(session: EnrollmentSession, claim: DesktopClaim): EnrollmentResult
+    suspend fun reconcile(session: EnrollmentSession, claim: DesktopClaim): DesktopBootstrap
+
+    /** Verify durable acknowledgement and current core authentication before echoing confirmation. */
+    suspend fun acknowledge(ack: DesktopAck, link: DesktopLink): DesktopAck
 
     /** Explicit owner action against the exact old receipt; retain the revocation tombstone. */
     suspend fun retire(expected: EnrollmentRecord): EnrollmentResult
-
-    /** Null whenever the pinned route is not live. */
-    val grant: StateFlow<DesktopGrant?>
 }
 
 /** Private root and owned launch for one process generation. */
@@ -66,12 +107,16 @@ internal interface DesktopWriter {
 }
 
 /** Pinned direct core endpoint, distinct from shell and loopback App Server. */
-internal data class DesktopPeer(val core: CoreNodeId, val address: String, val port: Int)
+@Serializable
+internal data class DesktopPeer(val binding: NodeCoreBinding, val address: String, val port: Int)
 
 /** One route generation, closed permanently on loss or replacement. */
 internal interface DesktopLink : AutoCloseable {
     /** Authenticate both advertised direct UDP endpoints against the verified membership. */
-    suspend fun connect(grant: DesktopGrant, local: DesktopPeer, remote: DesktopPeer)
+    suspend fun connect(claim: DesktopClaim, bootstrap: DesktopBootstrap): DesktopSessionEpoch
+
+    /** Bind the current authenticated connection to this attempt, never an earlier link. */
+    fun current(session: String): DesktopSessionEpoch?
 
     /** Observe current gates, not a durable authorization to move. */
     fun readiness(agent: AgentId): StateFlow<DesktopReadiness>
