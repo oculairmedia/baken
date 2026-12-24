@@ -36,6 +36,13 @@ class QueuedLeaseFrameGateTest {
         assertTrue(gate.skip(aheadRun.turnFinished(1).onStream(), leaseRunId = ownRun.id, RunOwnership.Unknown))
     }
 
+    @Test
+    fun unknownDoesNotOpenTheLostAcknowledgementLatch() = kotlinx.coroutines.test.runTest {
+        val latch = InputAcknowledgementLatch()
+        latch.awaitBefore(TestLoopState.Unknown.frame().onStream(), RunOwnership.Unknown)
+        assertFalse(latch.isOpen)
+    }
+
     private fun queuedGate() =
         QueuedLeaseFrameGate(QueuedInputTracker(CLIENT_MESSAGE_ID).apply { markQueued() })
 

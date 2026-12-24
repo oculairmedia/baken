@@ -117,7 +117,8 @@ internal class InputAcknowledgementLatch {
     }
 
     private fun AppServerReceivedFrame.canEndTurn(): Boolean = when (frame) {
-        is AppServerInboundFrame.TurnFinished, is AppServerInboundFrame.UpdateLoopStatus -> true
+        is AppServerInboundFrame.TurnFinished -> true
+        is AppServerInboundFrame.UpdateLoopStatus -> frame.loopStatus.status != TurnBoundaryGate.LOOP_UNKNOWN
         is AppServerInboundFrame.StreamDelta -> lifecycleStatusFromTerminal() != null
         else -> false
     }

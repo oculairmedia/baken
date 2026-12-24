@@ -194,6 +194,7 @@ internal class TurnBoundaryGate {
         frame: AppServerInboundFrame.UpdateLoopStatus,
         input: TurnBoundaryInput,
     ): TurnBoundaryDecision {
+        if (frame.loopStatus.status == LOOP_UNKNOWN) return TurnBoundaryDecision.Project
         // A run processing for this lease started after the previous turn's turn_finished, if any.
         if (isRunning(frame)) previousTurnFinishedPending = false
         val phase = boundary.phase
@@ -234,6 +235,9 @@ internal class TurnBoundaryGate {
     }
 
     companion object {
+        /** The host cannot confirm either activity or completion. */
+        const val LOOP_UNKNOWN: String = "UNKNOWN"
+
         const val LOOP_WAITING_ON_INPUT: String = "WAITING_ON_INPUT"
         private const val RECENT_CAPACITY = 32
         private const val STOP_REASON = "stop_reason"

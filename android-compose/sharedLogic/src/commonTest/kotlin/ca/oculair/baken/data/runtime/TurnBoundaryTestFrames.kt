@@ -27,6 +27,7 @@ internal enum class TestStopReason(val wire: String) {
 internal enum class TestLoopState(val wire: String) {
     WaitingOnInput("WAITING_ON_INPUT"),
     WaitingOnApproval("WAITING_ON_APPROVAL"),
+    Unknown("UNKNOWN"),
     ProcessingApiResponse("PROCESSING_API_RESPONSE"),
     ;
 

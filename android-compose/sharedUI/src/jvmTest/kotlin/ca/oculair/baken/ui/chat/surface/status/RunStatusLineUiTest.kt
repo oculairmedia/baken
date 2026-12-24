@@ -150,6 +150,13 @@ class RunStatusLineUiTest {
         var status by mutableStateOf(RuntimeLiveStatus(phase = LoopPhase.ProcessingResponse))
         setContent { MaterialTheme { RunStatusLine(status) } }
         onNodeWithTag(RunStatusTestTags.PHASE).assertTextEquals("Processing the response…")
+        status = RuntimeLiveStatus(phase = LoopPhase.Unknown)
+        waitForIdle()
+        onNodeWithTag(RunStatusTestTags.PHASE).assertTextEquals("Run status unavailable")
+        onNodeWithTag(RunStatusTestTags.SPINNER).assertDoesNotExist()
+        status = RuntimeLiveStatus(phase = LoopPhase.ProcessingResponse)
+        waitForIdle()
+        onNodeWithTag(RunStatusTestTags.PHASE).assertTextEquals("Processing the response…")
         status = RuntimeLiveStatus.Idle
         waitForIdle()
         onNodeWithTag(RunStatusTestTags.LINE).assertDoesNotExist()
