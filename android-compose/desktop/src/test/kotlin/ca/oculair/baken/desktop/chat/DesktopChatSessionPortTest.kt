@@ -310,7 +310,7 @@ class DesktopChatSessionPortTest {
         controller.send()
         runCurrent()
         assertTrue(active)
-        controller.stopActiveRun("conv-1")
+        DesktopChatSessionPort(controller, backgroundScope).actions.stopRun()
         runCurrent()
         assertEquals("conv-1", controller.cancellingConversationId.value)
         val port = DesktopChatSessionPort(controller, backgroundScope)

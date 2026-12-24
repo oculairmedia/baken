@@ -28,7 +28,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopChatControllerRunPhasesTest {
 
-    private class EventEmittingGateway : FakeDesktopChatGateway(), DesktopRuntimeEventSource {
+    private class EventEmittingGateway : FakeDesktopChatGateway(), DesktopRuntimeEventSource, DesktopTurnAborter {
+        override suspend fun abortConversationTurn(conversationId: String): Boolean = true
+
         private val relay = DesktopRuntimeEventRelay()
         override val runtimeEvents: SharedFlow<ScopedDesktopRuntimeEvent> = relay.runtimeEvents
         private var started = false
@@ -138,7 +140,9 @@ class DesktopChatControllerRunPhasesTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             controller.runs.collect { phases += it["conv-1"]?.phase }
         }
-        controller.stopActiveRun("conv-1")
+        val conversation = controller.state.value.conversations.first { it.id == "conv-1" }
+        val stop = controller.stops.currentStop(conversation)
+        kotlin.test.assertIs<ca.oculair.baken.data.chat.stop.ChatStop.Offered>(stop).press()
         runCurrent()
 
         assertTrue(RunPhase.INTERRUPTING in phases, "the stop was published as INTERRUPTING: $phases")

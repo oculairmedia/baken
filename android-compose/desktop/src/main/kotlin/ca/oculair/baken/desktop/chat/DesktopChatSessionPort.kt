@@ -78,8 +78,8 @@ internal class DesktopChatSessionPort(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val stop: StateFlow<ChatStop> = DerivedStateFlow(
-        surface.map(::stopTarget).distinctUntilChanged().flatMapLatest(controller::observeStop),
-        { controller.currentStop(stopTarget(surface.value)) },
+        surface.map(::stopTarget).distinctUntilChanged().flatMapLatest(controller.stops::observeStop),
+        { controller.stops.currentStop(stopTarget(surface.value)) },
     )
 
     /** Shared conversation extensions, including the window-retained active-turn owner. */
@@ -236,7 +236,7 @@ internal class DesktopChatActions(
 
     override fun stopRun() {
         if (!controller.isSelectionCurrent()) return
-        val stop = controller.currentStop(controller.state.value.selectedConversation)
+        val stop = controller.stops.currentStop(controller.state.value.selectedConversation)
         (stop as? ChatStop.Offered)?.press()
     }
 

@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
 /**
  * letta-mobile-lgns8.19 — desktop stop must abort the SERVER turn.
  *
- * Before this bead `stopActiveRun` only cancelled the local send job, so a long
+ * Before this bead the old Stop action only cancelled the local send job, so a long
  * tool call ran to completion and its output later surfaced as a ghost resume.
  * These tests assert the abort is dispatched to the gateway and that the UI
  * resolves on the stream's terminal, not on job cancellation.
@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
 class DesktopChatControllerStopAbortTest {
 
     @Test
-    fun stopActiveRunDispatchesServerAbortAndHoldsCancellingUntilTerminal() = runTest {
+    fun stopDispatchesServerAbortAndHoldsCancellingUntilTerminal() = runTest {
         val gateway = AbortingDesktopChatGateway()
         val loop = SuspendingSendLoop("conv-1")
         val controller = testController(gateway, loop)
@@ -52,7 +52,7 @@ class DesktopChatControllerStopAbortTest {
         runCurrent()
         assertEquals("conv-1", controller.streamingConversationId.value)
 
-        controller.stopActiveRun("conv-1")
+        DesktopChatSessionPort(controller, backgroundScope).actions.stopRun()
         runCurrent()
 
         // (a) the abort actually reached the gateway
@@ -86,7 +86,7 @@ class DesktopChatControllerStopAbortTest {
         controller.updateComposerText("run a long tool")
         controller.send()
         runCurrent()
-        controller.stopActiveRun("conv-1")
+        DesktopChatSessionPort(controller, backgroundScope).actions.stopRun()
         runCurrent()
 
         controller.updateComposerText("sneaky interleaved message")
@@ -95,55 +95,6 @@ class DesktopChatControllerStopAbortTest {
 
         assertEquals(1, loop.sentMessages.size)
         assertEquals(STOPPING_SEND_BLOCKED_MESSAGE, controller.state.value.errorMessage)
-
-        controller.close()
-    }
-
-    @Test
-    fun secondStopPressForceClearsLocallyWithoutASecondAbort() = runTest {
-        val gateway = AbortingDesktopChatGateway()
-        val loop = SuspendingSendLoop("conv-1")
-        val controller = testController(gateway, loop)
-
-        controller.start()
-        runCurrent()
-        controller.selectConversation("conv-1")
-        runCurrent()
-        controller.updateComposerText("run a long tool")
-        controller.send()
-        runCurrent()
-        controller.stopActiveRun("conv-1")
-        runCurrent()
-        controller.stopActiveRun("conv-1")
-        runCurrent()
-
-        assertEquals(listOf("conv-1"), gateway.abortedConversations)
-        assertNull(controller.cancellingConversationId.value)
-        assertNull(controller.streamingConversationId.value)
-
-        controller.close()
-    }
-
-    @Test
-    fun aGatewayThatCannotAbortFallsBackToTheLocalClear() = runTest {
-        // FakeDesktopChatGateway is not a DesktopTurnAborter.
-        val loop = SuspendingSendLoop("conv-1")
-        val controller = testController(FakeDesktopChatGateway(), loop)
-
-        controller.start()
-        runCurrent()
-        controller.selectConversation("conv-1")
-        runCurrent()
-        controller.updateComposerText("run a long tool")
-        controller.send()
-        runCurrent()
-        assertNotNull(controller.streamingConversationId.value)
-
-        controller.stopActiveRun("conv-1")
-        runCurrent()
-
-        assertNull(controller.cancellingConversationId.value)
-        assertNull(controller.streamingConversationId.value)
 
         controller.close()
     }
@@ -162,7 +113,8 @@ class DesktopChatControllerStopAbortTest {
         controller.send()
         runCurrent()
 
-        controller.stopActiveRun("conv-other")
+        assertEquals(ca.oculair.baken.data.chat.stop.ChatStop.Hidden,
+            controller.stops.currentStop(controller.state.value.conversations.firstOrNull { it.id == "conv-other" }))
         runCurrent()
 
         assertTrue(gateway.abortedConversations.isEmpty())
@@ -210,7 +162,7 @@ class DesktopChatControllerStopAbortTest {
         controller.updateComposerText("long tool")
         controller.send()
         runCurrent()
-        controller.stopActiveRun("conv-1")
+        DesktopChatSessionPort(controller, backgroundScope).actions.stopRun()
         runCurrent()
         controller.retryConnection()
         runCurrent()
@@ -222,7 +174,7 @@ class DesktopChatControllerStopAbortTest {
         val recreated = DesktopChatSessionPort(controller, backgroundScope)
         assertFalse(recreated.uiState.value.isStreaming)
         assertFalse(recreated.uiState.value.isCancelling)
-        controller.stopActiveRun("conv-1")
+        DesktopChatSessionPort(controller, backgroundScope).actions.stopRun()
         runCurrent()
         assertEquals(listOf("conv-1"), gateway.abortedConversations)
         controller.close()
@@ -254,6 +206,7 @@ class DesktopChatControllerStopAbortTest {
         assertTrue(DesktopChatSessionPort(controller, backgroundScope).uiState.value.isCancelling)
         val reopened = DesktopChatSessionPort(controller, backgroundScope)
         assertEquals(ca.oculair.baken.data.chat.stop.ChatStop.Stopping, reopened.stop.value)
+        // Stopping lasts until the host confirms the end or another turn.
         reopened.actions.stopRun()
         runCurrent()
         assertEquals(listOf("conv-1"), gateway.abortedConversations)
@@ -271,7 +224,7 @@ class DesktopChatControllerStopAbortTest {
         runCurrent()
         gateway.emit("local-command", RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Started), "server-run")
         runCurrent()
-        controller.stopActiveRun("conv-1")
+        DesktopChatSessionPort(controller, backgroundScope).actions.stopRun()
         runCurrent()
         controller.retryConnection()
         runCurrent()
