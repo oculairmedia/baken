@@ -101,13 +101,14 @@ internal class ServerStartedTurnRelay(
                         val key = received.frame.runtime?.copy(actingUserId = null) ?: return@collect
                         val consumed = CompletableDeferred<Unit>()
                         val direct = host.lifecycle.apply(key, received, delivery) { lease ->
-                            trySend {
+                            val result = trySend {
                                 try {
                                     onFrame(key, received, lease)
                                 } finally {
                                     consumed.complete(Unit)
                                 }
                             }
+                            if (result.isFailure) consumed.relayClosed(key)
                         }
                         if (direct) consumed.await()
                     }
@@ -365,3 +366,12 @@ internal const val SERVER_TURN_SILENCE_MS = 300_000L
 private fun AppServerTurnId?.isReplacedBy(active: AppServerTurnId?): Boolean = this != null && active != null && this != active
 
 private fun AppServerLoopStatus.isIdleSnapshot(active: AppServerTurnId?): Boolean = active == null && phase == LoopPhase.WaitingOnInput
+
+private fun CompletableDeferred<Unit>.relayClosed(key: AppServerRuntimeScope) {
+    complete(Unit)
+    Telemetry.event(
+        "IrohNode", "turn.journal_relay_closed",
+        "agentId" attr key.agentId, "conversationId" attr key.conversationId,
+        level = Telemetry.Level.WARN,
+    )
+}

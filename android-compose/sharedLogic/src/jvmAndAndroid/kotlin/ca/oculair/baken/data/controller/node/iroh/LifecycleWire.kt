@@ -4,6 +4,8 @@ import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
+import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.attr
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -66,11 +68,37 @@ internal suspend fun Mutex.holdLifecycle(
             if (released || tails[key] !== tail) return@withLock
             released = true
             val remaining = holders.getValue(key) - 1
-            if (remaining > 0) holders[key] = remaining else {
-                holders.remove(key)
-                tails.remove(key)
-                tail.forEach { it() }
-            }
+            if (remaining > 0) holders[key] = remaining else tails.drainHeld(key, holders)
         }
     }
+}
+
+// Enough for a burst of tail frames plus the start of a queued reply. At this point
+// prefer early delivery over retaining another reply behind a stuck collector.
+private const val MAX_HELD_FRAMES = 128
+
+internal suspend fun MutableMap<AppServerRuntimeScope, MutableList<suspend () -> Unit>>.appendHeld(
+    key: AppServerRuntimeScope,
+    holders: MutableMap<AppServerRuntimeScope, Int>,
+    process: suspend () -> Unit,
+) {
+    val tail = getValue(key)
+    tail.add(process)
+    if (tail.size < MAX_HELD_FRAMES) return
+    Telemetry.event(
+        "IrohNode", "turn.hold_limit",
+        "agentId" attr key.agentId, "conversationId" attr key.conversationId, "count" attr tail.size,
+        level = Telemetry.Level.WARN,
+    )
+    drainHeld(key, holders)
+}
+
+internal suspend fun MutableMap<AppServerRuntimeScope, MutableList<suspend () -> Unit>>.drainHeld(
+    key: AppServerRuntimeScope,
+    holders: MutableMap<AppServerRuntimeScope, Int>,
+) {
+    holders.remove(key)
+    val tail = remove(key) ?: return
+    tail.forEach { it() }
+    tail.clear() // Outstanding release tokens still reference the detached list.
 }

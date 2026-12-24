@@ -93,8 +93,8 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         target: TurnFanoutDelivery,
         accepted: (AppServerTurnId?) -> Unit = {},
     ): Boolean = lock.withLock {
-        delivery = target
         if (!advance(received.connectionGeneration)) return@withLock false
+        delivery = target
         val frame = received.frame
         if (frame !is AppServerInboundFrame.UpdateLoopStatus && retry.remove(key)) sync(key)
         // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
@@ -104,7 +104,7 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
         val process: suspend () -> Unit = {
             if (received.processLifecycle(key, ::status, ::finish)) accepted(leases[key])
         }
-        if (deferred) checkNotNull(tail).add(process) else process()
+        if (deferred) tails.appendHeld(key, holders, process) else process()
         !deferred && !frame.isLifecycle()
     }
 
@@ -127,13 +127,15 @@ internal class HostLifecycle(private val scope: CoroutineScope, private val writ
     suspend fun disconnected() = lock.withLock { reset(false) }
 
     private suspend fun reset(refresh: Boolean) {
+        // The old transport is already gone. Drain its accepted work without starting
+        // recovery there, then invalidate even a Running snapshot just drained.
+        disconnected = true
+        wave.cancel()
+        tails.keys.toList().forEach { tails.drainHeld(it, holders) }
         disconnected = !refresh
         reconnecting = !refresh
-        wave.cancel()
         wave = SupervisorJob(scope.coroutineContext[Job])
-        holders.clear()
         leases.clear()
-        tails.clear()
         syncing.values.forEach { it.cancel() }
         syncing.clear()
         retry.clear()

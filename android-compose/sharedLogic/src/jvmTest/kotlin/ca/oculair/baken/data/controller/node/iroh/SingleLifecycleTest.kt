@@ -136,6 +136,73 @@ class SingleLifecycleTest {
         assertEquals("true", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
     }
 
+    @Test fun disconnectDrainsTheNextReplyBeforeUnknown() = runTest { drainBeforeReset(false) }
+
+    @Test fun newerGenerationDrainsTheNextReplyBeforeUnknown() = runTest { drainBeforeReset(true) }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.drainBeforeReset(newGeneration: Boolean) {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(status("T").copy(connectionGeneration = 1))
+        testScheduler.runCurrent()
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("first")))
+        node.frames.emit(end("T"))
+        node.frames.emit(status("U"))
+        // Separate message kinds: adjacent assistant chunks coalesce into one feed row.
+        val prompt = ServerStartedTurnFixtures.delta(mapOf("message_type" to "user_message", "content" to "second", "id" to "u"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.frame(prompt)))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("third")))
+        testScheduler.runCurrent()
+        if (newGeneration) {
+            val other = ServerStartedTurnFixtures.RUNTIME_SCOPE.copy(conversationId = "other")
+            node.host.lifecycle.apply(other, status("V").copy(connectionGeneration = 2), TurnFanoutDelivery(viewersFor = { emptySet() }))
+        } else node.host.lifecycle.disconnected()
+        release()
+        testScheduler.runCurrent()
+        val entries = journalEntries(node.journal)
+        val expected = listOf("turn_open", "stream_delta", "turn_closed", "turn_open", "stream_delta", "stream_delta")
+        assertEquals(expected, entries.map { it.kind })
+        assertEquals(listOf("second", "third"), entries.takeLast(2).map { it.payload?.text("content") })
+        assertEquals(1, entries.takeLast(3).map { it.turn }.distinct().size)
+        assertEquals("UNKNOWN", viewer.states().last { it != "stream_delta" && it != "V" })
+    }
+
+    @Test fun limitOpensTheLaneOnceInOrder() = runTest {
+        val recorder = ca.oculair.baken.util.TelemetryRecorder()
+        ca.oculair.baken.util.Telemetry.installRecorder(recorder).use {
+            val node = startedTurnNode { emptySet() }
+            val lifecycle = node.host.lifecycle
+            val key = ServerStartedTurnFixtures.RUNTIME_SCOPE
+            val target = TurnFanoutDelivery(viewersFor = { emptySet() })
+            val release = lifecycle.hold(key)
+            lifecycle.apply(key, status("T"), target)
+            val seen = mutableListOf<Int>()
+            lifecycle.apply(key, end("T"), target) { seen += 0 }
+            for (index in 1..130) lifecycle.apply(key, status("U"), target) { seen += index }
+            assertEquals((0..130).toList(), seen)
+            release()
+            assertEquals(131, seen.size)
+            val warning = recorder.snapshot().single { it.name == "turn.hold_limit" }
+            assertEquals("128", warning.attrs["count"].toString())
+        }
+    }
+
+    @Test fun stoppedCollectorReportsRejectedJournalWork() = runTest {
+        val recorder = ca.oculair.baken.util.TelemetryRecorder()
+        ca.oculair.baken.util.Telemetry.installRecorder(recorder).use {
+            val node = startedTurnNode { emptySet() }
+            val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+            node.frames.emit(status("T"))
+            node.frames.emit(end("T"))
+            testScheduler.runCurrent()
+            node.host.scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+            testScheduler.runCurrent()
+            release()
+            assertEquals(1, recorder.snapshot().count { it.name == "turn.journal_relay_closed" })
+        }
+    }
+
     @Test fun nextDeltaCannotEnterTheHeldTurnsJournal() = runTest {
         val node = startedTurnNode { emptySet() }
         val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
