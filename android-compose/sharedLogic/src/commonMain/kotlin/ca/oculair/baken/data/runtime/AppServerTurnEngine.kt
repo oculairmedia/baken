@@ -651,10 +651,15 @@ class AppServerTurnEngine(
         // letta-mobile-qygvv.2: an idle loop status after this reads as Cancelled, not Completed.
         val slot = leases.peek(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
         val owner = slot?.lease
-        slot?.markAbortRequested()
         queueHygiene.noteAbortRequested(runtime)
         val command = AppServerCommand.AbortMessage(runtime, requestId = requestIdFactory(), runId = runId)
-        val response = client.abort(command)
+        val startedAbort = owner != null && slot.beginAbort(owner.token)
+        var confirmed = false
+        val response = try {
+            client.abort(command).also { confirmed = it.success && it.aborted }
+        } finally {
+            if (startedAbort && owner != null) slot.boundaryGate.finishAbort(owner.token, confirmed)
+        }
         if (owner != null) {
             val relay = relayListeners.value[owner.token]
             if (relay != null && owner.stillOwnsAbort(slot, runId, connectionGenerationProvider())) {

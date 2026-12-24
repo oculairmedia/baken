@@ -60,6 +60,52 @@ class TurnBoundaryGateTest {
     }
 
     @Test
+    fun idleWithAnAbortPendingCancelsEvenWithApprovalParked() {
+        for (confirmed in listOf(false, true)) {
+            val gate = TurnBoundaryGate().also { it.beginLease(1) }
+            gate.decideFrame(run1.assistantDelta())
+            gate.beginAbort(1)
+            val idle = assertIs<TurnBoundaryDecision.LoopIdle>(
+                gate.decideFrame(TestLoopState.WaitingOnInput.frame(), leaseRun = run1, approvalOutstanding = true),
+            )
+            assertEquals(RuntimeRunStatus.Cancelled, idle.status)
+            gate.finishAbort(1, confirmed)
+        }
+    }
+
+    @Test
+    fun idleAfterADeclinedAbortCompletesNormally() {
+        gate.decideFrame(run1.assistantDelta())
+        gate.beginAbort(1)
+        gate.finishAbort(1, confirmed = false)
+        val idle = assertIs<TurnBoundaryDecision.LoopIdle>(
+            gate.decideFrame(TestLoopState.WaitingOnInput.frame(), leaseRun = run1),
+        )
+        assertEquals(RuntimeRunStatus.Completed, idle.status)
+    }
+
+    @Test
+    fun onlyTheLastUnconfirmedAbortClearsTheLeaseMarker() {
+        gate.beginAbort(1)
+        gate.beginAbort(1)
+        gate.finishAbort(1, confirmed = false)
+        assertEquals(true, gate.isAbortRequested())
+        gate.finishAbort(1, confirmed = false)
+        assertEquals(false, gate.isAbortRequested())
+    }
+
+    @Test
+    fun lateRefusalCannotClearASuccessorAbort() {
+        gate.beginAbort(1)
+        gate.beginLease(2)
+        gate.beginAbort(2)
+        gate.finishAbort(1, confirmed = false)
+        assertEquals(true, gate.isAbortRequested())
+        gate.finishAbort(2, confirmed = true)
+        assertEquals(true, gate.isAbortRequested())
+    }
+
+    @Test
     fun approvalWaitAndActiveRunsNeverComplete() {
         gate.decideFrame(run1.stopDelta(TestStopReason.RequiresApproval))
         assertEquals(TurnBoundaryDecision.Project, gate.decideFrame(TestLoopState.WaitingOnApproval.frame(), leaseRun = run1))
