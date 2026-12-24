@@ -145,8 +145,34 @@ impl IrohNode {
     ///
     /// [`IrohCarrierError`] when the configuration is unusable or the endpoint cannot bind.
     pub async fn bind(config: IrohConfig, protocols: Protocols) -> Result<Self, IrohCarrierError> {
+        Self::bind_mode(config, protocols, false).await
+    }
+
+    /// Binds a fixed direct address without relays or address lookup.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an unspecified IP, a zero port, or a failed bind.
+    #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+    pub async fn bind_direct(
+        config: IrohConfig,
+        protocols: Protocols,
+    ) -> Result<Self, IrohCarrierError> {
+        if config.bind.ip().is_unspecified() || config.bind.port() == 0 {
+            return Err(IrohCarrierError::BindAddress(
+                "expected a fixed direct address".into(),
+            ));
+        }
+        Self::bind_mode(config, protocols, true).await
+    }
+
+    async fn bind_mode(
+        config: IrohConfig,
+        protocols: Protocols,
+        direct_only: bool,
+    ) -> Result<Self, IrohCarrierError> {
         let protocols = Arc::new(protocols);
-        let endpoint = bind_endpoint(&config, &protocols).await?;
+        let endpoint = bind_endpoint(&config, &protocols, direct_only).await?;
         let mut router = Router::builder(endpoint.clone());
         for alpn in protocols.alpns() {
             router = router.accept(alpn, link::RouterAdapter::new(Arc::clone(&protocols)));
@@ -224,10 +250,15 @@ impl IrohNode {
 async fn bind_endpoint(
     config: &IrohConfig,
     protocols: &Protocols,
+    direct_only: bool,
 ) -> Result<Endpoint, IrohCarrierError> {
-    let relays = bind::relay_mode(config)?;
+    let relays = if direct_only {
+        RelayMode::Disabled
+    } else {
+        bind::relay_mode(config)?
+    };
     let transport = bind::transport_config(config)?;
-    let networked = bind::is_networked(config);
+    let networked = !direct_only && bind::is_networked(config);
     let relays_on = !matches!(relays, RelayMode::Disabled);
     let builder =
         Endpoint::builder(presets::Minimal).secret_key(SecretKey::from_bytes(&config.secret_key));
@@ -454,7 +485,9 @@ mod bind_endpoint_tests {
     }
 
     async fn lookup_services(config: &IrohConfig) -> usize {
-        let endpoint = bind_endpoint(config, &Protocols::none()).await.unwrap();
+        let endpoint = bind_endpoint(config, &Protocols::none(), false)
+            .await
+            .unwrap();
         let services = endpoint.address_lookup().unwrap().len();
         endpoint.close().await;
         services
@@ -464,6 +497,27 @@ mod bind_endpoint_tests {
     async fn a_loopback_bind_has_no_address_lookup() {
         assert_eq!(lookup_services(&config("127.0.0.1:0", &[])).await, 0);
         assert_eq!(lookup_services(&config("[::1]:0", &[])).await, 0);
+    }
+
+    #[tokio::test]
+    async fn direct_only_non_loopback_has_no_lookup_or_relay() {
+        let route = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+        route.connect("192.0.2.1:9").unwrap();
+        let local = route.local_addr().unwrap();
+        assert!(!local.ip().is_loopback());
+        drop(route);
+        let endpoint = bind_endpoint(
+            &config(&local.to_string(), &[NO_RELAYS]),
+            &Protocols::none(),
+            true,
+        )
+        .await
+        .unwrap();
+        let lookups = endpoint.address_lookup().unwrap().len();
+        let relays = endpoint.addr().relay_urls().count();
+        endpoint.close().await;
+        assert_eq!(lookups, 0);
+        assert_eq!(relays, 0);
     }
 
     #[tokio::test]
