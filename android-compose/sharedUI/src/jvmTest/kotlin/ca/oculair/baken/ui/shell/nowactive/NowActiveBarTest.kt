@@ -59,7 +59,8 @@ class NowActiveBarTest {
         var opened = 0
         setContent {
             MaterialTheme {
-                NowActiveIdentity(state(), NowActiveBarActions(onOpenConversation = { opened++ }, onJumpToBackgroundWork = {}, stop = ChatStop.Hidden))
+                val actions = NowActiveBarActions({ opened++ }, {}, ChatStop.Hidden)
+                NowActiveIdentity(state(), actions)
             }
         }
         onNodeWithText("Conversation nv-190").assertExists()
@@ -85,7 +86,11 @@ class NowActiveBarTest {
         val actions = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = {}, stop = object : ChatStop.Offered {
             override fun press() { stops++ }
         })
-        setContent { MaterialTheme { NowActiveRunControls(state(NowActiveStatus.Thinking), if (showStop) actions else NowActiveBarActions.None) } }
+        setContent {
+            MaterialTheme {
+                NowActiveRunControls(state(NowActiveStatus.Thinking), if (showStop) actions else NowActiveBarActions.None)
+            }
+        }
         onNodeWithTag(NowActiveBarTags.STOP).performClick()
         runOnIdle { assertEquals(1, stops) }
         showStop = false
