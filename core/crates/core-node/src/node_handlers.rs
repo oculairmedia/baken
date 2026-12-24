@@ -73,9 +73,34 @@ impl<S: Store + 'static> Node<S> {
     }
 }
 
+/// Admission restrictions applied before the legacy membership and catalog gates.
+pub(super) struct ManagedAccess {
+    pub(super) peer: NodeId,
+    pub(super) authorized: std::sync::atomic::AtomicBool,
+}
+
+pub(super) const JOIN_ALPN: &[u8] = b"baken/desktop-join/1";
+
+impl ManagedAccess {
+    fn decision(&self, peer: &VerifiedPeer, alpn: &[u8]) -> Option<AccessDecision> {
+        if !matches!(peer, VerifiedPeer::Node(id) if *id == self.peer) {
+            return Some(AccessDecision::Reject(Closure::PEER_NOT_ALLOWED.into()));
+        }
+        if alpn == JOIN_ALPN {
+            return Some(AccessDecision::Admit);
+        }
+        if self.authorized.load(std::sync::atomic::Ordering::Acquire) {
+            None
+        } else {
+            Some(AccessDecision::Reject(Closure::PEER_NOT_ALLOWED.into()))
+        }
+    }
+}
+
 /// The node's access hook: the catalog's gate for its ALPN, membership pushes from every id the
 /// view has not tombstoned, members for everything else.
 pub(super) struct NodeAccess {
+    pub(super) managed: Option<Arc<ManagedAccess>>,
     pub(super) catalog: CatalogAccess,
     pub(super) members: MembershipAccess<MemberQuery>,
     pub(super) view: watch::Receiver<Arc<MembershipView>>,
@@ -84,6 +109,11 @@ pub(super) struct NodeAccess {
 #[async_trait]
 impl AccessHook for NodeAccess {
     async fn check(&self, peer: &VerifiedPeer, alpn: &[u8]) -> AccessDecision {
+        if let Some(managed) = &self.managed
+            && let Some(decision) = managed.decision(peer, alpn)
+        {
+            return decision;
+        }
         if alpn == core_catalog::ALPN {
             self.catalog.check(peer, alpn).await
         } else if alpn == MEMBER_ALPN {
@@ -254,6 +284,50 @@ impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
                 link.close(Closure::PEER_REVOKED.into());
             }
             () = self.control(accepted) => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod managed_access_tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use core_carrier::{AccessDecision, VerifiedPeer};
+    use core_proto::NodeId;
+
+    use super::{JOIN_ALPN, ManagedAccess};
+    use crate::wire::{LOG_ALPN, MEMBER_ALPN, PLACE_ALPN};
+
+    #[test]
+    fn only_the_pinned_node_can_join_or_reach_legacy_checks() {
+        let peer = NodeId::from_bytes([1; 32]);
+        let gate = ManagedAccess {
+            peer,
+            authorized: AtomicBool::new(false),
+        };
+        let pinned = VerifiedPeer::Node(peer);
+        let other = VerifiedPeer::Node(NodeId::from_bytes([2; 32]));
+        for authorized in [false, true] {
+            gate.authorized.store(authorized, Ordering::Release);
+            assert!(matches!(
+                gate.decision(&pinned, JOIN_ALPN),
+                Some(AccessDecision::Admit)
+            ));
+            for alpn in [
+                core_catalog::ALPN,
+                LOG_ALPN,
+                MEMBER_ALPN,
+                PLACE_ALPN,
+                JOIN_ALPN,
+            ] {
+                assert!(matches!(
+                    gate.decision(&other, alpn),
+                    Some(AccessDecision::Reject(_))
+                ));
+                if alpn != JOIN_ALPN {
+                    assert_eq!(gate.decision(&pinned, alpn).is_none(), authorized);
+                }
+            }
         }
     }
 }

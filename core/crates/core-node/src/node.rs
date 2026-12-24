@@ -949,6 +949,7 @@ impl<S: Store + 'static> Node<S> {
         let inner = &self.inner;
         Protocols::builder()
             .access(NodeAccess {
+                managed: None,
                 catalog: inner.catalog.access_hook(),
                 members: MembershipAccess::new(MemberQuery(inner.membership.subscribe())),
                 view: inner.membership.subscribe(),
