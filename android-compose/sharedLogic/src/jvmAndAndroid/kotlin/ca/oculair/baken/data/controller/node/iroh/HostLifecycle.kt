@@ -1,0 +1,156 @@
+package ca.oculair.baken.data.controller.node.iroh
+
+import ca.oculair.baken.data.controller.AppServerController
+import ca.oculair.baken.data.controller.AppServerControllerState
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
+import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
+import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.yield
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** Only lifecycle writer. The mutex covers selection and enqueue, never network I/O. */
+internal class HostLifecycle(private val scope: CoroutineScope, private val writes: ObserverWriteQueue) {
+    private val lock = Mutex()
+    private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
+    private val sequence = mutableMapOf<AppServerRuntimeScope, Long>()
+    private val syncing = mutableSetOf<AppServerRuntimeScope>()
+    private var generation: Long? = null
+    private var controller: AppServerController? = null
+    private var delivery: TurnFanoutDelivery? = null
+
+    fun connect(source: AppServerController) {
+        controller = source
+        scope.launch {
+            source.state.collect { status ->
+                lock.withLock {
+                    if (status == AppServerControllerState.Connected) state.keys.forEach(::sync)
+                    else reset(false)
+                }
+            }
+        }
+    }
+
+    var owner: suspend (ConversationId) -> String? = { null }
+
+    suspend fun register(conversation: ConversationId, viewer: ViewerHandle, install: suspend () -> Boolean?): Boolean? {
+        val agent = owner(conversation)
+        return lock.withLock {
+            val joined = install()
+            if (joined == true) replay(conversation, viewer, agent)
+            joined
+        }
+    }
+
+    suspend fun join(conversation: ConversationId, viewer: ViewerHandle) = lock.withLock { replay(conversation, viewer, null) }
+
+    private fun replay(conversation: ConversationId, viewer: ViewerHandle, agent: String?): Boolean {
+        val key = agent?.let { AppServerRuntimeScope(it, conversation.value) }
+            ?: state.keys.singleOrNull { it.conversationId == conversation.value } ?: return false
+        val fields = state.getOrPut(key) { UNKNOWN }
+        enqueue(viewer, key, fields)
+        if (fields == UNKNOWN) sync(key)
+        return true
+    }
+
+    suspend fun apply(key: AppServerRuntimeScope, received: AppServerReceivedFrame, target: TurnFanoutDelivery): Boolean = lock.withLock {
+        delivery = target
+        if (!advance(received.connectionGeneration)) return@withLock false
+        val frame = received.frame
+        when (frame) {
+            is AppServerInboundFrame.UpdateLoopStatus -> status(key, frame, received.raw)
+            is AppServerInboundFrame.TurnFinished -> finish(key, frame, received.raw)
+            else -> true
+        }
+    }
+
+    private suspend fun advance(next: Long?): Boolean {
+        if (next == null) return true
+        val previous = generation
+        if (previous != null && next < previous) return false
+        generation = next
+        if (previous != null && next > previous) reset(true)
+        return true
+    }
+
+    suspend fun disconnected() = lock.withLock { reset(false) }
+
+    private suspend fun reset(refresh: Boolean) {
+        sequence.clear()
+        syncing.clear()
+        state.keys.forEach { key ->
+            publish(key, UNKNOWN)
+            if (refresh) sync(key)
+        }
+    }
+
+    private suspend fun status(key: AppServerRuntimeScope, frame: AppServerInboundFrame.UpdateLoopStatus, raw: JsonObject): Boolean {
+        if (!sequence.accept(key, frame.eventSeq)) return false
+        val loop = frame.loopStatus
+        val fields = JsonObject(raw.filterKeys { it == "loop_status" })
+        if (loop.status == "WAITING_ON_INPUT" || !loop.turnId?.value.isNullOrBlank()) {
+            syncing.remove(key)
+            publish(key, fields)
+        } else invalidate(key)
+        return true
+    }
+
+    private suspend fun finish(key: AppServerRuntimeScope, frame: AppServerInboundFrame.TurnFinished, raw: JsonObject): Boolean {
+        // sync can replay old durable terminals before its uncorrelated status snapshot.
+        if (key in syncing || !sequence.accept(key, frame.eventSeq)) return false
+        val known = state[key]?.get("loop_status") as? JsonObject
+        if (frame.turnId == null || known?.get("turn_id") != raw["turn_id"]) {
+            invalidate(key)
+            return false
+        }
+        publish(key, JsonObject(raw.filterKeys { it in TERMINAL_FIELDS }))
+        state[key] = IDLE
+        return true
+    }
+
+
+    private suspend fun invalidate(key: AppServerRuntimeScope) {
+        if (state[key] != UNKNOWN) publish(key, UNKNOWN)
+        sync(key)
+    }
+
+    private fun sync(key: AppServerRuntimeScope) {
+        val source = controller ?: return
+        if (!syncing.add(key)) return
+        scope.launch {
+            yield()
+            runCatching { source.sync(key) }
+        }
+    }
+
+    private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
+        state[key] = fields
+        delivery?.viewersFor?.invoke(key.conversationId)?.forEach { enqueue(it, key, fields) }
+    }
+
+    private fun enqueue(viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject) {
+        val type = if ("loop_status" in fields) "update_loop_status" else "turn_finished"
+        writes.enqueue(viewer) {
+            yield()
+            if (viewer is IrohViewerHandle) viewer.writeProtocolFrame(type, key, fields)
+            else viewer.writeFrame(protocolFrame(type, key, fields, null).toString())
+        }
+    }
+}
+
+private val TERMINAL_FIELDS = setOf("turn_id", "run_id", "stop_reason", "error", "usage")
+private fun snapshot(status: String) = buildJsonObject { put("loop_status", buildJsonObject { put("status", status) }) }
+private val UNKNOWN = snapshot("UNKNOWN")
+private val IDLE = snapshot("WAITING_ON_INPUT")
+
+private fun MutableMap<AppServerRuntimeScope, Long>.accept(key: AppServerRuntimeScope, seq: Long): Boolean {
+    if (seq <= (this[key] ?: Long.MIN_VALUE)) return false
+    this[key] = seq
+    return true
+}

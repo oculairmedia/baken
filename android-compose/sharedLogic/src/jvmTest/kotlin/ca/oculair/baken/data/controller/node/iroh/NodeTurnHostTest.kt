@@ -297,7 +297,7 @@ class NodeTurnHostTest {
             runtime.conversationId, runtime, TurnFanoutDelivery(viewersFor = { setOf(viewer) }), viewer,
             trackInitiatorFrame = writer::append,
         )
-        val protocol = IrohRelayedTurnProtocol(runtime, null, CLIENT_MESSAGE_ID, fanout, writeControl = {})
+        val protocol = IrohRelayedTurnProtocol(runtime, null, fanout, writeControl = {})
         val turn = NodeTurn(runtime.conversationId, CLIENT_MESSAGE_ID, fanout, writer) {
             relayTurn(controller, turnCommandFor(runtime, CLIENT_MESSAGE_ID), protocol) { throw it }
         }

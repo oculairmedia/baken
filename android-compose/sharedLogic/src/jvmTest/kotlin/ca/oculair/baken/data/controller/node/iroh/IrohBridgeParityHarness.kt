@@ -134,7 +134,6 @@ internal class FakePhoneLink(
     val protocol = IrohRelayedTurnProtocol(
         runtime = runtime,
         requestId = requestId,
-        clientMessageId = clientMessageId,
         fanout = fanout,
         writeControl = { frame -> log += WireFrame(WireChannel.Control, parse(frame)) },
         afterAccepted = { fanout.broadcastUserEcho(clientMessageId, "<redacted>", null) },

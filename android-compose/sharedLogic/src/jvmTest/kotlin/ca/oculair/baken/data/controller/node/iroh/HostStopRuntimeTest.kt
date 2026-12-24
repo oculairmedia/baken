@@ -27,6 +27,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -40,6 +41,7 @@ import kotlinx.serialization.json.put
 class HostStopRuntimeTest {
     private val json = AppServerProtocol.json
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val host = NodeTurnHost(scope)
     private val peers = List(2) { ObservedServerTurns() }
     private val viewers = peers.mapIndexed { index, peer ->
         val decoder = IrohFrameCodec.Decoder(IrohFrameCodec.DEFAULT_MAX_FRAME_BYTES, IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES)
@@ -74,7 +76,10 @@ class HostStopRuntimeTest {
             ready.close()
         }
         try {
-            withTimeout(90_000) { drive(ready.receive(), process) }
+            withTimeout(180_000) {
+                drive(ready.receive(), process, 1)
+                drive(ready.receive(), process, 2)
+            }
         } finally {
             process.outputStream.close()
             check(process.waitFor(15, TimeUnit.SECONDS))
@@ -83,25 +88,35 @@ class HostStopRuntimeTest {
         }
     }
 
-    private suspend fun drive(config: JsonObject, process: Process) {
+    private suspend fun drive(config: JsonObject, process: Process, generation: Long) {
         val runtime = json.decodeFromJsonElement(AppServerRuntimeScope.serializer(), config.getValue("runtime"))
         val http = HttpClient(CIO) { install(WebSockets) }
         val socket = KtorAppServerWebSocketTransport(http, config.getValue("url").jsonPrimitive.content, scope)
         try {
             val client = DefaultAppServerClient(socket, parentScope = scope)
             ConversationAdminHandlers.register(router, NativeReadTiers(nativeClient = client))
-            NodeTurnHost(scope).relayServerStartedTurns(client.events, TurnFanoutDelivery(viewersFor = { viewers }))
+            val frames = client.events.map { it.copy(connectionGeneration = generation) }
+            host.relayServerStartedTurns(frames, TurnFanoutDelivery(viewersFor = { viewers }))
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 client.events.collect {
                     (it.frame as? AppServerInboundFrame.TurnFinished)?.let { end -> ends.send(end) }
                 }
             }
             client.isConnected.first { it }
-            check(client.sync(AppServerCommand.Sync(runtime, "sync")).success)
+            // Subscribe on the new socket before requesting its authoritative replay.
+            check(client.sync(AppServerCommand.Sync(runtime, "sync", recoverApprovals = false)).success)
             suspend fun start(text: String) {
                 val message = AppServerInputMessage.userText(text, text)
                 val payload = AppServerInputPayload.CreateMessage(listOf(message))
                 client.input(AppServerCommand.Input(runtime, payload, text))
+            }
+            if (generation == 2L) {
+                // The local backend can resume interrupted work on attach; do not assume idle.
+                val restored = peers.first().running.first { it[runtime] != ServerTurnState.Unknown }
+                if (restored[runtime] == ServerTurnState.Idle) start("HOLD-reconnected")
+                val next = observed(runtime)
+                assertEquals("accepted", stop(runtime, next))
+                return
             }
             start("HOLD-first")
             val first = observed(runtime)
@@ -119,6 +134,13 @@ class HostStopRuntimeTest {
             val cancelled = ends.receive()
             assertEquals(current, cancelled.turnId)
             assertEquals("cancelled", cancelled.stopReason)
+            start("HOLD-before-restart")
+            observed(runtime)
+            process.outputStream.write("restart\n".toByteArray())
+            process.outputStream.flush()
+            client.isConnected.first { !it }
+            host.lifecycle.disconnected()
+            peers.forEach { peer -> peer.running.first { it[runtime] == ServerTurnState.Unknown } }
         } finally {
             socket.close()
             http.close()

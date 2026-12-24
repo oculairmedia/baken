@@ -237,7 +237,7 @@ class ConversationTurnFanoutTest {
         assertTrue(journalEntries(node.journal).none { it.kind == "turn_closed" })
         for (sink in sinks + joining) {
             val frames = sink.frames().map { json.parseToJsonElement(it).jsonObject }
-            val active = frames.single { it.text("type") == "update_loop_status" }
+            val active = frames.single { it["loop_status"]?.jsonObject?.text("turn_id") == "U" }
             assertEquals("U", active.getValue("loop_status").jsonObject.text("turn_id"))
             assertTrue(frames.none { it.text("type") == "turn_finished" })
         }
