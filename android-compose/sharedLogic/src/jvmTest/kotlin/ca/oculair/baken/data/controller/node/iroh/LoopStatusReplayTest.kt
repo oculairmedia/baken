@@ -3,6 +3,10 @@ package ca.oculair.baken.data.controller.node.iroh
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -59,6 +63,26 @@ class LoopStatusReplayTest {
         runCurrent()
         val snapshot = Json.parseToJsonElement(afterTurn.frames.single()).jsonObject.getValue("loop_status").jsonObject
         assertEquals("WAITING_ON_INPUT", snapshot.getValue("status").jsonPrimitive.content)
+    }
+
+    @Test
+    fun clientRelayReplaysCurrentServerLeaseBeforeDeltas() = runTest {
+        val phone = FakePhoneLink(runtime, CLIENT_MESSAGE_ID, "request", backgroundScope)
+        val connections = ConnectionRegistry().apply { lifecycle = phone.host.lifecycle }
+        val upstream = MutableSharedFlow<ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame>()
+        val done = CompletableDeferred<Unit>()
+        val controller = controllerRunning(upstream) { flow { done.await() } }
+        val relay = launch { phone.relay(controller, turnCommandFor(runtime, CLIENT_MESSAGE_ID)) }
+        runCurrent()
+        upstream.emit(status("""{"status":"PROCESSING_API_RESPONSE","turn_id":"T"}""", 1))
+        runCurrent()
+        val viewer = RecordingViewer("viewer")
+        connections.register(runtime.conversationId, connections.claim(viewer))
+        runCurrent()
+        val frame = Json.parseToJsonElement(viewer.frames.single()).jsonObject
+        assertEquals("T", frame.getValue("loop_status").jsonObject.getValue("turn_id").jsonPrimitive.content)
+        done.complete(Unit)
+        relay.join()
     }
 
     @Test

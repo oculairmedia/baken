@@ -140,7 +140,9 @@ internal suspend fun TestScope.bridgeRun(recording: AppServerRecording, fixture:
     val controller = controllerRunning(upstream.events) { turn ->
         nodeEngine.runTurn(turn).onEach { driver.onDraft(nodeEngine, turn, it) }
     }
-    val lease = recording.parsedFrames.lastOrNull { it.parityString("type") == "turn_finished" }?.parityString("turn_id")
+    val lease = recording.parsedFrames.firstNotNullOfOrNull { frame ->
+        (frame["loop_status"] as? kotlinx.serialization.json.JsonObject)?.parityString("turn_id")
+    }
     val relay = launch { phone.relay(controller, command, lease?.let(::AppServerTurnId)) }
     runCurrent()
     driver.midTurn(nodeEngine, command)

@@ -121,15 +121,20 @@ internal class ServerStartedTurnRelay(
     private suspend fun onFrame(received: AppServerReceivedFrame) {
         val frame = received.frame
         val key = frame.runtime?.let { AppServerRuntimeScope(it.agentId, it.conversationId) } ?: return
-        if (!host.lifecycle.apply(key, received, delivery)) return
+        val direct = host.lifecycle.apply(key, received, delivery) {
+            closeOlderGenerations(received.connectionGeneration)
+            when (frame) {
+                is AppServerInboundFrame.TurnFinished -> if (journalLeases[key] == frame.turnId?.value) {
+                    close(key, true, frame.stopReason)
+                }
+                is AppServerInboundFrame.UpdateLoopStatus -> onLoopStatus(key, received, frame.loopStatus)
+                else -> Unit
+            }
+        }
+        if (!direct) return
         closeOlderGenerations(received.connectionGeneration)
         if (key !in checking) closeIfLost(key, received)
-        when (frame) {
-            is AppServerInboundFrame.StreamDelta -> onDelta(key, frame, received)
-            is AppServerInboundFrame.TurnFinished -> close(key, journalLeases[key] == frame.turnId?.value, frame.stopReason)
-            is AppServerInboundFrame.UpdateLoopStatus -> onLoopStatus(key, received, frame.loopStatus)
-            else -> Unit
-        }
+        if (frame is AppServerInboundFrame.StreamDelta) onDelta(key, frame, received)
     }
 
     private suspend fun onDelta(key: AppServerRuntimeScope, frame: AppServerInboundFrame.StreamDelta, received: AppServerReceivedFrame) {
@@ -246,6 +251,7 @@ internal class ServerStartedTurnRelay(
         )
         val opened = NodeTurn(runtime.conversationId, clientMessageId = null, fanout, writer) {}
         open[runtime] = opened
+        host.lifecycle.journals.add(runtime)
         host.lifecycle.activeLease(runtime)?.let { journalLeases[runtime] = it }
         gates[runtime] = TurnBoundaryGate()
         seenAtMs[runtime] = nowMs()
@@ -256,6 +262,7 @@ internal class ServerStartedTurnRelay(
 
     private fun close(key: AppServerRuntimeScope, terminalObserved: Boolean, why: String) {
         val closed = open.remove(key) ?: return
+        host.lifecycle.journals.remove(key)
         journalLeases.remove(key)
         checking.remove(key)
         seenAtMs.remove(key)

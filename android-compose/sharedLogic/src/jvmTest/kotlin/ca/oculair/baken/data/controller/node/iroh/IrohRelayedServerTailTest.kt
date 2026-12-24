@@ -1,6 +1,5 @@
 package ca.oculair.baken.data.controller.node.iroh
 
-import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.transport.appserver.AppServerChannel
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol
@@ -81,7 +80,7 @@ class IrohRelayedServerTailTest {
         val stream = relay(listOf(assistant, finished, error, stop, idle), drafts)
 
         assertEquals(
-            listOf("assistant_message", "error_message", "stop_reason", "update_loop_status", "turn_finished"),
+            listOf("assistant_message", "error_message", "stop_reason", "turn_finished", "update_loop_status"),
             stream.map { it.kind },
         )
         assertEquals(RUN, (stream[1].json["delta"] as JsonObject).parityString("run_id"))
@@ -167,9 +166,15 @@ class IrohRelayedServerTailTest {
     /** Relays [drafts] to a fake phone while the tap reads [server]; returns the phone's stream frames. */
     private suspend fun TestScope.relay(server: List<JsonObject>?, drafts: List<RuntimeEventDraft>): List<WireFrame> {
         val phone = FakePhoneLink(runtime, CLIENT_MESSAGE_ID, requestId = "req-1", writeScope = backgroundScope)
-        val frames = server?.let { list -> flow { list.forEach { emit(AppServerProtocol.decodeFrame(it.toString(), AppServerChannel.Stream)) } } }
+        val frames = server?.let { list -> flow {
+            val status = frame("update_loop_status") {
+                put("loop_status", buildJsonObject { put("status", "PROCESSING_API_RESPONSE"); put("turn_id", "turn-tail") })
+            }
+            emit(AppServerProtocol.decodeFrame(status.toString()))
+            list.forEach { emit(AppServerProtocol.decodeFrame(it.toString(), AppServerChannel.Stream)) }
+        } }
         val controller = controllerRunning(frames) { flow { drafts.forEach { emit(it) } } }
-        phone.relay(controller, turnCommandFor(runtime, CLIENT_MESSAGE_ID), AppServerTurnId("turn-tail"))
+        phone.relay(controller, turnCommandFor(runtime, CLIENT_MESSAGE_ID))
         testScheduler.advanceUntilIdle()
         return phone.stream.filterNot { it.kind == "user_message" }
             .dropWhile { it.type == "update_loop_status" && it.loopStatus != "WAITING_ON_INPUT" }

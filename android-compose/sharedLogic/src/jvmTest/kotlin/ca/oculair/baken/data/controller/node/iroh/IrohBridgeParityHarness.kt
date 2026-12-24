@@ -128,7 +128,7 @@ internal class FakePhoneLink(
         frameParts = { false },
         maxFrameBytes = IrohFrameCodec.DEFAULT_MAX_FRAME_BYTES,
     )
-    private val host = NodeTurnHost(writeScope)
+    val host = NodeTurnHost(writeScope)
     private val delivery = TurnFanoutDelivery(viewersFor = { setOf(viewer) }, observerWrites = host.observerWrites)
     val fanout = ConversationTurnFanout(
         conversationId = runtime.conversationId,

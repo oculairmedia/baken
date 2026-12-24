@@ -92,7 +92,19 @@ class SingleLifecycleTest {
         assertEquals("turn_closed", journalEntries(node.journal).last().kind)
     }
 
-    @Test fun replayedTerminalDuringSyncCannotDecideState() = runTest {
+    @Test fun foreignTerminalDuringSyncLeavesTheJournalOpen() = runTest {
+        val node = startedTurnNode { emptySet() }
+        node.frames.emit(status("T"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("visible")))
+        testScheduler.runCurrent()
+        node.host.lifecycle.requestSync = { kotlinx.coroutines.awaitCancellation() }
+        node.host.lifecycle.refresh(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(end("U"))
+        testScheduler.runCurrent()
+        assertEquals("stream_delta", journalEntries(node.journal).last().kind)
+    }
+
+    @Test fun matchingTerminalDuringSyncEndsTheKnownLease() = runTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
         node.frames.emit(status("T"))
@@ -101,10 +113,77 @@ class SingleLifecycleTest {
         testScheduler.runCurrent()
         node.frames.emit(end("T"))
         testScheduler.runCurrent()
-        assertEquals(listOf("T"), viewer.states())
+        assertEquals(listOf("T", "turn_finished"), viewer.states())
         node.frames.emit(status("U"))
         testScheduler.runCurrent()
-        assertEquals(listOf("T", "U"), viewer.states())
+        assertEquals(listOf("T", "turn_finished", "U"), viewer.states())
+    }
+
+    @Test fun followingStatusWaitsForHeldTerminalAndClosesItsJournal() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(status("T"))
+        testScheduler.runCurrent()
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("visible")))
+        node.frames.emit(end("T"))
+        node.frames.emit(status("U"))
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "stream_delta"), viewer.states())
+        release()
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "stream_delta", "turn_finished", "U"), viewer.states())
+        assertEquals("true", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
+    }
+
+    @Test fun releaseIsOncePerCollector() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val first = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        val second = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(status("T"))
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        first()
+        first()
+        testScheduler.runCurrent()
+        assertEquals(listOf("T"), viewer.states())
+        second()
+        testScheduler.runCurrent()
+        assertEquals(listOf("T", "turn_finished"), viewer.states())
+    }
+
+    @Test fun heldTerminalCommitsToTheJournal() = runTest {
+        val node = startedTurnNode { emptySet() }
+        val release = node.host.lifecycle.hold(ServerStartedTurnFixtures.RUNTIME_SCOPE)
+        node.frames.emit(status("T"))
+        node.frames.emit(decode(ServerStartedTurnFixtures.assistant("visible")))
+        node.frames.emit(end("T"))
+        testScheduler.runCurrent()
+        release()
+        testScheduler.runCurrent()
+        assertEquals("true", journalEntries(node.journal).last().payload?.get("terminal_observed").toString())
+    }
+
+    @Test fun reconnectIsBoundedAndOnlyRefreshesFollowedScopes() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { emptySet() }
+        val followed = (1..10).map { "c$it" }.toSet()
+        val delivery = TurnFanoutDelivery(viewersFor = { if (it in followed) setOf(viewer) else emptySet() })
+        val lifecycle = node.host.lifecycle
+        val first = ServerStartedTurnFixtures.RUNTIME_SCOPE
+        for (i in 1..100) {
+            lifecycle.apply(first.copy(conversationId = "c$i"), status("T$i").copy(connectionGeneration = 1), delivery)
+        }
+        val calls = mutableListOf<String>()
+        lifecycle.requestSync = { calls += it.conversationId; kotlinx.coroutines.awaitCancellation() }
+        lifecycle.apply(first, status("U").copy(connectionGeneration = 2), delivery)
+        testScheduler.runCurrent()
+        assertEquals(4, calls.size)
+        assertEquals(true, followed.containsAll(calls))
+        lifecycle.disconnected()
+        testScheduler.advanceTimeBy(90_000)
+        assertEquals(4, calls.size)
     }
 
     @Test fun joinAfterFinishSeesIdle() = runTest {
