@@ -33,6 +33,8 @@ fun captureDirectStop(
 internal class CapturedStopOffer<Owner, Handle>(owner: Owner, handle: Handle, private val action: () -> Unit) : ChatStop.Offered {
     private val identity = owner to handle
 
+    // Kotlin requires Any? at the equality boundary.
+    @Suppress("NoAnyType")
     override fun equals(other: Any?) = other is CapturedStopOffer<*, *> && identity == other.identity
     override fun hashCode() = identity.hashCode()
     override fun press() = action()
