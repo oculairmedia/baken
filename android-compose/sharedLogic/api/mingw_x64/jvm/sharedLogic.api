@@ -82924,7 +82924,7 @@ public final class ca/oculair/baken/data/transport/iroh/CanvasPresenceWirePacket
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class ca/oculair/baken/data/transport/iroh/ConversationStop {
+public final class ca/oculair/baken/data/transport/appserver/stop/ConversationStop {
 	public final fun getButton ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getRefusals ()Lkotlinx/coroutines/flow/Flow;
 }
@@ -83990,9 +83990,9 @@ public final class ca/oculair/baken/data/transport/iroh/RuntimeEventServerFrameM
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ca/oculair/baken/data/transport/iroh/SessionChatStops {
+public final class ca/oculair/baken/data/transport/appserver/stop/SessionChatStops {
 	public fun <init> (Lca/oculair/baken/data/transport/api/IChannelTransport;Lkotlinx/coroutines/CoroutineScope;)V
-	public final fun owner-RBqAleA (Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/transport/iroh/ConversationStop;
+	public final fun owner-RBqAleA (Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/stop/ConversationStop;
 }
 
 public final class ca/oculair/baken/data/transport/iroh/readiness/IrohReadinessProbe {

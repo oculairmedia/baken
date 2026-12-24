@@ -45,7 +45,7 @@ internal class ConversationBindHooks(
     },
     var retire: suspend () -> Unit = { error("Conversation retire hook not installed") },
     var turns: ca.oculair.baken.data.presence.ActiveTurnSession? = null,
-    var stops: ca.oculair.baken.data.transport.iroh.SessionChatStops? = null,
+    var stops: ca.oculair.baken.data.transport.appserver.stop.SessionChatStops? = null,
 )
 
 

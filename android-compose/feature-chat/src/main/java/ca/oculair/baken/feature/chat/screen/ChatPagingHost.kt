@@ -72,7 +72,7 @@ class ChatPagingPresentation(
     /** Session-owned turn; presentation disposal must never clear or retire it. */
     var activeTurnCoordinator: ca.oculair.baken.data.presence.ActiveTurnCoordinator? = null
     /** The session-owned control for this feed. */
-    var chatStop: ca.oculair.baken.data.transport.iroh.ConversationStop? = null
+    var chatStop: ca.oculair.baken.data.transport.appserver.stop.ConversationStop? = null
     internal var viewport: ChatPagingViewport? = null
     internal var saveViewport: (ChatPagingViewport) -> Unit = {}
     internal var clearViewport: () -> Unit = {}

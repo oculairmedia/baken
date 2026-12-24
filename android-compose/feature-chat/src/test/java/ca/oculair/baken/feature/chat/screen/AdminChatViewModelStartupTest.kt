@@ -95,7 +95,7 @@ class AdminChatViewModelStartupTest {
         var opens = 0
         val notices = kotlinx.coroutines.channels.Channel<Unit>(1)
         val button = MutableStateFlow<ChatStop>(ChatStop.Stopping)
-        val control = mockk<ca.oculair.baken.data.transport.iroh.ConversationStop>()
+        val control = mockk<ca.oculair.baken.data.transport.appserver.stop.ConversationStop>()
         every { control.button } returns button
         every { control.refusals } returns notices.receiveAsFlow()
         val host = ChatPagingHost().apply {

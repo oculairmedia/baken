@@ -1,4 +1,6 @@
-package ca.oculair.baken.data.transport.iroh
+package ca.oculair.baken.data.transport.appserver.stop
+
+import ca.oculair.baken.data.transport.iroh.IrohChannelTransport
 
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
@@ -6,12 +8,6 @@ import ca.oculair.baken.data.transport.ConversationRouteKey
 import ca.oculair.baken.data.transport.api.AttachedFeeds
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
-import ca.oculair.baken.data.transport.appserver.stop.ChannelStopEndpoint
-import ca.oculair.baken.data.transport.appserver.stop.StopAvailability
-import ca.oculair.baken.data.transport.appserver.stop.StopController
-import ca.oculair.baken.data.transport.appserver.stop.StopFeed
-import ca.oculair.baken.data.transport.appserver.stop.chatStop
-import ca.oculair.baken.data.transport.appserver.stop.stopAvailability
 import ca.oculair.baken.ui.chat.session.stop.ChatStop
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow

@@ -66,7 +66,7 @@ class SelectedRuntimeBindingTest {
             every { backendId } returns ca.oculair.baken.runtime.BackendId("backend")
         }
         every { graph.scope } returns backgroundScope
-        val stops = ca.oculair.baken.data.transport.iroh.SessionChatStops(
+        val stops = ca.oculair.baken.data.transport.appserver.stop.SessionChatStops(
             ca.oculair.baken.data.transport.api.NoOpChannelTransport(), backgroundScope,
         )
         every { graph.chatStops } returns stops
