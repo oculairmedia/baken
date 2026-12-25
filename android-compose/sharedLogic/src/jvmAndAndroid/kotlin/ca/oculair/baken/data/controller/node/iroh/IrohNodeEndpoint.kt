@@ -91,6 +91,7 @@ class IrohNodeEndpoint(
     internal val nearbyJoins = protocolHandlers.filterIsInstance<ca.oculair.baken.data.controller.node.iroh.join.NearbyJoinProtocol>()
         .singleOrNull()?.coordinator
     private val relayConfig = binding.relayConfig
+    private val announce = binding.announce
     private val bindAddr = binding.bindAddr
     private val secretKey = binding.secretKey
     private val secretKeyPath = binding.secretKeyPath
@@ -380,6 +381,7 @@ class IrohNodeEndpoint(
         )
         var dialable = false
         try {
+            announceExternal(announce, ep::addExternalAddr)
             awaitDialable(ep, bounded)
             dialable = true
         } finally {
@@ -423,9 +425,12 @@ class IrohNodeEndpoint(
     }
 
     private fun attachWatchers(ep: Endpoint) {
+        val warnOverLimit = candidateWarning()
+        warnOverLimit(ep.addr().directAddresses())
         runCatching {
             ep.watchAddr(object : AddrChangeCallback {
                 override suspend fun onChange(addr: EndpointAddr) {
+                    warnOverLimit(addr.directAddresses())
                     Telemetry.event(
                         "IrohNode", "addr.changed",
                         "nodeId" attr nodeIdHex(addr),
