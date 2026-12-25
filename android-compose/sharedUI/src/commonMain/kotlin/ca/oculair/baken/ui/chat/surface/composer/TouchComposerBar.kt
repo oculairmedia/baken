@@ -18,7 +18,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -74,6 +73,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
+import ca.oculair.baken.ui.theme.chatBarShape
 import ca.oculair.baken.ui.theme.chatBottomBarShape
 import ca.oculair.baken.ui.theme.lettaPageGutter
 import ca.oculair.baken.ui.components.attached.LettaAttachedStatusFrame
@@ -109,6 +109,7 @@ internal fun TouchComposerBar(
     model: ComposerModel,
     onAttachImage: () -> Unit,
     modifier: Modifier = Modifier,
+    floating: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
     val statuses = composerStatuses(model, withContextWarning = model.mode != ChatSurfaceMode.Docked)
@@ -122,8 +123,8 @@ internal fun TouchComposerBar(
         val sheetItems = if (voiceInSlot || !hasVoiceMode()) baseItems else baseItems + listOfNotNull(touchVoiceModeSheetItem())
         Column(Modifier.fillMaxWidth().then(touchBarSwipe(model))) {
             TouchAttachments(model)
-            LettaAttachedStatusFrame(statuses, shape = chatBottomBarShape(TouchComposerDimens.cornerReach)) {
-                TouchBarSurface(model) {
+            LettaAttachedStatusFrame(statuses, shape = chatBarShape(TouchComposerDimens.cornerReach, floating)) {
+                TouchBarSurface(model, floating) {
                     val plus = @Composable { TouchPlus(model, sheetItems, modePicker, onOpenSheet = { sheetOpen = true }) }
                     if (model.dynamicBar) {
                         ChatBarRows(model, TouchFieldStyle, plus) { TouchTrailingSlot(model, voiceMode = voiceInSlot) }
@@ -235,9 +236,13 @@ private fun animatedTouchBarLook(model: ComposerModel, focused: Boolean): TouchB
     return TouchBarLook(corner, elevation, color)
 }
 
-/** The bar's surface: top corners only, easing from its resting to its engaged look. */
+/** The bar's surface, easing from its resting to its engaged look: top corners only, or all four while it is [floating]. */
 @Composable
-private fun TouchBarSurface(model: ComposerModel, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+private fun TouchBarSurface(
+    model: ComposerModel,
+    floating: Boolean,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
     val look = animatedTouchBarLook(model, focused)
@@ -249,7 +254,7 @@ private fun TouchBarSurface(model: ComposerModel, content: @Composable androidx.
         } else {
             TouchComposerDimens.horizontalPadding to LettaDimens.Space.xs
         }
-        Triple(inset, vertical to vertical, RoundedCornerShape(look.corner))
+        Triple(inset, vertical to vertical, chatBarShape(look.corner, floating))
     }
     Surface(
         // Voice mode's outline follows the bar's shape: the bar runs flush to the screen's sides and

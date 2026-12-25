@@ -2,14 +2,19 @@
 
 package ca.oculair.baken.ui.chat.surface.composer
 
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -20,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import ca.oculair.baken.data.transport.appserver.AppServerPermissionMode
 import ca.oculair.baken.ui.chat.session.ChatComposerCommand
 import ca.oculair.baken.ui.chat.session.ChatComposerUiState
@@ -48,6 +54,65 @@ class TouchComposerBarUiTest {
     }
 
     private fun ready(text: String = "ready") = ChatComposerUiState(text = text, canSend = true)
+
+    /** The chat page's bar holding [text], tapped open over a message list the test can drag. */
+    private fun androidx.compose.ui.test.ComposeUiTest.openChatBar(text: String): MutableInteractionSource {
+        val timeline = MutableInteractionSource()
+        setContent {
+            CompositionLocalProvider(LocalComposerFocusHandoff provides ComposerFocusHandoff(timeline)) {
+                TouchPanel(ComposerInputs(composer = ready(text), actions = RecordingChatActions(), inChat = true))
+            }
+        }
+        onNodeWithTag(ComposerTestTags.INPUT).performClick()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
+        return timeline
+    }
+
+    @Test
+    fun draggingTheMessagesRestsAnEmptyBar() = runComposeUiTest {
+        val timeline = openChatBar("")
+        runOnIdle { assertTrue(timeline.tryEmit(DragInteraction.Start())) }
+        waitForIdle()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsNotFocused()
+        onNodeWithTag(ComposerTestTags.CONTROLS).assertDoesNotExist()
+    }
+
+    /** Another conversation brings another message list; the bar keeps its focus and follows the new list. */
+    @Test
+    fun anotherListKeepsTheFocusAndRestsTheBarToo() = runComposeUiTest {
+        val handoff = ComposerFocusHandoff(MutableInteractionSource())
+        val next = MutableInteractionSource()
+        setContent {
+            CompositionLocalProvider(LocalComposerFocusHandoff provides handoff) {
+                TouchPanel(ComposerInputs(composer = ready(""), actions = RecordingChatActions(), inChat = true))
+            }
+        }
+        onNodeWithTag(ComposerTestTags.INPUT).performClick()
+        runOnIdle { handoff.timeline = next }
+        waitForIdle()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        assertTrue(handoff.focused, "the shortcuts still see a focused prompt")
+        runOnIdle { assertTrue(next.tryEmit(DragInteraction.Start())) }
+        waitForIdle()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsNotFocused()
+    }
+
+    @Test
+    fun draggingTheMessagesLeavesATypedDraftOpen() = runComposeUiTest {
+        val timeline = openChatBar("a draft")
+        runOnIdle { assertTrue(timeline.tryEmit(DragInteraction.Start())) }
+        waitForIdle()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
+    }
+
+    @Test
+    fun theRestingChatBarHasRoomAroundItsControls() = runComposeUiTest {
+        val inputs = ComposerInputs(composer = ready(""), actions = RecordingChatActions(), inChat = true)
+        setContent { TouchPanel(inputs) }
+        onNodeWithTag(ComposerTestTags.TOUCH_BAR).assertHeightIsEqualTo(72.dp)
+    }
 
     @Test
     fun plusAnnouncesAttachImageWhenThatIsAllItDoes() = runComposeUiTest {
@@ -126,7 +191,8 @@ class TouchComposerBarUiTest {
     @Test
     fun theFieldIsGreyedWhileTheOwnerTakesNoInput() = runComposeUiTest {
         setContent {
-            TouchPanel(ComposerInputs(composer = ready(text = "").copy(canSend = false, acceptsInput = false), actions = RecordingChatActions()))
+            val composer = ready(text = "").copy(canSend = false, acceptsInput = false)
+            TouchPanel(ComposerInputs(composer = composer, actions = RecordingChatActions()))
         }
         onNodeWithTag(ComposerTestTags.INPUT).assertIsNotEnabled()
     }

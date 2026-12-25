@@ -143,6 +143,11 @@ internal object ChatExpressiveMotion {
     /** `MotionScheme.expressive().fastEffectsSpec()`: a quick critically damped spring, for alpha and colour. */
     fun <T> fastEffects(): FiniteAnimationSpec<T> = spring(dampingRatio = FAST_EFFECTS_DAMPING, stiffness = FAST_EFFECTS_STIFFNESS)
 
+    /** `MotionScheme.expressive().defaultSpatialSpec()`: a calmer spring, for controls travelling across a surface. */
+    fun <T> defaultSpatial(): FiniteAnimationSpec<T> = spring(dampingRatio = DEFAULT_SPATIAL_DAMPING, stiffness = DEFAULT_SPATIAL_STIFFNESS)
+
+    const val DEFAULT_SPATIAL_DAMPING: Float = 0.8f
+    const val DEFAULT_SPATIAL_STIFFNESS: Float = 380f
     const val FAST_SPATIAL_DAMPING: Float = 0.6f
     const val FAST_SPATIAL_STIFFNESS: Float = 800f
     const val FAST_EFFECTS_DAMPING: Float = 1f

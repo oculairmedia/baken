@@ -24,6 +24,10 @@ internal fun chatSheetRowShape(corner: Dp): Shape = RoundedCornerShape(corner)
 /** The touch composer bar: flush to the screen's sides and bottom, so only its top corners round. */
 internal fun chatBottomBarShape(corner: Dp): Shape = RoundedCornerShape(topStart = corner, topEnd = corner)
 
+/** The chat bar: all four corners round while it floats above the window's edge, else flush like [chatBottomBarShape]. */
+internal fun chatBarShape(corner: Dp, floating: Boolean): Shape =
+    if (floating) RoundedCornerShape(corner) else chatBottomBarShape(corner)
+
 /** An agent orb: a rounded square whose corner the caller picks from LettaDimens.Radius. */
 internal fun agentOrbShape(corner: Dp): Shape = RoundedCornerShape(corner)
 

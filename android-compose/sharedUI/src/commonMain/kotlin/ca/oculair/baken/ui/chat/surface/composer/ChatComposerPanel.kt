@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.snapshotFlow
@@ -43,6 +44,8 @@ import ca.oculair.baken.ui.chat.surface.liftAboveKeyboard
 import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.a11y.AccessibilityTraversal
 import ca.oculair.baken.ui.a11y.accessibilityTraversal
+import ca.oculair.baken.ui.host.PaneWindowClass
+import ca.oculair.baken.ui.host.currentPaneWindowClass
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /**
@@ -168,8 +171,17 @@ private fun chatBarBounds(model: ComposerModel): Modifier {
         .then(if (touchStyle()) Modifier else Modifier.testTag(ComposerTestTags.CARD))
 }
 
+/**
+ * Whether the chat bar floats clear of the window's bottom edge: a pointer host with a wide window. On a phone and in a
+ * narrow window it runs flush to the bottom, so only its top corners round.
+ */
+@Composable
+private fun chatBarFloats(model: ComposerModel): Boolean =
+    model.dynamicBar && !touchStyle() && currentPaneWindowClass() == PaneWindowClass.Wide
+
 @Composable
 private fun TouchComposerPanel(model: ComposerModel, attachImage: () -> Unit, modifier: Modifier, parts: SnapshotStateMap<String, Rect>) {
+    val floating = chatBarFloats(model)
     Column(
         modifier = modifier.fillMaxWidth().accessibilityTraversal(AccessibilityTraversal.COMPOSER).liftAboveKeyboard(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -185,7 +197,9 @@ private fun TouchComposerPanel(model: ComposerModel, attachImage: () -> Unit, mo
         TouchComposerBar(
             model = model,
             onAttachImage = attachImage,
-            modifier = chatBarBounds(model).measuredAs(parts, PART_CARD),
+            floating = floating,
+            modifier = Modifier.padding(bottom = if (floating) LettaDimens.Space.lg else 0.dp)
+                .then(chatBarBounds(model)).measuredAs(parts, PART_CARD),
             leading = if (model.mode == ChatSurfaceMode.Docked) {
                 { TouchOpenChatButton(onOpen = { model.onIntent(ChatSurfaceIntent.Expand) }) }
             } else {

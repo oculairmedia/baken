@@ -92,6 +92,10 @@ object TouchComposerDimens {
     val horizontalPadding: Dp = LettaSpacingTokens.SM.dp
     val itemSpacing: Dp = LettaSpacingTokens.XS.dp
 
+    /** The chat bar at rest: extra room above and below its controls, and between the "+", the text and the voice button. */
+    val restingBarPadding: Dp = LettaSpacingTokens.XXS.dp
+    val restingBarSpacing: Dp = LettaSpacingTokens.XXS.dp
+
     /** The field's own inner padding (Material's TextField: 16 dp on each side). */
     val fieldPadding: Dp = LettaDimens.Space.lg
 
