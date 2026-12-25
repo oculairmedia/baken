@@ -4,6 +4,7 @@ import ca.oculair.baken.data.context.estimate.ContextBreakdownEstimator
 import ca.oculair.baken.data.context.estimate.LocalContextInputs
 import ca.oculair.baken.data.context.estimate.LocalMessageTokens
 import ca.oculair.baken.data.context.estimate.LocalTranscriptContext
+import ca.oculair.baken.data.context.estimate.TranscriptCheckpointCache
 import ca.oculair.baken.data.context.estimate.toAgentContextJson
 import ca.oculair.baken.data.model.AgentId
 import kotlinx.serialization.json.JsonObject
@@ -47,7 +48,7 @@ internal class LocalBackendContextReader(
     private val maxInlineValueChars: Int = BoundedTranscriptReader.DEFAULT_MAX_INLINE_VALUE_CHARS,
 ) {
 
-    private val transcripts = TranscriptCheckpointCache(maxInlineValueChars)
+    private val transcripts = TranscriptCheckpointCache(maxInlineValueChars, MAX_CACHED_AGENT_CONTEXTS)
 
     /**
      * Answer cache misses served by [agentContextProjected] since construction. A repeat whose file

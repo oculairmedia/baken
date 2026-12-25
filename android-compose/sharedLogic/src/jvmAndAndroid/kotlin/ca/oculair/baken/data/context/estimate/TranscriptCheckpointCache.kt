@@ -1,6 +1,4 @@
-package ca.oculair.baken.data.controller.node.iroh
-
-import ca.oculair.baken.data.context.estimate.LocalTranscriptContext
+package ca.oculair.baken.data.context.estimate
 import java.io.File
 import java.io.InputStream
 import java.io.RandomAccessFile
@@ -10,7 +8,7 @@ import java.security.MessageDigest
 
 internal class TranscriptCheckpointCache(
     private val maxInlineChars: Int,
-    private val maxEntries: Int = MAX_CACHED_AGENT_CONTEXTS,
+    private val maxEntries: Int,
     private val byteBudget: Long = 128L * 1024 * 1024,
 ) {
     internal data class Read(
@@ -64,7 +62,11 @@ internal class TranscriptCheckpointCache(
         val size = file.length()
         if (size > maxBytes) return null
         val start = System.nanoTime()
-        val context = BoundedTranscriptReader.readTranscriptContext(file, maxInlineChars)
+        val fold = LocalTranscriptContext.Builder()
+        if (file.isFile) file.bufferedReader().use { reader ->
+            TranscriptLineScanner.scan(reader, maxInlineChars) { line, _ -> fold.acceptLine(line) }
+        }
+        val context = fold.build()
         return Read(context, "full", "unstable", parsed = size, parseMs = elapsed(start))
     }
 
@@ -156,7 +158,7 @@ internal class TranscriptCheckpointCache(
                 return amount
             }
         }
-        BoundedTranscriptReader.scan(stream.reader(Charsets.UTF_8), maxInlineChars) { fold.acceptLine(it.text) }
+        TranscriptLineScanner.scan(stream.reader(Charsets.UTF_8), maxInlineChars) { line, _ -> fold.acceptLine(line) }
     }
 
     private fun completeEnd(input: RandomAccessFile, size: Long): Long {

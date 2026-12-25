@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.context.estimate.TranscriptCheckpointCache
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -93,7 +94,7 @@ class TranscriptCheckpointCacheTest {
         cache.read(file)
         cache.read(second)
         assertEquals("full", cache.read(file).mode)
-        val tiny = TranscriptCheckpointCache(32_768, byteBudget = 1024)
+        val tiny = TranscriptCheckpointCache(32_768, MAX_CACHED_AGENT_CONTEXTS, byteBudget = 1024)
         tiny.read(file)
         assertEquals("full", tiny.read(file).mode)
     }
@@ -119,7 +120,7 @@ class TranscriptCheckpointCacheTest {
         assertEquals(BoundedTranscriptReader.readTranscriptContext(file, 32_768), read.context)
     }
 
-    private fun cache() = TranscriptCheckpointCache(32_768)
+    private fun cache() = TranscriptCheckpointCache(32_768, MAX_CACHED_AGENT_CONTEXTS)
     private fun TranscriptCheckpointCache.read(file: File) = assertNotNull(read(file, Long.MAX_VALUE))
 
     private fun row(id: Int, text: String = "text", role: String = "user", extra: String = "") =
