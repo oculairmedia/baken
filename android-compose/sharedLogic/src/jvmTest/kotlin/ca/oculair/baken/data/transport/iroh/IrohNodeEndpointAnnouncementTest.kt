@@ -34,7 +34,7 @@ class IrohNodeEndpointAnnouncementTest {
         val endpoint = bindLoopbackEndpoint()
         val socket = "192.0.2.1:4501"
         try {
-            endpoint.announceExternal(listOf("invalid", socket))
+            announceExternal(listOf("invalid", socket), endpoint::addExternalAddr)
             withTimeout(10.seconds) {
                 while (socket !in endpoint.addr().directAddresses()) delay(50.milliseconds)
             }

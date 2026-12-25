@@ -2,9 +2,9 @@ package ca.oculair.baken.data.controller.node.iroh
 
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
-import computer.iroh.Endpoint
 import java.util.concurrent.atomic.AtomicReference
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 private const val CANDIDATE_LIMIT = 32
 
@@ -26,17 +26,15 @@ internal fun candidateWarning(): (List<String>) -> Boolean {
     }
 }
 
-internal suspend fun Endpoint.announceExternal(addresses: List<String>) {
+/** Offers each of [addresses] through [add]; one that is refused is reported and does not stop the host. */
+internal suspend fun announceExternal(addresses: List<String>, add: suspend (String) -> Unit) {
     for (address in addresses) {
-        try {
-            addExternalAddr(address)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: computer.iroh.IrohException) {
-            Telemetry.event(
-                "IrohNode", "announce.failed", "error" attr failure.javaClass.simpleName,
-                level = Telemetry.Level.WARN,
-            )
-        }
+        val failure = runCatching { add(address) }.exceptionOrNull() ?: continue
+        currentCoroutineContext().ensureActive()
+        if (failure is Error) throw failure
+        Telemetry.event(
+            "IrohNode", "announce.failed", "error" attr failure.javaClass.simpleName,
+            level = Telemetry.Level.WARN,
+        )
     }
 }

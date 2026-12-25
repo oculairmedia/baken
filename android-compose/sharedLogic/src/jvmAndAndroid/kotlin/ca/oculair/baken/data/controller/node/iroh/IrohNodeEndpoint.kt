@@ -381,7 +381,7 @@ class IrohNodeEndpoint(
         )
         var dialable = false
         try {
-            ep.announceExternal(announce)
+            announceExternal(announce, ep::addExternalAddr)
             awaitDialable(ep, bounded)
             dialable = true
         } finally {
