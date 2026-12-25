@@ -82,10 +82,13 @@ internal class SurfaceMorphLayers(
 @Composable
 internal fun rememberSurfaceMorphLayers(mode: ChatSurfaceMode): SurfaceMorphLayers {
     val fullScreen = mode == ChatSurfaceMode.FullScreen
-    val progress = rememberSurfaceMorphProgress(mode)
+    val presented = remember { PresentedFraction(morphTarget(mode)) }
+    val progress = rememberSurfaceMorphProgress(mode, presented)
     val phase = surfaceMorphPhase(progress, mode)
     val fraction: () -> Float = remember(progress) { { progress.value } }
-    val morph = remember(fraction, phase) { SurfaceMorph(fraction, morphing = phase == SurfaceMorphPhase.Morphing) }
+    val morph = remember(fraction, phase) {
+        SurfaceMorph(fraction, morphing = phase == SurfaceMorphPhase.Morphing, onPlaced = { presented.value = it })
+    }
     val showDocked = remember(progress, fullScreen) { derivedStateOf { !fullScreen || progress.value < 1f } }
     val showPage = remember(progress, fullScreen) { derivedStateOf { fullScreen || progress.value > 0f } }
     return SurfaceMorphLayers(morph, showDocked, showPage)
@@ -97,10 +100,15 @@ internal fun rememberSurfaceMorphLayers(mode: ChatSurfaceMode): SurfaceMorphLaye
  * Under reduced motion it jumps.
  */
 @Composable
-private fun rememberSurfaceMorphProgress(mode: ChatSurfaceMode): Animatable<Float, AnimationVector1D> {
+private fun rememberSurfaceMorphProgress(
+    mode: ChatSurfaceMode,
+    presented: PresentedFraction,
+): Animatable<Float, AnimationVector1D> {
     val reducedMotion = LocalReducedMotion.current
     val fullScreen = mode == ChatSurfaceMode.FullScreen
-    val progress = remember { Animatable(morphTarget(mode)) }
+    // The old tween can tick before recomposition cancels it. Start the new leg at the last
+    // fraction read by the layers, not that as-yet unpresented animation sample.
+    val progress = remember(fullScreen, reducedMotion) { Animatable(if (reducedMotion) morphTarget(mode) else presented.value) }
     LaunchedEffect(fullScreen, reducedMotion) {
         val target = morphTarget(mode)
         if (reducedMotion) {
@@ -112,6 +120,8 @@ private fun rememberSurfaceMorphProgress(mode: ChatSurfaceMode): Animatable<Floa
     }
     return progress
 }
+
+private class PresentedFraction(var value: Float)
 
 /** Settled in a mode, or on the way; reduced motion is always settled in the presented mode. */
 @Composable
@@ -145,7 +155,11 @@ private fun morphTarget(mode: ChatSurfaceMode): Float {
  * of the morph relayouts and redraws without recomposing; [morphing] changes at the two ends.
  */
 @Immutable
-internal class SurfaceMorph(val fraction: () -> Float, val morphing: Boolean) {
+internal class SurfaceMorph(
+    val fraction: () -> Float,
+    val morphing: Boolean,
+    val onPlaced: (Float) -> Unit = {},
+) {
     /** The page layer's alpha now: it fades in over the last share of the morph. */
     fun pageAlpha(): Float {
         val share = ChatMotionTokens.SurfaceMorph.CROSSFADE_FRACTION

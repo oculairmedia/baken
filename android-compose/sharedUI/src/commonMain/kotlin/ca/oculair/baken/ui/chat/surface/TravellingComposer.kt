@@ -62,13 +62,16 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, fo
         val page = frame.mode == ChatSurfaceMode.FullScreen
         val keyboard = LocalChatKeyboardLift.current
         val foot: (() -> Dp)? = if (page) ({ keyboard.value }) else null
+        val panel = if (touchStyle()) null else frame.dock
         CompositionLocalProvider(
             LocalChatKeyboardLift provides rememberUpdatedState(0.dp),
             LocalMinimisedBarLayout provides if (page && !morph.morphing) null else anchors.mini,
             LocalComposerCompanion provides ((page || morph.morphing) && LocalComposerCompanion.current),
             LocalBarTravel provides morph.fraction,
         ) {
-            ComposerOverlay(anchors, morph, foot, folded) { ComposerPanel(frame, frame.mode, Modifier.fillMaxWidth()) }
+            ComposerOverlay(anchors, morph, foot, folded, panel?.let { PanelEndpoint(it, keyboard) }) {
+                ComposerPanel(frame, frame.mode, Modifier.fillMaxWidth())
+            }
         }
     }
 }
@@ -80,6 +83,7 @@ private fun ComposerOverlay(
     morph: SurfaceMorph,
     footLift: (() -> Dp)?,
     folded: Boolean,
+    panel: PanelEndpoint?,
     content: @Composable () -> Unit,
 ) {
     val hidden = footLift == null && !morph.morphing && folded
@@ -89,9 +93,11 @@ private fun ComposerOverlay(
         val page = morph.fraction() == 1f && !morph.morphing
         val measured = if (page) children.single().measure(Constraints.fixedWidth(area.maxWidth)) else null
         if (measured != null) anchors.height = measured.height
+        val panelBounds = panel?.bounds(this, area, morph)
         layout(area.maxWidth, area.maxHeight) {
+            morph.onPlaced(morph.fraction())
             val foot = footLift?.let { Rect(0f, 0f, area.maxWidth.toFloat(), area.maxHeight - it().toPx()) }
-            val target = anchors.target(coordinates, morph.fraction(), foot) ?: return@layout
+            val target = panelBounds ?: anchors.target(coordinates, morph.fraction(), foot) ?: return@layout
             // Both desktop anchors already grow with the panel. Move the full-page
             // column inset with them instead of snapping to a cap halfway through.
             val excess = (area.maxWidth - ChatColumnMaxWidth.roundToPx()).coerceAtLeast(0)
@@ -102,14 +108,14 @@ private fun ComposerOverlay(
             val width = ((target.width - 2 * inset) / scale).roundToInt().coerceAtLeast(1)
             val bar = measured ?: children.single().measure(Constraints.fixedWidth(width))
             anchors.height = bar.height
-            val top = target.bottom - bar.height * scale
+            val top = target.bottom - bar.height
             bar.placeWithLayer((target.left + inset).roundToInt(), top.roundToInt()) {
                 alpha = anchors.opacityAt(morph.fraction())
                 clip = card != null && morph.fraction() == 0f
                 shape = CardClip((card?.height ?: target.height) / scale)
                 scaleX = scale
                 scaleY = scale
-                transformOrigin = TransformOrigin(0f, 0f)
+                transformOrigin = TransformOrigin(0f, 1f)
             }
         }
     }
@@ -121,4 +127,18 @@ private class CardClip(private val height: Float) : androidx.compose.ui.graphics
         layoutDirection: androidx.compose.ui.unit.LayoutDirection,
         density: androidx.compose.ui.unit.Density,
     ) = androidx.compose.ui.graphics.Outline.Rectangle(Rect(0f, (size.height - height).coerceAtLeast(0f), size.width, size.height))
+}
+
+/** Both desktop anchors move themselves. Sampling either before its sibling has been placed
+ * mixes the previous frame's panel position with this frame's column inset. */
+private class PanelEndpoint(val dock: ChatDockState, val keyboard: androidx.compose.runtime.State<Dp>) {
+    fun bounds(density: androidx.compose.ui.unit.Density, area: Constraints, morph: SurfaceMorph): Rect? = with(density) {
+        if (!morph.morphing) return null
+        val width = area.maxWidth.toDp().value
+        val height = (area.maxHeight.toDp() - keyboard.value).value.coerceAtLeast(0f)
+        val docked = dock.rectIn(width, height)
+        val page = ca.oculair.baken.ui.chat.session.ChatDockRect(0f, 0f, width, height)
+        val rect = morphRect(docked, page, morph.fraction())
+        Rect(rect.left.dp.toPx(), rect.top.dp.toPx(), rect.right.dp.toPx(), rect.bottom.dp.toPx())
+    }
 }
