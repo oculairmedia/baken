@@ -602,7 +602,11 @@ object ConversationAdminHandlers {
             accepted
         }.orEmpty()
         if (images.isEmpty()) return row
-        val textParts = if (content is JsonArray) content.toList() else listOf(JsonObject(mapOf("type" to JsonPrimitive("text"), "text" to (content ?: JsonPrimitive("")))))
+        val textParts = if (content is JsonArray) {
+            content.toList()
+        } else {
+            listOf(JsonObject(mapOf("type" to JsonPrimitive("text"), "text" to (content ?: JsonPrimitive("")))))
+        }
         return JsonObject(row + ("content" to JsonArray(textParts + images)))
     }
 
