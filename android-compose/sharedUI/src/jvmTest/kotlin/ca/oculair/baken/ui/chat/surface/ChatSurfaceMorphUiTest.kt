@@ -310,6 +310,21 @@ class ChatSurfaceMorphUiTest {
         measureTravel(phone = true)
     }
 
+    /** Held sideways the screen is wider than the chat column, and the bar still runs from edge to edge. */
+    @Test
+    fun sidewaysPhoneKeepsOneFieldAndTheFullWidth() = runDesktopComposeUiTest(width = 844, height = 390) {
+        measureTravel(phone = true)
+    }
+
+    @Test
+    fun sidewaysPhoneBarSpansTheFullChat() = runDesktopComposeUiTest(width = 844, height = 390) {
+        show(initial = ChatSurfacePresentation.ChatFirst, phone = true)
+        settle()
+        val bar = onNodeWithTag(ComposerTestTags.TOUCH_BAR).fetchSemanticsNode().boundsInRoot
+        assertEquals(0f, bar.left, 1f)
+        assertEquals(844f, bar.right, 1f)
+    }
+
     private fun ComposeUiTest.measureTravel(phone: Boolean) {
         val harness = show(phone = phone)
         if (phone) {
