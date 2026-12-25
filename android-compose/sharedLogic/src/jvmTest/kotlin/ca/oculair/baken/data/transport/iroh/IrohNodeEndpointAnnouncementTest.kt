@@ -38,6 +38,7 @@ class IrohNodeEndpointAnnouncementTest {
             withTimeout(10.seconds) {
                 while (socket !in endpoint.addr().directAddresses()) delay(50.milliseconds)
             }
+            assertTrue(socket in endpoint.addr().directAddresses())
         } finally {
             endpoint.release()
         }
