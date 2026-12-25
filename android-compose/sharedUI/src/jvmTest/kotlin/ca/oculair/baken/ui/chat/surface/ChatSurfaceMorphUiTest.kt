@@ -4,7 +4,6 @@ package ca.oculair.baken.ui.chat.surface
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -13,6 +12,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.geometry.Rect
+import ca.oculair.baken.ui.host.LettaHost
+import ca.oculair.baken.ui.host.ProvideLettaHost
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.assertIsFocused
@@ -24,7 +27,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.DpRect
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import ca.oculair.baken.data.model.UiMessage
@@ -56,6 +58,8 @@ class ChatSurfaceMorphUiTest {
         ),
     )
 
+    private val draft = "one\ntwo\nthree"
+
     private class Harness(initial: ChatSurfacePresentation) {
         var presentation by mutableStateOf(initial)
         var geometry by mutableStateOf(ChatDockGeometry(anchorX = 0.2f, anchorY = 0.6f, widthDp = 420f, heightDp = 300f))
@@ -71,13 +75,14 @@ class ChatSurfaceMorphUiTest {
         initial: ChatSurfacePresentation = ChatSurfacePresentation.CanvasFirst,
         reducedMotion: Boolean = false,
         withCanvas: Boolean = true,
-        draft: String = "",
+        phone: Boolean = false,
     ): Harness {
         val harness = Harness(initial)
-        setPointerContent {
+        setContent {
+            ProvideLettaHost(if (phone) LettaHost.Touch else LettaHost.Pointer) {
             CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
                 MaterialTheme {
-                    Box(Modifier.size(width = 1000.dp, height = 800.dp).testTag(ROOT_TAG)) {
+                    Box(Modifier.fillMaxSize().testTag(ROOT_TAG)) {
                         ChatSurface(
                             port = ChatSurfaceUiTest.TestPort(ready, ChatComposerUiState(text = draft, canSend = true)),
                             presentation = harness.presentation,
@@ -91,33 +96,97 @@ class ChatSurfaceMorphUiTest {
                 }
             }
         }
+        }
         waitForIdle()
         mainClock.autoAdvance = false
         return harness
     }
 
     @Test
-    fun oneFieldAcrossTravelAndReversal() = runComposeUiTest {
-        val harness = show(draft = "one\ntwo\nthree")
+    fun lateAnchorResumesWhereTheFieldWaited() {
+        val track = ca.oculair.baken.ui.chat.surface.composer.chatbar.ComposerTrack()
+        val dock = Rect(20f, 20f, 80f, 80f)
+        val page = Rect(0f, 0f, 100f, 100f)
+        assertEquals(dock, track.place(dock, null, 0f))
+        assertEquals(dock, track.place(dock, null, 0.6f))
+        assertEquals(dock, track.place(dock, page, 0.6f))
+        assertEquals(10f, track.place(dock, page, 0.8f)?.left ?: -1f, 0.001f)
+        assertEquals(page, track.place(null, page, 1f))
+        assertEquals(page, track.place(null, page, 0.3f))
+        assertEquals(page, track.place(dock, page, 0.3f))
+        assertEquals(dock, track.place(dock, null, 0f))
+    }
+
+    @Test
+    fun oneFieldAcrossTravelAndReversal() = runDesktopComposeUiTest(width = 1200, height = 800) {
+        measureTravel(phone = false)
+    }
+
+    @Test
+    fun phoneCardKeepsOneField() = runDesktopComposeUiTest(width = 390, height = 844) {
+        measureTravel(phone = true)
+    }
+
+    private fun ComposeUiTest.measureTravel(phone: Boolean) {
+        val harness = show(phone = phone)
+        if (phone) {
+            onNodeWithTag(TOUCH_HEAD_TAG).performClick()
+            settle()
+        }
         val field = onNode(hasTestTag(ComposerTestTags.INPUT) or hasTestTag(ComposerTestTags.DOCKED_INPUT))
         field.requestFocus().performTextInputSelection(TextRange(5))
+        settle()
         val id = field.fetchSemanticsNode().id
         val frames = ChatMotionTokens.SurfaceMorph.MILLIS / 16 + 4
+        var fullDistances: List<Float>? = null
         fun sample(intent: ChatSurfaceIntent, count: Int) {
+            val samples = mutableListOf(barParts())
             harness.raise(intent)
             repeat(count) {
                 mainClock.advanceTimeBy(16)
                 val node = field.assertIsFocused().fetchSemanticsNode()
                 assertEquals(id, node.id)
                 assertEquals(TextRange(5), node.config[SemanticsProperties.TextSelectionRange])
-                onNodeWithTag(ComposerTestTags.TOUCH_PLUS).assertExists()
-                onNodeWithTag(ComposerTestTags.SEND_SLOT).assertExists()
+                assertEquals(draft, node.config[SemanticsProperties.EditableText].text)
+                samples.add(barParts())
             }
+            fullDistances = checkTravel("phone=$phone $intent frames=$count", samples, fullDistances)
         }
         sample(ChatSurfaceIntent.Expand, frames)
         sample(ChatSurfaceIntent.Collapse, frames)
-        sample(ChatSurfaceIntent.Expand, frames / 2)
-        sample(ChatSurfaceIntent.Collapse, frames)
+        for (turn in listOf(0.3f, 0.7f)) {
+            sample(ChatSurfaceIntent.Expand, (frames * turn).toInt())
+            sample(ChatSurfaceIntent.Collapse, frames)
+        }
+    }
+
+    private fun ComposeUiTest.barParts(): List<Rect> {
+        val bar = hasTestTag(ComposerTestTags.CARD) or hasTestTag(ComposerTestTags.DOCKED_BAR) or hasTestTag(ComposerTestTags.TOUCH_BAR)
+        val field = hasTestTag(ComposerTestTags.INPUT) or hasTestTag(ComposerTestTags.DOCKED_INPUT)
+        return listOf(bar, field, hasTestTag("composer-leading"), hasTestTag(ComposerTestTags.TOUCH_PLUS),
+            hasTestTag(ComposerTestTags.SEND_SLOT)).map { onNode(it).fetchSemanticsNode().boundsInRoot }
+    }
+
+    private fun checkTravel(label: String, samples: List<List<Rect>>, reference: List<Float>?): List<Float> {
+        val edges = samples.map { parts -> parts.flatMap { listOf(it.left, it.top, it.right, it.bottom) } }
+        val steps = edges.zipWithNext { before, after -> before.zip(after) { a, b -> b - a } }
+        val distances = edges.first().zip(edges.last()) { a, b -> b - a }
+        val largest = steps.map { row -> row.maxOf { abs(it) } }
+        println("$label distance=${distances.maxOf { abs(it) }} largest=${largest.max()} frame=${largest.indexOf(largest.max()) + 1}")
+        val range = reference ?: distances
+        for ((i, distance) in distances.withIndex()) {
+            val limit = 2f + abs(range[i]) * steepestStep() * 1.5f
+            assertTrue(steps.all { abs(it[i]) <= limit }, "$label edge=$i limit=$limit: ${steps.map { it[i] }}")
+            val direction = if (distance < 0) -1 else 1
+            assertTrue(steps.all { it[i] * direction >= -2f }, "$label edge=$i reversed: ${steps.map { it[i] }}")
+        }
+        return range
+    }
+
+    private fun steepestStep(): Float {
+        val easing = ChatMotionTokens.SurfaceMorph.easing
+        val duration = ChatMotionTokens.SurfaceMorph.MILLIS.toFloat()
+        return (0..duration.toInt() - 16).maxOf { easing.transform((it + 16) / duration) - easing.transform(it / duration) }
     }
 
     private fun ComposeUiTest.settle() {

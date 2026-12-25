@@ -20,11 +20,50 @@ internal class ComposerAnchors<T : Any> {
         return root?.localBoundingBoxOf(node, clipBounds = false)
     }
 
+    private val track = ComposerTrack()
+
     fun target(progress: Float): Rect? {
         val from = bounds(dock)
         val to = bounds(page)
-        if (from == null) return to
-        if (to == null) return from
-        return lerp(from, to, progress)
+        return track.place(from, to, progress)
+    }
+}
+
+/** A late layer joins at the current rectangle, not at its nominal point along the trip. */
+internal class ComposerTrack {
+    private var last: Rect? = null
+    private var waiting = false
+    private var resume: Rect? = null
+    private var pivot = 0f
+
+    fun place(from: Rect?, to: Rect?, progress: Float): Rect? {
+        val next = when {
+            progress <= 0f -> endpoint(from)
+            progress >= 1f -> endpoint(to)
+            from == null || to == null -> {
+                waiting = true
+                last ?: from ?: to
+            }
+            else -> follow(from, to, progress)
+        }
+        last = next
+        return next
+    }
+
+    private fun endpoint(rect: Rect?): Rect? {
+        waiting = false
+        resume = null
+        return rect
+    }
+
+    private fun follow(from: Rect, to: Rect, progress: Float): Rect {
+        if (waiting) {
+            pivot = progress
+            resume = last
+            waiting = false
+        }
+        val origin = resume ?: return lerp(from, to, progress)
+        return if (progress < pivot) lerp(from, origin, progress / pivot)
+        else lerp(origin, to, (progress - pivot) / (1f - pivot))
     }
 }

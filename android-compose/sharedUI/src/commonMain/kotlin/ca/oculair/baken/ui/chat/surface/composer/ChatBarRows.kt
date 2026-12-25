@@ -100,7 +100,7 @@ internal fun ChatBarRows(
         modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focused = false }.focusGroup(),
     ) {
         if (expanded) Box(Modifier.layoutId(ChatBarPart.Controls).testTag(ComposerTestTags.CONTROLS))
-        Row(Modifier.layoutId(ChatBarPart.Leading), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.layoutId(ChatBarPart.Leading).testTag("composer-leading"), verticalAlignment = Alignment.CenterVertically) {
             LeadingPlace(model, page)
             plus()
         }
