@@ -132,7 +132,8 @@ private fun panelEndpoint(
     keyboard: androidx.compose.runtime.State<Dp>,
     morph: SurfaceMorph,
 ): (androidx.compose.ui.unit.Density.(Constraints) -> Rect?)? {
-    if (!morph.morphing && (dock.geometry.collapsed || dock.foldFrom != null || dock.snapping)) return null
+    val movingDock = dock.geometry.collapsed || dock.foldFrom != null || dock.snapping
+    if (!morph.morphing && movingDock) return null
     return { area ->
         val width = area.maxWidth.toDp().value
         val height = (area.maxHeight.toDp() - keyboard.value).value.coerceAtLeast(0f)
