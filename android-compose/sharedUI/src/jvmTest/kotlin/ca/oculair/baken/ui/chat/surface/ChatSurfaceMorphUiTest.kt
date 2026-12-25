@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -63,6 +65,8 @@ class ChatSurfaceMorphUiTest {
         ),
     )
 
+    private var direction = LayoutDirection.Ltr
+    private var staged = false
     private var warning: ContextWindowUsageState? = null
     private val image = MessageContentPart.Image(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "image/png",
@@ -88,11 +92,12 @@ class ChatSurfaceMorphUiTest {
         phone: Boolean = false,
     ): Harness {
         val harness = Harness(initial)
-        val port = ChatSurfaceUiTest.TestPort(ready, ChatComposerUiState(text = draft, canSend = true, contextUsage = warning))
+        val composer = ChatComposerUiState(text = draft, canSend = true, contextUsage = warning)
+        val port = ChatSurfaceUiTest.TestPort(ready, if (staged) composer.copy(attachments = persistentListOf(image)) else composer)
         harness.port = port
         setContent {
             ProvideLettaHost(if (phone) LettaHost.Touch else LettaHost.Pointer) {
-            CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+            CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalLayoutDirection provides direction) {
                 MaterialTheme {
                     Box(Modifier.fillMaxSize().testTag(ROOT_TAG)) {
                         ChatSurface(
@@ -196,6 +201,24 @@ class ChatSurfaceMorphUiTest {
     }
 
     @Test
+    fun stagedImageTravelsInRtl() = runDesktopComposeUiTest(width = 1200, height = 800) {
+        staged = true
+        direction = LayoutDirection.Rtl
+        measureTravel(phone = false)
+    }
+
+    @Test
+    fun fieldCanTakeFocusHalfway() = runDesktopComposeUiTest(width = 1200, height = 800) {
+        val harness = show()
+        harness.raise(ChatSurfaceIntent.Expand)
+        halfway()
+        val field = onNode(hasTestTag(ComposerTestTags.INPUT) or hasTestTag(ComposerTestTags.DOCKED_INPUT))
+        val id = field.performClick().fetchSemanticsNode().id
+        settle()
+        assertEquals(id, field.assertIsFocused().fetchSemanticsNode().id)
+    }
+
+    @Test
     fun oneFieldAcrossTravelAndReversal() = runDesktopComposeUiTest(width = 1200, height = 800) {
         measureTravel(phone = false)
     }
@@ -226,6 +249,7 @@ class ChatSurfaceMorphUiTest {
                 assertEquals(id, node.id)
                 assertEquals(TextRange(5), node.config[SemanticsProperties.TextSelectionRange])
                 assertEquals(draft, node.config[SemanticsProperties.EditableText].text)
+                if (staged) onNodeWithTag(ComposerTestTags.ATTACHMENTS).assertExists()
                 samples.add(barParts())
             }
             fullDistances = checkTravel("phone=$phone $intent frames=$count", samples, fullDistances)
