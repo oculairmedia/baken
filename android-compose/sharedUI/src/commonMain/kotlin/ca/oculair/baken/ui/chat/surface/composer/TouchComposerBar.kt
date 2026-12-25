@@ -1,10 +1,7 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
-import ca.oculair.baken.ui.components.field.lettaFieldTopLine
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -12,7 +9,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,12 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.focusGroup
-import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarPlacement
-import ca.oculair.baken.ui.components.field.lettaField
-import ca.oculair.baken.ui.components.field.lettaFieldBorder
-import ca.oculair.baken.ui.components.field.rememberLettaField
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -69,12 +58,6 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.draw.drawBehind
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
 import ca.oculair.baken.ui.theme.lettaPageGutter
 import ca.oculair.baken.ui.components.attached.LettaAttachedStatusFrame
@@ -155,77 +138,9 @@ private fun TouchAttachments(model: ComposerModel) {
     }
 }
 
-/** The bar's look, at rest or engaged. */
-@Immutable
-private class TouchBarLook(val corner: Dp, val elevation: Dp, val color: Color)
-
-/** The bar is engaged while it has focus or something to send; its corners, elevation and fill ease between the two looks. */
-@Composable
-private fun animatedTouchBarLook(model: ComposerModel, focused: Boolean): TouchBarLook {
-    val scheme = MaterialTheme.colorScheme
-    val drafted = model.composer.text.isNotBlank() || model.composer.attachments.isNotEmpty()
-    val engaged = focused || drafted
-    val spec = if (LocalReducedMotion.current) snap() else tween<Dp>(LettaMotionTokens.CHIP_MILLIS)
-    val corner by animateDpAsState(
-        if (engaged) TouchComposerDimens.engagedCorner else TouchComposerDimens.restingCorner,
-        spec,
-        label = "touchBarCorner",
-    )
-    val elevation by animateDpAsState(
-        if (engaged) TouchComposerDimens.engagedElevation else TouchComposerDimens.restingElevation,
-        spec,
-        label = "touchBarElevation",
-    )
-    val color by animateColorAsState(
-        if (engaged) scheme.surfaceContainer else scheme.surfaceContainerLow,
-        chipSpec(),
-        label = "touchBarColor",
-    )
-    return TouchBarLook(corner, elevation, color)
-}
-
-/** The bar's surface, easing from its resting to its engaged look: top corners only, or all four while it is floating. */
-@Composable
-private fun TouchBarSurface(
-    model: ComposerModel,
-    surface: BarSurface,
-    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val field = rememberLettaField()
-    val state = field.state()
-    val look = animatedTouchBarLook(model, field.focused)
-    val gutter = if (touchStyle()) lettaPageGutter(wide = false) else TouchComposerDimens.horizontalPadding
-    val vertical = if (touchStyle()) LettaDimens.Space.sm else LettaDimens.Space.xs
-    val padding = vertical to vertical
-    val shape = barShape(surface, look.corner)
-    val page = LocalBarTravel.current ?: { if (surface.placement == BarPlacement.Card) 0f else 1f }
-    val tag = when {
-        touchStyle() -> ComposerTestTags.TOUCH_BAR
-        surface.backToChat -> ComposerTestTags.DOCKED_BAR
-        else -> ComposerTestTags.CARD
-    }
-    Surface(
-        // Voice mode's outline follows the bar's shape: the bar runs flush to the screen's sides and
-        // bottom, so what shows is a glowing top edge and its rounded corners.
-        modifier = Modifier.fillMaxWidth().lettaField(field, state).focusGroup()
-            .then(if (touchStyle()) Modifier.lettaFieldTopLine(state, look.corner) else Modifier)
-            .composerOutline(shape, model.uiState).testTag(tag),
-        shape = shape,
-        border = if (touchStyle()) null else lettaFieldBorder(state),
-        color = Color.Transparent,
-        contentColor = scheme.onSurface,
-        tonalElevation = look.elevation,
-    ) {
-        Column(Modifier.fillMaxWidth().drawBehind { drawRect(look.color, alpha = page()) }.padding(horizontal = gutter)) {
-            TouchBarContent(model, padding, content)
-        }
-    }
-}
-
 /** The chips' easing: their own duration, or none under reduced motion. */
 @Composable
-private fun <T> chipSpec(): AnimationSpec<T> {
+internal fun <T> chipSpec(): AnimationSpec<T> {
     return if (LocalReducedMotion.current) snap() else tween(LettaMotionTokens.CHIP_MILLIS)
 }
 
@@ -349,7 +264,7 @@ private fun TouchTrailingSlot(model: ComposerModel, voiceMode: Boolean) {
 
 /** The call strip while voice mode runs; otherwise the prompt's own row. */
 @Composable
-private fun TouchBarContent(
+internal fun TouchBarContent(
     model: ComposerModel,
     padding: Pair<Dp, Dp>,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
@@ -388,21 +303,6 @@ private fun touchVoiceModeSheetItem(): TouchSheetItem? {
 @Composable
 private fun BarSurface.needsVoiceSheet(width: Dp): Boolean =
     touchStyle() && backToChat && touchFieldWidth(width, 4) < TouchComposerDimens.minFieldWidth
-
-@Composable
-private fun barShape(surface: BarSurface, radius: Dp): Shape {
-    val travel = LocalBarTravel.current
-    val flush = barPlacement(null, false) == BarPlacement.Flush
-    return remember(radius, flush, travel, surface.placement) {
-        object : Shape {
-            override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-                val page = travel?.invoke() ?: if (surface.placement == BarPlacement.Flush) 1f else 0f
-                val foot = if (flush) radius * (1f - page) else radius
-                return RoundedCornerShape(radius, radius, foot, foot).createOutline(size, layoutDirection, density)
-            }
-        }
-    }
-}
 
 @Composable
 private fun BarStatuses(model: ComposerModel, content: @Composable () -> Unit) {
