@@ -206,7 +206,9 @@ data class LocalTranscriptContext(
 
     /** Folds transcript entries, in file order, into the in-context set. */
     internal class Builder {
-        private data class Entry(val id: String?, val message: JsonObject, val weight: Long)
+        private data class RetainedWeight(val bytes: Long)
+
+        private data class Entry(val id: String?, val message: JsonObject, val weight: RetainedWeight)
 
         private val entries = mutableListOf<Entry>()
         private var summary: JsonObject? = null
@@ -220,18 +222,18 @@ data class LocalTranscriptContext(
         }
 
         private var summaryWeight = 0L
-        val retainedBytes: Long get() = summaryWeight + entries.sumOf { it.weight }
+        val retainedBytes: Long get() = summaryWeight + entries.sumOf { it.weight.bytes }
 
         fun acceptLine(line: String) {
             val entry = line.trim().takeIf { it.isNotEmpty() }
                 ?.let { runCatching { lenient.parseToJsonElement(it) }.getOrNull() as? JsonObject }
             if (entry != null) {
                 // Charge even collapsed values conservatively; discarded entries stop counting.
-                accept(entry, line.length * 128L + 512)
+                accept(entry, RetainedWeight(line.length * 128L + 512))
             }
         }
 
-        private fun accept(entry: JsonObject, weight: Long) {
+        private fun accept(entry: JsonObject, weight: RetainedWeight) {
             when (entry.text("type")) {
                 "message" -> (entry["message"] as? JsonObject)?.let { addMessage(entry.text("id"), it, weight) }
                 "compaction" -> (entry["message"] as? JsonObject)?.let { compact(it, entry.text("firstKeptEntryId"), weight) }
@@ -239,7 +241,7 @@ data class LocalTranscriptContext(
             }
         }
 
-        private fun addMessage(entryId: String?, message: JsonObject, weight: Long) {
+        private fun addMessage(entryId: String?, message: JsonObject, weight: RetainedWeight) {
             if (message.isCompactionSummary()) {
                 compact(message, firstKeptEntryId = null, weight = weight)
                 return
@@ -247,13 +249,13 @@ data class LocalTranscriptContext(
             entries += Entry(entryId, message.withoutImageBytes(), weight)
         }
 
-        private fun compact(summaryMessage: JsonObject, firstKeptEntryId: String?, weight: Long) {
+        private fun compact(summaryMessage: JsonObject, firstKeptEntryId: String?, weight: RetainedWeight) {
             val keptFrom = firstKeptEntryId?.let { id -> entries.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
             val kept = keptFrom?.let { entries.subList(it, entries.size).toList() }.orEmpty()
             entries.clear()
             entries += kept
             summary = summaryMessage.withoutImageBytes()
-            summaryWeight = weight
+            summaryWeight = weight.bytes
             firstPostCompaction = kept.size
         }
 

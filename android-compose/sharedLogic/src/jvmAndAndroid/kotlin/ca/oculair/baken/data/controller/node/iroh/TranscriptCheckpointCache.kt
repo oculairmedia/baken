@@ -47,17 +47,22 @@ internal class TranscriptCheckpointCache(
         if (old != null && before.matches(old.stamp)) {
             old.context?.let { return Read(it, "hit", "none") }
         }
-        val result = try {
-            RandomAccessFile(file, "r").use { input -> scan(input, file, before, old) }
-        } catch (_: java.io.EOFException) {
-            null
-        } catch (_: java.io.FileNotFoundException) {
-            null
-        }
-        if (result != null) return result
+        val result = tryScan(file, before, old)
+        return result ?: readUnstable(file, maxBytes)
+    }
+
+    private fun tryScan(file: File, before: BasicFileAttributes, old: Checkpoint?): Read? = try {
+        RandomAccessFile(file, "r").use { input -> scan(input, file, before, old) }
+    } catch (_: java.io.EOFException) {
+        null
+    } catch (_: java.io.FileNotFoundException) {
+        null
+    }
+
+    private fun readUnstable(file: File, maxBytes: Long): Read? {
         entries.remove(file.path)
-        if (file.length() > maxBytes) return null
         val size = file.length()
+        if (size > maxBytes) return null
         val start = System.nanoTime()
         val context = BoundedTranscriptReader.readTranscriptContext(file, maxInlineChars)
         return Read(context, "full", "unstable", parsed = size, parseMs = elapsed(start))
@@ -76,11 +81,11 @@ internal class TranscriptCheckpointCache(
         val fold = resume?.fold?.copy() ?: LocalTranscriptContext.Builder()
         val digest = validation.digest
         val start = System.nanoTime()
-        scanRange(input, startOffset, end, digest, fold)
+        scanRange(input, ByteRange(startOffset, end), digest, fold)
         val prefix = digest.digest()
         // The original full reader accepts a valid row at EOF. Project it without checkpointing it.
         val context = if (end == before.size()) fold.build() else fold.copy().also {
-            scanRange(input, end, before.size(), null, it)
+            scanRange(input, ByteRange(end, before.size()), null, it)
         }.build()
         val after = attributes(file)
         if (after == null || !before.matches(after)) return null
@@ -126,16 +131,17 @@ internal class TranscriptCheckpointCache(
         }
     }
 
+    private data class ByteRange(val start: Long, val end: Long)
+
     private fun scanRange(
         input: RandomAccessFile,
-        from: Long,
-        end: Long,
+        range: ByteRange,
         digest: MessageDigest?,
         fold: LocalTranscriptContext.Builder,
     ) {
-        input.seek(from)
+        input.seek(range.start)
         val stream = object : InputStream() {
-            private var left = end - from
+            private var left = range.end - range.start
             override fun read(): Int {
                 val b = ByteArray(1)
                 return if (read(b, 0, 1) < 0) -1 else b[0].toInt() and 255
