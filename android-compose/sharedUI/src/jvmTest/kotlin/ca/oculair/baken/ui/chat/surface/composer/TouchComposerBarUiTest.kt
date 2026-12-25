@@ -59,7 +59,7 @@ class TouchComposerBarUiTest {
     private fun androidx.compose.ui.test.ComposeUiTest.openChatBar(text: String): MutableInteractionSource {
         val timeline = MutableInteractionSource()
         setContent {
-            CompositionLocalProvider(LocalComposerTimeline provides timeline) {
+            CompositionLocalProvider(LocalComposerFocusHandoff provides ComposerFocusHandoff(timeline)) {
                 TouchPanel(ComposerInputs(composer = ready(text), actions = RecordingChatActions(), inChat = true))
             }
         }
