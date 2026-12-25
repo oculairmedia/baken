@@ -2,6 +2,15 @@
 
 package ca.oculair.baken.ui.chat.surface.timeline
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -120,8 +129,10 @@ class TimelineDockedPromptImageUiTest {
     private val inPinnedCopy = hasAnyAncestor(hasTestTag(ChatTimelineTags.PINNED_PROMPT))
 
     /** The pinned copy's image grid, in root px; null while nothing is pinned. */
-    private fun ComposeUiTest.pinnedImage(): Rect? = onAllNodes(hasTestTag(ChatRowTestTags.IMAGE_GRID) and inPinnedCopy, useUnmergedTree = true)
-        .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+    private fun ComposeUiTest.pinnedImage(): Rect? = onAllNodes(
+        hasTestTag(ChatRowTestTags.IMAGE_GRID) and inPinnedCopy,
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
 
     /** The prompt row's own image grid in the list (hidden while the copy stands in for it). */
     private fun ComposeUiTest.rowImage(): Rect? = onAllNodes(
@@ -271,6 +282,27 @@ class TimelineDockedPromptImageUiTest {
         }
     }
 
+    /** The docked copy lies over the list: a finger on it must move the conversation, as anywhere else in it. */
+    @Test
+    fun aSwipeOnTheDockedPromptScrollsTheConversation() = runComposeUiTest {
+        listState = LazyListState()
+        show(listState)
+        dockFully()
+        val drags = mutableListOf<Interaction>()
+        val watching = CoroutineScope(Dispatchers.Unconfined).launch { listState.interactionSource.interactions.toList(drags) }
+        val before = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        onNodeWithTag(ChatTimelineTags.PINNED_PROMPT).performTouchInput {
+            swipe(start = center, end = center - Offset(0f, SWIPE_PX), durationMillis = 300)
+        }
+        waitForIdle()
+        watching.cancel()
+        val after = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        // The list is reversed: a finger going up reads on toward the newest, so the position falls.
+        val towardNewest = compareValuesBy(after, before, { it.first }, { it.second }) < 0
+        assertTrue(towardNewest, "a swipe up on the docked prompt reads on: $before -> $after")
+        assertTrue(drags.any { it is DragInteraction.Start }, "the list reports the drag, so an empty chat bar can rest: $drags")
+    }
+
     /** The pinned copy's bubble, in root px. */
     private fun ComposeUiTest.pinnedBubble(trace: ((String) -> Unit)? = null): Rect? {
         val node = onAllNodes(
@@ -411,6 +443,7 @@ class TimelineDockedPromptImageUiTest {
         const val TOLERANCE_PX = 1.5f
         const val ASPECT_TOLERANCE = 0.05f
         const val HELD_STEPS = 8
+        const val SWIPE_PX = 240f
         const val MAX_STEPS = 200
     }
 }
