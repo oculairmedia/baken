@@ -113,6 +113,17 @@ class ChatSurfaceMorphUiTest {
     }
 
     @Test
+    fun foldingTheCardHidesTheLiveField() = runDesktopComposeUiTest(width = 390, height = 844) {
+        show(phone = true)
+        onNodeWithTag(TOUCH_HEAD_TAG).performClick()
+        settle()
+        onNodeWithTag(ComposerTestTags.DOCKED_INPUT).assertExists()
+        onNodeWithTag(BUBBLE_COLLAPSE_TAG).performClick()
+        settle()
+        onNodeWithTag(ComposerTestTags.DOCKED_INPUT).assertDoesNotExist()
+    }
+
+    @Test
     fun openingChatNeedsNoClockTickToPlaceItsField() = runComposeUiTest {
         mainClock.autoAdvance = false
         show(initial = ChatSurfacePresentation.ChatFirst)

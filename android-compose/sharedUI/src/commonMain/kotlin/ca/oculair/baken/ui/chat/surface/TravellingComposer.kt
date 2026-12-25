@@ -13,6 +13,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -68,7 +69,9 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, la
 
 @Composable
 private fun ComposerOverlay(anchors: ComposerAnchors<MinimisedBarLayout>, morph: SurfaceMorph, content: @Composable () -> Unit) {
-    val root = Modifier.fillMaxSize().onPlaced { anchors.root = it }
+    val hidden = !morph.morphing && anchors.dock == null && anchors.page == null
+    val semantics = if (hidden) Modifier.clearAndSetSemantics {} else Modifier
+    val root = Modifier.fillMaxSize().then(semantics).onPlaced { anchors.root = it }
     Layout({ Box(Modifier.testTag("composer-live-stack")) { content() } }, root) { children, area ->
         val page = morph.fraction() == 1f && !morph.morphing
         val measured = if (page) children.single().measure(Constraints.fixedWidth(area.maxWidth)) else null
