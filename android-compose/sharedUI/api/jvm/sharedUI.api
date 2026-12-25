@@ -12948,6 +12948,8 @@ public final class ca/oculair/baken/ui/theme/TouchComposerDimens {
 	public final fun getHorizontalPadding-D9Ej5fM ()F
 	public final fun getItemSpacing-D9Ej5fM ()F
 	public final fun getMinFieldWidth-D9Ej5fM ()F
+	public final fun getRestingBarPadding-D9Ej5fM ()F
+	public final fun getRestingBarSpacing-D9Ej5fM ()F
 	public final fun getRestingCorner-D9Ej5fM ()F
 	public final fun getRestingElevation-D9Ej5fM ()F
 	public final fun getRestingVerticalPadding-D9Ej5fM ()F
