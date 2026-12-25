@@ -57,12 +57,23 @@ import ca.oculair.baken.ui.shell.sideview.ProvideShellReplication
 import ca.oculair.baken.ui.theme.SharedMaterialTheme
 import java.io.File
 import javax.imageio.ImageIO
+import ca.oculair.baken.ui.components.field.LettaFieldState
+import ca.oculair.baken.ui.components.field.LettaFieldStateKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class DynamicChatBarTest {
+    @Test
+    fun outlineFollowsFieldFocus() = runDesktopComposeUiTest(width = 360, height = 640) {
+        panel()
+        fun outline() = onNodeWithTag(ComposerTestTags.TOUCH_BAR).fetchSemanticsNode().config[LettaFieldStateKey]
+        assertEquals(LettaFieldState.Rest, outline())
+        onNodeWithTag(ComposerTestTags.INPUT).performClick()
+        assertEquals(LettaFieldState.Focus, outline())
+    }
+
     private val agent = AgentId("agent-a")
     private val placement = MutableStateFlow<AgentReplication?>(null)
     private val streaming = MutableStateFlow(false)

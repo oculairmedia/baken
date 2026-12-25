@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -44,7 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusGroup
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarPlacement
+import ca.oculair.baken.ui.components.field.lettaField
+import ca.oculair.baken.ui.components.field.lettaFieldBorder
+import ca.oculair.baken.ui.components.field.rememberLettaField
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -89,7 +94,7 @@ import org.jetbrains.compose.resources.stringResource
  * of the screen: the gesture bar draws over its padding.
  */
 
-private val TouchFieldStyle = ComposerFieldStyle(
+internal val TouchFieldStyle = ComposerFieldStyle(
     testTag = ComposerTestTags.INPUT,
     maxHeight = ChatComposerDimens.promptMaxHeight,
     singleLine = false,
@@ -118,16 +123,20 @@ internal fun TouchComposerBar(
     val modePicker = remember { TouchModePicker() }
     val baseItems = touchSheetItems(model, onAttachImage, onPermissionMode = { modePicker.open = true })
     BoxWithConstraints(modifier.fillMaxWidth()) {
+        val surface = BarSurface(
+            placement = if (floating) BarPlacement.Floating else BarPlacement.Flush,
+            showCanvas = model.offersOpenCanvas && !touchStyle(),
+        )
         val controls = listOf(leading != null, baseItems.isNotEmpty()).count { it }
         val voiceInSlot = touchVoiceModeInSlot(maxWidth, controls, model.dynamicBar)
         val sheetItems = if (voiceInSlot || !hasVoiceMode()) baseItems else baseItems + listOfNotNull(touchVoiceModeSheetItem())
         Column(Modifier.fillMaxWidth().then(touchBarSwipe(model))) {
             TouchAttachments(model)
             LettaAttachedStatusFrame(statuses, shape = chatBottomBarShape(TouchComposerDimens.cornerReach)) {
-                TouchBarSurface(model, floating) {
+                TouchBarSurface(model, surface) {
                     val plus = @Composable { TouchPlus(model, sheetItems, modePicker, onOpenSheet = { sheetOpen = true }) }
                     if (model.dynamicBar) {
-                        ChatBarRows(model, TouchFieldStyle, plus) { TouchTrailingSlot(model, voiceMode = voiceInSlot) }
+                        ChatBarRows(model, surface, plus) { TouchTrailingSlot(model, voiceMode = voiceInSlot) }
                         return@TouchBarSurface
                     }
                     leading?.invoke()
@@ -236,16 +245,17 @@ private fun animatedTouchBarLook(model: ComposerModel, focused: Boolean): TouchB
     return TouchBarLook(corner, elevation, color)
 }
 
-/** The bar's surface, easing from its resting to its engaged look: top corners only, or all four while it is [floating]. */
+/** The bar's surface, easing from its resting to its engaged look: top corners only, or all four while it is floating. */
 @Composable
 private fun TouchBarSurface(
     model: ComposerModel,
-    floating: Boolean,
+    surface: BarSurface,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var focused by remember { mutableStateOf(false) }
-    val look = animatedTouchBarLook(model, focused)
+    val field = rememberLettaField()
+    val state = field.state()
+    val look = animatedTouchBarLook(model, field.focused)
     val (gutter, padding, shape) = if (!model.dynamicBar) {
         Triple(TouchComposerDimens.horizontalPadding, touchBarPadding(), chatBottomBarShape(look.corner))
     } else {
@@ -254,14 +264,15 @@ private fun TouchBarSurface(
         } else {
             TouchComposerDimens.horizontalPadding to LettaDimens.Space.xs
         }
-        Triple(inset, vertical to vertical, if (floating) RoundedCornerShape(look.corner) else chatBottomBarShape(look.corner))
+        Triple(inset, vertical to vertical, if (surface.placement == BarPlacement.Floating) RoundedCornerShape(look.corner) else chatBottomBarShape(look.corner))
     }
     Surface(
         // Voice mode's outline follows the bar's shape: the bar runs flush to the screen's sides and
         // bottom, so what shows is a glowing top edge and its rounded corners.
-        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus }
+        modifier = Modifier.fillMaxWidth().lettaField(field, state).focusGroup()
             .composerOutline(shape, model.uiState).testTag(ComposerTestTags.TOUCH_BAR),
         shape = shape,
+        border = lettaFieldBorder(state),
         color = look.color,
         contentColor = scheme.onSurface,
         tonalElevation = look.elevation,

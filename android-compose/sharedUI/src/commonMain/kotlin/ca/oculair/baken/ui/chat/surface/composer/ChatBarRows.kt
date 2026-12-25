@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -76,7 +77,7 @@ private val TouchSpacing = ChatBarSpacing(
 @Composable
 internal fun ChatBarRows(
     model: ComposerModel,
-    style: ComposerFieldStyle,
+    surface: BarSurface,
     plus: @Composable () -> Unit,
     trailing: @Composable () -> Unit,
 ) {
@@ -99,7 +100,7 @@ internal fun ChatBarRows(
     ) {
         if (expanded) Box(Modifier.layoutId(ChatBarPart.Controls).testTag(ComposerTestTags.CONTROLS))
         Row(Modifier.layoutId(ChatBarPart.Leading), verticalAlignment = Alignment.CenterVertically) {
-            if (model.offersOpenCanvas && !touch) {
+            if (surface.showCanvas) {
                 ComposerShowCanvasButton(onShowCanvas = { model.onIntent(ChatSurfaceIntent.OpenCanvas) })
             }
             plus()
@@ -107,11 +108,11 @@ internal fun ChatBarRows(
         Box(Modifier.layoutId(ChatBarPart.Field)) {
             ComposerTextField(
                 model,
-                style.copy(imeSend = touch),
+                TouchFieldStyle.copy(imeSend = touch, maxLines = surface.maxLines),
                 Modifier.onFocusChanged { if (it.isFocused) focused = true },
             )
         }
-        model.composer.permissionMode?.takeIf { expanded || showsMode }?.let { mode ->
+        model.composer.permissionMode?.takeIf { surface.permissionMode && (expanded || showsMode) }?.let { mode ->
             Box(Modifier.layoutId(ChatBarPart.Mode).graphicsLayer { growIn(progress.value) }) {
                 ComposerPermissionModeLine(mode, model.actions::setPermissionMode, compact = true)
             }
