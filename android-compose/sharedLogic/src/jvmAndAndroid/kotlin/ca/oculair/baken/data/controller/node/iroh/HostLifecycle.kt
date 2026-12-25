@@ -109,24 +109,15 @@ internal class HostLifecycle(
         val process: suspend () -> Unit = {
             if (received.processLifecycle(key, ::status, ::finish)) accepted(knownTurn(key))
         }
-        if (deferFrame(key, frame, process)) return@withLock false
+        tails.blockerOf(key, holders, frame) { knownTurn(key) }?.let { blocked ->
+            tails.appendHeld(key, holders, blocked to process)
+            return@withLock false
+        }
         process()
         !frame.isLifecycle()
     }
 
     private val knownTurn: (AppServerRuntimeScope) -> AppServerTurnId? = { leases[it] ?: awaitingEnd[it] }
-
-    private val deferFrame: suspend (AppServerRuntimeScope, AppServerInboundFrame, suspend () -> Unit) -> Boolean =
-        defer@{ key, frame, process ->
-            val active = holders[key].orEmpty()
-            val present = active.toSet()
-            active.forEach { it.first(frame, knownTurn(key)) }
-            if (frame is AppServerInboundFrame.TurnFinished) tails.drainReady(key, active)
-            val blocked: (Set<LifecycleHolder>) -> Boolean = { frame.needsHolder(knownTurn(key), present.intersect(it)) }
-            if (tails[key].isNullOrEmpty() && !blocked(active)) return@defer false
-            tails.appendHeld(key, holders, blocked to process)
-            true
-        }
 
     /** Every collector owns one release; disconnect retires all outstanding tokens. */
     suspend fun hold(runtime: AppServerRuntimeScope, input: MessageId? = null): suspend () -> Unit {

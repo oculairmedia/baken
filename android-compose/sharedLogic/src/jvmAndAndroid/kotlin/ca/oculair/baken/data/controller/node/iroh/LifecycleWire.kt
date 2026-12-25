@@ -144,6 +144,21 @@ internal suspend fun MutableMap<AppServerRuntimeScope, ArrayDeque<HeldLifecycleF
     drainHeld(key, holders)
 }
 
+/** What holds [frame] back, or null when it may run now. [turn] is read again: draining can change it. */
+internal suspend fun MutableMap<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>.blockerOf(
+    key: AppServerRuntimeScope,
+    holders: MutableMap<AppServerRuntimeScope, MutableSet<LifecycleHolder>>,
+    frame: AppServerInboundFrame,
+    turn: () -> AppServerTurnId?,
+): ((Set<LifecycleHolder>) -> Boolean)? {
+    val active = holders[key].orEmpty()
+    val present = active.toSet()
+    active.forEach { it.first(frame, turn()) }
+    if (frame is AppServerInboundFrame.TurnFinished) drainReady(key, active)
+    val blocked: (Set<LifecycleHolder>) -> Boolean = { frame.needsHolder(turn(), present.intersect(it)) }
+    return blocked.takeUnless { this[key].isNullOrEmpty() && !blocked(active) }
+}
+
 internal suspend fun MutableMap<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>.drainHeld(
     key: AppServerRuntimeScope,
     holders: MutableMap<AppServerRuntimeScope, MutableSet<LifecycleHolder>>,
