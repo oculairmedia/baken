@@ -59,6 +59,36 @@ class DisplayedStopControllerTest {
         runCurrent()
     }
 
+    @Test fun joiningPlainStopHoldsThroughSharedAnswer() = runTest {
+        start()
+        val first = async { controller.stopRunning() }
+        runCurrent()
+        val holds = mutableListOf<String>()
+        controller.press(t) {
+            holds += "installed"
+            val settle: suspend (Boolean) -> Unit = { keep -> holds += "settled:$keep" }
+            settle
+        }
+        runCurrent()
+        assertEquals(listOf("installed"), holds)
+        show(StopAvailability.Idle)
+        answer(StopAnswer.Accepted)
+        assertEquals(RunningReplyStop.Accepted, first.await())
+        assertEquals(listOf("installed", "settled:true"), holds)
+        assertEquals(1, calls.size)
+    }
+
+    @Test fun joiningAfterPendingReturnsPending() = runTest {
+        start()
+        failRefresh = true
+        val first = async { controller.stopRunning() }
+        runCurrent()
+        answer(StopAnswer.Pending)
+        assertEquals(RunningReplyStop.Pending, first.await())
+        assertEquals(RunningReplyStop.Pending, controller.stopRunning())
+        assertEquals(1, calls.size)
+    }
+
     @Test fun sendNowJoinsExactStopAndDoesNotRetarget() = runTest {
         start()
         val first = async { controller.stopRunning() }

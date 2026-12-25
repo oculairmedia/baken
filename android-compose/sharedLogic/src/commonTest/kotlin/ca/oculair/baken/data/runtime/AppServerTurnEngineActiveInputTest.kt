@@ -61,6 +61,30 @@ class AppServerTurnEngineActiveInputTest {
         }
     }
 
+    @Test fun uncertainAbortCleansOnlyEarlierInputs() = runTest {
+        val removedItems = mutableListOf<String>()
+        val turn = startHeldTurn {
+            removed = { removedItems += it }
+            abort = { error("lost abort answer") }
+        }
+        try {
+            val target = requireNotNull(turn.engine.captureActiveTurnInputTarget(initial, ownerMessage))
+            assertIs<ActiveTurnInputSubmission.Accepted>(turn.engine.submitInputToActiveTurn(followUp("before", "before"), target))
+            assertFailsWith<IllegalStateException> { turn.engine.abort(null) }
+            assertFollowUpStillAccepted(turn)
+            turn.client.emitUpdateQueue(QueueUpdateFixture.of(
+                QueueItemFixture("pre-abort", "before", paused = true),
+                QueueItemFixture("post-abort", "follow-up"),
+            ))
+            runCurrent()
+            turn.client.emit(frames.turnFinished(TestRun("run-1"), 1).copy(stopReason = "cancelled"))
+            runCurrent()
+            assertEquals(listOf("pre-abort"), removedItems)
+        } finally {
+            turn.job.cancel()
+        }
+    }
+
     @Test
     fun unsuccessfulAbortAllowsFollowUp() = runTest {
         val turn = startHeldTurn {
@@ -301,11 +325,16 @@ class AppServerTurnEngineActiveInputTest {
         }
         val engine = AppServerTurnEngine(
             client = object : AppServerClient by client {
+                override suspend fun removeQueueItem(command: AppServerCommand.RemoveQueueItem): AppServerInboundFrame.RemoveQueueItemResponse {
+                    config.removed?.invoke(command.itemId)
+                    return AppServerInboundFrame.RemoveQueueItemResponse(command.requestId, success = true, itemId = command.itemId)
+                }
                 override suspend fun abort(command: AppServerCommand.AbortMessage) =
                     config.abort?.invoke(command) ?: client.abort(command)
             },
             requestIdFactory = { "active-input-request" },
             connectionGenerationProvider = { config.generationProvider() },
+            queueHygieneScope = backgroundScope,
             turnIdleTimeoutMs = 60_000L,
             nowMs = { testScheduler.currentTime },
         )
@@ -321,6 +350,7 @@ class AppServerTurnEngineActiveInputTest {
     private class EngineConfig {
         var generationProvider: () -> Long = { 0L }
         var ackGate: CompletableDeferred<AppServerInboundFrame.InputAccepted>? = null
+        var removed: ((String) -> Unit)? = null
         var supportsAck = true
         var abort: (suspend (AppServerCommand.AbortMessage) -> AppServerInboundFrame.AbortMessageResponse)? = null
     }

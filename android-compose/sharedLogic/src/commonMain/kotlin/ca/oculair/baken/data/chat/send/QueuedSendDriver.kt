@@ -243,12 +243,10 @@ internal class QueuedSendDriver(
     private suspend fun settleSendNow(conversationId: QueueConversationId, answer: RunningReplyStop?) {
         requestingSteer.remove(conversationId)
         val terminal = steerTerminal.remove(conversationId)
-        when {
-            answer == RunningReplyStop.Refused -> turns.steerRefused(conversationId)
-            terminal || answer == RunningReplyStop.Idle || answer == RunningReplyStop.Stale -> {
-                queue.releaseOtherClientHold(conversationId)
-                drainLocked(conversationId)
-            }
+        if (answer == RunningReplyStop.Refused) turns.steerRefused(conversationId)
+        if (terminal || answer == RunningReplyStop.Idle || answer == RunningReplyStop.Stale) {
+            queue.releaseOtherClientHold(conversationId)
+            drainLocked(conversationId)
         }
     }
 

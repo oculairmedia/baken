@@ -248,10 +248,12 @@ internal class TurnBoundaryGate {
 private fun isIdle(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean =
     frame.loopStatus.status == TurnBoundaryGate.LOOP_WAITING_ON_INPUT && frame.loopStatus.activeRunIds.isEmpty()
 
-private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean = when (frame.loopStatus.status) {
-    LoopPhase.Indeterminate.wire -> false
-    TurnBoundaryGate.LOOP_WAITING_ON_INPUT -> frame.loopStatus.activeRunIds.isNotEmpty()
-    else -> true
+private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean {
+    return when (frame.loopStatus.status) {
+        LoopPhase.Indeterminate.wire -> false
+        TurnBoundaryGate.LOOP_WAITING_ON_INPUT -> frame.loopStatus.activeRunIds.isNotEmpty()
+        else -> true
+    }
 }
 
 /**

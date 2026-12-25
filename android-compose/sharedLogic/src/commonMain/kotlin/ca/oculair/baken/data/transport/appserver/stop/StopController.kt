@@ -32,8 +32,9 @@ internal class StopController(private val scope: CoroutineScope, availability: F
     val state = button.asStateFlow()
     private val refusals = Channel<StopAnswer.Refused>(Channel.UNLIMITED)
     val notices = refusals.receiveAsFlow()
-    private val events = Channel<() -> Unit>(Channel.UNLIMITED)
+    private val events = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private val sending = mutableMapOf<DisplayedStop, CompletableDeferred<StopAnswer>>()
+    private val joiningHolds = mutableMapOf<DisplayedStop, suspend (Boolean) -> Unit>()
     private val observed = MutableStateFlow<StopAvailability?>(null)
     private var visible: StopAvailability = StopAvailability.Idle
     private var stopping: DisplayedStop? = null
@@ -105,14 +106,14 @@ internal class StopController(private val scope: CoroutineScope, availability: F
     }
 
     @OptIn(ExperimentalUuidApi::class)
-    private fun begin(
+    private suspend fun begin(
         handle: DisplayedStop,
         hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)?,
         waiter: CompletableDeferred<StopAnswer>? = null,
     ) {
         val existing = sending[handle]
         if (existing != null || handle == stopping) {
-            if (waiter != null) scope.launch { waiter.complete(existing?.await() ?: StopAnswer.Accepted) }
+            join(handle, existing, hold, waiter)
             return
         }
         val completion = CompletableDeferred<StopAnswer>(scope.coroutineContext[Job])
@@ -128,12 +129,28 @@ internal class StopController(private val scope: CoroutineScope, availability: F
         scope.launch {
             val settle = hold?.invoke(handle.conversation)
             val answer = handle.endpoint.stop(handle.agent, handle.conversation, handle.turn, key)
-            settle?.invoke(answer == StopAnswer.Accepted || answer == StopAnswer.Pending)
+            settle?.invoke(answer.keepsHold())
             events.send {
-                finish(handle, key, answer, notify = waiter == null)
+                val joinedHold = joiningHolds.remove(handle)
+                joinedHold?.invoke(answer.keepsHold())
+                finish(handle, key, answer, notify = waiter == null || joinedHold != null)
                 completion.complete(answer)
             }
         }
+    }
+
+    private suspend fun join(
+        handle: DisplayedStop,
+        existing: CompletableDeferred<StopAnswer>?,
+        hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)?,
+        waiter: CompletableDeferred<StopAnswer>?,
+    ) {
+        val settled = if (retry?.first == handle) StopAnswer.Pending else StopAnswer.Accepted
+        if (hold != null && handle !in joiningHolds) {
+            val settle = hold(handle.conversation)
+            if (existing == null) settle(settled.keepsHold()) else joiningHolds[handle] = settle
+        }
+        if (waiter != null) scope.launch { waiter.complete(existing?.await() ?: settled) }
     }
 
     private fun finish(handle: DisplayedStop, key: RequestId, answer: StopAnswer, notify: Boolean) {
@@ -190,3 +207,5 @@ private data class ControllerStopOffer(
 ) : ChatStop.Offered {
     override fun press() = controller.press(handle, hold)
 }
+
+private fun StopAnswer.keepsHold() = this == StopAnswer.Accepted || this == StopAnswer.Pending
