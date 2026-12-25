@@ -89,6 +89,9 @@ internal fun ChatBarRows(
     ComposerModelPickerHost(model)
     val touch = touchStyle()
     var focused by remember { mutableStateOf(false) }
+    // A click through the desktop voice card still focuses the editor. Do not grow an
+    // empty editor underneath the active call; typing a draft still opens it normally.
+    val voice = ca.oculair.baken.ui.chat.voice.LocalVoiceMode.current
     val expanded = focused || model.holdsDraft
     val progress = chatBarProgress(expanded)
     // Stays through the way back, so it can shrink out; the boolean changes only at the two ends.
@@ -118,7 +121,9 @@ internal fun ChatBarRows(
                     surface.fieldHeight,
                     page = page,
                 ),
-                Modifier.onFocusChanged { if (it.isFocused) focused = true },
+                Modifier.onFocusChanged {
+                    if (it.isFocused) focused = touch || voice?.state?.value?.active != true
+                },
             )
         }
         model.composer.permissionMode?.takeIf { expanded || showsMode }?.let { mode ->
