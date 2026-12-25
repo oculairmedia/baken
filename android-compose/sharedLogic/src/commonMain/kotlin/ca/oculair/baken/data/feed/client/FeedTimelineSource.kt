@@ -141,7 +141,7 @@ class FeedTimelineSource(
                 turns?.let { it.retireFeedTurns(checkNotNull(coroutineContext[Job])) }
                 openTurns.clearReports()
                 opening.finish(false, metrics.value.pagesRead)
-                lease?.let { HeldFeeds.release(it, image) }
+                lease?.let { it.release(image) }
             }
         }
     }
@@ -350,7 +350,8 @@ class FeedTimelineSource(
         }
 
         private fun FeedTimelineSource.resume() {
-            val (slot, detached) = HeldFeeds.take(link, agentId, viewedAs)
+            val session = link as? FeedBackend ?: return
+            val (slot, detached) = session.feeds?.take(session.backend ?: return, agentId, viewedAs) ?: return
             lease = slot
             image = detached ?: return
             opening.held = true

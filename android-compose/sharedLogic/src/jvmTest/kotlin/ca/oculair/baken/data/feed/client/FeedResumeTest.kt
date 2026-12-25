@@ -31,6 +31,7 @@ import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import kotlinx.coroutines.flow.Flow
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -56,7 +57,9 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         },
     )
 
-    private inner class Journal(device: FeedLink, override val backend: Any = Any()) : FeedLink by device, FeedBackend {
+    private var sequence = 0
+    private var session: HeldFeeds? = null
+    private inner class Journal(device: FeedLink, override val backend: String?, override val feeds: HeldFeeds) : FeedLink by device, FeedBackend {
         val log = MutableList(1200) { text("cm-1", "lm-1", "Hello", it + 1) }
         val offsets = mutableListOf<Int>()
         var delivered = 0
@@ -93,7 +96,10 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         }
     }
 
-    private fun TestScope.host(key: Any = Any()) = Journal(RouterFeedHost(backgroundScope).device("phone"), key)
+    private fun TestScope.host(key: String? = "host-${sequence++}"): Journal {
+        val feeds = session ?: HeldFeeds(backgroundScope).also { session = it }
+        return Journal(RouterFeedHost(backgroundScope).device("phone"), key, feeds)
+    }
 
     private suspend fun TestScope.open(link: Journal, agent: AgentId = Ids.agent): CanonicalTimelinePresentation {
         val coordinator = CanonicalTimelineCoordinator(InMemoryTimelineStore(), LedgerPages())
@@ -110,7 +116,7 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
     private suspend fun TestScope.prime(link: Journal) {
         val first = open(link)
         tick(30000)
-        check(first.live.value.isNotEmpty())
+        assertTrue(first.live.value.isNotEmpty())
         first.close()
         runCurrent()
         link.offsets.clear()
@@ -123,15 +129,15 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         val link = host()
         prime(link)
         for (held in listOf(true, false)) {
-            if (!held) HeldFeeds.clear()
+            if (!held) link.feeds.clear()
             val start = testScheduler.currentTime
             val view = open(link)
             if (!held) {
                 tick(29999)
-                check(view.live.value.isEmpty())
+                assertTrue(view.live.value.isEmpty())
                 tick(1)
             }
-            check(view.live.value.isNotEmpty())
+            assertTrue(view.live.value.isNotEmpty())
             val ms = testScheduler.currentTime - start
             if (held) tick()
             assertEquals(if (held) 1 else 6, link.offsets.size)
@@ -167,7 +173,7 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         for (error in listOf("unavailable", "timeout", "forbidden")) {
             link.refusal = error
             val view = open(link)
-            check(view.live.value.isNotEmpty())
+            assertTrue(view.live.value.isNotEmpty())
             tick()
             assertEquals(error == "forbidden", view.live.value.isEmpty())
             view.close()
@@ -175,7 +181,7 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         }
         link.refusal = null
         val fresh = open(link)
-        check(fresh.live.value.isEmpty())
+        assertTrue(fresh.live.value.isEmpty())
         assertEquals(0, link.offsets.last())
         fresh.close()
     }
@@ -185,20 +191,40 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         val link = host()
         prime(link)
         val other = open(host())
-        check(other.live.value.isEmpty())
+        assertTrue(other.live.value.isEmpty())
         other.close()
         val second = open(link, AgentId("agent-other"))
-        check(second.live.value.isEmpty())
+        assertTrue(second.live.value.isEmpty())
         second.close()
         runCurrent()
         val restored = open(host(link.backend))
-        check(restored.live.value.isNotEmpty())
+        assertTrue(restored.live.value.isNotEmpty())
         restored.close()
         runCurrent()
         ca.oculair.baken.data.platform.MemoryPressure.emit(ca.oculair.baken.data.platform.MemoryPressureLevel.CRITICAL)
+        runCurrent()
         val cold = open(link)
-        check(cold.live.value.isEmpty())
+        assertTrue(cold.live.value.isEmpty())
         cold.close()
+    }
+
+    @Test
+    fun transportReplacementSharesOnlyWithinSession() = runTest {
+        val initial = host()
+        prime(initial)
+        val replaced = open(host(initial.backend))
+        assertTrue(replaced.live.value.isNotEmpty(), "a replacement channel uses the session image")
+        replaced.close()
+        runCurrent()
+        session = HeldFeeds(backgroundScope)
+        val fresh = open(host(initial.backend))
+        assertTrue(fresh.live.value.isEmpty(), "same backend in another session must not inherit rows")
+        fresh.close()
+        val unknown = host(null)
+        prime(unknown)
+        val missing = open(unknown)
+        assertTrue(missing.live.value.isEmpty(), "no cache without host identity")
+        missing.close()
     }
 
     @Test
@@ -216,12 +242,12 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         assertEquals(2, events.count { it.attrs["caught_up_ms"]?.numberOrNull?.toLong() == -1L })
         val next = open(link)
         assertEquals(1, link.active)
-        check(next.live.value.isNotEmpty())
+        assertTrue(next.live.value.isNotEmpty())
         next.close()
         runCurrent()
         val switched = open(host())
         tick()
-        check(switched.live.value.isEmpty())
+        assertTrue(switched.live.value.isEmpty())
         assertEquals(0, link.active)
         switched.close()
     }
@@ -232,15 +258,15 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         link.log[1199] = approval()
         val first = open(link)
         tick(30000)
-        check(first.hasApproval())
-        check(link.reports.isNotEmpty())
+        assertTrue(first.hasApproval())
+        assertTrue(link.reports.isNotEmpty())
         first.close()
         runCurrent()
         link.reports.clear()
         link.refusal = "unavailable"
         val waiting = open(link)
         tick()
-        check(!waiting.hasApproval() && link.reports.isEmpty())
+        assertTrue(!waiting.hasApproval() && link.reports.isEmpty())
         waiting.close()
         runCurrent()
         link.refusal = null
@@ -249,14 +275,14 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
             put("terminal_observed", true)
         })
         val view = open(link)
-        check(!view.hasApproval())
+        assertTrue(!view.hasApproval())
         tick()
-        check(!view.hasApproval()) { "approval visible before the last page" }
-        check(link.reports.isEmpty()) { "turn reported before the last page" }
+        assertTrue(!view.hasApproval(), "approval visible before the last page")
+        assertTrue(link.reports.isEmpty(), "turn reported before the last page")
         tick()
         assertMatchesFresh(view, link)
-        check(link.reports.isEmpty()) { "terminal turn reported as running: ${link.reports}" }
-        check(view.live.value.flatMap { it.messagesInOrder() }.any { it.content.contains("new") })
+        assertTrue(link.reports.isEmpty(), "terminal turn reported as running: ${link.reports}")
+        assertTrue(view.live.value.flatMap { it.messagesInOrder() }.any { it.content.contains("new") })
         view.close()
     }
 
@@ -272,7 +298,7 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         assertEquals(listOf(1200), link.offsets)
         assertEquals(3, link.delivered)
         val visible = view.live.value.flatMap { it.messagesInOrder() }.joinToString { it.content }
-        check("final" in visible && "another" in visible)
+        assertTrue("final" in visible && "another" in visible)
         view.close()
     }
 
@@ -284,10 +310,10 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
             prime(link)
         }
         val evicted = open(links.first())
-        check(evicted.live.value.isEmpty())
+        assertTrue(evicted.live.value.isEmpty())
         evicted.close()
         val recent = open(links.last())
-        check(recent.live.value.isNotEmpty())
+        assertTrue(recent.live.value.isNotEmpty())
         recent.close()
     }
 

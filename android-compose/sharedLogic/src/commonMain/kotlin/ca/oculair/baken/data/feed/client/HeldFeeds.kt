@@ -6,11 +6,13 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
+import kotlinx.coroutines.launch
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
 internal interface FeedBackend {
-    val backend: Any
+    val backend: String?
+    val feeds: HeldFeeds?
 }
 
 internal class FeedImage(agent: AgentId, journal: ConversationId) {
@@ -22,15 +24,27 @@ internal class FeedImage(agent: AgentId, journal: ConversationId) {
 }
 
 /** Only detached images cross the lock. A replaced lease cannot write back after logout or a newer open. */
-internal object HeldFeeds : SynchronizedObject() {
-    private const val COUNT = 8
-    private const val BYTES = 48L * 1024 * 1024
-    private val slots = linkedMapOf<Triple<Any, AgentId, ConversationId>, Lease>()
+internal class HeldFeeds(scope: kotlinx.coroutines.CoroutineScope) : SynchronizedObject() {
+    private companion object {
+        const val COUNT = 8
+        const val BYTES = 48L * 1024 * 1024
+    }
+    data class Key(val backend: String, val agent: AgentId, val conversation: ConversationId)
+    private val pressure = lazy {
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            ca.oculair.baken.data.platform.MemoryPressure.levels.collect { clear() }
+        }
+    }
+    private var retired = false
+    private val slots = linkedMapOf<Key, Lease>()
 
-    class Lease(val key: Triple<Any, AgentId, ConversationId>, var image: FeedImage?)
+    inner class Lease(val key: Key, var image: FeedImage?) {
+        fun release(image: FeedImage) = this@HeldFeeds.release(this, image)
+    }
 
-    fun take(link: FeedLink, agent: AgentId, conversation: ConversationId): Pair<Lease, FeedImage?> = synchronized(this) {
-        val key = Triple((link as? FeedBackend)?.backend ?: link, agent, conversation)
+    fun take(backend: String, agent: AgentId, conversation: ConversationId): Pair<Lease, FeedImage?> = synchronized(this) {
+        if (!retired) pressure.value
+        val key = Key(backend, agent, conversation)
         val old = slots.remove(key)
         Lease(key, null).also { slots[key] = it }.let { it to old?.image }
     }
@@ -45,7 +59,7 @@ internal object HeldFeeds : SynchronizedObject() {
     }
 
     private fun store(lease: Lease, image: FeedImage) {
-        if (slots[lease.key] === lease) {
+        if (!retired && pressure.value.isActive && slots[lease.key] === lease) {
             slots.remove(lease.key)
             if (image.follower.cursor != null && image.bytes <= BYTES) {
                 lease.image = image
@@ -61,6 +75,12 @@ internal object HeldFeeds : SynchronizedObject() {
             dropped(if (idle.size > COUNT) "count" else "bytes")
             slots.remove(idle.removeAt(0).key)
         }
+    }
+
+    fun close() = synchronized(this) {
+        retired = true
+        if (pressure.isInitialized()) pressure.value.cancel()
+        slots.clear()
     }
 
     fun clear() = synchronized(this) { slots.clear() }

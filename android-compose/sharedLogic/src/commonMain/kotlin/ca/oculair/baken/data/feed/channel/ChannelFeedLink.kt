@@ -34,9 +34,21 @@ import kotlinx.serialization.json.JsonObject
 /** The feed link over a session's channel transport: one `admin_rpc` per read, and the host's `feed_delta` pushes. */
 fun channelFeedLink(transport: IChannelTransport): FeedLink = ChannelFeedLink(transport)
 
+/** Carries the backend session across presentations without retaining the underlying channel in the cache. */
+fun sessionFeedTransport(
+    transport: IChannelTransport,
+    session: ca.oculair.baken.data.presence.ActiveTurnSession?,
+): IChannelTransport = SessionFeedTransport(transport, session?.heldFeeds)
+
+private class SessionFeedTransport(
+    val channel: IChannelTransport,
+    val feeds: ca.oculair.baken.data.feed.client.HeldFeeds?,
+) : IChannelTransport by channel
+
 private class ChannelFeedLink(
     private val transport: IChannelTransport,
-    override val backend: Any = transport.hostNodeId ?: Any(),
+    override val feeds: ca.oculair.baken.data.feed.client.HeldFeeds? = null,
+    override val backend: String? = transport.hostNodeId,
 ) : FeedLink, ca.oculair.baken.data.feed.client.FeedBackend {
     override val hostCapabilities: Set<String> get() = transport.hostCapabilities
 
@@ -90,27 +102,26 @@ fun channelFeedRows(
     transport: IChannelTransport,
     agent: ca.oculair.baken.data.model.AgentId,
     conversation: ca.oculair.baken.data.model.ConversationId,
-): ca.oculair.baken.data.feed.client.FeedRowsFactory? = routedFeedRows(transport, agent, conversation, transport.hostNodeId ?: Any())
+): ca.oculair.baken.data.feed.client.FeedRowsFactory? = routedFeedRows(transport, agent, conversation)
 
 private fun routedFeedRows(
     transport: IChannelTransport,
     agent: ca.oculair.baken.data.model.AgentId,
     conversation: ca.oculair.baken.data.model.ConversationId,
-    backend: Any,
 ): ca.oculair.baken.data.feed.client.FeedRowsFactory? {
-    val primary = fixedFeedRows(transport, agent, conversation, backend) ?: return null
+    val session = transport as? SessionFeedTransport
+    val primary = fixedFeedRows(transport, agent, conversation, session?.feeds) ?: return null
     val route = transport.activeTurnEvents as? AttachedFeeds ?: return primary
     return { scope ->
         val presented = MutableStateFlow<List<ca.oculair.baken.data.chat.projection.ChatRenderItem>?>(null)
         scope.launch {
             route.feedTransport(agent to conversation).distinctUntilChanged().flatMapLatest { selected ->
                 flow {
-                    val routeKey = if (selected === transport) backend else selected.hostNodeId ?: Any()
                     val generation = FeedRouteGeneration()
-                    val holder = selected.takeUnless { it === transport }?.let(::archiveReader)
+                    val holder = selected.takeUnless { it === (session?.channel ?: transport) }?.let(::archiveReader)
                     emit(RoutedFeedRows<ChatRenderItem>(generation, holder, null))
                     coroutineScope {
-                        val factory = selected.state.mapNotNull { fixedFeedRows(selected, agent, conversation, routeKey) }.first()
+                        val factory = selected.state.mapNotNull { fixedFeedRows(selected, agent, conversation, session?.feeds) }.first()
                         emitAll(factory(this).filterNotNull().map { RoutedFeedRows(generation, holder, it) })
                     }
                 }
@@ -124,9 +135,9 @@ private fun fixedFeedRows(
     transport: IChannelTransport,
     agent: ca.oculair.baken.data.model.AgentId,
     conversation: ca.oculair.baken.data.model.ConversationId,
-    backend: Any,
+    feeds: ca.oculair.baken.data.feed.client.HeldFeeds?,
 ) = ca.oculair.baken.data.feed.client.FeedTimelineSource.rowsFor(
-    ChannelFeedLink(transport, backend), agent, conversation, transport.activeTurnEvents,
+    ChannelFeedLink(transport, feeds), agent, conversation, transport.activeTurnEvents,
 )
 
 /** [channelFeedRows] for the conversation a ledger [scope] names, over [transport] when there is one; null keeps the ledger. */
@@ -138,7 +149,6 @@ fun channelFeedRows(
     transport ?: return null
     return routedFeedRows(
         transport, ca.oculair.baken.data.model.AgentId(agent), ca.oculair.baken.data.model.ConversationId(scope.conversationId),
-        scope.backendId,
     )
 }
 

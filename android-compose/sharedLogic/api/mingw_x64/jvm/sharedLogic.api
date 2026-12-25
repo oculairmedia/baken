@@ -27884,6 +27884,7 @@ public final class ca/oculair/baken/data/feed/channel/ChannelFeedLinkKt {
 	public static final fun channelFeedRows-xwndXyo (Lca/oculair/baken/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
 	public static final fun channelFeedTimelineSource-TejSXFo (Lca/oculair/baken/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function2;)Lca/oculair/baken/data/feed/client/FeedTimelineSource;
 	public static synthetic fun channelFeedTimelineSource-TejSXFo$default (Lca/oculair/baken/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lca/oculair/baken/data/feed/client/FeedTimelineSource;
+	public static final fun sessionFeedTransport (Lca/oculair/baken/data/transport/api/IChannelTransport;Lca/oculair/baken/data/presence/ActiveTurnSession;)Lca/oculair/baken/data/transport/api/IChannelTransport;
 }
 
 public final class ca/oculair/baken/data/feed/client/FeedFollower {

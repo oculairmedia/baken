@@ -1,12 +1,12 @@
 package ca.oculair.baken.data.feed.client
 
 import ca.oculair.baken.data.controller.node.iroh.feed.Conv
-import ca.oculair.baken.data.controller.node.iroh.feed.RouterFeedHost
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.feed.wire.FeedCursor
 import ca.oculair.baken.data.feed.wire.FeedDelta
 import ca.oculair.baken.data.feed.wire.FeedPage
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -35,35 +35,34 @@ class FeedImageBudgetTest {
             image.turns.apply(delta)
         }
         image.rows = image.projector.items()
-        check(image.rows.isNotEmpty())
+        assertTrue(image.rows.isNotEmpty())
         image.follower.onPage(FeedPage("snapshot", null, FeedCursor(1, 750), 1, 750, false, emptyList()))
         return image
     }
 
     @Test
     fun streamedImageAndByteEviction() = runTest {
-        HeldFeeds.clear()
-        val host = RouterFeedHost(backgroundScope)
-        val links = List(6) { host.device("phone-$it") }
+        val feeds = HeldFeeds(backgroundScope)
+        val links = List(6) { "phone-$it" }
         val image = largeImage()
         repeat(1500) { index ->
             image.projector.apply(text("turn-749", "message-749", "z".repeat(4096), 751 + index))
         }
         image.rows = image.projector.items()
-        fun store(link: FeedLink, value: FeedImage) {
-            val (lease, _) = HeldFeeds.take(link, conv.agent, conv.conversation)
-            HeldFeeds.release(lease, value)
+        fun store(link: String, value: FeedImage) {
+            val (lease, _) = feeds.take(link, conv.agent, conv.conversation)
+            feeds.release(lease, value)
         }
         store(links.first(), image)
-        check(image.bytes <= 16L * 1024 * 1024)
+        assertTrue(image.bytes <= 16L * 1024 * 1024)
         for (link in links.slice(1..2)) store(link, largeImage())
-        val (lease, retained) = HeldFeeds.take(links.first(), conv.agent, conv.conversation)
-        check(retained === image)
-        HeldFeeds.release(lease, image)
+        val (lease, retained) = feeds.take(links.first(), conv.agent, conv.conversation)
+        assertTrue(retained === image)
+        feeds.release(lease, image)
         for (link in links.drop(3)) store(link, largeImage())
-        check(HeldFeeds.take(links[1], conv.agent, conv.conversation).second == null)
-        check(HeldFeeds.take(links.last(), conv.agent, conv.conversation).second != null)
-        HeldFeeds.clear()
+        assertTrue(feeds.take(links[1], conv.agent, conv.conversation).second == null)
+        assertTrue(feeds.take(links.last(), conv.agent, conv.conversation).second != null)
+        feeds.clear()
     }
 
     @Test

@@ -187,7 +187,6 @@ class ConversationManagement(
      */
     fun setArchived(conversation: ConversationId, archived: Boolean) {
         if (host.isClosed) return
-        if (archived) ca.oculair.baken.data.feed.client.HeldFeeds.clear()
         host.showArchived(conversation, archived)
         val extras = host.gateway as? ChatGatewayExtras ?: return
         scope.launch { runCatchingCancellable { extras.setConversationArchived(conversation.value, archived) } }

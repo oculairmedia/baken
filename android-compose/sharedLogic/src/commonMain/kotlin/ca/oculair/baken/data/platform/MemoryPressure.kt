@@ -45,10 +45,7 @@ object MemoryPressure {
 
     val levels: SharedFlow<MemoryPressureLevel> get() = hub.levels
 
-    fun emit(level: MemoryPressureLevel) {
-        ca.oculair.baken.data.feed.client.HeldFeeds.clear()
-        hub.emit(level)
-    }
+    fun emit(level: MemoryPressureLevel) = hub.emit(level)
 
     fun criticalTrims(): Flow<Unit> = hub.criticalTrims()
 }

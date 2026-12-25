@@ -36,7 +36,7 @@ class AndroidCanonicalTimelineRuntimeFactory(
             storage,
             ownerScope,
             writers,
-            feedTransport = graph.channelTransport,
+            feedTransport = ca.oculair.baken.data.feed.channel.sessionFeedTransport(graph.channelTransport, graph.activeTurns),
         )
     }
 }
