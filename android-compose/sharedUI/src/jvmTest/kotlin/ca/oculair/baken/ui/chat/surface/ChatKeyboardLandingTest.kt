@@ -14,6 +14,13 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.geometry.Rect
 import ca.oculair.baken.ui.host.LettaHost
 import ca.oculair.baken.ui.host.ProvideLettaHost
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import ca.oculair.baken.ui.chat.surface.timeline.ChatTimelineTags
+import ca.oculair.baken.data.model.UiMessage
+import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -43,9 +50,19 @@ class ChatKeyboardLandingTest {
     @Test fun reducedMotion() = exercise(reduced = true)
     @Test fun keepsDraft() = exercise(text = "draft")
 
-    private fun exercise(card: Boolean = false, reduced: Boolean = false, text: String = "") =
+    @Test fun dragWhileKeyboardUp() = exercise(rest = Rest.Drag)
+    @Test fun sendWhileKeyboardUp() = exercise(rest = Rest.Send)
+
+    private enum class Rest { Keyboard, Drag, Send }
+
+    private fun exercise(card: Boolean = false, reduced: Boolean = false, text: String = "", rest: Rest = Rest.Keyboard) =
         runDesktopComposeUiTest(width = 390, height = 844) {
-            val ready = ChatUiState(conversationState = ConversationState.Ready("conv"), isLoadingMessages = false)
+            val history = List(if (rest == Rest.Drag) 30 else 0) {
+                UiMessage(id = "m$it", role = "user", content = "message $it", timestamp = "2026-09-30T18:02:00Z")
+            }
+            val ready = ChatUiState(
+                conversationState = ConversationState.Ready("conv"), isLoadingMessages = false, messages = history.toPersistentList(),
+            )
             val port = ChatSurfaceUiTest.TestPort(ready, ChatComposerUiState(text = text, canSend = true))
             setContent {
                 ProvideLettaHost(LettaHost.Touch) {
@@ -66,7 +83,7 @@ class ChatKeyboardLandingTest {
             if (card) onNodeWithTag(TOUCH_HEAD_TAG).performClick()
             val bar = onNodeWithTag(ComposerTestTags.TOUCH_BAR)
             val panel = if (card) onNodeWithTag(BUBBLE_CARD_TAG) else bar
-            val rest = bar.fetchSemanticsNode().boundsInRoot
+            val restingBar = bar.fetchSemanticsNode().boundsInRoot
             val restingPanel = panel.fetchSemanticsNode().boundsInRoot
             val input = onNodeWithTag(if (card) ComposerTestTags.DOCKED_INPUT else ComposerTestTags.INPUT)
             input.performClick()
@@ -84,17 +101,39 @@ class ChatKeyboardLandingTest {
             step(160, 0)
             assertEquals(open, step(300, 300))
             input.assertIsFocused()
+            when (rest) {
+                Rest.Drag -> {
+                    onNodeWithTag(ChatTimelineTags.LIST).performTouchInput { swipeDown() }
+                    mainClock.advanceTimeByFrame()
+                    input.assertIsNotFocused()
+                }
+                Rest.Send -> {
+                    val composer = port.composer as MutableStateFlow<ChatComposerUiState>
+                    runOnIdle { composer.value = composer.value.copy(text = "draft") }
+                    mainClock.advanceTimeBy(300)
+                    onNodeWithTag(ComposerTestTags.SEND).performClick()
+                    runOnIdle { composer.value = composer.value.copy(text = "") }
+                }
+                Rest.Keyboard -> Unit
+            }
+            repeat(6) { assertEquals(open, step(300, 300)) }
             var previous = open
             for (height in listOf(280, 230, 160, 90, 40, 10, 0)) {
                 val bounds = step(height, 0)
                 val fraction = if (reduced && height > 0) 1f else height / 300f
-                val expected = rest.height + (open.height - rest.height) * fraction
+                val expected = restingBar.height + (open.height - restingBar.height) * fraction
                 assertTrue(abs(bounds.height - expected) <= 1f, "$height: $bounds expected $expected")
-                if (!card) assertTrue(bounds.top > previous.top)
+                if (card) {
+                    val reserved = onNodeWithTag("composer-dock-anchor").fetchSemanticsNode().size.height
+                    val live = onNodeWithTag("composer-live-stack").fetchSemanticsNode().size.height
+                    assertEquals(live, reserved, "reservation at $height")
+                    val natural = restingPanel.height + bounds.height - restingBar.height
+                    assertEquals(natural, panel.fetchSemanticsNode().boundsInRoot.height, "panel at $height")
+                } else assertTrue(bounds.top > previous.top)
                 previous = bounds
             }
             repeat(31) {
-                assertEquals(rest, bar.fetchSemanticsNode().boundsInRoot)
+                assertEquals(restingBar, bar.fetchSemanticsNode().boundsInRoot)
                 assertEquals(restingPanel, panel.fetchSemanticsNode().boundsInRoot)
                 mainClock.advanceTimeByFrame()
             }
