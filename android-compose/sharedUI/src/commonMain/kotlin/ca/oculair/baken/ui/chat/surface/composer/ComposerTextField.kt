@@ -84,6 +84,7 @@ internal class ComposerFocusHandoff(
     val timeline: InteractionSource? = null,
 ) {
     var focused: Boolean by mutableStateOf(false)
+    var cardTimeline: InteractionSource? by mutableStateOf(null)
     var requester: FocusRequester? = null
 
     fun requestFocus() {
@@ -341,7 +342,7 @@ private fun composerFieldTextColor(enabled: Boolean): Color {
 private fun FieldPlaceholder(model: ComposerModel, style: ComposerFieldStyle, textStyle: TextStyle) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Text(
-        text = model.composer.placeholder ?: stringResource(style.placeholderRes(model.dynamicBar)),
+        text = model.surface.placeholder ?: stringResource(style.placeholderRes(!model.surface.sendOnly)),
         style = textStyle,
         color = if (model.composer.acceptsInput) color else color.copy(alpha = LettaDimens.Alpha.disabled),
         maxLines = 1,

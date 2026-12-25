@@ -13,7 +13,6 @@ object ChatComposerDimens {
     val promptMaxHeight: Dp = 120.dp
 
     /** The docked bar's single-line field never grows past this. */
-    val dockedFieldMaxHeight: Dp = 40.dp
 
     /** Below this width the control row keeps only its primary controls. */
     val controlsWrapBreakpoint: Dp = 540.dp
@@ -83,8 +82,6 @@ object TouchComposerDimens {
     val restingElevation: Dp = 0.dp
 
     /** The bar's vertical padding at rest; it eases to [compactVerticalPadding] as the keyboard rises. */
-    val restingVerticalPadding: Dp = LettaDimens.Space.xl
-    val compactVerticalPadding: Dp = LettaDimens.Space.md
 
     /** Keyboard inset, in px, at which the bar is fully compact. */
     const val imeInsetForCompactPx: Float = 96f

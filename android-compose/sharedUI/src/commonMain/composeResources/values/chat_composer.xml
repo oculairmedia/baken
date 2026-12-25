@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- letta-mobile-bglj6.1: the shared chat composer's strings. Every name starts with composer_. -->
-    <string name="composer_attach">Attach</string>
-    <string name="composer_attach_images">Attach images</string>
     <string name="composer_open_canvas">Open canvas</string>
     <string name="composer_send">Send message</string>
     <string name="composer_stop">Stop</string>
     <string name="composer_stopping">Stopping…</string>
-    <string name="composer_expand">Expand chat</string>
     <string name="composer_remove_attachment">Remove attachment</string>
     <string name="composer_preview_attachment">Preview attachment</string>
     <string name="composer_close">Close</string>

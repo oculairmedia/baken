@@ -1,20 +1,12 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -57,7 +49,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import com.composables.icons.lucide.AudioLines
 import com.composables.icons.lucide.Lucide
 import ca.oculair.baken.sharedui.resources.Res
@@ -71,10 +62,8 @@ import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.haptics.LettaHapticCue
 import ca.oculair.baken.ui.haptics.LocalHaptics
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
-import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.theme.ChatComposerDimens
-import ca.oculair.baken.ui.theme.ChatExpressiveMotion
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
@@ -103,88 +92,43 @@ internal val TouchFieldStyle = ComposerFieldStyle(
     touchPlaceholder = true,
 )
 
-/**
- * The Touch bar with what stands above it: the staged images, then the composer's statuses attached
- * to the bar's top edge (all of them: the bar's bottom edge is the screen's; the canvas's bar carries
- * only the error). [leading] goes before the "+" (the canvas bar's way back to the reply). [docked] is
- * the canvas's bar, which keeps the field to its test tag for the docked input.
- */
 @Composable
-internal fun TouchComposerBar(
-    model: ComposerModel,
-    onAttachImage: () -> Unit,
-    modifier: Modifier = Modifier,
-    floating: Boolean = false,
-    leading: (@Composable () -> Unit)? = null,
-) {
-    val statuses = composerStatuses(model, withContextWarning = model.mode != ChatSurfaceMode.Docked)
+internal fun keyboardOpen(): Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+@Composable
+internal fun ChatBar(model: ComposerModel, onAttachImage: () -> Unit, modifier: Modifier = Modifier) {
+    val surface = model.surface
+    val statuses = composerStatuses(model, withContextWarning = !surface.backToChat)
         .map { it.copy(edge = LettaStatusEdge.Top) }
     var sheetOpen by remember { mutableStateOf(false) }
     val modePicker = remember { TouchModePicker() }
-    val baseItems = touchSheetItems(model, onAttachImage, onPermissionMode = { modePicker.open = true })
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val surface = BarSurface(
-            placement = if (floating) BarPlacement.Floating else BarPlacement.Flush,
-            showCanvas = model.offersOpenCanvas && !touchStyle(),
-        )
-        val controls = listOf(leading != null, baseItems.isNotEmpty()).count { it }
-        val voiceInSlot = touchVoiceModeInSlot(maxWidth, controls, model.dynamicBar)
-        val sheetItems = if (voiceInSlot || !hasVoiceMode()) baseItems else baseItems + listOfNotNull(touchVoiceModeSheetItem())
-        Column(Modifier.fillMaxWidth().then(touchBarSwipe(model))) {
+    val base = touchSheetItems(model, onAttachImage) { modePicker.open = true }
+    BoxWithConstraints(modifier.fillMaxWidth().then(touchBarSwipe(model))) {
+        val voice = !surface.sendOnly && hasVoiceMode()
+        val narrow = surface.needsVoiceSheet(maxWidth)
+        val items = if (voice && narrow) base + listOfNotNull(touchVoiceModeSheetItem()) else base
+        Column(Modifier.fillMaxWidth()) {
             TouchAttachments(model)
             LettaAttachedStatusFrame(statuses, shape = chatBottomBarShape(TouchComposerDimens.cornerReach)) {
-                TouchBarSurface(model, surface) {
-                    val plus = @Composable { TouchPlus(model, sheetItems, modePicker, onOpenSheet = { sheetOpen = true }) }
-                    if (model.dynamicBar) {
-                        ChatBarRows(model, surface, plus) { TouchTrailingSlot(model, voiceMode = voiceInSlot) }
-                        return@TouchBarSurface
+                Box(Modifier.fillMaxWidth()) {
+                    TouchBarSurface(model, surface) {
+                        val plus = @Composable { TouchPlus(model, items, modePicker, onOpenSheet = { sheetOpen = true }) }
+                        ChatBarRows(model, surface, plus) { TouchTrailingSlot(model, voice && !narrow) }
                     }
-                    leading?.invoke()
-                    plus()
-                    Box(Modifier.weight(1f).padding(TouchComposerDimens.fieldPadding)) {
-                        ComposerTextField(model = model, style = touchFieldStyle(model))
+                    if (surface.resizeHandles) {
+                        LocalMinimisedBarLayout.current?.handles?.let { Box(Modifier.matchParentSize(), content = it) }
                     }
-                    TouchTrailingSlot(model, voiceMode = voiceInSlot)
                 }
             }
         }
-        if (sheetOpen) TouchComposerActionSheet(items = sheetItems, onDismiss = { sheetOpen = false })
+        if (sheetOpen) TouchComposerActionSheet(items = items, onDismiss = { sheetOpen = false })
     }
-}
-
-/**
- * The voice-mode button rides the trailing slot where the page has voice mode and the field keeps at
- * least [TouchComposerDimens.minFieldWidth] beside it; otherwise it is the "+" sheet's "Voice
- * conversation" row ([touchVoiceModeSheetItem]).
- */
-@Composable
-private fun touchVoiceModeInSlot(barWidth: Dp, otherControls: Int, dynamic: Boolean): Boolean {
-    if (!hasVoiceMode()) return false
-    // The other controls (the leading one, the "+"), the voice-mode button and the trailing Send or mic.
-    return dynamic || touchFieldWidth(barWidth, otherControls + 2) >= TouchComposerDimens.minFieldWidth
-}
-
-/**
- * The prompt field's own width in a Touch bar [barWidth] wide with [controls] action targets beside
- * it (the leading control, the "+", the voice-mode button, the trailing Send or mic), each one target
- * and one item gap wide, less the bar's side padding and the field's inner padding.
- */
-internal fun touchFieldWidth(barWidth: Dp, controls: Int): Dp =
-    barWidth - TouchComposerDimens.horizontalPadding * 2 -
-        (TouchComposerDimens.actionTarget + TouchComposerDimens.itemSpacing) * controls -
-        TouchComposerDimens.fieldPadding * 2
-
-/** Voice mode as a row of the "+" sheet, for a bar too narrow to give it a trailing target. */
-@Composable
-private fun touchVoiceModeSheetItem(): TouchSheetItem? {
-    val voice = LocalVoiceMode.current ?: return null
-    return TouchSheetItem(stringResource(Res.string.voice_mode_sheet_row), Lucide.AudioLines, onClick = voice::press)
 }
 
 /** Swipe the bar up: on the canvas it opens the chat; on the chat page, the canvas (legacy). */
 @Composable
 private fun touchBarSwipe(model: ComposerModel): Modifier {
-    val docked = model.mode == ChatSurfaceMode.Docked
+    val docked = model.surface.backToChat
     val keyboard = keyboardOpen()
     val toCanvas = model.offersOpenCanvas && !model.streaming
     val swipe = if (docked) !keyboard else toCanvas && !keyboard
@@ -197,11 +141,7 @@ private fun touchBarSwipe(model: ComposerModel): Modifier {
 @Composable
 private fun TouchAttachments(model: ComposerModel) {
     if (model.composer.attachments.isEmpty()) return
-    val (gutter, alignment) = if (model.dynamicBar) {
-        lettaPageGutter(wide = false) to Alignment.CenterStart
-    } else {
-        LettaDimens.Space.md to Alignment.Center
-    }
+    val (gutter, alignment) = lettaPageGutter(wide = false) to Alignment.CenterStart
     Box(Modifier.padding(horizontal = gutter, vertical = LettaDimens.Space.xs)) {
         ComposerAttachmentStrip(
             attachments = model.composer.attachments,
@@ -209,11 +149,6 @@ private fun TouchAttachments(model: ComposerModel) {
             imageAlignment = alignment,
         )
     }
-}
-
-/** The canvas's bar keeps the field to its test tag for the docked input. */
-private fun touchFieldStyle(model: ComposerModel): ComposerFieldStyle {
-    return if (model.mode == ChatSurfaceMode.Docked) TouchFieldStyle.copy(testTag = ComposerTestTags.DOCKED_INPUT) else TouchFieldStyle
 }
 
 /** The bar's look, at rest or engaged. */
@@ -256,24 +191,23 @@ private fun TouchBarSurface(
     val field = rememberLettaField()
     val state = field.state()
     val look = animatedTouchBarLook(model, field.focused)
-    val (gutter, padding, shape) = if (!model.dynamicBar) {
-        Triple(TouchComposerDimens.horizontalPadding, touchBarPadding(), chatBottomBarShape(look.corner))
-    } else {
-        val (inset, vertical) = if (touchStyle()) {
-            lettaPageGutter(wide = false) to LettaDimens.Space.sm
-        } else {
-            TouchComposerDimens.horizontalPadding to LettaDimens.Space.xs
-        }
-        Triple(inset, vertical to vertical, if (surface.placement == BarPlacement.Floating) RoundedCornerShape(look.corner) else chatBottomBarShape(look.corner))
+    val gutter = if (touchStyle()) lettaPageGutter(wide = false) else TouchComposerDimens.horizontalPadding
+    val vertical = if (touchStyle()) LettaDimens.Space.sm else LettaDimens.Space.xs
+    val padding = vertical to vertical
+    val shape = if (surface.placement == BarPlacement.Flush) chatBottomBarShape(look.corner) else RoundedCornerShape(look.corner)
+    val tag = when {
+        touchStyle() -> ComposerTestTags.TOUCH_BAR
+        surface.backToChat -> ComposerTestTags.DOCKED_BAR
+        else -> ComposerTestTags.CARD
     }
     Surface(
         // Voice mode's outline follows the bar's shape: the bar runs flush to the screen's sides and
         // bottom, so what shows is a glowing top edge and its rounded corners.
         modifier = Modifier.fillMaxWidth().lettaField(field, state).focusGroup()
-            .composerOutline(shape, model.uiState).testTag(ComposerTestTags.TOUCH_BAR),
+            .composerOutline(shape, model.uiState).testTag(tag),
         shape = shape,
         border = lettaFieldBorder(state),
-        color = look.color,
+        color = if (surface.placement == BarPlacement.Card) androidx.compose.ui.graphics.Color.Transparent else look.color,
         contentColor = scheme.onSurface,
         tonalElevation = look.elevation,
     ) {
@@ -289,26 +223,6 @@ private fun <T> chipSpec(): AnimationSpec<T> {
     return if (LocalReducedMotion.current) snap() else tween(LettaMotionTokens.CHIP_MILLIS)
 }
 
-/**
- * Top and bottom padding. Legacy: 24 dp at rest, easing to 12 dp as the keyboard rises (driven by
- * the inset itself, so it tracks the keyboard frame by frame). The bar runs flush to the screen's
- * bottom edge (legacy ChatScreen's bottomInsetDp = 0): the opaque bar sits
- * under the navigation bar, which draws over its bottom padding, instead of growing by the
- * navigation inset and floating its controls ~48 dp up on three-button devices.
- */
-@Composable
-private fun touchBarPadding(): Pair<Dp, Dp> {
-    val imePx = WindowInsets.ime.getBottom(LocalDensity.current)
-    val vertical = touchBarVerticalPadding(imePx)
-    return vertical to vertical
-}
-
-/** The bar's vertical padding for an IME inset of [imePx]: resting, easing to compact as it rises. */
-internal fun touchBarVerticalPadding(imePx: Int): Dp {
-    val compact = (imePx / TouchComposerDimens.imeInsetForCompactPx).coerceIn(0f, 1f)
-    return lerp(TouchComposerDimens.restingVerticalPadding, TouchComposerDimens.compactVerticalPadding, compact)
-}
-
 /** Whether the modes' popover the "+" sheet's mode row opens is showing. */
 @Stable
 private class TouchModePicker {
@@ -322,8 +236,8 @@ private class TouchModePicker {
 @Composable
 private fun TouchPlus(model: ComposerModel, items: List<TouchSheetItem>, modePicker: TouchModePicker, onOpenSheet: () -> Unit) {
     Box {
-        val direct = items.singleOrNull()?.takeUnless { model.dynamicBar }
-        TouchPlusButton(items = items, single = direct, onClick = { direct?.let { if (it.enabled) it.onClick() } ?: onOpenSheet() })
+        val single = items.singleOrNull()
+        TouchPlusButton(items, single) { single?.let { if (it.enabled) it.onClick() } ?: onOpenSheet() }
         model.composer.permissionMode?.let { state ->
             ComposerPermissionModePicker(state, modePicker.open, model.actions::setPermissionMode, onDismiss = { modePicker.open = false })
         }
@@ -385,12 +299,13 @@ private fun TouchPlusButton(items: List<TouchSheetItem>, single: TouchSheetItem?
  */
 @Composable
 private fun touchSheetItems(model: ComposerModel, onAttachImage: () -> Unit, onPermissionMode: () -> Unit): List<TouchSheetItem> {
+    if (model.surface.sendOnly) return emptyList()
     val attach = stringResource(Res.string.composer_attach_image)
     val canvas = stringResource(Res.string.composer_open_canvas)
     val mode = model.composer.permissionMode
-        ?.takeIf { model.mode != ChatSurfaceMode.Docked }
+        ?.takeIf { model.surface.permissionMode }
         ?.let { permissionModeSheetItem(it, onPermissionMode) }
-    val execution = if (model.dynamicBar) executionSheetItem() else null
+    val execution = executionSheetItem()
     return buildList {
         execution?.let(::add)
         if (model.capabilities.attachImages) add(TouchSheetItem(attach, LettaIcons.Add, onAttachImage))
@@ -402,8 +317,6 @@ private fun touchSheetItems(model: ComposerModel, onAttachImage: () -> Unit, onP
 /** The trailing voice-mode control and animated Send / Stop slot. */
 @Composable
 private fun TouchTrailingSlot(model: ComposerModel, voiceMode: Boolean) {
-    val keyboard = keyboardOpen()
-    val visible = model.dynamicBar || model.streaming || !keyboard
     // The gap before the slot rides inside it, so it comes and goes with Send or Stop.
     val gap = if (voiceMode) TouchComposerDimens.itemSpacing else 0.dp
     ActionSeat {
@@ -417,42 +330,16 @@ private fun TouchTrailingSlot(model: ComposerModel, voiceMode: Boolean) {
                     iconSize = TouchComposerDimens.actionIcon,
                     replacesStop = !model.composer.hasPayload,
                 )
-            }
-            AnimatedVisibility(
-                visible = visible,
-                enter = touchSlotEnter(),
-                exit = touchSlotExit(),
-                label = "touchTrailingSlot",
-            ) {
-                // AnimatedVisibility keeps the same action composed through its exit.
-                ComposerActionButton(
-                    model,
-                    Modifier.testTag(ComposerTestTags.SEND_SLOT),
-                    seat = TouchComposerDimens.actionTarget,
-                    leadingGap = gap,
+        }
+            ComposerActionButton(
+                model,
+                Modifier.testTag(ComposerTestTags.SEND_SLOT),
+                seat = TouchComposerDimens.actionTarget,
+                leadingGap = gap,
                 )
-            }
         }
     }
 }
-
-/** The slot easing in from its end (legacy composerActionEnterTransition: the expressive fast springs). */
-@Composable
-private fun touchSlotEnter(): EnterTransition {
-    if (LocalReducedMotion.current) return fadeIn(snap())
-    return fadeIn(ChatExpressiveMotion.fastEffects()) +
-        expandHorizontally(ChatExpressiveMotion.fastSpatial(), expandFrom = Alignment.End)
-}
-
-@Composable
-private fun touchSlotExit(): ExitTransition {
-    if (LocalReducedMotion.current) return fadeOut(snap())
-    return fadeOut(ChatExpressiveMotion.fastEffects()) +
-        scaleOut(ChatExpressiveMotion.fastSpatial(), targetScale = EXIT_SCALE) +
-        shrinkHorizontally(ChatExpressiveMotion.fastSpatial(), shrinkTowards = Alignment.End)
-}
-
-private const val EXIT_SCALE = 0.76f
 
 /** The call strip while voice mode runs; otherwise the prompt's own row. */
 @Composable
@@ -463,7 +350,7 @@ private fun TouchBarContent(
 ) {
     val voice = LocalVoiceMode.current
     val state = voice?.state?.collectAsState()?.value
-    if (voice != null && state?.active == true) {
+    if (!model.surface.sendOnly && voice != null && state?.active == true) {
         val reply = remember(model.uiState.messages) { latestReplyText(model.uiState) }
         return TouchVoiceStrip(voice, state, reply, content)
     }
@@ -474,3 +361,23 @@ private fun TouchBarContent(
         content = content,
     )
 }
+
+/**
+ * The prompt field's own width in a Touch bar [barWidth] wide with [controls] action targets beside
+ * it (the leading control, the "+", the voice-mode button, the trailing Send or mic), each one target
+ * and one item gap wide, less the bar's side padding and the field's inner padding.
+ */
+internal fun touchFieldWidth(barWidth: Dp, controls: Int): Dp =
+    barWidth - TouchComposerDimens.horizontalPadding * 2 -
+        (TouchComposerDimens.actionTarget + TouchComposerDimens.itemSpacing) * controls -
+        TouchComposerDimens.fieldPadding * 2
+
+/** Voice mode as a row of the "+" sheet, for a bar too narrow to give it a trailing target. */
+@Composable
+private fun touchVoiceModeSheetItem(): TouchSheetItem? {
+    val voice = LocalVoiceMode.current ?: return null
+    return TouchSheetItem(stringResource(Res.string.voice_mode_sheet_row), Lucide.AudioLines, onClick = voice::press)
+}
+
+private fun BarSurface.needsVoiceSheet(width: Dp): Boolean =
+    backToChat && touchFieldWidth(width, 4) < TouchComposerDimens.minFieldWidth

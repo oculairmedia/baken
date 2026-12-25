@@ -1,5 +1,15 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarLeading
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import androidx.compose.animation.core.animateFloatAsState
@@ -47,8 +57,9 @@ import org.jetbrains.compose.resources.stringResource
  * mouse wheel is none either.
  */
 @Composable
-private fun RestWhenTheReaderDrags(empty: Boolean) {
-    val timeline = LocalComposerFocusHandoff.current?.timeline ?: return
+private fun RestWhenTheReaderDrags(empty: Boolean, card: Boolean) {
+    val handoff = LocalComposerFocusHandoff.current ?: return
+    val timeline = if (card) handoff.cardTimeline ?: handoff.timeline ?: return else handoff.timeline ?: return
     val focus = LocalFocusManager.current
     val mayRest by rememberUpdatedState(empty)
     LaunchedEffect(timeline, focus) {
@@ -87,7 +98,7 @@ internal fun ChatBarRows(
     )
     // Stays through the way back, so it can shrink out; the boolean changes only at the two ends.
     val showsMode by remember(progress) { derivedStateOf { progress.value > 0f } }
-    if (touch) RestWhenTheReaderDrags(empty = !model.composer.hasPayload && model.composer.text.isEmpty())
+    RestWhenTheReaderDrags(!model.composer.hasPayload && model.composer.text.isEmpty(), surface.backToChat)
     ChatBarLayout(
         progress = { progress.value },
         spacing = if (touch) TouchSpacing else PointerSpacing,
@@ -95,7 +106,10 @@ internal fun ChatBarRows(
     ) {
         if (expanded) Box(Modifier.layoutId(ChatBarPart.Controls).testTag(ComposerTestTags.CONTROLS))
         Row(Modifier.layoutId(ChatBarPart.Leading), verticalAlignment = Alignment.CenterVertically) {
-            if (surface.showCanvas) {
+            BarPresence(surface.leading == BarLeading.Back) {
+                TouchOpenChatButton { model.onIntent(ChatSurfaceIntent.Expand) }
+            }
+            BarPresence(surface.leading == BarLeading.Canvas) {
                 ComposerShowCanvasButton(onShowCanvas = { model.onIntent(ChatSurfaceIntent.OpenCanvas) })
             }
             plus()
@@ -103,13 +117,22 @@ internal fun ChatBarRows(
         Box(Modifier.layoutId(ChatBarPart.Field)) {
             ComposerTextField(
                 model,
-                TouchFieldStyle.copy(imeSend = touch, maxLines = surface.maxLines),
+                dockedFieldStyle(
+                    TouchFieldStyle.copy(
+                        imeSend = touch,
+                        maxLines = surface.maxLines,
+                        testTag = if (surface.backToChat) ComposerTestTags.DOCKED_INPUT else ComposerTestTags.INPUT,
+                    ),
+                    surface.fieldHeight,
+                ),
                 Modifier.onFocusChanged { if (it.isFocused) focused = true },
             )
         }
-        model.composer.permissionMode?.takeIf { surface.permissionMode && (expanded || showsMode) }?.let { mode ->
+        model.composer.permissionMode?.takeIf { expanded || showsMode }?.let { mode ->
             Box(Modifier.layoutId(ChatBarPart.Mode).graphicsLayer { growIn(progress.value) }) {
-                ComposerPermissionModeLine(mode, model.actions::setPermissionMode, compact = true)
+                BarPresence(surface.permissionMode) {
+                    ComposerPermissionModeLine(mode, model.actions::setPermissionMode, compact = true)
+                }
             }
         }
         Row(Modifier.layoutId(ChatBarPart.Trailing), verticalAlignment = Alignment.CenterVertically) { trailing() }
@@ -140,4 +163,14 @@ internal fun rememberMoveEditor(): (QueuedKind, String) -> Boolean {
             move
         }
     }
+}
+
+@Composable
+private fun BarPresence(visible: Boolean, content: @Composable () -> Unit) {
+    val reduced = LocalReducedMotion.current
+    AnimatedVisibility(
+        visible,
+        enter = if (reduced) EnterTransition.None else expandHorizontally() + scaleIn() + fadeIn(),
+        exit = if (reduced) ExitTransition.None else shrinkHorizontally() + scaleOut() + fadeOut(),
+    ) { content() }
 }

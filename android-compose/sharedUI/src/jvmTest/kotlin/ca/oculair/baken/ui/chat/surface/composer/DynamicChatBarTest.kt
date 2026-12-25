@@ -68,7 +68,7 @@ class DynamicChatBarTest {
     @Test
     fun outlineFollowsFieldFocus() = runDesktopComposeUiTest(width = 360, height = 640) {
         panel()
-        fun outline() = onNodeWithTag(ComposerTestTags.TOUCH_BAR).fetchSemanticsNode().config[LettaFieldStateKey]
+        fun outline() = onNodeWithTag(ComposerTestTags.CARD).fetchSemanticsNode().config[LettaFieldStateKey]
         assertEquals(LettaFieldState.Rest, outline())
         onNodeWithTag(ComposerTestTags.INPUT).performClick()
         assertEquals(LettaFieldState.Focus, outline())
@@ -153,12 +153,12 @@ class DynamicChatBarTest {
     /** The window's lowest rows, over the bar's own width: drawn by the bar or left to the page. */
     private fun ComposeUiTest.gapBelowTheBar(): Float {
         val root = onRoot().fetchSemanticsNode().boundsInRoot
-        return root.bottom - onNodeWithTag(ComposerTestTags.TOUCH_BAR).fetchSemanticsNode().boundsInRoot.bottom
+        return root.bottom - onNodeWithTag(ComposerTestTags.CARD).fetchSemanticsNode().boundsInRoot.bottom
     }
 
     /** The bar's bottom-left pixel shows its own fill when that corner is square, the page behind when it is round. */
     private fun ComposeUiTest.bottomCornerIsRound(): Boolean {
-        val image = onNodeWithTag(ComposerTestTags.TOUCH_BAR).captureToImage().toAwtImage()
+        val image = onNodeWithTag(ComposerTestTags.CARD).captureToImage().toAwtImage()
         return image.getRGB(0, image.height - 1) != image.getRGB(image.width / 2, image.height - 1)
     }
 
@@ -243,6 +243,6 @@ class DynamicChatBarTest {
 
     private fun ComposeUiTest.capture(name: String) {
         val directory = File("build/reports/dynamic-chat-bar").apply { mkdirs() }
-        ImageIO.write(onNodeWithTag(ComposerTestTags.TOUCH_BAR).captureToImage().toAwtImage(), "png", directory.resolve("$name.png"))
+        ImageIO.write(onNodeWithTag(ComposerTestTags.CARD).captureToImage().toAwtImage(), "png", directory.resolve("$name.png"))
     }
 }

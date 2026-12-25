@@ -149,7 +149,7 @@ internal fun TouchOpenChatButton(onOpen: () -> Unit) {
     LettaUnfoldButton(
         onClick = onOpen,
         contentDescription = stringResource(Res.string.composer_open_chat),
-        modifier = Modifier.size(TouchComposerDimens.actionTarget).testTag(ComposerTestTags.TOUCH_RESTORE),
+        modifier = Modifier.size(TouchComposerDimens.actionTarget).testTag(if (ca.oculair.baken.ui.chat.surface.touchStyle()) ComposerTestTags.TOUCH_RESTORE else ComposerTestTags.EXPAND),
         glyphSize = TouchComposerDimens.actionIcon,
     )
 }

@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.surface
 
+import androidx.compose.runtime.DisposableEffect
+import ca.oculair.baken.ui.chat.surface.composer.LocalComposerFocusHandoff
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +78,13 @@ internal fun DockedReplyCard(params: DockedReplyParams, modifier: Modifier = Mod
         return
     }
     val listState = rememberLazyListState()
+    val handoff = LocalComposerFocusHandoff.current
+    DisposableEffect(handoff, listState) {
+        handoff?.cardTimeline = listState.interactionSource
+        onDispose {
+            if (handoff?.cardTimeline === listState.interactionSource) handoff?.cardTimeline = null
+        }
+    }
     // Follow the newest item while the person is reading the bottom of the conversation.
     val newestKey = newestFirst.first().key
     LaunchedEffect(newestKey) {

@@ -33,7 +33,6 @@ import ca.oculair.baken.ui.chat.session.ChatPermissionModeUiState
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
-import ca.oculair.baken.ui.theme.TouchComposerDimens
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -205,10 +204,20 @@ class TouchComposerBarUiTest {
     }
 
     @Test
-    fun theBarsPaddingNeverGrowsByTheNavigationInset() {
-        // Flush to the screen edge (legacy bottomInsetDp = 0): resting padding with the keyboard down.
-        assertEquals(TouchComposerDimens.restingVerticalPadding, touchBarVerticalPadding(imePx = 0))
-        assertEquals(TouchComposerDimens.compactVerticalPadding, touchBarVerticalPadding(imePx = 400))
+    fun dockedReaderDragRespectsDraft() {
+        for (draft in listOf("", "draft")) runComposeUiTest {
+            val timeline = MutableInteractionSource()
+            val handoff = ComposerFocusHandoff().apply { cardTimeline = timeline }
+            setContent {
+                CompositionLocalProvider(LocalComposerFocusHandoff provides handoff) {
+                    TouchPanel(ComposerInputs(ready(draft), RecordingChatActions(), mode = ChatSurfaceMode.Docked))
+                }
+            }
+            val field = onNodeWithTag(ComposerTestTags.DOCKED_INPUT)
+            field.performClick().assertIsFocused()
+            runOnIdle { assertTrue(timeline.tryEmit(DragInteraction.Start())) }
+            if (draft.isEmpty()) field.assertIsNotFocused() else field.assertIsFocused()
+        }
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.onAllNodesWithContentDescriptionCount(label: String): Int =
