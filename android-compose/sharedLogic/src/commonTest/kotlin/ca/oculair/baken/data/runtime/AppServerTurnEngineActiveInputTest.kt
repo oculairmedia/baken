@@ -325,7 +325,9 @@ class AppServerTurnEngineActiveInputTest {
         }
         val engine = AppServerTurnEngine(
             client = object : AppServerClient by client {
-                override suspend fun removeQueueItem(command: AppServerCommand.RemoveQueueItem): AppServerInboundFrame.RemoveQueueItemResponse {
+                override suspend fun removeQueueItem(
+                    command: AppServerCommand.RemoveQueueItem,
+                ): AppServerInboundFrame.RemoveQueueItemResponse {
                     config.removed?.invoke(command.itemId)
                     return AppServerInboundFrame.RemoveQueueItemResponse(command.requestId, success = true, itemId = command.itemId)
                 }
