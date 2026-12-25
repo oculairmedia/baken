@@ -220,7 +220,7 @@ class FeedTimelineSource(
             }
             outcome.entries.forEach { apply(it) }
             publish(replaced = outcome.replaced)
-            if (!opening.held || !outcome.hasMore) reportTurns(complete = !outcome.hasMore)
+            reportTurns(complete = !outcome.hasMore)
             more = outcome.hasMore
             flight.page(page)
         }
@@ -350,10 +350,9 @@ class FeedTimelineSource(
         }
 
         private fun FeedTimelineSource.resume() {
-            val slot = HeldFeeds.take(link, agentId, viewedAs)
+            val (slot, detached) = HeldFeeds.take(link, agentId, viewedAs)
             lease = slot
-            image = slot.image ?: return
-            slot.image = null
+            image = detached ?: return
             opening.held = true
             mutableRows.value = image.rows
             opening.publish(mutablePresented, image.rows)

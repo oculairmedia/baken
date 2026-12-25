@@ -76,7 +76,9 @@ class SharedChatSessionResolver(
     ): ca.oculair.baken.data.model.ConversationId? {
         val candidates = repository.getCachedConversations(agent).filter { it.agentId == agent && it.archived != true }
         return owner.resolveAgentChat(agent, candidates.map {
-            ca.oculair.baken.data.shell.ShellConversationRef(it.id, it.agentId, it.lastMessageAt ?: it.updatedAt ?: it.createdAt.orEmpty(), tags = it.tags)
+            ca.oculair.baken.data.shell.ShellConversationRef(
+                it.id, it.agentId, it.lastMessageAt ?: it.updatedAt ?: it.createdAt.orEmpty(), tags = it.tags,
+            )
         })
     }
 

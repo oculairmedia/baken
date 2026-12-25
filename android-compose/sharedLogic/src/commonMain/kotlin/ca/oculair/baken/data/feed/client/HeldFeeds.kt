@@ -29,10 +29,10 @@ internal object HeldFeeds : SynchronizedObject() {
 
     class Lease(val key: Triple<Any, AgentId, ConversationId>, var image: FeedImage?)
 
-    fun take(link: FeedLink, agent: AgentId, conversation: ConversationId): Lease = synchronized(this) {
+    fun take(link: FeedLink, agent: AgentId, conversation: ConversationId): Pair<Lease, FeedImage?> = synchronized(this) {
         val key = Triple((link as? FeedBackend)?.backend ?: link, agent, conversation)
         val old = slots.remove(key)
-        Lease(key, old?.image).also { slots[key] = it }
+        Lease(key, null).also { slots[key] = it }.let { it to old?.image }
     }
 
     fun release(lease: Lease, image: FeedImage) {
