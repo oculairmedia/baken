@@ -232,10 +232,21 @@ class FeedTimelineSource(
         }
         val result = reply.result
         if (!reply.success || result == null) {
+            if (reply.error == "forbidden") clearForbiddenFeed()
             Telemetry.event(TAG, "read.refused", "error" attr reply.error, level = Telemetry.Level.WARN)
             return null
         }
         return LettaJson.wire.decodeFromJsonElement(FeedPage.serializer(), result)
+    }
+
+    // Cached rows can remain through transient failures, but an explicit access refusal retires them.
+    private suspend fun clearForbiddenFeed() {
+        follower.reset()
+        projector.reset()
+        openTurns.reset()
+        publish(replaced = true)
+        mutablePresented.value = emptyList()
+        turns?.retireFeedTurns(checkNotNull(currentCoroutineContext()[Job]))
     }
 
     private fun params(): JsonObject = buildJsonObject {
