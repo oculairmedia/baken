@@ -5,10 +5,15 @@ package ca.oculair.baken.ui.chat.surface.composer
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.modelcontrol.ModelPickerTags
 import ca.oculair.baken.ui.modelcontrol.testModelPicker
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsEnabled
@@ -63,7 +68,7 @@ class DynamicChatBarTest {
     private val streaming = MutableStateFlow(false)
     private var opens = 0
 
-    private fun ComposeUiTest.panel(text: String = "", host: ChatSurfaceHost = ChatSurfaceHost()) {
+    private fun ComposeUiTest.panel(text: String = "", host: ChatSurfaceHost = ChatSurfaceHost(), bottomAligned: Boolean = false) {
         val source = AgentReplicationSource { id ->
             assertEquals(agent, id)
             placement
@@ -94,7 +99,12 @@ class DynamicChatBarTest {
                 ) {
                     ProvideShellReplication(agent, MembersWayIn(null, true, false)) {
                         val state = ChatUiState(isStreaming = streaming.collectAsState().value)
-                        ChatComposerPanel(ComposerInputs(composer, actions, state, host = host, inChat = true))
+                        val inputs = ComposerInputs(composer, actions, state, host = host, inChat = true)
+                        if (bottomAligned) {
+                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) { ChatComposerPanel(inputs) }
+                        } else {
+                            ChatComposerPanel(inputs)
+                        }
                     }
                 }
             }
@@ -127,6 +137,41 @@ class DynamicChatBarTest {
         onNodeWithTag(VoiceModeTags.BUTTON).assertExists()
         onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).assertExists()
         capture("expanded")
+    }
+
+    /** The window's lowest rows, over the bar's own width: drawn by the bar or left to the page. */
+    private fun ComposeUiTest.gapBelowTheBar(): Float {
+        val root = onRoot().fetchSemanticsNode().boundsInRoot
+        return root.bottom - onNodeWithTag(ComposerTestTags.TOUCH_BAR).fetchSemanticsNode().boundsInRoot.bottom
+    }
+
+    /** The bar's bottom-left pixel shows its own fill when that corner is square, the page behind when it is round. */
+    private fun ComposeUiTest.bottomCornerIsRound(): Boolean {
+        val image = onNodeWithTag(ComposerTestTags.TOUCH_BAR).captureToImage().toAwtImage()
+        return image.getRGB(0, image.height - 1) != image.getRGB(image.width / 2, image.height - 1)
+    }
+
+    @Test
+    fun aWideDesktopBarFloatsAtRestAndExpanded() = runDesktopComposeUiTest(width = 1200, height = 640) {
+        panel(bottomAligned = true)
+        assertEquals(16f, gapBelowTheBar(), "resting gap")
+        assertTrue(bottomCornerIsRound(), "a floating bar rounds its bottom corners")
+        capture("wide-collapsed")
+        onNodeWithTag(ComposerTestTags.INPUT).performClick()
+        waitForIdle()
+        assertEquals(16f, gapBelowTheBar(), "expanded gap")
+        capture("wide-expanded")
+    }
+
+    @Test
+    fun aNarrowWindowsBarIsFlushWithASquareBottom() = runDesktopComposeUiTest(width = 360, height = 640) {
+        panel(bottomAligned = true)
+        assertEquals(0f, gapBelowTheBar(), "resting gap")
+        assertTrue(!bottomCornerIsRound(), "a flush bar keeps its bottom square")
+        onNodeWithTag(ComposerTestTags.INPUT).performClick()
+        waitForIdle()
+        assertEquals(0f, gapBelowTheBar(), "expanded gap")
+        assertTrue(!bottomCornerIsRound(), "a flush bar keeps its bottom square when expanded")
     }
 
     @Test

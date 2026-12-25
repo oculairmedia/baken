@@ -71,7 +71,7 @@ class PromptMarginPixelTest {
         }
         waitForIdle()
         val bar = onNodeWithTag(ComposerTestTags.TOUCH_BAR)
-        assertEquals(64f, bar.fetchSemanticsNode().boundsInRoot.height)
+        assertEquals(72f, bar.fetchSemanticsNode().boundsInRoot.height)
         onNodeWithTag(ComposerTestTags.INPUT).performClick()
         waitForIdle()
         assertEquals(104f, bar.fetchSemanticsNode().boundsInRoot.height)

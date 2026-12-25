@@ -109,6 +109,7 @@ internal fun TouchComposerBar(
     model: ComposerModel,
     onAttachImage: () -> Unit,
     modifier: Modifier = Modifier,
+    floating: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
     val statuses = composerStatuses(model, withContextWarning = model.mode != ChatSurfaceMode.Docked)
@@ -123,7 +124,7 @@ internal fun TouchComposerBar(
         Column(Modifier.fillMaxWidth().then(touchBarSwipe(model))) {
             TouchAttachments(model)
             LettaAttachedStatusFrame(statuses, shape = chatBottomBarShape(TouchComposerDimens.cornerReach)) {
-                TouchBarSurface(model) {
+                TouchBarSurface(model, floating) {
                     val plus = @Composable { TouchPlus(model, sheetItems, modePicker, onOpenSheet = { sheetOpen = true }) }
                     if (model.dynamicBar) {
                         ChatBarRows(model, TouchFieldStyle, plus) { TouchTrailingSlot(model, voiceMode = voiceInSlot) }
@@ -235,9 +236,13 @@ private fun animatedTouchBarLook(model: ComposerModel, focused: Boolean): TouchB
     return TouchBarLook(corner, elevation, color)
 }
 
-/** The bar's surface: top corners only, easing from its resting to its engaged look. */
+/** The bar's surface, easing from its resting to its engaged look: top corners only, or all four while it is [floating]. */
 @Composable
-private fun TouchBarSurface(model: ComposerModel, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+private fun TouchBarSurface(
+    model: ComposerModel,
+    floating: Boolean,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
     val look = animatedTouchBarLook(model, focused)
@@ -249,7 +254,7 @@ private fun TouchBarSurface(model: ComposerModel, content: @Composable androidx.
         } else {
             TouchComposerDimens.horizontalPadding to LettaDimens.Space.xs
         }
-        Triple(inset, vertical to vertical, RoundedCornerShape(look.corner))
+        Triple(inset, vertical to vertical, if (floating) RoundedCornerShape(look.corner) else chatBottomBarShape(look.corner))
     }
     Surface(
         // Voice mode's outline follows the bar's shape: the bar runs flush to the screen's sides and
