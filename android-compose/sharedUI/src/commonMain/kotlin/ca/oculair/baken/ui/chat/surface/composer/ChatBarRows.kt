@@ -114,7 +114,7 @@ internal fun ChatBarRows(
                         testTag = if (surface.backToChat) ComposerTestTags.DOCKED_INPUT else ComposerTestTags.INPUT,
                     ),
                     surface.fieldHeight,
-                    page = if (surface.fieldHeight == null) 0f else page(),
+                    page = page,
                 ),
                 Modifier.onFocusChanged { if (it.isFocused) focused = true },
             )

@@ -29,11 +29,11 @@ internal val LocalMinimisedBarLayout = compositionLocalOf<MinimisedBarLayout?> {
 internal fun composerBarMaxWidth(): Dp = if (LocalMinimisedBarLayout.current != null) Dp.Infinity else ChatColumnMaxWidth
 
 /** The docked bar's field: one line, or a box of [fieldHeight] the person dragged open. */
-internal fun dockedFieldStyle(base: ComposerFieldStyle, fieldHeight: Dp?, page: Float = 0f): ComposerFieldStyle {
+internal fun dockedFieldStyle(base: ComposerFieldStyle, fieldHeight: Dp?, page: () -> Float): ComposerFieldStyle {
     if (fieldHeight == null) return base
     return base.copy(
-        minHeight = androidx.compose.ui.unit.lerp(fieldHeight, base.minHeight, page),
-        maxHeight = androidx.compose.ui.unit.lerp(fieldHeight, base.maxHeight, page),
+        minHeight = androidx.compose.ui.unit.lerp(fieldHeight, base.minHeight, page()),
+        maxHeight = androidx.compose.ui.unit.lerp(fieldHeight, base.maxHeight, page()),
         singleLine = false,
         maxLines = Int.MAX_VALUE,
         textAlignment = Alignment.TopStart,
