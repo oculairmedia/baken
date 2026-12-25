@@ -6,8 +6,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.ui.layout.layout
-import androidx.compose.foundation.layout.size
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import androidx.compose.animation.core.animateFloatAsState
@@ -34,7 +32,6 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarLayout
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarPart
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarSpacing
@@ -159,39 +156,4 @@ internal fun ChatBarRows(
         }
         Row(Modifier.layoutId(ChatBarPart.Trailing), verticalAlignment = Alignment.CenterVertically) { trailing() }
     }
-}
-
-@Composable
-private fun LeadingPlace(model: ComposerModel, page: () -> Float) {
-    val canvas = !touchStyle() && model.host.openCanvas != null
-    val showBack by remember(page) { derivedStateOf { page() < 1f } }
-    val showCanvas by remember(page, canvas) { derivedStateOf { canvas && page() > 0f } }
-    Box(
-        Modifier.layout { measurable, constraints ->
-            val icon = measurable.measure(constraints)
-            val share = if (canvas) 1f else 1f - page()
-            layout((icon.width * share).toInt(), icon.height) { icon.placeRelative(0, 0) }
-        },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (showBack) Box(Modifier.size(TouchComposerDimens.actionTarget).graphicsLayer { growIn(1f - page()) }) {
-            TouchOpenChatButton { model.onIntent(ChatSurfaceIntent.Expand) }
-        }
-        if (showCanvas) Box(
-            Modifier.size(TouchComposerDimens.actionTarget).graphicsLayer { growIn(page()) },
-            contentAlignment = Alignment.Center,
-        ) {
-            ComposerShowCanvasButton { model.onIntent(ChatSurfaceIntent.OpenCanvas) }
-        }
-    }
-}
-
-@Composable
-private fun standalonePage(back: Boolean): () -> Float {
-    val progress = animateFloatAsState(
-        if (back) 0f else 1f,
-        if (LocalReducedMotion.current) snap() else ChatExpressiveMotion.defaultSpatial(),
-        label = "barPage",
-    )
-    return { progress.value.coerceIn(0f, 1f) }
 }
