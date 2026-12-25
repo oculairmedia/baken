@@ -37,6 +37,10 @@ class ConversationStop internal constructor(
     val refusals: Flow<Unit> = controller.notices.map { Unit }
 }
 
+/** Send now's Stop: the one the button shows, or [RunningReplyStop.Unknown] when this route has none. */
+fun stopRunningReplyWith(owner: (ConversationId) -> ConversationStop?): suspend (ConversationId) -> RunningReplyStop =
+    { conversation -> owner(conversation)?.stopRunning() ?: RunningReplyStop.Unknown }
+
 /** Keeps one Stop controller per conversation for the lifetime of a connection. */
 class ConversationStops internal constructor(
     private val scope: CoroutineScope,

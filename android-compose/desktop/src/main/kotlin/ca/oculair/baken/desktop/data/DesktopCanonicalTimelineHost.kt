@@ -48,15 +48,15 @@ class DesktopCanonicalTimelineHost(
         // page but not send is a transcript the user cannot reply in, and nothing downstream would
         // report that as broken.
         val coordinators = DesktopCanonicalChatSend(
-            controller.stops::stopOwner, DesktopCanonicalSendBindings(
+            DesktopCanonicalSendBindings(
                 runtimeFor = ::runtimeFor,
+                stopOwner = controller.stops::stopOwner,
                 bridge = WsChatBridge(send.frameSource),
                 conversationRepository = send.conversationRepository,
                 scope = send.scope,
                 activeConfig = send.activeConfig,
                 surface = controller.sendSurface,
-                // The draft is already consumed and the composer cleared by the reducer before the
-                // coordinator sees the send, so there is nothing left to clear here.
+                // The reducer already cleared the composer before the coordinator sees the send.
                 clearComposerAfterSend = {},
                 activeConversationId = { controller.state.value.selectedConversationId },
                 setActiveConversationId = { conversationId ->
