@@ -4,6 +4,7 @@ import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.parameters.groups.provideDelegate
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.validate
 import com.github.ajalt.clikt.parameters.types.choice
@@ -132,11 +133,23 @@ class AppServerServeIrohCommand : CliktCommand(
             "secret key) keeps the ticket/dial URL STABLE across restarts. 0 = random.",
     ).default("0")
 
+    private val irohAnnounce by option(
+        "--iroh-announce",
+        envvar = "LETTA_IROH_ANNOUNCE",
+        help = "Advertise up to eight extra IP literals (repeat or comma separate). Port defaults to --iroh-port; " +
+            "use [IPv6]:port for an explicit IPv6 port. Does not open ports or route traffic. " +
+            "Another interface needs a host forwarding rule to the bound socket.",
+    ).multiple().validate { values ->
+        require(runCatching { announcedSockets(values, irohPort) }.isSuccess) {
+            "Expected at most eight unicast IP literals with ports 1..65535 (default --iroh-port)"
+        }
+    }
+
     private val irohBindIpv4 by option(
         "--iroh-bind-ipv4",
         envvar = "LETTA_IROH_BIND_IPV4",
         help = "Local IPv4 address to bind instead of all interfaces. Other local IPv4 paths (including VPNs) " +
-            "will not be advertised. Does not disable IPv6 or relays.",
+            "will not be advertised unless added with --iroh-announce. Does not disable IPv6 or relays.",
     ).default("0.0.0.0").validate { require(isBindIpv4(it)) { "Expected a local dotted-decimal IPv4 address" } }
 
     private val irohSecretKeyPath by option(
@@ -599,6 +612,7 @@ class AppServerServeIrohCommand : CliktCommand(
         requestTimeoutMs = requestTimeout.toLong(),
         endpoint = NodeEndpointConfig(
             bindAddr = "$irohBindIpv4:$irohPort",
+            announce = announcedSockets(irohAnnounce, irohPort),
             secretKeyPath = irohSecretKeyPath,
             relay = if (coreOptions.directOnly) IrohRelayConfig.Disabled else IrohRelayConfig.Default,
         ),
@@ -873,8 +887,12 @@ class AppServerServeIrohCommand : CliktCommand(
         println("[iroh-app-server] Node ID: $nodeId")
         println("[iroh-app-server] Ticket: ${irohEndpoint.ticketString()}")
         val port = irohPort.toIntOrNull() ?: 0
-        if (port <= 0) return
-        val lanAddrs = if (irohBindIpv4 == "0.0.0.0") lanAddresses(port) else listOf("$irohBindIpv4:$port")
+        val local = when {
+            port <= 0 -> emptyList()
+            irohBindIpv4 == "0.0.0.0" -> lanAddresses(port)
+            else -> listOf("$irohBindIpv4:$port")
+        }
+        val lanAddrs = (local + announcedSockets(irohAnnounce, irohPort)).distinct()
         if (lanAddrs.isNotEmpty()) {
             println("[iroh-app-server] Short URL: iroh://$nodeId@${lanAddrs.joinToString(",")}")
         }

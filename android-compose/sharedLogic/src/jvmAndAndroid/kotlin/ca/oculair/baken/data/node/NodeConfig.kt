@@ -46,6 +46,8 @@ data class NodeEndpointConfig(
     val bindAddr: String,
     val secretKeyPath: String? = null,
     val relay: IrohRelayConfig = IrohRelayConfig.Default,
+    /** Extra reachable socket addresses to advertise after binding. */
+    val announce: List<String> = emptyList(),
 )
 
 /**

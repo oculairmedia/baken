@@ -31,4 +31,6 @@ class IrohEndpointBinding(
      * ephemeral safe key when neither is configured.
      */
     val secretKeyStore: IrohSecretKeyStore? = null,
+    /** Extra reachable socket addresses to advertise after binding. */
+    val announce: List<String> = emptyList(),
 )
