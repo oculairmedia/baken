@@ -79,7 +79,7 @@ while the server runs the pin. `/etc/baken/appserver.env` must set `DISABLE_AUTO
 
 1. **Stage the merged runtime-patch loader first** ([appserver-runtime-patches.md](appserver-runtime-patches.md))
    and confirm `lcp-patches applied=<N> skipped=0` on the old bundle. `<N>` is the loader's patch count
-   (48 for 0.34.98 and 49 for 0.34.70); `survey` prints it as the repo loader's `applied=`.
+   (55 for 0.34.98); `survey` prints it as the repo loader's `applied=`.
 2. **Install side by side** (this leaves the shell in the install directory; the commands below use absolute paths):
    `mkdir -p /root/letta-code-<new> && cd $_ && npm install --no-audit --no-fund @letta-ai/letta-code@<new>`.
 3. **Service Node, if the engines floor needs it**: the official tarball, verified against `SHASUMS256.txt`, into `/opt/baken/node/v<ver>/`.

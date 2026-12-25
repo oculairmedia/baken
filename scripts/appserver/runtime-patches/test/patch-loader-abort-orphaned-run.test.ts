@@ -72,7 +72,7 @@ test("pinned anchors apply once and drift is atomic", () => {
   const result = patchLettaCodeSourceResultForTest(raw);
   // 0.34.98 loads new agents natively; only the older bundle needs agentLazyload.
   const nativeLoading = raw.includes("  loadAgentRecord(agentId) {");
-  const expected = nativeLoading ? 54 : 49;
+  const expected = nativeLoading ? 55 : 49;
   assert.equal(result.appliedIds.includes("agentLazyload"), !nativeLoading);
   assert.equal(result.appliedPatches, expected);
   assert.equal(result.skippedPatches, 0);
