@@ -101,3 +101,13 @@ internal class CardPop(
         return lerp(Rect(origin, origin), rect, scale())
     }
 }
+
+internal class CardClip(private val height: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ) = androidx.compose.ui.graphics.Outline.Rectangle(Rect(0f, (size.height - height).coerceAtLeast(0f), size.width, size.height))
+}
+
+internal class PresentedFraction(var value: Float)

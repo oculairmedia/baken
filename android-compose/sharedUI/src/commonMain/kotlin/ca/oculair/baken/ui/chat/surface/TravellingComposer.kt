@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.chat.surface
 
 import androidx.compose.ui.graphics.TransformOrigin
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.CardClip
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ComposerAnchors
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -69,7 +70,7 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, fo
             LocalComposerCompanion provides ((page || morph.morphing) && LocalComposerCompanion.current),
             LocalBarTravel provides morph.fraction,
         ) {
-            ComposerOverlay(anchors, morph, foot, folded, panel?.let { PanelEndpoint(it, keyboard) }) {
+            ComposerOverlay(anchors, morph, foot, folded, panel?.let { panelEndpoint(it, keyboard, morph) }) {
                 ComposerPanel(frame, frame.mode, Modifier.fillMaxWidth())
             }
         }
@@ -83,7 +84,7 @@ private fun ComposerOverlay(
     morph: SurfaceMorph,
     footLift: (() -> Dp)?,
     folded: Boolean,
-    panel: PanelEndpoint?,
+    panel: (androidx.compose.ui.unit.Density.(Constraints) -> Rect?)?,
     content: @Composable () -> Unit,
 ) {
     val hidden = footLift == null && !morph.morphing && folded
@@ -93,7 +94,7 @@ private fun ComposerOverlay(
         val page = morph.fraction() == 1f && !morph.morphing
         val measured = if (page) children.single().measure(Constraints.fixedWidth(area.maxWidth)) else null
         if (measured != null) anchors.height = measured.height
-        val panelBounds = panel?.bounds(this, area, morph)
+        val panelBounds = panel?.invoke(this, area)
         layout(area.maxWidth, area.maxHeight) {
             morph.onPlaced(morph.fraction())
             val foot = footLift?.let { Rect(0f, 0f, area.maxWidth.toFloat(), area.maxHeight - it().toPx()) }
@@ -121,19 +122,15 @@ private fun ComposerOverlay(
     }
 }
 
-private class CardClip(private val height: Float) : androidx.compose.ui.graphics.Shape {
-    override fun createOutline(
-        size: androidx.compose.ui.geometry.Size,
-        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-        density: androidx.compose.ui.unit.Density,
-    ) = androidx.compose.ui.graphics.Outline.Rectangle(Rect(0f, (size.height - height).coerceAtLeast(0f), size.width, size.height))
-}
-
 /** Both desktop anchors move themselves. Sampling either before its sibling has been placed
  * mixes the previous frame's panel position with this frame's column inset. */
-private class PanelEndpoint(val dock: ChatDockState, val keyboard: androidx.compose.runtime.State<Dp>) {
-    fun bounds(density: androidx.compose.ui.unit.Density, area: Constraints, morph: SurfaceMorph): Rect? = with(density) {
-        if (!morph.morphing) return null
+private fun panelEndpoint(
+    dock: ChatDockState,
+    keyboard: androidx.compose.runtime.State<Dp>,
+    morph: SurfaceMorph,
+): (androidx.compose.ui.unit.Density.(Constraints) -> Rect?)? {
+    if (!morph.morphing) return null
+    return { area ->
         val width = area.maxWidth.toDp().value
         val height = (area.maxHeight.toDp() - keyboard.value).value.coerceAtLeast(0f)
         val docked = dock.rectIn(width, height)

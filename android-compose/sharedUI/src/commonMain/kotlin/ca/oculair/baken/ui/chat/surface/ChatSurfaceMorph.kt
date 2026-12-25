@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.PresentedFraction
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
@@ -120,8 +121,6 @@ private fun rememberSurfaceMorphProgress(
     }
     return progress
 }
-
-private class PresentedFraction(var value: Float)
 
 /** Settled in a mode, or on the way; reduced motion is always settled in the presented mode. */
 @Composable
