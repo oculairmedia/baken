@@ -73,12 +73,17 @@ class DynamicChatBarTest {
     private val streaming = MutableStateFlow(false)
     private var opens = 0
 
+    /** What the shell tells the bar about the window it is drawn in. */
+    private enum class Frame(val window: PaneWindowClass, val input: LettaInput) {
+        Phone(PaneWindowClass.Compact, LettaInput.Touch),
+        WideDesktop(PaneWindowClass.Wide, LettaInput.Pointer),
+    }
+
     private fun ComposeUiTest.panel(
         text: String = "",
         host: ChatSurfaceHost = ChatSurfaceHost(),
         bottomAligned: Boolean = false,
-        window: PaneWindowClass = PaneWindowClass.Compact,
-        input: LettaInput = LettaInput.Touch,
+        frame: Frame = Frame.Phone,
     ) {
         val source = AgentReplicationSource { id ->
             assertEquals(agent, id)
@@ -105,8 +110,8 @@ class DynamicChatBarTest {
             SharedMaterialTheme(darkTheme = true) {
                 CompositionLocalProvider(
                     LocalVoiceMode provides voice,
-                    LocalPaneWindowClass provides window,
-                    LocalLettaHost provides LettaHost(input = input),
+                    LocalPaneWindowClass provides frame.window,
+                    LocalLettaHost provides LettaHost(input = frame.input),
                     LocalAgentReplicationSource provides source,
                     LocalExecutionToggle provides SideViewToggle(false) { opens++ },
                 ) {
@@ -166,7 +171,7 @@ class DynamicChatBarTest {
 
     @Test
     fun aWideDesktopBarFloatsAtRestAndExpanded() = runDesktopComposeUiTest(width = 1200, height = 640) {
-        panel(bottomAligned = true, window = PaneWindowClass.Wide, input = LettaInput.Pointer)
+        panel(bottomAligned = true, frame = Frame.WideDesktop)
         assertEquals(16f, gapBelowTheBar(), "resting gap")
         assertTrue(bottomCornerIsRound(), "a floating bar rounds its bottom corners")
         capture("wide-collapsed")

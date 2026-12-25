@@ -18,7 +18,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -74,6 +73,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
+import ca.oculair.baken.ui.theme.chatBarShape
 import ca.oculair.baken.ui.theme.chatBottomBarShape
 import ca.oculair.baken.ui.theme.lettaPageGutter
 import ca.oculair.baken.ui.components.attached.LettaAttachedStatusFrame
@@ -254,7 +254,7 @@ private fun TouchBarSurface(
         } else {
             TouchComposerDimens.horizontalPadding to LettaDimens.Space.xs
         }
-        Triple(inset, vertical to vertical, if (floating) RoundedCornerShape(look.corner) else chatBottomBarShape(look.corner))
+        Triple(inset, vertical to vertical, chatBarShape(look.corner, floating))
     }
     Surface(
         // Voice mode's outline follows the bar's shape: the bar runs flush to the screen's sides and
