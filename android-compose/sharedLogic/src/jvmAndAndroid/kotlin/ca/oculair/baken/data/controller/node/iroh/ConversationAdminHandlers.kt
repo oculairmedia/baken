@@ -748,6 +748,10 @@ internal fun projectConversationList(invocation: AdminRpcInvocation, result: Jso
     if (invocation.params?.get("include_in_context_message_ids") == JsonPrimitive(true)) return result
     if (result !is JsonArray) return result
     return JsonArray(result.map { row ->
-        if (row is JsonObject && "in_context_message_ids" in row) JsonObject(row - "in_context_message_ids") else row
+        if (row is JsonObject && "in_context_message_ids" in row) {
+            JsonObject(row - "in_context_message_ids")
+        } else {
+            row
+        }
     })
 }
