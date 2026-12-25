@@ -172,14 +172,23 @@ internal fun BubbleCardLayer(bubble: TouchBubble, agentName: String, anchor: Bub
 private class CardLook(val headOnRight: Boolean, val below: Boolean, val motion: ChatRowMotion, val reduced: Boolean)
 
 /** Measures the card within the width and the share of the height it may take, and places it by the head. */
-private fun cardLayout(anchor: BubbleAnchor, below: Boolean): Modifier = Modifier.layout { measurable, constraints ->
-    val area = IntSize(constraints.maxWidth, constraints.maxHeight)
-    val margin = ChatHeadDimens.edgeMargin.roundToPx()
-    val maxWidth = minOf(area.width - 2 * margin, ChatHeadDimens.cardMaxWidth.roundToPx()).coerceAtLeast(0)
-    val maxHeight = (area.height * ChatHeadDimens.cardMaxHeightFraction).roundToInt().coerceAtLeast(0)
-    val placeable = measurable.measure(Constraints(minWidth = maxWidth, maxWidth = maxWidth, maxHeight = maxHeight))
-    layout(area.width, area.height) {
-        placeable.place(anchor.cardOffset(below, IntSize(placeable.width, placeable.height), area, this@layout))
+@Composable
+private fun cardLayout(anchor: BubbleAnchor, below: Boolean): Modifier {
+    val anchors = LocalAnchors.current
+    return Modifier.layout { measurable, constraints ->
+        val area = IntSize(constraints.maxWidth, constraints.maxHeight)
+        val margin = ChatHeadDimens.edgeMargin.roundToPx()
+        val maxWidth = minOf(area.width - 2 * margin, ChatHeadDimens.cardMaxWidth.roundToPx()).coerceAtLeast(0)
+        val maxHeight = (area.height * ChatHeadDimens.cardMaxHeightFraction).roundToInt().coerceAtLeast(0)
+        val placeable = measurable.measure(Constraints(minWidth = maxWidth, maxWidth = maxWidth, maxHeight = maxHeight))
+        layout(area.width, area.height) {
+            val size = IntSize(placeable.width, placeable.height)
+            val at = anchor.cardOffset(below, size, area, this@layout)
+            // Publish one placement, never the new animated height against the old origin.
+            anchors?.card = coordinates
+            anchors?.cardRect = androidx.compose.ui.unit.IntRect(at, size)
+            placeable.place(at)
+        }
     }
 }
 
@@ -352,7 +361,6 @@ private fun AnimatedVisibilityScope.cardPop(origin: TransformOrigin, reduced: Bo
     return Modifier.layout { child, constraints ->
         val card = child.measure(constraints)
         layout(card.width, card.height) {
-            anchors?.card = coordinates
             card.placeWithLayer(0, 0) {
                 transformOrigin = origin
                 scaleX = scale

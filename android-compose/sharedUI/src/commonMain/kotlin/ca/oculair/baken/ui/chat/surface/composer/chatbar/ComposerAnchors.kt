@@ -16,14 +16,19 @@ internal class ComposerAnchors<T : Any> {
     var mini by mutableStateOf<T?>(null)
 
     var card by mutableStateOf<LayoutCoordinates?>(null)
+    var cardRect by mutableStateOf(androidx.compose.ui.unit.IntRect.Zero)
     var pop by mutableStateOf<CardPop?>(null)
 
     fun scaleAt(page: Float) = androidx.compose.ui.util.lerp(pop?.scale?.invoke() ?: 1f, 1f, page)
     fun opacityAt(page: Float) = androidx.compose.ui.util.lerp(pop?.opacity?.invoke() ?: 1f, 1f, page)
 
     fun cardBounds(root: LayoutCoordinates?): Rect? {
-        val bounds = root.bounds(card) ?: return null
-        return pop?.transform(bounds)
+        val motion = pop ?: return null
+        val area = root.bounds(card) ?: return null
+        val rect = cardRect
+        val start = area.topLeft + Offset(rect.left.toFloat(), rect.top.toFloat())
+        val end = area.topLeft + Offset(rect.right.toFloat(), rect.bottom.toFloat())
+        return motion.transform(Rect(start, end))
     }
 
     private fun LayoutCoordinates?.bounds(node: LayoutCoordinates?): Rect? {
