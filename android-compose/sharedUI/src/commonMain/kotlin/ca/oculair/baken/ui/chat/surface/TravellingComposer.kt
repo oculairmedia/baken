@@ -13,6 +13,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -41,6 +42,7 @@ internal fun ComposerAnchor(mode: ChatSurfaceMode, fallback: @Composable () -> U
     }
     Spacer(
         Modifier.fillMaxWidth().liftAboveKeyboard()
+            .testTag(if (page) "composer-page-anchor" else "composer-dock-anchor")
             .onPlaced { if (page) anchors.page = it else anchors.dock = it }
             .layout { _, constraints -> layout(constraints.maxWidth, constraints.constrainHeight(anchors.height)) {} },
     )
@@ -66,11 +68,14 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, la
 
 @Composable
 private fun ComposerOverlay(anchors: ComposerAnchors<MinimisedBarLayout>, morph: SurfaceMorph, content: @Composable () -> Unit) {
-    Layout({ Box { content() } }, Modifier.fillMaxSize().onPlaced { anchors.root = it }) { children, area ->
+    Layout({ Box(Modifier.testTag("composer-live-stack")) { content() } }, Modifier.fillMaxSize().onPlaced { anchors.root = it }) { children, area ->
+        val page = morph.fraction() == 1f && !morph.morphing
+        val measured = if (page) children.single().measure(Constraints.fixedWidth(area.maxWidth)) else null
+        if (measured != null) anchors.height = measured.height
         layout(area.maxWidth, area.maxHeight) {
             val target = anchors.target(morph.fraction()) ?: return@layout
             val width = target.width.roundToInt().coerceAtLeast(1)
-            val bar = children.single().measure(Constraints.fixedWidth(width))
+            val bar = measured ?: children.single().measure(Constraints.fixedWidth(width))
             anchors.height = bar.height
             bar.place(target.left.roundToInt(), target.bottom.roundToInt() - bar.height)
         }

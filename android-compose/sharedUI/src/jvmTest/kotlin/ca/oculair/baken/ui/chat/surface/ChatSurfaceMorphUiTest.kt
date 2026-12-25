@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import ca.oculair.baken.data.context.ContextWindowUsage
 import ca.oculair.baken.data.context.ContextWindowUsageState
+import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.render.ConversationState
@@ -61,11 +62,15 @@ class ChatSurfaceMorphUiTest {
     )
 
     private var warning: ContextWindowUsageState? = null
+    private val image = MessageContentPart.Image(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "image/png",
+    )
     private val draft = "one\ntwo\nthree"
 
     private class Harness(initial: ChatSurfacePresentation) {
         var presentation by mutableStateOf(initial)
         var geometry by mutableStateOf(ChatDockGeometry(anchorX = 0.2f, anchorY = 0.6f, widthDp = 420f, heightDp = 300f))
+        lateinit var port: ChatSurfaceUiTest.TestPort
         val intents = mutableListOf<ChatSurfaceIntent>()
 
         fun raise(intent: ChatSurfaceIntent) {
@@ -81,15 +86,15 @@ class ChatSurfaceMorphUiTest {
         phone: Boolean = false,
     ): Harness {
         val harness = Harness(initial)
+        val port = ChatSurfaceUiTest.TestPort(ready, ChatComposerUiState(text = draft, canSend = true, contextUsage = warning))
+        harness.port = port
         setContent {
             ProvideLettaHost(if (phone) LettaHost.Touch else LettaHost.Pointer) {
             CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
                 MaterialTheme {
                     Box(Modifier.fillMaxSize().testTag(ROOT_TAG)) {
                         ChatSurface(
-                            port = ChatSurfaceUiTest.TestPort(
-                                ready, ChatComposerUiState(text = draft, canSend = true, contextUsage = warning),
-                            ),
+                            port = port,
                             presentation = harness.presentation,
                             onIntent = harness::raise,
                             host = ChatSurfaceHost(),
@@ -105,6 +110,22 @@ class ChatSurfaceMorphUiTest {
         waitForIdle()
         mainClock.autoAdvance = false
         return harness
+    }
+
+    @Test
+    fun pageReservesTheCurrentDraftHeight() = runComposeUiTest {
+        val harness = show(initial = ChatSurfacePresentation.ChatFirst)
+        val draftState = harness.port.composer as kotlinx.coroutines.flow.MutableStateFlow<ChatComposerUiState>
+        for (next in listOf(draftState.value.copy(text = "one"), draftState.value.copy(text = "one\ntwo\nthree\nfour"),
+            draftState.value.copy(attachments = persistentListOf(image)))) {
+            draftState.value = next
+            repeat(20) {
+                mainClock.advanceTimeBy(16)
+                val reserved = onNodeWithTag("composer-page-anchor").fetchSemanticsNode().boundsInRoot
+                val bar = onNodeWithTag("composer-live-stack").fetchSemanticsNode().boundsInRoot
+                assertEquals(reserved.top, bar.top, 1f)
+            }
+        }
     }
 
     @Test
