@@ -13,6 +13,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.Layout
@@ -21,6 +22,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.surface.composer.LocalComposerCompanion
 import ca.oculair.baken.ui.chat.surface.composer.LocalMinimisedBarLayout
@@ -56,20 +58,28 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, la
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalAnchors provides anchors, content = layers)
         val page = frame.mode == ChatSurfaceMode.FullScreen
+        val keyboard = LocalChatKeyboardLift.current
+        val foot: (() -> Dp)? = if (page) ({ keyboard.value }) else null
         CompositionLocalProvider(
             LocalChatKeyboardLift provides rememberUpdatedState(0.dp),
             LocalMinimisedBarLayout provides if (page) null else anchors.mini,
             LocalComposerCompanion provides (page && LocalComposerCompanion.current),
             LocalBarTravel provides morph.fraction,
         ) {
-            ComposerOverlay(anchors, morph) { ComposerPanel(frame, frame.mode, Modifier.fillMaxWidth()) }
+            ComposerOverlay(anchors, morph, foot) { ComposerPanel(frame, frame.mode, Modifier.fillMaxWidth()) }
         }
     }
 }
 
+/** [footLift] is the full chat's: how far above the bottom edge the bar stands should no layer give it a place. */
 @Composable
-private fun ComposerOverlay(anchors: ComposerAnchors<MinimisedBarLayout>, morph: SurfaceMorph, content: @Composable () -> Unit) {
-    val hidden = !morph.morphing && anchors.dock == null && anchors.page == null
+private fun ComposerOverlay(
+    anchors: ComposerAnchors<MinimisedBarLayout>,
+    morph: SurfaceMorph,
+    footLift: (() -> Dp)?,
+    content: @Composable () -> Unit,
+) {
+    val hidden = footLift == null && !morph.morphing && anchors.dock == null && anchors.page == null
     val semantics = if (hidden) Modifier.clearAndSetSemantics {} else Modifier
     val root = Modifier.fillMaxSize().then(semantics)
     Layout({ Box(Modifier.testTag("composer-live-stack")) { content() } }, root) { children, area ->
@@ -77,7 +87,8 @@ private fun ComposerOverlay(anchors: ComposerAnchors<MinimisedBarLayout>, morph:
         val measured = if (page) children.single().measure(Constraints.fixedWidth(area.maxWidth)) else null
         if (measured != null) anchors.height = measured.height
         layout(area.maxWidth, area.maxHeight) {
-            val target = anchors.target(coordinates, morph.fraction()) ?: return@layout
+            val foot = footLift?.let { Rect(0f, 0f, area.maxWidth.toFloat(), area.maxHeight - it().toPx()) }
+            val target = anchors.target(coordinates, morph.fraction(), foot) ?: return@layout
             val width = target.width.roundToInt().coerceAtLeast(1)
             val bar = measured ?: children.single().measure(Constraints.fixedWidth(width))
             anchors.height = bar.height

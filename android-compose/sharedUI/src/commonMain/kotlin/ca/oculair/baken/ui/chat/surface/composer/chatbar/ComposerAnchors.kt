@@ -21,10 +21,11 @@ internal class ComposerAnchors<T : Any> {
 
     private val track = ComposerTrack()
 
-    fun target(root: LayoutCoordinates?, progress: Float): Rect? {
+    /** Where the bar goes now. [foot] stands in while no place is known: the full chat is never without its bar. */
+    fun target(root: LayoutCoordinates?, progress: Float, foot: Rect?): Rect? {
         val from = root.bounds(dock)
         val to = root.bounds(page)
-        return track.place(from, to, progress)
+        return track.place(from, to, progress) ?: foot
     }
 }
 

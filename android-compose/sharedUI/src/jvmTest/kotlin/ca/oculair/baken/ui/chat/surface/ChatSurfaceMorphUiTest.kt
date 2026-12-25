@@ -2,6 +2,7 @@
 
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.ComposerAnchors
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -169,6 +170,14 @@ class ChatSurfaceMorphUiTest {
         settle()
         field.assertIsDisplayed()
         assertEquals(first, bar.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    fun theFullChatPlacesItsBarWithoutAnyAnchor() {
+        val foot = Rect(0f, 0f, 390f, 844f)
+        val anchors = ComposerAnchors<Unit>()
+        assertEquals(foot, anchors.target(root = null, progress = 1f, foot = foot))
+        assertEquals(null, anchors.target(root = null, progress = 0f, foot = null), "a folded bubble keeps the bar away")
     }
 
     @Test
