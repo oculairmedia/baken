@@ -1,7 +1,6 @@
 package ca.oculair.baken.ui.chat.surface
 
 import androidx.compose.ui.util.lerp
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.TransformOrigin
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ComposerAnchors
 import androidx.compose.foundation.layout.Box
@@ -34,7 +33,7 @@ import ca.oculair.baken.ui.chat.surface.composer.MinimisedBarLayout
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
 import kotlin.math.roundToInt
 
-private val LocalAnchors = compositionLocalOf<ComposerAnchors<MinimisedBarLayout>?> { null }
+internal val LocalAnchors = compositionLocalOf<ComposerAnchors<MinimisedBarLayout>?> { null }
 
 @Composable
 internal fun ComposerAnchor(mode: ChatSurfaceMode, fallback: @Composable () -> Unit) {
@@ -51,7 +50,6 @@ internal fun ComposerAnchor(mode: ChatSurfaceMode, fallback: @Composable () -> U
         Modifier.fillMaxWidth().liftAboveKeyboard()
             .testTag(if (page) "composer-page-anchor" else "composer-dock-anchor")
             .onPlaced { if (page) anchors.page = it else anchors.dock = it }
-            .onGloballyPositioned { if (!page) anchors.dockMoved(it) }
             .layout { _, constraints -> layout(constraints.maxWidth, constraints.constrainHeight(anchors.height)) {} },
     )
 }
@@ -100,16 +98,29 @@ private fun ComposerOverlay(
             val excess = (area.maxWidth - ChatColumnMaxWidth.roundToPx()).coerceAtLeast(0)
             val inset = if (page) 0f else excess * morph.fraction() / 2f
             // The bar is laid out at its full width and drawn at the scale of the card it grows with.
-            val scale = lerp(anchors.dockScale(coordinates), 1f, morph.fraction())
+            val pop = anchors.pop
+            val scale = lerp(pop?.scale?.invoke() ?: 1f, 1f, morph.fraction())
+            val card = anchors.cardBounds(coordinates)
             val width = ((target.width - 2 * inset) / scale).roundToInt().coerceAtLeast(1)
             val bar = measured ?: children.single().measure(Constraints.fixedWidth(width))
             anchors.height = bar.height
             val top = target.bottom - bar.height * scale
             bar.placeWithLayer((target.left + inset).roundToInt(), top.roundToInt()) {
+                alpha = lerp(pop?.opacity?.invoke() ?: 1f, 1f, morph.fraction())
+                clip = card != null && morph.fraction() == 0f
+                if (card != null) shape = CardClip(card.height / scale)
                 scaleX = scale
                 scaleY = scale
                 transformOrigin = TransformOrigin(0f, 0f)
             }
         }
     }
+}
+
+private class CardClip(private val height: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ) = androidx.compose.ui.graphics.Outline.Rectangle(Rect(0f, (size.height - height).coerceAtLeast(0f), size.width, size.height))
 }

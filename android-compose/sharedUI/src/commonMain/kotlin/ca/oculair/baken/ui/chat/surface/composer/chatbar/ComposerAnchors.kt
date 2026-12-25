@@ -15,21 +15,12 @@ internal class ComposerAnchors<T : Any> {
     var page by mutableStateOf<LayoutCoordinates?>(null)
     var mini by mutableStateOf<T?>(null)
 
-    /**
-     * Where the dock's place is drawn now. The card opens by a scale, which lays nothing out again, so this is what
-     * tells the bar to follow it.
-     */
-    private var dockDrawnAt by mutableStateOf(Rect.Zero)
+    var card by mutableStateOf<LayoutCoordinates?>(null)
+    var pop by mutableStateOf<CardPop?>(null)
 
-    fun dockMoved(node: LayoutCoordinates) {
-        dockDrawnAt = Rect(node.localToRoot(Offset.Zero), node.localToRoot(Offset(node.size.width.toFloat(), node.size.height.toFloat())))
-    }
-
-    /** How large the dock's place is drawn against its layout: below 1 while its card grows out of the head. */
-    fun dockScale(root: LayoutCoordinates?): Float {
-        val node = dock?.takeIf { it.isAttached && it.size.width > 0 } ?: return 1f
-        val drawn = root.bounds(node) ?: return 1f
-        return (drawn.width / node.size.width).takeIf { it > 0f } ?: 1f
+    fun cardBounds(root: LayoutCoordinates?): Rect? {
+        val bounds = root.bounds(card) ?: return null
+        return pop?.transform(bounds)
     }
 
     private fun LayoutCoordinates?.bounds(node: LayoutCoordinates?): Rect? {
@@ -46,8 +37,7 @@ internal class ComposerAnchors<T : Any> {
     /** Where the bar goes now. [foot] stands in while no place is known: the full chat is never without its bar. */
     fun target(root: LayoutCoordinates?, progress: Float, foot: Rect?): Rect? {
         // Read so that a card growing by its scale alone places the bar again.
-        dockDrawnAt
-        val from = root.bounds(dock)
+        val from = cardBounds(root) ?: root.bounds(dock)
         val to = root.bounds(page)
         return track.place(from, to, progress) ?: foot
     }
@@ -89,5 +79,17 @@ internal class ComposerTrack {
         val origin = resume ?: return lerp(from, to, progress)
         return if (progress < pivot) lerp(from, origin, progress / pivot)
         else lerp(origin, to, (progress - pivot) / (1f - pivot))
+    }
+}
+
+/** The same transition samples drive the card layer and the travelling bar's placement. */
+internal class CardPop(
+    val scale: () -> Float,
+    val opacity: () -> Float,
+    val pivot: androidx.compose.ui.graphics.TransformOrigin,
+) {
+    fun transform(rect: Rect): Rect {
+        val origin = rect.topLeft + Offset(rect.width * pivot.pivotFractionX, rect.height * pivot.pivotFractionY)
+        return lerp(Rect(origin, origin), rect, scale())
     }
 }

@@ -50,6 +50,7 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceModeReducer
 import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import ca.oculair.baken.ui.chat.surface.composer.ComposerTestTags
 import ca.oculair.baken.ui.theme.ChatMotionTokens
+import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import kotlin.math.abs
 import kotlin.test.Test
@@ -156,19 +157,46 @@ class ChatSurfaceMorphUiTest {
         show(phone = true)
         mainClock.autoAdvance = false
         onNodeWithTag(TOUCH_HEAD_TAG).performClick()
-        repeat(OPENING_FRAMES) { frame ->
+        checkPopFrames(OPENING_FRAMES)
+        checkOpenInsets()
+        onNodeWithTag(BUBBLE_COLLAPSE_TAG).performClick()
+        checkPopFrames(OPENING_FRAMES)
+        onNodeWithTag(BUBBLE_CARD_TAG).assertDoesNotExist()
+        onNodeWithTag(TOUCH_HEAD_TAG).performClick()
+        checkPopFrames(5)
+        onNodeWithTag(BUBBLE_COLLAPSE_TAG).performClick()
+        checkPopFrames(3)
+        onNodeWithTag(TOUCH_HEAD_TAG).performClick()
+        checkPopFrames(OPENING_FRAMES)
+        checkOpenInsets()
+    }
+
+    private fun ComposeUiTest.checkPopFrames(frames: Int) {
+        var seen = false
+        repeat(frames) {
             mainClock.advanceTimeBy(16)
-            val card = onAllNodesWithTag(BUBBLE_CARD_TAG).fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: return@repeat
-            val bar = onNodeWithTag("composer-live-stack").fetchSemanticsNode().boundsInRoot
-            val inside = bar.left >= card.left - 1f && bar.right <= card.right + 1f && bar.bottom <= card.bottom + 1f
-            assertTrue(inside, "frame $frame: bar $bar outside card $card")
+            val card = onAllNodesWithTag(BUBBLE_CARD_TAG).fetchSemanticsNodes().firstOrNull() ?: return@repeat
+            seen = true
+            val rect = card.boundsInRoot
+            val scale = rect.width / card.size.width
+            checkInsets(rect, scale)
         }
-        mainClock.autoAdvance = true
+        assertTrue(seen, "no pop frames sampled")
+    }
+
+    private fun ComposeUiTest.checkOpenInsets() {
         settle()
-        val card = onNodeWithTag(BUBBLE_CARD_TAG).fetchSemanticsNode().boundsInRoot
-        val bar = onNodeWithTag("composer-live-stack").fetchSemanticsNode().boundsInRoot
-        assertEquals(card.width, bar.width, 1f, "the open card's bar takes the card's width")
-        assertEquals(card.left, bar.left, 1f, "the open card's bar starts where the card does")
+        val card = onNodeWithTag(BUBBLE_CARD_TAG).fetchSemanticsNode()
+        assertEquals(card.size.width.toFloat(), card.boundsInRoot.width, 1f)
+        checkInsets(card.boundsInRoot, 1f)
+    }
+
+    private fun ComposeUiTest.checkInsets(card: androidx.compose.ui.geometry.Rect, scale: Float) {
+        val bar = onNodeWithTag(ComposerTestTags.TOUCH_BAR, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val inset = with(density) { LettaDimens.Space.md.roundToPx() } * scale
+        assertEquals(card.left + inset, bar.left, 1f, "left at $scale")
+        assertEquals(card.right - inset, bar.right, 1f, "right at $scale")
+        assertEquals(card.bottom - inset, bar.bottom, 1f, "bottom at $scale")
     }
 
     @Test
