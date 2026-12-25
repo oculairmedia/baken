@@ -91,7 +91,14 @@ private fun ComposerOverlay(
     val root = Modifier.fillMaxSize().then(semantics)
     Layout({ Box(Modifier.testTag("composer-live-stack")) { content() } }, root) { children, area ->
         val page = morph.fraction() == 1f && !morph.morphing
-        val measured = if (page) children.single().measure(Constraints.fixedWidth(area.maxWidth)) else null
+        // The settled touch card has a known width even before its anchor is placed. Publish its
+        // height during measure, like the page; only travelling and free-sized docks need placement.
+        val fixedWidth = when {
+            page -> area.maxWidth
+            touch && !hidden && !morph.morphing -> bubbleWidth(area.maxWidth).coerceAtLeast(1)
+            else -> null
+        }
+        val measured = fixedWidth?.let { children.single().measure(Constraints.fixedWidth(it)) }
         if (measured != null) anchors.height = measured.height
         val panelBounds = panel?.invoke(this, area)
         layout(area.maxWidth, area.maxHeight) {
