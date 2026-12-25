@@ -21,6 +21,7 @@ import ca.oculair.baken.ui.host.ProvideLettaHost
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -145,13 +146,29 @@ class ChatSurfaceMorphUiTest {
     }
 
     @Test
-    fun openingChatNeedsNoClockTickToPlaceItsField() = runComposeUiTest {
+    fun openingChatNeedsNoClockTickToPlaceItsField() {
+        for (phone in listOf(true, false)) for (canvas in listOf(true, false)) {
+            checkOpening(phone, canvas, ChatSurfacePresentation.ChatFirst)
+            if (!phone || !canvas) checkOpening(phone, canvas, ChatSurfacePresentation.CanvasFirst)
+        }
+    }
+
+    private fun checkOpening(phone: Boolean, canvas: Boolean, initial: ChatSurfacePresentation) = runComposeUiTest {
         mainClock.autoAdvance = false
-        show(initial = ChatSurfacePresentation.ChatFirst)
-        val initial = onNodeWithTag("composer-live-stack").fetchSemanticsNode().boundsInRoot
-        assertTrue(initial.height > 0f)
+        show(initial = initial, phone = phone, withCanvas = canvas)
+        val field = onNode(hasTestTag(ComposerTestTags.INPUT) or hasTestTag(ComposerTestTags.DOCKED_INPUT))
+        val surface = hasTestTag(ComposerTestTags.CARD) or hasTestTag(ComposerTestTags.DOCKED_BAR)
+        val bar = onNode(surface or hasTestTag(ComposerTestTags.TOUCH_BAR))
+        field.assertIsDisplayed()
+        val first = bar.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        if (phone || canvas) {
+            val anchor = onNode(hasTestTag("composer-page-anchor") or hasTestTag("composer-dock-anchor"))
+            val stack = onNodeWithTag("composer-live-stack").fetchSemanticsNode().boundsInRoot
+            assertEquals(anchor.fetchSemanticsNode().boundsInRoot.bottom, stack.bottom, 1f)
+        }
         settle()
-        assertEquals(initial, onNodeWithTag("composer-live-stack").fetchSemanticsNode().boundsInRoot)
+        field.assertIsDisplayed()
+        assertEquals(first, bar.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
     }
 
     @Test

@@ -71,13 +71,13 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, la
 private fun ComposerOverlay(anchors: ComposerAnchors<MinimisedBarLayout>, morph: SurfaceMorph, content: @Composable () -> Unit) {
     val hidden = !morph.morphing && anchors.dock == null && anchors.page == null
     val semantics = if (hidden) Modifier.clearAndSetSemantics {} else Modifier
-    val root = Modifier.fillMaxSize().then(semantics).onPlaced { anchors.root = it }
+    val root = Modifier.fillMaxSize().then(semantics)
     Layout({ Box(Modifier.testTag("composer-live-stack")) { content() } }, root) { children, area ->
         val page = morph.fraction() == 1f && !morph.morphing
         val measured = if (page) children.single().measure(Constraints.fixedWidth(area.maxWidth)) else null
         if (measured != null) anchors.height = measured.height
         layout(area.maxWidth, area.maxHeight) {
-            val target = anchors.target(morph.fraction()) ?: return@layout
+            val target = anchors.target(coordinates, morph.fraction()) ?: return@layout
             val width = target.width.roundToInt().coerceAtLeast(1)
             val bar = measured ?: children.single().measure(Constraints.fixedWidth(width))
             anchors.height = bar.height

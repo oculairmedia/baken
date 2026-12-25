@@ -13,18 +13,17 @@ internal class ComposerAnchors<T : Any> {
     var dock by mutableStateOf<LayoutCoordinates?>(null)
     var page by mutableStateOf<LayoutCoordinates?>(null)
     var mini by mutableStateOf<T?>(null)
-    var root: LayoutCoordinates? = null
 
-    private fun bounds(node: LayoutCoordinates?): Rect? {
+    private fun LayoutCoordinates?.bounds(node: LayoutCoordinates?): Rect? {
         if (node?.isAttached != true) return null
-        return root?.localBoundingBoxOf(node, clipBounds = false)
+        return this?.localBoundingBoxOf(node, clipBounds = false)
     }
 
     private val track = ComposerTrack()
 
-    fun target(progress: Float): Rect? {
-        val from = bounds(dock)
-        val to = bounds(page)
+    fun target(root: LayoutCoordinates?, progress: Float): Rect? {
+        val from = root.bounds(dock)
+        val to = root.bounds(page)
         return track.place(from, to, progress)
     }
 }
