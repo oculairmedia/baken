@@ -206,9 +206,7 @@ data class LocalTranscriptContext(
 
     /** Folds transcript entries, in file order, into the in-context set. */
     internal class Builder {
-        private data class RetainedWeight(val bytes: Long)
-
-        private data class Entry(val id: String?, val message: JsonObject, val weight: RetainedWeight)
+        private data class Entry(val id: String?, val message: JsonObject, val weight: Long)
 
         private val entries = mutableListOf<Entry>()
         private var summary: JsonObject? = null
@@ -222,40 +220,38 @@ data class LocalTranscriptContext(
         }
 
         private var summaryWeight = 0L
-        val retainedBytes: Long get() = summaryWeight + entries.sumOf { it.weight.bytes }
+        val retainedBytes: Long get() = summaryWeight + entries.sumOf { it.weight }
 
         fun acceptLine(line: String) {
             val entry = line.trim().takeIf { it.isNotEmpty() }
                 ?.let { runCatching { lenient.parseToJsonElement(it) }.getOrNull() as? JsonObject }
-            if (entry != null) {
-                // Charge even collapsed values conservatively; discarded entries stop counting.
-                accept(entry, RetainedWeight(line.length * 128L + 512))
-            }
+            if (entry != null) accept(entry)
         }
 
-        private fun accept(entry: JsonObject, weight: RetainedWeight) {
+        private fun accept(entry: JsonObject) {
             when (entry.text("type")) {
-                "message" -> (entry["message"] as? JsonObject)?.let { addMessage(entry.text("id"), it, weight) }
-                "compaction" -> (entry["message"] as? JsonObject)?.let { compact(it, entry.text("firstKeptEntryId"), weight) }
-                else -> if (entry.containsKey("role")) addMessage(null, entry, weight)
+                "message" -> (entry["message"] as? JsonObject)?.let { addMessage(entry.text("id"), it) }
+                "compaction" -> (entry["message"] as? JsonObject)?.let { compact(it, entry.text("firstKeptEntryId")) }
+                else -> if (entry.containsKey("role")) addMessage(null, entry)
             }
         }
 
-        private fun addMessage(entryId: String?, message: JsonObject, weight: RetainedWeight) {
+        private fun addMessage(entryId: String?, message: JsonObject) {
             if (message.isCompactionSummary()) {
-                compact(message, firstKeptEntryId = null, weight = weight)
+                compact(message, firstKeptEntryId = null)
                 return
             }
-            entries += Entry(entryId, message.withoutImageBytes(), weight)
+            val retained = message.withoutImageBytes()
+            entries += Entry(entryId, retained, 96 + stringWeight(entryId.orEmpty()) + retained.heapWeight())
         }
 
-        private fun compact(summaryMessage: JsonObject, firstKeptEntryId: String?, weight: RetainedWeight) {
+        private fun compact(summaryMessage: JsonObject, firstKeptEntryId: String?) {
             val keptFrom = firstKeptEntryId?.let { id -> entries.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
             val kept = keptFrom?.let { entries.subList(it, entries.size).toList() }.orEmpty()
             entries.clear()
             entries += kept
             summary = summaryMessage.withoutImageBytes()
-            summaryWeight = weight.bytes
+            summaryWeight = summary?.heapWeight() ?: 0
             firstPostCompaction = kept.size
         }
 
@@ -291,4 +287,13 @@ private fun JsonObject.number(key: String): Long? {
     val primitive = this[key] as? JsonPrimitive ?: return null
     if (primitive.isString) return null
     return primitive.longOrNull ?: primitive.doubleOrNull?.toLong()
+}
+
+// Estimate the retained JSON tree, not the source row. Two bytes per character covers UTF-16.
+private fun stringWeight(value: String): Long = 48 + value.length * 2L
+
+private fun JsonElement.heapWeight(): Long = when (this) {
+    is JsonObject -> 96 + entries.sumOf { (key, value) -> 64 + stringWeight(key) + value.heapWeight() }
+    is JsonArray -> 64 + sumOf { 8 + it.heapWeight() }
+    is JsonPrimitive -> 32 + stringWeight(content)
 }

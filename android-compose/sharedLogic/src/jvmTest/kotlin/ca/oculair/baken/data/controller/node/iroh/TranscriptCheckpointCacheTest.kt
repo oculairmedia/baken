@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
 import ca.oculair.baken.data.context.estimate.TranscriptCheckpointCache
+import ca.oculair.baken.data.context.estimate.checkpointBudget
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -13,6 +14,36 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class TranscriptCheckpointCacheTest {
+    @Test
+    fun budgetFollowsTheHeap() {
+        assertEquals(512L * 1024 * 1024, checkpointBudget(HOST_HEAP_BYTES))
+        assertEquals(64L * 1024 * 1024, checkpointBudget(256L * 1024 * 1024))
+        assertEquals(512L * 1024 * 1024, checkpointBudget(16L * 1024 * 1024 * 1024))
+    }
+
+    @Test
+    fun largeLiveHistoryExtendsAfterAppend() = withFile { file ->
+        file.bufferedWriter().use { out ->
+            out.write(compaction(0))
+            val text = "text ".repeat(100)
+            val output = "result ".repeat(14_000)
+            val tool = """[],"parts":[{"type":"toolCall","name":"read","arguments":{"path":"synthetic"}}]"""
+            repeat(1_000) { index ->
+                out.write(row(index * 3, text))
+                out.write(row(index * 3 + 1, role = "assistant", extra = ",\"synthetic\":" + tool))
+                out.write(row(index * 3 + 2, output, role = "toolResult"))
+            }
+        }
+        val cache = TranscriptCheckpointCache(
+            BoundedTranscriptReader.DEFAULT_MAX_INLINE_VALUE_CHARS, MAX_CACHED_AGENT_CONTEXTS, checkpointBudget(HOST_HEAP_BYTES),
+        )
+        assertEquals("full", cache.read(file).mode)
+        file.appendText(row(3_001))
+        val read = cache.read(file)
+        assertEquals("extended", read.mode)
+        assertEquals(BoundedTranscriptReader.readTranscriptContext(file), read.context)
+    }
+
     @Test
     fun appendParsesOnlyTheNewRow() = withFile { file ->
         val cache = cache()
@@ -163,6 +194,11 @@ class TranscriptCheckpointCacheTest {
 
     private fun assertFull(file: File, read: TranscriptCheckpointCache.Read) {
         assertEquals(BoundedTranscriptReader.readTranscriptContext(file, 32_768), read.context)
+    }
+
+    private companion object {
+        /** The live host runs with -Xmx2g. */
+        const val HOST_HEAP_BYTES = 2L * 1024 * 1024 * 1024
     }
 
     private fun cache() = TranscriptCheckpointCache(32_768, MAX_CACHED_AGENT_CONTEXTS)
