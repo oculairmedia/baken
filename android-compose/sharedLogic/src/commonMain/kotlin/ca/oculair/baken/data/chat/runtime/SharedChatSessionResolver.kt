@@ -1,6 +1,5 @@
 package ca.oculair.baken.data.chat.runtime
 
-import ca.oculair.baken.util.runCatchingCancellable
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.IdFormats
 import ca.oculair.baken.data.repository.api.IAgentRepository
@@ -53,20 +52,7 @@ class SharedChatSessionResolver(
             ca.oculair.baken.data.shell.CurrentFocusChatMode.Exact -> request.exactConversation
             ca.oculair.baken.data.shell.CurrentFocusChatMode.New -> null
             ca.oculair.baken.data.shell.CurrentFocusChatMode.Resume -> {
-                val cached = selectCachedFocus(owner, agent, conversations)
-                val scope = backgroundRefreshScope
-                if (cached != null && scope != null) {
-                    scope.launch {
-                        if (owner.accepts(request)) {
-                            runCatchingCancellable { conversations.refreshConversationsIfStale(agent, maxAgeMs) }
-                        }
-                    }
-                    cached
-                } else {
-                    conversations.refreshConversationsIfStale(agent, maxAgeMs)
-                    if (!owner.accepts(request)) return null
-                    selectCachedFocus(owner, agent, conversations)
-                }
+                CachedFocus(owner, request, conversations, maxAgeMs).resume(agent, backgroundRefreshScope)
             }
         }
     }
