@@ -3,26 +3,26 @@ package ca.oculair.baken.data.controller.node.iroh
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
 import computer.iroh.Endpoint
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 
 private const val CANDIDATE_LIMIT = 32
 
-internal class CandidateWarning {
-    private var previous = emptySet<String>()
-
-    @Synchronized
-    fun observe(addresses: List<String>): Boolean {
+/** Reports each new set of more than [CANDIDATE_LIMIT] offered addresses once: the other side learns no more than that. */
+internal fun candidateWarning(): (List<String>) -> Boolean {
+    val previous = AtomicReference(emptySet<String>())
+    return { addresses ->
         val current = addresses.toSet()
-        val warn = current != previous && current.size > CANDIDATE_LIMIT
-        previous = current
+        val warn = previous.getAndSet(current) != current && current.size > CANDIDATE_LIMIT
         if (warn) {
             Telemetry.event(
-                "IrohNode", "Direct address count exceeds limit 32; use --iroh-bind-ipv4 and --iroh-announce",
-                "count" attr current.size,
+                "IrohNode", "direct_addresses.over_limit",
+                "count" attr current.size, "limit" attr CANDIDATE_LIMIT,
+                "hint" attr "use --iroh-bind-ipv4 and --iroh-announce",
                 level = Telemetry.Level.WARN,
             )
         }
-        return warn
+        warn
     }
 }
 

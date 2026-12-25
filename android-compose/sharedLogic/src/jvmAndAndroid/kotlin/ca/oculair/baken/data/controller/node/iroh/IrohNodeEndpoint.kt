@@ -425,12 +425,12 @@ class IrohNodeEndpoint(
     }
 
     private fun attachWatchers(ep: Endpoint) {
-        val warning = CandidateWarning()
-        warning.observe(ep.addr().directAddresses())
+        val warnOverLimit = candidateWarning()
+        warnOverLimit(ep.addr().directAddresses())
         runCatching {
             ep.watchAddr(object : AddrChangeCallback {
                 override suspend fun onChange(addr: EndpointAddr) {
-                    warning.observe(addr.directAddresses())
+                    warnOverLimit(addr.directAddresses())
                     Telemetry.event(
                         "IrohNode", "addr.changed",
                         "nodeId" attr nodeIdHex(addr),

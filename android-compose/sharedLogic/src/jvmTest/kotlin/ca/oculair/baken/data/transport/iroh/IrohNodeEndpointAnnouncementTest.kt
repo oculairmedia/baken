@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.transport.iroh
 
-import ca.oculair.baken.data.controller.node.iroh.CandidateWarning
 import ca.oculair.baken.data.controller.node.iroh.announceExternal
+import ca.oculair.baken.data.controller.node.iroh.candidateWarning
 import ca.oculair.baken.data.node.NodeEndpointConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -21,12 +21,12 @@ class IrohNodeEndpointAnnouncementTest {
 
     @Test
     fun warnsOnlyOnChangedOverflow() {
-        val warning = CandidateWarning()
+        val warns = candidateWarning()
         val addresses = List(33) { "192.0.2.${it + 1}:123" }
-        assertFalse(warning.observe(addresses.take(32)))
-        assertTrue(warning.observe(addresses))
-        assertFalse(warning.observe(addresses.reversed()))
-        assertTrue(warning.observe(addresses.drop(1) + "192.0.2.34:123"))
+        assertFalse(warns(addresses.take(32)))
+        assertTrue(warns(addresses))
+        assertFalse(warns(addresses.reversed()))
+        assertTrue(warns(addresses.drop(1) + "192.0.2.34:123"))
     }
 
     @Test
