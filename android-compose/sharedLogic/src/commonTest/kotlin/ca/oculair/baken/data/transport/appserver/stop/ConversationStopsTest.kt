@@ -30,12 +30,12 @@ import kotlin.test.assertSame
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationStopsTest {
     @Test
-    fun refusedStopKeepsAcceptedApprovalSubmissionValid() = runTest { approvalAcrossRefusal(true) }
+    fun refusedStopKeepsAcceptedApprovalSubmissionValid() = runTest { assertEquals(1, approvalAcrossRefusal(true)) }
 
     @Test
-    fun refusedStopReleasesRejectedApprovalForRetry() = runTest { approvalAcrossRefusal(false) }
+    fun refusedStopReleasesRejectedApprovalForRetry() = runTest { assertEquals(2, approvalAcrossRefusal(false)) }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.approvalAcrossRefusal(accepted: Boolean) {
+    private suspend fun kotlinx.coroutines.test.TestScope.approvalAcrossRefusal(accepted: Boolean): Int {
         val owner = ActiveTurnCoordinator(ConversationId("c"), AgentId("a"), backgroundScope) { testScheduler.currentTime }
         val turn = ActiveTurnIdentity("run", "T")
         val request = ToolApprovalId("request")
@@ -51,7 +51,7 @@ class ConversationStopsTest {
         assertEquals(accepted, submission.await())
         if (accepted) assertEquals(ActiveTurnPhase.ToolExecuting, owner.state.value.phase)
         assertEquals(!accepted, owner.submitApproval(turn, request, true))
-        assertEquals(if (accepted) 1 else 2, calls)
+        return calls
     }
 
     @Test
