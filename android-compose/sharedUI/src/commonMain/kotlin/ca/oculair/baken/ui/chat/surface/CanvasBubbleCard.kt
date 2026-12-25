@@ -210,9 +210,9 @@ private fun BubbleCard(bubble: TouchBubble, agentName: String, look: CardLook) {
         border = BorderStroke(LettaDimens.Stroke.hairline, scheme.outlineVariant.copy(alpha = LettaDimens.Alpha.hairline)),
     ) {
         // A reply streaming in, or the recents arriving, grows the card instead of jumping it.
-        Column(Modifier.animateContentSize(look.motion.contentSize())) {
+        Column {
             BubbleCardHeader(agentName, onCollapse = bubble.state::collapse)
-            BubbleCardBody(bubble, look, Modifier.weight(1f, fill = false))
+            BubbleCardBody(bubble, look, Modifier.weight(1f, fill = false).animateContentSize(look.motion.contentSize()))
             bubble.composer()
         }
     }
