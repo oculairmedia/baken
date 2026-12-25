@@ -52,8 +52,8 @@ object ChatRowDimens {
     /** Images shown in the docked prompt's thumbnail strip before the rest collapse to a "+N" count. */
     const val stripMaxImages: Int = 6
 
-    /** A docked (sticky) prompt's images shrink to thumbnails no taller than this. */
-    val dockedPromptImageMaxHeight: Dp = 72.dp
+    /** A docked (sticky) prompt's image is cut to a strip of this height, still a full touch target. */
+    val dockedPromptImageMaxHeight: Dp = LettaDimens.Control.minTouchTarget
 
     /** How long the copy affordance shows its "copied" check, in ms: the shared [LettaFeedbackMotion.COPIED_MILLIS]. */
     const val copiedFeedbackMillis: Long = LettaFeedbackMotion.COPIED_MILLIS
