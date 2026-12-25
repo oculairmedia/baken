@@ -72,12 +72,12 @@ class AppServerTurnEngineActiveInputTest {
             assertIs<ActiveTurnInputSubmission.Accepted>(turn.engine.submitInputToActiveTurn(followUp("before", "before"), target))
             assertFailsWith<IllegalStateException> { turn.engine.abort(null) }
             assertFollowUpStillAccepted(turn)
-            turn.client.emitUpdateQueue(QueueUpdateFixture.of(
+            turn.engine.observeQueueFrame(frames.updateQueue(QueueUpdateFixture.of(
                 QueueItemFixture("pre-abort", "before", paused = true),
                 QueueItemFixture("post-abort", "follow-up"),
-            ))
+            )))
             runCurrent()
-            turn.client.emit(frames.turnFinished(TestRun("run-1"), 1).copy(stopReason = "cancelled"))
+            turn.engine.observeQueueFrame(frames.turnFinished(TestRun("run-1"), 1).copy(stopReason = "cancelled"))
             runCurrent()
             assertEquals(listOf("pre-abort"), removedItems)
         } finally {

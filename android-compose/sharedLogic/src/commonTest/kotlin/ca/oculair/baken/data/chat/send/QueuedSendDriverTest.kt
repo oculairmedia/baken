@@ -8,6 +8,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -22,21 +23,38 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class QueuedSendDriverTest {
 
-    @Test fun joinedPlainStopKeepsQueuePausedWhenTerminalPrecedesAnswer() = runTest {
+    @Test fun joinedPlainStopKeepsQueuePausedWhenTerminalPrecedesAccepted() = runTest {
+        terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Accepted, keep = true)
+    }
+
+    @Test fun joinedPlainStopKeepsQueuePausedWhenTerminalPrecedesPending() = runTest {
+        terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Pending, keep = true)
+    }
+
+    @Test fun refusedPlainStopDrainsWhenTerminalPrecedesAnswer() = runTest {
+        terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Refused, keep = false)
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.terminalBeforeStopAnswer(
+        answer: ca.oculair.baken.data.chat.stop.RunningReplyStop,
+        keep: Boolean,
+    ) {
         val rig = rig(busy = true)
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         rig.turns.stopGate = gate
+        rig.turns.stopAnswer = answer
         rig.enqueue("next")
-        rig.driver.sendNow(QueuedSendId("otid-next"))
+        val sendNow = launch { rig.driver.sendNow(QueuedSendId("otid-next")) }
         runCurrent()
         val settle = rig.driver.holdForStop(QUEUED_SEND_CONVERSATION)
         rig.finishTurn()
-        settle(true)
-        gate.complete(Unit)
-        runCurrent()
         assertEquals(emptyList(), rig.turns.dispatched)
-        assertEquals(listOf("next"), rig.queuedTexts())
-        assertTrue(rig.queue.queueFor(QUEUED_SEND_CONVERSATION).paused)
+        settle(keep)
+        gate.complete(Unit)
+        sendNow.join()
+        runCurrent()
+        assertEquals(if (keep) emptyList() else listOf("next"), rig.turns.dispatched)
+        assertEquals(keep, rig.queue.queueFor(QUEUED_SEND_CONVERSATION).paused)
     }
 
     @Test fun refusedSteerDrainsOnlyAfterTerminal() = runTest {
@@ -45,11 +63,12 @@ class QueuedSendDriverTest {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         rig.turns.stopGate = gate
         rig.enqueue("next")
-        rig.driver.sendNow(QueuedSendId("otid-next"))
+        val sendNow = launch { rig.driver.sendNow(QueuedSendId("otid-next")) }
         runCurrent()
         rig.finishTurn()
         assertEquals(emptyList(), rig.turns.dispatched)
         gate.complete(Unit)
+        sendNow.join()
         runCurrent()
         assertEquals(listOf(QUEUED_SEND_CONVERSATION), rig.turns.refusals)
         assertEquals(listOf("next"), rig.turns.dispatched)
