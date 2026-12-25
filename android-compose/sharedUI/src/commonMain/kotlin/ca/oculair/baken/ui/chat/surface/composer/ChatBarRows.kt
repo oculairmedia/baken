@@ -1,5 +1,11 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import kotlinx.coroutines.flow.dropWhile
+import ca.oculair.baken.ui.chat.surface.LocalChatSurfaceImeInsets
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.size
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
@@ -55,6 +61,23 @@ private fun RestWhenTheReaderDrags(empty: Boolean, card: Boolean) {
     }
 }
 
+/**
+ * Closing the keyboard over an empty bar means the person is done with it, so the bar rests. Only a keyboard that was up
+ * and is gone counts: one that never came (a hardware keyboard) or changes its height leaves the bar open.
+ */
+@Composable
+private fun RestWhenTheKeyboardCloses(empty: Boolean) {
+    val keyboard = rememberUpdatedState(LocalChatSurfaceImeInsets.current ?: WindowInsets.ime)
+    val density = LocalDensity.current
+    val focus = LocalFocusManager.current
+    val mayRest by rememberUpdatedState(empty)
+    LaunchedEffect(density, focus) {
+        snapshotFlow { keyboard.value.getBottom(density) > 0 }
+            .dropWhile { up -> !up }
+            .collect { up -> if (!up && mayRest) focus.clearFocus() }
+    }
+}
+
 private val PointerSpacing = ChatBarSpacing(LettaDimens.Space.sm, room = 0.dp, besideText = TouchComposerDimens.fieldPadding)
 
 /** The phone's resting bar is roomier. */
@@ -96,7 +119,8 @@ internal fun ChatBarRows(
     val progress = chatBarProgress(expanded)
     // Stays through the way back, so it can shrink out; the boolean changes only at the two ends.
     val showsMode by remember(progress) { derivedStateOf { progress.value > 0f } }
-    RestWhenTheReaderDrags(!model.composer.hasPayload && model.composer.text.isEmpty(), surface.backToChat)
+    RestWhenTheReaderDrags(!model.holdsDraft, surface.backToChat)
+    if (touch) RestWhenTheKeyboardCloses(empty = !model.holdsDraft)
     val travel = LocalBarTravel.current
     val page = travel ?: standalonePage(surface.backToChat)
     ChatBarLayout(
