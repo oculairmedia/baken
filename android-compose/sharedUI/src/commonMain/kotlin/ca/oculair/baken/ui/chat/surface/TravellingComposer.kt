@@ -88,6 +88,7 @@ private fun ComposerOverlay(
     content: @Composable () -> Unit,
 ) {
     val hidden = footLift == null && !morph.morphing && folded
+    val touch = touchStyle()
     val semantics = if (hidden) Modifier.clearAndSetSemantics {} else Modifier
     val root = Modifier.fillMaxSize().then(semantics)
     Layout({ Box(Modifier.testTag("composer-live-stack")) { content() } }, root) { children, area ->
@@ -104,7 +105,7 @@ private fun ComposerOverlay(
             if (target == null) return@layout
             // Both desktop anchors already grow with the panel. Move the full-page
             // column inset with them instead of snapping to a cap halfway through.
-            val excess = (area.maxWidth - ChatColumnMaxWidth.roundToPx()).coerceAtLeast(0)
+            val excess = if (touch) 0 else (area.maxWidth - ChatColumnMaxWidth.roundToPx()).coerceAtLeast(0)
             val inset = if (page) 0f else excess * morph.fraction() / 2f
             // The bar is laid out at its full width and drawn at the scale of the card it grows with.
             val scale = anchors.scaleAt(morph.fraction())
