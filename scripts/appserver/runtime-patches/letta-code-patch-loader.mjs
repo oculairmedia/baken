@@ -4431,9 +4431,106 @@ function providerAbort(state) {
   state.appliedPatches += 1;
 }
 
+// Preserve the original doubling windows, including the discarded partial first row.
+const messagePaging = exactOncePatch("lcp-message-paging", [{
+  token: "function readJsonlFileSuffix(path33, maxBytes) {",
+  replacement: `const __lcpPaging = Symbol("local paging");
+function __lcpSuffixReader(path) {
+  let offset, stamp, prefix = Buffer.alloc(0), items = [];
+  let fallback = false;
+  return (maxBytes) => {
+    if (fallback || !existsSync31(path)) return readJsonlFileSuffix(path, maxBytes);
+    const stat = statSync12(path);
+    const fingerprint = [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(":");
+    if (stamp !== undefined && fingerprint !== stamp) {
+      fallback = true;
+      return readJsonlFileSuffix(path, maxBytes);
+    }
+    stamp = fingerprint;
+    offset ??= stat.size;
+    const start = Math.max(0, stat.size - maxBytes);
+    const chunk = Buffer.alloc(offset - start);
+    if (chunk.length) {
+      const fd = openSync5(path, "r");
+      try {
+        if (readSync4(fd, chunk, 0, chunk.length, start) !== chunk.length) {
+          fallback = true;
+          return readJsonlFileSuffix(path, maxBytes);
+        }
+      } finally { closeSync5(fd); }
+    }
+    offset = start;
+    const joined = prefix.length ? Buffer.concat([chunk, prefix]) : chunk;
+    const newline = joined.indexOf(10);
+    const skip = start === 0 ? 0 : newline < 0 ? joined.length : newline + 1;
+    prefix = Buffer.from(joined.subarray(0, skip));
+    const added = joined.subarray(skip).toString("utf8").split("\\n")
+      .filter(line => line.trim().length > 0).map(line => JSON.parse(line));
+    items = added.concat(items);
+    return {items, reachedStart: start === 0, stable: true};
+  };
+}
+function readJsonlFileSuffix(path33, maxBytes) {`,
+}, {
+  token: `    const before = getCursor(body, "before");
+    let maxBytes = 64 * 1024;
+    for (;; ) {
+      const tail = readJsonlFileSuffix(metadata.messagesPath, maxBytes);`,
+  replacement: `    const before = getCursor(body, "before");
+    let maxBytes = 64 * 1024;
+    const suffix = __lcpSuffixReader(metadata.messagesPath);
+    const paging = !getIncludedMessageTypes(body) && body[__lcpPaging];
+    const earlierProbeHits = paging && new Set();
+    for (;; ) {
+      const tail = suffix(maxBytes);`,
+}, {
+  token: `      if (cursorFound && (items.length >= limit4 || tail.reachedStart)) {
+        return items;
+      }
+      if (tail.reachedStart)
+        return items;`,
+  replacement: `      if ((cursorFound && items.length >= limit4) || tail.reachedStart) {
+        if (paging && tail.stable && cursorFound && items.length === limit4) {
+          const id = items.at(-1)?.id;
+          if (id && (earlierProbeHits.has(id) || projected.some(row => row.id === id))) {
+            const probe = this.applyListOptions(projected, {...body, before: id, limit: 1});
+            // A probe without a result must still widen unless we reached byte zero.
+            if (earlierProbeHits.has(id) || probe.length || tail.reachedStart) {
+              paging.hasMore = earlierProbeHits.has(id) || probe.length > 0;
+            }
+          }
+        }
+        return items;
+      }
+      if (earlierProbeHits) {
+        const types = getIncludedMessageTypes(body);
+        let previous = false;
+        const seen = new Set();
+        for (const row of projected) {
+          if ((!types || types.has(row.message_type)) && !seen.has(row.id)) {
+            if (previous) earlierProbeHits.add(row.id);
+            seen.add(row.id);
+            previous = true;
+          }
+        }
+      }`,
+}, {
+  token: "  const page = await backend3.listConversationMessages(conversationId, normalizedQuery);",
+  replacement: `  const paging = typeof LocalBackend === "function" && backend3 instanceof LocalBackend &&
+    order === "desc" && normalizedQuery.after == null && Number.isSafeInteger(normalizedQuery.limit) &&
+    normalizedQuery.limit > 0 ? {} : undefined;
+  const page = await backend3.listConversationMessages(conversationId,
+    paging ? {...normalizedQuery, [__lcpPaging]: paging} : normalizedQuery);`,
+}, {
+  token: "  const probe3 = await backend3.listConversationMessages(conversationId, {",
+  replacement: `  if (paging?.hasMore !== undefined) return {messages, nextBefore, hasMore: paging.hasMore};
+  const probe3 = await backend3.listConversationMessages(conversationId, {`,
+}], "original suffix reads and paging probe remain active");
+
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
+  messagePaging,
   agentTaskStatus,
   retryOtid,
   // 0.34.98 has native loadAgentRecord lazy loading; this transform remains old-release-only.
