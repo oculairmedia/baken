@@ -89,7 +89,8 @@ class TouchComposerBarUiTest {
 
     @Test
     fun theRestingChatBarHasRoomAroundItsControls() = runComposeUiTest {
-        setContent { TouchPanel(ComposerInputs(composer = ready(""), actions = RecordingChatActions(), inChat = true)) }
+        val inputs = ComposerInputs(composer = ready(""), actions = RecordingChatActions(), inChat = true)
+        setContent { TouchPanel(inputs) }
         onNodeWithTag(ComposerTestTags.TOUCH_BAR).assertHeightIsEqualTo(72.dp)
     }
 
@@ -170,7 +171,8 @@ class TouchComposerBarUiTest {
     @Test
     fun theFieldIsGreyedWhileTheOwnerTakesNoInput() = runComposeUiTest {
         setContent {
-            TouchPanel(ComposerInputs(composer = ready(text = "").copy(canSend = false, acceptsInput = false), actions = RecordingChatActions()))
+            val composer = ready(text = "").copy(canSend = false, acceptsInput = false)
+            TouchPanel(ComposerInputs(composer = composer, actions = RecordingChatActions()))
         }
         onNodeWithTag(ComposerTestTags.INPUT).assertIsNotEnabled()
     }
