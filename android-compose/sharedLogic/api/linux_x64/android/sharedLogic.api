@@ -80469,6 +80469,7 @@ public final class ca/oculair/baken/data/transport/appserver/stop/ConversationSt
 
 public final class ca/oculair/baken/data/transport/appserver/stop/ConversationStopsKt {
 	public static final fun createConversationStops (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/transport/appserver/observation/ServerTurnObservation;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;)Lca/oculair/baken/data/transport/appserver/stop/ConversationStops;
+	public static final fun stopRunningReplyWith (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function2;
 }
 
 public final class ca/oculair/baken/data/transport/appserver/stop/PresentedConversationStops {
