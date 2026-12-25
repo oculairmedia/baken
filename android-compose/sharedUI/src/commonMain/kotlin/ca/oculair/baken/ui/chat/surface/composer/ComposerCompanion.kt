@@ -64,6 +64,8 @@ internal fun ComposerCompanionRow(model: ComposerModel, content: @Composable () 
         targetValue = if (present) ChatMascotDimens.composerCompanionSlot else 0.dp,
         label = "composerCompanionSlot",
     )
+    // On the way between the card and the full chat the seat opens with the travel, not on its own clock.
+    val slot = travel?.let { animatedSlot * it() } ?: animatedSlot
     Row(
         // Order matters: widthIn BEFORE fillMaxWidth, or fillMaxWidth pins min == max and the cap is lost.
         // The slot comes out of the column's width, not on top of it: a wider row would push the
