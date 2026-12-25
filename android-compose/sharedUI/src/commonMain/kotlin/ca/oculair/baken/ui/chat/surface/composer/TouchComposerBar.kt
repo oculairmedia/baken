@@ -352,9 +352,9 @@ private fun TouchBarContent(
     padding: Pair<Dp, Dp>,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    val voice = LocalVoiceMode.current
+    val voice = LocalVoiceMode.current?.takeIf { touchStyle() && !model.surface.sendOnly }
     val state = voice?.state?.collectAsState()?.value
-    if (!model.surface.sendOnly && voice != null && state?.active == true) {
+    if (voice != null && state?.active == true) {
         val reply = remember(model.uiState.messages) { latestReplyText(model.uiState) }
         return TouchVoiceStrip(voice, state, reply, content)
     }
@@ -383,8 +383,9 @@ private fun touchVoiceModeSheetItem(): TouchSheetItem? {
     return TouchSheetItem(stringResource(Res.string.voice_mode_sheet_row), Lucide.AudioLines, onClick = voice::press)
 }
 
+@Composable
 private fun BarSurface.needsVoiceSheet(width: Dp): Boolean =
-    backToChat && touchFieldWidth(width, 4) < TouchComposerDimens.minFieldWidth
+    touchStyle() && backToChat && touchFieldWidth(width, 4) < TouchComposerDimens.minFieldWidth
 
 @Composable
 private fun barShape(surface: BarSurface, radius: Dp): Shape {
@@ -407,5 +408,7 @@ private fun BarStatuses(model: ComposerModel, content: @Composable () -> Unit) {
     val travel = LocalBarTravel.current
     val statuses = attachedBarStatuses(model, travel)
     val shape = barShape(surface, TouchComposerDimens.cornerReach)
-    LettaAttachedStatusFrame(statuses, shape, animateSize = travel == null, content = content)
+    PointerVoiceDock(model) {
+        LettaAttachedStatusFrame(statuses, shape, animateSize = travel == null, content = content)
+    }
 }
