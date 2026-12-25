@@ -117,9 +117,7 @@ internal fun DesktopNowActiveBarHost(
         state = pin.state,
         actions = NowActiveBarActions(
             onOpenConversation = { actions.onOpenConversation(pin.conversationId) },
-            onJumpToBackgroundWork = {
-                background?.let(actions.onOpenConversation)
-            },
+            onJumpToBackgroundWork = { background?.let(actions.onOpenConversation) },
             stop = stop,
         ),
     )
