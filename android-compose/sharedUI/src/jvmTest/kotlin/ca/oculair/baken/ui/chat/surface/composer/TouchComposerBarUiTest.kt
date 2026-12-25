@@ -2,6 +2,9 @@
 
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.surface.LocalChatSurfaceImeInsets
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.MaterialTheme
@@ -102,6 +105,40 @@ class TouchComposerBarUiTest {
         val timeline = openChatBar("a draft")
         runOnIdle { assertTrue(timeline.tryEmit(DragInteraction.Start())) }
         waitForIdle()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
+    }
+
+    /** Opens the bar holding [text] with the keyboard up, then closes the keyboard. */
+    private fun androidx.compose.ui.test.ComposeUiTest.closeTheKeyboardOver(text: String) {
+        val keyboard = mutableStateOf(0.dp)
+        setContent {
+            CompositionLocalProvider(LocalChatSurfaceImeInsets provides WindowInsets(0.dp, 0.dp, 0.dp, keyboard.value)) {
+                TouchPanel(ComposerInputs(composer = ready(text), actions = RecordingChatActions(), inChat = true))
+            }
+        }
+        onNodeWithTag(ComposerTestTags.INPUT).performClick()
+        waitForIdle()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        for (height in listOf(120.dp, 300.dp, 260.dp)) {
+            runOnIdle { keyboard.value = height }
+            waitForIdle()
+            onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        }
+        runOnIdle { keyboard.value = 0.dp }
+        waitForIdle()
+    }
+
+    @Test
+    fun closingTheKeyboardRestsAnEmptyBar() = runComposeUiTest {
+        closeTheKeyboardOver("")
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsNotFocused()
+        onNodeWithTag(ComposerTestTags.CONTROLS).assertDoesNotExist()
+    }
+
+    @Test
+    fun closingTheKeyboardLeavesATypedDraftOpen() = runComposeUiTest {
+        closeTheKeyboardOver("a draft")
         onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
         onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
     }
