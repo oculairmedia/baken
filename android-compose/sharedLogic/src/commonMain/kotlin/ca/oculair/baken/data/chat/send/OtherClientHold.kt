@@ -75,20 +75,34 @@ internal class OtherClientHold(
     private val lock = SynchronizedObject()
     private val timers = HashMap<QueueConversationId, Job>()
     private val attempts = HashMap<QueueConversationId, Int>()
+    private val endingAttempts = HashMap<QueueConversationId, Int>()
 
     /** Arms (or re-arms) the backstop retry for [conversationId]; each re-arm waits longer. */
-    fun schedule(conversationId: QueueConversationId) {
+    fun schedule(conversationId: QueueConversationId, ownTurnEnding: Boolean = false) {
         synchronized(lock) {
             timers.remove(conversationId)?.cancel()
-            val attempt = attempts[conversationId] ?: 0
-            attempts[conversationId] = attempt + 1
-            val waitMs = backoff.delayMs(attempt)
+            val waitMs = nextWaitMs(conversationId, ownTurnEnding)
             timers[conversationId] = scope.launch {
                 delay(waitMs.milliseconds)
                 synchronized(lock) { timers.remove(conversationId) }
                 onElapsed(conversationId)
             }
         }
+    }
+
+    /**
+     * This device's own turn is only just ending on the host: a few short retries, then the ladder
+     * for another client's turn. Guarded by [lock].
+     */
+    private fun nextWaitMs(conversationId: QueueConversationId, ownTurnEnding: Boolean): Long {
+        val ending = endingAttempts[conversationId] ?: 0
+        if (ownTurnEnding && ending < ENDING_TURN_RETRIES) {
+            endingAttempts[conversationId] = ending + 1
+            return ENDING_TURN_BACKOFF.delayMs(ending)
+        }
+        val attempt = attempts[conversationId] ?: 0
+        attempts[conversationId] = attempt + 1
+        return backoff.delayMs(attempt)
     }
 
     /** The hold was released by a signal: the backstop is no longer needed. */
@@ -98,13 +112,18 @@ internal class OtherClientHold(
 
     /** A turn of this device's own ended: the conversation is not someone else's any more. */
     fun reset(conversationId: QueueConversationId) {
-        synchronized(lock) { attempts.remove(conversationId) }
+        synchronized(lock) {
+            attempts.remove(conversationId)
+            endingAttempts.remove(conversationId)
+        }
     }
 
 }
 
 private const val INITIAL_RETRY_MS = 2_000L
 private const val MAX_RETRY_MS = 30_000L
+private const val ENDING_TURN_RETRIES = 3
+private val ENDING_TURN_BACKOFF = OtherClientHold.Backoff(initialMs = 100L, maxMs = 400L)
 
 /**
  * Keeps the "queued on server" mark of a sent message. The App Server parks

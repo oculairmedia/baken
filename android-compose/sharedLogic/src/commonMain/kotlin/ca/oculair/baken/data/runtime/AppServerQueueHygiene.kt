@@ -79,7 +79,9 @@ internal class AppServerQueueHygiene(
 
     private val lock = SynchronizedObject()
     private val sentInputs = LinkedHashMap<String, SentInput>()
-    private val pendingAborts = HashMap<TurnRuntimeKey, AppServerRuntimeScope>()
+
+    /** Per runtime, the scope to clean up and the inputs that existed when its abort was requested. */
+    private val pendingAborts = HashMap<TurnRuntimeKey, Pair<AppServerRuntimeScope, Map<String, SentInput>>>()
 
     private val _snapshots = MutableStateFlow<Map<TurnRuntimeKey, AppServerQueueSnapshot>>(emptyMap())
     val snapshots: StateFlow<Map<TurnRuntimeKey, AppServerQueueSnapshot>> = _snapshots.asStateFlow()
@@ -100,7 +102,10 @@ internal class AppServerQueueHygiene(
     fun isOwnInput(clientMessageId: String): Boolean = synchronized(lock) { clientMessageId in sentInputs }
 
     fun noteAbortRequested(runtime: AppServerRuntimeScope) {
-        synchronized(lock) { pendingAborts[runtime.key()] = runtime }
+        synchronized(lock) {
+            val key = runtime.key()
+            pendingAborts[key] = runtime to sentInputs.filterValues { it.key == key }
+        }
     }
 
     /** Feeds one inbound frame. Idempotent for a frame seen twice. */
@@ -120,7 +125,7 @@ internal class AppServerQueueHygiene(
     suspend fun onAbortResponse(runtime: AppServerRuntimeScope, response: AppServerInboundFrame.AbortMessageResponse) {
         val key = runtime.key()
         when {
-            response.success && response.aborted -> if (takePendingAbort(key) != null) settleAfterAbort(runtime)
+            response.success && response.aborted -> takePendingAbort(key)?.let { (scope, inputs) -> settleAfterAbort(scope, inputs) }
             response.success -> takePendingAbort(key)
             else -> Unit
         }
@@ -159,17 +164,21 @@ internal class AppServerQueueHygiene(
     private fun observeTurnFinished(frame: AppServerInboundFrame.TurnFinished) {
         if (AppServerStopReason.boundaryOf(frame.stopReason) != AppServerTurnBoundary.Cancelled) return
         val launcher = scope ?: return
-        val runtime = takePendingAbort(frame.runtime.key()) ?: return
-        launcher.launch { settleAfterAbort(runtime) }
+        val (runtime, inputs) = takePendingAbort(frame.runtime.key()) ?: return
+        launcher.launch { settleAfterAbort(runtime, inputs) }
     }
 
-    private fun takePendingAbort(key: TurnRuntimeKey): AppServerRuntimeScope? =
-        synchronized(lock) { pendingAborts.remove(key) }
+    private fun takePendingAbort(key: TurnRuntimeKey) = synchronized(lock) { pendingAborts.remove(key) }
 
-    private suspend fun settleAfterAbort(runtime: AppServerRuntimeScope) {
+    private suspend fun settleAfterAbort(runtime: AppServerRuntimeScope, inputs: Map<String, SentInput>) {
         val key = runtime.key()
         val queued = _snapshots.value[key]?.items.orEmpty()
-        val own = queued.filter { item -> item.clientMessageId?.let(::isOwnInput) == true }
+        val own = synchronized(lock) {
+            queued.filter { item ->
+                val id = item.clientMessageId
+                id != null && inputs[id]?.let { it === sentInputs[id] } == true
+            }
+        }
         val removed = own.count { item -> removeOwnItem(runtime, key, item) }
         // The server parks only items that exist at abort time, so an empty queue has nothing to
         // release. Resume whenever anything else is (or may be) parked.

@@ -1,26 +1,19 @@
 package ca.oculair.baken.data.chat.send
 
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
-import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.TelemetryRecorder
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -29,6 +22,57 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class QueuedSendDriverTest {
+
+    @Test fun joinedPlainStopKeepsQueuePausedWhenTerminalPrecedesAccepted() = runTest {
+        assertEquals(true, terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Accepted, keep = true))
+    }
+
+    @Test fun joinedPlainStopKeepsQueuePausedWhenTerminalPrecedesPending() = runTest {
+        assertEquals(true, terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Pending, keep = true))
+    }
+
+    @Test fun refusedPlainStopDrainsWhenTerminalPrecedesAnswer() = runTest {
+        assertEquals(false, terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Refused, keep = false))
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.terminalBeforeStopAnswer(
+        answer: ca.oculair.baken.data.chat.stop.RunningReplyStop,
+        keep: Boolean,
+    ): Boolean {
+        val rig = rig(busy = true)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        rig.turns.stopGate = gate
+        rig.turns.stopAnswer = answer
+        rig.enqueue("next")
+        val sendNow = launch { rig.driver.sendNow(QueuedSendId("otid-next")) }
+        runCurrent()
+        val settle = rig.driver.holdForStop(QUEUED_SEND_CONVERSATION)
+        rig.finishTurn()
+        assertEquals(emptyList(), rig.turns.dispatched)
+        settle(keep)
+        gate.complete(Unit)
+        sendNow.join()
+        runCurrent()
+        assertEquals(if (keep) emptyList() else listOf("next"), rig.turns.dispatched)
+        return rig.queue.queueFor(QUEUED_SEND_CONVERSATION).paused
+    }
+
+    @Test fun refusedSteerDrainsOnlyAfterTerminal() = runTest {
+        val rig = rig(busy = true)
+        rig.turns.stopAnswer = ca.oculair.baken.data.chat.stop.RunningReplyStop.Refused
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        rig.turns.stopGate = gate
+        rig.enqueue("next")
+        val sendNow = launch { rig.driver.sendNow(QueuedSendId("otid-next")) }
+        runCurrent()
+        rig.finishTurn()
+        assertEquals(emptyList(), rig.turns.dispatched)
+        gate.complete(Unit)
+        sendNow.join()
+        runCurrent()
+        assertEquals(listOf(QUEUED_SEND_CONVERSATION), rig.turns.refusals)
+        assertEquals(listOf("next"), rig.turns.dispatched)
+    }
 
     @Test
     fun busySendsWaitAndRunOneAtATimeInOrder() = runTest {
@@ -260,20 +304,6 @@ class QueuedSendDriverTest {
         assertEquals(listOf("next"), rig.queuedTexts())
         rig.finishTurn()
         assertEquals(listOf("head", "next"), rig.turns.dispatched)
-    }
-
-    @Test
-    fun stopPausesOnlyWhenTheTransportAcceptsIt() = runTest {
-        val rig = rig(busy = true)
-        rig.enqueue("head")
-        rig.turns.busy = false
-        assertNull(rig.driver.stop(CONV))
-        assertFalse(rig.queue.isPaused(CONV))
-        rig.turns.busy = true
-        assertNotNull(rig.driver.stop(CONV))
-        assertTrue(rig.queue.isPaused(CONV))
-        rig.finishTurn()
-        assertTrue(rig.turns.dispatched.isEmpty())
     }
 
     @Test
@@ -551,86 +581,9 @@ class QueuedSendDriverTest {
 
     private fun move(run: suspend () -> String?) = QueuedKind.Move("laptop", "Laptop", run)
 
-    private class ScriptedTurns(var busy: Boolean, private val queue: ChatSendQueue) : QueuedSendTurns {
-        private val lock = Mutex()
-        var accept = true
-        var dispatchFailure: Throwable? = null
-        val attempts = mutableListOf<QueuedChatSend>()
-        val visibleCounts = mutableListOf<Int>()
-        val dispatched = mutableListOf<String>()
-        val composerClears = mutableListOf<Boolean>()
-        val aborted = mutableListOf<QueueConversationId>()
-
-        override suspend fun <T> serialized(block: suspend () -> T): T = lock.withLock { block() }
-        override fun hasActiveTurn(conversationId: QueueConversationId): Boolean = busy
-        // Like the transport: an outcome only for a conversation with an active turn.
-        override fun abortTurn(conversationId: QueueConversationId): Deferred<TurnStopOutcome>? {
-            aborted += conversationId
-            return if (busy) CompletableDeferred(TurnStopOutcome.Stopped) else null
-        }
-        override suspend fun dispatch(item: QueuedChatSend, clearComposer: Boolean): Boolean {
-            attempts += item
-            val queued = queue.queueFor(item.conversationId).items
-            visibleCounts += queued.size + dispatched.count { text -> queued.none { it.text == text } }
-            dispatchFailure?.let { throw it }
-            if (!accept) return false
-            dispatched += item.text
-            composerClears += clearComposer
-            busy = true
-            return true
-        }
-    }
-
-    private class Rig(
-        val scope: TestScope,
-        val queue: ChatSendQueue,
-        val turns: ScriptedTurns,
-        val driver: QueuedSendDriver,
-    ) {
-        suspend fun enqueue(text: String, conversationId: QueueConversationId = CONV) {
-            turns.serialized { driver.enqueueLocked(QueuedChatSend(QueuedSendId("otid-$text"), conversationId, text)) }
-        }
-
-        /** The running turn ends: its terminal is seen and the transport retires it. */
-        suspend fun finishTurn(conversationId: QueueConversationId = CONV) {
-            turns.busy = false
-            turnFinished(conversationId)
-        }
-
-        /** Only the terminal is seen; the transport may still report the turn. */
-        suspend fun turnFinished(conversationId: QueueConversationId = CONV) {
-            turns.serialized { driver.onTurnFinishedLocked(conversationId) }
-            scope.runCurrent()
-        }
-
-        fun queuedTexts() = queue.queueFor(CONV).items.map { it.text }
-
-        /** The wrapper bounced [text]'s send off another client's turn. */
-        suspend fun holdForOtherClient(text: String) {
-            turns.serialized { driver.holdForOtherClientLocked(QueuedChatSend(QueuedSendId("otid-$text"), CONV, text)) }
-        }
-
-        /** A terminal this device does not own reached the coordinator. */
-        suspend fun foreignTerminal() {
-            turns.serialized { driver.onForeignTerminalLocked() }
-            scope.runCurrent()
-        }
-    }
-
-    private fun TestScope.rig(busy: Boolean): Rig {
-        val queue = ChatSendQueue()
-        val turns = ScriptedTurns(busy, queue)
-        val driverScope: CoroutineScope = backgroundScope
-        return Rig(this, queue, turns, QueuedSendDriver(
-            driverScope, queue, turns,
-            QueuedSendDriver.DrainRetry(delayMs = RETRY_DELAY_MS),
-            OtherClientHold.Backoff(initialMs = HOLD_INITIAL_MS, maxMs = HOLD_INITIAL_MS * 4),
-        ))
-    }
-
     private companion object {
-        val CONV = QueueConversationId("conv-1")
-        const val RETRY_DELAY_MS = 50L
-        const val HOLD_INITIAL_MS = 1_000L
+        val CONV = QUEUED_SEND_CONVERSATION
+        const val RETRY_DELAY_MS = QUEUED_SEND_RETRY_MS
+        const val HOLD_INITIAL_MS = QUEUED_SEND_HOLD_MS
     }
 }

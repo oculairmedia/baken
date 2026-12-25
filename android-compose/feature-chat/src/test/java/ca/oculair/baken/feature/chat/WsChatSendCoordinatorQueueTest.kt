@@ -1,5 +1,6 @@
 package ca.oculair.baken.feature.chat
 
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.QueueConversationId
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.Conversation
@@ -91,10 +92,9 @@ class WsChatSendCoordinatorQueueTest {
         rig.coordinator.send("two").join()
 
         rig.activeConversation = "conv-a"
-        assertTrue(rig.coordinator.cancel() != null)
+        rig.coordinator.sendQueue.holdForStop(QueueConversationId("conv-a"))(true)
         advanceUntilIdle()
 
-        verify(exactly = 1) { rig.bridge.cancel("conv-a") }
         assertEquals(true, rig.queueOf("conv-a")?.paused)
         assertEquals(false, rig.queueOf("conv-b")?.paused)
         assertTrue(rig.timeline.failedLocals.isEmpty())
@@ -104,12 +104,12 @@ class WsChatSendCoordinatorQueueTest {
     fun `a rejected stop leaves the queue running into the next turn`() = runTest {
         val rig = QueueRig(
             this,
-            BridgeScript(sendResults = listOf(false, true), cancelResult = null),
+            BridgeScript(sendResults = listOf(false, true)),
             activeConversation = "conv-a",
         )
         rig.coordinator.send("one").join()
 
-        assertEquals(null, rig.coordinator.cancel())
+        rig.coordinator.sendQueue.holdForStop(QueueConversationId("conv-a"))(false)
         advanceUntilIdle()
         assertEquals(false, rig.queueOf("conv-a")?.paused)
 
@@ -119,7 +119,7 @@ class WsChatSendCoordinatorQueueTest {
     }
 
     @Test
-    fun `send now aborts the running turn and runs the chosen message first`() = runTest {
+    fun `send now uses exact stop and runs the chosen message first`() = runTest {
         val rig = QueueRig(this, BridgeScript(sendResults = listOf(false)))
         rig.coordinator.send("first").join()
         rig.coordinator.send("second").join()
@@ -128,7 +128,7 @@ class WsChatSendCoordinatorQueueTest {
 
         rig.coordinator.sendQueue.sendNow(second.id).join()
         runCurrent()
-        verify(exactly = 1) { rig.bridge.cancel("conv-1") }
+        assertEquals(listOf("conv-1"), rig.exactStops)
         assertEquals(listOf("second", "first"), rig.visibleQueueTexts())
 
         every { rig.bridge.send(any(), any(), any(), any(), any(), any()) } returns true
@@ -138,11 +138,23 @@ class WsChatSendCoordinatorQueueTest {
         assertEquals(listOf("first"), rig.visibleQueueTexts())
     }
 
+    @Test
+    fun `a refused send now keeps the message and says so`() = runTest {
+        val rig = QueueRig(this, BridgeScript(sendResults = listOf(false), exactStop = RunningReplyStop.Refused))
+        rig.coordinator.send("first").join()
+        runCurrent()
+
+        rig.coordinator.sendQueue.sendNow(rig.uiState.value.sendQueue.items.single().id).join()
+        runCurrent()
+
+        assertEquals(listOf("first"), rig.visibleQueueTexts())
+        assertEquals("Could not stop this reply.", rig.uiState.value.error)
+    }
+
     /** How the fake bridge answers: send acceptance in order, and whether a Stop is accepted. */
     private data class BridgeScript(
         val sendResults: List<Boolean>,
-        val cancelResult: ca.oculair.baken.data.transport.api.TurnStopOutcome? =
-            ca.oculair.baken.data.transport.api.TurnStopOutcome.Stopped,
+        val exactStop: RunningReplyStop = RunningReplyStop.Accepted,
     )
 
     /** One coordinator over a scripted bridge whose turn stays live until [finishTurn]. */
@@ -156,6 +168,7 @@ class WsChatSendCoordinatorQueueTest {
         val timeline = FakeTimelineExternalTransportWriter()
         val uiState = MutableStateFlow(ChatUiState(agentName = "Agent"))
         val bridge: WsChatBridge = scriptedBridge(script) { busy }
+        val exactStops = mutableListOf<String>()
         val coordinator = WsChatSendCoordinator(
             scope = scope.backgroundScope,
             agentId = AGENT,
@@ -169,7 +182,12 @@ class WsChatSendCoordinatorQueueTest {
             setActiveConversationId = {},
             startTimelineObserver = {},
             clientVersionProvider = CLIENT_VERSION,
-        )
+        ).also {
+            it.stopRunningReply = { conversation ->
+                exactStops += conversation.value
+                script.exactStop
+            }
+        }
 
         fun visibleQueueTexts(): List<String> = uiState.value.sendQueue.items.map { it.text }
 
@@ -215,7 +233,6 @@ class WsChatSendCoordinatorQueueTest {
             every { isConnected() } returns true
             coEvery { awaitConnected() } returns WsConnectionState.Connected(a2uiEnabled = false, catalog = null)
             every { send(any(), any(), any(), any(), any(), any()) } returnsMany script.sendResults
-            every { cancel(any()) } answers { script.cancelResult?.let { kotlinx.coroutines.CompletableDeferred(it) } }
             every { hasActiveChatTurn(any()) } answers { busy() }
         }
 

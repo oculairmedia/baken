@@ -517,7 +517,8 @@ private fun LeaseRef.canRetryPlacement(input: AppServerCommand.Input, generation
     val held = current ?: return false
     if (!matchesPlacementPrompt(held, input, generation)) return false
     if (!queuedInput.awaitingAcceptance || !held.awaitingFirstRun()) return false
-    return held.isLiveSender() && slot.boundaryGate.phase == BoundaryPhase.AwaitingEvidence
+    // An unanswered abort leaves the phase alone, but nothing may be sent while it is pending.
+    return held.isLiveSender() && slot.boundaryGate.phase == BoundaryPhase.AwaitingEvidence && !slot.boundaryGate.isAbortRequested()
 }
 
 private fun LeaseRef.matchesPlacementPrompt(held: TurnLease, input: AppServerCommand.Input, generation: Long): Boolean {

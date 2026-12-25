@@ -1,10 +1,14 @@
 package ca.oculair.baken.data.transport.appserver.stop
 
 import ca.oculair.baken.data.chat.stop.ChatStop
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.model.RequestId
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.flow.DerivedStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -28,8 +32,10 @@ internal class StopController(private val scope: CoroutineScope, availability: F
     val state = button.asStateFlow()
     private val refusals = Channel<StopAnswer.Refused>(Channel.UNLIMITED)
     val notices = refusals.receiveAsFlow()
-    private val events = Channel<() -> Unit>(Channel.UNLIMITED)
-    private val sending = mutableSetOf<DisplayedStop>()
+    private val events = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    private val sending = mutableMapOf<DisplayedStop, CompletableDeferred<StopAnswer>>()
+    private val joiningHolds = mutableMapOf<DisplayedStop, suspend (Boolean) -> Unit>()
+    private val observed = MutableStateFlow<StopAvailability?>(null)
     private var visible: StopAvailability = StopAvailability.Idle
     private var stopping: DisplayedStop? = null
     private var retry: Pair<DisplayedStop, RequestId>? = null
@@ -46,8 +52,28 @@ internal class StopController(private val scope: CoroutineScope, availability: F
         scope.launch { availability.collect { events.send { observe(it) } } }
     }
 
-    fun press(handle: DisplayedStop) {
-        events.trySend { begin(handle) }
+    fun press(handle: DisplayedStop, hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)? = null) {
+        events.trySend { begin(handle, hold) }
+    }
+
+    suspend fun stopRunning(): RunningReplyStop {
+        val handle = when (val shown = state.value) {
+            is StopButton.Offered -> shown.handle
+            is StopButton.Stopping -> shown.handle
+            StopButton.Hidden -> return if (observed.value == StopAvailability.Idle) {
+                RunningReplyStop.Idle
+            } else {
+                RunningReplyStop.Unknown
+            }
+        }
+        val answer = CompletableDeferred<StopAnswer>(scope.coroutineContext[Job])
+        if (events.trySend { begin(handle, null, answer) }.isFailure) return RunningReplyStop.Unknown
+        return when (answer.await()) {
+            StopAnswer.Accepted -> RunningReplyStop.Accepted
+            StopAnswer.Pending -> RunningReplyStop.Pending
+            StopAnswer.Stale -> RunningReplyStop.Stale
+            is StopAnswer.Refused -> RunningReplyStop.Refused
+        }
     }
 
     private fun observe(next: StopAvailability) {
@@ -63,6 +89,7 @@ internal class StopController(private val scope: CoroutineScope, availability: F
             }
         }
         visible = next
+        observed.value = next
         render()
     }
 
@@ -79,8 +106,19 @@ internal class StopController(private val scope: CoroutineScope, availability: F
     }
 
     @OptIn(ExperimentalUuidApi::class)
-    private fun begin(handle: DisplayedStop) {
-        if (handle == stopping || !sending.add(handle)) return
+    private suspend fun begin(
+        handle: DisplayedStop,
+        hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)?,
+        waiter: CompletableDeferred<StopAnswer>? = null,
+    ) {
+        val existing = sending[handle]
+        if (existing != null || handle == stopping) {
+            join(handle, existing, hold, waiter)
+            return
+        }
+        val completion = CompletableDeferred<StopAnswer>(scope.coroutineContext[Job])
+        sending[handle] = completion
+        if (waiter != null) scope.launch { waiter.complete(completion.await()) }
         val current = visible == StopAvailability.Offered(handle)
         val key = retry?.takeIf { it.first == handle }?.second ?: RequestId(Uuid.random().toString())
         if (current) {
@@ -89,12 +127,33 @@ internal class StopController(private val scope: CoroutineScope, availability: F
             render()
         }
         scope.launch {
+            val settle = hold?.invoke(handle.conversation)
             val answer = handle.endpoint.stop(handle.agent, handle.conversation, handle.turn, key)
-            events.send { finish(handle, key, answer) }
+            settle?.invoke(answer.keepsHold())
+            events.send {
+                val joinedHold = joiningHolds.remove(handle)
+                joinedHold?.invoke(answer.keepsHold())
+                finish(handle, key, answer, notify = waiter == null || joinedHold != null)
+                completion.complete(answer)
+            }
         }
     }
 
-    private fun finish(handle: DisplayedStop, key: RequestId, answer: StopAnswer) {
+    private suspend fun join(
+        handle: DisplayedStop,
+        existing: CompletableDeferred<StopAnswer>?,
+        hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)?,
+        waiter: CompletableDeferred<StopAnswer>?,
+    ) {
+        val settled = if (retry?.first == handle) StopAnswer.Pending else StopAnswer.Accepted
+        if (hold != null && handle !in joiningHolds) {
+            val settle = hold(handle.conversation)
+            if (existing == null) settle(settled.keepsHold()) else joiningHolds[handle] = settle
+        }
+        if (waiter != null) scope.launch { waiter.complete(existing?.await() ?: settled) }
+    }
+
+    private fun finish(handle: DisplayedStop, key: RequestId, answer: StopAnswer, notify: Boolean) {
         sending.remove(handle)
         if (handle != stopping) return
         when (answer) {
@@ -107,7 +166,7 @@ internal class StopController(private val scope: CoroutineScope, availability: F
             }
             is StopAnswer.Refused -> {
                 clear()
-                refusals.trySend(answer)
+                if (notify) refusals.trySend(answer)
             }
         }
         render()
@@ -128,18 +187,25 @@ internal class StopController(private val scope: CoroutineScope, availability: F
     }
 }
 
-internal fun StopController.chatStop() = DerivedStateFlow(state.map { control(it) }) { control(state.value) }
+internal fun StopController.chatStop(hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)? = null) =
+    DerivedStateFlow(state.map { control(it, hold) }) { control(state.value, hold) }
 
-private fun StopController.control(button: StopButton): ChatStop =
+private fun StopController.control(
+    button: StopButton,
+    hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)?,
+): ChatStop =
     when (button) {
         StopButton.Hidden -> ChatStop.Hidden
         is StopButton.Stopping -> ChatStop.Stopping
-        is StopButton.Offered -> ControllerStopOffer(button.handle, this)
+        is StopButton.Offered -> ControllerStopOffer(button.handle, this, hold)
     }
 
 private data class ControllerStopOffer(
     private val handle: DisplayedStop,
     private val controller: StopController,
+    private val hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)?,
 ) : ChatStop.Offered {
-    override fun press() = controller.press(handle)
+    override fun press() = controller.press(handle, hold)
 }
+
+private fun StopAnswer.keepsHold() = this == StopAnswer.Accepted || this == StopAnswer.Pending

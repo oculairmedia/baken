@@ -1,5 +1,6 @@
 package ca.oculair.baken.feature.chat.screen
 
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import android.content.Context
 import ca.oculair.baken.data.chat.stop.ChatStop
@@ -27,6 +28,7 @@ import ca.oculair.baken.data.search.MessageSearchSelection
 import ca.oculair.baken.data.repository.routedBackendKind
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.chat.send.QueueConversationId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.ui.chat.surface.timeline.opening.TimelineOpening
 import ca.oculair.baken.ui.chat.surface.timeline.opening.TimelinePresentationOwner
@@ -245,10 +247,14 @@ internal class AdminChatViewModel @Inject constructor(
     private val activeTurnPresentation = MutableStateFlow<ChatPagingPresentation?>(null)
     private val stopOwner = activeTurnPresentation.map { it?.chatStop }.distinctUntilChanged()
 
+    private val holdQueueForStop: suspend (ConversationId) -> suspend (Boolean) -> Unit = { conversation ->
+        sendPipeline.wsChatSendCoordinator.sendQueue.holdForStop(QueueConversationId(conversation.value))
+    }
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val chatStop: StateFlow<ChatStop> = ca.oculair.baken.data.flow.DerivedStateFlow(
-        stopOwner.flatMapLatest { it?.button ?: flowOf(ChatStop.Hidden) },
-    ) { activeTurnPresentation.value?.chatStop?.button?.value ?: ChatStop.Hidden }
+        stopOwner.flatMapLatest { it?.buttonWithQueueHold(holdQueueForStop) ?: flowOf(ChatStop.Hidden) },
+    ) { activeTurnPresentation.value?.chatStop?.buttonWithQueueHold(holdQueueForStop)?.value ?: ChatStop.Hidden }
 
     private val _sessionState = MutableStateFlow(ChatSessionState())
 
@@ -394,6 +400,10 @@ internal class AdminChatViewModel @Inject constructor(
                 activeConversationId = { chatConversationCoordinator.activeConversationId },
                 setActiveConversationId = chatConversationCoordinator::setActiveConversationId,
                 startTimelineObserver = ::startTimelineObserver,
+                stopRunningReply = { conversation ->
+                    activeTurnPresentation.value?.chatStop?.takeIf { it.conversation == conversation }
+                        ?.stopRunning() ?: RunningReplyStop.Unknown
+                },
                 runtimeEventObserver = ::onRuntimeEvents,
             ),
             selectedOwner = selectedSendOwner,
