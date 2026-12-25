@@ -67,22 +67,26 @@ class ComposerFieldBorderUiTest {
                     ) { ChatComposerPanel(inputs) }
                 }
             }
-            val tag = when {
-                touch -> ComposerTestTags.TOUCH_BAR
-                dock -> ComposerTestTags.DOCKED_BAR
-                else -> ComposerTestTags.CARD
-            }
-            waitForLook(tag, LettaFieldState.Rest)
-            if (!touch) {
-                onNodeWithTag(tag).performMouseInput { moveTo(center) }
-                waitForLook(tag, LettaFieldState.Hover)
-            }
-            val field = if (dock) ComposerTestTags.DOCKED_INPUT else ComposerTestTags.INPUT
-            onNodeWithTag(field).requestFocus()
-            waitForLook(tag, LettaFieldState.Focus)
-            if (case == "home") onNodeWithTag(ComposerTestTags.TOUCH_PLUS).assertDoesNotExist()
-            if (dock) onNodeWithTag(if (touch) ComposerTestTags.TOUCH_RESTORE else ComposerTestTags.EXPAND).assertExists()
+            verifyPlacement(touch, dock, case == "home")
         }
+    }
+
+    private fun ComposeUiTest.verifyPlacement(touch: Boolean, dock: Boolean, home: Boolean) {
+        val tag = when {
+            touch -> ComposerTestTags.TOUCH_BAR
+            dock -> ComposerTestTags.DOCKED_BAR
+            else -> ComposerTestTags.CARD
+        }
+        waitForLook(tag, LettaFieldState.Rest)
+        if (!touch) {
+            onNodeWithTag(tag).performMouseInput { moveTo(center) }
+            waitForLook(tag, LettaFieldState.Hover)
+        }
+        val field = if (dock) ComposerTestTags.DOCKED_INPUT else ComposerTestTags.INPUT
+        onNodeWithTag(field).requestFocus()
+        waitForLook(tag, LettaFieldState.Focus)
+        if (home) onNodeWithTag(ComposerTestTags.TOUCH_PLUS).assertDoesNotExist()
+        if (dock) onNodeWithTag(if (touch) ComposerTestTags.TOUCH_RESTORE else ComposerTestTags.EXPAND).assertExists()
     }
 
     @Test
