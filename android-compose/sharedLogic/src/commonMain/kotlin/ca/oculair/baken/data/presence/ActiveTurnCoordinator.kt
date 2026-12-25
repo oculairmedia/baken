@@ -9,6 +9,7 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -139,6 +140,15 @@ class ActiveTurnCoordinator(
 
     /** Distinct stop gestures have distinct IDs; redelivery reuses the same operation ID. */
     fun interrupt(turn: ActiveTurnIdentity, operationKey: String, abort: suspend () -> Boolean) {
+        interrupt(turn, operationKey, onRefused = null, abort = abort)
+    }
+
+    internal fun interrupt(
+        turn: ActiveTurnIdentity,
+        operationKey: String,
+        onRefused: (() -> Unit)?,
+        abort: suspend () -> Boolean,
+    ) {
         val requestedAt = now()
         val attached = synchronized(lock) {
             require(operationKey.isNotBlank())
@@ -155,7 +165,10 @@ class ActiveTurnCoordinator(
             val stillCurrent = synchronized(lock) { state.value.isCancelling(turn, deleted) && attachment == attached }
             if (!stillCurrent) return@launch
             val result = runCatching { abort() }
-            if (!result.getOrDefault(false)) clearCancelling(turn, attached)
+            if (!result.getOrDefault(false)) {
+                if (onRefused == null) clearCancelling(turn, attached)
+                else if (kotlinx.coroutines.currentCoroutineContext().isActive && restoreDirectStop(turn, operationKey, attached)) onRefused()
+            }
             result.exceptionOrNull()?.let(::rethrowAbortFailure)
         }
         scope.launch {
@@ -208,13 +221,15 @@ class ActiveTurnCoordinator(
     }
 
     /** Release an explicitly refused direct Stop without retiring the displayed reply. */
-    internal fun refuseDirectStop(captured: ActiveTurnState, turn: ActiveTurnIdentity, operation: String) {
+    private fun restoreDirectStop(turn: ActiveTurnIdentity, operation: String, attached: Long): Boolean =
         synchronized(lock) {
-            if (!state.value.isCancelling(turn, deleted) || !operations.remove(operation)) return
+            if (attachment != attached || !state.value.isCancelling(turn, deleted) || !operations.remove(operation)) {
+                return@synchronized false
+            }
             attachment += 1
-            mutableState.value = state.value.copy(phase = captured.phase)
+            mutableState.value = state.value.copy(phase = requests.phase(tools.isNotEmpty()))
+            true
         }
-    }
 
     /** Only the Stop that began under the current [attachment] may clear its own cancellation. */
     private fun clearCancelling(turn: ActiveTurnIdentity, attached: Long) {

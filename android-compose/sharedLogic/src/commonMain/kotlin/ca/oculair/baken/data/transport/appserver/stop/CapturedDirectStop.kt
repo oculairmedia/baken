@@ -5,13 +5,12 @@ import ca.oculair.baken.data.presence.ActiveTurnCoordinator
 import ca.oculair.baken.data.presence.ActiveTurnIdentity
 import ca.oculair.baken.data.presence.ActiveTurnPhase
 import ca.oculair.baken.data.presence.ActiveTurnState
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 
 /** Captures the displayed direct turn; a late callback cannot interrupt its replacement. */
 fun captureDirectStop(
     coordinator: ActiveTurnCoordinator,
     stillCurrent: () -> Boolean,
+    onRefused: () -> Unit,
     abort: suspend (ActiveTurnState, ActiveTurnIdentity) -> Boolean,
 ): ChatStop {
     val state = coordinator.state.value
@@ -20,11 +19,8 @@ fun captureDirectStop(
     val identity = state.identity() ?: return ChatStop.Hidden
     val key = "direct:${identity.runId.length}:${identity.runId}:${identity.turnId}"
     return CapturedStopOffer(coordinator, identity) {
-        if (stillCurrent()) coordinator.interrupt(identity, key) {
-            val accepted = runCatching { abort(state, identity) }.getOrDefault(false)
-            currentCoroutineContext().ensureActive()
-            if (!accepted) coordinator.refuseDirectStop(state, identity, key)
-            accepted
+        if (stillCurrent()) coordinator.interrupt(identity, key, onRefused = { if (stillCurrent()) onRefused() }) {
+            runCatching { abort(state, identity) }.getOrDefault(false)
         }
     }
 }

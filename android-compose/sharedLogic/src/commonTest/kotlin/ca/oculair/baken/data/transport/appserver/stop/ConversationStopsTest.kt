@@ -17,6 +17,9 @@ import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
+import ca.oculair.baken.data.presence.ActiveTurnApproval
+import ca.oculair.baken.runtime.ToolApprovalId
+import ca.oculair.baken.runtime.ToolCallId
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,13 +29,76 @@ import kotlin.test.assertSame
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationStopsTest {
     @Test
+    fun directStopReportsOnlyCurrentFailedAttempts() = runTest {
+        val job = kotlinx.coroutines.Job(backgroundScope.coroutineContext[kotlinx.coroutines.Job])
+        val scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + job)
+        val owner = ActiveTurnCoordinator(ConversationId("c"), AgentId("a"), scope) { testScheduler.currentTime }
+        var closed = false
+        var gateway = 0
+        var notices = 0
+        suspend fun attempt(id: String, abort: suspend () -> Boolean) {
+            owner.start(ActiveTurnIdentity("run", id))
+            val capturedGateway = gateway
+            val offer = captureDirectStop(owner, { !closed && gateway == capturedGateway }, { notices++ }) { _, _ -> abort() }
+            assertIs<ChatStop.Offered>(offer).press()
+            offer.press()
+            runCurrent()
+        }
+        attempt("refused") { false }
+        assertEquals(1, notices)
+        attempt("throws") { error("abort failure") }
+        assertEquals(2, notices)
+        attempt("accepted") { true }
+        assertEquals(2, notices)
+        attempt("closed") { closed = true; false }
+        assertEquals(2, notices)
+        closed = false
+        attempt("gateway") { gateway++; false }
+        assertEquals(2, notices)
+        attempt("cancelled") { job.cancel(); false }
+        assertEquals(2, notices)
+    }
+
+    @Test
+    fun directRefusalPreservesPendingApproval() = runTest {
+        val owner = ActiveTurnCoordinator(ConversationId("c"), AgentId("a"), backgroundScope) { testScheduler.currentTime }
+        val turn = ActiveTurnIdentity("run", "T")
+        owner.start(turn)
+        val offer = assertIs<ChatStop.Offered>(captureDirectStop(owner, { true }, {}) { _, _ -> false })
+        val request = ToolApprovalId("request")
+        owner.awaitApproval(turn, ActiveTurnApproval(request, ToolCallId("call")) { true })
+        offer.press()
+        runCurrent()
+        assertEquals(ActiveTurnPhase.AwaitingInput, owner.state.value.phase)
+        assertEquals(true, owner.submitApproval(turn, request, true))
+    }
+
+    @Test
+    fun refusalFromDetachedAttemptDoesNotUndoCurrentStop() = runTest {
+        val owner = ActiveTurnCoordinator(ConversationId("c"), AgentId("a"), backgroundScope) { testScheduler.currentTime }
+        val turn = ActiveTurnIdentity("run", "T")
+        val first = CompletableDeferred<Boolean>()
+        val second = CompletableDeferred<Boolean>()
+        owner.start(turn)
+        assertIs<ChatStop.Offered>(captureDirectStop(owner, { true }, {}) { _, _ -> first.await() }).press()
+        runCurrent()
+        owner.detach(turn)
+        owner.start(turn)
+        assertIs<ChatStop.Offered>(captureDirectStop(owner, { true }, {}) { _, _ -> second.await() }).press()
+        runCurrent()
+        first.complete(false)
+        runCurrent()
+        assertEquals(ActiveTurnPhase.Cancelling, owner.state.value.phase)
+    }
+
+    @Test
     fun directOffersCompareByOwnerAndReply() = runTest {
         val owner = ActiveTurnCoordinator(ConversationId("c"), AgentId("a"), backgroundScope) { testScheduler.currentTime }
         owner.start(ActiveTurnIdentity("run", "T"))
-        val first = captureDirectStop(owner, { true }) { _, _ -> true }
-        assertEquals(first, captureDirectStop(owner, { true }) { _, _ -> true })
+        val first = captureDirectStop(owner, { true }, {}) { _, _ -> true }
+        assertEquals(first, captureDirectStop(owner, { true }, {}) { _, _ -> true })
         owner.start(ActiveTurnIdentity("run", "U"))
-        assertNotEquals(first, captureDirectStop(owner, { true }) { _, _ -> true })
+        assertNotEquals(first, captureDirectStop(owner, { true }, {}) { _, _ -> true })
     }
 
     @Test
@@ -41,7 +107,7 @@ class ConversationStopsTest {
         owner.start(ActiveTurnIdentity("run", "T"))
         val answer = CompletableDeferred<Boolean>()
         var calls = 0
-        fun offer() = assertIs<ChatStop.Offered>(captureDirectStop(owner, { true }) { _, _ ->
+        fun offer() = assertIs<ChatStop.Offered>(captureDirectStop(owner, { true }, {}) { _, _ ->
             ++calls > 1 || answer.await()
         })
         val first = offer()

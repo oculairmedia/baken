@@ -82722,7 +82722,7 @@ public final class ca/oculair/baken/data/transport/appserver/observation/ServerT
 }
 
 public final class ca/oculair/baken/data/transport/appserver/stop/CapturedDirectStopKt {
-	public static final fun captureDirectStop (Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;)Lca/oculair/baken/data/chat/stop/ChatStop;
+	public static final fun captureDirectStop (Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;)Lca/oculair/baken/data/chat/stop/ChatStop;
 }
 
 public final class ca/oculair/baken/data/transport/appserver/stop/ConversationStop {

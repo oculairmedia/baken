@@ -101,7 +101,11 @@ internal class DesktopActiveTurnBinding(
             val aborter = controller.activeGateway as? DesktopTurnAborter
             val coordinator = controller.activeTurnCoordinator(conversation.value)
             if (aborter == null || coordinator == null) ChatStop.Hidden
-            else captureDirectStop(coordinator, { !controller.closed && controller.activeGateway === aborter }) { state, turn ->
+            else captureDirectStop(
+                coordinator,
+                stillCurrent = { !controller.closed && controller.activeGateway === aborter },
+                onRefused = { controller.showComposerError("Could not stop this reply.") },
+            ) { state, turn ->
                 abortCaptured(state, turn, aborter)
             }
         }
