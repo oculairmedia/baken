@@ -25,7 +25,7 @@ internal enum class DockedCopyMotion {
 /**
  * How far the pinned copy's images shrink. A sticky copy gives up exactly as much height as its
  * row's bubble has travelled past the visible top, so the copy's bottom edge (and the reply beneath
- * it) follows the scroll one to one until the images are thumbnails, then the copy holds. Back down
+ * it) follows the scroll one to one until the images are strips, then the copy holds. Back down
  * they grow the same way, full size again by the time the copy rides its row, so the hand-off to the
  * row stays seamless. Everything is read at layout time: a scroll relayouts the copy, never recomposes it.
  */
