@@ -24,21 +24,21 @@ import kotlin.test.assertTrue
 class QueuedSendDriverTest {
 
     @Test fun joinedPlainStopKeepsQueuePausedWhenTerminalPrecedesAccepted() = runTest {
-        terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Accepted, keep = true)
+        assertEquals(true, terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Accepted, keep = true))
     }
 
     @Test fun joinedPlainStopKeepsQueuePausedWhenTerminalPrecedesPending() = runTest {
-        terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Pending, keep = true)
+        assertEquals(true, terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Pending, keep = true))
     }
 
     @Test fun refusedPlainStopDrainsWhenTerminalPrecedesAnswer() = runTest {
-        terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Refused, keep = false)
+        assertEquals(false, terminalBeforeStopAnswer(ca.oculair.baken.data.chat.stop.RunningReplyStop.Refused, keep = false))
     }
 
     private suspend fun kotlinx.coroutines.test.TestScope.terminalBeforeStopAnswer(
         answer: ca.oculair.baken.data.chat.stop.RunningReplyStop,
         keep: Boolean,
-    ) {
+    ): Boolean {
         val rig = rig(busy = true)
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         rig.turns.stopGate = gate
@@ -54,7 +54,7 @@ class QueuedSendDriverTest {
         sendNow.join()
         runCurrent()
         assertEquals(if (keep) emptyList() else listOf("next"), rig.turns.dispatched)
-        assertEquals(keep, rig.queue.queueFor(QUEUED_SEND_CONVERSATION).paused)
+        return rig.queue.queueFor(QUEUED_SEND_CONVERSATION).paused
     }
 
     @Test fun refusedSteerDrainsOnlyAfterTerminal() = runTest {
