@@ -68,7 +68,7 @@ class FeedImageBudgetTest {
 
     @Test
     fun heapAfterGc() {
-        if (System.getenv("FEED_HEAP_PROBE") != "1") return
+        if (System.getProperty("feedHeapProbe") != "1") return
         largeImage().projector.estimatedBytes()
         val before = usedHeap()
         val retained = largeImage()

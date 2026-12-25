@@ -251,9 +251,11 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         val view = open(link)
         check(!view.hasApproval())
         tick()
-        check(!view.hasApproval() && link.reports.isEmpty())
+        check(!view.hasApproval()) { "approval visible before the last page" }
+        check(link.reports.isEmpty()) { "turn reported before the last page" }
         tick()
-        check(!view.hasApproval() && link.reports.isEmpty())
+        assertMatchesFresh(view, link)
+        check(link.reports.isEmpty()) { "terminal turn reported as running: ${link.reports}" }
         check(view.live.value.flatMap { it.messagesInOrder() }.any { it.content.contains("new") })
         view.close()
     }
@@ -287,6 +289,57 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         val recent = open(links.last())
         check(recent.live.value.isNotEmpty())
         recent.close()
+    }
+
+    private fun CanonicalTimelinePresentation.snapshotRows() = live.value.map { row ->
+        row.messagesInOrder().map { Triple(it.id, it.content, it.approvalRequest) }
+    }
+
+    private suspend fun TestScope.assertMatchesFresh(view: CanonicalTimelinePresentation, link: Journal) {
+        val cold = host()
+        cold.log.clear()
+        cold.log.addAll(link.log)
+        val baseline = open(cold)
+        tick(5000L * ((cold.log.size + 199) / 200))
+        assertEquals(baseline.hasApproval(), view.hasApproval(), "approval differs from full replay")
+        assertEquals(cold.reports, link.reports, "turn reports differ from full replay")
+        assertEquals(baseline.snapshotRows(), view.snapshotRows(), "ordered rows differ from full replay")
+        baseline.close()
+        runCurrent()
+    }
+
+    @Test
+    fun randomReopenMatchesFreshReplay() = runTest {
+        val random = kotlin.random.Random(714)
+        repeat(16) {
+            val link = host()
+            val size = random.nextInt(220, 480)
+            val split = random.nextInt(1, size)
+            val pending = random.nextInt(1, size)
+            val closed = random.nextInt(pending + 1, size + 2)
+            val journal = (1..size).map { index ->
+                when (index) {
+                    pending -> approval().copy(seq = index.toLong())
+                    closed -> FeedDelta(1, index.toLong(), ConversationFeedWire.KIND_TURN_CLOSED, "tool", buildJsonObject {
+                        put("terminal_observed", true)
+                    })
+                    else -> {
+                        val id = random.nextInt(10)
+                        text("turn-$id", "message-$id", "value-${random.nextInt()}", index)
+                    }
+                }
+            }
+            link.log.clear()
+            link.log.addAll(journal.take(split))
+            prime(link)
+            link.log.addAll(journal.drop(split))
+            val resumed = open(link)
+            tick(15000)
+            assertEquals(split, link.offsets.first())
+            assertMatchesFresh(resumed, link)
+            resumed.close()
+            runCurrent()
+        }
     }
 
     private fun CanonicalTimelinePresentation.hasApproval() =

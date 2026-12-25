@@ -109,6 +109,20 @@ class SharedSessionRepositoryGraph(
             ca.oculair.baken.data.feed.client.HeldFeeds.clear()
             (host.conversationRepository as? ca.oculair.baken.data.session.BackendScopedCache)?.clearForBackendSwitch()
         }
+        override suspend fun setConversationArchived(
+            id: ca.oculair.baken.data.model.ConversationId,
+            agentId: ca.oculair.baken.data.model.AgentId,
+            archived: Boolean,
+        ) {
+            host.conversationRepository.setConversationArchived(id, agentId, archived)
+            if (archived) ca.oculair.baken.data.feed.client.HeldFeeds.clear()
+        }
+
+        override suspend fun setConversationArchived(id: String, agentId: String, archived: Boolean) {
+            host.conversationRepository.setConversationArchived(id, agentId, archived)
+            if (archived) ca.oculair.baken.data.feed.client.HeldFeeds.clear()
+        }
+
         override suspend fun deleteConversation(
             id: ca.oculair.baken.data.model.ConversationId,
             agentId: ca.oculair.baken.data.model.AgentId,
