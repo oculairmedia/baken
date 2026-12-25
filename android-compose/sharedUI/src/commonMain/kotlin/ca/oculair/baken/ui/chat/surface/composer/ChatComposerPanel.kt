@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
+import androidx.compose.ui.unit.offset
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarPlacement
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarLeading
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
@@ -75,7 +77,7 @@ internal data class ComposerInputs(
  * [ChatSurfaceIntent.OpenCanvas].
  */
 @Composable
-private fun barPlacement(mini: MinimisedBarLayout?, dock: Boolean) = when {
+internal fun barPlacement(mini: MinimisedBarLayout?, dock: Boolean) = when {
     mini != null -> BarPlacement.Minimised
     dock -> BarPlacement.Card
     !touchStyle() && currentPaneWindowClass() == PaneWindowClass.Wide -> BarPlacement.Floating
@@ -164,12 +166,16 @@ private fun rememberComposerImages(
  * edges), the companion above the bar while the agent works (full page only), then the flush bar
  * across the whole width. On the canvas the bar leads with a chevron back up to the chat.
  */
+@Composable
 private fun barBounds(surface: BarSurface): Modifier {
-    val inset = LettaDimens.Space.md
-    return when (surface.placement) {
-        BarPlacement.Card -> Modifier.padding(start = inset, end = inset, bottom = inset)
-        BarPlacement.Floating -> Modifier.padding(bottom = LettaDimens.Space.lg)
-        else -> Modifier
+    val travel = LocalBarTravel.current
+    val wide = barPlacement(null, false) == BarPlacement.Floating
+    return Modifier.layout { measurable, constraints ->
+        val page = travel?.invoke() ?: if (surface.backToChat) 0f else 1f
+        val dock = if (surface.resizeHandles) 0 else (LettaDimens.Space.md * (1f - page)).roundToPx()
+        val bottom = dock + if (wide) (LettaDimens.Space.lg * page).roundToPx() else 0
+        val bar = measurable.measure(constraints.offset(-2 * dock, -bottom))
+        layout(bar.width + 2 * dock, bar.height + bottom) { bar.placeRelative(dock, 0) }
     }
 }
 

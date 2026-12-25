@@ -68,7 +68,13 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
-import ca.oculair.baken.ui.theme.chatBottomBarShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.draw.drawBehind
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
 import ca.oculair.baken.ui.theme.lettaPageGutter
 import ca.oculair.baken.ui.components.attached.LettaAttachedStatusFrame
 import ca.oculair.baken.ui.components.attached.LettaStatusEdge
@@ -109,7 +115,7 @@ internal fun ChatBar(model: ComposerModel, onAttachImage: () -> Unit, modifier: 
         val items = if (voice && narrow) base + listOfNotNull(touchVoiceModeSheetItem()) else base
         Column(Modifier.fillMaxWidth()) {
             TouchAttachments(model)
-            LettaAttachedStatusFrame(statuses, shape = chatBottomBarShape(TouchComposerDimens.cornerReach)) {
+            LettaAttachedStatusFrame(statuses, shape = barShape(surface, TouchComposerDimens.cornerReach)) {
                 Box(Modifier.fillMaxWidth()) {
                     TouchBarSurface(model, surface) {
                         val plus = @Composable { TouchPlus(model, items, modePicker, onOpenSheet = { sheetOpen = true }) }
@@ -194,7 +200,8 @@ private fun TouchBarSurface(
     val gutter = if (touchStyle()) lettaPageGutter(wide = false) else TouchComposerDimens.horizontalPadding
     val vertical = if (touchStyle()) LettaDimens.Space.sm else LettaDimens.Space.xs
     val padding = vertical to vertical
-    val shape = if (surface.placement == BarPlacement.Flush) chatBottomBarShape(look.corner) else RoundedCornerShape(look.corner)
+    val shape = barShape(surface, look.corner)
+    val page = LocalBarTravel.current ?: { if (surface.placement == BarPlacement.Card) 0f else 1f }
     val tag = when {
         touchStyle() -> ComposerTestTags.TOUCH_BAR
         surface.backToChat -> ComposerTestTags.DOCKED_BAR
@@ -207,11 +214,11 @@ private fun TouchBarSurface(
             .composerOutline(shape, model.uiState).testTag(tag),
         shape = shape,
         border = lettaFieldBorder(state),
-        color = if (surface.placement == BarPlacement.Card) androidx.compose.ui.graphics.Color.Transparent else look.color,
+        color = Color.Transparent,
         contentColor = scheme.onSurface,
         tonalElevation = look.elevation,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
+        Column(Modifier.fillMaxWidth().drawBehind { drawRect(look.color, alpha = page()) }.padding(horizontal = gutter)) {
             TouchBarContent(model, padding, content)
         }
     }
@@ -381,3 +388,18 @@ private fun touchVoiceModeSheetItem(): TouchSheetItem? {
 
 private fun BarSurface.needsVoiceSheet(width: Dp): Boolean =
     backToChat && touchFieldWidth(width, 4) < TouchComposerDimens.minFieldWidth
+
+@Composable
+private fun barShape(surface: BarSurface, radius: Dp): Shape {
+    val travel = LocalBarTravel.current
+    val flush = barPlacement(null, false) == BarPlacement.Flush
+    return remember(radius, flush, travel, surface.placement) {
+        object : Shape {
+            override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+                val page = travel?.invoke() ?: if (surface.placement == BarPlacement.Flush) 1f else 0f
+                val foot = if (flush) radius * (1f - page) else radius
+                return RoundedCornerShape(radius, radius, foot, foot).createOutline(size, layoutDirection, density)
+            }
+        }
+    }
+}

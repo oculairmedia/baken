@@ -13,6 +13,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -65,6 +71,7 @@ class ChatSurfaceMorphUiTest {
         initial: ChatSurfacePresentation = ChatSurfacePresentation.CanvasFirst,
         reducedMotion: Boolean = false,
         withCanvas: Boolean = true,
+        draft: String = "",
     ): Harness {
         val harness = Harness(initial)
         setPointerContent {
@@ -72,7 +79,7 @@ class ChatSurfaceMorphUiTest {
                 MaterialTheme {
                     Box(Modifier.size(width = 1000.dp, height = 800.dp).testTag(ROOT_TAG)) {
                         ChatSurface(
-                            port = ChatSurfaceUiTest.TestPort(ready, ChatComposerUiState(canSend = true)),
+                            port = ChatSurfaceUiTest.TestPort(ready, ChatComposerUiState(text = draft, canSend = true)),
                             presentation = harness.presentation,
                             onIntent = harness::raise,
                             host = ChatSurfaceHost(),
@@ -87,6 +94,30 @@ class ChatSurfaceMorphUiTest {
         waitForIdle()
         mainClock.autoAdvance = false
         return harness
+    }
+
+    @Test
+    fun oneFieldAcrossTravelAndReversal() = runComposeUiTest {
+        val harness = show(draft = "one\ntwo\nthree")
+        val field = onNode(hasTestTag(ComposerTestTags.INPUT) or hasTestTag(ComposerTestTags.DOCKED_INPUT))
+        field.requestFocus().performTextInputSelection(TextRange(5))
+        val id = field.fetchSemanticsNode().id
+        val frames = ChatMotionTokens.SurfaceMorph.MILLIS / 16 + 4
+        fun sample(intent: ChatSurfaceIntent, count: Int) {
+            harness.raise(intent)
+            repeat(count) {
+                mainClock.advanceTimeBy(16)
+                val node = field.assertIsFocused().fetchSemanticsNode()
+                assertEquals(id, node.id)
+                assertEquals(TextRange(5), node.config[SemanticsProperties.TextSelectionRange])
+                onNodeWithTag(ComposerTestTags.TOUCH_PLUS).assertExists()
+                onNodeWithTag(ComposerTestTags.SEND_SLOT).assertExists()
+            }
+        }
+        sample(ChatSurfaceIntent.Expand, frames)
+        sample(ChatSurfaceIntent.Collapse, frames)
+        sample(ChatSurfaceIntent.Expand, frames / 2)
+        sample(ChatSurfaceIntent.Collapse, frames)
     }
 
     private fun ComposeUiTest.settle() {

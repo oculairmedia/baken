@@ -22,3 +22,5 @@ internal data class BarSurface(
     val resizeHandles get() = placement == BarPlacement.Minimised
     val backToChat get() = leading == BarLeading.Back
 }
+
+internal val LocalBarTravel = androidx.compose.runtime.compositionLocalOf<(() -> Float)?> { null }

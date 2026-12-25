@@ -66,7 +66,6 @@ internal enum class SurfaceMorphPhase { Docked, Morphing, FullScreen }
 /**
  * The morph as the page's two layers follow it: the docked layer (the panel, or the Touch bar)
  * shows until the page has covered it, the page from the first frame it fades in, and past
- * [PRIMARY_HANDOFF] the page is the one the person is arriving at. Each of these is read every
  * frame but flips only once per trip.
  */
 @Stable
@@ -74,11 +73,9 @@ internal class SurfaceMorphLayers(
     val morph: SurfaceMorph,
     private val showDockedState: State<Boolean>,
     private val showPageState: State<Boolean>,
-    private val dockedPrimaryState: State<Boolean>,
 ) {
     val showDocked: Boolean get() = showDockedState.value
     val showPage: Boolean get() = showPageState.value
-    val dockedPrimary: Boolean get() = dockedPrimaryState.value
 }
 
 /** The morph towards [mode] and the layers it shows, for a page that grows its docked layer into the page. */
@@ -91,8 +88,7 @@ internal fun rememberSurfaceMorphLayers(mode: ChatSurfaceMode): SurfaceMorphLaye
     val morph = remember(fraction, phase) { SurfaceMorph(fraction, morphing = phase == SurfaceMorphPhase.Morphing) }
     val showDocked = remember(progress, fullScreen) { derivedStateOf { !fullScreen || progress.value < 1f } }
     val showPage = remember(progress, fullScreen) { derivedStateOf { fullScreen || progress.value > 0f } }
-    val dockedPrimary = remember(progress) { derivedStateOf { progress.value < PRIMARY_HANDOFF } }
-    return SurfaceMorphLayers(morph, showDocked, showPage, dockedPrimary)
+    return SurfaceMorphLayers(morph, showDocked, showPage)
 }
 
 /**
@@ -143,7 +139,6 @@ private fun morphTarget(mode: ChatSurfaceMode): Float {
  * Past this share of the morph the page's prompt field is the one the person is arriving at: it,
  * not the docked layer's, tells the send flight and the mascot's gaze where the prompt is.
  */
-private const val PRIMARY_HANDOFF = 0.5f
 
 /**
  * The morph as the layers read it. [fraction] is read at layout and draw time only, so a frame
