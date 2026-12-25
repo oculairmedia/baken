@@ -406,7 +406,11 @@ private fun barShape(surface: BarSurface, radius: Dp): Shape {
 @Composable
 private fun BarStatuses(model: ComposerModel) {
     val surface = model.surface
-    val statuses = composerStatuses(model, withContextWarning = true)
+    val travel = LocalBarTravel.current
+    val showWarning by remember(travel, surface.backToChat) {
+        androidx.compose.runtime.derivedStateOf { travel?.let { it() > 0f } ?: !surface.backToChat }
+    }
+    val statuses = composerStatuses(model, withContextWarning = showWarning)
         .map { it.copy(edge = LettaStatusEdge.Top) }
     val shape = barShape(surface, TouchComposerDimens.cornerReach)
     for (status in statuses) {

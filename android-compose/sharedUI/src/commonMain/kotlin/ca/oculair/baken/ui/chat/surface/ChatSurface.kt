@@ -459,7 +459,9 @@ private fun TouchCanvasWithChat(frame: ChatSurfaceFrame, canvas: (@Composable ()
                 ) { overlay() }
             }
         }
-        TravellingComposer(frame, layers.morph) { TouchChatLayers(frame, layers, TouchDockParts(bar, bubble)) }
+        TravellingComposer(frame, layers.morph, folded = bubble?.expanded == false) {
+            TouchChatLayers(frame, layers, TouchDockParts(bar, bubble))
+        }
     }
 }
 

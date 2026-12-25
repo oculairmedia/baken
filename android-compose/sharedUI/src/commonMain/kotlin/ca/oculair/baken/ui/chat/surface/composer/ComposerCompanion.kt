@@ -53,13 +53,14 @@ internal val LocalComposerCompanion = staticCompositionLocalOf { true }
  */
 @Composable
 internal fun ComposerCompanionRow(model: ComposerModel, content: @Composable () -> Unit) {
+    val travel = ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel.current
     val agentId = model.uiState.agentId
     // One structure whether or not the companion sits here: the minimised dock turns it off and
     // restoring turns it back on, and [content] (the prompt field) must stay the same instance.
     val available = !touchStyle() && !model.surface.sendOnly && LocalComposerCompanion.current &&
         agentId != null && mascotAvailable(agentId)
     val present = available && LocalMascotTransport.current.activeStage(agentId!!) == MascotStage.COMPOSER_COMPANION
-    val slot by animateDpAsState(
+    val animatedSlot by animateDpAsState(
         targetValue = if (present) ChatMascotDimens.composerCompanionSlot else 0.dp,
         label = "composerCompanionSlot",
     )

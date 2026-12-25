@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.layout.LayoutCoordinates
 
@@ -16,7 +18,10 @@ internal class ComposerAnchors<T : Any> {
 
     private fun LayoutCoordinates?.bounds(node: LayoutCoordinates?): Rect? {
         if (node?.isAttached != true) return null
-        return this?.localBoundingBoxOf(node, clipBounds = false)
+        // Before the first measurement the spacer has zero height. Bounding-box
+        // conversion collapses an empty rectangle to the origin, losing even its width.
+        val origin = this?.localPositionOf(node, Offset.Zero) ?: return null
+        return Rect(origin, node.size.toSize())
     }
 
     private val track = ComposerTrack()

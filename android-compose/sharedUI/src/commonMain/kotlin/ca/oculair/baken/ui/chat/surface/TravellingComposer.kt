@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.surface.composer.LocalComposerCompanion
 import ca.oculair.baken.ui.chat.surface.composer.LocalMinimisedBarLayout
@@ -53,7 +54,7 @@ internal fun ComposerAnchor(mode: ChatSurfaceMode, fallback: @Composable () -> U
 
 /** Place after both layers, so a drag or keyboard lift is already reflected in their coordinates. */
 @Composable
-internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, layers: @Composable () -> Unit) {
+internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, folded: Boolean = false, layers: @Composable () -> Unit) {
     val anchors = remember { ComposerAnchors<MinimisedBarLayout>() }
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalAnchors provides anchors, content = layers)
@@ -62,11 +63,11 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, la
         val foot: (() -> Dp)? = if (page) ({ keyboard.value }) else null
         CompositionLocalProvider(
             LocalChatKeyboardLift provides rememberUpdatedState(0.dp),
-            LocalMinimisedBarLayout provides if (page) null else anchors.mini,
-            LocalComposerCompanion provides (page && LocalComposerCompanion.current),
+            LocalMinimisedBarLayout provides if (page && !morph.morphing) null else anchors.mini,
+            LocalComposerCompanion provides ((page || morph.morphing) && LocalComposerCompanion.current),
             LocalBarTravel provides morph.fraction,
         ) {
-            ComposerOverlay(anchors, morph, foot) { ComposerPanel(frame, frame.mode, Modifier.fillMaxWidth()) }
+            ComposerOverlay(anchors, morph, foot, folded) { ComposerPanel(frame, frame.mode, Modifier.fillMaxWidth()) }
         }
     }
 }
@@ -77,9 +78,10 @@ private fun ComposerOverlay(
     anchors: ComposerAnchors<MinimisedBarLayout>,
     morph: SurfaceMorph,
     footLift: (() -> Dp)?,
+    folded: Boolean,
     content: @Composable () -> Unit,
 ) {
-    val hidden = footLift == null && !morph.morphing && anchors.dock == null && anchors.page == null
+    val hidden = footLift == null && !morph.morphing && folded
     val semantics = if (hidden) Modifier.clearAndSetSemantics {} else Modifier
     val root = Modifier.fillMaxSize().then(semantics)
     Layout({ Box(Modifier.testTag("composer-live-stack")) { content() } }, root) { children, area ->
@@ -89,10 +91,14 @@ private fun ComposerOverlay(
         layout(area.maxWidth, area.maxHeight) {
             val foot = footLift?.let { Rect(0f, 0f, area.maxWidth.toFloat(), area.maxHeight - it().toPx()) }
             val target = anchors.target(coordinates, morph.fraction(), foot) ?: return@layout
-            val width = target.width.roundToInt().coerceAtLeast(1)
+            // Both desktop anchors already grow with the panel. Move the full-page
+            // column inset with them instead of snapping to a cap halfway through.
+            val excess = (area.maxWidth - ChatColumnMaxWidth.roundToPx()).coerceAtLeast(0)
+            val inset = if (page) 0f else excess * morph.fraction() / 2f
+            val width = (target.width - 2 * inset).roundToInt().coerceAtLeast(1)
             val bar = measured ?: children.single().measure(Constraints.fixedWidth(width))
             anchors.height = bar.height
-            bar.place(target.left.roundToInt(), target.bottom.roundToInt() - bar.height)
+            bar.place((target.left + inset).roundToInt(), target.bottom.roundToInt() - bar.height)
         }
     }
 }

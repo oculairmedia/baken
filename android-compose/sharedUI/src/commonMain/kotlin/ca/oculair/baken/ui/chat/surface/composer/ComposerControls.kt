@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ArrowUp
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Maximize2
 import com.composables.icons.lucide.Minimize2
 import com.composables.icons.lucide.Square
 import ca.oculair.baken.sharedui.resources.Res
