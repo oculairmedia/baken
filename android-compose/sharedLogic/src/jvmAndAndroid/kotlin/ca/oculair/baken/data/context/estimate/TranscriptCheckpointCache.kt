@@ -9,8 +9,7 @@ import java.security.MessageDigest
 internal class TranscriptCheckpointCache(
     private val maxInlineChars: Int,
     private val maxEntries: Int,
-    // Up to one quarter of the 3 GiB host heap; charges worst-case UTF-16 and JSON overhead.
-    private val byteBudget: Long = 768L * 1024 * 1024,
+    private val byteBudget: Long = checkpointBudget(Runtime.getRuntime().maxMemory()),
     private val beforeScan: (File) -> Unit = {},
 ) {
     internal data class Read(
@@ -211,3 +210,8 @@ private fun BasicFileAttributes?.stillHolds(read: BasicFileAttributes): Boolean 
     size() == read.size() -> lastModifiedTime() == read.lastModifiedTime()
     else -> size() > read.size()
 }
+
+private const val MAX_CHECKPOINT_BYTES = 512L * 1024 * 1024
+
+/** A quarter of this process's heap, at most 512 MiB. The charge counts two bytes per character, so real use is lower. */
+internal fun checkpointBudget(maxHeapBytes: Long): Long = minOf(maxHeapBytes / 4, MAX_CHECKPOINT_BYTES)
