@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
-import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.focusGroup
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -24,21 +24,16 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import ca.oculair.baken.sharedui.resources.Res
-import ca.oculair.baken.sharedui.resources.composer_run_on
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarLayout
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarPart
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarSpacing
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.growIn
 import ca.oculair.baken.ui.chat.surface.touchStyle
-import ca.oculair.baken.ui.icons.LettaIcons
-import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import ca.oculair.baken.ui.theme.ChatExpressiveMotion
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
-import org.jetbrains.compose.resources.stringResource
 
 /**
  * Dragging the messages puts an empty bar back to rest and closes the keyboard; a bar with something in it stays open.
@@ -64,6 +59,17 @@ private val TouchSpacing = ChatBarSpacing(
     besideText = TouchComposerDimens.fieldPadding + TouchComposerDimens.restingBarSpacing,
 )
 
+/** Something is typed or attached: such a bar never goes back to rest by itself. */
+private val ComposerModel.holdsDraft: Boolean get() = composer.text.isNotEmpty() || composer.hasPayload
+
+/** 0 at rest, 1 expanded, and on the way in between; reduced motion jumps. */
+@Composable
+private fun chatBarProgress(expanded: Boolean): State<Float> = animateFloatAsState(
+    if (expanded) 1f else 0f,
+    if (LocalReducedMotion.current) snap() else ChatExpressiveMotion.defaultSpatial(),
+    label = "chatBarProgress",
+)
+
 /**
  * One bar in two shapes. Every part exists once, so the field keeps its IME session, and between rest and expanded the
  * parts travel ([ChatBarLayout]) instead of being swapped.
@@ -78,15 +84,11 @@ internal fun ChatBarRows(
     ComposerModelPickerHost(model)
     val touch = touchStyle()
     var focused by remember { mutableStateOf(false) }
-    val expanded = focused || model.composer.text.isNotEmpty() || model.composer.hasPayload
-    val progress = animateFloatAsState(
-        if (expanded) 1f else 0f,
-        if (LocalReducedMotion.current) snap() else ChatExpressiveMotion.defaultSpatial(),
-        label = "chatBarProgress",
-    )
+    val expanded = focused || model.holdsDraft
+    val progress = chatBarProgress(expanded)
     // Stays through the way back, so it can shrink out; the boolean changes only at the two ends.
     val showsMode by remember(progress) { derivedStateOf { progress.value > 0f } }
-    if (touch) RestWhenTheReaderDrags(empty = !model.composer.hasPayload && model.composer.text.isEmpty())
+    if (touch) RestWhenTheReaderDrags(empty = !model.holdsDraft)
     ChatBarLayout(
         progress = { progress.value },
         spacing = if (touch) TouchSpacing else PointerSpacing,
@@ -112,31 +114,5 @@ internal fun ChatBarRows(
             }
         }
         Row(Modifier.layoutId(ChatBarPart.Trailing), verticalAlignment = Alignment.CenterVertically) { trailing() }
-    }
-}
-
-@Composable
-internal fun executionSheetItem(): TouchSheetItem? {
-    val execution = LocalChatExecution.current ?: return null
-    val open = execution.open ?: return null
-    return TouchSheetItem(
-        label = stringResource(Res.string.composer_run_on),
-        icon = LettaIcons.Server,
-        onClick = { execution.moves.edit = null; open() },
-    )
-}
-
-@Composable
-internal fun rememberMoveEditor(): (QueuedKind, String) -> Boolean {
-    val execution = LocalChatExecution.current
-    return remember(execution) {
-        { kind, id ->
-            val move = kind is QueuedKind.Move
-            if (move) {
-                execution?.moves?.edit = id
-                execution?.open?.invoke()
-            }
-            move
-        }
     }
 }
