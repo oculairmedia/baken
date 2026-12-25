@@ -137,7 +137,8 @@ class ChatSurfaceContinuityTest {
             val badge = onNodeWithTag(DOCK_BADGE_TAG).getBoundsInRoot()
             assertEquals(ChatMascotDimens.dockBadge.value, badge.width.value, DP_TOLERANCE)
             assertEquals(panel.top.value, ((badge.top + badge.bottom) / 2).value, DP_TOLERANCE, "badge $badge on $panel")
-            val seat = assertNotNull(shell.transport.seat(MascotTransport.SeatKey(ChatSurfaceFlickerRig.AGENT, MascotStage.COMPOSER_COMPANION)))
+            val key = MascotTransport.SeatKey(ChatSurfaceFlickerRig.AGENT, MascotStage.COMPOSER_COMPANION)
+            val seat = assertNotNull(shell.transport.seat(key))
             val seatDp = with(density) { seat.bounds.let { DpRect(it.left.toDp(), it.top.toDp(), it.right.toDp(), it.bottom.toDp()) } }
             assertEquals(ChatMascotDimens.dockBadgeSeat.value, seatDp.width.value, DP_TOLERANCE, "seat $seatDp")
             assertEquals(((panel.left + panel.right) / 2).value, ((seatDp.left + seatDp.right) / 2).value, DP_TOLERANCE, "seat $seatDp")
