@@ -104,7 +104,7 @@ internal fun keyboardOpen(): Boolean = WindowInsets.ime.getBottom(LocalDensity.c
 @Composable
 internal fun ChatBar(model: ComposerModel, onAttachImage: () -> Unit, modifier: Modifier = Modifier) {
     val surface = model.surface
-    val statuses = composerStatuses(model, withContextWarning = !surface.backToChat)
+    val statuses = composerStatuses(model, withContextWarning = true)
         .map { it.copy(edge = LettaStatusEdge.Top) }
     var sheetOpen by remember { mutableStateOf(false) }
     val modePicker = remember { TouchModePicker() }
@@ -115,7 +115,13 @@ internal fun ChatBar(model: ComposerModel, onAttachImage: () -> Unit, modifier: 
         val items = if (voice && narrow) base + listOfNotNull(touchVoiceModeSheetItem()) else base
         Column(Modifier.fillMaxWidth()) {
             TouchAttachments(model)
-            LettaAttachedStatusFrame(statuses, shape = barShape(surface, TouchComposerDimens.cornerReach)) {
+            val shape = barShape(surface, TouchComposerDimens.cornerReach)
+            for (status in statuses) {
+                val warning = status.notice.contentTag == ComposerTestTags.CONTEXT_WARNING
+                val motion = if (warning) Modifier.pageContribution(surface) else Modifier
+                LettaAttachedStatusFrame(listOf(status), shape, motion) {}
+            }
+            Box(Modifier.fillMaxWidth()) {
                 Box(Modifier.fillMaxWidth()) {
                     TouchBarSurface(model, surface) {
                         val plus = @Composable { TouchPlus(model, items, modePicker, onOpenSheet = { sheetOpen = true }) }

@@ -7,6 +7,8 @@ import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarLeading
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -193,7 +195,9 @@ private fun ComposerPanel(model: ComposerModel, attachImage: () -> Unit, modifie
         ) {
             ComposerAboveCard(model, parts)
         }
-        if (touchStyle() && surface.companionAbove) TouchCompanionSlot(model)
+        if (touchStyle() && !surface.sendOnly) {
+            Box(Modifier.pageContribution(surface)) { TouchCompanionSlot(model) }
+        }
         ComposerCompanionRow(model) {
             ChatBar(model, attachImage, barBounds(surface).measuredAs(parts, PART_CARD))
         }
@@ -299,4 +303,20 @@ private fun Modifier.gapBelowWhenNotEmpty(): Modifier = layout { measurable, con
     val content = measurable.measure(constraints)
     val gap = if (content.height > 0) LettaDimens.Space.sm.roundToPx() else 0
     layout(content.width, constraints.constrainHeight(content.height + gap)) { content.placeRelative(0, 0) }
+}
+
+@Composable
+internal fun Modifier.pageContribution(surface: BarSurface): Modifier {
+    val travel = LocalBarTravel.current
+    return clipToBounds().layout { measurable, constraints ->
+        val fraction = travel?.invoke() ?: if (surface.backToChat) 0f else 1f
+        val item = measurable.measure(constraints)
+        layout(item.width, (item.height * fraction).toInt()) {
+            if (fraction > 0f) item.placeRelativeWithLayer(0, 0) {
+                alpha = fraction
+                scaleY = fraction
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+            }
+        }
+    }
 }

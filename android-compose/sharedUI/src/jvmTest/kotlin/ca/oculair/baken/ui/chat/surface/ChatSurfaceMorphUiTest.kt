@@ -29,6 +29,8 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import ca.oculair.baken.data.context.ContextWindowUsage
+import ca.oculair.baken.data.context.ContextWindowUsageState
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.render.ConversationState
@@ -58,6 +60,7 @@ class ChatSurfaceMorphUiTest {
         ),
     )
 
+    private var warning: ContextWindowUsageState? = null
     private val draft = "one\ntwo\nthree"
 
     private class Harness(initial: ChatSurfacePresentation) {
@@ -84,7 +87,9 @@ class ChatSurfaceMorphUiTest {
                 MaterialTheme {
                     Box(Modifier.fillMaxSize().testTag(ROOT_TAG)) {
                         ChatSurface(
-                            port = ChatSurfaceUiTest.TestPort(ready, ChatComposerUiState(text = draft, canSend = true)),
+                            port = ChatSurfaceUiTest.TestPort(
+                                ready, ChatComposerUiState(text = draft, canSend = true, contextUsage = warning),
+                            ),
                             presentation = harness.presentation,
                             onIntent = harness::raise,
                             host = ChatSurfaceHost(),
@@ -100,6 +105,21 @@ class ChatSurfaceMorphUiTest {
         waitForIdle()
         mainClock.autoAdvance = false
         return harness
+    }
+
+    @Test
+    fun warningArrivalKeepsTheSameField() = runComposeUiTest {
+        warning = ContextWindowUsageState(usage = ContextWindowUsage.total(usedTokens = 95_000, windowTokens = 100_000))
+        val harness = show()
+        val field = onNode(hasTestTag(ComposerTestTags.INPUT) or hasTestTag(ComposerTestTags.DOCKED_INPUT))
+        val id = field.fetchSemanticsNode().id
+        harness.raise(ChatSurfaceIntent.Expand)
+        halfway()
+        val mid = onNodeWithTag(ComposerTestTags.CONTEXT_WARNING).fetchSemanticsNode().boundsInRoot.height
+        settle()
+        val end = onNodeWithTag(ComposerTestTags.CONTEXT_WARNING).fetchSemanticsNode().boundsInRoot.height
+        assertTrue(mid > 0f && mid < end)
+        assertEquals(id, field.fetchSemanticsNode().id)
     }
 
     @Test
