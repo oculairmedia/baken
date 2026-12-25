@@ -2,6 +2,8 @@
 
 package ca.oculair.baken.ui.chat.surface
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onAllNodesWithTag
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ComposerAnchors
 import androidx.compose.foundation.layout.Box
@@ -164,7 +166,8 @@ class ChatSurfaceMorphUiTest {
         onNodeWithTag(BUBBLE_CARD_TAG).assertDoesNotExist()
         onNodeWithTag(TOUCH_HEAD_TAG).performClick()
         checkPopFrames(5)
-        onNodeWithTag(BUBBLE_COLLAPSE_TAG).performClick()
+        // The control is still travelling with the card here, so a pointer press would land where it no longer is.
+        onNodeWithTag(BUBBLE_COLLAPSE_TAG).performSemanticsAction(SemanticsActions.OnClick)
         checkPopFrames(3)
         onNodeWithTag(TOUCH_HEAD_TAG).performClick()
         checkPopFrames(OPENING_FRAMES)
