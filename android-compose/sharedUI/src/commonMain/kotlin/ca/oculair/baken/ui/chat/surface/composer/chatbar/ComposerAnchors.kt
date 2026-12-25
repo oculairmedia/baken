@@ -18,6 +18,9 @@ internal class ComposerAnchors<T : Any> {
     var card by mutableStateOf<LayoutCoordinates?>(null)
     var pop by mutableStateOf<CardPop?>(null)
 
+    fun scaleAt(page: Float) = androidx.compose.ui.util.lerp(pop?.scale?.invoke() ?: 1f, 1f, page)
+    fun opacityAt(page: Float) = androidx.compose.ui.util.lerp(pop?.opacity?.invoke() ?: 1f, 1f, page)
+
     fun cardBounds(root: LayoutCoordinates?): Rect? {
         val bounds = root.bounds(card) ?: return null
         return pop?.transform(bounds)

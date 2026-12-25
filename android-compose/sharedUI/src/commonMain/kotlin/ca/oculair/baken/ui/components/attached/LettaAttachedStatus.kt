@@ -55,6 +55,7 @@ internal data class LettaAttachedStatus(
     val notice: LettaNotice,
     val edge: LettaStatusEdge,
     val dismiss: LettaNoticeAction? = null,
+    val lineModifier: Modifier = Modifier,
 )
 
 /**
@@ -79,12 +80,16 @@ internal fun LettaAttachedStatusFrame(
     statuses: List<LettaAttachedStatus>,
     shape: Shape,
     modifier: Modifier = Modifier,
+    animateSize: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val spec: FiniteAnimationSpec<IntSize> =
         if (LocalLettaReducedMotion.current) snap() else tween(LettaPanelMotion.ENTER_MILLIS, easing = LettaPanelMotion.enterEasing)
-    Column(modifier.animateContentSize(spec)) {
-        StatusBands(statuses, shape, content)
+    // Adding a band changes nesting, not the identity of the editor or its IME session.
+    val latest = androidx.compose.runtime.rememberUpdatedState(content)
+    val body = androidx.compose.runtime.remember { androidx.compose.runtime.movableContentOf { latest.value() } }
+    Column(if (animateSize) modifier.animateContentSize(spec) else modifier) {
+        StatusBands(statuses, shape, body)
     }
 }
 
@@ -112,7 +117,7 @@ private fun StatusBands(statuses: List<LettaAttachedStatus>, shape: Shape, conte
 private fun StatusLine(status: LettaAttachedStatus, accent: Color) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Row(
-            modifier = Modifier
+            modifier = status.lineModifier
                 .fillMaxWidth()
                 .heightIn(min = LettaControlTokens.iconButtonSm + LettaSpaceTokens.sm * 2)
                 .padding(start = LettaSpaceTokens.md, end = LettaSpaceTokens.xs)

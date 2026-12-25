@@ -77,7 +77,6 @@ import androidx.compose.ui.draw.drawBehind
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
 import ca.oculair.baken.ui.theme.lettaPageGutter
 import ca.oculair.baken.ui.components.attached.LettaAttachedStatusFrame
-import ca.oculair.baken.ui.components.attached.LettaStatusEdge
 import org.jetbrains.compose.resources.stringResource
 
 /*
@@ -113,8 +112,7 @@ internal fun ChatBar(model: ComposerModel, onAttachImage: () -> Unit, modifier: 
         val items = if (voice && narrow) base + listOfNotNull(touchVoiceModeSheetItem()) else base
         Column(Modifier.fillMaxWidth()) {
             TouchAttachments(model)
-            BarStatuses(model)
-            Box(Modifier.fillMaxWidth()) {
+            BarStatuses(model) {
                 Box(Modifier.fillMaxWidth()) {
                     TouchBarSurface(model, surface) {
                         val plus = @Composable { TouchPlus(model, items, modePicker, onOpenSheet = { sheetOpen = true }) }
@@ -404,18 +402,10 @@ private fun barShape(surface: BarSurface, radius: Dp): Shape {
 }
 
 @Composable
-private fun BarStatuses(model: ComposerModel) {
+private fun BarStatuses(model: ComposerModel, content: @Composable () -> Unit) {
     val surface = model.surface
     val travel = LocalBarTravel.current
-    val showWarning by remember(travel, surface.backToChat) {
-        androidx.compose.runtime.derivedStateOf { travel?.let { it() > 0f } ?: !surface.backToChat }
-    }
-    val statuses = composerStatuses(model, withContextWarning = showWarning)
-        .map { it.copy(edge = LettaStatusEdge.Top) }
+    val statuses = attachedBarStatuses(model, travel)
     val shape = barShape(surface, TouchComposerDimens.cornerReach)
-    for (status in statuses) {
-        val warning = status.notice.contentTag == ComposerTestTags.CONTEXT_WARNING
-        val motion = if (warning) Modifier.pageContribution(surface) else Modifier
-        LettaAttachedStatusFrame(listOf(status), shape, motion) {}
-    }
+    LettaAttachedStatusFrame(statuses, shape, animateSize = travel == null, content = content)
 }

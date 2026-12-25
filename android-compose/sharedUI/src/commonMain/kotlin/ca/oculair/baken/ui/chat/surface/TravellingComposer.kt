@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface
 
-import androidx.compose.ui.util.lerp
 import androidx.compose.ui.graphics.TransformOrigin
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ComposerAnchors
 import androidx.compose.foundation.layout.Box
@@ -98,17 +97,16 @@ private fun ComposerOverlay(
             val excess = (area.maxWidth - ChatColumnMaxWidth.roundToPx()).coerceAtLeast(0)
             val inset = if (page) 0f else excess * morph.fraction() / 2f
             // The bar is laid out at its full width and drawn at the scale of the card it grows with.
-            val pop = anchors.pop
-            val scale = lerp(pop?.scale?.invoke() ?: 1f, 1f, morph.fraction())
+            val scale = anchors.scaleAt(morph.fraction())
             val card = anchors.cardBounds(coordinates)
             val width = ((target.width - 2 * inset) / scale).roundToInt().coerceAtLeast(1)
             val bar = measured ?: children.single().measure(Constraints.fixedWidth(width))
             anchors.height = bar.height
             val top = target.bottom - bar.height * scale
             bar.placeWithLayer((target.left + inset).roundToInt(), top.roundToInt()) {
-                alpha = lerp(pop?.opacity?.invoke() ?: 1f, 1f, morph.fraction())
+                alpha = anchors.opacityAt(morph.fraction())
                 clip = card != null && morph.fraction() == 0f
-                if (card != null) shape = CardClip(card.height / scale)
+                shape = CardClip((card?.height ?: target.height) / scale)
                 scaleX = scale
                 scaleY = scale
                 transformOrigin = TransformOrigin(0f, 0f)
