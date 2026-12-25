@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -42,9 +40,6 @@ import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
 import org.jetbrains.compose.resources.stringResource
 
-/** The message list's own touches; null outside a chat page. */
-internal val LocalComposerTimeline = staticCompositionLocalOf<InteractionSource?> { null }
-
 /**
  * Dragging the messages puts an empty bar back to rest and closes the keyboard; a bar with something in it stays open.
  * Only a finger on the list counts: following a reply, paging and the keyboard moving the list are not drags, and a
@@ -52,7 +47,7 @@ internal val LocalComposerTimeline = staticCompositionLocalOf<InteractionSource?
  */
 @Composable
 private fun RestWhenTheReaderDrags(empty: Boolean) {
-    val timeline = LocalComposerTimeline.current ?: return
+    val timeline = LocalComposerFocusHandoff.current?.timeline ?: return
     val focus = LocalFocusManager.current
     val mayRest by rememberUpdatedState(empty)
     LaunchedEffect(timeline, focus) {

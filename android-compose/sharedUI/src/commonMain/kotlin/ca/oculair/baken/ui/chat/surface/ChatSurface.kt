@@ -70,7 +70,6 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import ca.oculair.baken.ui.chat.session.ReadOnlySubagentSessionPort
 import ca.oculair.baken.ui.chat.surface.composer.ChatComposerPanel
-import ca.oculair.baken.ui.chat.surface.composer.LocalComposerTimeline
 import ca.oculair.baken.ui.chat.surface.status.RunStatusLine
 import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
 import ca.oculair.baken.ui.chat.surface.composer.ComposerInputs
@@ -190,7 +189,7 @@ fun ChatSurface(
         recents = recents,
     )
     BindChatMoves(session, frame.holder, conversation)
-    val focusHandoff = remember { ComposerFocusHandoff() }
+    val focusHandoff = remember(listState) { ComposerFocusHandoff(listState.interactionSource) }
     BindComposerShortcuts(focusHandoff)
     // The thinking glow's shader, compiled once for the page rather than at every run's start.
     val glowShaders = rememberAmbientGlowShaders()
@@ -203,7 +202,6 @@ fun ChatSurface(
             LocalComposerImageAttacher provides imageAttacher,
             LocalCompanionSeatAnchors provides frame.companionAnchors,
             LocalComposerFocusHandoff provides focusHandoff,
-            LocalComposerTimeline provides listState.interactionSource,
             LocalAmbientGlowShaders provides glowShaders,
             LocalThinkingGlowStyle provides appearance.displayOptions.thinkingGlow,
             LocalChatImageActions provides stablePlatform.imageActions,
