@@ -27,7 +27,7 @@ import kotlinx.coroutines.test.runTest
 class ReconnectingAppServerClientTest {
     private val runtime = AppServerRuntimeScope(agentId = "agent-1", conversationId = "conv-1")
 
-    private class FakeGenerationClient : AppServerClient {
+    internal class FakeGenerationClient : AppServerClient {
         val emitted = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 16)
         override val events: Flow<AppServerReceivedFrame> = emitted
         val syncCommands = mutableListOf<AppServerCommand.Sync>()
@@ -82,7 +82,7 @@ class ReconnectingAppServerClientTest {
         }
     }
 
-    private class FakeGeneration {
+    internal class FakeGeneration {
         val connectionState = MutableStateFlow<AppServerConnectionState>(AppServerConnectionState.Connecting)
         val client = FakeGenerationClient()
         var closedReason: String? = null

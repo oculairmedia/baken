@@ -556,7 +556,7 @@ class DefaultAppServerController(
                 reason = "connection generation superseded: ${reason ?: "disconnect"}",
             )
         }
-        _state.value = AppServerControllerState.Disconnected(reason)
+        _state.value = AppServerControllerState.Disconnected(reason, priorGeneration)
     }
 
     override fun markConnected() {

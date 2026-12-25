@@ -40,6 +40,7 @@ internal class HostLifecycle(
     private val syncing = mutableMapOf<AppServerRuntimeScope, CompletableDeferred<Unit>>()
     private val retry = mutableSetOf<AppServerRuntimeScope>()
     private var disconnected = false
+    private var failedGeneration = Long.MIN_VALUE
     private var generation: Long? = null
     var requestSync: (suspend (AppServerRuntimeScope) -> Unit)? = null
     val refresh: suspend (AppServerRuntimeScope) -> Boolean = { key ->
@@ -48,7 +49,7 @@ internal class HostLifecycle(
             key in syncing
         }
     }
-    private var delivery: TurnFanoutDelivery? = null
+    internal var delivery = TurnFanoutDelivery(viewersFor = { emptySet() })
 
     fun connect(source: AppServerController) {
         requestSync = { check(source.sync(it).success) }
@@ -58,7 +59,7 @@ internal class HostLifecycle(
                     if (status == AppServerControllerState.Connected) {
                         disconnected = false
                         refreshFollowed()
-                    } else reset(false)
+                    } else resetDisconnected((status as? AppServerControllerState.Disconnected)?.failedGeneration)
                 }
             }
         }
@@ -108,23 +109,15 @@ internal class HostLifecycle(
         val process: suspend () -> Unit = {
             if (received.processLifecycle(key, ::status, ::finish)) accepted(knownTurn(key))
         }
-        if (deferFrame(key, frame, process)) return@withLock false
+        tails.blockerOf(key, holders, frame) { knownTurn(key) }?.let { blocked ->
+            tails.appendHeld(key, holders, blocked to process)
+            return@withLock false
+        }
         process()
         !frame.isLifecycle()
     }
 
     private val knownTurn: (AppServerRuntimeScope) -> AppServerTurnId? = { leases[it] ?: awaitingEnd[it] }
-
-    private val deferFrame: suspend (AppServerRuntimeScope, AppServerInboundFrame, suspend () -> Unit) -> Boolean =
-        defer@{ key, frame, process ->
-            val active = holders[key].orEmpty()
-            active.forEach { it.first(frame, knownTurn(key)) }
-            if (frame is AppServerInboundFrame.TurnFinished) tails.drainReady(key, active)
-            val blocked: (Set<LifecycleHolder>) -> Boolean = { frame.needsHolder(knownTurn(key), it) }
-            if (tails[key].isNullOrEmpty() && !blocked(active)) return@defer false
-            tails.appendHeld(key, holders, blocked to process)
-            true
-        }
 
     /** Every collector owns one release; disconnect retires all outstanding tokens. */
     suspend fun hold(runtime: AppServerRuntimeScope, input: MessageId? = null): suspend () -> Unit {
@@ -135,20 +128,24 @@ internal class HostLifecycle(
     private suspend fun advance(next: Long?): Boolean {
         if (next == null) return !disconnected
         val previous = generation
-        if (!next.followsGeneration(previous, disconnected)) return false
+        if (!next.followsGeneration(previous, failedGeneration)) return false
         disconnected = false
         generation = next
-        if (!reconnecting && previous?.let { next > it } == true) reset(true)
+        if (advancesWithoutDisconnect(reconnecting, previous, next)) reset(true)
         reconnecting = false
         return true
     }
 
     private var reconnecting = false
-    suspend fun disconnected() = lock.withLock { reset(false) }
+    suspend fun disconnected() = lock.withLock { resetDisconnected(generation) }
+
+    private suspend fun resetDisconnected(failed: Long?) {
+        if (failed != null) failedGeneration = maxOf(failedGeneration, failed)
+        if (failed == null || (generation ?: failed) <= failed) reset(false)
+    }
 
     private suspend fun reset(refresh: Boolean) {
-        // The old transport is already gone. Drain its accepted work without starting
-        // recovery there, then invalidate even a Running snapshot just drained.
+        // Drain accepted work before invalidating the state it published.
         disconnected = true
         wave.cancel()
         holders.keys.toList().forEach { tails.drainHeld(it, holders) }
@@ -166,7 +163,7 @@ internal class HostLifecycle(
 
     private val refreshFollowed: suspend () -> Unit = {
         for (key in state.keys + journals) {
-            if (key in journals || !delivery?.viewersFor?.invoke(key.conversationId).isNullOrEmpty()) sync(key)
+            if (key in journals || delivery.viewersFor(key.conversationId).isNotEmpty()) sync(key)
         }
     }
 
@@ -237,11 +234,15 @@ internal class HostLifecycle(
         }
     }
 
-    private fun send(viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject) =
+    private val send = { viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject ->
         writes.lifecycleFrame(viewer, key, fields, delivery.takeUnless { isInitiator(key, viewer) })
+    }
 
     private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
         state[key] = fields
-        delivery?.viewersFor?.invoke(key.conversationId)?.forEach { send(it, key, fields) }
+        delivery.viewersFor(key.conversationId).forEach { send(it, key, fields) }
     }
 }
+
+private fun advancesWithoutDisconnect(reconnecting: Boolean, previous: Long?, next: Long): Boolean =
+    !reconnecting && previous != null && next > previous

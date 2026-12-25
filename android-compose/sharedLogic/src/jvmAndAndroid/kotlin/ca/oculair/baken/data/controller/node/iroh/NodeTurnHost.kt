@@ -234,7 +234,7 @@ class NodeTurnHost internal constructor(
         clientTurns[conversation]?.any { it.clientMessageId in clientMessageIds } == true
 
     internal val lifecycle = HostLifecycle(scope, observerWrites) { runtime, viewer ->
-        clientTurns[ConversationId(runtime.conversationId)].orEmpty().any { it.initiatorEndpointId == viewer.connectionId }
+        clientTurns[ConversationId(runtime.conversationId)].orEmpty().any { it.fanout.isLiveInitiator(viewer) }
     }
 
     internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle) =
@@ -273,7 +273,10 @@ class NodeTurnHost internal constructor(
         frames: Flow<AppServerReceivedFrame>,
         delivery: TurnFanoutDelivery,
         nowMs: () -> Long = System::currentTimeMillis,
-    ): Job = scope.launch { ServerStartedTurnRelay(this@NodeTurnHost, delivery, nowMs).relay(frames) }
+    ): Job {
+        lifecycle.delivery = delivery
+        return scope.launch { ServerStartedTurnRelay(this@NodeTurnHost, delivery, nowMs).relay(frames) }
+    }
 
     /** Stops every live turn (node shutdown only). */
     fun shutdown() {

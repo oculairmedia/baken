@@ -7,9 +7,7 @@ import ca.oculair.baken.data.model.MessageId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 class SingleLifecycleTest {
@@ -30,12 +28,6 @@ class SingleLifecycleTest {
         if (turn != null) put("turn_id", turn)
         input?.let { put("client_message_ids", kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive(it)))) }
     })
-
-    private fun ServerStartedTurnViewer.states() = allFrames.map { raw ->
-        val frame = Json.parseToJsonElement(raw).jsonObject
-        val status = frame["loop_status"]?.jsonObject
-        status?.text("turn_id") ?: status?.text("status") ?: frame.text("type")
-    }
 
     @Test fun disconnectFencesLateFrameEvenBeforeAnotherGeneration() = runTest {
         val viewer = ServerStartedTurnViewer("phone")
@@ -165,23 +157,29 @@ class SingleLifecycleTest {
         assertEquals(listOf("T", "turn_finished", "U"), viewer.states())
     }
 
-    @Test fun stalledLifecycleViewerIsDroppedWithoutBlockingAnotherViewer() = runTest {
-        val healthy = ServerStartedTurnViewer("healthy")
-        val stalled = object : ViewerHandle {
-            override val connectionId = "stalled"
-            override suspend fun writeFrame(frame: String): Boolean = kotlinx.coroutines.awaitCancellation()
-        }
-        val dropped = mutableListOf<ViewerHandle>()
-        val delivery = TurnFanoutDelivery(
-            viewersFor = { setOf(stalled, healthy) },
-            unregisterViewer = { _, viewer -> dropped.add(viewer) },
-            observerWriteTimeoutMs = 10,
-        )
-        val lifecycle = HostLifecycle(backgroundScope, ObserverWriteQueue(backgroundScope))
-        lifecycle.apply(ServerStartedTurnFixtures.RUNTIME_SCOPE, status("T"), delivery)
-        testScheduler.advanceTimeBy(11)
-        assertEquals(listOf<ViewerHandle>(stalled), dropped.toList())
-        assertEquals(listOf("T"), healthy.states())
+    @Test fun lateHolderDoesNotBlockAnEarlierEnd() = runTest {
+        val viewer = ServerStartedTurnViewer("phone")
+        val node = startedTurnNode { setOf(viewer) }
+        val lifecycle = node.host.lifecycle
+        val key = ServerStartedTurnFixtures.RUNTIME_SCOPE
+        val first = lifecycle.hold(key)
+        node.frames.emit(status("S"))
+        node.frames.emit(end("S"))
+        node.frames.emit(status("T"))
+        node.frames.emit(end("T"))
+        node.frames.emit(status("U"))
+        testScheduler.runCurrent()
+        val second = lifecycle.hold(key, MessageId("mine"))
+        first()
+        testScheduler.runCurrent()
+        assertEquals(listOf("S", "turn_finished", "T", "turn_finished", "U"), viewer.states())
+        node.frames.emit(idleFor("U"))
+        node.frames.emit(end("U", "mine"))
+        testScheduler.runCurrent()
+        assertEquals(2, viewer.states().count { it == "turn_finished" })
+        second()
+        testScheduler.runCurrent()
+        assertEquals(listOf("U", "turn_finished"), viewer.states().takeLast(2))
     }
 
     @Test fun syncIdleStillAcceptsOnlyTheKnownEnd() = runTest {
