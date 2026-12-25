@@ -1,5 +1,11 @@
 package ca.oculair.baken.ui.components.field
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -73,10 +79,40 @@ internal fun lettaFieldBorder(state: LettaFieldState): BorderStroke {
         LettaFieldState.Hover -> scheme.outline
         LettaFieldState.Focus -> scheme.primary
     }
+    return BorderStroke(LettaFieldTokens.border, easedFieldColor(target))
+}
+
+/**
+ * Touch: a field's look is a quiet hairline along its top edge only, never a ring around it. It runs between the
+ * [corner]s and fades out towards both, a little stronger while the field is focused.
+ */
+@Composable
+internal fun Modifier.lettaFieldTopLine(state: LettaFieldState, corner: Dp): Modifier {
+    val scheme = MaterialTheme.colorScheme
+    val focused = state == LettaFieldState.Focus
+    val color = easedFieldColor(
+        if (focused) scheme.primary.copy(alpha = LettaFieldTokens.TOP_LINE_FOCUS_ALPHA)
+        else scheme.outlineVariant.copy(alpha = LettaFieldTokens.REST_ALPHA),
+    )
+    return drawWithContent {
+        drawContent()
+        val height = LettaFieldTokens.border.toPx()
+        val inset = corner.toPx().coerceAtMost(size.width / 2)
+        val line = Brush.horizontalGradient(
+            listOf(color.copy(alpha = 0f), color, color, color.copy(alpha = 0f)),
+            startX = inset,
+            endX = size.width - inset,
+        )
+        drawRect(line, topLeft = Offset(inset, 0f), size = Size(size.width - 2 * inset, height))
+    }
+}
+
+@Composable
+private fun easedFieldColor(target: Color): Color {
     val color by animateColorAsState(
         targetValue = target,
         animationSpec = if (LocalLettaReducedMotion.current) snap() else tween(LettaFieldTokens.BORDER_MILLIS),
         label = "lettaFieldBorder",
     )
-    return BorderStroke(LettaFieldTokens.border, color)
+    return color
 }

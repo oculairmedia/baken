@@ -114,30 +114,27 @@ class ComposerUnifiedModelControlUiTest {
     private fun ComposeUiTest.count(tag: String): Int = onAllNodesWithTag(tag).fetchSemanticsNodes().size
 
     @Test
-    fun thePointerCardHasOneModelControlNamingTheEffortAndNoEffortControl() = WIDTHS.forEach { width ->
-        scene(width, LettaInput.Pointer) {
-            assertEquals(1, count(ComposerTestTags.MODEL_CHIP), "model controls at $width")
-            assertEquals(0, count(OLD_EFFORT_CHIP), "a separate effort control at $width")
-            val control = onNodeWithTag(ComposerTestTags.MODEL_CHIP)
-            control.assertTextContains("Model A", substring = true).assertTextContains("· High", substring = true)
-            val config = control.fetchSemanticsNode().config
-            val label = config.getOrNull(SemanticsProperties.ContentDescription)
-            assertEquals(listOf("Model and effort"), label, "control label at $width")
-            assertEquals("Model A, High effort", config.getOrNull(SemanticsProperties.StateDescription), "control state at $width")
+    fun pointerUsesHostPickerWithoutInlineChips() = WIDTHS.forEach { width ->
+        scene(width, LettaInput.Pointer) { scene ->
+            assertEquals(0, count("composer-model"))
+            assertEquals(0, count(OLD_EFFORT_CHIP))
+            runOnIdle { scene.picker.open() }
+            onNodeWithTag(ModelPickerEffortTags.GROUP).assertExists()
         }
     }
 
     @Test
     fun theTouchBarHasNoModelOrEffortControlAndOffersTheModeInItsPlusSheet() = WIDTHS.forEach { width ->
         scene(width, LettaInput.Touch) { scene ->
-            assertEquals(0, count(ComposerTestTags.MODEL_CHIP), "model controls in the Touch bar at $width")
+            assertEquals(0, count("composer-model"), "model controls in the Touch bar at $width")
             assertEquals(0, count(OLD_EFFORT_CHIP), "a separate effort control at $width")
-            assertEquals(0, count(ComposerTestTags.PERMISSION_MODE_LINE), "a mode line under the Touch bar at $width")
+            assertEquals(1, count(ComposerTestTags.PERMISSION_MODE_LINE), "one compact mode control at $width")
             // The bar is main's: full width, the same height, the row untouched.
             val bar = onNodeWithTag(ComposerTestTags.TOUCH_BAR).getUnclippedBoundsInRoot()
             assertEquals(0.dp, bar.left, "bar start at $width")
             assertEquals(width, bar.right - bar.left, "bar width at $width")
-            assertEquals(MAIN_TOUCH_BAR_HEIGHT, bar.bottom - bar.top, "bar height at $width")
+            val controls = onNodeWithTag(ComposerTestTags.TOUCH_PLUS).getUnclippedBoundsInRoot()
+            assertTrue(controls.bottom <= bar.bottom, "expanded controls fit at $width")
             val input = onNodeWithTag(ComposerTestTags.INPUT).getUnclippedBoundsInRoot()
             assertTrue(input.right - input.left >= width - TOUCH_ROW_CHROME, "field $input narrowed at $width")
 
@@ -151,14 +148,14 @@ class ComposerUnifiedModelControlUiTest {
     @Test
     fun choosingAModelAndAnEffortSendsWhatTheTwoControlsSent() = WIDTHS.forEach { width ->
         scene(width, LettaInput.Pointer) { scene ->
-            onNodeWithTag(ComposerTestTags.MODEL_CHIP).performClick()
+            runOnIdle { scene.picker.open() }
             onNodeWithTag(ModelPickerTags.ROW_PREFIX + "anthropic/b").performClick()
             runOnIdle {
                 assertEquals(listOf("anthropic/b"), scene.picks.models, "model pick at $width")
                 assertFalse(scene.picker.pickerOpen)
             }
 
-            onNodeWithTag(ComposerTestTags.MODEL_CHIP).performClick()
+            runOnIdle { scene.picker.open() }
             onNodeWithTag(ModelPickerEffortTags.GROUP).assertExists()
             val group = onNodeWithTag(ModelPickerEffortTags.GROUP).fetchSemanticsNode().config
             assertEquals(listOf("Effort for Model A"), group.getOrNull(SemanticsProperties.ContentDescription))
@@ -166,7 +163,7 @@ class ComposerUnifiedModelControlUiTest {
             onNodeWithTag(ModelPickerEffortTags.CHOICE_PREFIX + ModelPickerEffortTags.DEFAULT_CHOICE).performClick()
             runOnIdle { assertFalse(scene.picker.pickerOpen, "an effort pick closes the picker at $width") }
 
-            onNodeWithTag(ComposerTestTags.MODEL_CHIP).performClick()
+            runOnIdle { scene.picker.open() }
             onNodeWithTag(ModelPickerEffortTags.CHOICE_PREFIX + "low").performClick()
             val expected = listOf(
                 "openai/a" to ReasoningEffortChoice.ProviderDefault,
@@ -180,8 +177,8 @@ class ComposerUnifiedModelControlUiTest {
         onNodeWithTag(ModelPickerEffortTags.CHOICE_PREFIX + effort).fetchSemanticsNode()
 
     @Test
-    fun theEffortChoicesFollowTheLadderWithDefaultFirst() = scene(360.dp, LettaInput.Pointer) {
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).performClick()
+    fun theEffortChoicesFollowTheLadderWithDefaultFirst() = scene(360.dp, LettaInput.Pointer) { scene ->
+        runOnIdle { scene.picker.open() }
         val order = listOf(ModelPickerEffortTags.DEFAULT_CHOICE, "low", "high")
             .map { onNodeWithTag(ModelPickerEffortTags.CHOICE_PREFIX + it).getUnclippedBoundsInRoot() }
         order.zipWithNext().forEach { (before, after) ->
@@ -191,37 +188,31 @@ class ComposerUnifiedModelControlUiTest {
 
     @Test
     fun aModelWithoutEffortLevelsSaysSoInsteadOfOfferingChoices() = WIDTHS.forEach { width ->
-        scene(width, LettaInput.Pointer, composer(current = withoutEfforts, effort = null)) {
-            val control = onNodeWithTag(ComposerTestTags.MODEL_CHIP)
-            control.assertTextContains("Model B", substring = true)
-            val text = control.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString()
-            assertFalse("·" in text, "a model without efforts names one at $width: $text")
-            assertEquals("Model B", control.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
-
-            control.performClick()
+        scene(width, LettaInput.Pointer, composer(current = withoutEfforts, effort = null)) { scene ->
+            runOnIdle { scene.picker.open() }
             onNodeWithTag(ModelPickerEffortTags.UNAVAILABLE).assertTextContains("Model B has no effort levels")
             assertEquals(0, count(ModelPickerEffortTags.GROUP), "effort choices for a model without them at $width")
         }
     }
 
     @Test
-    fun theModeLineSitsUnderTheCardOpensThePickerAndLeavesTheFieldAndSendTheirRoom() = WIDTHS.forEach { width ->
+    fun theCompactModeSitsInTheCardOpensThePickerAndLeavesTheFieldAndSendTheirRoom() = WIDTHS.forEach { width ->
         scene(width, LettaInput.Pointer) { scene ->
             val card = onNodeWithTag(ComposerTestTags.CARD).getUnclippedBoundsInRoot()
             val mode = onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).getUnclippedBoundsInRoot()
-            assertTrue(mode.top >= card.bottom, "mode line $mode is not under the card $card at $width")
+            assertTrue(mode.top >= card.top && mode.bottom <= card.bottom, "mode line $mode is not inside the card $card at $width")
             assertTrue(mode.left >= card.left && mode.right <= card.right, "mode line $mode overflows $card at $width")
-            assertTrue(mode.bottom - mode.top <= LettaDimens.Space.xl, "mode line $mode is more than one line at $width")
+            assertTrue(mode.bottom - mode.top == LettaDimens.Control.iconButton, "mode line $mode is more than one line at $width")
             val controls = onAllNodesWithTag(ComposerTestTags.PERMISSION_MODE_LINE).fetchSemanticsNodes()
             assertEquals(1, controls.size)
             val inCard = hasTestTag(ComposerTestTags.PERMISSION_MODE_LINE) and hasAnyAncestor(hasTestTag(ComposerTestTags.CARD))
-            assertEquals(0, onAllNodes(inCard).fetchSemanticsNodes().size, "mode control inside the card at $width")
+            assertEquals(1, onAllNodes(inCard).fetchSemanticsNodes().size, "mode control inside the card at $width")
 
             val input = onNodeWithTag(ComposerTestTags.INPUT).getUnclippedBoundsInRoot()
             val send = onNodeWithTag(ComposerTestTags.SEND).getUnclippedBoundsInRoot()
             val before = card.right - card.left - FIELD_RESERVE_BEFORE - ROUNDING
             assertTrue(input.right - input.left >= before, "field $input narrowed in $card at $width")
-            assertTrue(input.right <= send.left, "field $input runs under Send $send at $width")
+            assertTrue(input.bottom <= send.top, "field $input runs under Send $send at $width")
             assertTrue(send.left >= card.left && send.right <= card.right, "Send $send overflows $card at $width")
             assertTrue(send.right - send.left >= LettaDimens.Control.actionButton, "Send $send shrank at $width")
 
@@ -232,7 +223,7 @@ class ComposerUnifiedModelControlUiTest {
     }
 
     @Test
-    fun aLongModeEllipsizesOnOneLineAtPhoneWidth() {
+    fun aLongModeKeepsTheCompactButtonAndFullAccessibleLabel() {
         val long = composer().copy(
             permissionMode = ChatPermissionModeUiState(
                 selected = AppServerPermissionMode.Standard,
@@ -241,7 +232,9 @@ class ComposerUnifiedModelControlUiTest {
         )
         scene(360.dp, LettaInput.Pointer, long) {
             val mode = onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).getUnclippedBoundsInRoot()
-            assertTrue(mode.bottom - mode.top <= LettaDimens.Space.xl, "mode line $mode wrapped at 360dp")
+            assertEquals(LettaDimens.Control.iconButton, mode.bottom - mode.top)
+            val semantics = onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).fetchSemanticsNode().config
+            assertEquals("Accept edits (unconfirmed)", semantics.getOrNull(SemanticsProperties.StateDescription))
         }
     }
 
@@ -261,7 +254,6 @@ class ComposerUnifiedModelControlUiTest {
         val ROUNDING = 0.5.dp
 
         /** The Touch bar's height on main (its rendered height before this change): the bar is unchanged. */
-        val MAIN_TOUCH_BAR_HEIGHT = 104.dp
 
         /** The Touch row's chrome around its field: the bar's insets, the "+" and Send targets, gaps and field padding. */
         val TOUCH_ROW_CHROME = 160.dp

@@ -328,16 +328,16 @@ class ChatComposerPanelUiTest {
         val actions = RecordingChatActions()
         setPointerContent { Box(Modifier.width(420.dp)) { Panel(ComposerInputs(composer = ready(), actions = actions)) } }
 
-        onNodeWithContentDescription("Attach").assertExists()
-        onNodeWithText("Model").assertExists()
+        onNodeWithTag(ComposerTestTags.TOUCH_PLUS).assertIsEnabled()
+        onNodeWithTag(ComposerTestTags.INPUT).assertExists()
         onNodeWithTag(ComposerTestTags.SEND).assertExists().assertIsEnabled().performClick()
         runOnIdle { assertEquals(1, actions.count("send")) }
     }
 
     @Test
-    fun keyboardHintsShowWhereThePlatformAsksForThem() = runComposeUiTest {
+    fun unifiedBarHasNoLegacyHintFooter() = runComposeUiTest {
         setPointerContent { Panel(ComposerInputs(composer = ready(text = ""), actions = RecordingChatActions())) }
-        assertEquals(1, onAllNodesWithTag(ComposerTestTags.HINT, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodesWithTag("composer-hint", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test
@@ -351,7 +351,7 @@ class ChatComposerPanelUiTest {
                 ),
             )
         }
-        assertEquals(0, onAllNodesWithTag(ComposerTestTags.HINT, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodesWithTag("composer-hint", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     /** Send only appears once there is something to send; Stop is unaffected. */
@@ -651,7 +651,7 @@ class ChatComposerPanelUiTest {
     }
 
     @Test
-    fun modelChipOpensTheSharedPickerAndHidesWithoutTheCapability() = runComposeUiTest {
+    fun hostOpensTheSharedPickerWithoutAnInlineChip() = runComposeUiTest {
         val picker = testModelPicker()
         var capabilities by mutableStateOf(ChatSurfaceCapabilities.Default)
         setPointerContent {
@@ -665,19 +665,19 @@ class ChatComposerPanelUiTest {
             )
         }
 
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).performClick()
+        runOnIdle { picker.open() }
         runOnIdle { assertTrue(picker.pickerOpen) }
         onNodeWithTag(ModelPickerTags.PANE).assertExists()
         picker.close()
         capabilities = ChatSurfaceCapabilities(modelSwitch = false)
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithTag("composer-model").assertDoesNotExist()
     }
 
     @Test
-    fun withoutAHostPickerTheChipOpensNothing() = runComposeUiTest {
+    fun withoutAHostPickerThereIsNoChipOrPane() = runComposeUiTest {
         setPointerContent { Panel(ComposerInputs(composer = ready(), actions = RecordingChatActions(), host = ChatSurfaceHost())) }
 
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertIsNotEnabled()
+        onNodeWithTag("composer-model").assertDoesNotExist()
         onNodeWithTag(ModelPickerTags.PANE).assertDoesNotExist()
     }
 
@@ -687,7 +687,9 @@ class ChatComposerPanelUiTest {
             currentHandle = "openai/a",
             currentLabel = "Model A",
             options = persistentListOf(
-                ChatModelOption(handle = "openai/a", label = "Model A", provider = "OpenAI", reasoningEfforts = persistentListOf("low", "high")),
+                ChatModelOption(
+                    handle = "openai/a", label = "Model A", provider = "OpenAI", reasoningEfforts = persistentListOf("low", "high"),
+                ),
                 ChatModelOption(handle = "anthropic/b", label = "Model B", provider = "Anthropic"),
             ),
         )
@@ -701,7 +703,7 @@ class ChatComposerPanelUiTest {
         val inputs = ComposerInputs(composer = ready().copy(model = model), actions = actions, host = ChatSurfaceHost(modelPicker = picker))
         setPointerContent { Panel(inputs) }
 
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).performClick()
+        runOnIdle { picker.open() }
         onNodeWithTag(ModelPickerTags.PANE).assertExists()
         onNodeWithTag(ModelPickerTags.GROUP_PREFIX + ModelPickerCatalog.RECENTS_GROUP_KEY).assertExists()
         onNodeWithTag(ModelPickerTags.REFRESH).assertExists()
@@ -713,7 +715,7 @@ class ChatComposerPanelUiTest {
         }
         onNodeWithTag(ModelPickerTags.PANE).assertDoesNotExist()
         // The effort is not a control of its own: the one model control's picker offers it under the list.
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).performClick()
+        runOnIdle { picker.open() }
         onNodeWithTag(ModelPickerEffortTags.CHOICE_PREFIX + "high").performClick()
         val expected: List<Pair<String, ReasoningEffortChoice>> = listOf("openai/a" to ReasoningEffortChoice.Named("high"))
         runOnIdle {

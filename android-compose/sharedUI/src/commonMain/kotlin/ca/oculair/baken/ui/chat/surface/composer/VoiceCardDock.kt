@@ -195,3 +195,12 @@ private fun DrawScope.drawSeamRim(tint: Color, y: Float) {
 private const val RIM_SHOULDER = 0.18f
 private const val WASH_ALPHA = 0.35f
 private const val HIDDEN_ALPHA = 0.001f
+
+@Composable
+internal fun PointerVoiceDock(model: ComposerModel, bar: @Composable () -> Unit) {
+    if (ca.oculair.baken.ui.chat.surface.touchStyle() || model.surface.sendOnly) {
+        bar()
+    } else {
+        VoiceCardDock(model.uiState, bar = bar)
+    }
+}

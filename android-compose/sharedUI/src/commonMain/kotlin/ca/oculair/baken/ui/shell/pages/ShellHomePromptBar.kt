@@ -39,7 +39,9 @@ internal fun HomePromptComposer(placeholder: String?, onSubmit: (String) -> Unit
     val submit by rememberUpdatedState(onSubmit)
     val actions = remember { promptBarActions(read = { draft }, write = { draft = it }, submit = { submit(it) }) }
     val composer = ChatComposerUiState(text = draft, canSend = draft.isNotBlank(), placeholder = placeholder)
-    val inputs = ComposerInputs(composer = composer, actions = actions, capabilities = PromptBarCapabilities, platform = PromptBarPlatform)
+    val inputs = ComposerInputs(
+        composer, actions, capabilities = PromptBarCapabilities, inChat = false, platform = PromptBarPlatform,
+    )
     ChatComposerPanel(inputs, modifier)
 }
 

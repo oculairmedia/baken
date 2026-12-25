@@ -44,7 +44,6 @@ import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.session.ChatPermissionModeUiState
 import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
 import ca.oculair.baken.ui.host.LettaHost
-import ca.oculair.baken.ui.host.LettaInput
 import ca.oculair.baken.ui.host.LocalLettaHost
 import ca.oculair.baken.ui.host.LocalPaneWindowClass
 import ca.oculair.baken.ui.host.PaneWindowClass
@@ -62,28 +61,33 @@ import ca.oculair.baken.ui.shell.sideview.ProvideShellReplication
 import ca.oculair.baken.ui.theme.SharedMaterialTheme
 import java.io.File
 import javax.imageio.ImageIO
+import ca.oculair.baken.ui.components.field.LettaFieldState
+import ca.oculair.baken.ui.components.field.LettaFieldStateKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class DynamicChatBarTest {
+    @Test
+    fun outlineFollowsFieldFocus() = runDesktopComposeUiTest(width = 360, height = 640) {
+        panel()
+        fun outline() = onNodeWithTag(ComposerTestTags.CARD).fetchSemanticsNode().config[LettaFieldStateKey]
+        assertEquals(LettaFieldState.Rest, outline())
+        onNodeWithTag(ComposerTestTags.INPUT).performClick()
+        assertEquals(LettaFieldState.Focus, outline())
+    }
+
     private val agent = AgentId("agent-a")
     private val placement = MutableStateFlow<AgentReplication?>(null)
     private val streaming = MutableStateFlow(false)
     private var opens = 0
 
-    /** What the shell tells the bar about the window it is drawn in. */
-    private enum class Frame(val window: PaneWindowClass, val input: LettaInput) {
-        Phone(PaneWindowClass.Compact, LettaInput.Touch),
-        WideDesktop(PaneWindowClass.Wide, LettaInput.Pointer),
-    }
-
     private fun ComposeUiTest.panel(
         text: String = "",
         host: ChatSurfaceHost = ChatSurfaceHost(),
         bottomAligned: Boolean = false,
-        frame: Frame = Frame.Phone,
+        window: PaneWindowClass = PaneWindowClass.Compact,
     ) {
         val source = AgentReplicationSource { id ->
             assertEquals(agent, id)
@@ -109,9 +113,9 @@ class DynamicChatBarTest {
             }
             SharedMaterialTheme(darkTheme = true) {
                 CompositionLocalProvider(
+                    LocalLettaHost provides LettaHost.Pointer,
                     LocalVoiceMode provides voice,
-                    LocalPaneWindowClass provides frame.window,
-                    LocalLettaHost provides LettaHost(input = frame.input),
+                    LocalPaneWindowClass provides window,
                     LocalAgentReplicationSource provides source,
                     LocalExecutionToggle provides SideViewToggle(false) { opens++ },
                 ) {
@@ -133,7 +137,7 @@ class DynamicChatBarTest {
     fun desktopModelsActionOpensOnePickerWithoutAComposerChip() = runComposeUiTest {
         val picker = testModelPicker()
         panel(host = ChatSurfaceHost(modelPicker = picker))
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithTag("composer-model").assertDoesNotExist()
         runOnIdle { picker.open() }
         onNodeWithTag(ModelPickerTags.PANE).assertExists()
     }
@@ -142,14 +146,14 @@ class DynamicChatBarTest {
     fun focusExpandsTheSameFieldAboveTheControls() = runDesktopComposeUiTest(width = 360, height = 640) {
         panel()
         onNodeWithText("Steer or ask").assertExists()
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithTag("composer-model").assertDoesNotExist()
         val plus = onNodeWithTag(ComposerTestTags.TOUCH_PLUS)
         val input = onNodeWithTag(ComposerTestTags.INPUT)
         assertTrue(plus.getUnclippedBoundsInRoot().bottom > input.getUnclippedBoundsInRoot().top)
         onNodeWithTag(VoiceModeTags.BUTTON).assertExists()
         capture("collapsed")
         input.performClick()
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithTag("composer-model").assertDoesNotExist()
         onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
         assertTrue(plus.getUnclippedBoundsInRoot().top >= input.getUnclippedBoundsInRoot().bottom)
         onNodeWithTag(VoiceModeTags.BUTTON).assertExists()
@@ -160,18 +164,18 @@ class DynamicChatBarTest {
     /** The window's lowest rows, over the bar's own width: drawn by the bar or left to the page. */
     private fun ComposeUiTest.gapBelowTheBar(): Float {
         val root = onRoot().fetchSemanticsNode().boundsInRoot
-        return root.bottom - onNodeWithTag(ComposerTestTags.TOUCH_BAR).fetchSemanticsNode().boundsInRoot.bottom
+        return root.bottom - onNodeWithTag(ComposerTestTags.CARD).fetchSemanticsNode().boundsInRoot.bottom
     }
 
     /** The bar's bottom-left pixel shows its own fill when that corner is square, the page behind when it is round. */
     private fun ComposeUiTest.bottomCornerIsRound(): Boolean {
-        val image = onNodeWithTag(ComposerTestTags.TOUCH_BAR).captureToImage().toAwtImage()
+        val image = onNodeWithTag(ComposerTestTags.CARD).captureToImage().toAwtImage()
         return image.getRGB(0, image.height - 1) != image.getRGB(image.width / 2, image.height - 1)
     }
 
     @Test
     fun aWideDesktopBarFloatsAtRestAndExpanded() = runDesktopComposeUiTest(width = 1200, height = 640) {
-        panel(bottomAligned = true, frame = Frame.WideDesktop)
+        panel(bottomAligned = true, window = PaneWindowClass.Wide)
         assertEquals(16f, gapBelowTheBar(), "resting gap")
         assertTrue(bottomCornerIsRound(), "a floating bar rounds its bottom corners")
         capture("wide-collapsed")
@@ -219,7 +223,7 @@ class DynamicChatBarTest {
         placement.value = AgentReplication(ReplicationIndicator.CaughtUp, "Server")
         panel("Review this")
         onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithTag("composer-model").assertDoesNotExist()
         onNodeWithText("Server").assertDoesNotExist()
         runOnIdle { placement.value = AgentReplication(ReplicationIndicator.Moving, "Laptop") }
         onNodeWithText("Laptop").assertDoesNotExist()
@@ -250,6 +254,6 @@ class DynamicChatBarTest {
 
     private fun ComposeUiTest.capture(name: String) {
         val directory = File("build/reports/dynamic-chat-bar").apply { mkdirs() }
-        ImageIO.write(onNodeWithTag(ComposerTestTags.TOUCH_BAR).captureToImage().toAwtImage(), "png", directory.resolve("$name.png"))
+        ImageIO.write(onNodeWithTag(ComposerTestTags.CARD).captureToImage().toAwtImage(), "png", directory.resolve("$name.png"))
     }
 }

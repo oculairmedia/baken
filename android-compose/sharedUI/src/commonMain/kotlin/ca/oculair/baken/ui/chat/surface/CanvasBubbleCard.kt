@@ -2,6 +2,14 @@ package ca.oculair.baken.ui.chat.surface
 
 import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatGuard
 import ca.oculair.baken.ui.chat.surface.composer.actionseat.TrackStopOffer
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.runtime.DisposableEffect
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.CardPop
+import ca.oculair.baken.ui.theme.ChatExpressiveMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
@@ -149,8 +157,10 @@ internal fun BubbleCardLayer(bubble: TouchBubble, agentName: String, anchor: Bub
     Box(Modifier.fillMaxSize().liftAboveKeyboard().then(cardLayout(anchor, below))) {
         // The card's area already excludes the keyboard; its composer must not reserve it again.
         CompositionLocalProvider(LocalChatKeyboardLift provides rememberUpdatedState(0.dp)) {
-            AnimatedVisibility(visible = expanded, enter = motion.popEnter(origin), exit = motion.popExit(origin)) {
-                BubbleCard(bubble, agentName, CardLook(anchor.headOnRight, below, motion, reduced))
+            AnimatedVisibility(visible = expanded, enter = EnterTransition.None, exit = ExitTransition.None) {
+                Box(cardPop(origin, reduced)) {
+                    BubbleCard(bubble, agentName, CardLook(anchor.headOnRight, below, motion, reduced))
+                }
             }
         }
     }
@@ -162,14 +172,23 @@ internal fun BubbleCardLayer(bubble: TouchBubble, agentName: String, anchor: Bub
 private class CardLook(val headOnRight: Boolean, val below: Boolean, val motion: ChatRowMotion, val reduced: Boolean)
 
 /** Measures the card within the width and the share of the height it may take, and places it by the head. */
-private fun cardLayout(anchor: BubbleAnchor, below: Boolean): Modifier = Modifier.layout { measurable, constraints ->
-    val area = IntSize(constraints.maxWidth, constraints.maxHeight)
-    val margin = ChatHeadDimens.edgeMargin.roundToPx()
-    val maxWidth = minOf(area.width - 2 * margin, ChatHeadDimens.cardMaxWidth.roundToPx()).coerceAtLeast(0)
-    val maxHeight = (area.height * ChatHeadDimens.cardMaxHeightFraction).roundToInt().coerceAtLeast(0)
-    val placeable = measurable.measure(Constraints(minWidth = maxWidth, maxWidth = maxWidth, maxHeight = maxHeight))
-    layout(area.width, area.height) {
-        placeable.place(anchor.cardOffset(below, IntSize(placeable.width, placeable.height), area, this@layout))
+@Composable
+private fun cardLayout(anchor: BubbleAnchor, below: Boolean): Modifier {
+    val anchors = LocalAnchors.current
+    return Modifier.layout { measurable, constraints ->
+        val area = IntSize(constraints.maxWidth, constraints.maxHeight)
+        val margin = ChatHeadDimens.edgeMargin.roundToPx()
+        val maxWidth = minOf(area.width - 2 * margin, ChatHeadDimens.cardMaxWidth.roundToPx()).coerceAtLeast(0)
+        val maxHeight = (area.height * ChatHeadDimens.cardMaxHeightFraction).roundToInt().coerceAtLeast(0)
+        val placeable = measurable.measure(Constraints(minWidth = maxWidth, maxWidth = maxWidth, maxHeight = maxHeight))
+        layout(area.width, area.height) {
+            val size = IntSize(placeable.width, placeable.height)
+            val at = anchor.cardOffset(below, size, area, this@layout)
+            // Publish one placement, never the new animated height against the old origin.
+            anchors?.card = coordinates
+            anchors?.cardRect = androidx.compose.ui.unit.IntRect(at, size)
+            placeable.place(at)
+        }
     }
 }
 
@@ -315,3 +334,39 @@ internal const val BUBBLE_CARD_TAG = "chat-bubble-card"
 internal const val BUBBLE_COLLAPSE_TAG = "chat-bubble-collapse"
 internal const val BUBBLE_PLUS_TAG = "chat-bubble-plus"
 internal const val BUBBLE_STOP_TAG = "chat-bubble-stop"
+
+private const val CARD_POP_SCALE = 0.85f
+
+@Composable
+private fun AnimatedVisibilityScope.cardPop(origin: TransformOrigin, reduced: Boolean): Modifier {
+    val scale by transition.animateFloat(transitionSpec = {
+        when {
+            reduced -> snap()
+            targetState == EnterExitState.Visible -> ChatExpressiveMotion.fastSpatial()
+            else -> tween(LettaMotionTokens.EXIT_MILLIS, easing = FastOutLinearInEasing)
+        }
+    }, label = "cardScale") { if (it == EnterExitState.Visible || reduced) 1f else CARD_POP_SCALE }
+    val opacity by transition.animateFloat(transitionSpec = {
+        when {
+            reduced -> snap()
+            targetState == EnterExitState.Visible -> tween(LettaMotionTokens.FAST_FADE_IN_MILLIS, easing = LinearOutSlowInEasing)
+            else -> tween(LettaMotionTokens.FAST_FADE_OUT_MILLIS, easing = FastOutLinearInEasing)
+        }
+    }, label = "cardAlpha") { if (it == EnterExitState.Visible || reduced) 1f else 0f }
+    val anchors = LocalAnchors.current
+    DisposableEffect(anchors, origin, transition) {
+        anchors?.pop = CardPop({ scale }, { opacity }, origin)
+        onDispose { anchors?.pop = null; anchors?.card = null }
+    }
+    return Modifier.layout { child, constraints ->
+        val card = child.measure(constraints)
+        layout(card.width, card.height) {
+            card.placeWithLayer(0, 0) {
+                transformOrigin = origin
+                scaleX = scale
+                scaleY = scale
+                alpha = opacity
+            }
+        }
+    }
+}

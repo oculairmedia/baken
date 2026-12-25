@@ -101,9 +101,13 @@ class ChatSurfaceInsetsTest {
             onNodeWithTag(TOUCH_HEAD_TAG).performClick()
             mainClock.advanceTimeBy(SETTLE_MILLIS)
         }
-        val panelBefore = onNodeWithTag(panelTag).getBoundsInRoot()
         assertDockContentVisible(panelTag, barTag, keyboard.value)
+        val panelAtRest = onNodeWithTag(panelTag).getBoundsInRoot()
         onNodeWithTag(ComposerTestTags.DOCKED_INPUT).performClick()
+        mainClock.advanceTimeBy(SETTLE_MILLIS)
+        // On touch the empty bar rests with the keyboard, so the card is as it was before the tap. A pointer host's bar
+        // stays expanded while it has focus, with or without a keyboard.
+        val panelBefore = if (host == LettaHost.Touch) panelAtRest else onNodeWithTag(panelTag).getBoundsInRoot()
         runOnIdle { keyboard.value = KEYBOARD }
         mainClock.advanceTimeBy(SETTLE_MILLIS)
         assertDockContentVisible(panelTag, barTag, keyboard.value)

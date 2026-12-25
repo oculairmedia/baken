@@ -1,5 +1,13 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import kotlinx.coroutines.flow.dropWhile
+import ca.oculair.baken.ui.chat.surface.LocalChatSurfaceImeInsets
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.focusGroup
@@ -24,7 +32,6 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarLayout
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarPart
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarSpacing
@@ -41,12 +48,30 @@ import ca.oculair.baken.ui.theme.TouchComposerDimens
  * mouse wheel is none either.
  */
 @Composable
-private fun RestWhenTheReaderDrags(empty: Boolean) {
-    val timeline = LocalComposerFocusHandoff.current?.timeline ?: return
+private fun RestWhenTheReaderDrags(empty: Boolean, card: Boolean) {
+    val handoff = LocalComposerFocusHandoff.current ?: return
+    val timeline = if (card) handoff.cardTimeline ?: handoff.timeline ?: return else handoff.timeline ?: return
     val focus = LocalFocusManager.current
     val mayRest by rememberUpdatedState(empty)
     LaunchedEffect(timeline, focus) {
         timeline.interactions.collect { if (it is DragInteraction.Start && mayRest) focus.clearFocus() }
+    }
+}
+
+/**
+ * Closing the keyboard over an empty bar means the person is done with it, so the bar rests. Only a keyboard that was up
+ * and is gone counts: one that never came (a hardware keyboard) or changes its height leaves the bar open.
+ */
+@Composable
+private fun RestWhenTheKeyboardCloses(empty: Boolean) {
+    val keyboard = rememberUpdatedState(LocalChatSurfaceImeInsets.current ?: WindowInsets.ime)
+    val density = LocalDensity.current
+    val focus = LocalFocusManager.current
+    val mayRest by rememberUpdatedState(empty)
+    LaunchedEffect(density, focus) {
+        snapshotFlow { keyboard.value.getBottom(density) > 0 }
+            .dropWhile { up -> !up }
+            .collect { up -> if (!up && mayRest) focus.clearFocus() }
     }
 }
 
@@ -77,40 +102,56 @@ private fun chatBarProgress(expanded: Boolean): State<Float> = animateFloatAsSta
 @Composable
 internal fun ChatBarRows(
     model: ComposerModel,
-    style: ComposerFieldStyle,
+    surface: BarSurface,
     plus: @Composable () -> Unit,
     trailing: @Composable () -> Unit,
 ) {
     ComposerModelPickerHost(model)
     val touch = touchStyle()
     var focused by remember { mutableStateOf(false) }
+    // A click through the desktop voice card still focuses the editor. Do not grow an
+    // empty editor underneath the active call; typing a draft still opens it normally.
+    val voice = ca.oculair.baken.ui.chat.voice.LocalVoiceMode.current
     val expanded = focused || model.holdsDraft
     val progress = chatBarProgress(expanded)
     // Stays through the way back, so it can shrink out; the boolean changes only at the two ends.
     val showsMode by remember(progress) { derivedStateOf { progress.value > 0f } }
-    if (touch) RestWhenTheReaderDrags(empty = !model.holdsDraft)
+    RestWhenTheReaderDrags(!model.holdsDraft, surface.backToChat)
+    if (touch) RestWhenTheKeyboardCloses(empty = !model.holdsDraft)
+    val travel = LocalBarTravel.current
+    val page = travel ?: standalonePage(surface.backToChat)
     ChatBarLayout(
         progress = { progress.value },
         spacing = if (touch) TouchSpacing else PointerSpacing,
         modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focused = false }.focusGroup(),
     ) {
         if (expanded) Box(Modifier.layoutId(ChatBarPart.Controls).testTag(ComposerTestTags.CONTROLS))
-        Row(Modifier.layoutId(ChatBarPart.Leading), verticalAlignment = Alignment.CenterVertically) {
-            if (model.offersOpenCanvas && !touch) {
-                ComposerShowCanvasButton(onShowCanvas = { model.onIntent(ChatSurfaceIntent.OpenCanvas) })
-            }
+        Row(Modifier.layoutId(ChatBarPart.Leading).testTag("composer-leading"), verticalAlignment = Alignment.CenterVertically) {
+            LeadingPlace(model, page)
             plus()
         }
         Box(Modifier.layoutId(ChatBarPart.Field)) {
             ComposerTextField(
                 model,
-                style.copy(imeSend = touch),
-                Modifier.onFocusChanged { if (it.isFocused) focused = true },
+                dockedFieldStyle(
+                    TouchFieldStyle.copy(
+                        imeSend = touch,
+                        maxLines = surface.maxLines,
+                        testTag = if (surface.backToChat) ComposerTestTags.DOCKED_INPUT else ComposerTestTags.INPUT,
+                    ),
+                    surface.fieldHeight,
+                    page = page,
+                ),
+                Modifier.onFocusChanged {
+                    if (it.isFocused) focused = touch || voice?.state?.value?.active != true
+                },
             )
         }
         model.composer.permissionMode?.takeIf { expanded || showsMode }?.let { mode ->
-            Box(Modifier.layoutId(ChatBarPart.Mode).graphicsLayer { growIn(progress.value) }) {
-                ComposerPermissionModeLine(mode, model.actions::setPermissionMode, compact = true)
+            Box(Modifier.layoutId(ChatBarPart.Mode).graphicsLayer { growIn(progress.value * page()) }) {
+                if (surface.permissionMode || travel != null) {
+                    ComposerPermissionModeLine(mode, model.actions::setPermissionMode, compact = true)
+                }
             }
         }
         Row(Modifier.layoutId(ChatBarPart.Trailing), verticalAlignment = Alignment.CenterVertically) { trailing() }

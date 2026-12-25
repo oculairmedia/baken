@@ -33,8 +33,6 @@ import ca.oculair.baken.data.messaging.AgentMessageDeliveryState
 import ca.oculair.baken.data.messaging.AgentMessageDirection
 import ca.oculair.baken.data.messaging.AgentMessageProvenance
 import ca.oculair.baken.ui.chat.provenance.AgentMessageProvenanceLabel
-import ca.oculair.baken.ui.chat.surface.composer.ComposerActionChip
-import ca.oculair.baken.ui.chat.surface.composer.ComposerChipLabel
 import ca.oculair.baken.ui.chat.surface.composer.ComposerTestTags
 import ca.oculair.baken.ui.chat.surface.composer.TouchOpenChatButton
 import ca.oculair.baken.ui.components.disclosure.DisclosureChevronDefaults
@@ -128,18 +126,6 @@ class ChatSurfaceSharedControlsGeometryUiTest {
         assertEquals("Switch agent", trigger.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
         onNodeWithContentDescription("Pinned agent", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithContentDescription("Switch agent", useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun composerChipEndsInTheMenuIndicatorAtTheSmallGlyphSize() = atEveryWidth { width ->
-        show(width) {
-            ComposerActionChip(label = ComposerChipLabel(text = LONG_NAME, suffix = "High"), onClick = {})
-        }
-        val frame = bounds(FRAME)
-        val chevron = bounds(ComposerTestTags.CHIP_CHEVRON)
-        assertTrue(chevron.right <= frame.right + TOLERANCE, "chip chevron $chevron overflows frame $frame")
-        assertNear(LettaDimens.Control.iconSm, chevron.right - chevron.left)
-        assertNear(LettaDimens.Control.iconSm, chevron.bottom - chevron.top)
     }
 
     @Test

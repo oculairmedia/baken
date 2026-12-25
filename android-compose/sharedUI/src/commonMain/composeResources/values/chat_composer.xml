@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- letta-mobile-bglj6.1: the shared chat composer's strings. Every name starts with composer_. -->
-    <string name="composer_attach">Attach</string>
-    <string name="composer_attach_images">Attach images</string>
     <string name="composer_open_canvas">Open canvas</string>
     <string name="composer_send">Send message</string>
     <string name="composer_stop">Stop</string>
     <string name="composer_stopping">Stopping…</string>
-    <string name="composer_expand">Expand chat</string>
     <string name="composer_remove_attachment">Remove attachment</string>
     <string name="composer_preview_attachment">Preview attachment</string>
     <string name="composer_close">Close</string>
     <string name="composer_dismiss_error">Dismiss</string>
-    <string name="composer_hint">Type @ to add files   ·   / for commands   ·   Enter or Ctrl+Enter to send   ·   Shift+Enter for a newline</string>
     <string name="composer_command_options">More options for /%1$s</string>
     <string name="composer_uninstall_command">Uninstall /%1$s</string>
     <string name="composer_attach_too_many">Only %1$d images fit in a message; skipped %2$d.</string>
@@ -26,20 +22,8 @@
     <string name="composer_effort_header">Effort</string>
     <string name="composer_effort_default">Default</string>
     <!-- The prompt's one model control (model and effort) and the picker's effort section under its list. -->
-    <string name="composer_model_control">Model and effort</string>
-    <string name="composer_model_effort_state">%1$s, %2$s effort</string>
     <string name="composer_effort_group">Effort for %1$s</string>
     <string name="composer_effort_unavailable">%1$s has no effort levels</string>
-    <string name="composer_context_label">Context %1$s</string>
-    <string name="composer_context_title">Context window</string>
-    <string name="composer_context_show_breakdown">Show the context breakdown</string>
-    <string name="composer_context_measuring">Measuring…</string>
-    <string name="composer_context_empty">No context reading for this conversation yet.</string>
-    <string name="composer_context_loading_value">…</string>
-    <string name="composer_context_unknown_value">—</string>
-    <string name="composer_context_total">%1$s / %2$s</string>
-    <string name="composer_context_total_share">%1$s / %2$s (%3$s)</string>
-    <string name="composer_context_unknown_total">?</string>
     <!-- The warning attached under the prompt once the context window is nearly full; %1$s is a share like "92%". -->
     <string name="composer_context_nearly_full">Context window is %1$s full.</string>
     <string name="composer_working_directory">Working directory</string>

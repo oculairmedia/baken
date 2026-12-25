@@ -17,15 +17,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -36,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,68 +41,23 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ArrowUp
-import com.composables.icons.lucide.Image
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Maximize2
 import com.composables.icons.lucide.Minimize2
-import com.composables.icons.lucide.Palette
 import com.composables.icons.lucide.Square
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.chat_surface_show_canvas
-import ca.oculair.baken.sharedui.resources.composer_attach
-import ca.oculair.baken.sharedui.resources.composer_attach_images
-import ca.oculair.baken.sharedui.resources.composer_expand
-import ca.oculair.baken.sharedui.resources.composer_open_canvas
 import ca.oculair.baken.sharedui.resources.composer_send
 import ca.oculair.baken.sharedui.resources.composer_stop
 import ca.oculair.baken.sharedui.resources.composer_stopping
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.haptics.LettaHapticCue
 import ca.oculair.baken.ui.haptics.LocalHaptics
-import ca.oculair.baken.ui.components.foundation.LettaMenuItem
-import ca.oculair.baken.ui.components.LettaPopupMenu
 import ca.oculair.baken.ui.context.ModelPickerHost
-import ca.oculair.baken.ui.icons.LettaIcons
-import ca.oculair.baken.ui.theme.ChatComposerDimens
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LettaMotionTokens
 import org.jetbrains.compose.resources.stringResource
 import ca.oculair.baken.ui.components.foundation.LettaClickTarget
 import ca.oculair.baken.ui.components.foundation.lettaClickable
-
-/**
- * The prompt card's control row: the plus (attach / open canvas), the one model control (model and
- * effort, [ComposerModelControl]), the context chip (unless it rides the line under the card, see
- * [ComposerModel.contextInHintFooter]). The permission mode is not
- * here: it is the quiet line under the card ([ComposerUnderCardLine]).
- * Below [ChatComposerDimens.controlsWrapBreakpoint] the context chip wraps to a second row so the
- * primary controls stay reachable. Lifted from desktop's ComposerControlRow.
- */
-@Composable
-internal fun ComposerControlRow(model: ComposerModel, onAttachImage: () -> Unit) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth().testTag(ComposerTestTags.CONTROLS)) {
-        val narrow = maxWidth < ChatComposerDimens.controlsWrapBreakpoint
-        val usage = model.composer.contextUsage.takeUnless { model.contextInHintFooter }
-        Column(verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
-            ControlsRow {
-                if (model.offersOpenCanvas) ComposerShowCanvasButton(onShowCanvas = { model.onIntent(ChatSurfaceIntent.OpenCanvas) })
-                ComposerPlusButton(model, onAttachImage)
-                // The chips take what is left and clip their labels.
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (model.showModel) model.composer.model?.let { ComposerModelControl(it, model.host) }
-                    if (!narrow) usage?.let { ComposerContextIndicator(it) }
-                }
-            }
-            if (narrow && usage != null) WrappedControlsRow { ComposerContextIndicator(usage) }
-        }
-        // The one model picker: the control, `/models` and a run error's "Switch model" open it.
-        ComposerModelPickerHost(model)
-    }
-}
 
 @Composable
 internal fun ComposerModelPickerHost(model: ComposerModel) {
@@ -121,63 +67,6 @@ internal fun ComposerModelPickerHost(model: ComposerModel) {
             selectedValue = model.composer.model?.currentHandle,
             effort = composerEffortSection(model.composer.model, model.actions),
         )
-    }
-}
-
-/** The narrow card's second row: chips that flow onto another line rather than overflow. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WrappedControlsRow(content: @Composable () -> Unit) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
-        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
-    ) {
-        content()
-    }
-}
-
-@Composable
-private fun ControlsRow(content: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-/**
- * The plus. With one thing to do (attach) it does it; with more (attach, open canvas) it opens
- * a small menu. Replaces Android's action sheet and desktop's plus menu with one control.
- */
-@Composable
-internal fun ComposerPlusButton(model: ComposerModel, onAttachImage: () -> Unit) {
-    val items = composerPlusItems(model, onAttachImage)
-    if (items.isEmpty()) return
-    var menuOpen by remember { mutableStateOf(false) }
-    val single = items.singleOrNull()
-    Box {
-        ComposerIconButton(
-            icon = LettaIcons.Add,
-            contentDescription = stringResource(Res.string.composer_attach),
-            onClick = { if (single != null) single.onClick() else menuOpen = true },
-        )
-        LettaPopupMenu(expanded = menuOpen, onDismiss = { menuOpen = false }, items = items)
-    }
-}
-
-@Composable
-private fun composerPlusItems(model: ComposerModel, onAttachImage: () -> Unit): List<LettaMenuItem> {
-    val attachLabel = stringResource(Res.string.composer_attach_images)
-    val canvasLabel = stringResource(Res.string.composer_open_canvas)
-    return buildList {
-        if (model.capabilities.attachImages) {
-            add(LettaMenuItem(label = attachLabel, icon = Lucide.Image, onClick = onAttachImage))
-        }
-        if (model.offersOpenCanvas) {
-            add(LettaMenuItem(label = canvasLabel, icon = Lucide.Palette, onClick = { model.onIntent(ChatSurfaceIntent.OpenCanvas) }))
-        }
     }
 }
 
@@ -204,17 +93,6 @@ internal fun ComposerIconButton(
             tint = MaterialTheme.colorScheme.onSurface,
         )
     }
-}
-
-/** The docked bar's expand affordance: opens the full chat page. */
-@Composable
-internal fun ComposerExpandButton(onExpand: () -> Unit) {
-    ComposerIconButton(
-        icon = Lucide.Maximize2,
-        contentDescription = stringResource(Res.string.composer_expand),
-        onClick = onExpand,
-        modifier = Modifier.testTag(ComposerTestTags.EXPAND),
-    )
 }
 
 /**

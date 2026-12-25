@@ -1,10 +1,12 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.surface.touchStyle
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -52,15 +54,19 @@ internal val LocalComposerCompanion = staticCompositionLocalOf { true }
  */
 @Composable
 internal fun ComposerCompanionRow(model: ComposerModel, content: @Composable () -> Unit) {
+    val travel = ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel.current
     val agentId = model.uiState.agentId
     // One structure whether or not the companion sits here: the minimised dock turns it off and
     // restoring turns it back on, and [content] (the prompt field) must stay the same instance.
-    val available = LocalComposerCompanion.current && agentId != null && mascotAvailable(agentId)
+    val available = !touchStyle() && !model.surface.sendOnly && LocalComposerCompanion.current &&
+        agentId != null && mascotAvailable(agentId)
     val present = available && LocalMascotTransport.current.activeStage(agentId!!) == MascotStage.COMPOSER_COMPANION
-    val slot by animateDpAsState(
+    val animatedSlot by animateDpAsState(
         targetValue = if (present) ChatMascotDimens.composerCompanionSlot else 0.dp,
         label = "composerCompanionSlot",
     )
+    // On the way between the card and the full chat the seat opens with the travel, not on its own clock.
+    val slot = travel?.let { animatedSlot * it() } ?: animatedSlot
     Row(
         // Order matters: widthIn BEFORE fillMaxWidth, or fillMaxWidth pins min == max and the cap is lost.
         // The slot comes out of the column's width, not on top of it: a wider row would push the
@@ -76,6 +82,7 @@ internal fun ComposerCompanionRow(model: ComposerModel, content: @Composable () 
             // character to come back to it.
             Box(
                 Modifier
+                    .then(companionFootOffset(model))
                     .testTag(ComposerCompanionTags.SLOT)
                     .width(slot)
                     .heightFollowsSlot { slot / ChatMascotDimens.composerCompanionSlot }
@@ -116,5 +123,18 @@ internal fun CompanionSeatHere(agentId: String, model: ComposerModel, size: Dp =
             onEdit = model.host.editAgent,
             empty = {},
         )
+    }
+}
+
+/** The row includes the bar's bottom clearance; the visible prompt does not. */
+@Composable
+private fun companionFootOffset(model: ComposerModel): Modifier {
+    val travel = ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel.current
+    val wide = barPlacement(null, false) == ca.oculair.baken.ui.chat.surface.composer.chatbar.BarPlacement.Floating
+    return Modifier.offset {
+        val page = travel?.invoke() ?: if (model.surface.backToChat) 0f else 1f
+        val dock = if (model.surface.resizeHandles) 0 else (LettaDimens.Space.md * (1f - page)).roundToPx()
+        val bottom = dock + if (wide) (LettaDimens.Space.lg * page).roundToPx() else 0
+        androidx.compose.ui.unit.IntOffset(0, -bottom / 2)
     }
 }

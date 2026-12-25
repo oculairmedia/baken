@@ -59,7 +59,9 @@ import ca.oculair.baken.ui.host.ProvideLettaHost
  */
 class TouchCanvasDockUiTest {
     private val prompt = UiMessage(id = "u1", role = "user", content = "Sketch a kitchen layout.", timestamp = "2026-09-30T18:02:00Z")
-    private val reply = UiMessage(id = "a1", role = "assistant", content = "Here's an L-shaped plan.", timestamp = "2026-09-30T18:02:09Z", runId = "run-1")
+    private val reply = UiMessage(
+        id = "a1", role = "assistant", content = "Here's an L-shaped plan.", timestamp = "2026-09-30T18:02:09Z", runId = "run-1",
+    )
     private val question = UiMessage(
         id = "q1",
         role = "assistant",
@@ -379,8 +381,8 @@ class TouchCanvasDockUiTest {
         onNodeWithTag(ComposerTestTags.TOUCH_BAR).assertExists()
         onNodeWithTag(ComposerTestTags.TOUCH_PLUS).assertExists()
         onAllNodesWithTag(ComposerTestTags.CARD).assertCountEquals(0)
-        onAllNodesWithTag(ComposerTestTags.MODEL_CHIP).assertCountEquals(0)
-        onAllNodesWithTag(ComposerTestTags.HINT).assertCountEquals(0)
+        onAllNodesWithTag("composer-model").assertCountEquals(0)
+        onAllNodesWithTag("composer-hint").assertCountEquals(0)
     }
 
     @Test

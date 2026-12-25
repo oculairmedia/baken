@@ -599,7 +599,6 @@
     "ca.oculair.baken.ui.chat.surface.composer -> ca.oculair.baken.ui.context",
     "ca.oculair.baken.ui.chat.surface.composer -> ca.oculair.baken.ui.host",
     "ca.oculair.baken.ui.chat.surface.composer -> ca.oculair.baken.ui.mascot",
-    "ca.oculair.baken.ui.chat.surface.composer -> ca.oculair.baken.ui.providers.icons",
     "ca.oculair.baken.ui.chat.surface.composer -> ca.oculair.baken.ui.theme",
     "ca.oculair.baken.ui.chat.surface.recents -> ca.oculair.baken.data.chat.runtime",
     "ca.oculair.baken.ui.chat.surface.recents -> ca.oculair.baken.ui.mascot",

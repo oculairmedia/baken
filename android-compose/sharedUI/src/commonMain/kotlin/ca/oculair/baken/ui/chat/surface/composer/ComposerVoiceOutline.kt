@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.surface.touchStyle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -73,6 +74,8 @@ internal fun Modifier.composerOutline(shape: Shape, uiState: ChatUiState): Modif
         composerOutlineMode(state, uiState.runPhase, companionWorking(uiState, presence))
     }
     val reducedMotion = LocalReducedMotion.current
+    // Touch: every highlight stays on the top edge, never a ring around the bar.
+    val topEdge = touchStyle()
     val targetColor = when (mode) {
         ComposerOutlineMode.Voice, ComposerOutlineMode.Error -> outlineColor(role)
         ComposerOutlineMode.Thinking -> MaterialTheme.colorScheme.tertiary.copy(alpha = LettaDimens.Alpha.composerThinking)
@@ -104,7 +107,7 @@ internal fun Modifier.composerOutline(shape: Shape, uiState: ChatUiState): Modif
             val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
             val strokes = OutlineStrokes(this)
             onDrawBehind {
-                drawComposerOutline(path, strokes, color.value, OutlineLight(brightness.floatValue, softness.value, mode))
+                drawComposerOutline(path, strokes, color.value, OutlineLight(brightness.floatValue, softness.value, mode, topEdge))
             }
         }
 }
@@ -116,7 +119,7 @@ private fun topOnly(mode: ComposerOutlineMode, softness: Float): Boolean =
 private fun DrawScope.drawComposerOutline(
     path: Path, strokes: OutlineStrokes, tint: Color, light: OutlineLight,
 ) {
-    if (topOnly(light.mode, light.softness)) {
+    if (light.topEdge || topOnly(light.mode, light.softness)) {
         clipRect(bottom = strokes.edge.width) { drawOutline(path, strokes, tint, light) }
     } else {
         drawOutline(path, strokes, tint, light)
@@ -165,7 +168,7 @@ private class OutlineStrokes(density: Density) {
     val edge = Stroke(width = with(density) { LettaDimens.Space.xs.toPx() })
 }
 
-private data class OutlineLight(val lit: Float, val softness: Float, val mode: ComposerOutlineMode)
+private data class OutlineLight(val lit: Float, val softness: Float, val mode: ComposerOutlineMode, val topEdge: Boolean)
 
 /** Draws [path]'s glow, halo and edge in [tint] with [light] brightness; nothing for a transparent tint. */
 private fun DrawScope.drawOutline(path: Path, strokes: OutlineStrokes, tint: Color, light: OutlineLight) {

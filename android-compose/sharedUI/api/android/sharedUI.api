@@ -12219,14 +12219,10 @@ public final class ca/oculair/baken/ui/theme/ChatBubbleShapes {
 public final class ca/oculair/baken/ui/theme/ChatComposerDimens {
 	public static final field $stable I
 	public static final field INSTANCE Lca/oculair/baken/ui/theme/ChatComposerDimens;
-	public static final field hintAlpha F
 	public static final field previewScrimAlpha F
 	public final fun getAttachmentItemHeight-D9Ej5fM ()F
 	public final fun getAttachmentItemWidth-D9Ej5fM ()F
-	public final fun getContextPopoverWidth-D9Ej5fM ()F
 	public final fun getContextShareColumn-D9Ej5fM ()F
-	public final fun getControlsWrapBreakpoint-D9Ej5fM ()F
-	public final fun getDockedFieldMaxHeight-D9Ej5fM ()F
 	public final fun getMentionPickerMaxHeight-D9Ej5fM ()F
 	public final fun getPermissionModePopoverWidth-D9Ej5fM ()F
 	public final fun getPopoverGap-D9Ej5fM ()F
@@ -12690,7 +12686,6 @@ public final class ca/oculair/baken/ui/theme/TouchComposerDimens {
 	public final fun getActionTarget-D9Ej5fM ()F
 	public final fun getAttachButton-D9Ej5fM ()F
 	public final fun getAttachIcon-D9Ej5fM ()F
-	public final fun getCompactVerticalPadding-D9Ej5fM ()F
 	public final fun getCompanion-D9Ej5fM ()F
 	public final fun getCornerReach-D9Ej5fM ()F
 	public final fun getEngagedCorner-D9Ej5fM ()F
@@ -12703,7 +12698,6 @@ public final class ca/oculair/baken/ui/theme/TouchComposerDimens {
 	public final fun getRestingBarSpacing-D9Ej5fM ()F
 	public final fun getRestingCorner-D9Ej5fM ()F
 	public final fun getRestingElevation-D9Ej5fM ()F
-	public final fun getRestingVerticalPadding-D9Ej5fM ()F
 	public final fun getSheetIcon-D9Ej5fM ()F
 	public final fun getSheetItemCorner-D9Ej5fM ()F
 	public final fun getSheetItemElevation-D9Ej5fM ()F
@@ -12958,6 +12952,7 @@ public final class ca/oculair/baken/ui/theme/tokens/LettaFieldTokens {
 	public static final field BORDER_MILLIS I
 	public static final field INSTANCE Lca/oculair/baken/ui/theme/tokens/LettaFieldTokens;
 	public static final field REST_ALPHA F
+	public static final field TOP_LINE_FOCUS_ALPHA F
 	public final fun getBorder-D9Ej5fM ()F
 }
 

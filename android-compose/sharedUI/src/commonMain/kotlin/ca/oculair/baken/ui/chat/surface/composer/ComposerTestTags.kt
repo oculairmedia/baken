@@ -20,19 +20,9 @@ internal object ComposerTestTags {
     const val ERROR = "composer-error"
     /** The context-window warning band on the prompt's bottom edge. */
     const val CONTEXT_WARNING = "composer-context-warning"
-    const val HINT = "composer-hint"
-    /** The line under the card: the permission mode, the keyboard hint and, at its right, the context indicator. */
-    const val HINT_FOOTER = "composer-hint-footer"
     const val COMMAND_SUGGESTIONS = "composer-commands"
     const val COMMAND_ROW = "composer-command-"
     const val ATTACHMENTS = "composer-attachments"
-    /** The one model control: the model, with its effort as a suffix; it opens the picker. */
-    const val MODEL_CHIP = "composer-model"
-    /** The context indicator: a plain reading (no chip, no chevron) that opens its breakdown. */
-    const val CONTEXT_CHIP = "composer-context"
-    const val CONTEXT_POPOVER = "composer-context-popover"
-    /** The chevron a chip that opens a picker ends with. */
-    const val CHIP_CHEVRON = "composer-chip-chevron"
     const val WORKING_DIRECTORY = "composer-working-directory"
     /** The permission mode's quiet line under the pointer card, which opens its popover. */
     const val PERMISSION_MODE_LINE = "composer-permission-mode"

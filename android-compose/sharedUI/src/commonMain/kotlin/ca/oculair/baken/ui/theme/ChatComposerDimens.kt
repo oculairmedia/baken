@@ -13,10 +13,7 @@ object ChatComposerDimens {
     val promptMaxHeight: Dp = 120.dp
 
     /** The docked bar's single-line field never grows past this. */
-    val dockedFieldMaxHeight: Dp = 40.dp
 
-    /** Below this width the control row keeps only its primary controls. */
-    val controlsWrapBreakpoint: Dp = 540.dp
 
     /** Width of a staged image's preview cell in the prompt card's carousel. */
     val attachmentItemWidth: Dp = 160.dp
@@ -28,7 +25,6 @@ object ChatComposerDimens {
     val popoverGap: Dp = 6.dp
 
     val permissionModePopoverWidth: Dp = 280.dp
-    val contextPopoverWidth: Dp = 330.dp
 
     /** The share column in the context breakdown, wide enough for "100%". */
     val contextShareColumn: Dp = 52.dp
@@ -48,8 +44,6 @@ object ChatComposerDimens {
     /** The attachment preview's scrim. */
     const val previewScrimAlpha: Float = 0.72f
 
-    /** Hint copy under the composer reads one step quieter than labels. */
-    const val hintAlpha: Float = 0.92f
 }
 
 /**
@@ -83,8 +77,6 @@ object TouchComposerDimens {
     val restingElevation: Dp = 0.dp
 
     /** The bar's vertical padding at rest; it eases to [compactVerticalPadding] as the keyboard rises. */
-    val restingVerticalPadding: Dp = LettaDimens.Space.xl
-    val compactVerticalPadding: Dp = LettaDimens.Space.md
 
     /** Keyboard inset, in px, at which the bar is fully compact. */
     const val imeInsetForCompactPx: Float = 96f

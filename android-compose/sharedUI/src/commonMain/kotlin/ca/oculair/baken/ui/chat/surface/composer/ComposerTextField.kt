@@ -18,7 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.setValue
@@ -71,7 +70,7 @@ import org.jetbrains.compose.resources.stringResource
  * person is arriving at tells the send flight where a prompt takes off and the mascot where to
  * look, so neither is left pointing at the field that is about to go.
  */
-internal val LocalComposerPrimary = compositionLocalOf { true }
+
 
 /**
  * Whether the page's prompt has keyboard focus. The docked bar and the full
@@ -86,6 +85,7 @@ internal class ComposerFocusHandoff(timeline: InteractionSource? = null) {
      */
     var timeline: InteractionSource? by mutableStateOf(timeline)
     var focused: Boolean by mutableStateOf(false)
+    var cardTimeline: InteractionSource? by mutableStateOf(null)
     var requester: FocusRequester? = null
 
     fun requestFocus() {
@@ -159,19 +159,18 @@ internal fun ComposerTextField(
     val enabled = model.composer.acceptsInput
     // Only the ink changes with enabled; the type role stays bodyLarge.
     val textStyle = MaterialTheme.typography.bodyLarge.merge(TextStyle(color = composerFieldTextColor(enabled)))
-    val primary = LocalComposerPrimary.current
     val handoff = LocalComposerFocusHandoff.current
     // The mascot's eyes follow the caret while the field has focus (letta-mobile-te3n1.2).
-    val caret = rememberMascotCaret(primary, fieldValue.selection.end)
-    val focus = remember(primary, handoff, caret) { FieldFocus(primary, handoff, caret) }
+    val caret = rememberMascotCaret(true, fieldValue.selection.end)
+    val focus = remember(handoff, caret) { FieldFocus(handoff, caret) }
     val focusRequester = LocalVoiceTypingFocus.current ?: remember { FocusRequester() }
-    LaunchedEffect(primary, handoff, focusRequester) {
-        if (primary) handoff?.requester = focusRequester
+    LaunchedEffect(handoff, focusRequester) {
+        handoff?.requester = focusRequester
         if (focus.restores()) focusRequester.requestFocus()
     }
     // A keyboard send (IME action, Enter) launches the flight like the bar's button does.
     val sendFromKeyboard = composerKeyboardSend(model)
-    val applyEdit = composerFieldEdit(model, fieldState, primary)
+    val applyEdit = composerFieldEdit(model, fieldState)
     val shown = fieldShownBesideFlight(LocalSendFlight.current?.flight, fieldValue)
     SpellcheckTextField(
         value = shown.text,
@@ -186,9 +185,8 @@ internal fun ComposerTextField(
                 .fillMaxWidth()
                 .heightIn(min = style.minHeight, max = style.maxHeight)
                 .testTag(style.testTag)
-                .then(primaryFieldTargets(primary))
+                .then(primaryFieldTargets())
                 .focusRequester(focusRequester)
-                // Only the primary field speaks for the page: the outgoing one losing focus to it is not "unfocused".
                 .onFocusChanged { focus.report(it) }
                 .onPreviewKeyEvent { event -> composerKeyHandled(event, model, sendFromKeyboard) },
             textStyle = textStyle,
@@ -214,10 +212,8 @@ internal fun ComposerTextField(
 private fun composerFieldEdit(
     model: ComposerModel,
     fieldState: MutableState<TextFieldValue>,
-    primary: Boolean,
 ): (TextFieldValue) -> Unit {
     val text = model.composer.text
-    // Only the primary composer sends keystrokes to the mascot.
     val mascots = LocalMascotRegistry.current
     val (pasteError, textError) = composerTextErrors()
     return applyEdit@{ next ->
@@ -230,7 +226,7 @@ private fun composerFieldEdit(
             if (model.composer.error == pasteError || model.composer.error == textError) {
                 model.actions.clearComposerError()
             }
-            if (primary) mascots.noteComposerKeystroke()
+            mascots.noteComposerKeystroke()
         }
     }
 }
@@ -298,8 +294,7 @@ private fun composerKeyHandled(event: KeyEvent, model: ComposerModel, sendFromKe
  * field reports them.
  */
 @Composable
-private fun primaryFieldTargets(primary: Boolean): Modifier {
-    if (!primary) return Modifier
+private fun primaryFieldTargets(): Modifier {
     return rememberSendFlightSource().then(Modifier.mascotGazeTarget(MascotGazeSurface.INPUT))
 }
 
@@ -311,19 +306,17 @@ private fun caretPlacement(caret: MascotCaret?): Modifier {
 
 /** One field's part in the page's focus handoff: only the primary field reads or reports it. */
 private class FieldFocus(
-    private val primary: Boolean,
     private val handoff: ComposerFocusHandoff?,
     private val caret: MascotCaret?,
 ) {
     /** The page's prompt had focus as this field took over, so this field takes it. */
     fun restores(): Boolean {
-        if (!primary) return false
         return handoff?.focused == true
     }
 
     fun report(state: FocusState) {
         caret?.onFocus(state.isFocused)
-        if (!primary || handoff == null) return
+        if (handoff == null) return
         if (handoff.focused != state.isFocused) handoff.focused = state.isFocused
     }
 }
@@ -343,7 +336,7 @@ private fun composerFieldTextColor(enabled: Boolean): Color {
 private fun FieldPlaceholder(model: ComposerModel, style: ComposerFieldStyle, textStyle: TextStyle) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Text(
-        text = model.composer.placeholder ?: stringResource(style.placeholderRes(model.dynamicBar)),
+        text = model.surface.placeholder ?: stringResource(style.placeholderRes(!model.surface.sendOnly)),
         style = textStyle,
         color = if (model.composer.acceptsInput) color else color.copy(alpha = LettaDimens.Alpha.disabled),
         maxLines = 1,

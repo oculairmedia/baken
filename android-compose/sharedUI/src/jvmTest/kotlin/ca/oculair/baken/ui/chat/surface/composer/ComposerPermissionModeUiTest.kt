@@ -35,6 +35,11 @@ import ca.oculair.baken.ui.chat.surface.setPointerContent
 class ComposerPermissionModeUiTest {
     private val unrestricted = ChatPermissionModeUiState(selected = AppServerPermissionMode.Unrestricted)
 
+    private fun ComposeUiTest.assertModeState(label: String) {
+        val config = onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).fetchSemanticsNode().config
+        assertEquals(label, config.getOrNull(SemanticsProperties.StateDescription))
+    }
+
     private fun ComposeUiTest.showPanel(
         state: ChatPermissionModeUiState?,
         actions: RecordingChatActions = RecordingChatActions(),
@@ -57,7 +62,7 @@ class ComposerPermissionModeUiTest {
         showPanel(unrestricted, actions)
 
         onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).assertIsEnabled()
-        onNodeWithText("Approve all").assertExists()
+        assertModeState("Approve all")
         onNodeWithTag(ComposerTestTags.PERMISSION_MODE_POPOVER).assertDoesNotExist()
 
         onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).performClick()
@@ -80,7 +85,7 @@ class ComposerPermissionModeUiTest {
         assertEquals("Permission mode", config.getOrNull(SemanticsActions.OnClick)?.label)
         assertEquals(listOf("Permission mode"), config.getOrNull(SemanticsProperties.ContentDescription))
         assertEquals("Approve all", config.getOrNull(SemanticsProperties.StateDescription))
-        val chevrons = hasTestTag(ComposerTestTags.CHIP_CHEVRON) and hasAnyAncestor(hasTestTag(ComposerTestTags.PERMISSION_MODE_LINE))
+        val chevrons = hasTestTag("composer-chip-chevron") and hasAnyAncestor(hasTestTag(ComposerTestTags.PERMISSION_MODE_LINE))
         assertEquals(0, onAllNodes(chevrons, useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
@@ -88,7 +93,7 @@ class ComposerPermissionModeUiTest {
     fun aRequestedChangeShowsPendingUntilTheServerEchoesIt() = runComposeUiTest {
         showPanel(unrestricted.copy(pending = AppServerPermissionMode.Standard))
 
-        onNodeWithText("Changing to Ask for approval…").assertExists()
+        assertModeState("Changing to Ask for approval…")
         onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).assertIsNotEnabled()
     }
 
@@ -105,7 +110,7 @@ class ComposerPermissionModeUiTest {
         showPanel(unrestricted.copy(selected = AppServerPermissionMode.Strict, unconfirmed = AppServerPermissionMode.Unrestricted))
 
         // The line names the requested mode as unconfirmed; it does not claim the old one.
-        onNodeWithText("Approve all (unconfirmed)").assertExists()
+        assertModeState("Approve all (unconfirmed)")
         onNodeWithText("The server did not confirm the change").assertExists()
         onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).assertIsEnabled()
     }

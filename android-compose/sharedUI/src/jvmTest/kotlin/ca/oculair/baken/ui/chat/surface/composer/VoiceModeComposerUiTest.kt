@@ -293,7 +293,7 @@ class VoiceModeComposerUiTest {
         assertEquals(send.width, button.width, "the button is Send's size $where")
         assertFalse(button.overlaps(send), "the button stays clear of Send $where")
         assertFalse(button.overlaps(field), "the button stays clear of the field $where")
-        assertTrue(field.right <= button.left, "the field ends before the button $where")
+        assertTrue(field.bottom <= button.top, "the drafted field sits above the voice button $where")
         assertEquals(fieldBefore.left, field.left, "the field keeps its start $where")
         assertTrue(field.width >= minimumField, "the field keeps ${field.width} >= $minimumField $where")
     }
@@ -301,7 +301,7 @@ class VoiceModeComposerUiTest {
     /**
      * With no draft in [layout] at [width] the voice-mode button rests at the end of the trailing slot
      * where Send would be; a draft brings Send in at the end and pushes the button left by Send and its
-     * gap; emptying the draft brings the button back. The field's start never moves.
+     * gap; emptying the draft brings the button back. The field moves above the controls, then returns.
      */
     private fun slidesAsideForSend(width: Dp, layout: Layout) = runComposeUiTest {
         composer = drafted.copy(text = "", canSend = false)
@@ -322,11 +322,12 @@ class VoiceModeComposerUiTest {
         assertTrue(button.right <= send.left, "the button moved left of Send $where")
         // The button gave up exactly the room Send (and its gap) now takes at the end.
         assertEquals(send.right - button.right, restingButton.left - button.left, "the button moved by Send's seat and gap $where")
-        assertEquals(fieldStart, bounds(layout.field).left, "the field keeps its start $where")
+        assertTrue(bounds(layout.field).bottom <= button.top, "the field expands above the controls $where")
 
         composer = drafted.copy(text = "", canSend = false)
         waitForIdle()
         assertEquals(restingButton, bounds(VoiceModeTags.BUTTON), "the button returns to the end $where")
+        assertEquals(fieldStart, bounds(layout.field).left, "the field returns to its start $where")
     }
 
     /**
