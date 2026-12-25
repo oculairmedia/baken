@@ -11,6 +11,9 @@ import androidx.compose.runtime.DisposableEffect
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.CardPop
 import ca.oculair.baken.ui.theme.ChatExpressiveMotion
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -158,7 +161,7 @@ internal fun BubbleCardLayer(bubble: TouchBubble, agentName: String, anchor: Bub
         CompositionLocalProvider(LocalChatKeyboardLift provides rememberUpdatedState(0.dp)) {
             AnimatedVisibility(visible = expanded, enter = EnterTransition.None, exit = ExitTransition.None) {
                 Box(cardPop(origin, reduced)) {
-                    BubbleCard(bubble, agentName, CardLook(anchor.headOnRight, below, reduced))
+                    BubbleCard(bubble, agentName, CardLook(anchor.headOnRight, below, motion, reduced))
                 }
             }
         }
@@ -168,7 +171,7 @@ internal fun BubbleCardLayer(bubble: TouchBubble, agentName: String, anchor: Bub
 
 /** How the card sits against the head, and the motion it grows with. */
 @Immutable
-private class CardLook(val headOnRight: Boolean, val below: Boolean, val reduced: Boolean)
+private class CardLook(val headOnRight: Boolean, val below: Boolean, val motion: ChatRowMotion, val reduced: Boolean)
 
 /** Shared with the live composer: its reservation is needed before card placement. */
 internal fun Density.bubbleWidth(width: Int): Int =
@@ -247,9 +250,12 @@ private fun BubbleCardHeader(agentName: String, onCollapse: () -> Unit) {
 @Composable
 private fun BubbleCardBody(bubble: TouchBubble, look: CardLook, modifier: Modifier) {
     val recents = bubble.recents
+    // The weighted viewport clamps immediately. Inside it, each list has its own finite height
+    // cap, so only the content changes size. Keep the latest reply visible in a short viewport.
+    val viewport = modifier.verticalScroll(rememberScrollState(), reverseScrolling = recents?.state?.recentsOpen != true)
     AnimatedContent(
         targetState = recents?.state?.recentsOpen == true,
-        modifier = modifier,
+        modifier = if (look.reduced) viewport else viewport.animateContentSize(look.motion.contentSize()),
         transitionSpec = { bodySwap(look.reduced) },
         label = "bubbleCardBody",
     ) { showRecents ->
