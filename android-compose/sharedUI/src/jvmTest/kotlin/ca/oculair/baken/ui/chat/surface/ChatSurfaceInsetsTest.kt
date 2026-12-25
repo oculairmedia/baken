@@ -101,9 +101,11 @@ class ChatSurfaceInsetsTest {
             onNodeWithTag(TOUCH_HEAD_TAG).performClick()
             mainClock.advanceTimeBy(SETTLE_MILLIS)
         }
-        val panelBefore = onNodeWithTag(panelTag).getBoundsInRoot()
         assertDockContentVisible(panelTag, barTag, keyboard.value)
         onNodeWithTag(ComposerTestTags.DOCKED_INPUT).performClick()
+        // Focus expands the unified bar independently of the keyboard. Compare like with like.
+        mainClock.advanceTimeBy(SETTLE_MILLIS)
+        val panelBefore = onNodeWithTag(panelTag).getBoundsInRoot()
         runOnIdle { keyboard.value = KEYBOARD }
         mainClock.advanceTimeBy(SETTLE_MILLIS)
         assertDockContentVisible(panelTag, barTag, keyboard.value)

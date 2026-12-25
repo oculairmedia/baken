@@ -98,7 +98,10 @@ private fun ComposerOverlay(
         layout(area.maxWidth, area.maxHeight) {
             morph.onPlaced(morph.fraction())
             val foot = footLift?.let { Rect(0f, 0f, area.maxWidth.toFloat(), area.maxHeight - it().toPx()) }
-            val target = panelBounds ?: anchors.target(coordinates, morph.fraction(), foot) ?: return@layout
+            // A paged transcript can move its reservation during remeasurement. The settled
+            // page always ends at the keyboard, independent of the list's current placement.
+            val target = if (page) foot else panelBounds ?: anchors.target(coordinates, morph.fraction(), foot)
+            if (target == null) return@layout
             // Both desktop anchors already grow with the panel. Move the full-page
             // column inset with them instead of snapping to a cap halfway through.
             val excess = (area.maxWidth - ChatColumnMaxWidth.roundToPx()).coerceAtLeast(0)
@@ -129,7 +132,7 @@ private fun panelEndpoint(
     keyboard: androidx.compose.runtime.State<Dp>,
     morph: SurfaceMorph,
 ): (androidx.compose.ui.unit.Density.(Constraints) -> Rect?)? {
-    if (!morph.morphing) return null
+    if (!morph.morphing && (dock.geometry.collapsed || dock.foldFrom != null || dock.snapping)) return null
     return { area ->
         val width = area.maxWidth.toDp().value
         val height = (area.maxHeight.toDp() - keyboard.value).value.coerceAtLeast(0f)
