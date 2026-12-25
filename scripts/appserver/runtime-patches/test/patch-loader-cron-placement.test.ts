@@ -302,7 +302,7 @@ test("pinned anchors apply once, drift is atomic, and the bundle still parses", 
   assert.ok(bundle);
   const raw = readFileSync(bundle, "utf8");
   const result = patched();
-  const expected = raw.includes("  loadAgentRecord(agentId) {") ? 54 : 49;
+  const expected = raw.includes("  loadAgentRecord(agentId) {") ? 55 : 49;
   assert.equal(result.appliedPatches, expected);
   assert.equal(result.skippedPatches, 0);
   assert.ok(result.appliedIds.includes("cronPlacement"));
