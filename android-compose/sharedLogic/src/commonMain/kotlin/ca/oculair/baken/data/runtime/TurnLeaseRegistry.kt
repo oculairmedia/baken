@@ -52,11 +52,8 @@ internal class TurnLeaseSlot(val key: TurnRuntimeKey) {
     /** Orders only the final placement retry enqueue and the abort marker for this runtime. */
     val retryEnqueue = Mutex()
 
-    suspend fun markAbortRequested() {
-        val token = lease?.token
-        retryEnqueue.withLock {
-            if (lease?.token == token) boundaryGate.noteAbortRequested()
-        }
+    suspend fun beginAbort(token: Long): Boolean = retryEnqueue.withLock {
+        lease?.token == token && boundaryGate.beginAbort(token)
     }
 
     /** Lease -> server run binding for THIS key. */

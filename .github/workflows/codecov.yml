@@ -60,7 +60,7 @@ jobs:
         if: steps.coverage-scope.outputs.run == 'true'
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle

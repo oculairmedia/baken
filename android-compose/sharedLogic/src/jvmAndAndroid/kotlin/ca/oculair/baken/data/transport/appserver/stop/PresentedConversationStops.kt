@@ -17,6 +17,7 @@ class PresentedConversationStops(
     transport: IChannelTransport?,
     private val directStop: (ConversationId) -> StateFlow<ChatStop>,
     private val showError: (String) -> Unit,
+    private val hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)? = null,
 ) {
     private var closed = false
 
@@ -25,7 +26,7 @@ class PresentedConversationStops(
     private val chatStops = transport?.let { SessionChatStops(it, stopScope) }
     private val watchedStops = mutableSetOf<ConversationStop>()
 
-    private fun stopOwner(agent: AgentId, conversation: ConversationId): ConversationStop? {
+    fun stopOwner(agent: AgentId, conversation: ConversationId): ConversationStop? {
         val owner = chatStops?.owner(agent, conversation) ?: return null
         if (watchedStops.add(owner)) {
             stopScope.launch { owner.refusals.collect { showError("Could not stop this reply.") } }
@@ -37,7 +38,8 @@ class PresentedConversationStops(
     fun observeStop(agent: AgentId?, conversation: ConversationId?): StateFlow<ChatStop> {
         if (closed) return HIDDEN
         if (agent == null || conversation == null) return HIDDEN
-        return stopOwner(agent, conversation)?.button ?: directStop(conversation)
+        val owner = stopOwner(agent, conversation) ?: return directStop(conversation)
+        return hold?.let(owner::buttonWithQueueHold) ?: owner.button
     }
 
     /** Retire observation and any pending stop work with the controller. */

@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.appserver.stop
 
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
@@ -17,9 +18,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonObject
 
 /** A conversation's Stop survives page rebinding and retires with the session scope. */
-class ConversationStop internal constructor(controller: StopController) {
+class ConversationStop internal constructor(val conversation: ConversationId, private val controller: StopController) {
     /** The control for this conversation, including the exact press callback. */
     val button: StateFlow<ChatStop> = controller.chatStop()
+
+    fun buttonWithQueueHold(hold: suspend (ConversationId) -> suspend (Boolean) -> Unit): StateFlow<ChatStop> =
+        controller.chatStop(hold)
+
+    suspend fun stopRunning(): RunningReplyStop = controller.stopRunning()
 
     /** Each refusal is delivered to just one observer. */
     val refusals: Flow<Unit> = controller.notices.map { Unit }
@@ -36,7 +42,7 @@ class ConversationStops internal constructor(
     /** Returns the same control each time this conversation is opened. */
     fun owner(agent: AgentId, conversation: ConversationId): ConversationStop = synchronized(lock) {
         val route = agent to conversation
-        owners.getOrPut(route) { ConversationStop(StopController(scope, available(route))) }
+        owners.getOrPut(route) { ConversationStop(conversation, StopController(scope, available(route))) }
     }
 }
 

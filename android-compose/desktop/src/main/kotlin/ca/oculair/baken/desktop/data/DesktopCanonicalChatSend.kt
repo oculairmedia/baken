@@ -1,10 +1,14 @@
 package ca.oculair.baken.desktop.data
 
 import ca.oculair.baken.data.chat.send.ChatSendCoordinator
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.transport.WsChatBridge
+import ca.oculair.baken.data.transport.appserver.stop.ConversationStop
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.desktop.chat.DesktopChatSendSurface
 import ca.oculair.baken.desktop.chat.DesktopChatSendUiSink
 import java.util.UUID
@@ -35,6 +39,7 @@ internal class DesktopCanonicalSendBindings(
  * for a conversation owned by another.
  */
 internal class DesktopCanonicalChatSend(
+    private val stopOwner: (AgentId, ConversationId) -> ConversationStop?,
     private val bindings: DesktopCanonicalSendBindings,
 ) {
     private val coordinators = mutableMapOf<Key, ChatSendCoordinator>()
@@ -61,9 +66,9 @@ internal class DesktopCanonicalChatSend(
             setActiveConversationId = bindings.setActiveConversationId,
             startTimelineObserver = bindings.startTimelineObserver,
             clientVersion = bindings.clientVersion,
+            prepareConversation = { stopOwner(AgentId(agentId), ConversationId(it)) },
             otidGenerator = { "${ca.oculair.baken.data.model.IdFormats.COMPOSER_MESSAGE_PREFIX}desktop-${UUID.randomUUID()}" },
-        )
+        ).also { it.stopRunningReply = { conversation -> stopOwner(AgentId(agentId), conversation)?.stopRunning() ?: RunningReplyStop.Unknown } }
     }
-
     private data class Key(val agentId: String, val timelineTransport: TimelineTransport)
 }

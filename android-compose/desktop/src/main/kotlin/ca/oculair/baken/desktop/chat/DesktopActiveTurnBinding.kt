@@ -106,7 +106,9 @@ internal class DesktopActiveTurnBinding(
                 stillCurrent = { !controller.closed && controller.activeGateway === aborter },
                 onRefused = { controller.showComposerError("Could not stop this reply.") },
             ) { state, turn ->
-                abortCaptured(state, turn, aborter)
+                ca.oculair.baken.data.transport.appserver.stop.withStopQueueHold({ controller.holdStopQueue(conversation) }) {
+                    abortCaptured(state, turn, aborter)
+                }
             }
         }
         return DerivedStateFlow(states.map { offer() }, offer)

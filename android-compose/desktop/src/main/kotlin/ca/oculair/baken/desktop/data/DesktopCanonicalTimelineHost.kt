@@ -48,7 +48,7 @@ class DesktopCanonicalTimelineHost(
         // page but not send is a transcript the user cannot reply in, and nothing downstream would
         // report that as broken.
         val coordinators = DesktopCanonicalChatSend(
-            DesktopCanonicalSendBindings(
+            controller.stops::stopOwner, DesktopCanonicalSendBindings(
                 runtimeFor = ::runtimeFor,
                 bridge = WsChatBridge(send.frameSource),
                 conversationRepository = send.conversationRepository,

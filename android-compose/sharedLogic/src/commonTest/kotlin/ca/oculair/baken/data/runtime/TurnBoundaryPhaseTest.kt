@@ -58,7 +58,8 @@ class TurnBoundaryPhaseTest {
     fun gateResetsItsPhaseForANewLeaseOnly() {
         val gate = TurnBoundaryGate()
         gate.beginLease(1)
-        gate.noteAbortRequested()
+        gate.beginAbort(1)
+        gate.finishAbort(1, confirmed = true)
         assertEquals(abortedEarly, gate.phase)
 
         gate.beginLease(1)

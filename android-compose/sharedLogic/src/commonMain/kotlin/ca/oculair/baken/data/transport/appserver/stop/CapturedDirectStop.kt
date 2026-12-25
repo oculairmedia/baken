@@ -41,3 +41,15 @@ private fun ActiveTurnState.identity(): ActiveTurnIdentity? {
     val turn = turnId ?: return null
     return ActiveTurnIdentity(run, turn)
 }
+
+/** Hold the captured conversation's queue until its direct Stop settles. */
+suspend fun withStopQueueHold(hold: suspend () -> suspend (Boolean) -> Unit, abort: suspend () -> Boolean): Boolean {
+    val settle = hold()
+    var accepted = false
+    try {
+        accepted = abort()
+        return accepted
+    } finally {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { settle(accepted) }
+    }
+}

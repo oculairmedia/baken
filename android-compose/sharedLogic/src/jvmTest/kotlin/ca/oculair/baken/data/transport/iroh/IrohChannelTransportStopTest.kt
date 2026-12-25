@@ -88,6 +88,25 @@ class IrohChannelTransportStopTest {
     }
 
     @Test
+    fun legacyCancelNamesFirstRunAfterServerMovesToAnotherRun() = runBlocking {
+        val rig = rig(StopClient(abortAnswer = AbortAnswer.CurrentRunOnly))
+        try {
+            rig.start(CONV_A)
+            rig.client.emitAssistant(CONV_A, "first-step", RUN_A, seq = 1)
+            rig.awaitContent("first-step")
+            rig.client.emitAssistant(CONV_A, "next-step", RUN_B, seq = 2)
+            rig.awaitContent("next-step")
+
+            val stopped = requireNotNull(rig.transport.cancel(CONV_A)).await()
+
+            assertEquals(RUN_A, rig.client.abortCommands.single().runId)
+            kotlin.test.assertIs<ca.oculair.baken.data.transport.api.TurnStopOutcome.NotStopped>(stopped)
+        } finally {
+            rig.close()
+        }
+    }
+
+    @Test
     fun framesOfTheStoppedTurnAreNotEmittedAfterStop() = runBlocking {
         val rig = rig(StopClient(abortAnswer = AbortAnswer.Gated))
         rig.start(CONV_A)
@@ -234,7 +253,7 @@ class IrohChannelTransportStopTest {
         suspend fun close() = teardown()
     }
 
-    private enum class AbortAnswer { Stopped, Gated, Never }
+    private enum class AbortAnswer { Stopped, Gated, Never, CurrentRunOnly }
 
     /** One App Server: stream frames for every conversation on one lane, aborts answered per [abortAnswer]. */
     private class StopClient(private val abortAnswer: AbortAnswer) : AppServerClient {
@@ -244,6 +263,7 @@ class IrohChannelTransportStopTest {
         val inputs: MutableSet<String> = ConcurrentHashMap.newKeySet()
         val subscribers: Int get() = stream.subscriptionCount.value
         val abortGate = CompletableDeferred<Unit>()
+        private val currentRuns = ConcurrentHashMap<String, IrohRunId>()
 
         override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) =
             AppServerInboundFrame.RuntimeStartResponse(
@@ -264,12 +284,13 @@ class IrohChannelTransportStopTest {
             when (abortAnswer) {
                 AbortAnswer.Never -> CompletableDeferred<Unit>().await()
                 AbortAnswer.Gated -> abortGate.await()
-                AbortAnswer.Stopped -> Unit
+                AbortAnswer.Stopped, AbortAnswer.CurrentRunOnly -> Unit
             }
             return AppServerInboundFrame.AbortMessageResponse(
                 requestId = command.requestId ?: "",
                 runtime = command.runtime,
-                aborted = true,
+                aborted = abortAnswer != AbortAnswer.CurrentRunOnly ||
+                    currentRuns[command.runtime.conversationId]?.value == command.runId,
                 success = true,
             )
         }
@@ -280,6 +301,7 @@ class IrohChannelTransportStopTest {
         override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) = Unit
 
         suspend fun emitAssistant(conversationId: String, content: String, runId: String, seq: Long) {
+            currentRuns[conversationId] = IrohRunId(runId)
             val delta = """{"message_type": "assistant_message", "id": "msg-$content", "content": "$content", "run_id": "$runId"}"""
             val body = """
                 {"type": "stream_delta", "runtime": {"agent_id": "$AGENT", "conversation_id": "$conversationId"},

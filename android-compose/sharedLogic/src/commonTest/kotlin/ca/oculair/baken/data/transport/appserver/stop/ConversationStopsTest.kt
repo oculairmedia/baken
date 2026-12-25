@@ -30,6 +30,22 @@ import kotlin.test.assertSame
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationStopsTest {
     @Test
+    fun directStopSettlesOriginalQueueOnEveryOutcome() = runTest {
+        val original = ConversationId("original")
+        var selected = original
+        val settled = mutableListOf<Pair<ConversationId, Boolean>>()
+        suspend fun hold(): suspend (Boolean) -> Unit {
+            val captured = selected
+            return { accepted -> settled += captured to accepted }
+        }
+        assertEquals(true, withStopQueueHold(::hold) { selected = ConversationId("other"); true })
+        selected = original
+        assertEquals(false, withStopQueueHold(::hold) { false })
+        assertEquals(true, runCatching { withStopQueueHold(::hold) { error("abort failed") } }.isFailure)
+        assertEquals(listOf(original to true, original to false, original to false), settled)
+    }
+
+    @Test
     fun refusedStopKeepsAcceptedApprovalSubmissionValid() = runTest { assertEquals(1, approvalAcrossRefusal(true)) }
 
     @Test

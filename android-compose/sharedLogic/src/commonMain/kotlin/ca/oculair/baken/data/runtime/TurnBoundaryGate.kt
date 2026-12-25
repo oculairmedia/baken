@@ -73,6 +73,10 @@ internal class TurnBoundaryGate {
 
     /** Terminals already seen, by their own key: a replay keeps it, a new turn that reuses a run id does not. */
     private val seenTerminalKeys = RecentIds<String>(RECENT_CAPACITY)
+    private var pendingAborts = 0
+
+    /** An abort is unanswered or was confirmed for the current lease; guarded by [lock]. */
+    private val abortRequested: Boolean get() = pendingAborts > 0 || boundary.phase.abortRequested
     private var leaseToken: Long? = null
 
     /** The current lease applied a terminal `turn_finished`; guarded by [lock]. */
@@ -92,15 +96,27 @@ internal class TurnBoundaryGate {
         if (leaseToken == token) return@synchronized
         previousTurnFinishedPending = leaseToken != null && boundary.phase.evidenceSeen && !leaseTurnFinished
         leaseToken = token
+        pendingAborts = 0
         leaseTurnFinished = false
         boundary.fire(BoundaryEvent.LeaseBegan)
     }
 
-    /** An `abort_message` was sent for this key: a later idle loop status reads as Cancelled. */
-    fun noteAbortRequested(): Unit = synchronized(lock) { boundary.fire(BoundaryEvent.AbortRequested) }
+    /** Blocks new input while an abort has not yet been answered. */
+    internal fun beginAbort(token: Long): Boolean = synchronized(lock) {
+        if (leaseToken != token) return@synchronized false
+        pendingAborts++
+        true
+    }
+
+    /** Resolves one request without altering an intervening lease or another request. */
+    internal fun finishAbort(token: Long, confirmed: Boolean): Unit = synchronized(lock) {
+        if (leaseToken != token) return@synchronized
+        pendingAborts--
+        if (confirmed) boundary.fire(BoundaryEvent.AbortRequested)
+    }
 
     /** Whether an abort was already requested for the current lease. */
-    fun isAbortRequested(): Boolean = synchronized(lock) { boundary.phase.abortRequested }
+    fun isAbortRequested(): Boolean = synchronized(lock) { abortRequested }
 
     /** The active lease settled [runId]; later terminals for it belong to no live turn. */
     fun noteSettled(runId: String?) {
@@ -197,27 +213,13 @@ internal class TurnBoundaryGate {
         // A run processing for this lease started after the previous turn's turn_finished, if any.
         if (isRunning(frame)) previousTurnFinishedPending = false
         val phase = boundary.phase
-        if (!phase.evidenceSeen || heldByApproval(input, phase)) return TurnBoundaryDecision.Project
-        if (frame.loopStatus.status != LOOP_WAITING_ON_INPUT) return TurnBoundaryDecision.Project
-        if (frame.loopStatus.activeRunIds.isNotEmpty()) return TurnBoundaryDecision.Project
+        if (!phase.evidenceSeen || heldByApproval(input, abortRequested)) return TurnBoundaryDecision.Project
+        if (!isIdle(frame)) return TurnBoundaryDecision.Project
         // An aborted phase never continues: the round-stop fact is dropped on abort.
-        if (phase.roundContinues) return TurnBoundaryDecision.Project
-        val status = if (phase.abortRequested) RuntimeRunStatus.Cancelled else RuntimeRunStatus.Completed
+        if (phase.roundContinues && !abortRequested) return TurnBoundaryDecision.Project
+        val status = if (abortRequested) RuntimeRunStatus.Cancelled else RuntimeRunStatus.Completed
         return TurnBoundaryDecision.LoopIdle(status)
     }
-
-    private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean = when (frame.loopStatus.status) {
-        LoopPhase.Indeterminate.wire -> false
-        LOOP_WAITING_ON_INPUT -> frame.loopStatus.activeRunIds.isNotEmpty()
-        else -> true
-    }
-
-    /**
-     * A parked approval holds the turn open, unless the turn was aborted: nobody can answer it then,
-     * and a server that sends no turn_finished must still be able to end the turn.
-     */
-    private fun heldByApproval(input: TurnBoundaryInput, phase: BoundaryPhase) =
-        input.approvalOutstanding && !phase.abortRequested
 
     /** Insertion-ordered, bounded ids and the run each belongs to: the oldest is evicted past [capacity]. */
     private class RecentIds<T>(private val capacity: Int) {
@@ -242,3 +244,21 @@ internal class TurnBoundaryGate {
         private const val STOP_REASON = "stop_reason"
     }
 }
+
+private fun isIdle(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean =
+    frame.loopStatus.status == TurnBoundaryGate.LOOP_WAITING_ON_INPUT && frame.loopStatus.activeRunIds.isEmpty()
+
+private fun isRunning(frame: AppServerInboundFrame.UpdateLoopStatus): Boolean {
+    return when (frame.loopStatus.status) {
+        LoopPhase.Indeterminate.wire -> false
+        TurnBoundaryGate.LOOP_WAITING_ON_INPUT -> frame.loopStatus.activeRunIds.isNotEmpty()
+        else -> true
+    }
+}
+
+/**
+ * A parked approval holds the turn open, unless the turn was aborted: nobody can answer it then,
+ * and a server that sends no turn_finished must still be able to end the turn.
+ */
+private fun heldByApproval(input: TurnBoundaryInput, abortRequested: Boolean) =
+    input.approvalOutstanding && !abortRequested

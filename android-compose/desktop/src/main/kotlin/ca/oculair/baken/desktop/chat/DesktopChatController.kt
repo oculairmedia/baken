@@ -172,7 +172,7 @@ class DesktopChatController(
         scope, runRegistry, _thinkingConversationId,
     ) { forceLocalStopClear(it, "Local clear") }
     /** Stop controls bound to this controller generation. */
-    internal val stops = PresentedConversationStops(scope, conversationChanges, { activeTurns.directStop(it, this) }, ::showComposerError)
+    internal val stops = PresentedConversationStops(scope, conversationChanges, { activeTurns.directStop(it, this) }, ::showComposerError, ::holdStopQueue)
     val thinkingConversationId get() = activeTurns.thinkingConversationId
 
     internal fun bindActiveTurns(sessions: StateFlow<ca.oculair.baken.data.presence.ActiveTurnSession?>) =
@@ -771,9 +771,13 @@ class DesktopChatController(
         launchRemoteSend(loop, draft)
     }
 
+    internal suspend fun holdStopQueue(conversation: ConversationId): suspend (Boolean) -> Unit =
+        canonicalCoordinator(conversation.value)?.sendQueue?.holdForStop(QueueConversationId(conversation.value)) ?: {}
+
     /** The shared send coordinator uses the selected conversation's canonical presentation transport. */
-    internal fun selectedCanonicalCoordinator(): ca.oculair.baken.data.chat.send.ChatSendCoordinator? {
-        val conversationId = _state.value.selectedConversationId
+    internal fun selectedCanonicalCoordinator() = canonicalCoordinator(_state.value.selectedConversationId)
+
+    private fun canonicalCoordinator(conversationId: String?): ca.oculair.baken.data.chat.send.ChatSendCoordinator? {
         val conversation = _state.value.conversations.firstOrNull { it.id == conversationId } ?: return null
         val agentId = conversation.agentId ?: return null
         val activeGateway = gateway ?: return null

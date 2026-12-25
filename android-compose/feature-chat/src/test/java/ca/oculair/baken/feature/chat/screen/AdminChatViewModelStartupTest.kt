@@ -97,6 +97,7 @@ class AdminChatViewModelStartupTest {
         val button = MutableStateFlow<ChatStop>(ChatStop.Stopping)
         val control = mockk<ca.oculair.baken.data.transport.appserver.stop.ConversationStop>()
         every { control.button } returns button
+        every { control.buttonWithQueueHold(any()) } returns button
         every { control.refusals } returns notices.receiveAsFlow()
         val host = ChatPagingHost().apply {
             openCanonical = { suppliedAgent, conversation, _, _ ->

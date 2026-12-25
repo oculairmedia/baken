@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.send
 
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.chat.sentruns.IdentifiedChatSend
 import ca.oculair.baken.data.chat.sentruns.IdentifiedPipelineSend
@@ -24,12 +25,11 @@ import ca.oculair.baken.data.transport.WsConnectionState
 import ca.oculair.baken.data.transport.WsTimelineEvent
 import ca.oculair.baken.data.transport.api.ActiveTurnSteeringOutcome
 import ca.oculair.baken.data.transport.api.RedialWhileTurnActive
-import ca.oculair.baken.data.transport.api.TurnStopOutcome
+import ca.oculair.baken.data.runtime.delivery.INPUT_REFUSED_TURN_ENDING_KIND
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.backendUrlTelemetryDescriptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -78,6 +78,9 @@ class ChatSendCoordinator(
     recordRuntimeEvents: suspend (List<ScopedRuntimeEvent>) -> Unit = {},
     private val prepareConversation: suspend (String) -> Unit = {},
 ) {
+    /** Stops exactly the reply running now for Send now; a host without an exact Stop leaves it unknown. */
+    var stopRunningReply: suspend (ConversationId) -> RunningReplyStop = { RunningReplyStop.Unknown }
+
     // Send acceptance, transport events, and cleanup all mutate one ownership graph. Serializing
     // their suspend paths makes the lifecycle decision and the matching UI/OTID mutation atomic.
     private val turnStateMutex = Mutex()
@@ -90,7 +93,11 @@ class ChatSendCoordinator(
     // letta-mobile-1n5py: messages sent while their conversation is busy wait here, unbounded,
     // and run in order once the turn ahead ends. See [QueuedSendDriver].
     private val queuedSends = ChatSendQueue()
-    private val queueTurns = CoordinatorQueueTurns(turnStateMutex, wsChatBridge, ::dispatchPendingSend)
+    private val queueTurns = CoordinatorQueueTurns(
+        turnStateMutex, wsChatBridge, ::dispatchPendingSend,
+        stopReply = { stopRunningReply(ConversationId(it.value)) },
+        onSteerRefused = { foreground.error(ConversationId(it.value), "Could not stop this reply.") },
+    )
     private val queueDriver = QueuedSendDriver(scope, queuedSends, queueTurns)
 
     private val serverQueueMarks = ServerQueueMarks(
@@ -478,22 +485,6 @@ class ChatSendCoordinator(
         return config
     }
 
-    /**
-     * Stops the active conversation's turn. Null when it has none; otherwise the turn's output stops
-     * at once and the returned value completes with the server's answer (see [ca.oculair.baken.data.transport.api.IChannelTransport.cancel]).
-     */
-    fun cancel(): Deferred<TurnStopOutcome>? {
-        val conversationId = activeConversationId() ?: turnRegistry.lastActiveConversationId ?: return null
-        return queueDriver.stop(QueueConversationId(conversationId))
-    }
-
-    /**
-     * [cancel], awaited: the server's answer for the active turn, or [TurnStopOutcome.NO_ACTIVE_TURN]
-     * when there is none.
-     */
-    suspend fun stopActiveTurn(): TurnStopOutcome =
-        cancel()?.await() ?: TurnStopOutcome.NotStopped(TurnStopOutcome.NO_ACTIVE_TURN)
-
     private suspend fun dispatchPendingSend(
         pending: QueuedChatSend,
         clearComposer: Boolean,
@@ -713,7 +704,10 @@ class ChatSendCoordinator(
     private suspend fun recordRunStateOnly(event: WsTimelineEvent.RunActivity) {
         runtimeEventBatcher.enqueue(event, namedOrLastActive(event.conversationId))
         val phase = event.payload as? ca.oculair.baken.runtime.RuntimeEventPayload.LoopPhaseChanged
-        if (phase?.status == LOOP_WAITING_ON_INPUT) queueDriver.onForeignTerminalLocked()
+        if (phase?.status == LOOP_WAITING_ON_INPUT) {
+            val ended = event.conversationId?.let(::QueueConversationId)
+            queueDriver.onForeignTerminalLocked(ended = ended)
+        }
     }
 
     /** A frame's own (alias-resolved) conversation, else the conversation this chat last sent on. */
@@ -937,12 +931,13 @@ class ChatSendCoordinator(
         val send = owner.inFlightSend
         val bounced = otherClientBounce(send, event.status, owner)
         if (bounced != null) {
+            val ownTurnEnding = owner.bufferedErrorKind == INPUT_REFUSED_TURN_ENDING_KIND
             owner.otid = null
             owner.reachedTerminal = true
             terminalOwnership.clear(owner, reason = "otherClientBusy")
             timelineRepository.clearExternalTransportActive(bounced.conversationId.value)
             foreground.visuallyComplete(ConversationId(bounced.conversationId.value))
-            queueDriver.holdForOtherClientLocked(bounced)
+            queueDriver.holdForOtherClientLocked(bounced, ownTurnEnding)
             foreground.queued(bounced, clearComposer = false)
             return
         }

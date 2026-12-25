@@ -1,11 +1,13 @@
 package ca.oculair.baken.data.transport.appserver.stop
 
 import ca.oculair.baken.data.chat.stop.ChatStop
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.toList
@@ -55,6 +57,57 @@ class DisplayedStopControllerTest {
     private fun TestScope.answer(value: StopAnswer) {
         replies.trySend(value)
         runCurrent()
+    }
+
+    @Test fun joiningPlainStopHoldsThroughSharedAnswer() = runTest {
+        start()
+        val first = async { controller.stopRunning() }
+        runCurrent()
+        val holds = mutableListOf<String>()
+        controller.press(t) {
+            holds += "installed"
+            val settle: suspend (Boolean) -> Unit = { keep -> holds += "settled:$keep" }
+            settle
+        }
+        runCurrent()
+        assertEquals(listOf("installed"), holds)
+        show(StopAvailability.Idle)
+        answer(StopAnswer.Accepted)
+        assertEquals(RunningReplyStop.Accepted, first.await())
+        assertEquals(listOf("installed", "settled:true"), holds)
+        assertEquals(1, calls.size)
+    }
+
+    @Test fun joiningAfterPendingReturnsPending() = runTest {
+        start()
+        failRefresh = true
+        val first = async { controller.stopRunning() }
+        runCurrent()
+        answer(StopAnswer.Pending)
+        assertEquals(RunningReplyStop.Pending, first.await())
+        assertEquals(RunningReplyStop.Pending, controller.stopRunning())
+        assertEquals(1, calls.size)
+    }
+
+    @Test fun sendNowJoinsExactStopAndDoesNotRetarget() = runTest {
+        start()
+        val first = async { controller.stopRunning() }
+        runCurrent()
+        assertEquals(t, calls.single().first)
+        val duplicate = async { controller.stopRunning() }
+        runCurrent()
+        show(StopAvailability.Offered(u))
+        answer(StopAnswer.Stale)
+        assertEquals(RunningReplyStop.Stale, first.await())
+        assertEquals(RunningReplyStop.Stale, duplicate.await())
+        assertEquals(listOf(t), calls.map { it.first })
+    }
+
+    @Test fun sendNowWithUnknownStateDoesNotSendACommand() = runTest {
+        start()
+        show(unknown)
+        assertEquals(RunningReplyStop.Unknown, controller.stopRunning())
+        assertEquals(emptyList(), calls)
     }
 
     @Test fun offersCompareByHandle() = runTest {
