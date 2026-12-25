@@ -34,7 +34,8 @@ import kotlinx.serialization.json.JsonObject
 /** The feed link over a session's channel transport: one `admin_rpc` per read, and the host's `feed_delta` pushes. */
 fun channelFeedLink(transport: IChannelTransport): FeedLink = ChannelFeedLink(transport)
 
-private class ChannelFeedLink(private val transport: IChannelTransport) : FeedLink {
+private class ChannelFeedLink(private val transport: IChannelTransport) : FeedLink, ca.oculair.baken.data.feed.client.FeedBackend {
+    override val backend: Any get() = transport
     override val hostCapabilities: Set<String> get() = transport.hostCapabilities
 
     override val connection: Flow<String?> = flow {

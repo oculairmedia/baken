@@ -106,6 +106,7 @@ class SharedSessionRepositoryGraph(
     override val conversationRepository: IConversationRepository = object : IConversationRepository by host.conversationRepository,
         ca.oculair.baken.data.session.BackendScopedCache {
         override suspend fun clearForBackendSwitch() {
+            ca.oculair.baken.data.feed.client.HeldFeeds.clear()
             (host.conversationRepository as? ca.oculair.baken.data.session.BackendScopedCache)?.clearForBackendSwitch()
         }
         override suspend fun deleteConversation(
@@ -113,6 +114,7 @@ class SharedSessionRepositoryGraph(
             agentId: ca.oculair.baken.data.model.AgentId,
         ) {
             host.conversationRepository.deleteConversation(id, agentId)
+            ca.oculair.baken.data.feed.client.HeldFeeds.clear()
             if (host.conversationRepository.deletesPermanently) activeTurns.delete(id)
         }
     }
@@ -161,6 +163,7 @@ class SharedSessionRepositoryGraph(
 
     override fun close() {
         if (closed.compareAndSet(expect = false, update = true)) {
+            ca.oculair.baken.data.feed.client.HeldFeeds.clear()
             detachTurns?.invoke()
             activeTurns.close()
             onClose()

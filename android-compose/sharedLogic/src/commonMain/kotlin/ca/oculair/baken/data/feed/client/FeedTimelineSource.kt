@@ -13,7 +13,6 @@ import ca.oculair.baken.data.model.resolveConversationReadTarget
 import ca.oculair.baken.data.serialization.LettaJson
 import ca.oculair.baken.data.transport.api.HostTurnRecord
 import ca.oculair.baken.data.transport.api.RuntimeTurnEventSource
-import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.runtime.RunId
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
@@ -90,9 +89,27 @@ class FeedTimelineSource(
     private val agentId = agent
     private val viewedAs = conversation
     private val journalConversation = resolveConversationReadTarget(conversation)?.first ?: conversation
-    private val follower = FeedFollower()
-    private val projector = FeedRowProjector(agent, journalConversation)
-    private val openTurns = FeedOpenTurns(AppServerRuntimeScope(agent.value, journalConversation.value))
+    private var image = FeedImage(agent, journalConversation)
+    private val follower get() = image.follower
+    private val projector get() = image.projector
+    private val openTurns get() = image.turns
+    private var lease: HeldFeeds.Lease? = null
+    private val started = kotlin.time.TimeSource.Monotonic.markNow()
+    private var held = false
+    private var logged = false
+    private var entries = 0L
+
+    private fun logOpen(complete: Boolean) {
+        if (logged) return
+        logged = true
+        val elapsed = started.elapsedNow().inWholeMilliseconds
+        Telemetry.event(
+            TAG, "feed.open", "source" attr if (held) "held" else "network",
+            "first_rows_ms" attr if (held) 0L else if (mutablePresented.value.isNullOrEmpty()) -1L else elapsed,
+            "caught_up_ms" attr if (complete) elapsed else -1L,
+            "requests" attr metrics.value.pagesRead, "entries" attr entries,
+        )
+    }
     private val mutableRows = MutableStateFlow<List<ChatRenderItem>>(emptyList())
     private val mutableMetrics = MutableStateFlow(FeedTimelineMetrics())
     private val mutablePresented = MutableStateFlow<List<ChatRenderItem>?>(null)
@@ -138,6 +155,8 @@ class FeedTimelineSource(
             } finally {
                 turns?.let { it.retireFeedTurns(checkNotNull(coroutineContext[Job])) }
                 openTurns.clearReports()
+                logOpen(false)
+                lease?.let { HeldFeeds.release(it, image) }
             }
         }
     }
@@ -194,6 +213,10 @@ class FeedTimelineSource(
         }
         if (!session.isActive) return false
         if (mutablePresented.value == null) mutablePresented.value = mutableRows.value
+        if (read.getOrNull() == true) {
+            mutablePresented.value = mutableRows.value
+            logOpen(true)
+        }
         return read.getOrNull() == true
     }
 
@@ -205,6 +228,7 @@ class FeedTimelineSource(
             if (!session.isActive) return false
             val outcome = follower.onPage(page)
             if (outcome.replaced) {
+                image.bytes = 0L
                 projector.reset()
                 openTurns.reset()
             }
@@ -234,6 +258,7 @@ class FeedTimelineSource(
         if (!reply.success || result == null) {
             if (reply.error == "forbidden") {
                 follower.reset()
+                image.bytes = 0L
                 projector.reset()
                 openTurns.reset()
                 publish(replaced = true)
@@ -261,6 +286,8 @@ class FeedTimelineSource(
     }
 
     private suspend fun apply(entry: FeedDelta) {
+        entries++
+        image.bytes += 512L + 4L * entry.toString().length
         flight.entry(entry)
         openTurns.apply(entry)
         projector.apply(entry).forEach { sink(it) }
@@ -281,6 +308,7 @@ class FeedTimelineSource(
         val next = projector.items()
         if (next == previous) return
         val diff = FeedRowIdentity.reconcile(previous, next)
+        image.rows = diff.rows
         mutableRows.value = diff.rows
         if (mutablePresented.value != null) mutablePresented.value = diff.rows
         bump {
@@ -333,9 +361,21 @@ class FeedTimelineSource(
             turns: RuntimeTurnEventSource? = null,
         ): FeedRowsFactory? = when {
             isAvailable(link) -> { scope ->
-                FeedTimelineSource(link, agent, conversation, scope, turns = turns).also { it.start() }.presented
+                FeedTimelineSource(link, agent, conversation, scope, turns = turns).also { it.resume(); it.start() }.presented
             }
             else -> null
+        }
+
+        private fun FeedTimelineSource.resume() {
+            val slot = HeldFeeds.take(link, agentId, viewedAs)
+            lease = slot
+            image = slot.image ?: return
+            slot.image = null
+            held = true
+            mutableRows.value = image.rows
+            mutablePresented.value = image.rows.filterNot { row ->
+                row.messagesInOrder().any { it.approvalRequest != null }
+            }
         }
 
         private const val TAG = "FeedTimeline"
