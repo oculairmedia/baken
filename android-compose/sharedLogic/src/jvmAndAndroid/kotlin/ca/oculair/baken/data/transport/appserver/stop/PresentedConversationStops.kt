@@ -16,7 +16,7 @@ class PresentedConversationStops(
     scope: CoroutineScope,
     transport: IChannelTransport?,
     private val directStop: (ConversationId) -> StateFlow<ChatStop>,
-    private val showError: (String) -> Unit,
+    private val showError: (ConversationId, String) -> Unit,
     private val hold: (suspend (ConversationId) -> suspend (Boolean) -> Unit)? = null,
 ) {
     private var closed = false
@@ -30,7 +30,7 @@ class PresentedConversationStops(
     fun stopOwner(agent: AgentId, conversation: ConversationId): ConversationStop? {
         val owner = chatStops?.owner(agent, conversation) ?: return null
         if (watchedStops.add(owner)) {
-            stopScope.launch { owner.refusals.collect { showError("Could not stop this reply.") } }
+            stopScope.launch { owner.refusals.collect { showError(conversation, "Could not stop this reply.") } }
         }
         return owner
     }

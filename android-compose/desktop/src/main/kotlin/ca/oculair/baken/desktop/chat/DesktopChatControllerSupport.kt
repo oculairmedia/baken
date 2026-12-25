@@ -136,3 +136,8 @@ internal fun DesktopChatController.observeStop(row: DesktopConversationSummary?)
 /** Holds the waiting messages of [conversation], whichever chat is selected; the result settles the hold. */
 internal suspend fun DesktopChatController.holdStopQueue(conversation: ConversationId): suspend (Boolean) -> Unit =
     canonicalCoordinator(conversation.value)?.sendQueue?.holdForStop(QueueConversationId(conversation.value)) ?: {}
+
+/** A refused Stop is reported in its own chat only, not in whichever chat is open by then. */
+internal fun DesktopChatController.showStopRefusal(conversation: ConversationId, message: String) {
+    if (state.value.selectedConversationId == conversation.value) showComposerError(message)
+}

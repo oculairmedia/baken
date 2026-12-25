@@ -173,7 +173,7 @@ class DesktopChatController(
     ) { forceLocalStopClear(it, "Local clear") }
     /** Stop controls bound to this controller generation. */
     internal val stops = PresentedConversationStops(
-        scope, conversationChanges, { activeTurns.directStop(it, this) }, ::showComposerError, this::holdStopQueue,
+        scope, conversationChanges, { activeTurns.directStop(it, this) }, this::showStopRefusal, this::holdStopQueue,
     )
     val thinkingConversationId get() = activeTurns.thinkingConversationId
 

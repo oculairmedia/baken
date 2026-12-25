@@ -42,7 +42,11 @@ class ConversationStopsTest {
         selected = original
         assertEquals(false, withStopQueueHold(::hold) { false })
         assertEquals(true, runCatching { withStopQueueHold(::hold) { error("abort failed") } }.isFailure)
-        assertEquals(listOf(original to true, original to false, original to false), settled)
+        val stuck = backgroundScope.async { withStopQueueHold(::hold) { kotlinx.coroutines.awaitCancellation() } }
+        runCurrent()
+        stuck.cancel()
+        runCurrent()
+        assertEquals(listOf(original to true, original to false, original to true, original to true), settled)
     }
 
     @Test

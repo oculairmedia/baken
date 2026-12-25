@@ -80476,8 +80476,8 @@ public final class ca/oculair/baken/data/transport/appserver/stop/ConversationSt
 }
 
 public final class ca/oculair/baken/data/transport/appserver/stop/PresentedConversationStops {
-	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/transport/api/IChannelTransport;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
-	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/transport/api/IChannelTransport;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/transport/api/IChannelTransport;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/transport/api/IChannelTransport;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun close ()V
 	public final fun observeStop-VbqMIXY (Ljava/lang/String;Ljava/lang/String;)Lkotlinx/coroutines/flow/StateFlow;
 	public final fun stopOwner-RBqAleA (Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/stop/ConversationStop;

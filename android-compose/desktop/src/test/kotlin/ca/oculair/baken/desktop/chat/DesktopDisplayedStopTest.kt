@@ -103,6 +103,18 @@ class DesktopDisplayedStopTest {
         assertNull(rig.controller.state.value.composerErrorMessage)
     }
 
+    @Test
+    fun refusalIsNotShownInAnotherChat() = withStop { rig ->
+        rig.status(0, "T")
+        assertIs<ChatStop.Offered>(rig.port.stop.value).press()
+        runCurrent()
+        rig.select("conv-2")
+        rig.refuse()
+        assertNull(rig.controller.state.value.composerErrorMessage)
+        rig.select("conv-1")
+        assertIs<ChatStop.Offered>(rig.port.stop.value)
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun nowActiveStopsItsOwnRow() = withStop { rig ->
