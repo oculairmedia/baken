@@ -25,7 +25,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import ca.oculair.baken.data.chat.layout.ChatViews
 import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
+import ca.oculair.baken.ui.chat.surface.composer.CompanionLayer
+import ca.oculair.baken.ui.chat.surface.composer.LocalCompanionLayer
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.surface.composer.LocalComposerCompanion
 import ca.oculair.baken.ui.chat.surface.composer.LocalMinimisedBarLayout
@@ -65,6 +68,8 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, fo
         CompositionLocalProvider(
             LocalChatKeyboardLift provides rememberUpdatedState(0.dp),
             LocalMinimisedBarLayout provides if (page && !morph.morphing) null else anchors.mini,
+            // The dock owns its badge even on the return leg. Only the page owns the prompt seat.
+            LocalCompanionLayer provides CompanionLayer.Page,
             LocalComposerCompanion provides ((page || morph.morphing) && LocalComposerCompanion.current),
             LocalBarTravel provides morph.fraction,
         ) {
@@ -87,6 +92,7 @@ private fun ComposerOverlay(
 ) {
     val hidden = footLift == null && folded
     val touch = touchStyle()
+    val first = LocalChatLane.current.firstOrNull()?.first == ChatViews.COMPOSER
     val semantics = if (hidden) Modifier.clearAndSetSemantics {} else Modifier
     val root = Modifier.fillMaxSize().then(semantics)
     Layout({ Box(Modifier.testTag("composer-live-stack")) { content() } }, root) { children, area ->
@@ -110,7 +116,10 @@ private fun ComposerOverlay(
             val width = ((target.width - 2 * inset) / scale).roundToInt().coerceAtLeast(1)
             val bar = measured ?: children.single().measure(Constraints.fixedWidth(width))
             anchors.height = bar.height
-            val top = target.bottom - bar.height
+            // Change just the page end of the path. The first slot starts at zero even while
+            // the page itself is still growing; the default slot never follows list remeasurement.
+            val rise = if (first && foot != null) (foot.bottom - bar.height) * morph.fraction() else 0f
+            val top = target.bottom - bar.height - rise
             bar.placeWithLayer((target.left + inset).roundToInt(), top.roundToInt()) {
                 alpha = anchors.opacityAt(morph.fraction())
                 clip = card != null && morph.fraction() == 0f
