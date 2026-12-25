@@ -34,7 +34,6 @@ class ActiveTurnSession(
     private var closed = false
     private val lock = kotlinx.atomicfu.locks.SynchronizedObject()
     private val collectorJobs = mutableListOf<Job>()
-    private val approvalJobs = mutableListOf<Job>()
     private val registries = mutableSetOf<ConversationRunRegistry>()
     private val deleted = mutableSetOf<ConversationId>()
     private val owners = mutableMapOf<ConversationId, ActiveTurnCoordinator>()
@@ -42,7 +41,6 @@ class ActiveTurnSession(
     private val bindings = SessionRunBindings()
     /** Turns this owner shows only through the host's reports: their stream is gone, or this client never had it. */
     private val hostFollowed = mutableSetOf<Pair<ConversationId, ActiveTurnIdentity>>()
-    private val acknowledgedAnswers = mutableMapOf<Triple<ConversationId, ActiveTurnIdentity, String>, Boolean>()
     private val snapshots = MutableStateFlow<Map<ConversationId, ActiveTurnState>>(emptyMap())
     /** Complete owner snapshots, keyed by verified conversation identity. */
     val states = snapshots.asStateFlow()
@@ -182,19 +180,10 @@ class ActiveTurnSession(
             }
             is RuntimeEventPayload.ApprovalRequested -> owner.awaitApproval(turn, ActiveTurnApproval(
                 payload.request.approvalId, payload.request.callId,
-            ) { answer -> kotlinx.atomicfu.locks.synchronized(lock) {
-                acknowledgedAnswers.remove(Triple(conversationId, turn, payload.request.approvalId.value)) == answer
-            } })
+            ) { false })
             is RuntimeEventPayload.ApprovalResolved -> {
-                approvalJobs += scope.launch {
-                    // Transport acceptance is the authority; rendering/submitting a card never resolves it optimistically.
-                    val approved = payload.decision.decision == ToolApprovalDecisionValue.Approved
-                    kotlinx.atomicfu.locks.synchronized(lock) {
-                        acknowledgedAnswers[Triple(conversationId, turn, payload.decision.approvalId.value)] = approved
-                    }
-                    owner.submitApproval(turn, payload.decision.approvalId, approved)
-                    refresh(owner)
-                }
+                val approved = payload.decision.decision == ToolApprovalDecisionValue.Approved
+                owner.resolveApproval(turn, payload.decision.approvalId, approved)
             }
             else -> Unit // Timeline, typing and transport loss are not activity boundaries.
         }
@@ -248,7 +237,6 @@ class ActiveTurnSession(
         closed = true
         registries.forEach { registry -> owners.values.forEach(registry::unbindActiveTurn) }
         collectorJobs.forEach(Job::cancel)
-        approvalJobs.forEach(Job::cancel)
     }
 }
 

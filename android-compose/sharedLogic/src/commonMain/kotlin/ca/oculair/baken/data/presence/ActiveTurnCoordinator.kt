@@ -54,6 +54,7 @@ class ActiveTurnCoordinator(
     private var detached: ActiveTurnIdentity? = null
     /** Counts detaches: a Stop or an approval begun before one never acts on the same identity once it reopens. */
     private var attachment = 0L
+    private var stopAttempt = 0L
     private val mutableOutcome = MutableStateFlow<ActiveTurnTerminalKind?>(null)
     /** Last terminal reason; LocalClear does not assert server cancellation. */
     val outcome: StateFlow<ActiveTurnTerminalKind?> = mutableOutcome.asStateFlow()
@@ -121,15 +122,23 @@ class ActiveTurnCoordinator(
                 if (!accepted) return@synchronized false
                 // A detach cleared the request while it was out: the host has the answer, the reopened turn shows what it reports.
                 if (attachment != captured.third) return@synchronized true
-                tools.applyAnswer(requests.resolve(requestId), answer)
-                publish(state.value.copy(phase = requests.phase(answer || tools.isNotEmpty()),
-                    activeTool = tools.values.firstOrNull()), ActiveTurnBoundary.ApprovalResolved)
+                resolveApproval(turn, requestId, answer)
                 true
             }
         } finally {
             synchronized(lock) {
                 if (attachment == captured.third && state.value.matches(captured.first)) requests.release(requestId)
             }
+        }
+    }
+
+    internal fun resolveApproval(turn: ActiveTurnIdentity, requestId: ToolApprovalId, answer: Boolean) {
+        synchronized(lock) {
+            if (!state.value.isActive(turn, deleted)) return
+            val tool = requests.resolve(requestId) ?: return
+            tools.applyAnswer(tool, answer)
+            publish(state.value.copy(phase = requests.phase(answer || tools.isNotEmpty()),
+                activeTool = tools.values.firstOrNull()), ActiveTurnBoundary.ApprovalResolved)
         }
     }
 
@@ -151,7 +160,7 @@ class ActiveTurnCoordinator(
         abort: suspend () -> Boolean,
     ) {
         val requestedAt = now()
-        val attached = synchronized(lock) {
+        val attempt = synchronized(lock) {
             require(operationKey.isNotBlank())
             if (!state.value.isActive(turn, deleted) || !operations.add(operationKey)) return
             if (state.value.phase == ActiveTurnPhase.Cancelling) {
@@ -159,23 +168,23 @@ class ActiveTurnCoordinator(
                 return
             }
             publish(state.value, ActiveTurnBoundary.Interrupt)
-            attachment
+            ++stopAttempt
         }
         val timeout = (CANCEL_TIMEOUT_MS - (now() - requestedAt)).coerceAtLeast(0L)
         val abortJob = scope.launch {
-            val stillCurrent = synchronized(lock) { state.value.isCancelling(turn, deleted) && attachment == attached }
+            val stillCurrent = synchronized(lock) { state.value.isCancelling(turn, deleted) && stopAttempt == attempt }
             if (!stillCurrent) return@launch
             val result = runCatching { abort() }
             if (!result.getOrDefault(false)) {
-                if (onRefused == null) endCancelling(turn, attached)
-                else if (currentCoroutineContext().isActive && endCancelling(turn, attached, operationKey)) onRefused()
+                if (onRefused == null) endCancelling(turn, attempt)
+                else if (currentCoroutineContext().isActive && endCancelling(turn, attempt, operationKey)) onRefused()
             }
             result.exceptionOrNull()?.let(::rethrowAbortFailure)
         }
         scope.launch {
             delay(timeout)
             if (abortJob.isActive) abortJob.cancel()
-            endCancelling(turn, attached)
+            endCancelling(turn, attempt)
         }
     }
 
@@ -203,6 +212,7 @@ class ActiveTurnCoordinator(
             if (!state.value.isActive(turn, deleted)) return
             clearDetails()
             attachment += 1
+            stopAttempt += 1
             detached = turn
             mutableOutcome.value = ActiveTurnTerminalKind.Detached
             publish(state.value.copy(phase = ActiveTurnPhase.Idle, activeTool = null, subagentCount = 0,
@@ -222,21 +232,22 @@ class ActiveTurnCoordinator(
     }
 
     /**
-     * Only the Stop that began under the current [attachment] may end its own cancellation. A [refused] operation
+     * Only the current Stop attempt may end its own cancellation. A [refused] operation
      * gives the displayed reply back, in the phase its approvals and tools imply now; true when it did.
      */
-    private fun endCancelling(turn: ActiveTurnIdentity, attached: Long, refused: String? = null): Boolean =
-        synchronized(lock) {
-            if (attachment != attached || !state.value.isCancelling(turn, deleted)) return@synchronized false
+    private fun endCancelling(turn: ActiveTurnIdentity, attempt: Long, refused: String? = null): Boolean {
+        return synchronized(lock) {
+            if (stopAttempt != attempt || !state.value.isCancelling(turn, deleted)) return@synchronized false
             if (refused == null) {
                 close(turn, ActiveTurnTerminalKind.LocalClear)
                 return@synchronized false
             }
             if (!operations.remove(refused)) return@synchronized false
-            attachment += 1
+            stopAttempt += 1
             mutableState.value = state.value.copy(phase = requests.phase(tools.isNotEmpty()))
             true
         }
+    }
 
     private fun close(turn: ActiveTurnIdentity, kind: ActiveTurnTerminalKind) {
         if (!retired.add(turn)) return
@@ -250,7 +261,7 @@ class ActiveTurnCoordinator(
         if (applies && kind == ActiveTurnTerminalKind.Deleted) delete()
     }
 
-    private fun clearDetails() {
+    private val clearDetails = {
         tools.clear()
         requests.clear()
         operations.clear()
@@ -282,9 +293,10 @@ private class ActiveTurnRequests {
         return request
     }
 
-    fun resolve(requestId: ToolApprovalId): ToolCallId {
+    fun resolve(requestId: ToolApprovalId): ToolCallId? {
+        val request = pending.remove(requestId) ?: return null
         resolved.add(requestId)
-        return requireNotNull(pending.remove(requestId)).toolCallId
+        return request.toolCallId
     }
 
     fun release(requestId: ToolApprovalId) {
@@ -304,10 +316,13 @@ private class ActiveTurnRequests {
     }
 }
 
-private fun ActiveTurnState.isActive(turn: ActiveTurnIdentity, deleted: Boolean): Boolean =
-    !deleted && matches(turn) && phase != ActiveTurnPhase.Idle
+private fun ActiveTurnState.isActive(turn: ActiveTurnIdentity, deleted: Boolean): Boolean {
+    return !deleted && matches(turn) && phase != ActiveTurnPhase.Idle
+}
 
-private fun ActiveTurnState.matches(turn: ActiveTurnIdentity): Boolean = runId == turn.runId && turnId == turn.turnId
+private fun ActiveTurnState.matches(turn: ActiveTurnIdentity): Boolean {
+    return runId == turn.runId && turnId == turn.turnId
+}
 
 /** An approved tool runs on; a denied one never will. */
 private fun MutableMap<String, String?>.applyAnswer(tool: ToolCallId, approved: Boolean) {
@@ -329,5 +344,6 @@ private fun rethrowAbortFailure(failure: Throwable) {
     }
 }
 
-private fun ActiveTurnState.isCancelling(turn: ActiveTurnIdentity, deleted: Boolean): Boolean =
-    isActive(turn, deleted) && phase == ActiveTurnPhase.Cancelling
+private fun ActiveTurnState.isCancelling(turn: ActiveTurnIdentity, deleted: Boolean): Boolean {
+    return isActive(turn, deleted) && phase == ActiveTurnPhase.Cancelling
+}

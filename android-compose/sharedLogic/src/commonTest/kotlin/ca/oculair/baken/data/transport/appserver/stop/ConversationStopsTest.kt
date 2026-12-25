@@ -3,6 +3,7 @@ package ca.oculair.baken.data.transport.appserver.stop
 import ca.oculair.baken.data.presence.ActiveTurnCoordinator
 import ca.oculair.baken.data.presence.ActiveTurnIdentity
 import ca.oculair.baken.data.presence.ActiveTurnPhase
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.assertNotEquals
 import ca.oculair.baken.data.chat.stop.ChatStop
@@ -28,6 +29,31 @@ import kotlin.test.assertSame
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationStopsTest {
+    @Test
+    fun refusedStopKeepsAcceptedApprovalSubmissionValid() = runTest { approvalAcrossRefusal(true) }
+
+    @Test
+    fun refusedStopReleasesRejectedApprovalForRetry() = runTest { approvalAcrossRefusal(false) }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.approvalAcrossRefusal(accepted: Boolean) {
+        val owner = ActiveTurnCoordinator(ConversationId("c"), AgentId("a"), backgroundScope) { testScheduler.currentTime }
+        val turn = ActiveTurnIdentity("run", "T")
+        val request = ToolApprovalId("request")
+        val result = CompletableDeferred<Boolean>()
+        var calls = 0
+        owner.start(turn)
+        owner.awaitApproval(turn, ActiveTurnApproval(request, ToolCallId("call")) { ++calls > 1 || result.await() })
+        val submission = backgroundScope.async { owner.submitApproval(turn, request, true) }
+        runCurrent()
+        assertIs<ChatStop.Offered>(captureDirectStop(owner, { true }, {}) { _, _ -> false }).press()
+        runCurrent()
+        result.complete(accepted)
+        assertEquals(accepted, submission.await())
+        if (accepted) assertEquals(ActiveTurnPhase.ToolExecuting, owner.state.value.phase)
+        assertEquals(!accepted, owner.submitApproval(turn, request, true))
+        assertEquals(if (accepted) 1 else 2, calls)
+    }
+
     @Test
     fun directStopReportsOnlyCurrentFailedAttempts() = runTest {
         val job = kotlinx.coroutines.Job(backgroundScope.coroutineContext[kotlinx.coroutines.Job])
