@@ -13616,8 +13616,6 @@ final object ca.oculair.baken.ui.theme/ChatBubbleShapes { // ca.oculair.baken.ui
 }
 
 final object ca.oculair.baken.ui.theme/ChatComposerDimens { // ca.oculair.baken.ui.theme/ChatComposerDimens|null[0]
-    final const val hintAlpha // ca.oculair.baken.ui.theme/ChatComposerDimens.hintAlpha|{}hintAlpha[0]
-        final fun <get-hintAlpha>(): kotlin/Float // ca.oculair.baken.ui.theme/ChatComposerDimens.hintAlpha.<get-hintAlpha>|<get-hintAlpha>(){}[0]
     final const val previewScrimAlpha // ca.oculair.baken.ui.theme/ChatComposerDimens.previewScrimAlpha|{}previewScrimAlpha[0]
         final fun <get-previewScrimAlpha>(): kotlin/Float // ca.oculair.baken.ui.theme/ChatComposerDimens.previewScrimAlpha.<get-previewScrimAlpha>|<get-previewScrimAlpha>(){}[0]
 
@@ -13625,12 +13623,8 @@ final object ca.oculair.baken.ui.theme/ChatComposerDimens { // ca.oculair.baken.
         final fun <get-attachmentItemHeight>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme/ChatComposerDimens.attachmentItemHeight.<get-attachmentItemHeight>|<get-attachmentItemHeight>(){}[0]
     final val attachmentItemWidth // ca.oculair.baken.ui.theme/ChatComposerDimens.attachmentItemWidth|{}attachmentItemWidth[0]
         final fun <get-attachmentItemWidth>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme/ChatComposerDimens.attachmentItemWidth.<get-attachmentItemWidth>|<get-attachmentItemWidth>(){}[0]
-    final val contextPopoverWidth // ca.oculair.baken.ui.theme/ChatComposerDimens.contextPopoverWidth|{}contextPopoverWidth[0]
-        final fun <get-contextPopoverWidth>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme/ChatComposerDimens.contextPopoverWidth.<get-contextPopoverWidth>|<get-contextPopoverWidth>(){}[0]
     final val contextShareColumn // ca.oculair.baken.ui.theme/ChatComposerDimens.contextShareColumn|{}contextShareColumn[0]
         final fun <get-contextShareColumn>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme/ChatComposerDimens.contextShareColumn.<get-contextShareColumn>|<get-contextShareColumn>(){}[0]
-    final val controlsWrapBreakpoint // ca.oculair.baken.ui.theme/ChatComposerDimens.controlsWrapBreakpoint|{}controlsWrapBreakpoint[0]
-        final fun <get-controlsWrapBreakpoint>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme/ChatComposerDimens.controlsWrapBreakpoint.<get-controlsWrapBreakpoint>|<get-controlsWrapBreakpoint>(){}[0]
     final val mentionPickerMaxHeight // ca.oculair.baken.ui.theme/ChatComposerDimens.mentionPickerMaxHeight|{}mentionPickerMaxHeight[0]
         final fun <get-mentionPickerMaxHeight>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme/ChatComposerDimens.mentionPickerMaxHeight.<get-mentionPickerMaxHeight>|<get-mentionPickerMaxHeight>(){}[0]
     final val permissionModePopoverWidth // ca.oculair.baken.ui.theme/ChatComposerDimens.permissionModePopoverWidth|{}permissionModePopoverWidth[0]

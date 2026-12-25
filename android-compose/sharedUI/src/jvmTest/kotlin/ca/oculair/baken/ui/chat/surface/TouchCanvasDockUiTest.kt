@@ -379,8 +379,8 @@ class TouchCanvasDockUiTest {
         onNodeWithTag(ComposerTestTags.TOUCH_BAR).assertExists()
         onNodeWithTag(ComposerTestTags.TOUCH_PLUS).assertExists()
         onAllNodesWithTag(ComposerTestTags.CARD).assertCountEquals(0)
-        onAllNodesWithTag(ComposerTestTags.MODEL_CHIP).assertCountEquals(0)
-        onAllNodesWithTag(ComposerTestTags.HINT).assertCountEquals(0)
+        onAllNodesWithTag("composer-model").assertCountEquals(0)
+        onAllNodesWithTag("composer-hint").assertCountEquals(0)
     }
 
     @Test

@@ -137,7 +137,7 @@ class DynamicChatBarTest {
     fun desktopModelsActionOpensOnePickerWithoutAComposerChip() = runComposeUiTest {
         val picker = testModelPicker()
         panel(host = ChatSurfaceHost(modelPicker = picker))
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithTag("composer-model").assertDoesNotExist()
         runOnIdle { picker.open() }
         onNodeWithTag(ModelPickerTags.PANE).assertExists()
     }
@@ -146,14 +146,14 @@ class DynamicChatBarTest {
     fun focusExpandsTheSameFieldAboveTheControls() = runDesktopComposeUiTest(width = 360, height = 640) {
         panel()
         onNodeWithText("Steer or ask").assertExists()
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithTag("composer-model").assertDoesNotExist()
         val plus = onNodeWithTag(ComposerTestTags.TOUCH_PLUS)
         val input = onNodeWithTag(ComposerTestTags.INPUT)
         assertTrue(plus.getUnclippedBoundsInRoot().bottom > input.getUnclippedBoundsInRoot().top)
         onNodeWithTag(VoiceModeTags.BUTTON).assertExists()
         capture("collapsed")
         input.performClick()
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithTag("composer-model").assertDoesNotExist()
         onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
         assertTrue(plus.getUnclippedBoundsInRoot().top >= input.getUnclippedBoundsInRoot().bottom)
         onNodeWithTag(VoiceModeTags.BUTTON).assertExists()
@@ -223,7 +223,7 @@ class DynamicChatBarTest {
         placement.value = AgentReplication(ReplicationIndicator.CaughtUp, "Server")
         panel("Review this")
         onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
-        onNodeWithTag(ComposerTestTags.MODEL_CHIP).assertDoesNotExist()
+        onNodeWithTag("composer-model").assertDoesNotExist()
         onNodeWithText("Server").assertDoesNotExist()
         runOnIdle { placement.value = AgentReplication(ReplicationIndicator.Moving, "Laptop") }
         onNodeWithText("Laptop").assertDoesNotExist()

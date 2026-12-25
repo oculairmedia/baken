@@ -12219,13 +12219,10 @@ public final class ca/oculair/baken/ui/theme/ChatBubbleShapes {
 public final class ca/oculair/baken/ui/theme/ChatComposerDimens {
 	public static final field $stable I
 	public static final field INSTANCE Lca/oculair/baken/ui/theme/ChatComposerDimens;
-	public static final field hintAlpha F
 	public static final field previewScrimAlpha F
 	public final fun getAttachmentItemHeight-D9Ej5fM ()F
 	public final fun getAttachmentItemWidth-D9Ej5fM ()F
-	public final fun getContextPopoverWidth-D9Ej5fM ()F
 	public final fun getContextShareColumn-D9Ej5fM ()F
-	public final fun getControlsWrapBreakpoint-D9Ej5fM ()F
 	public final fun getMentionPickerMaxHeight-D9Ej5fM ()F
 	public final fun getPermissionModePopoverWidth-D9Ej5fM ()F
 	public final fun getPopoverGap-D9Ej5fM ()F
