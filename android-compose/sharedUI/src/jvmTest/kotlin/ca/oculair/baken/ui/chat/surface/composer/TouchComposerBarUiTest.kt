@@ -2,6 +2,8 @@
 
 package ca.oculair.baken.ui.chat.surface.composer
 
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
 import ca.oculair.baken.ui.chat.surface.LocalChatSurfaceImeInsets
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.WindowInsets
@@ -43,6 +45,9 @@ import kotlin.test.assertTrue
 import ca.oculair.baken.ui.host.LettaInput
 import ca.oculair.baken.ui.host.LettaHost
 import ca.oculair.baken.ui.host.LocalLettaHost
+
+/** Far enough from an edge to be past any line drawn on it. */
+private const val INSIDE_PX = 6
 
 /** letta-mobile-bglj6.1.9 / bglj6.1.23: the Touch composer bar's parity with the legacy composer. */
 class TouchComposerBarUiTest {
@@ -142,6 +147,30 @@ class TouchComposerBarUiTest {
         onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
         onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
     }
+
+    /** On touch a highlight is a line along the top edge; the sides and the foot show the bar's own fill. */
+    private fun assertOnlyTheTopEdgeIsLit(mode: ChatSurfaceMode, input: String) = runComposeUiTest {
+        setContent { TouchPanel(ComposerInputs(composer = ready(""), actions = RecordingChatActions(), inChat = true, mode = mode)) }
+        onNodeWithTag(input).performClick()
+        waitForIdle()
+        onNodeWithTag(input).assertIsFocused()
+        val pixels = onNodeWithTag(ComposerTestTags.TOUCH_BAR).captureToImage().toPixelMap()
+        val middle = pixels.height / 2
+        val inside = INSIDE_PX
+        assertEquals(pixels[inside, middle], pixels[0, middle], "left edge in $mode")
+        assertEquals(pixels[pixels.width - 1 - inside, middle], pixels[pixels.width - 1, middle], "right edge in $mode")
+        val center = pixels.width / 2
+        assertEquals(pixels[center, pixels.height - 1 - inside], pixels[center, pixels.height - 1], "foot in $mode")
+        assertTrue(pixels[center, 0] != pixels[center, inside], "the top edge is lit in $mode")
+    }
+
+    @Test
+    fun aFocusedBarInTheFullChatLightsOnlyItsTopEdge() =
+        assertOnlyTheTopEdgeIsLit(ChatSurfaceMode.FullScreen, ComposerTestTags.INPUT)
+
+    @Test
+    fun aFocusedBarInTheCanvasCardLightsOnlyItsTopEdge() =
+        assertOnlyTheTopEdgeIsLit(ChatSurfaceMode.Docked, ComposerTestTags.DOCKED_INPUT)
 
     @Test
     fun theRestingChatBarHasRoomAroundItsControls() = runComposeUiTest {
