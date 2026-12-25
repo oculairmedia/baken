@@ -14,6 +14,27 @@ import kotlin.test.assertTrue
 
 class TranscriptCheckpointCacheTest {
     @Test
+    fun largeLiveHistoryExtendsAfterAppend() = withFile { file ->
+        file.bufferedWriter().use { out ->
+            out.write(compaction(0))
+            val text = "text ".repeat(100)
+            val output = "result ".repeat(14_000)
+            val tool = """[],"parts":[{"type":"toolCall","name":"read","arguments":{"path":"synthetic"}}]"""
+            repeat(1_000) { index ->
+                out.write(row(index * 3, text))
+                out.write(row(index * 3 + 1, role = "assistant", extra = ",\"synthetic\":" + tool))
+                out.write(row(index * 3 + 2, output, role = "toolResult"))
+            }
+        }
+        val cache = TranscriptCheckpointCache(BoundedTranscriptReader.DEFAULT_MAX_INLINE_VALUE_CHARS, MAX_CACHED_AGENT_CONTEXTS)
+        assertEquals("full", cache.read(file).mode)
+        file.appendText(row(3_001))
+        val read = cache.read(file)
+        assertEquals("extended", read.mode)
+        assertEquals(BoundedTranscriptReader.readTranscriptContext(file), read.context)
+    }
+
+    @Test
     fun appendParsesOnlyTheNewRow() = withFile { file ->
         val cache = cache()
         val prefix = row(1, "x".repeat(8192))

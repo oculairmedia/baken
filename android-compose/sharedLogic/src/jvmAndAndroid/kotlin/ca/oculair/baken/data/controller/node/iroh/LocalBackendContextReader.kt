@@ -123,6 +123,10 @@ internal class LocalBackendContextReader(
                     "hash_ms" attr transcript.hashMs, "parse_ms" attr transcript.parseMs,
                     "estimate_ms" attr ((System.nanoTime() - start) / 1_000_000),
                 )
+                if (transcript.rejectedWeight > 0) Telemetry.event(
+                    "AgentContext", "transcript.checkpoint_rejected", "reason" attr "budget",
+                    "weight_bytes" attr transcript.rejectedWeight,
+                )
                 if (transcript.reason != "unstable") synchronized(contextCache) {
                     contextCache[cacheKey(query, dir)] = projected to fingerprint
                 }

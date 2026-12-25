@@ -9,7 +9,8 @@ import java.security.MessageDigest
 internal class TranscriptCheckpointCache(
     private val maxInlineChars: Int,
     private val maxEntries: Int,
-    private val byteBudget: Long = 128L * 1024 * 1024,
+    // Up to one quarter of the 3 GiB host heap; charges worst-case UTF-16 and JSON overhead.
+    private val byteBudget: Long = 768L * 1024 * 1024,
     private val beforeScan: (File) -> Unit = {},
 ) {
     internal data class Read(
@@ -20,6 +21,7 @@ internal class TranscriptCheckpointCache(
         val parsed: Long = 0,
         val hashMs: Long = 0,
         val parseMs: Long = 0,
+        val rejectedWeight: Long = 0,
     )
 
     private data class Checkpoint(
@@ -97,10 +99,12 @@ internal class TranscriptCheckpointCache(
         }.build()
         // Rows appended while reading belong to the next call; the stored digest covers exactly what was read.
         if (!attributes(file).stillHolds(before)) return null
-        retain(file.path, Checkpoint(before, end, prefix, fold, context.takeIf { end == before.size() }))
+        val checkpoint = Checkpoint(before, end, prefix, fold, context.takeIf { end == before.size() })
+        retain(file.path, checkpoint)
         return Read(
             context, if (resume != null) "extended" else "full", validation.reason,
             validation.bytes + end - startOffset, before.size() - startOffset, validation.ms, elapsed(start),
+            rejectedWeight = checkpoint.weight.takeIf { it > byteBudget } ?: 0,
         )
     }
 
