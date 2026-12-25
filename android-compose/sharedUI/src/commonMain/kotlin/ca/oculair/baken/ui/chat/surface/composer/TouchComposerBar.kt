@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.components.field.lettaFieldTopLine
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
@@ -208,9 +209,10 @@ private fun TouchBarSurface(
         // Voice mode's outline follows the bar's shape: the bar runs flush to the screen's sides and
         // bottom, so what shows is a glowing top edge and its rounded corners.
         modifier = Modifier.fillMaxWidth().lettaField(field, state).focusGroup()
+            .then(if (touchStyle()) Modifier.lettaFieldTopLine(state, look.corner) else Modifier)
             .composerOutline(shape, model.uiState).testTag(tag),
         shape = shape,
-        border = lettaFieldBorder(state),
+        border = if (touchStyle()) null else lettaFieldBorder(state),
         color = Color.Transparent,
         contentColor = scheme.onSurface,
         tonalElevation = look.elevation,

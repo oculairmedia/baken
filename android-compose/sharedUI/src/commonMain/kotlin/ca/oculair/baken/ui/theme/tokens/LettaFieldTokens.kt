@@ -13,6 +13,9 @@ object LettaFieldTokens {
     /** How much of `outlineVariant` the resting line carries: a hairline, as on any surface. */
     const val REST_ALPHA: Float = 0.5f
 
+    /** How much of `primary` a focused touch field's top line carries: a hint, not a ring. */
+    const val TOP_LINE_FOCUS_ALPHA: Float = 0.35f
+
     /** How long the border takes to change look: the chips' duration, quick enough to follow a pointer. */
     const val BORDER_MILLIS: Int = 150
 }
