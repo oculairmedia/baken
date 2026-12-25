@@ -123,7 +123,7 @@ internal fun TouchComposerBar(
         val sheetItems = if (voiceInSlot || !hasVoiceMode()) baseItems else baseItems + listOfNotNull(touchVoiceModeSheetItem())
         Column(Modifier.fillMaxWidth().then(touchBarSwipe(model))) {
             TouchAttachments(model)
-            LettaAttachedStatusFrame(statuses, shape = chatBottomBarShape(TouchComposerDimens.cornerReach)) {
+            LettaAttachedStatusFrame(statuses, shape = chatBarShape(TouchComposerDimens.cornerReach, floating)) {
                 TouchBarSurface(model, floating) {
                     val plus = @Composable { TouchPlus(model, sheetItems, modePicker, onOpenSheet = { sheetOpen = true }) }
                     if (model.dynamicBar) {

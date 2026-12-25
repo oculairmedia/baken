@@ -79,10 +79,12 @@ internal val LocalComposerPrimary = compositionLocalOf { true }
  * so expanding (or collapsing) while typing carries on typing.
  */
 @Stable
-internal class ComposerFocusHandoff(
-    /** The message list's own touches: dragging it rests an empty chat bar. */
-    val timeline: InteractionSource? = null,
-) {
+internal class ComposerFocusHandoff(timeline: InteractionSource? = null) {
+    /**
+     * The message list's own touches: dragging it rests an empty chat bar. Another conversation brings another list,
+     * while the prompt, its focus and so this handoff stay.
+     */
+    var timeline: InteractionSource? by mutableStateOf(timeline)
     var focused: Boolean by mutableStateOf(false)
     var requester: FocusRequester? = null
 
