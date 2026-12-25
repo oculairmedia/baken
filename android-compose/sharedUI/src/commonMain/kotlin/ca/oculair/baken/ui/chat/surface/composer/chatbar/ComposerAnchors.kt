@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.layout.LayoutCoordinates
 
@@ -16,18 +15,38 @@ internal class ComposerAnchors<T : Any> {
     var page by mutableStateOf<LayoutCoordinates?>(null)
     var mini by mutableStateOf<T?>(null)
 
+    /**
+     * Where the dock's place is drawn now. The card opens by a scale, which lays nothing out again, so this is what
+     * tells the bar to follow it.
+     */
+    private var dockDrawnAt by mutableStateOf(Rect.Zero)
+
+    fun dockMoved(node: LayoutCoordinates) {
+        dockDrawnAt = Rect(node.localToRoot(Offset.Zero), node.localToRoot(Offset(node.size.width.toFloat(), node.size.height.toFloat())))
+    }
+
+    /** How large the dock's place is drawn against its layout: below 1 while its card grows out of the head. */
+    fun dockScale(root: LayoutCoordinates?): Float {
+        val node = dock?.takeIf { it.isAttached && it.size.width > 0 } ?: return 1f
+        val drawn = root.bounds(node) ?: return 1f
+        return (drawn.width / node.size.width).takeIf { it > 0f } ?: 1f
+    }
+
     private fun LayoutCoordinates?.bounds(node: LayoutCoordinates?): Rect? {
         if (node?.isAttached != true) return null
         // Before the first measurement the spacer has zero height. Bounding-box
         // conversion collapses an empty rectangle to the origin, losing even its width.
         val origin = this?.localPositionOf(node, Offset.Zero) ?: return null
-        return Rect(origin, node.size.toSize())
+        val end = localPositionOf(node, Offset(node.size.width.toFloat(), node.size.height.toFloat()))
+        return Rect(origin, end)
     }
 
     private val track = ComposerTrack()
 
     /** Where the bar goes now. [foot] stands in while no place is known: the full chat is never without its bar. */
     fun target(root: LayoutCoordinates?, progress: Float, foot: Rect?): Rect? {
+        // Read so that a card growing by its scale alone places the bar again.
+        dockDrawnAt
         val from = root.bounds(dock)
         val to = root.bounds(page)
         return track.place(from, to, progress) ?: foot

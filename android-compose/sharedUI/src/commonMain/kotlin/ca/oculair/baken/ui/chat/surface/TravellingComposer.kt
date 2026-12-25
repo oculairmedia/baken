@@ -1,5 +1,8 @@
 package ca.oculair.baken.ui.chat.surface
 
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.TransformOrigin
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ComposerAnchors
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +51,7 @@ internal fun ComposerAnchor(mode: ChatSurfaceMode, fallback: @Composable () -> U
         Modifier.fillMaxWidth().liftAboveKeyboard()
             .testTag(if (page) "composer-page-anchor" else "composer-dock-anchor")
             .onPlaced { if (page) anchors.page = it else anchors.dock = it }
+            .onGloballyPositioned { if (!page) anchors.dockMoved(it) }
             .layout { _, constraints -> layout(constraints.maxWidth, constraints.constrainHeight(anchors.height)) {} },
     )
 }
@@ -95,10 +99,17 @@ private fun ComposerOverlay(
             // column inset with them instead of snapping to a cap halfway through.
             val excess = (area.maxWidth - ChatColumnMaxWidth.roundToPx()).coerceAtLeast(0)
             val inset = if (page) 0f else excess * morph.fraction() / 2f
-            val width = (target.width - 2 * inset).roundToInt().coerceAtLeast(1)
+            // The bar is laid out at its full width and drawn at the scale of the card it grows with.
+            val scale = lerp(anchors.dockScale(coordinates), 1f, morph.fraction())
+            val width = ((target.width - 2 * inset) / scale).roundToInt().coerceAtLeast(1)
             val bar = measured ?: children.single().measure(Constraints.fixedWidth(width))
             anchors.height = bar.height
-            bar.place((target.left + inset).roundToInt(), target.bottom.roundToInt() - bar.height)
+            val top = target.bottom - bar.height * scale
+            bar.placeWithLayer((target.left + inset).roundToInt(), top.roundToInt()) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0f, 0f)
+            }
         }
     }
 }
