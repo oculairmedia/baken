@@ -80421,12 +80421,66 @@ public final class ca/oculair/baken/data/transport/appserver/connection/AppServe
 	public fun <init> (Ljava/lang/String;)V
 }
 
+public abstract interface class ca/oculair/baken/data/transport/appserver/observation/ServerTurnObservation {
+	public abstract fun getRunningServerTurns ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
+public abstract interface class ca/oculair/baken/data/transport/appserver/observation/ServerTurnState {
+}
+
+public final class ca/oculair/baken/data/transport/appserver/observation/ServerTurnState$Idle : ca/oculair/baken/data/transport/appserver/observation/ServerTurnState {
+	public static final field INSTANCE Lca/oculair/baken/data/transport/appserver/observation/ServerTurnState$Idle;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/transport/appserver/observation/ServerTurnState$Running : ca/oculair/baken/data/transport/appserver/observation/ServerTurnState {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-YpHrsOE ()Ljava/lang/String;
+	public final fun copy-QCTpKQc (Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/observation/ServerTurnState$Running;
+	public static synthetic fun copy-QCTpKQc$default (Lca/oculair/baken/data/transport/appserver/observation/ServerTurnState$Running;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/transport/appserver/observation/ServerTurnState$Running;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId-YpHrsOE ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/transport/appserver/observation/ServerTurnState$Unknown : ca/oculair/baken/data/transport/appserver/observation/ServerTurnState {
+	public static final field INSTANCE Lca/oculair/baken/data/transport/appserver/observation/ServerTurnState$Unknown;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/transport/appserver/stop/CapturedDirectStopKt {
+	public static final fun captureDirectStop (Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;)Lca/oculair/baken/data/chat/stop/ChatStop;
+	public static final fun withStopQueueHold (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class ca/oculair/baken/data/transport/appserver/stop/ConversationStop {
 	public final fun buttonWithQueueHold (Lkotlin/jvm/functions/Function2;)Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getButton ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getConversation-EcBLaDw ()Ljava/lang/String;
 	public final fun getRefusals ()Lkotlinx/coroutines/flow/Flow;
 	public final fun stopRunning (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/transport/appserver/stop/ConversationStops {
+	public final fun owner-RBqAleA (Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/stop/ConversationStop;
+}
+
+public final class ca/oculair/baken/data/transport/appserver/stop/ConversationStopsKt {
+	public static final fun createConversationStops (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/transport/appserver/observation/ServerTurnObservation;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;)Lca/oculair/baken/data/transport/appserver/stop/ConversationStops;
+	public static final fun stopRunningReplyWith (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function2;
+}
+
+public final class ca/oculair/baken/data/transport/appserver/stop/PresentedConversationStops {
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/transport/api/IChannelTransport;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/transport/api/IChannelTransport;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun close ()V
+	public final fun observeStop-VbqMIXY (Ljava/lang/String;Ljava/lang/String;)Lkotlinx/coroutines/flow/StateFlow;
+	public final fun stopOwner-RBqAleA (Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/transport/appserver/stop/ConversationStop;
 }
 
 public final class ca/oculair/baken/data/transport/appserver/stop/SessionChatStops {

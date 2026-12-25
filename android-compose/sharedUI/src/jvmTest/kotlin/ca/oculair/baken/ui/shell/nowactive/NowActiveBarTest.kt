@@ -1,11 +1,16 @@
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
+
 package ca.oculair.baken.ui.shell.nowactive
+
+import ca.oculair.baken.data.chat.stop.ChatStop
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -57,7 +62,8 @@ class NowActiveBarTest {
         var opened = 0
         setContent {
             MaterialTheme {
-                NowActiveIdentity(state(), NowActiveBarActions(onOpenConversation = { opened++ }, onJumpToBackgroundWork = {}))
+                val actions = NowActiveBarActions({ opened++ }, {}, ChatStop.Hidden)
+                NowActiveIdentity(state(), actions)
             }
         }
         onNodeWithText("Conversation nv-190").assertExists()
@@ -77,21 +83,42 @@ class NowActiveBarTest {
     }
 
     @Test
-    fun theStopButtonShowsOnlyWhileARunIsLiveAndStopsIt() = runComposeUiTest {
-        var status by mutableStateOf(NowActiveStatus.Thinking)
+    fun stoppingIsDisabledAndNamedWithoutRetryInstructions() = runComposeUiTest {
+        var presses = 0
+        var stop by mutableStateOf<ChatStop>(ChatStop.Stopping)
+        val offer = object : ChatStop.Offered {
+            override fun press() { presses++ }
+        }
+        setContent { MaterialTheme { NowActiveRunControls(state(), NowActiveBarActions({}, {}, stop)) } }
+        onNodeWithTag(NowActiveBarTags.STOP).assertExists().assertIsNotEnabled().performClick()
+        onNode(hasContentDescription("Stopping run")).assertExists()
+        runOnIdle { assertEquals(0, presses); stop = offer }
+        onNodeWithTag(NowActiveBarTags.STOP).performClick()
+        runOnIdle { assertEquals(1, presses) }
+    }
+
+    @Test
+    fun theStopButtonFollowsTheOfferedControl() = runComposeUiTest {
+        var showStop by mutableStateOf(true)
         var stops = 0
-        val actions = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = {}, onStopRun = { stops++ })
-        setContent { MaterialTheme { NowActiveRunControls(state(status), actions) } }
+        val actions = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = {}, stop = object : ChatStop.Offered {
+            override fun press() { stops++ }
+        })
+        setContent {
+            MaterialTheme {
+                NowActiveRunControls(state(NowActiveStatus.Thinking), if (showStop) actions else NowActiveBarActions.None)
+            }
+        }
         onNodeWithTag(NowActiveBarTags.STOP).performClick()
         runOnIdle { assertEquals(1, stops) }
-        status = NowActiveStatus.Idle
+        showStop = false
         onNodeWithTag(NowActiveBarTags.STOP).assertDoesNotExist()
     }
 
     @Test
     fun theBackgroundWorkChipNamesTheAgentAndJumpsToIt() = runComposeUiTest {
         var jumped = false
-        val actions = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = { jumped = true })
+        val actions = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = { jumped = true }, stop = ChatStop.Hidden)
         setContent { MaterialTheme { NowActiveRunControls(state(backgroundWorkAgentName = "Scout"), actions) } }
         onNodeWithText("Scout is working").assertExists()
         onNodeWithTag(NowActiveBarTags.BACKGROUND_WORK).performClick()

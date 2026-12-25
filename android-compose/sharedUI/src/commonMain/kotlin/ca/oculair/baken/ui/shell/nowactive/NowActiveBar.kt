@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.shell.nowactive
 
+import ca.oculair.baken.data.chat.stop.ChatStop
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -59,11 +61,11 @@ data class NowActiveBarActions(
     val onOpenConversation: () -> Unit,
     /** Jump to the conversation doing background work (chip click). */
     val onJumpToBackgroundWork: () -> Unit,
-    /** Interrupt the pinned conversation's in-flight run (stop button). */
-    val onStopRun: () -> Unit = {},
+    /** Exact Stop for hosts that observe the displayed reply. */
+    val stop: ChatStop,
 ) {
     companion object {
-        val None = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = {})
+        val None = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = {}, stop = ChatStop.Hidden)
     }
 }
 
@@ -160,8 +162,10 @@ fun NowActiveRunControls(state: NowActiveBarState, actions: NowActiveBarActions,
         state.backgroundWorkAgentName?.let { name ->
             BackgroundWorkChip(agentName = name, onClick = actions.onJumpToBackgroundWork)
         }
-        if (state.status.isLiveRun) {
-            StopRunButton(stopping = state.status == NowActiveStatus.Stopping, onClick = actions.onStopRun)
+        when (val stop = actions.stop) {
+            ChatStop.Hidden -> Unit
+            ChatStop.Stopping -> StopRunButton(stopping = true, onClick = {})
+            is ChatStop.Offered -> StopRunButton(stopping = false, onClick = stop::press)
         }
     }
 }
@@ -171,10 +175,11 @@ private fun StopRunButton(stopping: Boolean, onClick: () -> Unit) {
     LettaIconButton(
         icon = LettaButtonIcon(
             imageVector = Icons.Outlined.StopCircle,
-            contentDescription = if (stopping) "Stopping run — click again to force stop" else "Stop run",
+            contentDescription = if (stopping) "Stopping run" else "Stop run",
             glyph = LettaIconStyle(tint = MaterialTheme.colorScheme.error),
         ),
         onClick = onClick,
+        enabled = !stopping,
         modifier = Modifier.testTag(NowActiveBarTags.STOP),
     )
 }

@@ -7,13 +7,27 @@ import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal sealed interface ServerTurnState {
+/** Authoritative turn knowledge for one App Server runtime on the current connection. */
+sealed interface ServerTurnState {
+    /** No current authority to stop or declare the runtime idle. */
     data object Unknown : ServerTurnState
+    /** The server reported that no turn is running. */
     data object Idle : ServerTurnState
+    /**
+     * The server identified the exact running turn.
+     * @property id The turn a Stop must name.
+     */
     data class Running(val id: AppServerTurnId) : ServerTurnState
+}
+
+/** Read-only turn observations, keyed by runtime; an absent runtime is unknown. */
+interface ServerTurnObservation {
+    /** Exact turn knowledge from status and terminal frames. */
+    val runningServerTurns: StateFlow<Map<AppServerRuntimeScope, ServerTurnState>>
 }
 
 internal class ObservedServerTurns {

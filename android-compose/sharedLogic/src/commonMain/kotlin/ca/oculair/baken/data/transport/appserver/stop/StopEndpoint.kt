@@ -4,6 +4,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.transport.api.IChannelTransport
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse
 import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -25,9 +26,12 @@ internal interface StopEndpoint {
 }
 
 internal class ChannelStopEndpoint(
-    private val transport: IChannelTransport,
+    private val adminRpc: suspend (String, JsonObject) -> AdminRpcResponse,
     private val refresh: suspend (AgentId, ConversationId) -> Unit,
 ) : StopEndpoint {
+    constructor(transport: IChannelTransport, refresh: suspend (AgentId, ConversationId) -> Unit) :
+        this({ method, params -> transport.adminRpc(method, "", params.toString()) }, refresh)
+
     override suspend fun resync(agent: AgentId, conversation: ConversationId) = refresh(agent, conversation)
 
     override suspend fun stop(
@@ -43,7 +47,7 @@ internal class ChannelStopEndpoint(
             put("op", "stop")
             put("turn", turn.value)
         }
-        val reply = runCatching { transport.adminRpc("turn.command", "", params.toString()) }.getOrElse {
+        val reply = runCatching { adminRpc("turn.command", params) }.getOrElse {
             currentCoroutineContext().ensureActive()
             return StopAnswer.Pending
         }

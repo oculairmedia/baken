@@ -1,5 +1,10 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.chat.stop.ChatStop
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+
 import androidx.compose.runtime.snapshotFlow
 import ca.oculair.baken.data.a2ui.A2uiAction
 import ca.oculair.baken.data.chat.runtime.ChatStreamingPresence
@@ -68,7 +73,14 @@ internal class DesktopChatSessionPort(
         }) { state, _ -> state.projectWorkspace(owner, controller.isTargetCurrent()) },
             { controller.state.value.projectWorkspace(owner, controller.isTargetCurrent()) })
     } ?: controller.state
-    /** Shared conversation extensions, including the window-retained active-turn owner. */
+    private fun stopTarget(state: DesktopChatSurfaceState) = state.selectedConversation.takeIf { controller.isSelectionCurrent() }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val stop: StateFlow<ChatStop> = DerivedStateFlow(
+        surface.map(::stopTarget).distinctUntilChanged().flatMapLatest(controller::observeStop),
+        { controller.observeStop(stopTarget(surface.value)).value },
+    )
+
     private val options = TimelineChatSessionOptions(
         workingDirectory = controller.workingDirectory,
         permissionModes = GatewayPermissionModes(
@@ -91,9 +103,7 @@ internal class DesktopChatSessionPort(
     )
     private val extensions = ChatSessionExtensions(options, scope)
     init { controller.models.bindCatalog(bindings.modelCatalog, follow = scope) }
-    fun updateHostInputs(inputs: ChatComposerHostInputs) {
-        hostInputs.value = inputs
-    }
+    fun updateHostInputs(inputs: ChatComposerHostInputs) { hostInputs.value = inputs }
     override val uiState: StateFlow<ChatUiState> = DerivedStateFlow(
         combine(
             timelineInputs().runningFold(null as ChatUiState?) { previous, inputs -> desktopChatUiState(inputs, previous) }
@@ -129,7 +139,6 @@ internal class DesktopChatSessionPort(
         onSetFontScale = bindings.onSetFontScale,
     )
 
-    /** Follows the controller and the shared extension sources across selection changes. */
     override val capabilities: StateFlow<ChatSurfaceCapabilities> = combine(
         controller.approvals.canSubmitApprovals,
         controller.canonicalPresentation,
@@ -189,10 +198,7 @@ internal fun desktopCapabilities(approvals: Boolean, paged: Boolean) = ChatSurfa
     goals = false,
 )
 
-/**
- * The port's flows run only while the page collects them, so a port left behind by a controller
- * change stops on its own instead of needing a scope of its own to cancel.
- */
+/** Grace period before stopping the page's flow subscriptions. */
 private const val STOP_TIMEOUT_MS = 5_000L
 
 /** [ChatActions] forwarded to [DesktopChatController]; the extension points answer the rest. */
@@ -203,27 +209,19 @@ internal class DesktopChatActions(
     private val onSetFontScale: (Float) -> Unit = {},
 ) : ChatExtensionActions(options, state) {
     override fun updateComposerText(text: String) { if (controller.canEditDraft()) controller.updateComposerText(text) }
-
     override fun send() = controller.sendOrBranch()
-
-    /** A draft-free send: the user's draft and staged images stay exactly as they are. */
     override fun sendText(text: String) = controller.sendText(text)
-
     override fun attachImage(image: MessageContentPart.Image) { if (controller.canEditDraft()) controller.attachImage(image) }
-
     override fun removeAttachment(index: Int) { if (controller.canEditDraft()) controller.removeImageAttachment(index) }
-
     override fun reportComposerError(message: String) = controller.showComposerError(message)
-
     override fun clearComposerError() {
         backgroundProcessErrorClear?.invoke()
         controller.clearComposerError()
     }
-
     override fun stopRun() {
-        if (controller.isSelectionCurrent()) controller.state.value.selectedConversationId?.let(controller::stopActiveRun)
+        if (!controller.isSelectionCurrent()) return
+        (controller.observeStop(controller.state.value.selectedConversation).value as? ChatStop.Offered)?.press()
     }
-
     override fun submitApproval(answer: ChatApprovalAnswer) {
         // A second press while the first answer is in flight must not answer twice.
         if (answer.requestId in controller.approvals.submittingApprovals.value) return
@@ -231,8 +229,6 @@ internal class DesktopChatActions(
             controller.submitApproval(answer)
         }
     }
-
     override fun retryLoad() = controller.retryConnection()
-
     override fun setFontScale(scale: Float) = onSetFontScale(scale)
 }

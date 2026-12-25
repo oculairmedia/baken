@@ -7012,19 +7012,19 @@ final class ca.oculair.baken.ui.shell.modules/ShellModules { // ca.oculair.baken
 }
 
 final class ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions { // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions|null[0]
-    constructor <init>(kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/Unit> = ...) // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.<init>|<init>(kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Unit>){}[0]
+    constructor <init>(kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/Unit>, ca.oculair.baken.data.chat.stop/ChatStop) // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.<init>|<init>(kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Unit>;ca.oculair.baken.data.chat.stop.ChatStop){}[0]
 
     final val onJumpToBackgroundWork // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.onJumpToBackgroundWork|{}onJumpToBackgroundWork[0]
         final fun <get-onJumpToBackgroundWork>(): kotlin/Function0<kotlin/Unit> // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.onJumpToBackgroundWork.<get-onJumpToBackgroundWork>|<get-onJumpToBackgroundWork>(){}[0]
     final val onOpenConversation // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.onOpenConversation|{}onOpenConversation[0]
         final fun <get-onOpenConversation>(): kotlin/Function0<kotlin/Unit> // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.onOpenConversation.<get-onOpenConversation>|<get-onOpenConversation>(){}[0]
-    final val onStopRun // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.onStopRun|{}onStopRun[0]
-        final fun <get-onStopRun>(): kotlin/Function0<kotlin/Unit> // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.onStopRun.<get-onStopRun>|<get-onStopRun>(){}[0]
+    final val stop // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.stop|{}stop[0]
+        final fun <get-stop>(): ca.oculair.baken.data.chat.stop/ChatStop // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.stop.<get-stop>|<get-stop>(){}[0]
 
     final fun component1(): kotlin/Function0<kotlin/Unit> // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.component1|component1(){}[0]
     final fun component2(): kotlin/Function0<kotlin/Unit> // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.component2|component2(){}[0]
-    final fun component3(): kotlin/Function0<kotlin/Unit> // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.component3|component3(){}[0]
-    final fun copy(kotlin/Function0<kotlin/Unit> = ..., kotlin/Function0<kotlin/Unit> = ..., kotlin/Function0<kotlin/Unit> = ...): ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.copy|copy(kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Unit>){}[0]
+    final fun component3(): ca.oculair.baken.data.chat.stop/ChatStop // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.component3|component3(){}[0]
+    final fun copy(kotlin/Function0<kotlin/Unit> = ..., kotlin/Function0<kotlin/Unit> = ..., ca.oculair.baken.data.chat.stop/ChatStop = ...): ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.copy|copy(kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Unit>;ca.oculair.baken.data.chat.stop.ChatStop){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.ui.shell.nowactive/NowActiveBarActions.toString|toString(){}[0]

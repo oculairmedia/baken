@@ -48,17 +48,14 @@ class DesktopCanonicalTimelineHost(
         // page but not send is a transcript the user cannot reply in, and nothing downstream would
         // report that as broken.
         val coordinators = DesktopCanonicalChatSend(
-            send.frameSource, DesktopCanonicalSendBindings(
+            DesktopCanonicalSendBindings(
                 runtimeFor = ::runtimeFor,
+                stopOwner = controller.stops::stopOwner,
                 bridge = WsChatBridge(send.frameSource),
                 conversationRepository = send.conversationRepository,
                 scope = send.scope,
                 activeConfig = send.activeConfig,
                 surface = controller.sendSurface,
-                // The draft is already consumed and the composer cleared by the reducer before the
-                // coordinator sees the send, so there is nothing left to clear here.
-                clearComposerAfterSend = {},
-                activeConversationId = { controller.state.value.selectedConversationId },
                 setActiveConversationId = { conversationId ->
                     // Only a conversation the coordinator CREATED differs from the selection.
                     // Reselecting the current one would cancel and reopen the presentation on every
@@ -67,9 +64,6 @@ class DesktopCanonicalTimelineHost(
                         controller.selectConversation(conversationId)
                     }
                 },
-                // Selecting the conversation is what opens its presentation on this route, so the
-                // observer the Android host starts here already exists by the time this is called.
-                startTimelineObserver = {},
                 clientVersion = send.clientVersion,
             ),
         )

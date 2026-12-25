@@ -7,8 +7,8 @@ import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.transport.WsChatBridge
-import ca.oculair.baken.data.transport.api.IChannelTransport
-import ca.oculair.baken.data.transport.appserver.stop.SessionChatStops
+import ca.oculair.baken.data.transport.appserver.stop.ConversationStop
+import ca.oculair.baken.data.transport.appserver.stop.stopRunningReplyWith
 import ca.oculair.baken.desktop.chat.DesktopChatSendSurface
 import ca.oculair.baken.desktop.chat.DesktopChatSendUiSink
 import java.util.UUID
@@ -17,15 +17,13 @@ import kotlinx.coroutines.CoroutineScope
 /** What a coordinator needs from the app that is not the agent it is being built for. */
 internal class DesktopCanonicalSendBindings(
     val runtimeFor: (TimelineTransport) -> DesktopCanonicalTimelineRuntime,
+    val stopOwner: (AgentId, ConversationId) -> ConversationStop?,
     val bridge: WsChatBridge,
     val conversationRepository: () -> IConversationRepository,
     val scope: CoroutineScope,
     val activeConfig: () -> LettaConfig?,
     val surface: DesktopChatSendSurface,
-    val clearComposerAfterSend: () -> Unit,
-    val activeConversationId: () -> String?,
     val setActiveConversationId: (String) -> Unit,
-    val startTimelineObserver: (String) -> Unit,
     val clientVersion: () -> String,
 )
 
@@ -38,8 +36,7 @@ internal class DesktopCanonicalSendBindings(
  * with an agent id and a writer captured for that agent, and a captured writer must never answer
  * for a conversation owned by another.
  */
-internal class DesktopCanonicalChatSend(transport: IChannelTransport, private val bindings: DesktopCanonicalSendBindings) {
-    private val stops = SessionChatStops(transport, bindings.scope)
+internal class DesktopCanonicalChatSend(private val bindings: DesktopCanonicalSendBindings) {
     private val coordinators = mutableMapOf<Key, ChatSendCoordinator>()
 
     /**
@@ -59,14 +56,14 @@ internal class DesktopCanonicalChatSend(transport: IChannelTransport, private va
             timelineRepository = bindings.runtimeFor(timelineTransport).writer(agentId, bindings.scope),
             conversationRepository = bindings.conversationRepository(),
             ui = DesktopChatSendUiSink(bindings.surface),
-            clearComposerAfterSend = bindings.clearComposerAfterSend,
-            activeConversationId = bindings.activeConversationId,
+            clearComposerAfterSend = {}, // The reducer already cleared the composer.
+            activeConversationId = bindings.surface::selectedConversationId,
             setActiveConversationId = bindings.setActiveConversationId,
-            startTimelineObserver = bindings.startTimelineObserver,
+            startTimelineObserver = {}, // Selecting the conversation already opened its presentation.
             clientVersion = bindings.clientVersion,
-            prepareConversation = { stops.owner(AgentId(agentId), ConversationId(it)) },
+            prepareConversation = { bindings.stopOwner(AgentId(agentId), ConversationId(it)) },
             otidGenerator = { "${ca.oculair.baken.data.model.IdFormats.COMPOSER_MESSAGE_PREFIX}desktop-${UUID.randomUUID()}" },
-        ).also { it.stopRunningReply = { conversation -> stops.owner(AgentId(agentId), conversation).stopRunning() } }
+        ).also { it.stopRunningReply = stopRunningReplyWith { chat -> bindings.stopOwner(AgentId(agentId), chat) } }
     }
 
     private data class Key(val agentId: String, val timelineTransport: TimelineTransport)
