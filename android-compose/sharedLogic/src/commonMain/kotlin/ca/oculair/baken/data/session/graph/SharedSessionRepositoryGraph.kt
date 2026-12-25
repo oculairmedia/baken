@@ -118,11 +118,6 @@ class SharedSessionRepositoryGraph(
             if (archived) activeTurns.heldFeeds.clear()
         }
 
-        override suspend fun setConversationArchived(id: String, agentId: String, archived: Boolean) {
-            host.conversationRepository.setConversationArchived(id, agentId, archived)
-            if (archived) activeTurns.heldFeeds.clear()
-        }
-
         override suspend fun deleteConversation(
             id: ca.oculair.baken.data.model.ConversationId,
             agentId: ca.oculair.baken.data.model.AgentId,

@@ -59,7 +59,11 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
 
     private var sequence = 0
     private var session: HeldFeeds? = null
-    private inner class Journal(device: FeedLink, override val backend: String?, override val feeds: HeldFeeds) : FeedLink by device, FeedBackend {
+    private inner class Journal(
+        device: FeedLink,
+        override val backend: String?,
+        override val feeds: HeldFeeds,
+    ) : FeedLink by device, FeedBackend {
         val log = MutableList(1200) { text("cm-1", "lm-1", "Hello", it + 1) }
         val offsets = mutableListOf<Int>()
         var delivered = 0

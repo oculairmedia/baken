@@ -133,7 +133,7 @@ class SharedNavDrawerViewModel @Inject constructor(
 
     fun setConversationArchived(conversation: ConversationId, agent: AgentId, archived: Boolean) =
         run("Couldn't ${if (archived) "archive" else "restore"} the chat") {
-            (it?.conversationRepository ?: sources.conversations).setConversationArchived(conversation.value, agent.value, archived)
+            (it?.conversationRepository ?: sources.conversations).setConversationArchived(conversation, agent, archived)
         }
 
     fun setAgentPinned(agent: AgentId, pinned: Boolean) = run("Couldn't ${if (pinned) "pin" else "unpin"} the agent") {
