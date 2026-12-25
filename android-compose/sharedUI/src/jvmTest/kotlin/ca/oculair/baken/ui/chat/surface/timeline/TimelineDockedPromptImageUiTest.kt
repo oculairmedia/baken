@@ -120,8 +120,10 @@ class TimelineDockedPromptImageUiTest {
     private val inPinnedCopy = hasAnyAncestor(hasTestTag(ChatTimelineTags.PINNED_PROMPT))
 
     /** The pinned copy's image grid, in root px; null while nothing is pinned. */
-    private fun ComposeUiTest.pinnedImage(): Rect? = onAllNodes(hasTestTag(ChatRowTestTags.IMAGE_GRID) and inPinnedCopy, useUnmergedTree = true)
-        .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+    private fun ComposeUiTest.pinnedImage(): Rect? = onAllNodes(
+        hasTestTag(ChatRowTestTags.IMAGE_GRID) and inPinnedCopy,
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
 
     /** The prompt row's own image grid in the list (hidden while the copy stands in for it). */
     private fun ComposeUiTest.rowImage(): Rect? = onAllNodes(
