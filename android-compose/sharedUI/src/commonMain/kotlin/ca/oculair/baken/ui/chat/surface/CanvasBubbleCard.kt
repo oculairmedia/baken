@@ -10,12 +10,12 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.runtime.DisposableEffect
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.CardPop
 import ca.oculair.baken.ui.theme.ChatExpressiveMotion
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.easeBodyHeight
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -171,14 +171,17 @@ internal fun BubbleCardLayer(bubble: TouchBubble, agentName: String, anchor: Bub
 @Immutable
 private class CardLook(val headOnRight: Boolean, val below: Boolean, val motion: ChatRowMotion, val reduced: Boolean)
 
+/** Shared with the live composer: its reservation is needed before card placement. */
+internal fun Density.bubbleWidth(width: Int): Int =
+    minOf(width - 2 * ChatHeadDimens.edgeMargin.roundToPx(), ChatHeadDimens.cardMaxWidth.roundToPx()).coerceAtLeast(0)
+
 /** Measures the card within the width and the share of the height it may take, and places it by the head. */
 @Composable
 private fun cardLayout(anchor: BubbleAnchor, below: Boolean): Modifier {
     val anchors = LocalAnchors.current
     return Modifier.layout { measurable, constraints ->
         val area = IntSize(constraints.maxWidth, constraints.maxHeight)
-        val margin = ChatHeadDimens.edgeMargin.roundToPx()
-        val maxWidth = minOf(area.width - 2 * margin, ChatHeadDimens.cardMaxWidth.roundToPx()).coerceAtLeast(0)
+        val maxWidth = bubbleWidth(area.width)
         val maxHeight = (area.height * ChatHeadDimens.cardMaxHeightFraction).roundToInt().coerceAtLeast(0)
         val placeable = measurable.measure(Constraints(minWidth = maxWidth, maxWidth = maxWidth, maxHeight = maxHeight))
         layout(area.width, area.height) {
@@ -209,8 +212,8 @@ private fun BubbleCard(bubble: TouchBubble, agentName: String, look: CardLook) {
         shadowElevation = ChatSurfaceDimens.dockedReplyElevation,
         border = BorderStroke(LettaDimens.Stroke.hairline, scheme.outlineVariant.copy(alpha = LettaDimens.Alpha.hairline)),
     ) {
-        // A reply streaming in, or the recents arriving, grows the card instead of jumping it.
-        Column(Modifier.animateContentSize(look.motion.contentSize())) {
+        // The weighted body regains space as the keyboard recedes. Animating that constraint lags the bar.
+        Column {
             BubbleCardHeader(agentName, onCollapse = bubble.state::collapse)
             BubbleCardBody(bubble, look, Modifier.weight(1f, fill = false))
             bubble.composer()
@@ -247,7 +250,7 @@ private fun BubbleCardBody(bubble: TouchBubble, look: CardLook, modifier: Modifi
     val recents = bubble.recents
     AnimatedContent(
         targetState = recents?.state?.recentsOpen == true,
-        modifier = modifier,
+        modifier = if (look.reduced) modifier else modifier.easeBodyHeight(look.motion.contentSize()),
         transitionSpec = { bodySwap(look.reduced) },
         label = "bubbleCardBody",
     ) { showRecents ->
@@ -265,7 +268,7 @@ private fun BubbleCardBody(bubble: TouchBubble, look: CardLook, modifier: Modifi
     }
 }
 
-/** A crossfade; the card's own content-size animation carries the change of height. */
+/** Crossfade content without delaying the height imposed by the keyboard. */
 private fun bodySwap(reduced: Boolean): ContentTransform {
     if (reduced) return ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
     val fade = tween<Float>(LettaMotionTokens.CHIP_MILLIS)

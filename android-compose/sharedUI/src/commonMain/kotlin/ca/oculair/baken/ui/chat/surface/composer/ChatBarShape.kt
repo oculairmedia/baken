@@ -14,13 +14,17 @@ import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
 
 @Composable
-internal fun barShape(surface: BarSurface, radius: Dp): Shape {
+internal fun barShape(surface: BarSurface, radius: Dp): Shape = barShape(surface) { radius }
+
+@Composable
+internal fun barShape(surface: BarSurface, corner: () -> Dp): Shape {
     val travel = LocalBarTravel.current
     val flush = barPlacement(null, false) == BarPlacement.Flush
-    return remember(radius, flush, travel, surface.placement) {
+    return remember(corner, flush, travel, surface.placement) {
         object : Shape {
             override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
                 val page = travel?.invoke() ?: if (surface.placement == BarPlacement.Flush) 1f else 0f
+                val radius = corner()
                 val foot = if (flush) radius * (1f - page) else radius
                 return RoundedCornerShape(radius, radius, foot, foot).createOutline(size, layoutDirection, density)
             }

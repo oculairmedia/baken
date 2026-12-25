@@ -87,17 +87,22 @@ internal fun lettaFieldBorder(state: LettaFieldState): BorderStroke {
  * [corner]s and fades out towards both, a little stronger while the field is focused.
  */
 @Composable
-internal fun Modifier.lettaFieldTopLine(state: LettaFieldState, corner: Dp): Modifier {
+internal fun Modifier.lettaFieldTopLine(
+    state: LettaFieldState,
+    corner: () -> Dp,
+    landing: androidx.compose.runtime.State<Float?>?,
+    tracking: Boolean,
+): Modifier {
     val scheme = MaterialTheme.colorScheme
     val focused = state == LettaFieldState.Focus
-    val color = easedFieldColor(
-        if (focused) scheme.primary.copy(alpha = LettaFieldTokens.TOP_LINE_FOCUS_ALPHA)
-        else scheme.outlineVariant.copy(alpha = LettaFieldTokens.REST_ALPHA),
-    )
+    val engaged = scheme.primary.copy(alpha = LettaFieldTokens.TOP_LINE_FOCUS_ALPHA)
+    val rest = scheme.outlineVariant.copy(alpha = LettaFieldTokens.REST_ALPHA)
+    val fallback = androidx.compose.runtime.key(tracking) { easedFieldColor(if (focused) engaged else rest) }
     return drawWithContent {
+        val color = landing?.value?.let { androidx.compose.ui.graphics.lerp(rest, engaged, it) } ?: fallback
         drawContent()
         val height = LettaFieldTokens.border.toPx()
-        val inset = corner.toPx().coerceAtMost(size.width / 2)
+        val inset = corner().toPx().coerceAtMost(size.width / 2)
         val line = Brush.horizontalGradient(
             listOf(color.copy(alpha = 0f), color, color, color.copy(alpha = 0f)),
             startX = inset,

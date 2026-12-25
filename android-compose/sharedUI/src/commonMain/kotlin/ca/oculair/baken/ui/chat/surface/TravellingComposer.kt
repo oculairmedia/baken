@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.TransformOrigin
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.CardClip
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ComposerAnchors
@@ -54,6 +55,17 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, fo
     }
 }
 
+/**
+ * The bar's width where it is known before the bar has a place: the whole page, or a settled touch card. Its height is
+ * then published while measuring, so the space reserved for it is never a frame late. Null while it travels, and for docks
+ * of a free size.
+ */
+private fun Density.settledWidth(areaWidth: Int, page: Boolean, settledCard: Boolean): Int? = when {
+    page -> areaWidth
+    settledCard -> bubbleWidth(areaWidth).coerceAtLeast(1)
+    else -> null
+}
+
 /** [footLift] is the full chat's: how far above the window bottom travel ends. */
 @Composable
 private fun ComposerOverlay(
@@ -71,7 +83,8 @@ private fun ComposerOverlay(
     val root = Modifier.fillMaxSize().then(semantics)
     Layout({ Box(Modifier.testTag("composer-live-stack")) { content() } }, root) { children, area ->
         val page = morph.fraction() == 1f && !morph.morphing
-        val measured = if (page) children.single().measure(Constraints.fixedWidth(area.maxWidth)) else null
+        val settledCard = anchors.pop != null && !hidden && !morph.morphing
+        val measured = settledWidth(area.maxWidth, page, settledCard)?.let { children.single().measure(Constraints.fixedWidth(it)) }
         if (measured != null) anchors.height = measured.height
         val panelBounds = panel?.invoke(this, area)
         layout(area.maxWidth, area.maxHeight) {

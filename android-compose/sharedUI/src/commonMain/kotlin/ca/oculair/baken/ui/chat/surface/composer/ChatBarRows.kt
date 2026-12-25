@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.WindowInsets
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.isTracking
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalKeyboardLanding
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.focusGroup
@@ -85,12 +87,22 @@ private val TouchSpacing = ChatBarSpacing(
 )
 
 /** Something is typed or attached: such a bar never goes back to rest by itself. */
-private val ComposerModel.holdsDraft: Boolean get() = composer.text.isNotEmpty() || composer.hasPayload
+internal val ComposerModel.holdsDraft: Boolean get() = composer.text.isNotEmpty() || composer.hasPayload
+
+private fun Boolean.toProgress() = if (this) 1f else 0f
 
 /** 0 at rest, 1 expanded, and on the way in between; reduced motion jumps. */
 @Composable
-private fun chatBarProgress(expanded: Boolean): State<Float> = animateFloatAsState(
-    if (expanded) 1f else 0f,
+private fun chatBarProgress(expanded: Boolean): State<Float> {
+    val landing = LocalKeyboardLanding.current
+    val tracking = landing.isTracking()
+    val fallback = if (tracking) rememberUpdatedState(expanded.toProgress()) else springProgress(expanded)
+    return remember(landing, fallback) { derivedStateOf { landing?.value ?: fallback.value } }
+}
+
+@Composable
+private fun springProgress(expanded: Boolean): State<Float> = animateFloatAsState(
+    expanded.toProgress(),
     if (LocalReducedMotion.current) snap() else ChatExpressiveMotion.defaultSpatial(),
     label = "chatBarProgress",
 )
