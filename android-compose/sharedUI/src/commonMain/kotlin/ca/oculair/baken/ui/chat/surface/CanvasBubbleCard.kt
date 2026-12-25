@@ -10,10 +10,8 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.runtime.DisposableEffect
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.CardPop
 import ca.oculair.baken.ui.theme.ChatExpressiveMotion
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.easeBodyHeight
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -250,12 +248,9 @@ private fun BubbleCardHeader(agentName: String, onCollapse: () -> Unit) {
 @Composable
 private fun BubbleCardBody(bubble: TouchBubble, look: CardLook, modifier: Modifier) {
     val recents = bubble.recents
-    // The weighted viewport clamps immediately. Inside it, each list has its own finite height
-    // cap, so only the content changes size. Keep the latest reply visible in a short viewport.
-    val viewport = modifier.verticalScroll(rememberScrollState(), reverseScrolling = recents?.state?.recentsOpen != true)
     AnimatedContent(
         targetState = recents?.state?.recentsOpen == true,
-        modifier = if (look.reduced) viewport else viewport.animateContentSize(look.motion.contentSize()),
+        modifier = if (look.reduced) modifier else modifier.easeBodyHeight(look.motion.contentSize()),
         transitionSpec = { bodySwap(look.reduced) },
         label = "bubbleCardBody",
     ) { showRecents ->

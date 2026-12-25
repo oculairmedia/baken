@@ -136,6 +136,9 @@ class TouchCanvasDockUiTest {
     @Test
     fun withoutACanvasTheBarsChevronOpensTheChat() = runComposeUiTest {
         val harness = show(Port(), ChatSurfacePresentation.CanvasFirst, withCanvas = false)
+        val window = onRoot().fetchSemanticsNode().boundsInRoot
+        val bar = onNodeWithTag(ComposerTestTags.TOUCH_BAR).fetchSemanticsNode()
+        assertTrue(bar.positionInRoot.y + bar.size.height <= window.bottom)
         onNodeWithTag(ComposerTestTags.TOUCH_RESTORE).performClick()
         assertEquals(listOf<ChatSurfaceIntent>(ChatSurfaceIntent.Expand), harness.intents)
     }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.geometry.Rect
 import ca.oculair.baken.ui.host.LettaHost
@@ -57,30 +58,7 @@ class ChatKeyboardLandingTest {
 
     private fun exercise(card: Boolean = false, reduced: Boolean = false, text: String = "", rest: Rest = Rest.Keyboard) =
         runDesktopComposeUiTest(width = 390, height = 844) {
-            val history = List(if (rest == Rest.Drag) 30 else 0) {
-                UiMessage(id = "m$it", role = "user", content = "message $it", timestamp = "2026-09-30T18:02:00Z")
-            }
-            val ready = ChatUiState(
-                conversationState = ConversationState.Ready("conv"), isLoadingMessages = false, messages = history.toPersistentList(),
-            )
-            val port = ChatSurfaceUiTest.TestPort(ready, ChatComposerUiState(text = text, canSend = true))
-            setContent {
-                ProvideLettaHost(LettaHost.Touch) {
-                    CompositionLocalProvider(
-                        LocalReducedMotion provides reduced,
-                        LocalChatSurfaceImeInsets provides WindowInsets(bottom = current.dp),
-                        LocalImeEndpoints provides ImeEndpoints(WindowInsets(bottom = 300.dp), WindowInsets(bottom = target.dp)),
-                    ) {
-                        MaterialTheme {
-                            ChatSurface(
-                                port, if (card) ChatSurfacePresentation.CanvasFirst else ChatSurfacePresentation.ChatFirst,
-                                {}, ChatSurfaceHost(), canvas = { Box(Modifier.fillMaxSize()) },
-                            )
-                        }
-                    }
-                }
-            }
-            if (card) onNodeWithTag(TOUCH_HEAD_TAG).performClick()
+            val port = showChat(card, reduced, text, rest)
             val bar = onNodeWithTag(ComposerTestTags.TOUCH_BAR)
             val panel = if (card) onNodeWithTag(BUBBLE_CARD_TAG) else bar
             val restingBar = bar.fetchSemanticsNode().boundsInRoot
@@ -101,21 +79,7 @@ class ChatKeyboardLandingTest {
             step(160, 0)
             assertEquals(open, step(300, 300))
             input.assertIsFocused()
-            when (rest) {
-                Rest.Drag -> {
-                    onNodeWithTag(ChatTimelineTags.LIST).performTouchInput { swipeDown() }
-                    mainClock.advanceTimeByFrame()
-                    input.assertIsNotFocused()
-                }
-                Rest.Send -> {
-                    val composer = port.composer as MutableStateFlow<ChatComposerUiState>
-                    runOnIdle { composer.value = composer.value.copy(text = "draft") }
-                    mainClock.advanceTimeBy(300)
-                    onNodeWithTag(ComposerTestTags.SEND).performClick()
-                    runOnIdle { composer.value = composer.value.copy(text = "") }
-                }
-                Rest.Keyboard -> Unit
-            }
+            startRest(rest, port, if (card) ComposerTestTags.DOCKED_INPUT else ComposerTestTags.INPUT)
             repeat(6) { assertEquals(open, step(300, 300)) }
             var previous = open
             for (height in listOf(280, 230, 160, 90, 40, 10, 0)) {
@@ -138,4 +102,50 @@ class ChatKeyboardLandingTest {
                 mainClock.advanceTimeByFrame()
             }
         }
+
+    private fun ComposeUiTest.showChat(card: Boolean, reduced: Boolean, text: String, rest: Rest): ChatSurfaceUiTest.TestPort {
+        val history = List(if (rest == Rest.Drag) 30 else 0) {
+            UiMessage(id = "m$it", role = "user", content = "message $it", timestamp = "2026-09-30T18:02:00Z")
+        }
+        val ready = ChatUiState(
+            conversationState = ConversationState.Ready("conv"), isLoadingMessages = false, messages = history.toPersistentList(),
+        )
+        val port = ChatSurfaceUiTest.TestPort(ready, ChatComposerUiState(text = text, canSend = true))
+        setContent {
+            ProvideLettaHost(LettaHost.Touch) {
+                CompositionLocalProvider(
+                    LocalReducedMotion provides reduced,
+                    LocalChatSurfaceImeInsets provides WindowInsets(bottom = current.dp),
+                    LocalImeEndpoints provides ImeEndpoints(WindowInsets(bottom = 300.dp), WindowInsets(bottom = target.dp)),
+                ) {
+                    MaterialTheme {
+                        ChatSurface(
+                            port, if (card) ChatSurfacePresentation.CanvasFirst else ChatSurfacePresentation.ChatFirst,
+                            {}, ChatSurfaceHost(), canvas = { Box(Modifier.fillMaxSize()) },
+                        )
+                    }
+                }
+            }
+        }
+        if (card) onNodeWithTag(TOUCH_HEAD_TAG).performClick()
+        return port
+    }
+
+    private fun ComposeUiTest.startRest(rest: Rest, port: ChatSurfaceUiTest.TestPort, tag: String) {
+        when (rest) {
+            Rest.Drag -> {
+                onNodeWithTag(ChatTimelineTags.LIST).performTouchInput { swipeDown() }
+                mainClock.advanceTimeByFrame()
+                onNodeWithTag(tag).assertIsNotFocused()
+            }
+            Rest.Send -> {
+                val composer = port.composer as MutableStateFlow<ChatComposerUiState>
+                runOnIdle { composer.value = composer.value.copy(text = "draft") }
+                mainClock.advanceTimeBy(300)
+                onNodeWithTag(ComposerTestTags.SEND).performClick()
+                runOnIdle { composer.value = composer.value.copy(text = "") }
+            }
+            Rest.Keyboard -> Unit
+        }
+    }
 }

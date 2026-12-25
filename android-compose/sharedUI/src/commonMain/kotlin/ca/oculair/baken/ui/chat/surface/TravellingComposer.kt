@@ -95,7 +95,7 @@ private fun ComposerOverlay(
         // height during measure, like the page; only travelling and free-sized docks need placement.
         val fixedWidth = when {
             page -> area.maxWidth
-            touch && !hidden && !morph.morphing -> bubbleWidth(area.maxWidth).coerceAtLeast(1)
+            anchors.pop != null && !hidden && !morph.morphing -> bubbleWidth(area.maxWidth).coerceAtLeast(1)
             else -> null
         }
         val measured = fixedWidth?.let { children.single().measure(Constraints.fixedWidth(it)) }
