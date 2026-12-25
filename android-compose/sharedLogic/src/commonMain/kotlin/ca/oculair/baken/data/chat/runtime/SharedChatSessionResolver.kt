@@ -52,7 +52,7 @@ class SharedChatSessionResolver(
             ca.oculair.baken.data.shell.CurrentFocusChatMode.Exact -> request.exactConversation
             ca.oculair.baken.data.shell.CurrentFocusChatMode.New -> null
             ca.oculair.baken.data.shell.CurrentFocusChatMode.Resume -> {
-                CachedFocus(owner, request, conversations, maxAgeMs).resume(agent, backgroundRefreshScope)
+                conversations.resumeFocus(owner, agent, maxAgeMs, backgroundRefreshScope) { owner.accepts(request) }
             }
         }
     }
