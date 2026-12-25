@@ -117,6 +117,20 @@ class TranscriptCheckpointCacheTest {
     }
 
     @Test
+    fun rowsAppendedDuringTheReadBelongToTheNextOne() = withFile { file ->
+        file.writeText(row(1))
+        val appended = ArrayDeque(listOf(row(2), row(3)))
+        val cache = TranscriptCheckpointCache(32_768, MAX_CACHED_AGENT_CONTEXTS) { it.appendText(appended.removeFirstOrNull().orEmpty()) }
+        assertEquals(1, cache.read(file).context.messages.size)
+        val second = cache.read(file)
+        assertEquals("extended", second.mode)
+        assertEquals(2, second.context.messages.size)
+        val third = cache.read(file)
+        assertEquals("extended", third.mode)
+        assertFull(file, third)
+    }
+
+    @Test
     fun retentionHasCountAndByteBounds() = withFile { file ->
         val second = File(file.parentFile, "second")
         file.writeText(row(1))

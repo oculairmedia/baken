@@ -10,7 +10,7 @@ internal class TranscriptCheckpointCache(
     private val maxInlineChars: Int,
     private val maxEntries: Int,
     private val byteBudget: Long = 128L * 1024 * 1024,
-    private val beforeRead: (File) -> Unit = {},
+    private val beforeScan: (File) -> Unit = {},
 ) {
     internal data class Read(
         val context: LocalTranscriptContext,
@@ -34,14 +34,10 @@ internal class TranscriptCheckpointCache(
 
     private val entries = LinkedHashMap<String, Checkpoint>(16, 0.75f, true)
 
-    private val flights = TranscriptReadFlights<Read>()
+    private val locks = TranscriptLocks()
 
-    fun read(file: File, maxBytes: Long): Read? = flights.read(file.absolutePath, ::sharedRead) {
-        beforeRead(file)
-        readCheckpoint(file, maxBytes)
-    }
-
-    private fun sharedRead(read: Read): Read = Read(read.context, "hit", read.reason)
+    /** A second request for the same file waits, then looks at the file itself: it never gets an older answer. */
+    fun read(file: File, maxBytes: Long): Read? = locks.withLock(file.absolutePath) { readCheckpoint(file, maxBytes) }
 
     private fun readCheckpoint(file: File, maxBytes: Long): Read? {
         val before = attributes(file)
@@ -54,6 +50,7 @@ internal class TranscriptCheckpointCache(
         if (old != null && before.matches(old.stamp)) {
             old.context?.let { return Read(it, "hit", "none") }
         }
+        beforeScan(file)
         val result = tryScan(file, before, old)
         return result ?: readUnstable(file, maxBytes)
     }
@@ -98,8 +95,8 @@ internal class TranscriptCheckpointCache(
         val context = if (end == before.size()) fold.build() else fold.copy().also {
             scanRange(input, ByteRange(end, before.size()), null, it)
         }.build()
-        val after = attributes(file)
-        if (after == null || !before.matches(after)) return null
+        // Rows appended while reading belong to the next call; the stored digest covers exactly what was read.
+        if (!attributes(file).stillHolds(before)) return null
         retain(file.path, Checkpoint(before, end, prefix, fold, context.takeIf { end == before.size() }))
         return Read(
             context, if (resume != null) "extended" else "full", validation.reason,
@@ -189,13 +186,6 @@ internal class TranscriptCheckpointCache(
         return 0
     }
 
-    private fun BasicFileAttributes.matches(other: BasicFileAttributes): Boolean =
-        sameIdentity(other) && size() == other.size() &&
-            lastModifiedTime() == other.lastModifiedTime()
-
-    private fun BasicFileAttributes.sameIdentity(other: BasicFileAttributes): Boolean =
-        fileKey() == other.fileKey() && creationTime() == other.creationTime()
-
     private fun attributes(file: File): BasicFileAttributes? = try {
         Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).takeIf { it.isRegularFile }
     } catch (_: java.nio.file.NoSuchFileException) {
@@ -203,4 +193,17 @@ internal class TranscriptCheckpointCache(
     }
 
     private fun elapsed(start: Long): Long = (System.nanoTime() - start) / 1_000_000
+}
+
+private fun BasicFileAttributes.matches(other: BasicFileAttributes): Boolean =
+    sameIdentity(other) && size() == other.size() && lastModifiedTime() == other.lastModifiedTime()
+
+private fun BasicFileAttributes.sameIdentity(other: BasicFileAttributes): Boolean =
+    fileKey() == other.fileKey() && creationTime() == other.creationTime()
+
+/** True when the file is unchanged since [read], or the same file with something appended. */
+private fun BasicFileAttributes?.stillHolds(read: BasicFileAttributes): Boolean = when {
+    this == null || !sameIdentity(read) -> false
+    size() == read.size() -> lastModifiedTime() == read.lastModifiedTime()
+    else -> size() > read.size()
 }
