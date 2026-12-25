@@ -130,8 +130,8 @@ class ChatSurfaceContinuityTest {
             val bar = onNodeWithTag(ComposerTestTags.DOCKED_BAR).getBoundsInRoot()
             // No companion slot beside the bar: it spans the panel less the composer's side inset.
             onNodeWithTag(ComposerCompanionTags.SLOT).assertDoesNotExist()
-            assertEquals((panel.left + LettaDimens.Space.lg).value, bar.left.value, DP_TOLERANCE, "bar $bar in $panel")
-            assertEquals((panel.right - LettaDimens.Space.lg).value, bar.right.value, DP_TOLERANCE, "bar $bar in $panel")
+            assertEquals((panel.left + LettaDimens.Space.md).value, bar.left.value, DP_TOLERANCE, "bar $bar in $panel")
+            assertEquals((panel.right - LettaDimens.Space.md).value, bar.right.value, DP_TOLERANCE, "bar $bar in $panel")
 
             // The seat stands in the badge, centred on the panel's top edge, half of it above.
             val badge = onNodeWithTag(DOCK_BADGE_TAG).getBoundsInRoot()

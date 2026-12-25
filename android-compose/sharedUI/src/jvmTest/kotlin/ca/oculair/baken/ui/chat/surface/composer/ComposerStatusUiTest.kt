@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
 
 /**
  * The prompt's attached status: the composer's error rides the prompt's top edge with a dismiss, the
- * nearly-full context warning its bottom edge (both on the Touch bar's top edge), and neither shows
+ * nearly-full context warning also its top edge, and neither shows
  * when there is nothing to say.
  */
 class ComposerStatusUiTest {
@@ -76,24 +76,23 @@ class ComposerStatusUiTest {
         assertEquals(1, count(hasText("Failed to send message.") and hasAnyAncestor(hasTestTag(ComposerTestTags.ERROR))))
         val band = onNodeWithTag(ComposerTestTags.ERROR).getUnclippedBoundsInRoot()
         val card = onNodeWithTag(ComposerTestTags.CARD).getUnclippedBoundsInRoot()
-        // The card sits in the band: the band starts above it and the card's bottom is the band's.
         assertTrue(band.top < card.top, "the error line is above the card")
-        assertEquals(band.bottom, card.bottom)
+        assertEquals(band.bottom, card.top)
 
         onNode(hasContentDescription("Dismiss") and hasAnyAncestor(hasTestTag(ComposerTestTags.ERROR))).performClick()
         assertEquals(1, actions.count("clearComposerError"))
     }
 
     @Test
-    fun aNearlyFullContextWindowWarnsUnderThePrompt() = runComposeUiTest {
+    fun aNearlyFullContextWindowWarnsAboveThePrompt() = runComposeUiTest {
         showPanel(composer.copy(contextUsage = usage(used = 92_000)))
 
         waitForCount(hasTestTag(ComposerTestTags.CONTEXT_WARNING), 1)
         assertEquals(1, count(hasText("92%", substring = true) and hasAnyAncestor(hasTestTag(ComposerTestTags.CONTEXT_WARNING))))
         val band = onNodeWithTag(ComposerTestTags.CONTEXT_WARNING).getUnclippedBoundsInRoot()
         val card = onNodeWithTag(ComposerTestTags.CARD).getUnclippedBoundsInRoot()
-        assertEquals(band.top, card.top)
-        assertTrue(band.bottom > card.bottom, "the warning line is under the card")
+        assertEquals(band.bottom, card.top)
+        assertTrue(band.top < card.top, "the warning line is above the card")
         // A warning has nothing to dismiss: it goes when the window has room again.
         assertEquals(0, count(hasContentDescription("Dismiss") and hasAnyAncestor(hasTestTag(ComposerTestTags.CONTEXT_WARNING))))
     }
@@ -115,7 +114,7 @@ class ComposerStatusUiTest {
         waitForCount(hasTestTag(ComposerTestTags.CONTEXT_WARNING), 1)
         val error = onNodeWithTag(ComposerTestTags.ERROR).getUnclippedBoundsInRoot()
         val warning = onNodeWithTag(ComposerTestTags.CONTEXT_WARNING).getUnclippedBoundsInRoot()
-        assertTrue(error.top < warning.top && error.bottom == warning.bottom, "the warning band sits inside the error band")
+        assertTrue(error.top < warning.top && error.bottom == warning.top, "the error sits directly above the warning")
     }
 
     @Test
@@ -135,7 +134,7 @@ class ComposerStatusUiTest {
         val warning = onNodeWithTag(ComposerTestTags.CONTEXT_WARNING).getUnclippedBoundsInRoot()
         val bar = onNodeWithTag(ComposerTestTags.TOUCH_BAR).getUnclippedBoundsInRoot()
         assertTrue(warning.top < bar.top, "the warning line is above the bar")
-        assertEquals(warning.bottom, bar.bottom)
+        assertEquals(warning.bottom, bar.top)
     }
 
     private companion object {

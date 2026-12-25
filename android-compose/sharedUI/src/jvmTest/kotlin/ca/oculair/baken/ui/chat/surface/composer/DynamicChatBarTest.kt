@@ -43,6 +43,8 @@ import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.session.ChatPermissionModeUiState
 import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
+import ca.oculair.baken.ui.host.LettaHost
+import ca.oculair.baken.ui.host.LocalLettaHost
 import ca.oculair.baken.ui.host.LocalPaneWindowClass
 import ca.oculair.baken.ui.host.PaneWindowClass
 import ca.oculair.baken.ui.chat.voice.VoiceModeHandle
@@ -111,6 +113,7 @@ class DynamicChatBarTest {
             }
             SharedMaterialTheme(darkTheme = true) {
                 CompositionLocalProvider(
+                    LocalLettaHost provides LettaHost.Pointer,
                     LocalVoiceMode provides voice,
                     LocalPaneWindowClass provides window,
                     LocalAgentReplicationSource provides source,

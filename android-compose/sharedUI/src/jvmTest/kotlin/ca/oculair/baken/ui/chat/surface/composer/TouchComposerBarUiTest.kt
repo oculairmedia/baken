@@ -121,8 +121,8 @@ class TouchComposerBarUiTest {
         val mode = ChatPermissionModeUiState(selected = AppServerPermissionMode.Unrestricted)
         setContent { TouchPanel(ComposerInputs(composer = ready().copy(permissionMode = mode), actions = actions)) }
 
-        // No line under the bar: on Touch the mode lives only in the "+" sheet.
-        onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).assertDoesNotExist()
+        // With a draft the unified controls show the mode as well as the sheet.
+        onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).assertExists()
         onNodeWithContentDescription("Add to message").performClick()
         val row = hasTestTag(ComposerTestTags.TOUCH_SHEET_ROW) and hasAnyDescendant(hasText("Permission mode: Approve all"))
         // The row shares the under-card line's entry: the same state for screen readers.
