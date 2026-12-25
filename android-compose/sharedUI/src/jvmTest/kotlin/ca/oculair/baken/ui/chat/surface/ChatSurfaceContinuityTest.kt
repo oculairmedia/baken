@@ -53,20 +53,20 @@ class ChatSurfaceContinuityTest {
             // The page came up once, at the start of the morph, and stays.
             assertEquals(1, timeline.created, "timeline $timeline")
             assertEquals(0, timeline.disposed, "timeline $timeline")
-            // The panel's composer went only once covered; the page's came up once.
-            assertEquals(Lifetimes(created = 2, disposed = 1), composer.snapshot(), "composer $composer")
+            // The same live composer crosses both ways without ever leaving composition.
+            assertEquals(Lifetimes(created = 1, disposed = 0), composer.snapshot(), "composer $composer")
             onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
 
             raise(ChatSurfaceIntent.Collapse)
             capture("collapse", MORPH_FRAMES)
             assertEquals(1, timeline.created, "the page is never recomposed on the way back: $timeline")
             assertEquals(1, timeline.disposed, "it goes once the panel covers it again: $timeline")
-            assertEquals(Lifetimes(created = 3, disposed = 2), composer.snapshot(), "composer $composer")
+            assertEquals(Lifetimes(created = 1, disposed = 0), composer.snapshot(), "composer $composer")
             onNodeWithTag(ComposerTestTags.DOCKED_INPUT).assertIsFocused()
         }
         rig.writeReport()
         assertMascotLivedThrough(rig)
-        assertTrue(rig.frames.all { it.composerLive >= 1 }, "a frame without a composer:\n${rig.report()}")
+        assertTrue(rig.frames.all { it.composerLive == 1 }, "expected exactly one live composer in every frame:\n${rig.report()}")
         assertTrue(rig.frames.filter { it.label == "expand" }.all { it.timelineLive == 1 }, rig.report())
         assertNoBlinks(rig, "expand", "collapse")
         assertBackAtRest(rig, "collapse")
