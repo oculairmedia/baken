@@ -13449,6 +13449,8 @@ final object ca.oculair.baken.ui.theme.tokens/LettaFieldTokens { // ca.oculair.b
         final fun <get-BORDER_MILLIS>(): kotlin/Int // ca.oculair.baken.ui.theme.tokens/LettaFieldTokens.BORDER_MILLIS.<get-BORDER_MILLIS>|<get-BORDER_MILLIS>(){}[0]
     final const val REST_ALPHA // ca.oculair.baken.ui.theme.tokens/LettaFieldTokens.REST_ALPHA|{}REST_ALPHA[0]
         final fun <get-REST_ALPHA>(): kotlin/Float // ca.oculair.baken.ui.theme.tokens/LettaFieldTokens.REST_ALPHA.<get-REST_ALPHA>|<get-REST_ALPHA>(){}[0]
+    final const val TOP_LINE_FOCUS_ALPHA // ca.oculair.baken.ui.theme.tokens/LettaFieldTokens.TOP_LINE_FOCUS_ALPHA|{}TOP_LINE_FOCUS_ALPHA[0]
+        final fun <get-TOP_LINE_FOCUS_ALPHA>(): kotlin/Float // ca.oculair.baken.ui.theme.tokens/LettaFieldTokens.TOP_LINE_FOCUS_ALPHA.<get-TOP_LINE_FOCUS_ALPHA>|<get-TOP_LINE_FOCUS_ALPHA>(){}[0]
 
     final val border // ca.oculair.baken.ui.theme.tokens/LettaFieldTokens.border|{}border[0]
         final fun <get-border>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme.tokens/LettaFieldTokens.border.<get-border>|<get-border>(){}[0]
