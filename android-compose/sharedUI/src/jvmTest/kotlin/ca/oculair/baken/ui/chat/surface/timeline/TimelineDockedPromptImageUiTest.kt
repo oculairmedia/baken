@@ -120,8 +120,10 @@ class TimelineDockedPromptImageUiTest {
     private val inPinnedCopy = hasAnyAncestor(hasTestTag(ChatTimelineTags.PINNED_PROMPT))
 
     /** The pinned copy's image grid, in root px; null while nothing is pinned. */
-    private fun ComposeUiTest.pinnedImage(): Rect? = onAllNodes(hasTestTag(ChatRowTestTags.IMAGE_GRID) and inPinnedCopy, useUnmergedTree = true)
-        .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+    private fun ComposeUiTest.pinnedImage(): Rect? = onAllNodes(
+        hasTestTag(ChatRowTestTags.IMAGE_GRID) and inPinnedCopy,
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
 
     /** The prompt row's own image grid in the list (hidden while the copy stands in for it). */
     private fun ComposeUiTest.rowImage(): Rect? = onAllNodes(
@@ -216,10 +218,9 @@ class TimelineDockedPromptImageUiTest {
         assertTrue(heights.count { it < full - TOLERANCE_PX && it > cap + TOLERANCE_PX } > 2, "no in-between sizes: $heights")
         val docked = pinnedImage() ?: error("nothing docked")
         assertTrue(docked.height <= cap + TOLERANCE_PX, "the docked image is within the cap: ${docked.height} vs $cap")
-        // Uniformly scaled: the thumbnail keeps the cell's aspect ratio, so it is narrow too.
+        // Cut, not scaled: the strip is as wide as the image in the prompt's own row.
         val row = rowImage() ?: error("the prompt's row left the screen")
-        // (The row's bounds are clipped to the viewport at its top; its width is whole.)
-        assertTrue(abs(docked.width / docked.height - row.width / full) < ASPECT_TOLERANCE, "aspect kept: $docked vs $row x $full")
+        assertTrue(abs(docked.width - row.width) <= TOLERANCE_PX, "width kept: $docked vs $row")
     }
 
     @Test
@@ -409,7 +410,6 @@ class TimelineDockedPromptImageUiTest {
         const val STEP_PX = 6f
         const val FAR_PX = 10_000f
         const val TOLERANCE_PX = 1.5f
-        const val ASPECT_TOLERANCE = 0.05f
         const val HELD_STEPS = 8
         const val MAX_STEPS = 200
     }

@@ -77,6 +77,26 @@ class TouchComposerBarUiTest {
         onNodeWithTag(ComposerTestTags.CONTROLS).assertDoesNotExist()
     }
 
+    /** Another conversation brings another message list; the bar keeps its focus and follows the new list. */
+    @Test
+    fun anotherListKeepsTheFocusAndRestsTheBarToo() = runComposeUiTest {
+        val handoff = ComposerFocusHandoff(MutableInteractionSource())
+        val next = MutableInteractionSource()
+        setContent {
+            CompositionLocalProvider(LocalComposerFocusHandoff provides handoff) {
+                TouchPanel(ComposerInputs(composer = ready(""), actions = RecordingChatActions(), inChat = true))
+            }
+        }
+        onNodeWithTag(ComposerTestTags.INPUT).performClick()
+        runOnIdle { handoff.timeline = next }
+        waitForIdle()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        assertTrue(handoff.focused, "the shortcuts still see a focused prompt")
+        runOnIdle { assertTrue(next.tryEmit(DragInteraction.Start())) }
+        waitForIdle()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsNotFocused()
+    }
+
     @Test
     fun draggingTheMessagesLeavesATypedDraftOpen() = runComposeUiTest {
         val timeline = openChatBar("a draft")

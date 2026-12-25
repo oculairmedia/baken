@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.surface
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.interaction.InteractionSource
 import ca.oculair.baken.ui.chat.media.LocalMediaPlaybackCoordinator
 import ca.oculair.baken.ui.markdown.LocalSettledMarkdownParses
 import ca.oculair.baken.ui.markdown.SettledMarkdownParses
@@ -188,8 +190,7 @@ fun ChatSurface(
         recents = recents,
     )
     BindChatMoves(session, frame.holder, conversation)
-    val focusHandoff = remember(listState) { ComposerFocusHandoff(listState.interactionSource) }
-    BindComposerShortcuts(focusHandoff)
+    val focusHandoff = rememberFocusHandoff(listState.interactionSource)
     // The thinking glow's shader, compiled once for the page rather than at every run's start.
     val glowShaders = rememberAmbientGlowShaders()
     // letta-mobile-ckmub.3.15 (S13): the page's messages go to the window's overlay queue (its own
@@ -215,6 +216,15 @@ fun ChatSurface(
             VoiceSetupPaneHost(voiceMode)
         }
     }
+}
+
+/** The page's one focus handoff, following whichever list the conversation shows, and bound to the shortcuts. */
+@Composable
+private fun rememberFocusHandoff(timeline: InteractionSource): ComposerFocusHandoff {
+    val handoff = remember { ComposerFocusHandoff(timeline) }
+    SideEffect { handoff.timeline = timeline }
+    BindComposerShortcuts(handoff)
+    return handoff
 }
 
 /** The host's board, told whether it is on show with the chat over it (canvas mode); kept while they hold, so a stream skips it. */
