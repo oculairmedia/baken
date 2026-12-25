@@ -741,3 +741,13 @@ object ConversationAdminHandlers {
     /** How many of the newest local messages `message.list` looks in for images to restore. */
     private const val ENRICHMENT_WINDOW = 64
 }
+
+/** Apply only to the outgoing list, after discovery, held caching, and authorization. */
+internal fun projectConversationList(invocation: AdminRpcInvocation, result: JsonElement): JsonElement {
+    if (invocation.method != "conversation.list" && invocation.method != "conversation.list_agent") return result
+    if (invocation.params?.get("include_in_context_message_ids") == JsonPrimitive(true)) return result
+    if (result !is JsonArray) return result
+    return JsonArray(result.map { row ->
+        if (row is JsonObject && "in_context_message_ids" in row) JsonObject(row - "in_context_message_ids") else row
+    })
+}

@@ -375,7 +375,7 @@ class AdminRpcRouter(
                     put("type", "admin_rpc_response")
                     put("request_id", invocation.requestId)
                     put("success", true)
-                    put("result", result)
+                    put("result", projectConversationList(invocation, result))
                 },
             ).also { response -> reportIfSlow(invocation, startedNs, response.length, phases) }
         } catch (cancelled: CancellationException) {

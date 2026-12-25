@@ -23,3 +23,11 @@
   ignored string opt-in, and missing-index failure. The native
   adapter supplies only declared conversation data and rejects other native calls.
   Client fakes return the same `WireContractFixture.response` envelopes.
+
+## List row projection
+
+Both `conversation.list` (including visible recents) and `conversation.list_agent`
+omit `in_context_message_ids` by default. Set the JSON boolean
+`include_in_context_message_ids: true` to request the original field, when present.
+All other fields, filtering, ordering, and pagination are unchanged.
+`conversation.get` remains complete and needs no opt-in.
