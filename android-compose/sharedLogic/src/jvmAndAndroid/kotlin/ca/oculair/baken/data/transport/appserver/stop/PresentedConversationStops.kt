@@ -26,6 +26,7 @@ class PresentedConversationStops(
     private val chatStops = transport?.let { SessionChatStops(it, stopScope) }
     private val watchedStops = mutableSetOf<ConversationStop>()
 
+    /** The one Stop of this route, shared by the button and Send now; null without a transport. */
     fun stopOwner(agent: AgentId, conversation: ConversationId): ConversationStop? {
         val owner = chatStops?.owner(agent, conversation) ?: return null
         if (watchedStops.add(owner)) {

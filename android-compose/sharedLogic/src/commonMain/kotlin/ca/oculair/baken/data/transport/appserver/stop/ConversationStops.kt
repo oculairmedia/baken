@@ -18,13 +18,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonObject
 
 /** A conversation's Stop survives page rebinding and retires with the session scope. */
-class ConversationStop internal constructor(val conversation: ConversationId, private val controller: StopController) {
+class ConversationStop internal constructor(
+    /** Conversation owning the observed Stop. */
+    val conversation: ConversationId,
+    private val controller: StopController,
+) {
     /** The control for this conversation, including the exact press callback. */
     val button: StateFlow<ChatStop> = controller.chatStop()
 
+    /** Runs a local queue hold before pressing the same exact Stop button. */
     fun buttonWithQueueHold(hold: suspend (ConversationId) -> suspend (Boolean) -> Unit): StateFlow<ChatStop> =
         controller.chatStop(hold)
 
+    /** Stops the currently observed reply without placing a plain Stop queue hold. */
     suspend fun stopRunning(): RunningReplyStop = controller.stopRunning()
 
     /** Each refusal is delivered to just one observer. */
