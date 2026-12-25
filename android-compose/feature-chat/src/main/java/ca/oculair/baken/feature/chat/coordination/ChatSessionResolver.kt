@@ -6,12 +6,13 @@ import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.timeline.TimelineConversationAttributionCapture
 import ca.oculair.baken.data.timeline.TimelineConversationSelectionMode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 /** Android lifecycle adapter to the shared session resolver and focus owner. */
 internal class ChatSessionResolver(
     agentRepository: IAgentRepository,
     private val conversationRepository: IConversationRepository,
-    backgroundRefreshScope: CoroutineScope? = null,
+    private val backgroundRefreshScope: CoroutineScope? = null,
 ) {
     private val delegate = SharedChatSessionResolver(
         agentRepository = agentRepository,
@@ -39,14 +40,34 @@ internal class ChatSessionResolver(
             ca.oculair.baken.data.shell.CurrentFocusChatMode.Exact -> request.exactConversation
             ca.oculair.baken.data.shell.CurrentFocusChatMode.New -> null
             ca.oculair.baken.data.shell.CurrentFocusChatMode.Resume -> {
-                conversations.refreshConversationsIfStale(agent, maxAge.inWholeMilliseconds)
-                if (!owner.accepts(request)) return null
-                owner.resolveAgentChat(agent, conversations.getCachedConversations(agent).filter { it.agentId == agent }.map {
-                    ShellConversationRef(it.id, it.agentId, it.lastMessageAt ?: it.updatedAt ?: it.createdAt.orEmpty(), tags = it.tags)
-                })
+                val cached = selectCachedFocus(owner, agent, conversations)
+                val scope = backgroundRefreshScope
+                if (cached != null && scope != null) {
+                    scope.launch {
+                        if (owner.accepts(request)) {
+                            runCatching { conversations.refreshConversationsIfStale(agent, maxAge.inWholeMilliseconds) }
+                        }
+                    }
+                    cached
+                } else {
+                    conversations.refreshConversationsIfStale(agent, maxAge.inWholeMilliseconds)
+                    if (!owner.accepts(request)) return null
+                    selectCachedFocus(owner, agent, conversations)
+                }
             }
         }
     }
+    private fun selectCachedFocus(
+        owner: ca.oculair.baken.data.shell.ShellWorkspaceState,
+        agent: ca.oculair.baken.data.model.AgentId,
+        repository: IConversationRepository,
+    ): ca.oculair.baken.data.model.ConversationId? = owner.resolveAgentChat(
+        agent,
+        repository.getCachedConversations(agent).filter { it.agentId == agent && it.archived != true }.map {
+            ShellConversationRef(it.id, it.agentId, it.lastMessageAt ?: it.updatedAt ?: it.createdAt.orEmpty(), tags = it.tags)
+        },
+    )
+
     suspend fun resolveMostRecentConversationWithProvenance(
         agentId: String,
         maxAgeMs: Long,
