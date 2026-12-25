@@ -56,9 +56,6 @@ class DesktopCanonicalTimelineHost(
                 scope = send.scope,
                 activeConfig = send.activeConfig,
                 surface = controller.sendSurface,
-                // The reducer already cleared the composer before the coordinator sees the send.
-                clearComposerAfterSend = {},
-                activeConversationId = { controller.state.value.selectedConversationId },
                 setActiveConversationId = { conversationId ->
                     // Only a conversation the coordinator CREATED differs from the selection.
                     // Reselecting the current one would cancel and reopen the presentation on every
@@ -67,9 +64,6 @@ class DesktopCanonicalTimelineHost(
                         controller.selectConversation(conversationId)
                     }
                 },
-                // Selecting the conversation is what opens its presentation on this route, so the
-                // observer the Android host starts here already exists by the time this is called.
-                startTimelineObserver = {},
                 clientVersion = send.clientVersion,
             ),
         )

@@ -23,10 +23,7 @@ internal class DesktopCanonicalSendBindings(
     val scope: CoroutineScope,
     val activeConfig: () -> LettaConfig?,
     val surface: DesktopChatSendSurface,
-    val clearComposerAfterSend: () -> Unit,
-    val activeConversationId: () -> String?,
     val setActiveConversationId: (String) -> Unit,
-    val startTimelineObserver: (String) -> Unit,
     val clientVersion: () -> String,
 )
 
@@ -59,10 +56,10 @@ internal class DesktopCanonicalChatSend(private val bindings: DesktopCanonicalSe
             timelineRepository = bindings.runtimeFor(timelineTransport).writer(agentId, bindings.scope),
             conversationRepository = bindings.conversationRepository(),
             ui = DesktopChatSendUiSink(bindings.surface),
-            clearComposerAfterSend = bindings.clearComposerAfterSend,
-            activeConversationId = bindings.activeConversationId,
+            clearComposerAfterSend = {}, // The reducer already cleared the composer.
+            activeConversationId = bindings.surface::selectedConversationId,
             setActiveConversationId = bindings.setActiveConversationId,
-            startTimelineObserver = bindings.startTimelineObserver,
+            startTimelineObserver = {}, // Selecting the conversation already opened its presentation.
             clientVersion = bindings.clientVersion,
             prepareConversation = { bindings.stopOwner(AgentId(agentId), ConversationId(it)) },
             otidGenerator = { "${ca.oculair.baken.data.model.IdFormats.COMPOSER_MESSAGE_PREFIX}desktop-${UUID.randomUUID()}" },
