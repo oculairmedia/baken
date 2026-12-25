@@ -122,7 +122,11 @@ private fun routedFeedRows(
                     emit(RoutedFeedRows<ChatRenderItem>(generation, holder, null))
                     coroutineScope {
                         val factory = selected.state.mapNotNull { fixedFeedRows(selected, agent, conversation, session?.feeds) }.first()
-                        emitAll(factory(this).filterNotNull().map { RoutedFeedRows(generation, holder, it) })
+                        emitAll(factory(this).filterNotNull().map { rows ->
+                            val window = rows as? RoutedFeedRows<ChatRenderItem>
+                            if (window == null) RoutedFeedRows(generation, holder, rows)
+                            else RoutedFeedRows(window.generation, holder, window.readyRows)
+                        })
                     }
                 }
             }.buffer(0).collect { presented.value = it }

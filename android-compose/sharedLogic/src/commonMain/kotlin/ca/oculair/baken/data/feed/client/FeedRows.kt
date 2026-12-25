@@ -153,7 +153,8 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
 
     /** The rows now, newest first (what the chat list takes). */
     // Charge the current projection, not the cumulative stream of superseded deltas.
-    fun estimatedBytes(): Long = reduction.timeline.events.sumOf { 4096L + 2L * it.toString().length }
+    fun estimatedBytes(): Long = reduction.timeline.events.sumOf { 4096L + 2L * it.toString().length } +
+        reduction.pendingToolReturnsByCallId.entries.sumOf { (id, result) -> 512L + 2L * (id.length + result.toString().length) }
 
     fun items(): List<ChatRenderItem> {
         val events = reduction.timeline.events.filterIsInstance<TimelineEvent.Confirmed>()

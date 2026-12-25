@@ -246,8 +246,8 @@ class FeedTimelineSource(
                 follower.reset()
                 projector.reset()
                 openTurns.reset()
-                publish(replaced = true)
-                mutablePresented.value = emptyList()
+                opening.revoke(mutablePresented)
+                publish(replaced = true, revoked = true)
                 turns?.retireFeedTurns(checkNotNull(currentCoroutineContext()[Job]))
             }
             Telemetry.event(TAG, "read.refused", "error" attr reply.error, level = Telemetry.Level.WARN)
@@ -286,14 +286,14 @@ class FeedTimelineSource(
     }
 
     /** Publishes the rows when they changed, keeping every unchanged row's instance. */
-    private fun publish(replaced: Boolean) {
+    private fun publish(replaced: Boolean, revoked: Boolean = false) {
         val previous = mutableRows.value
         val next = projector.items()
-        if (next == previous) return
+        if (next == previous && !replaced) return
         val diff = FeedRowIdentity.reconcile(previous, next)
         image.rows = diff.rows
         mutableRows.value = diff.rows
-        if (mutablePresented.value != null) opening.publish(mutablePresented, diff.rows)
+        if (!revoked) opening.update(mutablePresented, diff.rows, replaced)
         bump {
             it.copy(
                 publications = it.publications + 1,
