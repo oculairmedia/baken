@@ -1,5 +1,9 @@
 package ca.oculair.baken.ui.chat.surface.timeline
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -65,6 +69,18 @@ internal class PinnedPrompt(
     private val riding: State<Int?> = mutableStateOf(null),
 ) {
     val item: ChatRenderItem? get() = owner.value?.item
+
+    /**
+     * Lets a drag on the copy move the list it lies over, which would otherwise not see it. The list's own interaction
+     * source reports the drag, so whoever follows the reader's scroll follows this one too.
+     */
+    @Composable
+    fun Modifier.scrollsTheListBeneath(): Modifier = scrollable(
+        state = listState,
+        orientation = Orientation.Vertical,
+        flingBehavior = ScrollableDefaults.flingBehavior(),
+        interactionSource = listState.interactionSource as? MutableInteractionSource,
+    )
 
     /**
      * The top of the highest prompt row still riding up to the line, px from the list's top edge;

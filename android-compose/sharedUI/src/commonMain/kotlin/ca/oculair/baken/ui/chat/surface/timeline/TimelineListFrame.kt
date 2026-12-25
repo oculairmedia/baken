@@ -251,6 +251,7 @@ private fun PinnedPromptCopy(prompt: ChatRenderItem, pinned: PinnedPrompt, bindi
     val frame = Modifier
         .padding(horizontal = timelineGutter())
         .stickyCopyPlacement(pinned)
+        .then(with(pinned) { Modifier.scrollsTheListBeneath() })
         // Pushed out past the visible top, it dissolves instead of running under the header.
         .stickyCopyHeaderFade(pinned)
     Box(
