@@ -13,7 +13,6 @@ import ca.oculair.baken.data.model.resolveConversationReadTarget
 import ca.oculair.baken.data.serialization.LettaJson
 import ca.oculair.baken.data.transport.api.HostTurnRecord
 import ca.oculair.baken.data.transport.api.RuntimeTurnEventSource
-import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.runtime.RunId
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
@@ -90,9 +89,12 @@ class FeedTimelineSource(
     private val agentId = agent
     private val viewedAs = conversation
     private val journalConversation = resolveConversationReadTarget(conversation)?.first ?: conversation
-    private val follower = FeedFollower()
-    private val projector = FeedRowProjector(agent, journalConversation)
-    private val openTurns = FeedOpenTurns(AppServerRuntimeScope(agent.value, journalConversation.value))
+    private var image = FeedImage(agent, journalConversation)
+    private val follower get() = image.follower
+    private val projector get() = image.projector
+    private val openTurns get() = image.turns
+    private var lease: HeldFeeds.Lease? = null
+    private val opening = FeedOpening()
     private val mutableRows = MutableStateFlow<List<ChatRenderItem>>(emptyList())
     private val mutableMetrics = MutableStateFlow(FeedTimelineMetrics())
     private val mutablePresented = MutableStateFlow<List<ChatRenderItem>?>(null)
@@ -138,6 +140,8 @@ class FeedTimelineSource(
             } finally {
                 turns?.let { it.retireFeedTurns(checkNotNull(coroutineContext[Job])) }
                 openTurns.clearReports()
+                opening.finish(false, metrics.value.pagesRead)
+                lease?.let { it.release(image) }
             }
         }
     }
@@ -193,7 +197,12 @@ class FeedTimelineSource(
             Telemetry.event(TAG, "read.failed", "class" attr failure::class.simpleName, level = Telemetry.Level.WARN)
         }
         if (!session.isActive) return false
-        if (mutablePresented.value == null) mutablePresented.value = mutableRows.value
+        if (mutablePresented.value == null) opening.publish(mutablePresented, mutableRows.value)
+        if (read.getOrNull() == true) {
+            opening.confirmed = true
+            opening.publish(mutablePresented, mutableRows.value)
+            opening.finish(true, metrics.value.pagesRead)
+        }
         return read.getOrNull() == true
     }
 
@@ -203,6 +212,7 @@ class FeedTimelineSource(
             val page = read(session) ?: return false
             currentCoroutineContext().ensureActive()
             if (!session.isActive) return false
+            opening.entries += page.entries.size
             val outcome = follower.onPage(page)
             if (outcome.replaced) {
                 projector.reset()
@@ -232,6 +242,14 @@ class FeedTimelineSource(
         }
         val result = reply.result
         if (!reply.success || result == null) {
+            if (reply.error == "forbidden") {
+                follower.reset()
+                projector.reset()
+                openTurns.reset()
+                opening.revoke(mutablePresented)
+                publish(replaced = true, revoked = true)
+                turns?.retireFeedTurns(checkNotNull(currentCoroutineContext()[Job]))
+            }
             Telemetry.event(TAG, "read.refused", "error" attr reply.error, level = Telemetry.Level.WARN)
             return null
         }
@@ -268,13 +286,14 @@ class FeedTimelineSource(
     }
 
     /** Publishes the rows when they changed, keeping every unchanged row's instance. */
-    private fun publish(replaced: Boolean) {
+    private fun publish(replaced: Boolean, revoked: Boolean = false) {
         val previous = mutableRows.value
         val next = projector.items()
-        if (next == previous) return
+        if (next == previous && !replaced) return
         val diff = FeedRowIdentity.reconcile(previous, next)
+        image.rows = diff.rows
         mutableRows.value = diff.rows
-        if (mutablePresented.value != null) mutablePresented.value = diff.rows
+        if (!revoked) opening.update(mutablePresented, diff.rows, replaced)
         bump {
             it.copy(
                 publications = it.publications + 1,
@@ -325,9 +344,19 @@ class FeedTimelineSource(
             turns: RuntimeTurnEventSource? = null,
         ): FeedRowsFactory? = when {
             isAvailable(link) -> { scope ->
-                FeedTimelineSource(link, agent, conversation, scope, turns = turns).also { it.start() }.presented
+                FeedTimelineSource(link, agent, conversation, scope, turns = turns).also { it.resume(); it.start() }.presented
             }
             else -> null
+        }
+
+        private fun FeedTimelineSource.resume() {
+            val session = link as? FeedBackend ?: return
+            val (slot, detached) = session.feeds?.take(session.backend ?: return, agentId, viewedAs) ?: return
+            lease = slot
+            image = detached ?: return
+            opening.held = true
+            mutableRows.value = image.rows
+            opening.publish(mutablePresented, image.rows)
         }
 
         private const val TAG = "FeedTimeline"

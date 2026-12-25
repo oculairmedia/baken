@@ -31,6 +31,7 @@ class ActiveTurnSession(
     /** Bound by the session graph before the first owner is created. Standalone clients retain recovery. */
     internal var legacyRunRecovery: Flow<Boolean> = flowOf(true)
 
+    internal val heldFeeds = ca.oculair.baken.data.feed.client.HeldFeeds(scope)
     private var closed = false
     private val lock = kotlinx.atomicfu.locks.SynchronizedObject()
     private val collectorJobs = mutableListOf<Job>()
@@ -234,6 +235,7 @@ class ActiveTurnSession(
     }
 
     override fun close() = kotlinx.atomicfu.locks.synchronized(lock) {
+        heldFeeds.close()
         closed = true
         registries.forEach { registry -> owners.values.forEach(registry::unbindActiveTurn) }
         collectorJobs.forEach(Job::cancel)

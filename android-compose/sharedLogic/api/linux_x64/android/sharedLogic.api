@@ -18958,6 +18958,7 @@ public final class ca/oculair/baken/data/chat/runtime/SharedChatSessionResolver 
 	public final fun captureAttribution (Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/timeline/TimelineConversationSelectionMode;Ljava/lang/String;)Lca/oculair/baken/data/timeline/TimelineConversationAttributionCapture;
 	public static synthetic fun captureAttribution$default (Lca/oculair/baken/data/chat/runtime/SharedChatSessionResolver;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/timeline/TimelineConversationSelectionMode;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/timeline/TimelineConversationAttributionCapture;
 	public final fun observeCachedAgentName (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public final fun resolveFocus-zblJq-A (Lca/oculair/baken/data/shell/ShellWorkspaceState;Lca/oculair/baken/data/shell/CurrentFocusRequest;JLca/oculair/baken/data/repository/api/IConversationRepository;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun resolveMostRecentConversation (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun resolveMostRecentConversationWithProvenance (Ljava/lang/String;JLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun resolveMostRecentConversationWithProvenance$default (Lca/oculair/baken/data/chat/runtime/SharedChatSessionResolver;Ljava/lang/String;JLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -27639,6 +27640,7 @@ public final class ca/oculair/baken/data/feed/channel/ChannelFeedLinkKt {
 	public static final fun channelFeedRows-xwndXyo (Lca/oculair/baken/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
 	public static final fun channelFeedTimelineSource-TejSXFo (Lca/oculair/baken/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function2;)Lca/oculair/baken/data/feed/client/FeedTimelineSource;
 	public static synthetic fun channelFeedTimelineSource-TejSXFo$default (Lca/oculair/baken/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lca/oculair/baken/data/feed/client/FeedTimelineSource;
+	public static final fun sessionFeedTransport (Lca/oculair/baken/data/transport/api/IChannelTransport;Lca/oculair/baken/data/presence/ActiveTurnSession;)Lca/oculair/baken/data/transport/api/IChannelTransport;
 }
 
 public final class ca/oculair/baken/data/feed/client/FeedFollower {
