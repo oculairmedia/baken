@@ -25,6 +25,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.height
@@ -110,6 +112,20 @@ class ChatSurfaceMorphUiTest {
         waitForIdle()
         mainClock.autoAdvance = false
         return harness
+    }
+
+    @Test
+    fun overlaySwipesReachBothDestinations() = runDesktopComposeUiTest(width = 390, height = 844) {
+        val harness = show(phone = true)
+        onNodeWithTag(TOUCH_HEAD_TAG).performClick()
+        settle()
+        val bar = onNodeWithTag(ComposerTestTags.TOUCH_BAR)
+        bar.performTouchInput { swipeUp() }
+        settle()
+        assertEquals(ChatSurfaceIntent.Expand, harness.intents.last())
+        bar.performTouchInput { swipeUp() }
+        settle()
+        assertEquals(ChatSurfaceIntent.OpenCanvas, harness.intents.last())
     }
 
     @Test
