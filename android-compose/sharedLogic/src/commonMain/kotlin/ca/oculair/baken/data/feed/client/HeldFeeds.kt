@@ -59,14 +59,26 @@ internal class HeldFeeds(scope: kotlinx.coroutines.CoroutineScope) : Synchronize
     }
 
     private fun store(lease: Lease, image: FeedImage) {
-        if (!retired && pressure.value.isActive && slots[lease.key] === lease) {
-            slots.remove(lease.key)
-            if (image.follower.cursor != null && image.bytes <= BYTES) {
-                lease.image = image
-                slots[lease.key] = lease
-                trim()
-            } else dropped(if (image.follower.cursor == null) "no_cursor" else "bytes")
-        } else dropped("invalidated")
+        if (!isCurrent(lease)) return dropped("invalidated")
+        slots.remove(lease.key)
+        val refusal = refusal(image)
+        if (refusal != null) return dropped(refusal)
+        lease.image = image
+        slots[lease.key] = lease
+        trim()
+    }
+
+    /** False once the session ended or a newer open took the chat over. */
+    private fun isCurrent(lease: Lease): Boolean {
+        if (retired) return false
+        return pressure.value.isActive && slots[lease.key] === lease
+    }
+
+    /** Why [image] is not worth keeping, or null. */
+    private fun refusal(image: FeedImage): String? = when {
+        image.follower.cursor == null -> "no_cursor"
+        image.bytes > BYTES -> "bytes"
+        else -> null
     }
 
     private fun trim() {
