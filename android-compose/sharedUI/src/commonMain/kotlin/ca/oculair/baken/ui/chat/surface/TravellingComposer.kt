@@ -40,16 +40,14 @@ internal fun ComposerAnchor(mode: ChatSurfaceMode, fallback: @Composable () -> U
     val anchors = LocalAnchors.current ?: return fallback()
     val page = mode == ChatSurfaceMode.FullScreen
     val mini = LocalMinimisedBarLayout.current
-    if (!page) SideEffect { anchors.mini = mini }
-    DisposableEffect(anchors, page) {
-        onDispose {
-            if (page) anchors.page = null else anchors.dock = null
-        }
+    if (!page) {
+        SideEffect { anchors.mini = mini }
+        DisposableEffect(anchors) { onDispose { anchors.dock = null } }
     }
     Spacer(
         Modifier.fillMaxWidth().liftAboveKeyboard()
             .testTag(if (page) "composer-page-anchor" else "composer-dock-anchor")
-            .onPlaced { if (page) anchors.page = it else anchors.dock = it }
+            .then(if (page) Modifier else Modifier.onPlaced { anchors.dock = it })
             .layout { _, constraints -> layout(constraints.maxWidth, constraints.constrainHeight(anchors.height)) {} },
     )
 }
@@ -62,7 +60,7 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, fo
         CompositionLocalProvider(LocalAnchors provides anchors, content = layers)
         val page = frame.mode == ChatSurfaceMode.FullScreen
         val keyboard = LocalChatKeyboardLift.current
-        val foot: (() -> Dp)? = if (page) ({ keyboard.value }) else null
+        val foot: (() -> Dp)? = if (page || morph.morphing) ({ keyboard.value }) else null
         val panel = if (touchStyle()) null else frame.dock
         CompositionLocalProvider(
             LocalChatKeyboardLift provides rememberUpdatedState(0.dp),
@@ -77,7 +75,7 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, fo
     }
 }
 
-/** [footLift] is the full chat's: how far above the bottom edge the bar stands should no layer give it a place. */
+/** [footLift] is the full chat's: how far above the window bottom travel ends. */
 @Composable
 private fun ComposerOverlay(
     anchors: ComposerAnchors<MinimisedBarLayout>,
@@ -87,7 +85,7 @@ private fun ComposerOverlay(
     panel: (androidx.compose.ui.unit.Density.(Constraints) -> Rect?)?,
     content: @Composable () -> Unit,
 ) {
-    val hidden = footLift == null && !morph.morphing && folded
+    val hidden = footLift == null && folded
     val touch = touchStyle()
     val semantics = if (hidden) Modifier.clearAndSetSemantics {} else Modifier
     val root = Modifier.fillMaxSize().then(semantics)
@@ -101,8 +99,7 @@ private fun ComposerOverlay(
             val foot = footLift?.let { Rect(0f, 0f, area.maxWidth.toFloat(), area.maxHeight - it().toPx()) }
             // A paged transcript can move its reservation during remeasurement. The settled
             // page always ends at the keyboard, independent of the list's current placement.
-            val target = if (page) foot else panelBounds ?: anchors.target(coordinates, morph.fraction(), foot)
-            if (target == null) return@layout
+            val target = panelBounds ?: anchors.target(coordinates, morph.fraction(), foot) ?: return@layout
             // Both desktop anchors already grow with the panel. Move the full-page
             // column inset with them instead of snapping to a cap halfway through.
             val excess = if (touch) 0 else (area.maxWidth - ChatColumnMaxWidth.roundToPx()).coerceAtLeast(0)

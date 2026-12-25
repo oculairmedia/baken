@@ -316,6 +316,12 @@ class ChatSurfaceMorphUiTest {
         measureTravel(phone = true)
     }
 
+    /** A short window also crosses the draft-height threshold below the desktop column cap. */
+    @Test
+    fun shortTouchWindowKeepsOneFieldBelowTheColumnCap() = runDesktopComposeUiTest(width = 700, height = 390) {
+        measureTravel(phone = true)
+    }
+
     @Test
     fun sidewaysPhoneBarSpansTheFullChat() = runDesktopComposeUiTest(width = 844, height = 390) {
         show(initial = ChatSurfacePresentation.ChatFirst, phone = true)

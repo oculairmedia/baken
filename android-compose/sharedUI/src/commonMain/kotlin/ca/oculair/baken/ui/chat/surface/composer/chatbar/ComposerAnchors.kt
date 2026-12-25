@@ -12,7 +12,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 internal class ComposerAnchors<T : Any> {
     var height by mutableIntStateOf(0)
     var dock by mutableStateOf<LayoutCoordinates?>(null)
-    var page by mutableStateOf<LayoutCoordinates?>(null)
     var mini by mutableStateOf<T?>(null)
 
     var card by mutableStateOf<LayoutCoordinates?>(null)
@@ -42,12 +41,13 @@ internal class ComposerAnchors<T : Any> {
 
     private val track = ComposerTrack()
 
-    /** Where the bar goes now. [foot] stands in while no place is known: the full chat is never without its bar. */
+    /** The page reserves space for the bar, but the keyboard foot determines its destination. */
     fun target(root: LayoutCoordinates?, progress: Float, foot: Rect?): Rect? {
         // Read so that a card growing by its scale alone places the bar again.
         val from = cardBounds(root) ?: root.bounds(dock)
-        val to = root.bounds(page)
-        return track.place(from, to, progress) ?: foot
+        // The growing page can be shorter than the draft. Its spacer changes size before
+        // its parent moves; combining the two would overshoot the foot on short screens.
+        return track.place(from, foot, progress) ?: foot
     }
 }
 
