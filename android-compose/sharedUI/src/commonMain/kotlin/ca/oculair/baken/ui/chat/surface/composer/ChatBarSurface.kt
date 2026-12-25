@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.key
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.unit.lerp
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.isTracking
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalKeyboardLanding
@@ -75,6 +75,15 @@ private fun animatedTouchBarLook(model: ComposerModel, focused: Boolean): TouchB
     return TouchBarLook(corner, elevation, color)
 }
 
+/** Surface is transparent: draw the two Material container tones at their respective elevations
+ * rather than feeding an animated Dp back into composition for each keyboard frame. */
+private fun ColorScheme.landingTone(share: Float): Color {
+    val low = TouchComposerDimens.restingElevation
+    val high = TouchComposerDimens.engagedElevation
+    val elevation = lerp(low, high, share)
+    return androidx.compose.ui.graphics.lerp(surfaceContainerLow, surfaceContainer, (elevation - low) / (high - low))
+}
+
 /** What the bar's surface takes from the host: its padding, its tag, and whether its outline runs all the way round. */
 @Immutable
 private class BarIdiom(val gutter: Dp, val vertical: Dp, val ringed: Boolean, val tag: String)
@@ -102,7 +111,9 @@ internal fun TouchBarSurface(
         field.focused, model.holdsDraft, LocalChatSurfaceImeInsets.current, LocalReducedMotion.current,
     )
     val tracking = landing.isTracking()
-    val look = key(tracking) { animatedTouchBarLook(model, field.focused) }
+    val look = if (tracking) {
+        TouchBarLook(TouchComposerDimens.restingCorner, TouchComposerDimens.restingElevation, scheme.surfaceContainerLow)
+    } else animatedTouchBarLook(model, field.focused)
     val radius = {
         landing?.value?.let { lerp(TouchComposerDimens.restingCorner, TouchComposerDimens.engagedCorner, it) } ?: look.corner
     }
@@ -122,9 +133,7 @@ internal fun TouchBarSurface(
         tonalElevation = look.elevation,
     ) {
         Column(Modifier.fillMaxWidth().drawBehind {
-            val fill = landing?.value?.let {
-                androidx.compose.ui.graphics.lerp(scheme.surfaceContainerLow, scheme.surfaceContainer, it)
-            } ?: look.color
+            val fill = landing?.value?.let { scheme.landingTone(it) } ?: look.color
             drawRect(fill, alpha = page())
         }.padding(horizontal = idiom.gutter)) {
             CompositionLocalProvider(LocalKeyboardLanding provides landing) { TouchBarContent(model, padding, content) }
