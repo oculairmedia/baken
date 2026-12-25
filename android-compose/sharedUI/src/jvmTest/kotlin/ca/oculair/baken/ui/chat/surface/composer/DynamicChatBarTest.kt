@@ -175,6 +175,28 @@ class DynamicChatBarTest {
     }
 
     @Test
+    fun theControlsTravelBetweenTheTwoShapes() = runDesktopComposeUiTest(width = 360, height = 640) {
+        panel()
+        val plus = onNodeWithTag(ComposerTestTags.TOUCH_PLUS)
+        val input = onNodeWithTag(ComposerTestTags.INPUT)
+        val plusId = plus.fetchSemanticsNode().id
+        val restTop = plus.getUnclippedBoundsInRoot().top
+        val restLeft = input.getUnclippedBoundsInRoot().left
+        mainClock.autoAdvance = false
+        input.performClick()
+        mainClock.advanceTimeBy(100)
+        val midTop = plus.getUnclippedBoundsInRoot().top
+        val midLeft = input.getUnclippedBoundsInRoot().left
+        mainClock.autoAdvance = true
+        waitForIdle()
+        val openTop = plus.getUnclippedBoundsInRoot().top
+        val openLeft = input.getUnclippedBoundsInRoot().left
+        assertTrue(midTop > restTop && midTop < openTop, "the plus is on its way down: $restTop, $midTop, $openTop")
+        assertTrue(midLeft < restLeft && midLeft > openLeft, "the text is on its way out: $restLeft, $midLeft, $openLeft")
+        assertEquals(plusId, plus.fetchSemanticsNode().id, "the same plus, not a second one")
+    }
+
+    @Test
     fun draftNeverDuplicatesTheHeaderPillDuringMoveOrDetach() = runDesktopComposeUiTest(width = 360, height = 640) {
         placement.value = AgentReplication(ReplicationIndicator.CaughtUp, "Server")
         panel("Review this")

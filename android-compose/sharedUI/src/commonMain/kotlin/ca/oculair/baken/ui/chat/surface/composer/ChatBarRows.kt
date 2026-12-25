@@ -1,22 +1,17 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,19 +21,18 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.composer_run_on
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.chat.placement.LocalChatExecution
-import ca.oculair.baken.ui.theme.LettaDimens
-import ca.oculair.baken.ui.theme.LettaMotionTokens
+import ca.oculair.baken.ui.theme.ChatExpressiveMotion
 import ca.oculair.baken.ui.theme.LocalReducedMotion
-import ca.oculair.baken.ui.theme.TouchComposerDimens
 import org.jetbrains.compose.resources.stringResource
 
 /** The message list's own touches; null outside a chat page. */
@@ -59,7 +53,10 @@ private fun RestWhenTheReaderDrags(empty: Boolean) {
     }
 }
 
-/** Keep the same field (and IME session) in both layouts. Only its neighbours move. */
+/**
+ * One bar in two shapes. Every part exists once, so the field keeps its IME session, and between rest and expanded the
+ * parts travel ([ChatBarLayout]) instead of being swapped.
+ */
 @Composable
 internal fun ChatBarRows(
     model: ComposerModel,
@@ -68,49 +65,42 @@ internal fun ChatBarRows(
     trailing: @Composable () -> Unit,
 ) {
     ComposerModelPickerHost(model)
+    val touch = touchStyle()
     var focused by remember { mutableStateOf(false) }
     val expanded = focused || model.composer.text.isNotEmpty() || model.composer.hasPayload
-    // The expanded field shares the controls' full inner width, not their button slots.
-    val touch = touchStyle()
-    val still = LocalReducedMotion.current || !touch
-    val fieldPadding by animateDpAsState(
-        if (expanded) 0.dp else TouchComposerDimens.fieldPadding,
-        if (still) snap() else tween(LettaMotionTokens.CONTENT_SIZE_MILLIS),
-        label = "chatBarFieldPadding",
+    val progress = animateFloatAsState(
+        if (expanded) 1f else 0f,
+        if (LocalReducedMotion.current) snap() else ChatExpressiveMotion.defaultSpatial(),
+        label = "chatBarProgress",
     )
-    val restingPadding = if (touch && !expanded) TouchComposerDimens.restingBarPadding else 0.dp
+    // Stays through the way back, so it can shrink out; the boolean changes only at the two ends.
+    val showsMode by remember(progress) { derivedStateOf { progress.value > 0f } }
     if (touch) RestWhenTheReaderDrags(empty = !model.composer.hasPayload && model.composer.text.isEmpty())
-    val leading = @Composable {
-        if (model.offersOpenCanvas && !touchStyle()) {
-            ComposerShowCanvasButton(onShowCanvas = { model.onIntent(ChatSurfaceIntent.OpenCanvas) })
-        }
-        plus()
-    }
-    val size = if (still) Modifier else Modifier.animateContentSize(tween(LettaMotionTokens.CONTENT_SIZE_MILLIS))
-    Column(size.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focused = false }.focusGroup()) {
-        Row(
-            Modifier.padding(vertical = restingPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (touch) TouchComposerDimens.restingBarSpacing else 0.dp),
-        ) {
-            if (!expanded) leading()
-            Box(Modifier.weight(1f).padding(horizontal = fieldPadding, vertical = LettaDimens.Space.sm)) {
-                ComposerTextField(
-                    model,
-                    style.copy(imeSend = touchStyle()),
-                    Modifier.onFocusChanged { if (it.isFocused) focused = true },
-                )
+    ChatBarLayout(
+        progress = { progress.value },
+        roomy = touch,
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focused = false }.focusGroup(),
+    ) {
+        if (expanded) Box(Modifier.layoutId(ChatBarPart.Controls).testTag(ComposerTestTags.CONTROLS))
+        Row(Modifier.layoutId(ChatBarPart.Leading), verticalAlignment = Alignment.CenterVertically) {
+            if (model.offersOpenCanvas && !touch) {
+                ComposerShowCanvasButton(onShowCanvas = { model.onIntent(ChatSurfaceIntent.OpenCanvas) })
             }
-            if (!expanded) trailing()
+            plus()
         }
-        if (expanded) {
-            Row(Modifier.fillMaxWidth().testTag(ComposerTestTags.CONTROLS), verticalAlignment = Alignment.CenterVertically) {
-                leading()
-                Spacer(Modifier.weight(1f))
-                model.composer.permissionMode?.let { ComposerPermissionModeLine(it, model.actions::setPermissionMode, compact = true) }
-                trailing()
+        Box(Modifier.layoutId(ChatBarPart.Field)) {
+            ComposerTextField(
+                model,
+                style.copy(imeSend = touch),
+                Modifier.onFocusChanged { if (it.isFocused) focused = true },
+            )
+        }
+        model.composer.permissionMode?.takeIf { expanded || showsMode }?.let { mode ->
+            Box(Modifier.layoutId(ChatBarPart.Mode).graphicsLayer { growIn(progress.value) }) {
+                ComposerPermissionModeLine(mode, model.actions::setPermissionMode, compact = true)
             }
         }
+        Row(Modifier.layoutId(ChatBarPart.Trailing), verticalAlignment = Alignment.CenterVertically) { trailing() }
     }
 }
 
