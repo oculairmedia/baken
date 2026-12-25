@@ -132,6 +132,10 @@ Prompt composer, autocomplete, attachments, model/permission controls and compan
 
 Tracks when a drawn Stop leaves the trailing composer seat or canvas bubble, so a late press cannot activate a replacement control or stop a different reply.
 
+# Package ca.oculair.baken.ui.chat.surface.composer.chatbar
+
+The chat bar's layout: places its parts between the resting line and the expanded bar, and moves them from one to the other.
+
 # Package ca.oculair.baken.ui.chat.surface.recents
 
 Recent-interaction lists for the canvas chat bubble. Bind the list to supplied recent-interaction data and open callbacks; fetching and persistence stay outside the component.
