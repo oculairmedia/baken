@@ -8,7 +8,11 @@ import ca.oculair.baken.data.context.estimate.toAgentContextJson
 import ca.oculair.baken.data.model.AgentId
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.attr
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.BasicFileAttributes
 
 /** Answers held per reader in [LocalBackendContextReader]'s stamped cache. */
 internal const val MAX_CACHED_AGENT_CONTEXTS = 64
@@ -43,8 +47,10 @@ internal class LocalBackendContextReader(
     private val maxInlineValueChars: Int = BoundedTranscriptReader.DEFAULT_MAX_INLINE_VALUE_CHARS,
 ) {
 
+    private val transcripts = TranscriptCheckpointCache(maxInlineValueChars)
+
     /**
-     * Full parses served by [agentContextProjected] since construction. A repeat whose file
+     * Answer cache misses served by [agentContextProjected] since construction. A repeat whose file
      * stamps are unchanged is served from [contextCache] and does not count, so a test can
      * observe that the bodies were parsed once.
      */
@@ -72,6 +78,7 @@ internal class LocalBackendContextReader(
      * [contextCache] without re-reading or re-parsing the bodies — the host calls this on every
      * chat switch, and re-parsing was the slowest local read on the live host.
      */
+    @Synchronized
     fun agentContextProjected(query: AgentContextQuery): JsonObject? = runCatching {
         // letta-mobile-by4vm.21: letta.js names records agents/<base64url(id)>.json; bare <id>.json too.
         val agentFile = LocalBackendLayout.findAgentRecordFile(support.baseDir, AgentId(query.agentId)) ?: return@runCatching null
@@ -99,15 +106,25 @@ internal class LocalBackendContextReader(
     ): JsonObject? {
         agentContextFullReads += 1
         val agent = readJson(agentFile) ?: return null
+        val transcript = transcripts.read(File(dir, "messages.jsonl"), maxTranscriptBytes) ?: return null
+        val start = System.nanoTime()
         val inputs = LocalContextInputs(
             systemPromptSidecar = readJson(File(dir, "system-prompt.json")),
             agent = agent,
             conversation = readJson(File(dir, "conversation.json")),
-            transcript = readTranscript(File(dir, "messages.jsonl")) ?: return null,
+            transcript = transcript.context,
             reportedTotal = query.reportedTotal,
         )
         return ContextBreakdownEstimator.estimate(inputs).toAgentContextJson()
-            .also { projected -> synchronized(contextCache) { contextCache[cacheKey(query, dir)] = projected to fingerprint } }
+            .also { projected ->
+                Telemetry.event(
+                    "AgentContext", "transcript.read", "mode" attr transcript.mode, "reason" attr transcript.reason,
+                    "bytes_hashed" attr transcript.hashed, "bytes_parsed" attr transcript.parsed,
+                    "hash_ms" attr transcript.hashMs, "parse_ms" attr transcript.parseMs,
+                    "estimate_ms" attr ((System.nanoTime() - start) / 1_000_000),
+                )
+                if (transcript.reason != "unstable") contextCache[cacheKey(query, dir)] = projected to fingerprint
+            }
     }
 
     /**
@@ -141,7 +158,11 @@ internal class LocalBackendContextReader(
     /** The cache key of [query] answered from [dir]: the one thing both the lookup and the store must agree on. */
     private fun cacheKey(query: AgentContextQuery, dir: File) = Triple(query.agentId, dir.path, query.reportedTotal)
 
-    private fun stamp(file: File): String = "${file.path}|${file.exists()}|${file.lastModified()}|${file.length()}"
+    private fun stamp(file: File): String {
+        val attrs = runCatching { Files.readAttributes(file.toPath(), BasicFileAttributes::class.java) }.getOrNull()
+        val identity = attrs?.fileKey() ?: attrs?.creationTime()
+        return "${file.path}|$identity|${attrs?.lastModifiedTime()}|${attrs?.size()}"
+    }
 
     private fun readJson(file: File): JsonObject? = runCatching {
         file.takeIf { it.isFile }?.readText()?.let { support.json.parseToJsonElement(it).jsonObject }

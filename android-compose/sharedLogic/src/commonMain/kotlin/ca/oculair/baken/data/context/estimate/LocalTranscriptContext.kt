@@ -178,11 +178,7 @@ data class LocalTranscriptContext(
         /** Reads [lines] of `messages.jsonl`; unreadable lines are skipped, as letta-code skips them. */
         fun read(lines: Sequence<String>): LocalTranscriptContext {
             val builder = Builder()
-            lines.forEach { line ->
-                val entry = line.trim().takeIf { it.isNotEmpty() }
-                    ?.let { runCatching { lenient.parseToJsonElement(it) }.getOrNull() as? JsonObject }
-                if (entry != null) builder.accept(entry)
-            }
+            lines.forEach(builder::acceptLine)
             return builder.build()
         }
 
@@ -209,37 +205,59 @@ data class LocalTranscriptContext(
     }
 
     /** Folds transcript entries, in file order, into the in-context set. */
-    private class Builder {
-        private val entries = mutableListOf<Pair<String?, JsonObject>>()
+    internal class Builder {
+        private data class Entry(val id: String?, val message: JsonObject, val weight: Long)
+
+        private val entries = mutableListOf<Entry>()
         private var summary: JsonObject? = null
         private var firstPostCompaction = 0
 
-        fun accept(entry: JsonObject) {
-            when (entry.text("type")) {
-                "message" -> (entry["message"] as? JsonObject)?.let { addMessage(entry.text("id"), it) }
-                "compaction" -> (entry["message"] as? JsonObject)?.let { compact(it, entry.text("firstKeptEntryId")) }
-                else -> if (entry.containsKey("role")) addMessage(null, entry)
+        fun copy(): Builder = Builder().also {
+            it.entries.addAll(entries)
+            it.summary = summary
+            it.firstPostCompaction = firstPostCompaction
+            it.summaryWeight = summaryWeight
+        }
+
+        private var summaryWeight = 0L
+        val retainedBytes: Long get() = summaryWeight + entries.sumOf { it.weight }
+
+        fun acceptLine(line: String) {
+            val entry = line.trim().takeIf { it.isNotEmpty() }
+                ?.let { runCatching { lenient.parseToJsonElement(it) }.getOrNull() as? JsonObject }
+            if (entry != null) {
+                // Charge even collapsed values conservatively; discarded entries stop counting.
+                accept(entry, line.length * 128L + 512)
             }
         }
 
-        private fun addMessage(entryId: String?, message: JsonObject) {
+        private fun accept(entry: JsonObject, weight: Long) {
+            when (entry.text("type")) {
+                "message" -> (entry["message"] as? JsonObject)?.let { addMessage(entry.text("id"), it, weight) }
+                "compaction" -> (entry["message"] as? JsonObject)?.let { compact(it, entry.text("firstKeptEntryId"), weight) }
+                else -> if (entry.containsKey("role")) addMessage(null, entry, weight)
+            }
+        }
+
+        private fun addMessage(entryId: String?, message: JsonObject, weight: Long) {
             if (message.isCompactionSummary()) {
-                compact(message, firstKeptEntryId = null)
+                compact(message, firstKeptEntryId = null, weight = weight)
                 return
             }
-            entries += entryId to message.withoutImageBytes()
+            entries += Entry(entryId, message.withoutImageBytes(), weight)
         }
 
-        private fun compact(summaryMessage: JsonObject, firstKeptEntryId: String?) {
-            val keptFrom = firstKeptEntryId?.let { id -> entries.indexOfFirst { it.first == id } }?.takeIf { it >= 0 }
+        private fun compact(summaryMessage: JsonObject, firstKeptEntryId: String?, weight: Long) {
+            val keptFrom = firstKeptEntryId?.let { id -> entries.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
             val kept = keptFrom?.let { entries.subList(it, entries.size).toList() }.orEmpty()
             entries.clear()
             entries += kept
             summary = summaryMessage.withoutImageBytes()
+            summaryWeight = weight
             firstPostCompaction = kept.size
         }
 
-        fun build() = LocalTranscriptContext(summary, entries.map { it.second }, firstPostCompaction)
+        fun build() = LocalTranscriptContext(summary, entries.map { it.message }, firstPostCompaction)
 
         private fun JsonObject.isCompactionSummary(): Boolean =
             (this["metadata"] as? JsonObject)?.get("compaction") is JsonObject

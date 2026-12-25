@@ -7,7 +7,6 @@
     <ID>ComplexCondition:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$attachment.bodyReference == null &amp;&amp; attachment.thumbnailBase64 == null &amp;&amp; oldAttachment?.bodyReference != null &amp;&amp; oldAttachment.mediaType == attachment.mediaType &amp;&amp; oldAttachment.byteSize == attachment.byteSize</ID>
     <ID>CyclomaticComplexMethod:AppServerCommandRetryClass.kt$AppServerCommandRetryClass.Companion$fun of(command: AppServerCommand): AppServerCommandRetryClass</ID>
     <ID>CyclomaticComplexMethod:AppServerRuntimeEventMapper.kt$AppServerRuntimeEventMapper$private fun AppServerInboundFrame.StreamDelta.toStreamDeltaDraft( command: TurnCommand, raw: JsonObject, ): List&lt;RuntimeEventDraft&gt;</ID>
-    <ID>CyclomaticComplexMethod:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readLines(file: File, maxInlineValueChars: Int = DEFAULT_MAX_INLINE_VALUE_CHARS): List&lt;BoundedLine&gt;</ID>
     <ID>CyclomaticComplexMethod:ChatTimelineProjector.kt$ChatTimelineProjector$private fun tailProjectionFastPath( timeline: Timeline, prefix: List&lt;UiMessage&gt;, isActiveRunStreaming: Boolean, scope: ProjectionScope, ): TimelineProjection?</ID>
     <ID>CyclomaticComplexMethod:CronAdminHandlers.kt$CronAdminHandlers$fun register(router: AdminRpcRouter, nativeClient: AppServerClient?)</ID>
     <ID>CyclomaticComplexMethod:CronSchedule.kt$CronSchedule$fun describe(expr: CronExpr): String</ID>
@@ -60,7 +59,6 @@
     <ID>LongMethod:AppServerTurnEngine.kt$AppServerTurnEngine$private suspend fun releaseLease(run: TurnRun)</ID>
     <ID>LongMethod:AutomergeIrohRepoInteropTest.kt$AutomergeIrohRepoInteropTest$@Test fun offlineNotebookEditsConvergeAfterReconnectAndReload()</ID>
     <ID>LongMethod:AutomergeIrohRepoProtocolTest.kt$AutomergeIrohRepoProtocolTest$@Test fun aPeerOfferingARetiredDocumentDoesNotBringItBack()</ID>
-    <ID>LongMethod:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readLines(file: File, maxInlineValueChars: Int = DEFAULT_MAX_INLINE_VALUE_CHARS): List&lt;BoundedLine&gt;</ID>
     <ID>LongMethod:CanonicalTimelineCoordinatorIsolationTest.kt$CanonicalTimelineCoordinatorIsolationTest$@Test fun twoConversationsKeepIndependentOwnersAndStaleHandles()</ID>
     <ID>LongMethod:CanonicalTimelinePagingTest.kt$CanonicalTimelinePagingTest$@Test fun reasoningHandoffHasOneOrderedRowBeforeAndAfterSettlementAndReopen()</ID>
     <ID>LongMethod:CanvasGetLayoutTest.kt$CanvasGetLayoutTest$private fun mixedBoard(): List&lt;String&gt;</ID>
@@ -1503,7 +1501,6 @@
     <ID>MayBeConst:PluginManifestSchema.kt$PluginManifestSchema$private val jvm = """{"type":"object","additionalProperties":false,"required":["kind","jar","entry"],"properties":{ "kind":{"enum":["jvm"]}, "jar":{"type":"string","minLength":1,"maxLength":256}, "entry":{"type":"string","maxLength":256,"pattern":"^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"}}}"""</ID>
     <ID>MayBeConst:PluginManifestSchema.kt$PluginManifestSchema$private val migrationStep = """{"type":"object","additionalProperties":false,"properties":{ "rename":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"string","minLength":1,"maxLength":64}}, "default":{"type":"array","minItems":2,"maxItems":2}, "drop":{"type":"string","minLength":1,"maxLength":64}}}"""</ID>
     <ID>MayBeConst:PluginManifestSchema.kt$PluginManifestSchema$private val text = """{"type":"string","minLength":1,"maxLength":64}"""</ID>
-    <ID>NestedBlockDepth:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readLines(file: File, maxInlineValueChars: Int = DEFAULT_MAX_INLINE_VALUE_CHARS): List&lt;BoundedLine&gt;</ID>
     <ID>NestedBlockDepth:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readSingleLineFull(file: File, targetLineIndex: Int): String?</ID>
     <ID>NestedBlockDepth:CanvasComposeGuide.kt$CanvasComposeGuide$private fun gridRule(): String</ID>
     <ID>NestedBlockDepth:CronSchedule.kt$CronSchedule$fun nextRuns( expr: CronExpr, from: Instant, timeZone: TimeZone, count: Int, maxDays: Int = DEFAULT_LOOKAHEAD_DAYS, ): List&lt;Instant&gt;</ID>
