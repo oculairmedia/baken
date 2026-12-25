@@ -68,7 +68,11 @@ internal class DesktopCanonicalChatSend(
             clientVersion = bindings.clientVersion,
             prepareConversation = { stopOwner(AgentId(agentId), ConversationId(it)) },
             otidGenerator = { "${ca.oculair.baken.data.model.IdFormats.COMPOSER_MESSAGE_PREFIX}desktop-${UUID.randomUUID()}" },
-        ).also { it.stopRunningReply = { conversation -> stopOwner(AgentId(agentId), conversation)?.stopRunning() ?: RunningReplyStop.Unknown } }
+        ).also {
+            it.stopRunningReply = { conversation ->
+                stopOwner(AgentId(agentId), conversation)?.stopRunning() ?: RunningReplyStop.Unknown
+            }
+        }
     }
     private data class Key(val agentId: String, val timelineTransport: TimelineTransport)
 }

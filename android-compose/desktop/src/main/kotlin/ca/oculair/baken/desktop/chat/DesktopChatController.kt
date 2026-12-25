@@ -172,7 +172,9 @@ class DesktopChatController(
         scope, runRegistry, _thinkingConversationId,
     ) { forceLocalStopClear(it, "Local clear") }
     /** Stop controls bound to this controller generation. */
-    internal val stops = PresentedConversationStops(scope, conversationChanges, { activeTurns.directStop(it, this) }, ::showComposerError, this::holdStopQueue)
+    internal val stops = PresentedConversationStops(
+        scope, conversationChanges, { activeTurns.directStop(it, this) }, ::showComposerError, this::holdStopQueue,
+    )
     val thinkingConversationId get() = activeTurns.thinkingConversationId
 
     internal fun bindActiveTurns(sessions: StateFlow<ca.oculair.baken.data.presence.ActiveTurnSession?>) =
