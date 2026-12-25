@@ -30,6 +30,13 @@ import ca.oculair.baken.data.timeline.TimelineStreamFrame
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import kotlinx.coroutines.flow.Flow
+import ca.oculair.baken.data.timeline.RecordingPresenter
+import ca.oculair.baken.data.timeline.TimelineRemotePageAdapter
+import ca.oculair.baken.data.timeline.TimelineContinuation
+import ca.oculair.baken.data.model.AssistantMessage
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
@@ -64,6 +71,7 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
         override val backend: String?,
         override val feeds: HeldFeeds,
     ) : FeedLink by device, FeedBackend {
+        val ledger = LedgerPages()
         val log = MutableList(1200) { text("cm-1", "lm-1", "Hello", it + 1) }
         val offsets = mutableListOf<Int>()
         var delivered = 0
@@ -106,7 +114,7 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
     }
 
     private suspend fun TestScope.open(link: Journal, agent: AgentId = Ids.agent): CanonicalTimelinePresentation {
-        val coordinator = CanonicalTimelineCoordinator(InMemoryTimelineStore(), LedgerPages())
+        val coordinator = CanonicalTimelineCoordinator(InMemoryTimelineStore(), link.ledger)
         val owner = coordinator.acquire(TimelineScope("backend", conversationId.value, agent.value))
         val rows = checkNotNull(FeedTimelineSource.rowsFor(link, agent, conversationId, link.tap))
         return CanonicalTimelinePresentation.open(coordinator, owner, backgroundScope, feed = rows).also { runCurrent() }
@@ -387,13 +395,80 @@ class FeedResumeTest : ca.oculair.baken.util.TelemetryRecordingTest() {
             put("arguments", "{}")
         })
     })
+    private suspend fun TestScope.withArchive(link: Journal): Pair<CanonicalTimelinePresentation, () -> List<String>> {
+        val view = open(link)
+        val presenter = RecordingPresenter<CanonicalTimelinePresentation.Row>(backgroundScope.coroutineContext)
+        backgroundScope.launch { view.settled.collectLatest(presenter::collectFrom) }
+        runCurrent()
+        return view to {
+            (view.live.value + presenter.snapshot().items.map { it.item }).flatMap { it.messagesInOrder() }.map { it.content }
+        }
+    }
+
+    @Test
+    fun forbiddenClearsLoadedArchive() = runTest {
+        val link = host()
+        prime(link)
+        link.ledger.history = listOf("older")
+        link.refusal = "forbidden"
+        val (view, visible) = withArchive(link)
+        assertTrue("older" in visible())
+        tick()
+        assertTrue(visible().isEmpty(), "revocation must also remove already loaded pages")
+        assertEquals(1, link.ledger.requests.size, "do not start a replacement archive on revocation")
+        view.close()
+    }
+
+    @Test
+    fun replacementReanchorsArchive() = runTest {
+        for (reason in listOf("behind_horizon", "epoch_changed")) {
+            val link = host()
+            prime(link)
+            link.ledger.history = listOf("older")
+            link.reset = reason
+            link.log.clear()
+            link.log += text("later", "later", "later", 1)
+            val (view, visible) = withArchive(link)
+            assertEquals(listOf("Hello", "older"), visible())
+            link.ledger.history = listOf("older", "Hello")
+            tick()
+            assertEquals(listOf("later", "Hello", "older"), visible(), reason)
+            assertEquals(2, link.ledger.requests.distinct().size, "new snapshot must move the before cursor")
+            view.close()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun deltaAndReplyKeepArchivePosition() = runTest {
+        val link = host()
+        prime(link)
+        link.ledger.history = listOf("older")
+        link.log += text("cm-1", "lm-1", "edited", 1201)
+        link.log += text("next", "next", "reply", 1202)
+        val (view, visible) = withArchive(link)
+        val pages = checkNotNull(view.feedFrame?.value).settled
+        val position = "older" to 14
+        view.viewport = position
+        tick()
+        assertTrue(pages === view.feedFrame?.value?.settled, "ordinary replay must keep the pager")
+        assertEquals(position, view.viewport)
+        assertEquals(1, link.ledger.requests.size)
+        assertTrue("older" in visible())
+        view.close()
+    }
+
     private class LedgerPages : TimelineTransport {
+        var history = emptyList<String>()
+        val requests = mutableListOf<TimelineContinuation?>()
 
         override suspend fun listConversationMessagePage(
             request: TimelineRemotePageRequest,
             progress: TimelinePageProgress?,
         ): TimelineRemotePageResult {
-            return TimelineRemotePageResult.Page(request.requestId, request.selectionGeneration, emptyList(), null, false, 0)
+            requests += request.continuation
+            val messages = history.mapIndexed { index, text -> AssistantMessage("history-$index", JsonPrimitive(text)) }
+            return TimelineRemotePageAdapter.fromMessages(request, messages, false)
         }
 
         override suspend fun sendConversationMessage(

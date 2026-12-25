@@ -26,6 +26,23 @@ class FeedImageBudgetTest {
         },
     )
 
+    @Test
+    fun parkedReturnIsCharged() {
+        val image = FeedImage(conv.agent, conv.conversation)
+        val body = "x".repeat(256 * 1024)
+        image.projector.apply(FeedDelta(1, 1, ConversationFeedWire.KIND_STREAM_DELTA, "turn", buildJsonObject {
+            put("message_type", "tool_return_message")
+            put("id", "return-one")
+            put("logical_message_id", "tr-one")
+            put("turn_id", "turn")
+            put("run_id", "run-turn")
+            put("status", "success")
+            put("tool_call_id", "one")
+            put("tool_return", body)
+        }))
+        assertTrue(image.projector.estimatedBytes() >= body.length * 2L, "unmatched tool output remains resident")
+    }
+
     private fun largeImage(): FeedImage {
         val image = FeedImage(conv.agent, conv.conversation)
         repeat(750) { index ->
