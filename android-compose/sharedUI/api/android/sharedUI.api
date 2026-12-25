@@ -12226,7 +12226,6 @@ public final class ca/oculair/baken/ui/theme/ChatComposerDimens {
 	public final fun getContextPopoverWidth-D9Ej5fM ()F
 	public final fun getContextShareColumn-D9Ej5fM ()F
 	public final fun getControlsWrapBreakpoint-D9Ej5fM ()F
-	public final fun getDockedFieldMaxHeight-D9Ej5fM ()F
 	public final fun getMentionPickerMaxHeight-D9Ej5fM ()F
 	public final fun getPermissionModePopoverWidth-D9Ej5fM ()F
 	public final fun getPopoverGap-D9Ej5fM ()F
@@ -12690,7 +12689,6 @@ public final class ca/oculair/baken/ui/theme/TouchComposerDimens {
 	public final fun getActionTarget-D9Ej5fM ()F
 	public final fun getAttachButton-D9Ej5fM ()F
 	public final fun getAttachIcon-D9Ej5fM ()F
-	public final fun getCompactVerticalPadding-D9Ej5fM ()F
 	public final fun getCompanion-D9Ej5fM ()F
 	public final fun getCornerReach-D9Ej5fM ()F
 	public final fun getEngagedCorner-D9Ej5fM ()F
@@ -12699,9 +12697,10 @@ public final class ca/oculair/baken/ui/theme/TouchComposerDimens {
 	public final fun getHorizontalPadding-D9Ej5fM ()F
 	public final fun getItemSpacing-D9Ej5fM ()F
 	public final fun getMinFieldWidth-D9Ej5fM ()F
+	public final fun getRestingBarPadding-D9Ej5fM ()F
+	public final fun getRestingBarSpacing-D9Ej5fM ()F
 	public final fun getRestingCorner-D9Ej5fM ()F
 	public final fun getRestingElevation-D9Ej5fM ()F
-	public final fun getRestingVerticalPadding-D9Ej5fM ()F
 	public final fun getSheetIcon-D9Ej5fM ()F
 	public final fun getSheetItemCorner-D9Ej5fM ()F
 	public final fun getSheetItemElevation-D9Ej5fM ()F
