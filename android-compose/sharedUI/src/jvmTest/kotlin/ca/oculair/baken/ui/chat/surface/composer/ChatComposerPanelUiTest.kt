@@ -687,7 +687,9 @@ class ChatComposerPanelUiTest {
             currentHandle = "openai/a",
             currentLabel = "Model A",
             options = persistentListOf(
-                ChatModelOption(handle = "openai/a", label = "Model A", provider = "OpenAI", reasoningEfforts = persistentListOf("low", "high")),
+                ChatModelOption(
+                    handle = "openai/a", label = "Model A", provider = "OpenAI", reasoningEfforts = persistentListOf("low", "high"),
+                ),
                 ChatModelOption(handle = "anthropic/b", label = "Model B", provider = "Anthropic"),
             ),
         )

@@ -108,7 +108,10 @@ private fun TouchSheetRow(item: TouchSheetItem, onClick: () -> Unit) {
         interactionSource = interaction,
     ) {
         ListItem(
-            headlineContent = { Text(item.label) },
+            headlineContent = {
+                Text(item.label, maxLines = if (item.stateDescription == null) Int.MAX_VALUE else 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            },
             leadingContent = {
                 Icon(
                     imageVector = item.icon,

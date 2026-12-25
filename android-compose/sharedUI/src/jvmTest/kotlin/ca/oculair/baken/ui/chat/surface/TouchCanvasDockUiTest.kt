@@ -59,7 +59,9 @@ import ca.oculair.baken.ui.host.ProvideLettaHost
  */
 class TouchCanvasDockUiTest {
     private val prompt = UiMessage(id = "u1", role = "user", content = "Sketch a kitchen layout.", timestamp = "2026-09-30T18:02:00Z")
-    private val reply = UiMessage(id = "a1", role = "assistant", content = "Here's an L-shaped plan.", timestamp = "2026-09-30T18:02:09Z", runId = "run-1")
+    private val reply = UiMessage(
+        id = "a1", role = "assistant", content = "Here's an L-shaped plan.", timestamp = "2026-09-30T18:02:09Z", runId = "run-1",
+    )
     private val question = UiMessage(
         id = "q1",
         role = "assistant",
