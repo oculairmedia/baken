@@ -25,14 +25,21 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.composer_run_on
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarLayout
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarPart
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.ChatBarSpacing
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.growIn
 import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import ca.oculair.baken.ui.theme.ChatExpressiveMotion
+import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.TouchComposerDimens
 import org.jetbrains.compose.resources.stringResource
 
 /** The message list's own touches; null outside a chat page. */
@@ -52,6 +59,15 @@ private fun RestWhenTheReaderDrags(empty: Boolean) {
         timeline.interactions.collect { if (it is DragInteraction.Start && mayRest) focus.clearFocus() }
     }
 }
+
+private val PointerSpacing = ChatBarSpacing(LettaDimens.Space.sm, room = 0.dp, besideText = TouchComposerDimens.fieldPadding)
+
+/** The phone's resting bar is roomier. */
+private val TouchSpacing = ChatBarSpacing(
+    LettaDimens.Space.sm,
+    room = TouchComposerDimens.restingBarPadding,
+    besideText = TouchComposerDimens.fieldPadding + TouchComposerDimens.restingBarSpacing,
+)
 
 /**
  * One bar in two shapes. Every part exists once, so the field keeps its IME session, and between rest and expanded the
@@ -78,7 +94,7 @@ internal fun ChatBarRows(
     if (touch) RestWhenTheReaderDrags(empty = !model.composer.hasPayload && model.composer.text.isEmpty())
     ChatBarLayout(
         progress = { progress.value },
-        roomy = touch,
+        spacing = if (touch) TouchSpacing else PointerSpacing,
         modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focused = false }.focusGroup(),
     ) {
         if (expanded) Box(Modifier.layoutId(ChatBarPart.Controls).testTag(ComposerTestTags.CONTROLS))

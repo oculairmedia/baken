@@ -1,6 +1,7 @@
-package ca.oculair.baken.ui.chat.surface.composer
+package ca.oculair.baken.ui.chat.surface.composer.chatbar
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.layout.Layout
@@ -8,13 +9,15 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.lerp
-import ca.oculair.baken.ui.theme.LettaDimens
-import ca.oculair.baken.ui.theme.TouchComposerDimens
 
 /** The parts [ChatBarLayout] places. [Controls] is the expanded control row's area, drawn by nobody. */
 internal enum class ChatBarPart { Controls, Leading, Field, Mode, Trailing }
+
+/** The bar's distances: above and below the text, extra [room] around the resting line, and beside the resting text. */
+@Immutable
+internal class ChatBarSpacing(val line: Dp, val room: Dp, val besideText: Dp)
 
 private const val MODE_START_SCALE = 0.6f
 
@@ -30,10 +33,10 @@ internal fun GraphicsLayerScope.growIn(progress: Float) {
  * Places the chat bar's parts for [progress]: 0 is the resting line (leading, field, trailing side by side), 1 the
  * expanded bar (the field across the full width, the controls on their own line under it). In between each part is on
  * its straight way from one place to the other, and the height with it. [progress] is read while measuring only, so a
- * frame of the movement recomposes nothing. [roomy] is the phone's resting bar with its extra spacing.
+ * frame of the movement recomposes nothing.
  */
 @Composable
-internal fun ChatBarLayout(progress: () -> Float, roomy: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun ChatBarLayout(progress: () -> Float, spacing: ChatBarSpacing, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Layout(content, modifier) { measurables, constraints ->
         fun part(part: ChatBarPart): Measurable? = measurables.firstOrNull { it.layoutId == part }
         val t = progress()
@@ -43,9 +46,9 @@ internal fun ChatBarLayout(progress: () -> Float, roomy: Boolean, modifier: Modi
         val trailing = part(ChatBarPart.Trailing)?.measure(loose)
         val mode = part(ChatBarPart.Mode)?.measure(loose)
 
-        val line = LettaDimens.Space.sm.roundToPx()
-        val room = if (roomy) TouchComposerDimens.restingBarPadding.roundToPx() else 0
-        val gap = (if (roomy) TouchComposerDimens.restingBarSpacing else 0.dp).roundToPx() + TouchComposerDimens.fieldPadding.roundToPx()
+        val line = spacing.line.roundToPx()
+        val room = spacing.room.roundToPx()
+        val gap = spacing.besideText.roundToPx()
         val restX = leading.widthOrZero() + gap
         val restWidth = (width - restX - gap - trailing.widthOrZero()).coerceAtLeast(0)
         val field = part(ChatBarPart.Field)?.measure(Constraints.fixedWidth(lerp(restWidth, width, t).coerceIn(0, width)))
