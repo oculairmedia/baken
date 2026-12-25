@@ -10,6 +10,7 @@ internal class TranscriptCheckpointCache(
     private val maxInlineChars: Int,
     private val maxEntries: Int,
     private val byteBudget: Long = 128L * 1024 * 1024,
+    private val beforeRead: (File) -> Unit = {},
 ) {
     internal data class Read(
         val context: LocalTranscriptContext,
@@ -33,15 +34,23 @@ internal class TranscriptCheckpointCache(
 
     private val entries = LinkedHashMap<String, Checkpoint>(16, 0.75f, true)
 
-    @Synchronized
-    fun read(file: File, maxBytes: Long): Read? {
+    private val flights = TranscriptReadFlights<Read>()
+
+    fun read(file: File, maxBytes: Long): Read? = flights.read(file.absolutePath, ::sharedRead) {
+        beforeRead(file)
+        readCheckpoint(file, maxBytes)
+    }
+
+    private fun sharedRead(read: Read): Read = Read(read.context, "hit", read.reason)
+
+    private fun readCheckpoint(file: File, maxBytes: Long): Read? {
         val before = attributes(file)
         if (before == null) {
-            entries.remove(file.path)
+            forget(file.path)
             return Read(LocalTranscriptContext.read(emptySequence()), "full", "missing")
         }
         if (before.size() > maxBytes) return null
-        val old = entries[file.path]
+        val old = synchronized(entries) { entries[file.path] }
         if (old != null && before.matches(old.stamp)) {
             old.context?.let { return Read(it, "hit", "none") }
         }
@@ -58,7 +67,7 @@ internal class TranscriptCheckpointCache(
     }
 
     private fun readUnstable(file: File, maxBytes: Long): Read? {
-        entries.remove(file.path)
+        forget(file.path)
         val size = file.length()
         if (size > maxBytes) return null
         val start = System.nanoTime()
@@ -125,7 +134,11 @@ internal class TranscriptCheckpointCache(
         else Validation("prefix_changed", MessageDigest.getInstance("SHA-256"), old.offset, elapsed(start))
     }
 
-    private fun retain(path: String, checkpoint: Checkpoint) {
+    private fun forget(path: String) {
+        synchronized(entries) { entries.remove(path) }
+    }
+
+    private fun retain(path: String, checkpoint: Checkpoint) = synchronized(entries) {
         entries.remove(path)
         if (checkpoint.weight <= byteBudget) entries[path] = checkpoint
         while (entries.size > maxEntries || entries.values.sumOf { it.weight } > byteBudget) {

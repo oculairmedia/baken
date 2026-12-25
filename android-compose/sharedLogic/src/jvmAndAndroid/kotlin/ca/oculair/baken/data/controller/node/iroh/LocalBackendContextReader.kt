@@ -55,8 +55,8 @@ internal class LocalBackendContextReader(
      * stamps are unchanged is served from [contextCache] and does not count, so a test can
      * observe that the bodies were parsed once.
      */
-    internal var agentContextFullReads: Int = 0
-        private set
+    private val answerMisses = java.util.concurrent.atomic.AtomicInteger()
+    internal val agentContextFullReads: Int get() = answerMisses.get()
 
     /**
      * The last answers of [agentContextProjected], keyed by (agentId, conversation dir path,
@@ -79,7 +79,6 @@ internal class LocalBackendContextReader(
      * [contextCache] without re-reading or re-parsing the bodies — the host calls this on every
      * chat switch, and re-parsing was the slowest local read on the live host.
      */
-    @Synchronized
     fun agentContextProjected(query: AgentContextQuery): JsonObject? = runCatching {
         // letta-mobile-by4vm.21: letta.js names records agents/<base64url(id)>.json; bare <id>.json too.
         val agentFile = LocalBackendLayout.findAgentRecordFile(support.baseDir, AgentId(query.agentId)) ?: return@runCatching null
@@ -105,7 +104,7 @@ internal class LocalBackendContextReader(
         query: AgentContextQuery,
         fingerprint: List<String>,
     ): JsonObject? {
-        agentContextFullReads += 1
+        answerMisses.incrementAndGet()
         val agent = readJson(agentFile) ?: return null
         val transcript = transcripts.read(File(dir, "messages.jsonl"), maxTranscriptBytes) ?: return null
         val start = System.nanoTime()
@@ -124,7 +123,9 @@ internal class LocalBackendContextReader(
                     "hash_ms" attr transcript.hashMs, "parse_ms" attr transcript.parseMs,
                     "estimate_ms" attr ((System.nanoTime() - start) / 1_000_000),
                 )
-                if (transcript.reason != "unstable") contextCache[cacheKey(query, dir)] = projected to fingerprint
+                if (transcript.reason != "unstable") synchronized(contextCache) {
+                    contextCache[cacheKey(query, dir)] = projected to fingerprint
+                }
             }
     }
 

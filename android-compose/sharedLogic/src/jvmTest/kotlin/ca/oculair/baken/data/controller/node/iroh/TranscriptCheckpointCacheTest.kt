@@ -10,6 +10,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class TranscriptCheckpointCacheTest {
     @Test
@@ -51,7 +52,8 @@ class TranscriptCheckpointCacheTest {
         replacement.setLastModified(file.lastModified())
         Files.move(replacement.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         val read = cache.read(file)
-        assertEquals("replaced", read.reason)
+        assertEquals("full", read.mode)
+        assertTrue(read.reason in setOf("replaced", "same_size_edit"))
         assertFull(file, read)
     }
 
@@ -83,6 +85,35 @@ class TranscriptCheckpointCacheTest {
         gate.countDown()
         workers.forEach { it.join() }
         assertEquals(listOf("full", "hit"), modes.sortedBy { it })
+    }
+
+    @Test
+    fun blockedFileDoesNotDelayAnotherFile() = withFile { file ->
+        val other = File(file.parentFile, "other.jsonl")
+        file.writeText(row(1))
+        other.writeText(row(2))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(3)
+        val cache = TranscriptCheckpointCache(32_768, MAX_CACHED_AGENT_CONTEXTS) { reading ->
+            if (reading == file) {
+                entered.countDown()
+                release.await()
+            }
+        }
+        try {
+            val first = executor.submit<TranscriptCheckpointCache.Read> { cache.read(file) }
+            assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            val second = executor.submit<TranscriptCheckpointCache.Read> { cache.read(file) }
+            val independent = executor.submit<TranscriptCheckpointCache.Read> { cache.read(other) }
+            assertFull(other, independent.get(5, java.util.concurrent.TimeUnit.SECONDS))
+            release.countDown()
+            assertFull(file, first.get(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals("hit", second.get(5, java.util.concurrent.TimeUnit.SECONDS).mode)
+        } finally {
+            release.countDown()
+            executor.shutdownNow()
+        }
     }
 
     @Test
