@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """Lightweight JAR/pin regressions. Real C/X11 regressions run in Linux CI."""
+from unittest import mock
+import urllib.request
+import urllib.error
+import io
+import contextlib
 import importlib.util
 import json
 from pathlib import Path
@@ -92,6 +97,34 @@ class RegressionExitTests(unittest.TestCase):
     def test_no_reported_status_fails_the_build(self):
         with self.assertRaisesRegex(ValueError, 'did not report an exit status'):
             builder.program_exit('xvfb-run: error: Xvfb failed to start\n')
+
+
+class DownloadTest(unittest.TestCase):
+    """The pinned sources come from a public server that is sometimes busy (HTTP 503)."""
+
+    def read(self, answers):
+        left, waits = list(answers), []
+
+        def answer(url, timeout):
+            code = left.pop(0)
+            if code == 200:
+                return io.BytesIO(b'source')
+            raise urllib.error.HTTPError(url, code, 'answer', {}, None)
+
+        with mock.patch.object(urllib.request, 'urlopen', answer), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                return builder.download('https://example.invalid/a', pause=waits.append), waits
+            except urllib.error.HTTPError as error:
+                return error.code, waits
+
+    def test_a_busy_server_is_asked_again(self):
+        self.assertEqual((b'source', [2, 4]), self.read([503, 429, 200]))
+
+    def test_a_missing_file_fails_at_once(self):
+        self.assertEqual((404, []), self.read([404, 200]))
+
+    def test_it_gives_up_after_five_attempts(self):
+        self.assertEqual((503, [2, 4, 8, 16]), self.read([503] * 5))
 
 
 if __name__ == '__main__':
