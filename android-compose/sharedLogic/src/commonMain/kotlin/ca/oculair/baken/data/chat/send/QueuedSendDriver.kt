@@ -244,7 +244,7 @@ internal class QueuedSendDriver(
         requestingSteer.remove(conversationId)
         val terminal = steerTerminal.remove(conversationId)
         if (answer == RunningReplyStop.Refused) turns.steerRefused(conversationId)
-        if (terminal || answer == RunningReplyStop.Idle || answer == RunningReplyStop.Stale) {
+        if (terminal || answer in REPLY_ALREADY_OVER) {
             queue.releaseOtherClientHold(conversationId)
             drainLocked(conversationId)
         }
@@ -392,3 +392,6 @@ internal class QueuedSendDriver(
         const val DRAIN_RETRY_ATTEMPTS = 40
     }
 }
+
+/** Stop answers that mean no reply is left to wait for. */
+private val REPLY_ALREADY_OVER = setOf(RunningReplyStop.Idle, RunningReplyStop.Stale)
