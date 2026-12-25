@@ -2,6 +2,7 @@
 
 package ca.oculair.baken.ui.chat.surface
 
+import androidx.compose.ui.test.onAllNodesWithTag
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.ComposerAnchors
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +56,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.collections.immutable.persistentListOf
+
+/** Frames of 16 ms that cover the card opening. */
+private const val OPENING_FRAMES = 45
 
 /** letta-mobile-bglj6.1: the docked panel grows into the full page and back, without a jump. */
 class ChatSurfaceMorphUiTest {
@@ -144,6 +148,27 @@ class ChatSurfaceMorphUiTest {
         onNodeWithTag(BUBBLE_COLLAPSE_TAG).performClick()
         settle()
         onNodeWithTag(ComposerTestTags.DOCKED_INPUT).assertDoesNotExist()
+    }
+
+    /** The card grows out of the head by a scale; the bar must grow with it and end inside it, not where it started. */
+    @Test
+    fun theBarStaysInsideTheCardWhileItOpens() = runDesktopComposeUiTest(width = 390, height = 844) {
+        show(phone = true)
+        mainClock.autoAdvance = false
+        onNodeWithTag(TOUCH_HEAD_TAG).performClick()
+        repeat(OPENING_FRAMES) { frame ->
+            mainClock.advanceTimeBy(16)
+            val card = onAllNodesWithTag(BUBBLE_CARD_TAG).fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: return@repeat
+            val bar = onNodeWithTag("composer-live-stack").fetchSemanticsNode().boundsInRoot
+            val inside = bar.left >= card.left - 1f && bar.right <= card.right + 1f && bar.bottom <= card.bottom + 1f
+            assertTrue(inside, "frame $frame: bar $bar outside card $card")
+        }
+        mainClock.autoAdvance = true
+        settle()
+        val card = onNodeWithTag(BUBBLE_CARD_TAG).fetchSemanticsNode().boundsInRoot
+        val bar = onNodeWithTag("composer-live-stack").fetchSemanticsNode().boundsInRoot
+        assertEquals(card.width, bar.width, 1f, "the open card's bar takes the card's width")
+        assertEquals(card.left, bar.left, 1f, "the open card's bar starts where the card does")
     }
 
     @Test
