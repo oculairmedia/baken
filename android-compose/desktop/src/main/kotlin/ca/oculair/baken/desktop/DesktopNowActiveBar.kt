@@ -13,6 +13,7 @@ import ca.oculair.baken.data.presence.ActiveTurnPhase
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.ui.shell.nowactive.toNowActiveStatus
 import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.desktop.chat.observeStop
 import ca.oculair.baken.desktop.chat.DesktopChatController
 import ca.oculair.baken.desktop.chat.DesktopChatSurfaceState
 import ca.oculair.baken.ui.shell.nowactive.NowActiveBarActions
