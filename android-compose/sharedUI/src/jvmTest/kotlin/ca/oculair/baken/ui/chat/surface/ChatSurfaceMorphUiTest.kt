@@ -113,6 +113,16 @@ class ChatSurfaceMorphUiTest {
     }
 
     @Test
+    fun openingChatNeedsNoClockTickToPlaceItsField() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        show(initial = ChatSurfacePresentation.ChatFirst)
+        val initial = onNodeWithTag("composer-live-stack").fetchSemanticsNode().boundsInRoot
+        assertTrue(initial.height > 0f)
+        settle()
+        assertEquals(initial, onNodeWithTag("composer-live-stack").fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
     fun pageReservesTheCurrentDraftHeight() = runComposeUiTest {
         val harness = show(initial = ChatSurfacePresentation.ChatFirst)
         val draftState = harness.port.composer as kotlinx.coroutines.flow.MutableStateFlow<ChatComposerUiState>
