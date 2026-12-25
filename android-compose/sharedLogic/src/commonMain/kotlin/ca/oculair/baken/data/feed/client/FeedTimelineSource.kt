@@ -94,22 +94,7 @@ class FeedTimelineSource(
     private val projector get() = image.projector
     private val openTurns get() = image.turns
     private var lease: HeldFeeds.Lease? = null
-    private val started = kotlin.time.TimeSource.Monotonic.markNow()
-    private var held = false
-    private var logged = false
-    private var entries = 0L
-
-    private fun logOpen(complete: Boolean) {
-        if (logged) return
-        logged = true
-        val elapsed = started.elapsedNow().inWholeMilliseconds
-        Telemetry.event(
-            TAG, "feed.open", "source" attr if (held) "held" else "network",
-            "first_rows_ms" attr if (held) 0L else if (mutablePresented.value.isNullOrEmpty()) -1L else elapsed,
-            "caught_up_ms" attr if (complete) elapsed else -1L,
-            "requests" attr metrics.value.pagesRead, "entries" attr entries,
-        )
-    }
+    private val opening = FeedOpening()
     private val mutableRows = MutableStateFlow<List<ChatRenderItem>>(emptyList())
     private val mutableMetrics = MutableStateFlow(FeedTimelineMetrics())
     private val mutablePresented = MutableStateFlow<List<ChatRenderItem>?>(null)
@@ -155,7 +140,7 @@ class FeedTimelineSource(
             } finally {
                 turns?.let { it.retireFeedTurns(checkNotNull(coroutineContext[Job])) }
                 openTurns.clearReports()
-                logOpen(false)
+                opening.finish(false, metrics.value.pagesRead)
                 lease?.let { HeldFeeds.release(it, image) }
             }
         }
@@ -212,10 +197,11 @@ class FeedTimelineSource(
             Telemetry.event(TAG, "read.failed", "class" attr failure::class.simpleName, level = Telemetry.Level.WARN)
         }
         if (!session.isActive) return false
-        if (mutablePresented.value == null) mutablePresented.value = mutableRows.value
+        if (mutablePresented.value == null) opening.publish(mutablePresented, mutableRows.value)
         if (read.getOrNull() == true) {
-            mutablePresented.value = mutableRows.value
-            logOpen(true)
+            opening.confirmed = true
+            opening.publish(mutablePresented, mutableRows.value)
+            opening.finish(true, metrics.value.pagesRead)
         }
         return read.getOrNull() == true
     }
@@ -226,15 +212,15 @@ class FeedTimelineSource(
             val page = read(session) ?: return false
             currentCoroutineContext().ensureActive()
             if (!session.isActive) return false
+            opening.entries += page.entries.size
             val outcome = follower.onPage(page)
             if (outcome.replaced) {
-                image.bytes = 0L
                 projector.reset()
                 openTurns.reset()
             }
             outcome.entries.forEach { apply(it) }
             publish(replaced = outcome.replaced)
-            reportTurns(complete = !outcome.hasMore)
+            if (!opening.held || !outcome.hasMore) reportTurns(complete = !outcome.hasMore)
             more = outcome.hasMore
             flight.page(page)
         }
@@ -258,7 +244,6 @@ class FeedTimelineSource(
         if (!reply.success || result == null) {
             if (reply.error == "forbidden") {
                 follower.reset()
-                image.bytes = 0L
                 projector.reset()
                 openTurns.reset()
                 publish(replaced = true)
@@ -286,8 +271,6 @@ class FeedTimelineSource(
     }
 
     private suspend fun apply(entry: FeedDelta) {
-        entries++
-        image.bytes += 512L + 4L * entry.toString().length
         flight.entry(entry)
         openTurns.apply(entry)
         projector.apply(entry).forEach { sink(it) }
@@ -310,7 +293,7 @@ class FeedTimelineSource(
         val diff = FeedRowIdentity.reconcile(previous, next)
         image.rows = diff.rows
         mutableRows.value = diff.rows
-        if (mutablePresented.value != null) mutablePresented.value = diff.rows
+        if (mutablePresented.value != null) opening.publish(mutablePresented, diff.rows)
         bump {
             it.copy(
                 publications = it.publications + 1,
@@ -371,11 +354,9 @@ class FeedTimelineSource(
             lease = slot
             image = slot.image ?: return
             slot.image = null
-            held = true
+            opening.held = true
             mutableRows.value = image.rows
-            mutablePresented.value = image.rows.filterNot { row ->
-                row.messagesInOrder().any { it.approvalRequest != null }
-            }
+            opening.publish(mutablePresented, image.rows)
         }
 
         private const val TAG = "FeedTimeline"

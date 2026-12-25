@@ -39,6 +39,47 @@ class SharedChatSessionResolver(
     private val conversationRepository: IConversationRepository,
     private val backgroundRefreshScope: CoroutineScope? = null,
 ) {
+    suspend fun resolveFocus(
+        owner: ca.oculair.baken.data.shell.ShellWorkspaceState,
+        request: ca.oculair.baken.data.shell.CurrentFocusRequest,
+        maxAgeMs: Long,
+        repository: IConversationRepository?,
+    ): ca.oculair.baken.data.model.ConversationId? {
+        val conversations = repository ?: conversationRepository
+        if (!owner.accepts(request)) return null
+        val agent = request.requestedAgent ?: return null
+        return when (request.mode) {
+            ca.oculair.baken.data.shell.CurrentFocusChatMode.Exact -> request.exactConversation
+            ca.oculair.baken.data.shell.CurrentFocusChatMode.New -> null
+            ca.oculair.baken.data.shell.CurrentFocusChatMode.Resume -> {
+                val cached = selectCachedFocus(owner, agent, conversations)
+                val scope = backgroundRefreshScope
+                if (cached != null && scope != null) {
+                    scope.launch {
+                        if (owner.accepts(request)) {
+                            runCatching { conversations.refreshConversationsIfStale(agent, maxAgeMs) }
+                        }
+                    }
+                    cached
+                } else {
+                    conversations.refreshConversationsIfStale(agent, maxAgeMs)
+                    if (!owner.accepts(request)) return null
+                    selectCachedFocus(owner, agent, conversations)
+                }
+            }
+        }
+    }
+    private fun selectCachedFocus(
+        owner: ca.oculair.baken.data.shell.ShellWorkspaceState,
+        agent: ca.oculair.baken.data.model.AgentId,
+        repository: IConversationRepository,
+    ): ca.oculair.baken.data.model.ConversationId? {
+        val candidates = repository.getCachedConversations(agent).filter { it.agentId == agent && it.archived != true }
+        return owner.resolveAgentChat(agent, candidates.map {
+            ca.oculair.baken.data.shell.ShellConversationRef(it.id, it.agentId, it.lastMessageAt ?: it.updatedAt ?: it.createdAt.orEmpty(), tags = it.tags)
+        })
+    }
+
     fun cachedAgentName(agentId: String): String? {
         return agentRepository.getCachedAgent(AgentId(agentId))
             ?.name
