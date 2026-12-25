@@ -43,6 +43,8 @@ import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.session.ChatPermissionModeUiState
 import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
+import ca.oculair.baken.ui.host.LocalPaneWindowClass
+import ca.oculair.baken.ui.host.PaneWindowClass
 import ca.oculair.baken.ui.chat.voice.VoiceModeHandle
 import ca.oculair.baken.ui.chat.voice.VoiceModeTags
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +81,12 @@ class DynamicChatBarTest {
     private val streaming = MutableStateFlow(false)
     private var opens = 0
 
-    private fun ComposeUiTest.panel(text: String = "", host: ChatSurfaceHost = ChatSurfaceHost(), bottomAligned: Boolean = false) {
+    private fun ComposeUiTest.panel(
+        text: String = "",
+        host: ChatSurfaceHost = ChatSurfaceHost(),
+        bottomAligned: Boolean = false,
+        window: PaneWindowClass = PaneWindowClass.Compact,
+    ) {
         val source = AgentReplicationSource { id ->
             assertEquals(agent, id)
             placement
@@ -105,6 +112,7 @@ class DynamicChatBarTest {
             SharedMaterialTheme(darkTheme = true) {
                 CompositionLocalProvider(
                     LocalVoiceMode provides voice,
+                    LocalPaneWindowClass provides window,
                     LocalAgentReplicationSource provides source,
                     LocalExecutionToggle provides SideViewToggle(false) { opens++ },
                 ) {
@@ -164,7 +172,7 @@ class DynamicChatBarTest {
 
     @Test
     fun aWideDesktopBarFloatsAtRestAndExpanded() = runDesktopComposeUiTest(width = 1200, height = 640) {
-        panel(bottomAligned = true)
+        panel(bottomAligned = true, window = PaneWindowClass.Wide)
         assertEquals(16f, gapBelowTheBar(), "resting gap")
         assertTrue(bottomCornerIsRound(), "a floating bar rounds its bottom corners")
         capture("wide-collapsed")
