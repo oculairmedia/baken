@@ -14,23 +14,16 @@ import androidx.compose.ui.unit.lerp
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.isTracking
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalKeyboardLanding
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.keyboardLanding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarPlacement
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
@@ -137,25 +130,6 @@ internal fun TouchBarSurface(
             drawRect(fill, alpha = page())
         }.padding(horizontal = idiom.gutter)) {
             CompositionLocalProvider(LocalKeyboardLanding provides landing) { TouchBarContent(model, padding, content) }
-        }
-    }
-}
-
-@Composable
-internal fun barShape(surface: BarSurface, radius: Dp): Shape = barShape(surface) { radius }
-
-@Composable
-private fun barShape(surface: BarSurface, corner: () -> Dp): Shape {
-    val travel = LocalBarTravel.current
-    val flush = barPlacement(null, false) == BarPlacement.Flush
-    return remember(corner, flush, travel, surface.placement) {
-        object : Shape {
-            override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-                val page = travel?.invoke() ?: if (surface.placement == BarPlacement.Flush) 1f else 0f
-                val radius = corner()
-                val foot = if (flush) radius * (1f - page) else radius
-                return RoundedCornerShape(radius, radius, foot, foot).createOutline(size, layoutDirection, density)
-            }
         }
     }
 }
