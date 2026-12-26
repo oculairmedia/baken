@@ -108,4 +108,4 @@ internal fun withLiveRows(rows: List<UiMessage>, live: List<UiMessage>): List<Ui
 }
 
 /** The chat session refused a message before enqueuing it, so it has no identity to follow. */
-class ChatSendRefusedException : IllegalStateException("The chat session refused the message")
+internal class ChatSendRefusedException : IllegalStateException("The chat session refused the message")
