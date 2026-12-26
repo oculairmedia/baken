@@ -26,7 +26,7 @@ import kotlinx.serialization.json.JsonObject
 internal class HostLifecycle(
     private val scope: CoroutineScope,
     private val writes: ObserverWriteQueue,
-    private val isInitiator: (AppServerRuntimeScope, ViewerHandle) -> Boolean = { _, _ -> false },
+    private val initiators: (AppServerRuntimeScope) -> Map<ViewerHandle, NodeTurn> = { emptyMap() },
 ) {
     private val lock = Mutex()
     private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
@@ -235,12 +235,16 @@ internal class HostLifecycle(
     }
 
     private val send = { viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject ->
-        writes.lifecycleFrame(viewer, key, fields, delivery.takeUnless { isInitiator(key, viewer) })
+        writes.lifecycleFrame(LifecycleRecipient(viewer, initiators(key)[viewer]), key, fields, delivery)
     }
 
     private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
         state[key] = fields
-        delivery.viewersFor(key.conversationId).forEach { send(it, key, fields) }
+        // Superseding a peer removes its subscriptions, not its in-flight input. Snapshot
+        // the actual handles once; the ordered queue owns the write beyond collector exit.
+        val viewers = delivery.viewersFor(key.conversationId)
+        val owners = initiators(key)
+        (viewers + owners.keys).forEach { writes.lifecycleFrame(LifecycleRecipient(it, owners[it]), key, fields, delivery) }
     }
 }
 

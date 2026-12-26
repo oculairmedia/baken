@@ -657,14 +657,8 @@ internal class ConversationTurnFanout(
         }
     }
 
-    /**
-     * Partition a viewer snapshot into the initiator (0 or 1 entry)
-     * and the observers (the rest). Centralized here so the call site
-     * doesn't need to repeat the `===` / `connectionId` identity dance
-     * — the same identity check [broadcastDeltaBodyNoPark] used inline.
-     */
-    internal fun isLiveInitiator(viewer: ViewerHandle): Boolean =
-        !initiatorDetached && viewer === initiatorViewer
+    /** The original handle, even after a new connection claims its peer id. */
+    internal val liveInitiator: ViewerHandle? get() = initiatorViewer.takeUnless { initiatorDetached }
 
     private fun partitionViewersByInitiator(
         viewers: Set<ViewerHandle>,
@@ -677,7 +671,7 @@ internal class ConversationTurnFanout(
                 // letta-mobile-qygvv.3: the dead initiator handle gets nothing more. A NEW
                 // handle from the same peer (its redial) is an ordinary observer.
                 detached && viewer === initiatorViewer -> Unit
-                isLiveInitiator(viewer) ->
+                viewer === liveInitiator ->
                     initiators += viewer
                 // A feed reader takes this conversation from feed_delta alone: streaming it too would send every row twice.
                 // The live initiator above keeps its own turn's stream (its send and redial parking ride on it).
@@ -727,11 +721,10 @@ internal class ConversationTurnFanout(
     }
 
     private suspend fun snapshotViewers(): Set<ViewerHandle> {
-        val fromRegistry = viewersFor(conversationId)
-        if (fromRegistry.isNotEmpty()) return fromRegistry
-        // Legacy / no-registry path: fan out to just the initiator so the
-        // single-connection behavior is preserved when no registry is wired.
-        return initiatorViewer?.let { setOf(it) } ?: emptySet()
+        val viewers = viewersFor(conversationId)
+        // A second connection can own the subscription without owning this input.
+        val initiator = liveInitiator ?: return viewers
+        return if (initiator in viewers) viewers else viewers + initiator
     }
 
     private suspend fun writeToViewer(viewer: ViewerHandle, delta: JsonObject): Boolean {

@@ -71,13 +71,17 @@ private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId): Boolean
     else -> false
 }
 
-/** A null policy keeps the initiator's unbounded delivery contract. */
+internal typealias LifecycleRecipient = Pair<ViewerHandle, NodeTurn?>
+
+/** A queued initiator write follows the original connection, not a replacement peer registration. */
 internal fun ObserverWriteQueue.lifecycleFrame(
-    viewer: ViewerHandle,
+    recipient: LifecycleRecipient,
     key: AppServerRuntimeScope,
     fields: JsonObject,
-    observer: TurnFanoutDelivery?,
+    observer: TurnFanoutDelivery,
 ) {
+    val (viewer, owner) = recipient
+    if ("turn_id" in fields) owner?.lifecycleEnded = true
     val type = if ("loop_status" in fields) "update_loop_status" else "turn_finished"
     enqueue(viewer) {
         yield()
@@ -85,8 +89,9 @@ internal fun ObserverWriteQueue.lifecycleFrame(
             if (viewer is IrohViewerHandle) viewer.writeProtocolFrame(type, key, fields)
             else viewer.writeFrame(protocolFrame(type, key, fields, null).toString())
         }
-        if (observer == null) write()
-        else if (withTimeoutOrNull(observer.observerWriteTimeoutMs) { write() } != true) {
+        if (owner != null) {
+            if (owner.fanout.liveInitiator === viewer) write()
+        } else if (withTimeoutOrNull(observer.observerWriteTimeoutMs) { write() } != true) {
             runCatching { observer.unregisterViewer(key.conversationId, viewer) }
         }
     }

@@ -233,8 +233,10 @@ class NodeTurnHost internal constructor(
     internal fun clientSent(conversation: ConversationId, clientMessageIds: Collection<String>): Boolean =
         clientTurns[conversation]?.any { it.clientMessageId in clientMessageIds } == true
 
-    internal val lifecycle = HostLifecycle(scope, observerWrites) { runtime, viewer ->
-        clientTurns[ConversationId(runtime.conversationId)].orEmpty().any { it.fanout.isLiveInitiator(viewer) }
+    internal val lifecycle = HostLifecycle(scope, observerWrites) { runtime ->
+        clientTurns[ConversationId(runtime.conversationId)].orEmpty()
+            .filter { it.agentId.value == runtime.agentId && !it.lifecycleEnded }
+            .mapNotNull { turn -> turn.fanout.liveInitiator?.let { it to turn } }.toMap()
     }
 
     internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle) =
@@ -389,4 +391,7 @@ internal class NodeTurn(
     val agentId: AgentId = AgentId(""),
     val initiatorEndpointId: String = "",
     val body: suspend () -> Unit,
-)
+) {
+    // Guarded by HostLifecycle's mutex. A release can drain a successor before this collector exits.
+    var lifecycleEnded = false
+}
