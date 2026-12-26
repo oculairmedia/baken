@@ -48,7 +48,7 @@ import kotlin.test.assertTrue
  * else the TCP descriptor file), refuses a caller with no live shell call, and keeps any bearer
  * token in a file only this user can read.
  */
-abstract class NodeToolsEndpointContract {
+internal abstract class NodeToolsEndpointContract {
     /** The bindings under test. */
     protected abstract val bindings: NodeHostBindings
 
@@ -122,12 +122,12 @@ abstract class NodeToolsEndpointContract {
 }
 
 /** Linux: the configured Unix socket. */
-class LinuxNodeToolsEndpointContractTest : NodeToolsEndpointContract() {
+internal class LinuxNodeToolsEndpointContractTest : NodeToolsEndpointContract() {
     override val bindings: NodeHostBindings = LinuxNodeBindings
 }
 
 /** Windows: loopback TCP only, its bearer token in an owner-only file. */
-class WindowsNodeToolsEndpointContractTest : NodeToolsEndpointContract() {
+internal class WindowsNodeToolsEndpointContractTest : NodeToolsEndpointContract() {
     override val bindings: NodeHostBindings = WindowsNodeBindings
 
     @Test

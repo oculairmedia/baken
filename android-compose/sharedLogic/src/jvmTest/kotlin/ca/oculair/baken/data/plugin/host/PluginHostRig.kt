@@ -22,7 +22,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 /** A real host canvas backend over an in-memory relay, one board, and the handlers of [PLUGIN]. */
-class PluginHostRig(
+internal class PluginHostRig(
     val limits: PluginRateLimits = PluginRateLimits(),
     val quota: PluginAssetQuota = PluginAssetQuota(),
     secrets: List<String> = emptyList(),
