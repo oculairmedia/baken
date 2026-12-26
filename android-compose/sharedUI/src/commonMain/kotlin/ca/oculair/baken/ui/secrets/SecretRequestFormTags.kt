@@ -1,7 +1,7 @@
 package ca.oculair.baken.ui.secrets
 
 /** Test tags of [SecretRequestForm]. */
-object SecretRequestFormTags {
+internal object SecretRequestFormTags {
     /** The form. */
     const val FORM = "secret-request-form"
 
