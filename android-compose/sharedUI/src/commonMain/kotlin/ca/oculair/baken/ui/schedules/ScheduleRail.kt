@@ -96,7 +96,8 @@ internal fun ScheduleRail(params: ScheduleRailParams, modifier: Modifier = Modif
     Box(modifier.padding(LettaDimens.Space.lg)) {
         when (val rail = params.rail) {
             ScheduleRailState.Overview -> ScheduleOverviewRail(params)
-            is ScheduleRailState.Detail -> params.defsById[rail.scheduleId]?.let { ScheduleDetailRail(it, params) } ?: ScheduleOverviewRail(params)
+            is ScheduleRailState.Detail -> params.defsById[rail.scheduleId]
+                ?.let { ScheduleDetailRail(it, params) } ?: ScheduleOverviewRail(params)
             is ScheduleRailState.Run -> ScheduleRunDetailRail(rail.run, params)
         }
     }
@@ -208,7 +209,8 @@ private fun NextRunContent(def: ScheduleDef, next: Instant?, now: Instant, zone:
 private fun ReliabilityBlock(reliability: ScheduleReliability) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         RailLabel("RELIABILITY", Modifier.weight(1f))
-        Text("${reliability.succeeded}/${reliability.total}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${reliability.succeeded}/${reliability.total}",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.height(LettaDimens.Space.sm))
     ReliabilityStrip(reliability.squares)
@@ -303,7 +305,8 @@ private fun ScheduleDefRow(label: String, value: String) {
         Spacer(Modifier.height(LettaDimens.Space.hair))
         Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(LettaDimens.Space.sm))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = LettaDimens.Alpha.hairline)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant
+            .copy(alpha = LettaDimens.Alpha.hairline)))
     }
 }
 

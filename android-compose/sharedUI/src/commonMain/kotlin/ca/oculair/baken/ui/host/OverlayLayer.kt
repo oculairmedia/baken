@@ -243,7 +243,8 @@ private fun DismissButton(onClick: () -> Unit) {
 private fun overlayTransition(reduced: Boolean): ContentTransform = if (reduced) {
     EnterTransition.None togetherWith ExitTransition.None
 } else {
-    (fadeIn(tween(LettaMotionTokens.ENTER_MILLIS)) + slideInVertically { it / 2 }) togetherWith fadeOut(tween(LettaMotionTokens.ENTER_MILLIS))
+    (fadeIn(tween(LettaMotionTokens.ENTER_MILLIS)) +
+        slideInVertically { it / 2 }) togetherWith fadeOut(tween(LettaMotionTokens.ENTER_MILLIS))
 }
 
 

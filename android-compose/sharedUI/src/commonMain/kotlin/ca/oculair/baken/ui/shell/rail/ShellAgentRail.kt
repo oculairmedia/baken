@@ -77,7 +77,8 @@ object ShellAgentRailTags {
  * the icons keep their x either way.
  *
  * Which parts show, and their order, is [LocalRailLane]: the workspace fills it from the shell
- * layout's rail lane, so the wide rail and the drawer's rail follow the same lane. The rail keeps its width and expansion; the agents fill the height between
+ * layout's rail lane, so the wide rail and the drawer's rail follow the same lane. The rail keeps its
+ * width and expansion; the agents fill the height between
  * the other parts. A part the rail does not know draws nothing, and a repeated part is drawn once.
  */
 @Composable

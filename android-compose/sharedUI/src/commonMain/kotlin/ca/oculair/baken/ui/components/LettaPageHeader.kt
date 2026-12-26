@@ -45,7 +45,8 @@ import ca.oculair.baken.ui.components.foundation.LettaMenuItem
  * window header that already names the page ([LocalHostTitlesPage]) the title drops the same way.
  *
  * [primaryAction] is the page's one labelled action ("New schedule"), drawn as a filled button
- * after a plus unless the item names another icon, tagged with the item's tag when it has one. [refresh] is the page's [LettaRefreshAction],
+ * after a plus unless the item names another icon, tagged with the item's tag when it has one. [refresh]
+ * is the page's [LettaRefreshAction],
  * which draws on pointer hosts only: touch pulls the page's [LettaRefreshable] instead.
  */
 @Composable

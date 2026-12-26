@@ -129,8 +129,10 @@ private class SignInPlatform(val openUrl: (String) -> Unit, val copy: (String) -
 /** The step's forward action: submit the pasted code, try again, or done; none while waiting. */
 private fun signInConfirm(state: ProviderSignInState, actions: ProviderSignInActions): LettaPaneButton? = when (state) {
     is ProviderSignInState.AwaitingCode ->
-        LettaPaneButton(ModelControlStrings.SIGN_IN_CONNECT, actions.onSubmitCode, enabled = state.canSubmit, testTag = ProviderSignInTags.SUBMIT)
-    is ProviderSignInState.Failed -> LettaPaneButton(ModelControlStrings.SIGN_IN_TRY_AGAIN, actions.onRetry, testTag = ProviderSignInTags.RETRY)
+        LettaPaneButton(ModelControlStrings.SIGN_IN_CONNECT, actions.onSubmitCode,
+            enabled = state.canSubmit, testTag = ProviderSignInTags.SUBMIT)
+    is ProviderSignInState.Failed -> LettaPaneButton(ModelControlStrings.SIGN_IN_TRY_AGAIN,
+        actions.onRetry, testTag = ProviderSignInTags.RETRY)
     is ProviderSignInState.Connected -> LettaPaneButton(ModelControlStrings.SIGN_IN_DONE, actions.onClose)
     else -> null
 }

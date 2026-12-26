@@ -202,7 +202,9 @@ internal fun BackendSettingsSection(
         actions.onScanToConnect?.let { scan ->
             LinkRow(SettingsRow.Link(SettingsCopy.SCAN.key, SettingsCopy.SCAN.title, SettingsCopy.SCAN.helper, onClick = scan))
         }
-        state.connection?.let { StatusRow(SettingsRow.Status(SettingsCopy.STATUS.key, SettingsCopy.STATUS.title, it.settingsStatus(), it.settingsHelper())) }
+        state.connection?.let {
+            StatusRow(SettingsRow.Status(SettingsCopy.STATUS.key, SettingsCopy.STATUS.title, it.settingsStatus(), it.settingsHelper()))
+        }
         state.node?.let { StatusRow(it.settingsRow()) }
         if (form.mode == LettaConfig.Mode.SELF_HOSTED) {
             RemoteHostRows(state)
@@ -234,7 +236,8 @@ private fun TestConnectionRow(test: ConnectionTest, enabled: Boolean, onTest: ()
     ) {
         when (test) {
             ConnectionTest.Idle -> Unit
-            ConnectionTest.Testing -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+            ConnectionTest.Testing -> Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
                 LettaSpinner(size = LettaDimens.Control.spinnerSm)
                 Text("Testing…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -282,7 +285,8 @@ private val CLEAR_TOKEN_CONFIRM = SettingsConfirmText(
 
 private val RESET_IDENTITY_CONFIRM = SettingsConfirmText(
     title = "Reset this device's identity?",
-    message = "This device gets a new Iroh identity. Hosts it paired with won't recognise it until you pair it again; this can't be undone.",
+    message =
+        "This device gets a new Iroh identity. Hosts it paired with won't recognise it until you pair it again; this can't be undone.",
     confirmLabel = "Reset identity",
 )
 

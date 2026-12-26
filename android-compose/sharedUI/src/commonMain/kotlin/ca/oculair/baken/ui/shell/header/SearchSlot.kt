@@ -46,7 +46,8 @@ class SearchSlot(
  * bar in place, and leaving the bar clears the filter.
  */
 internal fun pageFilterSearchSlot(query: String, onQuery: (String) -> Unit, placeholder: String): SearchSlot =
-    SearchSlot(query = query, onQuery = onQuery, config = LettaSearchConfig(placeholder = placeholder, autoFocus = false, showResults = false))
+    SearchSlot(query = query, onQuery = onQuery,
+        config = LettaSearchConfig(placeholder = placeholder, autoFocus = false, showResults = false))
 
 /** Where the shell search is used: on Home (it searches the page) or inside a chat (the agent filter starts on). */
 @Immutable

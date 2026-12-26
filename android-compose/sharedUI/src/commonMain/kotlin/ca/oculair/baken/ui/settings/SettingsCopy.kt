@@ -37,7 +37,8 @@ internal object SettingsCopy {
     val PROVIDERS = SettingsLabel("providers-open", "Manage providers", "Accounts, API keys, voice and the models offered")
 
     val CLEAR_TOKEN = SettingsLabel(BackendSettingsTags.CLEAR_TOKEN, "Remove access token", "Deletes the saved token from this device")
-    val RESET_IDENTITY = SettingsLabel(BackendSettingsTags.RESET_IDENTITY, "Reset device identity", "Paired hosts must pair this device again")
+    val RESET_IDENTITY = SettingsLabel(BackendSettingsTags.RESET_IDENTITY,
+        "Reset device identity", "Paired hosts must pair this device again")
 
     const val SEARCH = "Search settings"
 

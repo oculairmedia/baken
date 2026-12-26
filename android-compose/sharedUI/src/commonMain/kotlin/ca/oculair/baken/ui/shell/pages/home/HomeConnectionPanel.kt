@@ -140,7 +140,8 @@ private const val INCOMPATIBLE_SERVER_PREFIX = "Incompatible server:"
 internal fun connectionHeroBody(status: ChatScreenStatus): String = when (status) {
     is ChatScreenStatus.ConfigNeeded -> "Configure a backend, then ask questions, inspect tools, and continue work across sessions."
     is ChatScreenStatus.BackendOffline -> "The configured backend could not be reached. Check the gateway, then retry the connection."
-    is ChatScreenStatus.NoConversations -> "Ask a question, paste an error, or point me at a repo. I can read code, run tools, and help you ship."
+    is ChatScreenStatus.NoConversations ->
+        "Ask a question, paste an error, or point me at a repo. I can read code, run tools, and help you ship."
     is ChatScreenStatus.Loading -> "Loading conversations from the configured Letta backend."
     is ChatScreenStatus.SendFailed -> "The last send failed. You can edit the message and try again."
     is ChatScreenStatus.Ready -> if (status.isSending) {

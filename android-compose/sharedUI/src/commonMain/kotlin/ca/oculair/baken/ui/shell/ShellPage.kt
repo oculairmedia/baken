@@ -224,7 +224,8 @@ fun shellSettingsPage(
     services: SettingsPageServices,
     onBack: (() -> Unit)? = null,
 ) = ShellPageContent<ShellDestination.Settings> { destination, modifier ->
-    SettingsPage(state = state.copy(section = destination.section ?: state.section), services = services, modifier = modifier, onBack = onBack)
+    SettingsPage(state = state.copy(section = destination.section ?: state.section),
+        services = services, modifier = modifier, onBack = onBack)
 }
 
 /**

@@ -239,7 +239,8 @@ private fun CanvasPropertyPanel(
                     when (target) {
                         ColorTarget.STROKE -> dispatch(ControlsBarIntent.SetStrokeColor(color))
                         ColorTarget.FILL -> dispatch(ControlsBarIntent.SetFillColor(color))
-                        ColorTarget.TEXT -> if (shapeText != null) shapeText.onColor(color) else textOwner?.onStyle(style.copy(textColor = color.toHex()))
+                        ColorTarget.TEXT ->
+                            if (shapeText != null) shapeText.onColor(color) else textOwner?.onStyle(style.copy(textColor = color.toHex()))
                         ColorTarget.CARD -> note?.onColor(color)
                     }
                     if (done) recent.remember(color)

@@ -94,7 +94,8 @@ internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit,
 
 /** The section rail of a wide window: one tab per group, the one in view selected. */
 @Composable
-internal fun SettingsRail(groups: List<SettingsGroup>, active: SettingsGroup?, onOpen: (SettingsGroup) -> Unit, modifier: Modifier = Modifier) {
+internal fun SettingsRail(groups: List<SettingsGroup>, active: SettingsGroup?,
+    onOpen: (SettingsGroup) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.selectableGroup().testTag(SettingsPageTags.RAIL), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair)) {
         groups.forEach { group ->
             val selected = group == active
@@ -128,7 +129,8 @@ internal fun SettingsRail(groups: List<SettingsGroup>, active: SettingsGroup?, o
 
 /** The sticky chip row of a medium window: one chip per group, the one in view raised. */
 @Composable
-internal fun SettingsChips(groups: List<SettingsGroup>, active: SettingsGroup?, onOpen: (SettingsGroup) -> Unit, modifier: Modifier = Modifier) {
+internal fun SettingsChips(groups: List<SettingsGroup>, active: SettingsGroup?,
+    onOpen: (SettingsGroup) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().testTag(SettingsPageTags.CHIPS),
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
@@ -158,7 +160,8 @@ internal fun SettingsGroupHeader(group: SettingsGroup) {
 /** A group not drawn yet (the first frame draws only Backend): its header and two placeholder rows. */
 @Composable
 internal fun SettingsSkeletonGroup(group: SettingsGroup) {
-    Column(Modifier.fillMaxWidth().testTag(SettingsPageTags.SKELETON_PREFIX + group.name), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+    Column(Modifier.fillMaxWidth().testTag(SettingsPageTags.SKELETON_PREFIX +
+        group.name), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
         SettingsGroupHeader(group)
         SettingsSection(SettingsHeader("skeleton-" + group.name, group.title, showTitle = false)) {
             SettingsSkeletonRow()

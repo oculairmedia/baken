@@ -8,7 +8,8 @@ import ca.oculair.baken.ui.theme.tokens.LettaPanelTone
 import ca.oculair.baken.ui.components.foundation.LettaInlineNotice as SharedInlineNotice
 
 /**
- * The one inline error a page shows where its content failed to load (Memory, Schedules, Skills,...). It stays in the page's layout — unlike the
+ * The one inline error a page shows where its content failed to load (Memory, Schedules, Skills,...). It
+ * stays in the page's layout — unlike the
  * transient overlays of [ca.oculair.baken.ui.host.OverlayHost] — so a failed load reads the same
  * everywhere and offers its retry in place. Replaces desktop's DesktopInlineError and the pages'
  * own error cards.

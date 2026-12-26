@@ -173,4 +173,5 @@ fun rememberPluginsContributions(model: PluginViewsModel?, onOpen: () -> Unit): 
     listOfNotNull(pluginsSettingsContributionOrNull(model?.let { rememberPluginsEntry(it, onOpen) }))
 
 private const val TITLE = "Plugins"
-private const val INTRO = "Plugins add element kinds, agent tools and pages. Each one runs only with what you allowed when you installed it."
+private const val INTRO =
+    "Plugins add element kinds, agent tools and pages. Each one runs only with what you allowed when you installed it."

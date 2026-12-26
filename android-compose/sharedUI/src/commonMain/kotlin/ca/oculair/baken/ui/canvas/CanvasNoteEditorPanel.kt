@@ -200,7 +200,8 @@ private fun NoteTitleField(session: CanvasSession, document: CanvasSceneDocument
         }
     }
     val style = NoteTitleTextStyle.merge(TextStyle(color = onCard))
-    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) LettaDimens.Space.lg else LettaDimens.Space.xl + LettaDimens.Space.xs)) {
+    Box(modifier = Modifier.fillMaxWidth()
+        .padding(horizontal = if (compact) LettaDimens.Space.lg else LettaDimens.Space.xl + LettaDimens.Space.xs)) {
         if (title.isEmpty()) {
             Text("Title", style = style, color = onCard.copy(alpha = NOTE_TITLE_PLACEHOLDER_ALPHA))
         }

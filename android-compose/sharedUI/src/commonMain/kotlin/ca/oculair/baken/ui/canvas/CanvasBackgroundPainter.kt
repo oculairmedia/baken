@@ -47,7 +47,8 @@ internal class PatternTilePainter(
                 drawLine(color, Offset(0f, 0f), Offset(0f, h), strokeWidth = line)
             }
             Shape.LINES -> drawLine(color, Offset(0f, 0f), Offset(w, 0f), strokeWidth = line)
-            Shape.DOTS -> drawCircle(color, radius = (line * DOT_RADIUS_FACTOR), center = Offset(w / 2f, h / 2f), style = Stroke(width = line))
+            Shape.DOTS -> drawCircle(color, radius = (line * DOT_RADIUS_FACTOR),
+                center = Offset(w / 2f, h / 2f), style = Stroke(width = line))
         }
     }
 }

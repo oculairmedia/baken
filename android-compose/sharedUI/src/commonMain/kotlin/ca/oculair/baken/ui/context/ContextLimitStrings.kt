@@ -33,7 +33,7 @@ internal object ContextLimitStrings {
         return when (advice.warning) {
             ContextLimitWarning.ExceedsModel -> "Above this model's window: letta-code refuses it and the provider would overflow"
             ContextLimitWarning.BelowUsage ->
-                "Below the ${usedTokens?.let(::formatContextTokens).orEmpty()} already in context: compact first, or the next turn compacts to fit"
+        "Below the ${usedTokens?.let(::formatContextTokens).orEmpty()} already in context: compact first, or the next turn compacts to fit"
             ContextLimitWarning.CompactsNextTurn -> "Past the auto-compact point ($threshold): the next turn compacts"
             ContextLimitWarning.None -> buildString {
                 append("Auto-compacts at ${threshold.orEmpty()}")

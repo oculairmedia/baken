@@ -95,10 +95,14 @@ internal fun rememberPaletteResults(
 }
 
 /** [sections] as picker sections; with [recent] the first agents also head the list while nothing is typed. */
-internal fun paletteSections(sections: List<LettaSearchSection>, recent: PaletteRecent?, sources: UnifiedSearchSources): List<PickerSection<LettaSearchRow>> {
-    val groups = sections.map { section -> PickerSection(section.title, section.title, section.rows.map { it.toPickerItem(section.title) }) }
+internal fun paletteSections(sections: List<LettaSearchSection>, recent: PaletteRecent?,
+    sources: UnifiedSearchSources): List<PickerSection<LettaSearchRow>> {
+    val groups = sections.map { section ->
+        PickerSection(section.title, section.title, section.rows.map { it.toPickerItem(section.title) })
+    }
     recent ?: return groups
-    val agents = UnifiedShellSearch.sections(UnifiedSearchQuery("", surface = UnifiedSearchSurface.Palette, scopeId = UnifiedSearchKind.Agents.id), sources)
+    val agents = UnifiedShellSearch.sections(UnifiedSearchQuery("",
+        surface = UnifiedSearchSurface.Palette, scopeId = UnifiedSearchKind.Agents.id), sources)
         .flatMap { it.rows }
         .take(recent.limit)
     if (agents.isEmpty()) return groups

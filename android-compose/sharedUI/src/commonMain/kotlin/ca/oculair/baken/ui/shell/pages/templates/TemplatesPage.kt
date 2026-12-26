@@ -84,7 +84,8 @@ internal fun TemplatesPage(state: AgentTemplatesState, actions: TemplatesPageAct
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) { template, row ->
             RosterListRow(
-                LettaListRowSpec(title = "${template.icon}  ${template.name}", subtitle = template.description, trailing = template.tags.joinToString(" · ")),
+                LettaListRowSpec(title = "${template.icon}  ${template.name}",
+                    subtitle = template.description, trailing = template.tags.joinToString(" · ")),
                 row,
                 RosterRowSlots(end = { CreateButton(template, state, actions) }),
             )

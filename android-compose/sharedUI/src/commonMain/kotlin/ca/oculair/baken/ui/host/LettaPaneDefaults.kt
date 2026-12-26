@@ -179,7 +179,8 @@ private fun PaneTitle(title: String?) {
         text = title,
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(start = LettaDimens.Space.xl, end = LettaDimens.Space.xl, top = LettaDimens.Space.lg, bottom = LettaDimens.Space.md),
+        modifier = Modifier.padding(start = LettaDimens.Space.xl, end = LettaDimens.Space.xl,
+            top = LettaDimens.Space.lg, bottom = LettaDimens.Space.md),
     )
 }
 

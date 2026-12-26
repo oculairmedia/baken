@@ -240,8 +240,10 @@ private fun DrawScope.drawMascotShape(shape: MascotShape, color: Color) {
     val r = minOf(w, h) / 2f
     when (shape) {
         MascotShape.CIRCLE -> drawCircle(color, r, c)
-        MascotShape.ROUNDED_SQUARE -> drawRoundRect(color, Offset(c.x - r * 0.92f, c.y - r * 0.92f), Size(1.84f * r, 1.84f * r), androidx.compose.ui.geometry.CornerRadius(r * 0.16f))
-        MascotShape.PILL -> drawRoundRect(color, Offset(c.x - r, c.y - r * 0.68f), Size(2 * r, 2 * r * 0.68f), androidx.compose.ui.geometry.CornerRadius(r * 0.68f))
+        MascotShape.ROUNDED_SQUARE -> drawRoundRect(color, Offset(c.x - r * 0.92f, c.y - r * 0.92f),
+            Size(1.84f * r, 1.84f * r), androidx.compose.ui.geometry.CornerRadius(r * 0.16f))
+        MascotShape.PILL -> drawRoundRect(color, Offset(c.x - r, c.y - r * 0.68f),
+            Size(2 * r, 2 * r * 0.68f), androidx.compose.ui.geometry.CornerRadius(r * 0.68f))
         MascotShape.BLOB -> drawPath(blob(c, r), color)
         // Centred on the face like art/body-triangle.svg, so a turned glyph turns about the same point.
         MascotShape.TRIANGLE -> drawSoftPolygon(color, SoftPolygon(c, r * 1.0f, r * 0.16f).also { it.sides = 3; it.startDeg = -90f })
@@ -255,7 +257,8 @@ private fun DrawScope.drawCloud(color: Color, c: Offset, r: Float) {
     drawCircle(color, r * 0.46f, Offset(c.x - r * 0.42f, c.y + r * 0.18f))
     drawCircle(color, r * 0.56f, Offset(c.x + r * 0.05f, c.y - r * 0.16f))
     drawCircle(color, r * 0.44f, Offset(c.x + r * 0.5f, c.y + r * 0.2f))
-    drawRoundRect(color, Offset(c.x - r * 0.62f, c.y + r * 0.05f), Size(r * 1.5f, r * 0.58f), androidx.compose.ui.geometry.CornerRadius(r * 0.29f))
+    drawRoundRect(color, Offset(c.x - r * 0.62f, c.y + r * 0.05f), Size(r * 1.5f,
+        r * 0.58f), androidx.compose.ui.geometry.CornerRadius(r * 0.29f))
 }
 
 private fun blob(c: Offset, r: Float): Path = Path().apply {

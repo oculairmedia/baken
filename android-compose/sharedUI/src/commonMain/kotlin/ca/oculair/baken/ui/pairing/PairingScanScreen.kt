@@ -261,7 +261,8 @@ private enum class CameraNoticeSpec(
 
 @Composable
 private fun CameraNotice(spec: CameraNoticeSpec, onAction: () -> Unit, actionEnabled: Boolean = true) {
-    Surface(shape = MaterialTheme.shapes.large, tonalElevation = LettaDimens.Space.hair, modifier = Modifier.fillMaxWidth().testTag(spec.tag)) {
+    Surface(shape = MaterialTheme.shapes.large, tonalElevation = LettaDimens.Space.hair,
+        modifier = Modifier.fillMaxWidth().testTag(spec.tag)) {
         Column(
             modifier = Modifier.padding(LettaDimens.Space.lg),
             horizontalAlignment = Alignment.CenterHorizontally,

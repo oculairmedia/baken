@@ -143,7 +143,8 @@ private fun SettingsScope.PermissionModeRows(settings: PermissionModeSettings) {
         ),
     )
     if (saveFailed) {
-        NoteRow(SettingsRow.Note("chat-permission-mode-failed", SettingsStatus("Couldn't save the default; it is unchanged.", SettingsTone.Error)))
+        NoteRow(SettingsRow.Note("chat-permission-mode-failed",
+            SettingsStatus("Couldn't save the default; it is unchanged.", SettingsTone.Error)))
     }
 }
 

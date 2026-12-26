@@ -278,7 +278,8 @@ private fun <T> LazyListScope.emptyLine(spec: LettaPickerSpec<T>) {
 
 /** The stock row: the shared list row, with a check (single), a checkbox (multi) or a chevron (drill-in). */
 @Composable
-private fun <T> DefaultPickerRow(item: PickerItem<T>, state: PickerRowState, leading: (@Composable (PickerItem<T>) -> Unit)?, tags: PickerTags) {
+private fun <T> DefaultPickerRow(item: PickerItem<T>, state: PickerRowState,
+    leading: (@Composable (PickerItem<T>) -> Unit)?, tags: PickerTags) {
     LettaListRow(
         spec = LettaListRowSpec(item.title, item.icon, item.trailing, selected = state.highlighted, subtitle = item.subtitle),
         onClick = state.onClick,

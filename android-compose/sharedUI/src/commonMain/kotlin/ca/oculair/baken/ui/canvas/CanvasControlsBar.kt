@@ -62,7 +62,8 @@ internal fun CanvasControlsBar(
         shadowElevation = LettaDimens.Space.sm,
     ) {
         Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.xs, vertical = LettaDimens.Space.sm),
+            modifier = Modifier.verticalScroll(rememberScrollState())
+                .padding(horizontal = LettaDimens.Space.xs, vertical = LettaDimens.Space.sm),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

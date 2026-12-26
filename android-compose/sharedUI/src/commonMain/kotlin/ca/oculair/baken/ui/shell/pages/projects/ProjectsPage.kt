@@ -259,5 +259,6 @@ private const val SEARCH_PLACEHOLDER = "Search projects"
 private const val NEW_PROJECT = "New project"
 private const val DISMISS = "Dismiss"
 internal const val UNAVAILABLE_TITLE = "Projects need an Iroh host"
-private const val UNAVAILABLE_BODY = "Projects come from a VibeSync host relayed over Iroh. This backend has none: connect to an Iroh host to see its projects."
+private const val UNAVAILABLE_BODY =
+    "Projects come from a VibeSync host relayed over Iroh. This backend has none: connect to an Iroh host to see its projects."
 private const val OPEN_SETTINGS = "Open Settings"

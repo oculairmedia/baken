@@ -238,7 +238,8 @@ internal object SettingsScope {
         if (providerStyle) {
             field()
         } else {
-            Column(Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+            Column(Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs),
+                verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
                 Text(row.title, style = MaterialTheme.typography.labelLarge)
                 field()
             }
@@ -366,7 +367,9 @@ internal object SettingsScope {
             modifier = Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs).testTag(SettingsSectionTags.ROW_PREFIX + row.key),
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
         ) {
-            row.status.tone.glyph?.let { Icon(it, contentDescription = null, tint = color, modifier = Modifier.size(LettaDimens.Control.iconSm)) }
+            row.status.tone.glyph?.let {
+                Icon(it, contentDescription = null, tint = color, modifier = Modifier.size(LettaDimens.Control.iconSm))
+            }
             Text(row.status.text, style = MaterialTheme.typography.bodySmall, color = color)
         }
     }
@@ -431,7 +434,8 @@ private fun ProviderRowSurface(content: @Composable () -> Unit) {
 }
 
 /** A button of a [SettingsScope.ActionRow]. */
-internal data class ActionButton(val key: String, val label: String, val onClick: () -> Unit, val primary: Boolean = false, val enabled: Boolean = true)
+internal data class ActionButton(val key: String, val label: String,
+    val onClick: () -> Unit, val primary: Boolean = false, val enabled: Boolean = true)
 
 /** [SettingsAction] as a button over the section's current drafts. */
 internal fun SettingsAction.toButton(drafts: SettingsDrafts): ActionButton = ActionButton(
@@ -661,7 +665,8 @@ private const val SEGMENTED_CHOICE_COUNT = 3
 /** The most options a choice shows whole as a radio list; more go in its menu. */
 private const val RADIO_CHOICE_COUNT = 5
 
-/** Whether this choice draws as a segmented control on [input]: always when inline, never when always a list, else a short choice on a pointer. */
+/** Whether this choice draws as a segmented control on [input]: always when inline, never when always a
+ * list, else a short choice on a pointer. */
 internal fun SettingsRow.Choice.segmentedOn(input: LettaInput): Boolean {
     if (inline) return true
     if (alwaysList) return false

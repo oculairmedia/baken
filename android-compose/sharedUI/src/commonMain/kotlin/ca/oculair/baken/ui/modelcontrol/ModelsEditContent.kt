@@ -160,7 +160,8 @@ private fun AddProviderFooter(onAdd: () -> Unit) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     TextButton(
         onClick = onAdd,
-        modifier = Modifier.padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs).testTag(ModelsEditTags.ADD_PROVIDER),
+        modifier = Modifier.padding(horizontal = LettaDimens.Space.sm,
+            vertical = LettaDimens.Space.xs).testTag(ModelsEditTags.ADD_PROVIDER),
     ) {
         Icon(LettaIcons.Add, contentDescription = null, modifier = Modifier.size(LettaDimens.Control.icon))
         Spacer(Modifier.size(LettaDimens.Space.sm))

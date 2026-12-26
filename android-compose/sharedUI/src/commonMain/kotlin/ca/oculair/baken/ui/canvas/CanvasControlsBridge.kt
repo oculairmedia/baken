@@ -109,7 +109,8 @@ internal object CanvasControlsBridge {
             is ControlsBarIntent.SetStrokeColor ->
                 applyTarget(hasSelection, { controller.setSelectionColor(intent.color) }, { controller.setColor(intent.color) })
             is ControlsBarIntent.SetStrokeEnabled ->
-                applyTarget(hasSelection, { controller.setSelectionStrokeEnabled(intent.enabled) }, { controller.setStrokeEnabled(intent.enabled) })
+                applyTarget(hasSelection, { controller.setSelectionStrokeEnabled(intent.enabled) },
+                    { controller.setStrokeEnabled(intent.enabled) })
             is ControlsBarIntent.SetFillColor ->
                 applyTarget(hasSelection, { controller.setSelectionFillColor(intent.color) }, { controller.setFillColor(intent.color) })
         }
@@ -141,13 +142,15 @@ internal object CanvasControlsBridge {
             is CanvasPropertyIntent.SetFontFamily ->
                 applyTarget(hasSelection, { controller.setSelectionFontFamily(intent.key) }, { controller.setFontFamily(intent.key) })
             is CanvasPropertyIntent.SetTextAlignment ->
-                applyTarget(hasSelection, { controller.setSelectionTextAlignment(intent.alignment) }, { controller.setTextAlignment(intent.alignment) })
+                applyTarget(hasSelection, { controller.setSelectionTextAlignment(intent.alignment) },
+                    { controller.setTextAlignment(intent.alignment) })
             is CanvasPropertyIntent.SetStrokeWidth ->
                 applyTarget(hasSelection, { controller.setSelectionStrokeWidth(intent.width) }, { controller.setStrokeWidth(intent.width) })
             is CanvasPropertyIntent.SetStrokeStyle ->
                 applyTarget(hasSelection, { controller.setSelectionStrokeStyle(intent.style) }, { controller.setStrokeStyle(intent.style) })
             is CanvasPropertyIntent.SetCornerRadius ->
-                applyTarget(hasSelection, { controller.setSelectionCornerRadius(intent.radius) }, { controller.setCornerRadius(intent.radius) })
+                applyTarget(hasSelection, { controller.setSelectionCornerRadius(intent.radius) },
+                    { controller.setCornerRadius(intent.radius) })
             is CanvasPropertyIntent.SetOpacity -> applyOpacity(controller, intent.opacity, state, hasSelection)
         }
     }

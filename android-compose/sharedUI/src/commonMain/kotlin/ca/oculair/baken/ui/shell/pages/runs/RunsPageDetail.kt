@@ -100,7 +100,8 @@ private fun RunActions(detail: RunDetail, state: RunsPageState, actions: RunsPag
     SettingsSection(SettingsHeader("run-actions", "Actions")) {
         val buttons = listOfNotNull(
             open?.let { openConversation ->
-                ActionButton(RunDetailTags.OPEN_CONVERSATION, "Open conversation", { openConversation(run.agentId, conversationId.orEmpty()) }, primary = true)
+                ActionButton(RunDetailTags.OPEN_CONVERSATION, "Open conversation",
+                    { openConversation(run.agentId, conversationId.orEmpty()) }, primary = true)
             },
             ActionButton(RunDetailTags.CANCEL, "Cancel run", { actions.onCancelRun(run.id) }).takeIf { manage && run.isActive },
         )

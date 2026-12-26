@@ -101,7 +101,8 @@ internal object ShellAgentPanelTags {
  * card. Null draws nothing there; it is never drawn on the Home page.
  *
  * Which parts show, and their order, is [LocalPanelLane]: the workspace fills it from the shell
- * layout's panel lane, so the sidebar and the drawer's panel follow the same lane. The panel frame keeps the agent menu's dialogs (so they open wherever the
+ * layout's panel lane, so the sidebar and the drawer's panel follow the same lane. The panel frame keeps
+ * the agent menu's dialogs (so they open wherever the
  * header sits), draws Settings at the bottom wherever the lane lists it, and skips parts it does
  * not know; a repeated part is drawn once.
  */

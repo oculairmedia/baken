@@ -124,7 +124,8 @@ private fun ConversationsRosterList(
         RosterSpec(
             sections = sections,
             key = ShellConversationRowModel::id,
-            selection = RosterSelection(isSelected = ShellConversationRowModel::selected, onSelect = { panel.onConversationSelected(it.id) }),
+            selection = RosterSelection(isSelected = ShellConversationRowModel::selected,
+                onSelect = { panel.onConversationSelected(it.id) }),
             actions = RosterActions(
                 menu = { model, row ->
                     if (actions.browseOnly) emptyList()

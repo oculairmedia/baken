@@ -132,7 +132,8 @@ internal fun ColumnScope.ShellAgentLibrary(groups: List<AgentRailGroup>, entries
             selection = RosterSelection(isSelected = ShellRailEntry::selected, onSelect = { actions.onAgentSelected(it.agentId) }),
             actions = RosterActions(menu = { entry, _ -> ShellRowMenus.agent(entry, actions, verbs) }),
             options = RosterOptions(testTag = RosterListTag(ShellAgentLibraryTags.LIST)),
-            empty = { LettaEmptyHint("No agents match \"$needle\"", Modifier.padding(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.md)) },
+            empty = { LettaEmptyHint("No agents match \"$needle\"", Modifier
+                .padding(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.md)) },
         ),
         modifier = Modifier.weight(1f).fillMaxWidth().railScrollFades(roster.lazy),
         state = roster,
@@ -146,7 +147,8 @@ internal fun ColumnScope.ShellAgentLibrary(groups: List<AgentRailGroup>, entries
 }
 
 /** The pinned agents, then one section per space; an empty filter result has no sections at all. */
-internal fun librarySections(groups: List<AgentRailGroup>, entries: List<ShellRailEntry>, needle: String): List<RosterSection<ShellRailEntry>> {
+internal fun librarySections(groups: List<AgentRailGroup>,
+    entries: List<ShellRailEntry>, needle: String): List<RosterSection<ShellRailEntry>> {
     val filtered = if (needle.isEmpty()) groups else groups.filter { TextMatch.matches(needle, it.name) }
     val entryByName = entries.associateBy { it.key }
     val pinned = entries.filter { it.pinned && (needle.isEmpty() || TextMatch.matches(needle, it.name)) }

@@ -73,13 +73,16 @@ internal fun BackendConnectionNotice(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.widthIn(max = LettaDimens.Pane.noticeMaxWidth).padding(LettaDimens.Space.xl).testTag(BackendConnectionTags.NOTICE),
+        modifier = modifier.widthIn(max = LettaDimens.Pane.noticeMaxWidth)
+            .padding(LettaDimens.Space.xl).testTag(BackendConnectionTags.NOTICE),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {
         BackendConnectionStatusRow(status)
         Text(status.hint(), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
+        error?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
             actions.onRetry?.let { LettaChip("Retry", onClick = it) }
             actions.onShowAgents?.let { LettaChip("Agents", onClick = it) }

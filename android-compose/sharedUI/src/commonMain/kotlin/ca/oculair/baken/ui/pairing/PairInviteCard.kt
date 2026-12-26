@@ -134,7 +134,8 @@ private fun InviteForm(agents: List<AgentChoice>, enabled: Boolean, onMint: (Pai
     )
     if (form.choosing) AgentScopePicker(agents, form.selected) { form.selected = it }
     SettingsToggle(form.allowSettings) { form.allowSettings = it }
-    Text(PairingStrings.accessSummary(form.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(PairingStrings.accessSummary(form.summary), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!form.ready) Text(PairingStrings.INVITE_CHOOSE_AT_LEAST_ONE, style = MaterialTheme.typography.bodySmall)
     Button(
         onClick = { onMint(form.request()) },
@@ -172,7 +173,8 @@ private fun LiveInvite(code: LiveCode, qr: QrModules?, actions: PairDeviceAction
     Countdown(code)
     LinkActions(code.invite, toggle = qr?.let { LinkToggle(showLink) { showLink = !showLink } }, onShare = actions.onShareLink)
     Row(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
-        OutlinedButton(onClick = actions.onNewCode, modifier = Modifier.testTag(PairingTags.INVITE_NEW_CODE)) { Text(PairingStrings.NEW_CODE) }
+        OutlinedButton(onClick = actions.onNewCode, modifier = Modifier
+            .testTag(PairingTags.INVITE_NEW_CODE)) { Text(PairingStrings.NEW_CODE) }
         TextButton(onClick = { actions.onRevokeInvite(code.invite.inviteId) }, modifier = Modifier.testTag(PairingTags.INVITE_CANCEL)) {
             Text(PairingStrings.CANCEL_CODE)
         }
@@ -220,7 +222,9 @@ private class AnnouncementLatch {
 
     fun update(remainingMs: Long): String {
         lastRemainingMs?.let { previous ->
-            InviteCountdown.crossedThreshold(previous, remainingMs)?.let { text = PairingStrings.countdownAnnouncement(TimeLeft(it * MS_PER_SECOND)) }
+            InviteCountdown.crossedThreshold(previous, remainingMs)?.let {
+                text = PairingStrings.countdownAnnouncement(TimeLeft(it * MS_PER_SECOND))
+            }
         }
         lastRemainingMs = remainingMs
         return text

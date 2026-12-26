@@ -74,7 +74,8 @@ internal fun CanvasFormattingBar(
             // A phone keeps it to one row above the keyboard, the way Obsidian does: the inline
             // styles first, since they are what a caret in a sentence reaches for.
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.xs, vertical = LettaDimens.Space.hair),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+                    .padding(horizontal = LettaDimens.Space.xs, vertical = LettaDimens.Space.hair),
                 horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
