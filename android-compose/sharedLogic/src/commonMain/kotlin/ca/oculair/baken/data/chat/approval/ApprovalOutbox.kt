@@ -114,7 +114,7 @@ class SettingsApprovalOutboxStore(
 }
 
 /** An outbox that lives only as long as the process (tests, previews). */
-class InMemoryApprovalOutboxStore(private var snapshot: ApprovalOutboxSnapshot = ApprovalOutboxSnapshot()) : ApprovalOutboxStore {
+internal class InMemoryApprovalOutboxStore(private var snapshot: ApprovalOutboxSnapshot = ApprovalOutboxSnapshot()) : ApprovalOutboxStore {
     override fun load(): ApprovalOutboxSnapshot = snapshot
 
     override fun save(snapshot: ApprovalOutboxSnapshot) {
