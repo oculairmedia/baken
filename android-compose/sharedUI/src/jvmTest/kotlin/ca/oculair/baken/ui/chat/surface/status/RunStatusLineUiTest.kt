@@ -2,6 +2,7 @@
 
 package ca.oculair.baken.ui.chat.surface.status
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -176,6 +177,35 @@ class RunStatusLineUiTest {
     fun waitingForApprovalIsSaidOnceTheCompanionLeaves() {
         val rows = phaseRows(LoopPhase.ExecutingClientTool to true, LoopPhase.WaitingOnApproval to false)
         assertEquals(listOf(false, true), rows)
+    }
+
+    /** The server can report a retry without its details; then the plain label is all there is to say. */
+    @Test
+    fun aRetryWithoutDetailsIsSaidOnceTheCompanionLeaves() {
+        val rows = phaseRows(LoopPhase.ProcessingResponse to true, LoopPhase.Retrying to false)
+        assertEquals(listOf(false, true), rows)
+    }
+
+    /** The line stays composed while the chat page moves to another conversation, whose turn is running too. */
+    @Test
+    fun anotherConversationsRunningTurnDecidesAnew() = runComposeUiTest {
+        var conversation by mutableStateOf("one")
+        var companion by mutableStateOf(true)
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalRunStatusConversation provides conversation) {
+                    RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.ProcessingResponse), companionShowing = companion)
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag(RunStatusTestTags.PHASE).assertDoesNotExist()
+        companion = false
+        waitForIdle()
+        onNodeWithTag(RunStatusTestTags.PHASE).assertDoesNotExist()
+        conversation = "two"
+        waitForIdle()
+        onNodeWithTag(RunStatusTestTags.PHASE).assertExists()
     }
 
     @Test

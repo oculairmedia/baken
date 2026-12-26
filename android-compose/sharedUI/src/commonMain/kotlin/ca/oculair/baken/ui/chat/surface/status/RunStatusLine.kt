@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -81,6 +82,9 @@ internal object RunStatusTestTags {
     const val COMMAND_DISMISS = "run-status-command-dismiss"
     const val COMPACTION = "run-status-compaction"
 }
+
+/** Whose status the line tells; what it remembers about one conversation's turn does not carry over to another. */
+internal val LocalRunStatusConversation = staticCompositionLocalOf<String?> { null }
 
 /**
  * One line above the composer naming the latest phase the server reported ("Waiting for the model…",
