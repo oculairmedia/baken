@@ -208,7 +208,7 @@ data class FeedRowDiff(
 }
 
 /** Keeps a row's identity across publications, so the list below it redraws only what changed. */
-object FeedRowIdentity {
+internal object FeedRowIdentity {
     /** [next] with each row [previous] already holds, equal, replaced by that instance. */
     fun reconcile(previous: List<ChatRenderItem>, next: List<ChatRenderItem>): FeedRowDiff {
         val before = previous.associateBy { it.key }
