@@ -172,7 +172,7 @@ private fun SubagentEntry.elapsed(status: SubagentRosterStatus, now: Long): Long
 }
 
 /** startedAt arrives as epoch millis (native host) or ISO-8601 (older producers). */
-fun SubagentEntry.startedAtEpochMs(): Long? {
+internal fun SubagentEntry.startedAtEpochMs(): Long? {
     val raw = startedAt?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     raw.toLongOrNull()?.let { return if (it < 1_000_000_000_000L) it * 1_000L else it }
     return runCatching { Instant.parse(raw).toEpochMilliseconds() }.getOrNull()
