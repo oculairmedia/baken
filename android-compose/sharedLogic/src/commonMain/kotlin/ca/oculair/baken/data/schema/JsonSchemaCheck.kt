@@ -216,7 +216,7 @@ class JsonSchemaCheck(
 }
 
 /** How the check words values and types in its messages. */
-object JsonSchemaText {
+internal object JsonSchemaText {
     fun hasType(value: JsonElement, type: String): Boolean = when (type) {
         "object" -> value is JsonObject
         "array" -> value is JsonArray
