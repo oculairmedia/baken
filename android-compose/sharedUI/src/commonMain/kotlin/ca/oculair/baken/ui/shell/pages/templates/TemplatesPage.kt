@@ -27,7 +27,7 @@ import ca.oculair.baken.ui.components.list.RosterSpec
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags of the Templates page. */
-object TemplatesPageTags {
+internal object TemplatesPageTags {
     const val PAGE = "templates-page"
     const val ERROR = "templates-page-error"
     const val UNAVAILABLE = "templates-page-unavailable"
@@ -38,13 +38,13 @@ object TemplatesPageTags {
 
 /** What the page reports back: make an agent from a template, dismiss a failure. */
 @Immutable
-data class TemplatesPageActions(
+internal data class TemplatesPageActions(
     val onCreate: (templateId: String) -> Unit = {},
     val onDismissError: () -> Unit = {},
 )
 
 /** The page's actions over the shared [AgentTemplatesController]; [onCreated] opens the new agent. */
-fun AgentTemplatesController.templatesPageActions(onCreated: (agentId: String) -> Unit) = TemplatesPageActions(
+internal fun AgentTemplatesController.templatesPageActions(onCreated: (agentId: String) -> Unit) = TemplatesPageActions(
     onCreate = { templateId -> create(templateId, onCreated) },
     onDismissError = ::clearError,
 )
@@ -55,7 +55,7 @@ fun AgentTemplatesController.templatesPageActions(onCreated: (agentId: String) -
  * opens the new agent. [modifier] carries the host frame's insets.
  */
 @Composable
-fun TemplatesPage(state: AgentTemplatesState, actions: TemplatesPageActions, modifier: Modifier = Modifier) {
+internal fun TemplatesPage(state: AgentTemplatesState, actions: TemplatesPageActions, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().testTag(TemplatesPageTags.PAGE).padding(horizontal = LettaDimens.Space.md)) {
         Text(
             INTRO,
