@@ -11,7 +11,7 @@ import ca.oculair.baken.util.Telemetry
  * a defect there (2026-09-24: `segment-ui-msg-9173264` on two settled rows) must cost a missing
  * duplicate row, never a crash.
  */
-object TimelineRowKeyGuard {
+internal object TimelineRowKeyGuard {
     /**
      * Indices whose key repeats an earlier row's, each with a key no other row can hold. A null
      * key is a placeholder whose key the list derives from its index, so it never collides.
