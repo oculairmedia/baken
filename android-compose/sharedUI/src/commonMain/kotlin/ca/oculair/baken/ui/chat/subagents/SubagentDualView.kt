@@ -142,7 +142,7 @@ data class SubagentDualViewOptions(
 )
 
 /** Test tags of the dual view. */
-object SubagentDualViewTags {
+internal object SubagentDualViewTags {
     const val FRAME = "subagent-dual-view"
     const val STRIP = "subagent-dual-view-strip"
     const val PARENT = "subagent-dual-view-parent"

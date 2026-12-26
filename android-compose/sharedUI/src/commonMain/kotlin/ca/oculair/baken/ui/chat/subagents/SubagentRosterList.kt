@@ -49,7 +49,7 @@ typealias OpenSubagentConversation = (SubagentRosterItem) -> Unit
  * usually does not yet.
  */
 @Composable
-fun SubagentRosterList(
+internal fun SubagentRosterList(
     roster: SubagentRoster,
     onOpenConversation: OpenSubagentConversation?,
     onClearFinished: () -> Unit,
@@ -139,7 +139,7 @@ private fun EmptyRoster(modifier: Modifier) {
 private val SUBAGENT_ROSTER_LIST = RosterListTag("subagent-roster")
 
 /** "General-purpose · 1m 28s · 12 tools · 1.2M tok · claude-sonnet-5-5 · quiet". */
-fun SubagentRosterItem.subtitle(): String {
+internal fun SubagentRosterItem.subtitle(): String {
     val parts = mutableListOf<String>()
     typeLabel.takeIf { it.isNotBlank() }?.let(parts::add)
     if (status.isTerminal) parts += statusWord(status)
@@ -151,7 +151,7 @@ fun SubagentRosterItem.subtitle(): String {
     return parts.joinToString(" · ")
 }
 
-fun statusWord(status: SubagentRosterStatus): String = STATUS_WORDS.getValue(status)
+internal fun statusWord(status: SubagentRosterStatus): String = STATUS_WORDS.getValue(status)
 
 private val STATUS_WORDS = mapOf(
     SubagentRosterStatus.RUNNING to "Running",
@@ -162,7 +162,7 @@ private val STATUS_WORDS = mapOf(
 )
 
 /** Test tag of the roster's empty state. */
-const val SUBAGENT_ROSTER_EMPTY_TAG = "subagent-roster-empty"
+internal const val SUBAGENT_ROSTER_EMPTY_TAG = "subagent-roster-empty"
 
 /** Test tags shared by both clients' UI tests, one per roster element kind. */
 enum class SubagentRosterTag(private val prefix: String) {

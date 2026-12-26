@@ -41,7 +41,7 @@ fun SubagentDualViewHolder.conversationOpener(entries: () -> List<SubagentEntry>
  * the child's conversation ([subagentViewForDispatch]), found by its tool call or task id, else (a Letta
  * run only, never an external one) by the newest run with the same description. A subagent whose conversation is not known yet opens nothing.
  */
-fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder, entries: () -> List<SubagentEntry>): ChatSurfaceHost =
+internal fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder, entries: () -> List<SubagentEntry>): ChatSurfaceHost =
     copy(
         openSubagent = { call, agent, description ->
             if (call.isNotBlank()) {

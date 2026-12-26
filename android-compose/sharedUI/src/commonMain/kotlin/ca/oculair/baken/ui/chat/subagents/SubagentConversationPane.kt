@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
  * conversation is never invented for it.
  */
 @Composable
-fun SubagentConversationPane(
+internal fun SubagentConversationPane(
     view: SubagentView,
     sessions: SubagentViewSessions,
     options: SubagentDualViewOptions,
