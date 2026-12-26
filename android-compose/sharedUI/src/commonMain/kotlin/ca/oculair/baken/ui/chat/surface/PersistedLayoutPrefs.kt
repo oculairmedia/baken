@@ -61,7 +61,7 @@ fun chatDockGeometryStorage(
 private const val CHAT_DOCK_GEOMETRY_KEY = "chat.dock.geometry"
 
 /** A slider, an edge drag or a panel drag reports every frame; storage is written once it has been still this long. */
-const val LAYOUT_PREF_SAVE_DEBOUNCE_MS = 400L
+private const val LAYOUT_PREF_SAVE_DEBOUNCE_MS = 400L
 
 /**
  * Provides the minimised-chat layout prefs ([LocalCanvasBubbleLayoutPrefs])

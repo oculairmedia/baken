@@ -108,7 +108,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 
 /** The host's layout prefs for the minimised chat; null: the phone's sizes, no controls. */
-val LocalCanvasBubbleLayoutPrefs = staticCompositionLocalOf<CanvasBubbleLayoutPrefs?> { null }
+internal val LocalCanvasBubbleLayoutPrefs = staticCompositionLocalOf<CanvasBubbleLayoutPrefs?> { null }
 
 /** The layout in force: the host's, or the phone's. */
 @Composable
