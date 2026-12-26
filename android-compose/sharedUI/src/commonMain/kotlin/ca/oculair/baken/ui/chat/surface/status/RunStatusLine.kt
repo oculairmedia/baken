@@ -102,11 +102,12 @@ fun RunStatusLine(
 ) {
     var dismissed by remember { mutableStateOf(emptySet<String>()) }
     val commands = status.commands.filter { it.running || it.commandId !in dismissed }
-    // The companion and runtime status clear independently. Do not reintroduce the
-    // same plain label between those clears; a new phase gets its own decision.
-    var covered by remember(status.phase) { mutableStateOf(false) }
+    // The companion and the runtime status clear independently, and the phase may still move on in between.
+    // Until the loop is idle again the companion has spoken for the turn, so the line does not flash up in that gap.
+    var covered by remember(status.phase == null) { mutableStateOf(false) }
     if (companionShowing) SideEffect { covered = true }
-    val phase = phaseLabel(status).takeUnless { (companionShowing || covered) && it is PhaseLabel.Fixed }
+    val spokenFor = companionShowing || (covered && status.phase != LoopPhase.WaitingOnApproval)
+    val phase = phaseLabel(status).takeUnless { spokenFor && it is PhaseLabel.Fixed }
     val hint = phaseHint(status)
     if (nothingToShow(phase, hint, status, commands)) return
     Column(
