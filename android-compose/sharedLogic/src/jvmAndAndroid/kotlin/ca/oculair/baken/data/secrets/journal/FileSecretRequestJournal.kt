@@ -32,7 +32,7 @@ import kotlinx.serialization.Serializable
  * Only a missing file reads as empty, so deleting the journal forgets every request; keep the
  * directory host-owned.
  */
-class FileSecretRequestJournal internal constructor(
+internal class FileSecretRequestJournal internal constructor(
     file: Path,
     private val directorySync: (Path) -> Unit,
 ) : SecretRequestJournal {
