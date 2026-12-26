@@ -21,7 +21,7 @@ private const val TWO_PAD_MASK = 0xFFFF
  * can zero) into a fresh byte array its caller zeroes. Only canonical text is accepted: length a
  * multiple of four, the standard alphabet, padding only at the end and zero padding bits.
  */
-object SecretValueBase64 {
+internal object SecretValueBase64 {
     /** The most base64 characters a valid value can take: 4 * ceil(65536 / 3). */
     const val MAX_ENCODED_CHARS: Int = (VALUE_BYTES_LIMIT + TRIPLE - 1) / TRIPLE * QUAD
 
