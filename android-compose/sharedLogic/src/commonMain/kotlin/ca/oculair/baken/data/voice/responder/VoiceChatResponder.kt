@@ -71,7 +71,7 @@ data class ChatReplyPolicy(
  * [respond] is called from one coroutine at a time (the loop's), in the order the utterances are
  * sent.
  */
-class VoiceChatResponder(
+internal class VoiceChatResponder(
     private val session: VoiceChatSession,
     private val policy: ChatReplyPolicy = ChatReplyPolicy(),
     private val clock: Clock = Clock.System,
