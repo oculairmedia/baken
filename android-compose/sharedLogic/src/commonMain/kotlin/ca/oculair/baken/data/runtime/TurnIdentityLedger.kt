@@ -40,7 +40,7 @@ class TurnIdentityLedger(
     fun abandonSettle(conversationId: String) = gate.release(conversationId)
 
     /** Joins [turn] to the stored rows, persists the map, and reports what matched. Releases the gate. */
-    suspend fun settleTurn(conversationId: String, turn: SettledTurn): TurnMatchReport {
+    internal suspend fun settleTurn(conversationId: String, turn: SettledTurn): TurnMatchReport {
         gate.expect(conversationId)
         val startedAt = clock()
         val conversation = conversation(conversationId)

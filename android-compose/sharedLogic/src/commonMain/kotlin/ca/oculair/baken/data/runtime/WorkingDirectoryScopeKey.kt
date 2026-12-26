@@ -13,7 +13,7 @@ package ca.oculair.baken.data.runtime
  *   actually been created) scopes by agent instead, since many agents can
  *   share that placeholder id: `agent:<agentId>::conversation:default`.
  */
-object WorkingDirectoryScopeKey {
+internal object WorkingDirectoryScopeKey {
     private const val UNKNOWN_AGENT = "__unknown__"
 
     fun of(agentId: String?, conversationId: String?): String {

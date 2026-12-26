@@ -26,7 +26,7 @@ fun interface ConversationRowsSource {
  * [upstreamId] is the App Server's own stable message id from the stream (`delta.id`), which the
  * captured real turns prove equals the stored assistant / reasoning row id.
  */
-data class SettledMessage(
+internal data class SettledMessage(
     val logicalId: String,
     val messageType: String,
     val finalText: String? = null,
@@ -36,7 +36,7 @@ data class SettledMessage(
 )
 
 /** A finished turn: its id and its logical messages in stream order. */
-data class SettledTurn(val turnId: String, val messages: List<SettledMessage>)
+internal data class SettledTurn(val turnId: String, val messages: List<SettledMessage>)
 
 /** Result of joining a turn to stored rows: how many matched and the logical ids that did not. */
-data class TurnMatchReport(val matched: Int, val unmatched: List<String>)
+internal data class TurnMatchReport(val matched: Int, val unmatched: List<String>)
