@@ -54,7 +54,7 @@ enum class TurnInputKind(
 }
 
 /** Serializer for [TurnInputKind]. */
-object TurnInputKindSerializer :
+private object TurnInputKindSerializer :
     WireEnumSerializer<TurnInputKind>("TurnInputKind", TurnInputKind.entries, { it.wire }, TurnInputKind.UNKNOWN)
 
 /**
