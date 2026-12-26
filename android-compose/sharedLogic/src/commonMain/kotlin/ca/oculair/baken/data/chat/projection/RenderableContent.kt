@@ -15,7 +15,7 @@ import ca.oculair.baken.data.model.UiMessage
  * Reasoning rows are excluded (a blank thought still draws its "Thought" header), as are errors
  * and pending rows (a pending assistant row is the in-flight placeholder the live path owns).
  */
-fun UiMessage.hasNoRenderableContent(): Boolean =
+internal fun UiMessage.hasNoRenderableContent(): Boolean =
     role == "assistant" &&
         !isReasoning &&
         !isError &&
@@ -34,5 +34,5 @@ private fun UiMessage.hasNoStructuredPayload(): Boolean =
         artifacts.isEmpty()
 
 /** Drops [hasNoRenderableContent] segments; returns the same list when there are none. */
-fun List<UiMessage>.withoutContentlessSegments(): List<UiMessage> =
+internal fun List<UiMessage>.withoutContentlessSegments(): List<UiMessage> =
     if (none { it.hasNoRenderableContent() }) this else filterNot { it.hasNoRenderableContent() }

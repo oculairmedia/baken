@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.flowOf
  * Fake node client for testing.
  * Returns a pre-configured controller for all connection attempts.
  */
-class FakeNodeClient(
+internal class FakeNodeClient(
     private val controller: AppServerController,
 ) : NodeClient {
     override suspend fun connectTo(endpoint: AppServerEndpoint): RemoteNodeHandle {

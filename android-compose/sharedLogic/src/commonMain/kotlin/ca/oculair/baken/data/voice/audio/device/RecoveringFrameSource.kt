@@ -22,7 +22,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** How a capture recovers from a lost or failing device. */
-data class CaptureRecoveryPolicy(
+internal data class CaptureRecoveryPolicy(
     /** Consecutive failed reopen attempts before the failure is reported; a delivered frame resets the count. */
     val maxAttempts: Int = 5,
     /** The wait before the first reopen; doubled for each further attempt. */
@@ -57,7 +57,7 @@ data class CaptureRecoveryPolicy(
  * Sample positions stay monotonic across reopens: each new run is rebased to continue where the
  * previous one stopped (the gap while the device was missing is not counted).
  */
-class RecoveringFrameSource(
+internal class RecoveringFrameSource(
     private val source: AudioFrameSource,
     private val policy: CaptureRecoveryPolicy = CaptureRecoveryPolicy(),
     private val deviceChanges: Flow<Unit> = emptyFlow(),

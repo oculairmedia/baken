@@ -109,7 +109,7 @@ object JoinRequestCodec {
  * (which include the bidirectional overrides and zero-width characters a spoofed name would use) are
  * dropped, whitespace runs collapse, and the result is cut to [JoinRequestCodec.MAX_NAME_BYTES].
  */
-object JoinDisplayName {
+internal object JoinDisplayName {
     const val FALLBACK = "Browser"
 
     fun clean(raw: String): String {

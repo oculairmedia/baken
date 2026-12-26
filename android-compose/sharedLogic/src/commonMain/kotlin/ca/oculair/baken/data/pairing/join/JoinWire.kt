@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @JsonClassDiscriminator("t")
-sealed interface JoinFrame {
+internal sealed interface JoinFrame {
     /** The host echoes the QR's nonce (so a stale QR's welcome is ignored) and adds its own. */
     @Serializable
     @SerialName("welcome")
@@ -105,7 +105,7 @@ object JoinAdminWire {
  * Why the host refused a join call. Each refusal's message starts with its [code], so the approving device
  * can tell them apart without parsing prose.
  */
-enum class JoinRefusalCode(val code: String, val text: String) {
+internal enum class JoinRefusalCode(val code: String, val text: String) {
     NOT_A_JOIN_CODE("join.invalid", "That is not a browser sign-in code."),
     EXPIRED("join.expired", "That code has expired. Ask the browser for a new one."),
     CLOCK_WRONG("join.clock", "That code is dated in the future. Check the clocks on both devices."),

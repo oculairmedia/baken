@@ -196,7 +196,7 @@ internal fun ApprovalResponseSender.reanswerCachedReplay(
 }
 
 /** The decision already sent for a replayed [frame], if this engine answered it. */
-fun AppServerTurnEngine.cachedApprovalDecisionFor(
+internal fun AppServerTurnEngine.cachedApprovalDecisionFor(
     frame: AppServerInboundFrame.ControlRequest,
 ): ApprovalDecisionCache.CachedDecision? = approvalSender.cachedDecisionFor(frame)
 
@@ -204,7 +204,7 @@ fun AppServerTurnEngine.cachedApprovalDecisionFor(
  * The captured user-input gate id for [toolCallId] is released once its
  * answer went through; a rejected answer leaves the gate open for a retry.
  */
-fun AppServerTurnEngine.releaseUserInputGateUnlessRejected(
+internal fun AppServerTurnEngine.releaseUserInputGateUnlessRejected(
     result: ApprovalSubmitResult,
     toolCallId: String?,
     capturedRequestId: String?,
@@ -215,7 +215,7 @@ fun AppServerTurnEngine.releaseUserInputGateUnlessRejected(
 }
 
 /** Re-sends [cached] for a server replay of the same request (awaits `input_accepted`). */
-suspend fun AppServerTurnEngine.reanswerReplayedApproval(
+internal suspend fun AppServerTurnEngine.reanswerReplayedApproval(
     cached: ApprovalDecisionCache.CachedDecision,
 ): ApprovalSubmitResult = approvalSender.reanswer(cached)
 

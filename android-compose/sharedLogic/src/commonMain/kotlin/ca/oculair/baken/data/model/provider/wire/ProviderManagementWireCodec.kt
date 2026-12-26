@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
  * deterministic wire shape, omits nulls, rejects malformed input, and gates every top-level
  * response before mapping it into state.
  */
-object ProviderManagementWireCodec {
+internal object ProviderManagementWireCodec {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -116,6 +116,6 @@ object ProviderManagementWireCodec {
 }
 
 /** Encoding failures never include request objects, payloads, or serializer diagnostics. */
-class ProviderWireEncodingException internal constructor(
+internal class ProviderWireEncodingException internal constructor(
     @Suppress("UNUSED_PARAMETER") cause: Exception,
 ) : IllegalArgumentException("Provider-management request could not be encoded")

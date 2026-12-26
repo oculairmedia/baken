@@ -20,7 +20,7 @@ import kotlinx.serialization.json.put
  * Rows are commands for letta-code's `execute_command`, not skills, so `skill_name` is never set.
  * Without a catalog (no native App Server client) both methods answer `capability_unavailable`.
  */
-object SlashCommandAdminHandlers {
+internal object SlashCommandAdminHandlers {
     fun register(router: AdminRpcRouter, catalog: NativeSlashCommandCatalog?, nativeClient: AppServerClient? = null) {
         registerExecution(router, nativeClient)
         if (catalog == null) {

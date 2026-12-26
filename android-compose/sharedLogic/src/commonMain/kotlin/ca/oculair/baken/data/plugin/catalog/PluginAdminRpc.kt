@@ -49,7 +49,7 @@ object PluginAdminRpc {
 
 /** One installed plugin as the host reports it. */
 @Serializable
-data class PluginSummaryWire(
+internal data class PluginSummaryWire(
     val id: String,
     val name: String,
     val version: String,
@@ -82,7 +82,7 @@ data class PluginRequestWire(
 
 /** `plugins.list` (and every management write): the registry after the call. */
 @Serializable
-data class PluginPluginsWire(val plugins: List<PluginSummaryWire>)
+internal data class PluginPluginsWire(val plugins: List<PluginSummaryWire>)
 
 /**
  * `plugins.install` / `plugins.inspect`: one plugin, what it asks for, and the registry.
@@ -90,7 +90,7 @@ data class PluginPluginsWire(val plugins: List<PluginSummaryWire>)
  * cancelled consent may remove it again.
  */
 @Serializable
-data class PluginInspectWire(
+internal data class PluginInspectWire(
     val plugin: PluginSummaryWire,
     val request: PluginRequestWire,
     val plugins: List<PluginSummaryWire> = emptyList(),
@@ -119,7 +119,7 @@ data class PluginViewActionWire(
 )
 
 @Serializable
-data class PluginViewAnswerWire(
+internal data class PluginViewAnswerWire(
     val status: String,
     val text: String? = null,
     val structured: JsonElement? = null,

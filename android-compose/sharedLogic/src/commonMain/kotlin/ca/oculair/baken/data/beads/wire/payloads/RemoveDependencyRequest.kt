@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve RemoveDependencyRequest schema. */
 @Serializable
-data class RemoveDependencyRequest(
+internal data class RemoveDependencyRequest(
     val actor: String,
     @SerialName("issue_id")
     val issueId: String,

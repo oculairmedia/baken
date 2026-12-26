@@ -39,7 +39,7 @@ interface CatalogLineageLink {
 }
 
 /** A refusal of a lineage route, carrying only the host's code. */
-class CatalogLineageException(code: String) : Exception(code)
+internal class CatalogLineageException(code: String) : Exception(code)
 
 /**
  * Every conversation's parent as the host-held catalog session tree records it (catalog-v1 §6.4), the

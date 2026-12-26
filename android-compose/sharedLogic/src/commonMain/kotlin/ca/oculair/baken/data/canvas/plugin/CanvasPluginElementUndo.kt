@@ -20,7 +20,7 @@ import kotlinx.serialization.json.JsonObject
  * A part the element did not have (no ref, no meta) cannot be written back as absent, because a
  * null field in [CanvasOp.SetPluginElementOp] keeps what the element has; such a part stays.
  */
-object CanvasPluginElementUndo {
+internal object CanvasPluginElementUndo {
 
     /**
      * The history step for [change] made to the plugin elements [before] it, or null when it would

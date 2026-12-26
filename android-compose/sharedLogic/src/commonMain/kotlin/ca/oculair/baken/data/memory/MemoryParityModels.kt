@@ -136,7 +136,7 @@ enum class MemoryParitySectionKind {
 }
 
 @Serializable
-enum class MemoryAccentRole {
+internal enum class MemoryAccentRole {
     Primary,
     Secondary,
     Tertiary,
@@ -144,7 +144,7 @@ enum class MemoryAccentRole {
     Error,
 }
 
-val MemoryParitySectionKind.accentRole: MemoryAccentRole
+internal val MemoryParitySectionKind.accentRole: MemoryAccentRole
     get() = when (this) {
         MemoryParitySectionKind.Skills -> MemoryAccentRole.Primary
         MemoryParitySectionKind.Memory -> MemoryAccentRole.Secondary
@@ -196,7 +196,7 @@ enum class MemoryGraphNodeKind {
     Channel,
 }
 
-fun MemoryGraphNodeKind.accentRole(status: MemoryChannelStatus?): MemoryAccentRole = when (this) {
+internal fun MemoryGraphNodeKind.accentRole(status: MemoryChannelStatus?): MemoryAccentRole = when (this) {
     MemoryGraphNodeKind.Agent -> MemoryAccentRole.Primary
     MemoryGraphNodeKind.Backend -> MemoryAccentRole.Primary
     MemoryGraphNodeKind.Skill -> MemoryAccentRole.Primary
@@ -236,15 +236,15 @@ enum class MemoryTextLinkKind {
 
 @Serializable
 @Immutable
-data class MemoryTextSegment(
+internal data class MemoryTextSegment(
     val text: String,
     val link: MemoryTextLink? = null,
 )
 
-fun MemoryTextLink.isValidForText(text: String): Boolean =
+private fun MemoryTextLink.isValidForText(text: String): Boolean =
     start in 0 until end && end <= text.length
 
-fun List<MemoryTextLink>.validForText(text: String): List<MemoryTextLink> {
+internal fun List<MemoryTextLink>.validForText(text: String): List<MemoryTextLink> {
     val accepted = mutableListOf<MemoryTextLink>()
     sortedWith(
         compareBy<MemoryTextLink> { it.start }.thenByDescending { it.end },
@@ -256,7 +256,7 @@ fun List<MemoryTextLink>.validForText(text: String): List<MemoryTextLink> {
     return accepted
 }
 
-fun List<MemoryTextLink>.segmentsForText(text: String): List<MemoryTextSegment> {
+internal fun List<MemoryTextLink>.segmentsForText(text: String): List<MemoryTextSegment> {
     val validLinks = validForText(text)
     if (validLinks.isEmpty()) {
         return text.takeIf { it.isNotEmpty() }
@@ -373,7 +373,7 @@ enum class MemoryChannelStatus {
     Disconnected,
 }
 
-val MemoryChannelStatus.accentRole: MemoryAccentRole
+internal val MemoryChannelStatus.accentRole: MemoryAccentRole
     get() = when (this) {
         MemoryChannelStatus.Connected -> MemoryAccentRole.Tertiary
         MemoryChannelStatus.Connecting -> MemoryAccentRole.Primary
@@ -381,7 +381,7 @@ val MemoryChannelStatus.accentRole: MemoryAccentRole
         MemoryChannelStatus.Disconnected -> MemoryAccentRole.Error
     }
 
-val MemoryParityItem.accentRole: MemoryAccentRole
+internal val MemoryParityItem.accentRole: MemoryAccentRole
     get() = when (this) {
         is MemoryParityItem.Skill -> MemoryAccentRole.Primary
         is MemoryParityItem.MemoryBlock -> MemoryAccentRole.Secondary

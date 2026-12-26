@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
  * NOTE: This registry does NOT survive process restart. For production use,
  * platform-backed registries (Room, file-based) should be used via expect/actual.
  */
-class InMemoryRuntimeRegistry : RuntimeRegistry {
+internal class InMemoryRuntimeRegistry : RuntimeRegistry {
     private val records = mutableMapOf<String, RuntimeRecord>()
     private val mutex = Mutex()
 

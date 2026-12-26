@@ -18,7 +18,7 @@ import ca.oculair.baken.util.Telemetry
 import kotlinx.serialization.json.JsonObject
 
 /** Where a plugin's scrubbed `host.log` lines go. [TELEMETRY] is the host's [Telemetry]. */
-fun interface PluginLogSink {
+internal fun interface PluginLogSink {
     fun write(pluginId: PluginId, line: LogParams)
 
     companion object {
@@ -49,7 +49,7 @@ fun interface PluginLogSink {
  *  - `host.readElements` is refused: `canvas:read` is not granted in contract v1.
  */
 @Suppress("LongParameterList")
-class HostLcpHandlers(
+internal class HostLcpHandlers(
     private val pluginId: PluginId,
     private val placement: PlacementCompiler,
     private val assets: AssetStore,
@@ -62,7 +62,11 @@ class HostLcpHandlers(
     private val secrets = LcpSecretGuard(scrubber)
 
     override suspend fun emit(emit: PluginEmit): EmitReceipt {
-        if (!limits.tryEmit(pluginId)) throw refusals.refuse(pluginId, PluginRefusal.RATE_LIMITED, "over ${limits.emit.amount} emits per ${limits.emit.window}")
+        if (!limits.tryEmit(pluginId)) throw refusals.refuse(
+            pluginId,
+            PluginRefusal.RATE_LIMITED,
+            "over ${limits.emit.amount} emits per ${limits.emit.window}"
+        )
         return placement.emit(emit)
     }
 
@@ -75,7 +79,11 @@ class HostLcpHandlers(
         if (assets.has(ref)) return ref.also { recordAsset(0L, mediaType) }
         val size = asset.bytes.size.toLong()
         if (!quota.tryCharge(pluginId, size)) {
-            throw refusals.refuse(pluginId, PluginRefusal.ASSET_QUOTA, "$size bytes would cross ${quota.limit.amount} bytes per ${quota.limit.window}")
+            throw refusals.refuse(
+                pluginId,
+                PluginRefusal.ASSET_QUOTA,
+                "$size bytes would cross ${quota.limit.amount} bytes per ${quota.limit.window}"
+            )
         }
         return runCatching { assets.put(mediaType, asset.bytes).ref }
             .onFailure { quota.refund(pluginId, size) }

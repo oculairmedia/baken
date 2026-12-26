@@ -7,7 +7,7 @@ fun List<ChatConversationSummary>.withConversationFirst(row: ChatConversationSum
     listOf(row) + filterNot { it.id == row.id }
 
 /** Archive retains the selection; other deletes leave an unavailable target instead of opening a neighbour. */
-fun ChatSessionState.applyConversationDelete(target: ConversationId, behavior: ConversationDeleteBehavior): ChatSessionState {
+internal fun ChatSessionState.applyConversationDelete(target: ConversationId, behavior: ConversationDeleteBehavior): ChatSessionState {
     if (behavior == ConversationDeleteBehavior.MovesToArchived) {
         return copy(conversations = conversations.map { if (it.id == target.value) it.copy(archived = true) else it })
     }

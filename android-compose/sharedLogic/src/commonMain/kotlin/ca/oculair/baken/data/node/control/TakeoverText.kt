@@ -5,7 +5,7 @@ package ca.oculair.baken.data.node.control
  * holder has been out of reach for a window, or only when a person says so. It mirrors the core's setting
  * (placement-v1 P-46); the host maps the core's value onto it.
  */
-sealed interface FailoverChoice {
+internal sealed interface FailoverChoice {
     /** A candidate takes the agent over by itself after the holder has been unreachable for [afterMs]. */
     data class Automatic(val afterMs: Long) : FailoverChoice
 
@@ -21,7 +21,7 @@ sealed interface FailoverChoice {
  * @property toolCallId the tool call, which is what a person recognises.
  * @property conversationId the conversation it ran in.
  */
-data class UncertainToolCall(val idempotencyKey: String, val toolCallId: String, val conversationId: String)
+internal data class UncertainToolCall(val idempotencyKey: String, val toolCallId: String, val conversationId: String)
 
 /**
  * The words of the takeover confirmation.
@@ -30,13 +30,13 @@ data class UncertainToolCall(val idempotencyKey: String, val toolCallId: String,
  * @property body what a takeover does.
  * @property mayRepeat what may run a second time, or null when nothing was left unfinished.
  */
-data class TakeoverPrompt(val title: String, val body: String, val mayRepeat: String?)
+internal data class TakeoverPrompt(val title: String, val body: String, val mayRepeat: String?)
 
 /**
  * Plain text for manual takeover and the failover setting. Strings and model only: no UI is built here, so every
  * host shows the same words (the owner rule: no unshared frontend or logic).
  */
-object TakeoverText {
+internal object TakeoverText {
     private const val MS_PER_SECOND = 1_000L
     private const val SECONDS_PER_MINUTE = 60L
     private const val MINUTES_PER_HOUR = 60L

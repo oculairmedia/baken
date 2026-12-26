@@ -8,17 +8,17 @@ import kotlin.jvm.JvmInline
 
 /** Identifiers assigned by the live voice protocol. */
 @JvmInline
-value class LiveItemId(val value: String)
+internal value class LiveItemId(val value: String)
 
 @JvmInline
-value class LiveResponseId(val value: String)
+internal value class LiveResponseId(val value: String)
 
 /**
  * The client's end of one live session: Realtime-shaped events over the dedicated stream (`/letta/voice-live/1`). The transport
  * binding implements it; the live-session pipeline drives it behind `AudioCapture` and `AudioPlayer`. The client sends no audio
  * before a `session.created` event arrives on [events].
  */
-interface LiveSession {
+internal interface LiveSession {
     /** The call. */
     val callId: VoiceCallId
 
@@ -33,7 +33,7 @@ interface LiveSession {
 }
 
 /** Builders for the events a client sends. */
-object LiveClientEvents {
+internal object LiveClientEvents {
     /** Microphone audio, [pcm16Base64] at most 64 KiB decoded. */
     fun append(pcm16Base64: String): LiveEvent = LiveEvent(type = LiveEventType.AUDIO_APPEND, audio = pcm16Base64)
 

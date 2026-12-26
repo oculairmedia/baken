@@ -15,7 +15,7 @@ class FeedReply(
 )
 
 /**
- * The part of the host connection the feed client uses. The app binds it to its channel transport with `channelFeedLink`;
+ * The part of the host connection the feed client uses. The app binds it to its channel transport with `channelFeedRows`;
  * tests stand in a host that rejects exactly what the real one rejects.
  */
 interface FeedLink {

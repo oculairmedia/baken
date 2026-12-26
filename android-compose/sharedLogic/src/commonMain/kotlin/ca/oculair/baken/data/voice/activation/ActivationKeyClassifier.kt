@@ -5,7 +5,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /** How a key or button drives the loop. */
-enum class ActivationKeyMode {
+internal enum class ActivationKeyMode {
     /** A tap toggles listening; a hold of at least the hold threshold is push-to-talk. */
     AUTO,
 
@@ -18,13 +18,13 @@ enum class ActivationKeyMode {
 
 /** A monotonic timestamp of a key gesture, measured from any fixed origin. */
 @JvmInline
-value class KeyTime(
+internal value class KeyTime(
     /** Time since the origin. */
     val sinceOrigin: Duration,
 )
 
 /** One key or button gesture. Platforms translate their own key events into these. */
-sealed interface KeyGesture {
+internal sealed interface KeyGesture {
     /** The key went down. */
     data class Press(
         /** When. */
@@ -57,7 +57,7 @@ enum class KeyDecision {
 }
 
 /** What the classifier remembers between gestures. */
-data class KeyClassifierState(
+internal data class KeyClassifierState(
     /** Whether the key has listening on. */
     val active: Boolean = false,
     /** When the current press began; null when the key is up or the press ended a turn. */
@@ -67,7 +67,7 @@ data class KeyClassifierState(
 )
 
 /** A classification: the next state and what it means. */
-data class KeyStep(
+internal data class KeyStep(
     /** The state after the gesture. */
     val state: KeyClassifierState,
     /** What the gesture means. */
@@ -78,7 +78,7 @@ data class KeyStep(
  * Pure classifier from key gestures to loop decisions for one [mode]. In [ActivationKeyMode.AUTO]
  * a press held for [holdThreshold] or longer is push-to-talk; a shorter press toggles.
  */
-class ActivationKeyClassifier(
+internal class ActivationKeyClassifier(
     private val mode: ActivationKeyMode,
     private val holdThreshold: Duration = DEFAULT_HOLD_THRESHOLD,
 ) {

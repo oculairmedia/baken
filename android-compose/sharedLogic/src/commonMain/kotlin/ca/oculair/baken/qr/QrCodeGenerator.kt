@@ -7,7 +7,7 @@ package ca.oculair.baken.qr
  * header when it contains non-ASCII characters). The smallest of versions 1-40 that fits is chosen
  * and the data mask is picked by the standard penalty rules.
  */
-object QrCodeGenerator {
+internal object QrCodeGenerator {
     /** Encode [text] at [errorCorrection]; never throws for any input string. */
     fun encode(text: String, errorCorrection: QrErrorCorrection = QrErrorCorrection.M): QrEncodeResult =
         encode(text, errorCorrection, mask = null)

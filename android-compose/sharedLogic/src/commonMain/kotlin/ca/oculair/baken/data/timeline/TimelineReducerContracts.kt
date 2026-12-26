@@ -167,7 +167,7 @@ data class LocalAppendPayload(
     val sentAt: TimelineInstant,
 )
 
-fun reduceLocalAppend(state: TimelineReducerState, payload: LocalAppendPayload): TimelineReduction {
+internal fun reduceLocalAppend(state: TimelineReducerState, payload: LocalAppendPayload): TimelineReduction {
     if (state.timeline.findByOtid(payload.otid) != null) return unchanged(state)
     val local = TimelineEvent.Local(
         position = state.timeline.nextLocalPosition(),
@@ -187,7 +187,7 @@ fun reduceLocalAppend(state: TimelineReducerState, payload: LocalAppendPayload):
     )
 }
 
-fun reduceLocalAppend(
+internal fun reduceLocalAppend(
     state: TimelineReducerState,
     payload: LocalAppendPayload,
     mode: TimelineLocalAppendMode,
@@ -204,7 +204,7 @@ fun reduceLocalAppend(
     return reduction.copy(effects = effects)
 }
 
-fun reduceRetryLocal(state: TimelineReducerState, otid: String): TimelineReduction {
+internal fun reduceRetryLocal(state: TimelineReducerState, otid: String): TimelineReduction {
     val existing = state.timeline.findByOtid(otid) as? TimelineEvent.Local ?: return unchanged(state)
     if (existing.deliveryState != DeliveryState.FAILED) return unchanged(state)
     val persisted = state.timeline.events.map {
@@ -218,13 +218,13 @@ fun reduceRetryLocal(state: TimelineReducerState, otid: String): TimelineReducti
     )
 }
 
-fun reduceMarkLocalSent(state: TimelineReducerState, otid: String): TimelineReduction =
+internal fun reduceMarkLocalSent(state: TimelineReducerState, otid: String): TimelineReduction =
     deliveryReduction(state, state.timeline.markSent(otid), TimelineChangeKind.LOCAL_SENT)
 
-fun reduceMarkLocalFailed(state: TimelineReducerState, otid: String): TimelineReduction =
+internal fun reduceMarkLocalFailed(state: TimelineReducerState, otid: String): TimelineReduction =
     deliveryReduction(state, state.timeline.markFailed(otid), TimelineChangeKind.LOCAL_FAILED)
 
-fun reduceSnapshotEnrichment(state: TimelineReducerState, snapshot: List<LettaMessage>): TimelineReduction {
+internal fun reduceSnapshotEnrichment(state: TimelineReducerState, snapshot: List<LettaMessage>): TimelineReduction {
     val nextTimeline = enrichTimelineFromSnapshot(state.timeline, snapshot)
     return if (nextTimeline == state.timeline) unchanged(state)
     else changed(state.copy(timeline = nextTimeline), TimelineChangeKind.SNAPSHOT_ENRICHED)
@@ -241,7 +241,9 @@ fun enrichTimelineFromSnapshot(timeline: Timeline, snapshot: List<LettaMessage>)
         val byReturn = if (ev.approvalRequestId == null) matchingReturns.isNotEmpty() else ev.allApprovalCallsReturned(matchingReturns)
         if (matchingReturn == null && !byResponse && !byReturn) return@map ev
         val fold = foldToolReturnBodies(ev.toolReturnContentByCallId, ev.toolReturnTruncationByCallId, matchingReturns)
-        val errors = ev.toolReturnIsErrorByCallId + matchingReturns.associate { (id, value) -> id to (value.isErr == true || value.status == "error") }
+        val errors = ev.toolReturnIsErrorByCallId + matchingReturns.associate { (id, value) ->
+            id to (value.isErr == true || value.status == "error")
+        }
         ev.copy(
             approvalDecided = byResponse || byReturn || ev.approvalDecided,
             approvalDecision = ev.approvalOutcomeFromEvidence(evidence) ?: ev.approvalDecision,
@@ -258,7 +260,7 @@ fun enrichTimelineFromSnapshot(timeline: Timeline, snapshot: List<LettaMessage>)
     return timeline.copy(events = persisted, stablePrefixVersion = persisted.stablePrefixFingerprint())
 }
 
-fun reduceCleanup(
+internal fun reduceCleanup(
     state: TimelineReducerState,
     runId: String?,
     turnId: String?,
@@ -276,7 +278,7 @@ fun reduceCleanup(
     )
 }
 
-fun reducePostSendReconcile(
+internal fun reducePostSendReconcile(
     state: TimelineReducerState,
     otid: String,
     serverMessages: List<LettaMessage>,
@@ -362,7 +364,7 @@ private const val TURN_FAILURE_NOTICE_ID_PREFIX = "turn-failed-"
 fun turnFailureNoticeId(key: String): String = TURN_FAILURE_NOTICE_ID_PREFIX + key
 
 /** Whether [id] names a client-written failure notice rather than a server-emitted error. */
-fun isTurnFailureNoticeId(id: String?): Boolean = id?.startsWith(TURN_FAILURE_NOTICE_ID_PREFIX) == true
+internal fun isTurnFailureNoticeId(id: String?): Boolean = id?.startsWith(TURN_FAILURE_NOTICE_ID_PREFIX) == true
 
 /** A client-written turn-failure notice row, which a later clean terminal retires. */
 internal fun TimelineEvent.Confirmed.isTurnFailureNotice(): Boolean =
@@ -634,7 +636,8 @@ private fun reduceRecentMessagesMutation(
             appended = merge.second,
             changed = next.timeline != state.timeline,
         ),
-        persistenceDelta = if (next.timeline != state.timeline) TimelineMutationDelta.RequiresFullRescan(SnapshotPlanningFallback.RECENT_MESSAGES)
+        persistenceDelta = if (next.timeline != state.timeline)
+            TimelineMutationDelta.RequiresFullRescan(SnapshotPlanningFallback.RECENT_MESSAGES)
         else TimelineMutationDelta.None,
     )
 }

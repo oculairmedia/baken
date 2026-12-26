@@ -5,4 +5,4 @@ import kotlinx.coroutines.Dispatchers
 
 actual val timelineIoDispatcher: CoroutineDispatcher = Dispatchers.Default
 
-actual fun isTimelineNetworkFailure(t: Throwable): Boolean = false
+internal actual fun isTimelineNetworkFailure(t: Throwable): Boolean = false

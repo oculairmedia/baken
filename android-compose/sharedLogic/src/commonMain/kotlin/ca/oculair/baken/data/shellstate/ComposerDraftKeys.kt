@@ -21,7 +21,7 @@ value class ComposerDraftConversation(val value: String)
  * entries (the least recently written go first) and at most [MAX_VALUE_BYTES] per entry ([fitted] keeps the longest
  * prefix that fits).
  */
-object ComposerDraftKeys {
+internal object ComposerDraftKeys {
     /** The namespace every draft key starts with. */
     const val NAMESPACE: String = "composer_draft."
 

@@ -53,7 +53,7 @@ data class FeedPage(
  * them or they did not fit) and [seq] is the head.
  */
 @Serializable
-data class FeedDeltaFrame(
+internal data class FeedDeltaFrame(
     /** Always [ConversationFeedWire.FRAME_TYPE]; no default, because the wire omits defaults and the frame must always name its type. */
     @SerialName("type") val type: String,
     @SerialName(ConversationFeedWire.CONVERSATION) val conversation: String,

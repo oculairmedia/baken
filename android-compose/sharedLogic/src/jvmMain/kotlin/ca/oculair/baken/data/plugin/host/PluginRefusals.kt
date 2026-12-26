@@ -14,7 +14,7 @@ import kotlinx.serialization.json.put
  * `data.reason` (or, for an emit entry, as the prefix of its receipt reason), the LCP error [code]
  * a whole-call refusal answers, and the [capability] a `-32006` names.
  */
-enum class PluginRefusal(val wire: String, val code: Int, val capability: PluginCapability? = null) {
+internal enum class PluginRefusal(val wire: String, val code: Int, val capability: PluginCapability? = null) {
     /** An emit placed a kind that is not `ext:<its own id>/...`; the whole emit is refused. */
     FOREIGN_KIND("foreign_kind", LcpErrorCode.CAPABILITY_REFUSED, PluginCapability.CANVAS_PLACE),
 
@@ -55,7 +55,7 @@ enum class PluginRefusal(val wire: String, val code: Int, val capability: Plugin
  * Counts every refusal per plugin and reason, and reports it to [Telemetry], so a misbehaving
  * plugin shows up in diagnostics. One instance may serve every plugin of a host.
  */
-class PluginRefusals {
+internal class PluginRefusals {
     private val lock = SynchronizedObject()
     private val counts = mutableMapOf<Pair<PluginId, PluginRefusal>, Int>()
 

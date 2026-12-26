@@ -32,7 +32,7 @@ interface SecretRequestJournal {
 }
 
 /** Why a journal refused to read or write. */
-enum class SecretJournalProblem(
+internal enum class SecretJournalProblem(
     /** A fixed, non-secret sentence for operators. */
     val message: String,
 ) {
@@ -53,14 +53,14 @@ enum class SecretJournalProblem(
  * A journal failure. Its message is the fixed text of [problem], so no path, record or value can
  * enter it; the cause, when present, is for local debugging only and is never logged by callers.
  */
-class SecretRequestJournalException(
+internal class SecretRequestJournalException(
     /** What went wrong. */
     val problem: SecretJournalProblem,
     cause: Throwable? = null,
 ) : IllegalStateException(problem.message, cause)
 
 /** The rules every stored record list keeps, shared by every journal implementation. */
-object SecretRequestJournalRules {
+internal object SecretRequestJournalRules {
     /** Why [records] may not be stored, or null when they may. */
     fun problem(records: List<SecretRequestRecord>): SecretJournalProblem? = when {
         records.size > SecretRequestLimits.MAX_JOURNAL_RECORDS -> SecretJournalProblem.FULL
@@ -92,7 +92,7 @@ object SecretRequestJournalRules {
 }
 
 /** A journal held in memory: for tests and hosts without durable storage. It does not survive a restart. */
-class InMemorySecretRequestJournal(
+internal class InMemorySecretRequestJournal(
     initial: List<SecretRequestRecord> = emptyList(),
 ) : SecretRequestJournal {
     private val mutex = Mutex()

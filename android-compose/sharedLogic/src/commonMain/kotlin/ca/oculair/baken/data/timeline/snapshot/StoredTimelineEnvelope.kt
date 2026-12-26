@@ -112,7 +112,6 @@ interface TimelineImageBodyWriter : TimelineImageBodyReader {
  * A body is persisted before the envelope that names it; the store owns its lifetime and must
  * drop it with the scope.
  */
-interface ConfirmedTimelineImageBodies {
+internal interface ConfirmedTimelineImageBodies {
     suspend fun persistImage(scope: TimelineScope, base64: String): StoredImageBodyReference
-    suspend fun resolveImage(scope: TimelineScope, reference: StoredImageBodyReference): String?
 }

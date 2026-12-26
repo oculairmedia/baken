@@ -30,7 +30,7 @@ data class LiveStartRequest(
 
 /** Where and how to open a live session's stream. */
 @Serializable
-data class LiveTransport(
+internal data class LiveTransport(
     /** The ALPN of the live-session connection. */
     @SerialName("alpn") val alpn: String = HostVoiceV2Wire.LIVE_ALPN,
     /** The audio format of both directions; `pcm16` is the Realtime format. */
@@ -43,7 +43,7 @@ data class LiveTransport(
 
 /** `voice.v2.live.start` result. */
 @Serializable
-data class LiveStartResult(
+internal data class LiveStartResult(
     /** The call. */
     @SerialName("call_id") val callId: VoiceCallId,
     /** The agent on the call. */
@@ -56,7 +56,7 @@ data class LiveStartResult(
 
 /** Why the client ends a call. */
 @Serializable(with = ClientEndReasonSerializer::class)
-enum class ClientEndReason(
+internal enum class ClientEndReason(
     /** The wire string. */
     val wire: String,
 ) {
@@ -71,12 +71,12 @@ enum class ClientEndReason(
 }
 
 /** Serializer for [ClientEndReason]. */
-object ClientEndReasonSerializer :
+internal object ClientEndReasonSerializer :
     WireEnumSerializer<ClientEndReason>("ClientEndReason", ClientEndReason.entries, { it.wire }, ClientEndReason.UNKNOWN)
 
 /** `voice.v2.live.end` params; ending twice is not an error. */
 @Serializable
-data class LiveEndRequest(
+internal data class LiveEndRequest(
     /** The call. */
     @SerialName("call_id") val callId: VoiceCallId,
     /** Why. */
@@ -85,7 +85,7 @@ data class LiveEndRequest(
 
 /** A call's state. */
 @Serializable(with = CallStateKindSerializer::class)
-enum class CallStateKind(
+internal enum class CallStateKind(
     /** The wire string. */
     val wire: String,
 ) {
@@ -106,12 +106,12 @@ enum class CallStateKind(
 }
 
 /** Serializer for [CallStateKind]. */
-object CallStateKindSerializer :
+internal object CallStateKindSerializer :
     WireEnumSerializer<CallStateKind>("CallStateKind", CallStateKind.entries, { it.wire }, CallStateKind.UNKNOWN)
 
 /** `voice.v2.live.state` result. */
 @Serializable
-data class LiveStateResult(
+internal data class LiveStateResult(
     /** The call, when one exists. */
     @SerialName("call_id") val callId: VoiceCallId? = null,
     /** Its state. */
@@ -120,7 +120,7 @@ data class LiveStateResult(
 
 /** The audio format of a live stream. */
 @Serializable(with = LiveAudioFormatSerializer::class)
-enum class LiveAudioFormat(
+internal enum class LiveAudioFormat(
     /** The wire string. */
     val wire: String,
 ) {
@@ -135,12 +135,12 @@ enum class LiveAudioFormat(
 }
 
 /** Serializer for [LiveAudioFormat]. */
-object LiveAudioFormatSerializer :
+internal object LiveAudioFormatSerializer :
     WireEnumSerializer<LiveAudioFormat>("LiveAudioFormat", LiveAudioFormat.entries, { it.wire }, LiveAudioFormat.UNKNOWN)
 
 /** Why a call ended or is proposed to end. */
 @Serializable(with = CallEndReasonSerializer::class)
-enum class CallEndReason(
+internal enum class CallEndReason(
     /** The wire string. */
     val wire: String,
 ) {
@@ -170,7 +170,7 @@ enum class CallEndReason(
 }
 
 /** Serializer for [CallEndReason]. */
-object CallEndReasonSerializer :
+internal object CallEndReasonSerializer :
     WireEnumSerializer<CallEndReason>("CallEndReason", CallEndReason.entries, { it.wire }, CallEndReason.UNKNOWN)
 
 /**
@@ -178,7 +178,7 @@ object CallEndReasonSerializer :
  * contract's few extensions where Realtime has no equivalent.
  */
 @Serializable(with = LiveEventTypeSerializer::class)
-enum class LiveEventType(
+internal enum class LiveEventType(
     /** The wire string. */
     val wire: String,
 ) {
@@ -277,19 +277,19 @@ enum class LiveEventType(
 }
 
 /** Serializer for [LiveEventType]. */
-object LiveEventTypeSerializer :
+internal object LiveEventTypeSerializer :
     WireEnumSerializer<LiveEventType>("LiveEventType", LiveEventType.entries, { it.wire }, LiveEventType.UNKNOWN)
 
 /** Realtime's turn detection setting; only server VAD or manual commit exists here. */
 @Serializable
-data class LiveTurnDetection(
+internal data class LiveTurnDetection(
     /** `server_vad` (the default) or `none` for manual commit. */
     @SerialName("type") val type: String = "server_vad",
 )
 
 /** The session configuration; the host honours the audio formats and turn detection and ignores the rest. */
 @Serializable
-data class LiveSessionConfig(
+internal data class LiveSessionConfig(
     /** The call; host to client. */
     @SerialName("call_id") val callId: VoiceCallId? = null,
     /** Microphone format. */
@@ -304,7 +304,7 @@ data class LiveSessionConfig(
 
 /** Where a helper or tool timeline row is. Only [PLAYED] means the user heard it. */
 @Serializable(with = ItemPhaseSerializer::class)
-enum class ItemPhase(
+internal enum class ItemPhase(
     /** The wire string. */
     val wire: String,
 ) {
@@ -352,11 +352,11 @@ enum class ItemPhase(
 }
 
 /** Serializer for [ItemPhase]. */
-object ItemPhaseSerializer : WireEnumSerializer<ItemPhase>("ItemPhase", ItemPhase.entries, { it.wire }, ItemPhase.UNKNOWN)
+internal object ItemPhaseSerializer : WireEnumSerializer<ItemPhase>("ItemPhase", ItemPhase.entries, { it.wire }, ItemPhase.UNKNOWN)
 
 /** Realtime item types the contract uses. */
 @Serializable(with = ItemTypeSerializer::class)
-enum class ItemType(
+internal enum class ItemType(
     /** The wire string. */
     val wire: String,
 ) {
@@ -371,11 +371,11 @@ enum class ItemType(
 }
 
 /** Serializer for [ItemType]. */
-object ItemTypeSerializer : WireEnumSerializer<ItemType>("ItemType", ItemType.entries, { it.wire }, ItemType.UNKNOWN)
+internal object ItemTypeSerializer : WireEnumSerializer<ItemType>("ItemType", ItemType.entries, { it.wire }, ItemType.UNKNOWN)
 
 /** A timeline row. Prints no text. */
 @Serializable
-data class LiveItem(
+internal data class LiveItem(
     /** The row's id. */
     @SerialName("id") val id: String,
     /** Message or function call. */
@@ -396,7 +396,7 @@ data class LiveItem(
 
 /** How a response ended. */
 @Serializable(with = ResponseStatusSerializer::class)
-enum class ResponseStatus(
+internal enum class ResponseStatus(
     /** The wire string. */
     val wire: String,
 ) {
@@ -417,12 +417,12 @@ enum class ResponseStatus(
 }
 
 /** Serializer for [ResponseStatus]. */
-object ResponseStatusSerializer :
+internal object ResponseStatusSerializer :
     WireEnumSerializer<ResponseStatus>("ResponseStatus", ResponseStatus.entries, { it.wire }, ResponseStatus.UNKNOWN)
 
 /** A reply: its id and, when done, how it ended. */
 @Serializable
-data class LiveResponse(
+internal data class LiveResponse(
     /** The response id. */
     @SerialName("id") val id: String,
     /** How it ended; null while running. */
@@ -431,7 +431,7 @@ data class LiveResponse(
 
 /** A failure; [code] is from the contract's closed set and never echoes a backend message. */
 @Serializable
-data class LiveError(
+internal data class LiveError(
     /** Realtime's error type. */
     @SerialName("type") val type: String = "error",
     /** The wire code from the closed set. */
@@ -440,7 +440,7 @@ data class LiveError(
 
 /** A range of samples dropped from playback. */
 @Serializable
-data class LiveDrop(
+internal data class LiveDrop(
     /** First dropped sample. */
     @SerialName("from") val from: CallSample,
     /** First sample after the range. */
@@ -452,7 +452,7 @@ data class LiveDrop(
  * readers ignore unknown fields. Positions are integer samples, never seconds. Prints no audio or text.
  */
 @Serializable
-data class LiveEvent(
+internal data class LiveEvent(
     /** What the event is. */
     @SerialName("type") val type: LiveEventType,
     /** `session.*`: the configuration. */

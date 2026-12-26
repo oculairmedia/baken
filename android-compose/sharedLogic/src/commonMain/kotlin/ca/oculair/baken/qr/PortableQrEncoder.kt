@@ -20,7 +20,7 @@ object PortableQrEncoder : QrEncoder {
  * Content too long for a version 40 QR symbol. The message carries sizes only, never the content,
  * so it is safe to show or log.
  */
-class QrContentTooLongException(
+internal class QrContentTooLongException(
     /** Bits the content needs. */
     val requiredBits: Int,
     /** Bits a version 40 symbol holds at the level used. */

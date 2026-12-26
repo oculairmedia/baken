@@ -35,7 +35,7 @@ import kotlinx.collections.immutable.toPersistentList
  * call [reset] on rebind. It performs no IO, threading, or coalescing — callers
  * own the subscription loop and frame pacing.
  */
-class ChatTimelineProjector {
+internal class ChatTimelineProjector {
     private var projectionCache: MutableMap<TimelineProjectionKey, CachedTimelineProjectionEvent> = mutableMapOf()
     private var lastProjectionSnapshot: CachedTimelineProjectionSnapshot? = null
     private var projectionTelemetryTick: Int = 0
@@ -391,7 +391,7 @@ class ChatTimelineProjector {
  * flicker. Comfortably above the Timeline cap, this only ever bounds
  * pathological repeated scroll-back on a long-lived conversation.
  */
-const val DEFAULT_MAX_RESIDENT_UI_MESSAGES = 3000
+private const val DEFAULT_MAX_RESIDENT_UI_MESSAGES = 3000
 
 /**
  * Output of [ChatTimelineProjector.project]: the ordered UI message list, the

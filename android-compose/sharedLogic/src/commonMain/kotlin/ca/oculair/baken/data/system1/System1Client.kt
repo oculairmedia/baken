@@ -22,7 +22,7 @@ import kotlinx.serialization.json.JsonObject
  * is worse than no System 1 layer at all, so implementations degrade to a
  * neutral [System1Assessment.unavailable] rather than propagating errors.
  */
-interface System1DecisionEngine {
+internal interface System1DecisionEngine {
     /** Full assessment: guard + route + triage + interaction in one forward pass. */
     suspend fun evaluate(request: System1EvaluateRequest): System1Assessment
 
@@ -55,7 +55,7 @@ interface System1DecisionEngine {
  * The [HttpClient] is supplied by the caller and is NOT closed here; this class
  * does not own it.
  */
-class System1Client(
+internal class System1Client(
     private val httpClient: HttpClient,
     private val config: Config = Config(),
     private val json: Json = DEFAULT_JSON,

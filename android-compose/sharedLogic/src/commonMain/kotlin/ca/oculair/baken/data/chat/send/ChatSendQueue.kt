@@ -78,7 +78,7 @@ typealias SendQueues = Map<QueueConversationId, ConversationSendQueue>
  * the coordinator's existing turn adapter. Every mutation is one atomic [MutableStateFlow.update],
  * so the UI always sees a consistent order.
  */
-class ChatSendQueue {
+internal class ChatSendQueue {
     private val _state = MutableStateFlow<SendQueues>(emptyMap())
     val state: StateFlow<SendQueues> = _state.asStateFlow()
 

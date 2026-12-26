@@ -20,7 +20,7 @@ import kotlinx.coroutines.CoroutineScope
  *
  * Both "ws" and "wss" schemes are handled by the same adapter instance.
  */
-class KtorAppServerWebSocketTransportAdapter(
+internal class KtorAppServerWebSocketTransportAdapter(
     private val httpClient: HttpClient,
 ) : AppServerTransportAdapter {
     // This adapter handles both ws and wss, but we only report one scheme.

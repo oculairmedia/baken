@@ -76,7 +76,7 @@ sealed interface NormalizedTimelineWriteResult {
 }
 
 /** Stable storage values. Unknown future values fail closed instead of ordinal-decoding. */
-fun NormalizedTimelineCommitFailure.toStorageValue(): String = when (this) {
+internal fun NormalizedTimelineCommitFailure.toStorageValue(): String = when (this) {
     NormalizedTimelineCommitFailure.INVALID_REVISION -> "invalid_revision"
     NormalizedTimelineCommitFailure.SCOPE_MISMATCH -> "scope_mismatch"
     NormalizedTimelineCommitFailure.AMBIGUOUS_EVENT_IDENTITY -> "ambiguous_event_identity"
@@ -84,7 +84,7 @@ fun NormalizedTimelineCommitFailure.toStorageValue(): String = when (this) {
     NormalizedTimelineCommitFailure.UNSUPPORTED_PLAN -> "unsupported_plan"
 }
 
-fun normalizedTimelineCommitFailureFromStorage(value: String): NormalizedTimelineCommitFailure? = when (value) {
+internal fun normalizedTimelineCommitFailureFromStorage(value: String): NormalizedTimelineCommitFailure? = when (value) {
     "invalid_revision" -> NormalizedTimelineCommitFailure.INVALID_REVISION
     "scope_mismatch" -> NormalizedTimelineCommitFailure.SCOPE_MISMATCH
     "ambiguous_event_identity" -> NormalizedTimelineCommitFailure.AMBIGUOUS_EVENT_IDENTITY
@@ -200,7 +200,7 @@ object NormalizedTimelineCommitPlanner {
     private val INTERNAL_SCOPE = TimelineScope("normalized-planner", "normalized-planner")
 }
 
-class InMemoryNormalizedTimelineStore {
+internal class InMemoryNormalizedTimelineStore {
     private data class State(
         val revision: TimelineRevision,
         val metadata: TimelineCommitMetadata,

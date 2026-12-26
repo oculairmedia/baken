@@ -45,7 +45,7 @@ class RecordingHost : LcpHostHandlers {
 }
 
 /** The plugin side of the tests: what it answers to each host method. */
-class TestPlugin {
+internal class TestPlugin {
     var spoken: List<Int> = listOf(LcpWire.CONTRACT_VERSION)
     var invoke: suspend (ActionCall) -> ActionResult.Ok = { ActionResult.Ok("ran ${it.action}") }
     var health: suspend () -> PluginHealth = { PluginHealth.Ok }
@@ -68,7 +68,7 @@ class TestPlugin {
 }
 
 /** A host session and a plugin session joined by an in-memory transport. */
-class LcpTestRig(
+internal class LcpTestRig(
     scope: CoroutineScope,
     capabilities: Set<PluginCapability> = PluginCapability.entries.toSet(),
     secrets: PluginSecrets = PluginSecrets(),
@@ -82,7 +82,8 @@ class LcpTestRig(
         it.start()
     }
 
-    suspend fun initialize(settings: JsonObject = JsonObject(emptyMap())): InitializeResult = hostSession.initialize(initializeParams(settings))
+    suspend fun initialize(settings: JsonObject = JsonObject(emptyMap())): InitializeResult =
+        hostSession.initialize(initializeParams(settings))
 
     /** Initialized and activated. */
     suspend fun ready(): LcpTestRig = also {
@@ -91,7 +92,10 @@ class LcpTestRig(
     }
 
     companion object {
-        fun initializeParams(settings: JsonObject = JsonObject(emptyMap()), offered: List<Int> = LcpWire.SUPPORTED_CONTRACT_VERSIONS) = InitializeParams(
+        fun initializeParams(
+            settings: JsonObject = JsonObject(emptyMap()),
+            offered: List<Int> = LcpWire.SUPPORTED_CONTRACT_VERSIONS
+        ) = InitializeParams(
             contractVersion = offered.max(),
             contractVersions = offered,
             pluginId = "letta.example",

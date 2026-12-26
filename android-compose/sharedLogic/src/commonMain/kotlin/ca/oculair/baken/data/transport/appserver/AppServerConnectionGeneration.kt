@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.updateAndGet
  * single [MutableStateFlow], and mutators are non-suspending so they are safe to
  * call from a coroutine's `finally` block during cancellation.
  */
-class AppServerConnectionGeneration(
+internal class AppServerConnectionGeneration(
     private val onTeardown: (reason: String?) -> Unit = {},
 ) {
     private data class Internal(

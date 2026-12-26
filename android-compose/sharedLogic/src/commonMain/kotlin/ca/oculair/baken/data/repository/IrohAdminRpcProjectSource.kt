@@ -263,10 +263,10 @@ value class ProjectPathSuffix(val value: String) {
 }
 
 @JvmInline
-value class ProjectStatusToken(val value: String)
+private value class ProjectStatusToken(val value: String)
 
 @JvmInline
-value class ProjectRpcJsonKey(val value: String)
+private value class ProjectRpcJsonKey(val value: String)
 
 private data class ProjectMutationRpcParams(
     val projectId: ProjectId,

@@ -272,7 +272,7 @@ fun TimelineEvent.Confirmed.toStoredTimelineEvent(): StoredTimelineEvent =
     )
 
 /** Opt-in S1/S2 path: caller must commit the event in the same scoped ledger transaction. */
-suspend fun TimelineEvent.Confirmed.toStoredTimelineEventWithImageBodies(
+internal suspend fun TimelineEvent.Confirmed.toStoredTimelineEventWithImageBodies(
     bodies: TimelineImageBodyWriter,
 ): StoredTimelineEvent = toStoredTimelineEvent().copy(
     attachments = attachments.mapNotNull { image ->
@@ -299,7 +299,7 @@ suspend fun TimelineEvent.Confirmed.toStoredTimelineEventWithImageBodies(
  * [previous], the last envelope the store durably accepted, lets an unchanged message reuse the
  * reference it already has instead of decoding and hashing its image again on every write.
  */
-suspend fun StoredTimelineEnvelope.withImageBodies(
+internal suspend fun StoredTimelineEnvelope.withImageBodies(
     timeline: Timeline,
     bodies: ConfirmedTimelineImageBodies,
     previous: StoredTimelineEnvelope? = null,
@@ -350,40 +350,6 @@ private suspend fun persistImageBody(
         "base64Length" attr base64.length,
     )
     null
-}
-
-/**
- * [TimelineSnapshotCodec.storedEnvelopeToTimeline] plus image bodies, resolved newest first within
- * [maxDecodedImageBytes]. Anything missing, corrupt, or past the budget stays a placeholder.
- */
-suspend fun StoredTimelineEnvelope.toTimelineWithImageBodies(
-    bodies: ConfirmedTimelineImageBodies,
-    maxDecodedImageBytes: Long = 32L * 1024 * 1024,
-): Timeline {
-    var remaining = maxDecodedImageBytes
-    val budgeted = object : TimelineImageBodyReader {
-        override suspend fun resolveImage(reference: StoredImageBodyReference): String? {
-            if (reference.decodedBytes !in 1..remaining) return null
-            remaining -= reference.decodedBytes
-            return bodies.resolveImage(scope, reference)
-        }
-    }
-    val resolved = ArrayList<TimelineEvent.Confirmed>(events.size)
-    for (stored in events.asReversed()) {
-        resolved += if (stored.attachments.any { it.bodyReference != null }) {
-            stored.toConfirmedTimelineEventWithImageBodies(budgeted)
-        } else {
-            stored.toConfirmedTimelineEvent()
-        }
-    }
-    resolved.reverse()
-    return Timeline(
-        conversationId = scope.conversationId,
-        events = resolved.toPersistentList(),
-        liveCursor = liveCursor,
-        backfillCursor = backfillCursor,
-        releasedOlderCount = releasedOlderCount,
-    )
 }
 
 /** Resolve only a selected event, never during metadata enumeration. Missing bytes stay placeholders. */

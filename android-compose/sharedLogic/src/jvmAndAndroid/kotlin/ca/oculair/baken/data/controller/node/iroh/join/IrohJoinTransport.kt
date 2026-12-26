@@ -23,7 +23,7 @@ import kotlin.time.Duration.Companion.seconds
  * A [JoinChannel] over one Iroh connection on [JOIN_ALPN] and its one bidirectional stream, framed by
  * [IrohFrameCodec] with the join protocol's small frame cap.
  */
-class IrohJoinChannel(
+internal class IrohJoinChannel(
     private val connection: Connection,
     private val stream: BiStream,
     override val remote: JoinNodeId,
@@ -87,7 +87,7 @@ class IrohJoinChannel(
  * [connect] is the host endpoint's own dial, so the browser sees the host's stable identity. [addressOf]
  * turns the NodeId into the address dialled; only a test with relays off gives it direct addresses.
  */
-class IrohJoinDialer(
+internal class IrohJoinDialer(
     private val connect: suspend (EndpointAddr, ByteArray) -> Connection,
     private val timeout: Duration = DIAL_TIMEOUT,
     private val addressOf: (JoinNodeId) -> EndpointAddr = { byNodeIdAlone(it) },
@@ -119,7 +119,7 @@ class IrohJoinDialer(
  * Registers [JOIN_ALPN] on the host endpoint so the host may dial browsers on it. The host never accepts a
  * join: browsers are dialled, they do not dial in, so every inbound join connection is refused.
  */
-object HostJoinProtocol : IrohNodeProtocolHandler {
+internal object HostJoinProtocol : IrohNodeProtocolHandler {
     override val alpn: ByteArray = JOIN_ALPN
 
     override fun authorize(remoteEndpointId: TransportPeerId): Boolean = false

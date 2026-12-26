@@ -7,7 +7,7 @@ import ca.oculair.baken.data.feed.wire.FeedDeltaFrame
 import ca.oculair.baken.data.feed.wire.FeedPage
 
 /** Why a client re-reads `feed.subscribe` from its cursor instead of trusting what it holds. */
-enum class FeedResync {
+internal enum class FeedResync {
     /** It holds nothing yet. */
     NoCursor,
 
@@ -25,7 +25,7 @@ enum class FeedResync {
 }
 
 /** What a `feed_delta` frame did to a [FeedFollower]. */
-sealed interface FeedFrameOutcome {
+internal sealed interface FeedFrameOutcome {
     /** [entries] were new to the follower and are now applied, in order. */
     data class Applied(val entries: List<FeedDelta>) : FeedFrameOutcome
 
@@ -37,7 +37,7 @@ sealed interface FeedFrameOutcome {
 }
 
 /** What a `feed.subscribe` page did to a [FeedFollower]. */
-data class FeedPageOutcome(
+internal data class FeedPageOutcome(
     /** The entries to apply, in order; the whole retained journal when [replaced]. */
     val entries: List<FeedDelta>,
     /** The page started the journal over: the caller drops what it holds before applying [entries]. */
@@ -54,7 +54,7 @@ data class FeedPageOutcome(
  * all a [FeedFrameOutcome.Resync], and a seq hole is never a loss signal (a cumulative snapshot replaces its predecessor under
  * a fresh seq). Pure state, no I/O and no locking: the caller serializes its calls.
  */
-class FeedFollower {
+internal class FeedFollower {
     /** The last position applied; null until the first page. */
     var cursor: FeedCursor? = null
         private set

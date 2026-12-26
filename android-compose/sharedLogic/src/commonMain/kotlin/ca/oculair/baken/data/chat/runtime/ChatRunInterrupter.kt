@@ -34,7 +34,7 @@ class ChatStopRequest<K : Any>(
 )
 
 /** What a host does at each step of a stop; the [ChatRunInterrupter] owns the state and the telemetry. */
-fun interface ChatRunInterruptHost<K : Any> {
+internal fun interface ChatRunInterruptHost<K : Any> {
     /** The stop was accepted: show "stopping…". The run stays live until its terminal. */
     fun onCancelling(key: K) = Unit
 
@@ -49,7 +49,7 @@ fun interface ChatRunInterruptHost<K : Any> {
 }
 
 /** The telemetry tag a host's interrupt events go under, and the attributes every event carries. */
-class ChatRunInterruptTelemetry(
+internal class ChatRunInterruptTelemetry(
     val tag: String,
     val attributes: List<Pair<String, String?>> = emptyList(),
 )
@@ -67,7 +67,7 @@ class ChatRunInterruptTelemetry(
  * Call it from the host's own scope (the main thread on both clients); its bookkeeping is not
  * synchronised.
  */
-class ChatRunInterrupter<K : Any>(
+internal class ChatRunInterrupter<K : Any>(
     private val scope: CoroutineScope,
     private val host: ChatRunInterruptHost<K>,
     private val telemetry: ChatRunInterruptTelemetry,

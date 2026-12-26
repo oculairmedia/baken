@@ -11,7 +11,7 @@ import kotlinx.serialization.json.put
  * LettaShim `/v1/health` fallback — missing controller is a native degraded
  * result so production never dials port 8291 for health.
  */
-object HealthAdminHandlers {
+internal object HealthAdminHandlers {
     fun register(router: AdminRpcRouter, controller: AppServerController? = null) {
         router.register("health.check") {
             val state = (controller?.state as? StateFlow<AppServerControllerState>)?.value

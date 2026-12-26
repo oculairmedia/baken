@@ -30,5 +30,5 @@ sealed interface AppServerWorkspaceCommand : AppServerCommand {
 }
 
 /** Whether [frame] is the last frame of a streamed workspace response: no `done`, or `done: true`. */
-fun isFinalWorkspaceFrame(frame: JsonObject): Boolean =
+internal fun isFinalWorkspaceFrame(frame: JsonObject): Boolean =
     (frame["done"] as? JsonPrimitive)?.booleanOrNull != false

@@ -23,7 +23,7 @@ import io.ktor.client.plugins.websocket.WebSockets
  * the session with a protocol error, which the transport surfaces as a
  * retryable connection drop rather than an OOM.
  */
-object AppServerWebSocketLimits {
+internal object AppServerWebSocketLimits {
     /** 16 MiB — 16x the 1 MiB serve-side frame cap. */
     const val MAX_FRAME_BYTES: Long = 16L * 1024 * 1024
 }

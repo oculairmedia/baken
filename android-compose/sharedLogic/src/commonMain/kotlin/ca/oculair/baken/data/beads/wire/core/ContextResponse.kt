@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ContextResponse schema. */
 @Serializable
-data class ContextResponse(
+internal data class ContextResponse(
     @SerialName("api_version")
     val apiVersion: String,
     @SerialName("bd_version")

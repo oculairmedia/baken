@@ -534,10 +534,6 @@ Attention preferences, event gating and notification copy. Shared policy identif
 
 JVM-side Kotzilla monitoring bootstrap via reflective generated initialization. Desktop integration stays out of portable source sets and does not require common code to import JVM SDK classes. Keep JVM monitoring SDK dependencies outside common code; the desktop host starts the JVM-only reflective integration through [startKotzillaMonitoring](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.observability/start-kotzilla-monitoring.html).
 
-# Package ca.oculair.baken.data.onboarding
-
-First-run agent setup tasks and onboarding models. These describe work offered to an agent, not a separate backend or agent identity. Keep agent creation and task execution outside onboarding suggestions; hosts interpret [OnboardingTask](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.onboarding/-onboarding-task/index.html) values produced by [AgentOnboarding](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.onboarding/-agent-onboarding/index.html).
-
 # Package ca.oculair.baken.data.objectverbs
 
 Accepted object-verbs v1 values for canonical references, descriptors, read-only facets,
@@ -769,7 +765,7 @@ Pure crash/backoff policy and runtime health models. Exit decisions describe ign
 
 # Package ca.oculair.baken.data.schedules
 
-Cron construction, next-run projection, formatting and schedule-library state. Backend ports keep editing policy independent of the renderer and transport serving cron commands. Keep schedule execution in the backend rather than client timers; provide schedule reads through [CronScheduleSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schedules/-cron-schedule-source/index.html) and control through [CronApi](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schedules/-cron-api/index.html).
+Cron construction, next-run projection, formatting and schedule-library state. Backend ports keep editing policy independent of the renderer and transport serving cron commands. Keep schedule execution in the backend rather than client timers; provide schedule reads through [CronScheduleSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schedules/-cron-schedule-source/index.html).
 
 # Package ca.oculair.baken.data.schema
 
@@ -875,7 +871,7 @@ Unattended launches of a packaged build (CI smoke runs, GraalVM native-image met
 
 # Package ca.oculair.baken.data.storage
 
-Key/value, secure-settings and content-addressed asset ports. Large payloads can live outside document histories; file-backed implementations are platform bindings rather than universal storage. Keep filesystem and secure-store mechanisms behind effect contracts; implement [KeyValueStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-key-value-store/index.html), [AssetStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-asset-store/index.html), [ImageBlobStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-image-blob-store/index.html) and [SecureSettingsStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-secure-settings-store/index.html) for each host.
+Key/value, secure-settings and content-addressed asset ports. Large payloads can live outside document histories; file-backed implementations are platform bindings rather than universal storage. Keep filesystem and secure-store mechanisms behind effect contracts; implement [KeyValueStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-key-value-store/index.html), [AssetStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-asset-store/index.html) and [SecureSettingsStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-secure-settings-store/index.html) for each host.
 
 # Package ca.oculair.baken.data.stream
 
@@ -1434,7 +1430,7 @@ Internal spring endpoints shared by force tuning and cluster ownership collectio
 
 # Package ca.oculair.baken.data.feed.client
 
-The client of the conversation feed (`docs/reference/contracts/conversation-feed-v1.md`): `FeedTimelineSource` keeps one ordered list of rows per conversation from `feed.subscribe` pages and `feed_delta` pushes, resyncing from its cursor whenever a frame cannot be followed, and applies a cumulative snapshot over its predecessor in place so only the changed row redraws. `FeedFollower` holds the cursor and the rules, `FeedLink` is the part of the host connection it uses, and `FeedTimelineMetrics` counts list replacements and redrawn rows. Keep transport and presentation outside it; it is used only against a host that advertises the feed and its push, and `channelFeedTimelineSource` returns null against any other.
+The client of the conversation feed (`docs/reference/contracts/conversation-feed-v1.md`): `FeedTimelineSource` keeps one ordered list of rows per conversation from `feed.subscribe` pages and `feed_delta` pushes, resyncing from its cursor whenever a frame cannot be followed, and applies a cumulative snapshot over its predecessor in place so only the changed row redraws. `FeedFollower` holds the cursor and the rules, `FeedLink` is the part of the host connection it uses, and `FeedTimelineMetrics` counts list replacements and redrawn rows. Keep transport and presentation outside it; it is used only against a host that advertises the feed and its push, and `channelFeedRows` returns null against any other.
 
 # Package ca.oculair.baken.data.model.notification
 
@@ -1442,7 +1438,7 @@ Internal parsed-notification wire vocabulary. It centralizes the fixed tag expre
 
 # Package ca.oculair.baken.data.feed.channel
 
-The binding of the feed client to a session's channel transport: `channelFeedLink` sends `feed.subscribe` over the connected host's admin RPC and hands the host's `feed_delta` pushes to the client. Keep feed rules outside it.
+The binding of the feed client to a session's channel transport: `ChannelFeedLink` sends `feed.subscribe` over the connected host's admin RPC and hands the host's `feed_delta` pushes to the client. Keep feed rules outside it.
 
 # Package ca.oculair.baken.data.voice.routing
 

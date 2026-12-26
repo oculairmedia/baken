@@ -65,7 +65,7 @@ fun AppServerRuntimeEventRouter.attachTurnStack(
  * The engine over this attached router, on its connection generation, re-answering approval replays
  *  and, for a durable terminal consumer, acking the terminals no turn is collecting.
  */
-fun AppServerRuntimeEventRouter.turnEngine(
+internal fun AppServerRuntimeEventRouter.turnEngine(
     client: AppServerClient,
     scope: CoroutineScope,
     spec: AppServerTurnStackSpec,

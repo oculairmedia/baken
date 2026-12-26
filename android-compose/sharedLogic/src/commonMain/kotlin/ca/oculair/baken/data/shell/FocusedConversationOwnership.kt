@@ -13,6 +13,6 @@ fun ShellWorkspaceState?.conversationLookupError(request: CurrentFocusRequest?, 
 }
 
 /** A delete completing after navigation cannot invalidate the new target. */
-fun ShellWorkspaceState.reportDeletedConversation(request: CurrentFocusRequest?, deleted: ConversationId) {
+internal fun ShellWorkspaceState.reportDeletedConversation(request: CurrentFocusRequest?, deleted: ConversationId) {
     if (request?.exactConversation == deleted) reportAvailability(request, conversation = FocusAvailability.Unavailable)
 }
