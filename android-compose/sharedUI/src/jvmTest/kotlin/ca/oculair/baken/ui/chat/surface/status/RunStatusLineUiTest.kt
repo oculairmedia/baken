@@ -2,6 +2,7 @@
 
 package ca.oculair.baken.ui.chat.surface.status
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +68,7 @@ class RunStatusLineUiTest {
     @Test
     fun waitingForTheModelSetsTheExpectationThatNothingMayArrive() = runComposeUiTest {
         setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.WaitingForResponse)) } }
+        mainClock.advanceTimeBy(HINT_AFTER_MILLIS + 100)
         onNodeWithTag(RunStatusTestTags.HINT).assertTextEquals("There may be no new messages while it generates.")
     }
 
@@ -75,6 +77,7 @@ class RunStatusLineUiTest {
         setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.ExecutingClientTool)) } }
         onNodeWithTag(RunStatusTestTags.SPINNER)
             .assertContentDescriptionEquals("This is the latest reported phase, not a live progress indicator.")
+        mainClock.advanceTimeBy(HINT_AFTER_MILLIS + 100)
         onNodeWithTag(RunStatusTestTags.HINT).assertTextEquals("The conversation may stay quiet until the tool returns.")
     }
 
@@ -86,6 +89,7 @@ class RunStatusLineUiTest {
             }
         }
         onNodeWithTag(RunStatusTestTags.PHASE).assertDoesNotExist()
+        mainClock.advanceTimeBy(HINT_AFTER_MILLIS + 100)
         onNodeWithTag(RunStatusTestTags.HINT).assertTextEquals("There may be no new messages while it generates.")
     }
 
@@ -118,6 +122,96 @@ class RunStatusLineUiTest {
         }
         onNodeWithTag(RunStatusTestTags.LINE).assertDoesNotExist()
         onNodeWithTag(RunStatusTestTags.PHASE).assertDoesNotExist()
+    }
+
+    /** Runs the line through [steps] of phase and companion, and says after each whether the phase row is drawn. */
+    private fun phaseRows(vararg steps: Pair<LoopPhase?, Boolean>): List<Boolean> {
+        val seen = mutableListOf<Boolean>()
+        runComposeUiTest {
+            var step by mutableStateOf(steps.first())
+            setContent {
+                MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = step.first), companionShowing = step.second) }
+            }
+            for (next in steps) {
+                step = next
+                waitForIdle()
+                seen += onAllNodesWithTag(RunStatusTestTags.PHASE).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        return seen
+    }
+
+    /** As logged on a phone: a wait for the model that lasts a tenth of a second must not push the messages up and back. */
+    @Test
+    fun aHintForAFleetingPhaseTakesNoSpace() = runComposeUiTest {
+        var phase by mutableStateOf<LoopPhase?>(LoopPhase.SendingRequest)
+        mainClock.autoAdvance = false
+        setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = phase), companionShowing = true) } }
+        for (next in listOf(LoopPhase.WaitingForResponse, LoopPhase.ProcessingResponse, null)) {
+            phase = next
+            repeat(6) {
+                mainClock.advanceTimeByFrame()
+                onNodeWithTag(RunStatusTestTags.LINE).assertDoesNotExist()
+            }
+        }
+    }
+
+    @Test
+    fun theApprovalHintDoesNotWait() = runComposeUiTest {
+        setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.WaitingOnApproval)) } }
+        onNodeWithTag(RunStatusTestTags.HINT).assertExists()
+    }
+
+    /** As logged on a phone: the phase moves on in the very frame in which the companion leaves, before the turn ends. */
+    @Test
+    fun aPhaseArrivingAsTheCompanionLeavesDrawsNoLine() {
+        val rows = phaseRows(
+            LoopPhase.SendingRequest to true,
+            LoopPhase.ProcessingResponse to false,
+            null to false,
+        )
+        assertEquals(listOf(false, false, false), rows)
+    }
+
+    @Test
+    fun waitingForApprovalIsSaidOnceTheCompanionLeaves() {
+        val rows = phaseRows(LoopPhase.ExecutingClientTool to true, LoopPhase.WaitingOnApproval to false)
+        assertEquals(listOf(false, true), rows)
+    }
+
+    /** The server can report a retry without its details; then the plain label is all there is to say. */
+    @Test
+    fun aRetryWithoutDetailsIsSaidOnceTheCompanionLeaves() {
+        val rows = phaseRows(LoopPhase.ProcessingResponse to true, LoopPhase.Retrying to false)
+        assertEquals(listOf(false, true), rows)
+    }
+
+    /** The line stays composed while the chat page moves to another conversation, whose turn is running too. */
+    @Test
+    fun anotherConversationsRunningTurnDecidesAnew() = runComposeUiTest {
+        var conversation by mutableStateOf("one")
+        var companion by mutableStateOf(true)
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalRunStatusConversation provides conversation) {
+                    RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.ProcessingResponse), companionShowing = companion)
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag(RunStatusTestTags.PHASE).assertDoesNotExist()
+        companion = false
+        waitForIdle()
+        onNodeWithTag(RunStatusTestTags.PHASE).assertDoesNotExist()
+        conversation = "two"
+        waitForIdle()
+        onNodeWithTag(RunStatusTestTags.PHASE).assertExists()
+    }
+
+    @Test
+    fun theNextTurnDecidesAnew() {
+        val rows = phaseRows(LoopPhase.ProcessingResponse to true, null to false, LoopPhase.ProcessingResponse to false)
+        assertEquals(listOf(false, false, true), rows)
     }
 
     @Test
@@ -175,7 +269,10 @@ class RunStatusLineUiTest {
         setContent {
             MaterialTheme {
                 RunStatusLine(
-                    RuntimeLiveStatus(phase = LoopPhase.ExecutingCommand, notice = LiveNotice("Compacting conversation", NoticeLevel.Warning)),
+                    RuntimeLiveStatus(
+                        phase = LoopPhase.ExecutingCommand,
+                        notice = LiveNotice("Compacting conversation", NoticeLevel.Warning),
+                    ),
                 )
             }
         }
@@ -211,7 +308,14 @@ class RunStatusLineUiTest {
                 RunStatusLine(
                     RuntimeLiveStatus(
                         commands = listOf(
-                            CommandActivity("cmd-9", "git status", slash = false, state = CommandState.Failed, output = "fatal: not a repo", preformatted = true),
+                            CommandActivity(
+                                "cmd-9",
+                                "git status",
+                                slash = false,
+                                state = CommandState.Failed,
+                                output = "fatal: not a repo",
+                                preformatted = true,
+                            ),
                         ),
                     ),
                 )
