@@ -77,7 +77,7 @@ private fun OpenConversationContextMeter(
  * chip: the session's admin catalog first, the recent models it keeps heading the list.
  */
 @Composable
-fun rememberOpenConversationModelPicker(session: OpenConversationContextSession, conversation: OpenConversation?): ModelPickerBinding? {
+private fun rememberOpenConversationModelPicker(session: OpenConversationContextSession, conversation: OpenConversation?): ModelPickerBinding? {
     val models = conversation?.models ?: return null
     val addProvider by rememberUpdatedState(session.onAddProvider)
     return remember(session.modelControl, models) {

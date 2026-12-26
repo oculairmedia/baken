@@ -37,7 +37,7 @@ fun fleetSearchSources(
  * Skills — [WorkPlayMode.Work]'s vocabulary by default), each a shell route for the focused
  * [agentId] the shared opener decodes into the host's own page.
  */
-fun fleetPaletteDestinations(
+private fun fleetPaletteDestinations(
     mode: WorkPlayMode = WorkPlayMode.Work,
     agentId: AgentId? = null,
 ): List<UnifiedSearchDestination> = WorkPlayLens.navDestinations(mode)
