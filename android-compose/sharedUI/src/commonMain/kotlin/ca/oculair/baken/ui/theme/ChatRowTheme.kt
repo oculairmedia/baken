@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.sp
  * without depending on the Android-only designsystem module. Every style derives from the host's
  * MaterialTheme typography, so the Letta type scale (Inter on Android) still applies.
  */
-object ChatRowType {
+internal object ChatRowType {
     /** "Thought" / "Thinking…": TypeHierarchy.sectionTitle (titleSmallEmphasized, which the Letta scale leaves equal to titleSmall). */
     val sectionTitle: TextStyle
         @Composable @ReadOnlyComposable get() = MaterialTheme.typography.titleSmall
@@ -60,7 +60,7 @@ object ChatRowType {
  * The chat timeline's rhythm, from LettaChatTokens (ChatDimens / ChatShapes on Android): a tight
  * beat between the steps of one turn, a looser section break between speakers.
  */
-object ChatRowSpacing {
+internal object ChatRowSpacing {
     /** Between steps of one run, and before a reasoning or tool row. */
     val grouped: Dp = LettaChatTokens.dimens.groupedMessageSpacingDp.dp
 
@@ -165,7 +165,7 @@ internal val ChatRowCardShape: Shape = RoundedCornerShape(LettaDimens.Radius.md)
 internal val ChatRowInsetShape: Shape = RoundedCornerShape(LettaDimens.Radius.sm)
 
 /** Prompt bubble geometry (designsystem MessageBubbleShape): rounded, with a tight corner at the speaker's top. */
-object ChatBubbleShapes {
+internal object ChatBubbleShapes {
     private val radius: Dp = LettaChatTokens.shapes.bubbleRadiusDp.dp
     private val tight: Dp = radius * TIGHT_CORNER_RATIO
 
