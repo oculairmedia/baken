@@ -24,7 +24,7 @@ import kotlin.jvm.JvmInline
  * device's write of the same draft is proposed once more on the document the conflict re-read; a save or a clear that
  * would change nothing is not sent at all.
  */
-class SharedShellComposerDrafts(private val shell: SharedShellState) : HostComposerDrafts {
+internal class SharedShellComposerDrafts(private val shell: SharedShellState) : HostComposerDrafts {
     override fun saved(conversation: ComposerDraftConversation): Flow<String?> {
         val key = DraftEntryKey.of(conversation) ?: return flowOf(null)
         return shell.state.mapNotNull { it.snapshot }.map { key.textIn(it.entries) }.distinctUntilChanged()
