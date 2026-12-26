@@ -335,7 +335,7 @@ internal fun projectToolTimelineGroupFromCalls(
     }
 }
 
-/** Precedence for rolling child states up to a parent. One definition, two callers. */
+/** Precedence for rolling child states up to a parent. */
 private fun aggregateStates(states: List<ToolTimelineState>): ToolTimelineState = when {
     states.isEmpty() -> ToolTimelineState.Running
     states.any { it == ToolTimelineState.Failed } -> ToolTimelineState.Failed
@@ -348,14 +348,6 @@ private fun aggregateStates(states: List<ToolTimelineState>): ToolTimelineState 
 
 private fun aggregateGroupState(calls: List<ToolTimelineCall>): ToolTimelineState =
     aggregateStates(calls.map { it.state })
-
-/**
- * Rolls a step's groups up to a single state, using the same precedence as the calls
- * within one group — so a run-gutter indicator cannot show "normal" while a later group
- * is running, awaiting approval, or failed.
- */
-private fun List<ToolTimelineGroup>.aggregateState(): ToolTimelineState =
-    aggregateStates(map { it.state })
 
 /**
  * Wire status for a projected state, so a fallback card that derives its own error/complete
