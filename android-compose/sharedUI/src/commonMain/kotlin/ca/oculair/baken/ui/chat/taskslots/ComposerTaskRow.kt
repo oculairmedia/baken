@@ -3,7 +3,7 @@ package ca.oculair.baken.ui.chat.taskslots
 import androidx.compose.runtime.Composable
 
 /** A composer row that can share a stop control with a matching background process. */
-class ComposerTaskRow(
+internal class ComposerTaskRow(
     /** Stable identity used by the task shelf. */
     val key: String,
     /** Candidate background processes represented by this row. */
