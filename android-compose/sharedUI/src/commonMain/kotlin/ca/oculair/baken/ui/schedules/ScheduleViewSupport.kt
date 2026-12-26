@@ -33,16 +33,6 @@ private fun scheduleAccent(agent: ScheduleAgentId?): Color {
 @Composable
 internal fun scheduleAccentOfRaw(raw: String?): Color = scheduleAccent(raw?.let(::ScheduleAgentId))
 
-/** The colour of a run's status dot (the run detail, the history). */
-@Composable
-private fun statusColor(status: RunStatus): Color = when (status) {
-    RunStatus.Done -> MaterialTheme.customColors.successColor
-    RunStatus.Failed -> MaterialTheme.colorScheme.error
-    RunStatus.Running, RunStatus.Next -> MaterialTheme.customColors.runningColor
-    RunStatus.Skipped, RunStatus.Paused -> MaterialTheme.customColors.onSurfaceMutedColor
-    RunStatus.Unrecorded, RunStatus.Upcoming -> MaterialTheme.colorScheme.outline
-}
-
 /** The glyph a run's block carries for its outcome; null for a run still to come. */
 @Composable
 internal fun outcomeBadge(status: RunStatus): CalendarBadge? = when (status) {
