@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ApplyCloseItem schema. */
 @Serializable
-data class ApplyCloseItem(
+internal data class ApplyCloseItem(
     val target: Ref,
     val reason: String? = null,
     val session: String? = null,

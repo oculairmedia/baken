@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 /** Wire representation of the bd serve Problem schema. */
 @Serializable
 @Suppress("LongParameterList") // Mirrors the pinned wire schema.
-data class Problem(
+internal data class Problem(
     val type: String? = null,
     val status: Int,
     val title: String,

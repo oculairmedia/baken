@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonElement
  */
 @Serializable
 @Suppress("LongParameterList") // Mirrors the pinned wire schema.
-data class Issue(
+internal data class Issue(
     val id: String,
     val title: String,
     val description: String? = null,

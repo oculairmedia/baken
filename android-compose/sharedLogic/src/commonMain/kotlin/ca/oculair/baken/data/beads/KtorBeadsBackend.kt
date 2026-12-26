@@ -14,19 +14,19 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonElement
 
 /** An advertised operation is unavailable on the connected server. */
-class BeadsUnsupportedOperation(val capability: String) : Exception("Beads capability unavailable: $capability")
+internal class BeadsUnsupportedOperation(val capability: String) : Exception("Beads capability unavailable: $capability")
 
 /** An HTTP refusal from bd serve. Response bodies are deliberately excluded. */
-class BeadsHttpException(val status: Int) : Exception("Beads HTTP request failed ($status)")
+internal class BeadsHttpException(val status: Int) : Exception("Beads HTTP request failed ($status)")
 
 /** A transport failure with no retained request or credential information. */
-class BeadsTransportException : Exception("Beads transport failed")
+internal class BeadsTransportException : Exception("Beads transport failed")
 
 /** A response could not be decoded, or the event journal was truncated. */
-class BeadsProtocolException : Exception("Invalid or truncated Beads response")
+internal class BeadsProtocolException : Exception("Invalid or truncated Beads response")
 
 /** Portable Ktor client. The caller owns the supplied HTTP engine. */
-class KtorBeadsBackend private constructor(
+internal class KtorBeadsBackend private constructor(
     private val client: HttpClient,
     private val baseUrl: String,
     private val token: String?,

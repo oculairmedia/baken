@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.beads
 
 /** Recognized event operations; the raw wire value remains available on each event. */
-enum class BeadsEventKind {
+internal enum class BeadsEventKind {
     CREATE, UPDATE, CLOSE, DELETE, DEP_ADD, DEP_REMOVE, COMMENT, UNKNOWN;
 
     /** Classifies an operation without rejecting future values. */
@@ -11,7 +11,7 @@ enum class BeadsEventKind {
 }
 
 /** Common issue statuses; servers may also supply workspace-specific values. */
-enum class BeadsIssueStatus {
+internal enum class BeadsIssueStatus {
     OPEN, IN_PROGRESS, BLOCKED, CLOSED, UNKNOWN;
 
     /** Classifies a status without discarding an unrecognized wire value. */
@@ -22,4 +22,4 @@ enum class BeadsIssueStatus {
 
 /** Identifier of an issue in the connected Beads workspace. */
 @kotlin.jvm.JvmInline
-value class BeadsIssueId(val value: String)
+internal value class BeadsIssueId(val value: String)

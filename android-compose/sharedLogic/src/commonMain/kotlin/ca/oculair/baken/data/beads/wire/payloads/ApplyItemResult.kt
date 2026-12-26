@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ApplyItemResult schema. */
 @Serializable
-data class ApplyItemResult(
+internal data class ApplyItemResult(
     val kind: String,
     @SerialName("issue_id")
     val issueId: String,

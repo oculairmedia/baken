@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve SweepSkips schema. */
 @Serializable
-data class SweepSkips(
+internal data class SweepSkips(
     val pinned: Int,
     val referenced: Int,
     @SerialName("not_closed")

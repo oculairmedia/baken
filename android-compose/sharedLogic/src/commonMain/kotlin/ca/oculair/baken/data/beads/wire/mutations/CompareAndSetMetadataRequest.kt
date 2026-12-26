@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonElement
 
 /** Wire representation of the bd serve CompareAndSetMetadataRequest schema. */
 @Serializable
-data class CompareAndSetMetadataRequest(
+internal data class CompareAndSetMetadataRequest(
     val actor: String,
     val key: String,
     val expected: JsonElement? = null,

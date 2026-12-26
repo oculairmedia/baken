@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve Health schema. */
 @Serializable
-data class Health(
+internal data class Health(
     val status: String,
 )

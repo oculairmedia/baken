@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve CloseOutcome schema. */
 @Serializable
-data class CloseOutcome(
+internal data class CloseOutcome(
     @SerialName("issue_id")
     val issueId: String,
     val issue: Issue? = null,

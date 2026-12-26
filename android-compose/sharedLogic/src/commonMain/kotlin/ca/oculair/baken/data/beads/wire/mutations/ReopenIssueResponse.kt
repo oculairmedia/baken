@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ReopenIssueResponse schema. */
 @Serializable
-data class ReopenIssueResponse(
+internal data class ReopenIssueResponse(
     val issue: Issue,
     @SerialName("already_open")
     val alreadyOpen: Boolean,
