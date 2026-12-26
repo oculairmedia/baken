@@ -62,7 +62,7 @@ data class ProjectCatalog(
 )
 
 @Serializable
-data class ProjectDetailResponse(
+internal data class ProjectDetailResponse(
     val project: ProjectSummary,
 )
 
@@ -83,7 +83,7 @@ data class BeadsRemoteProvisionResponse(
 )
 
 @Serializable
-data class PmAgentMetadata(
+internal data class PmAgentMetadata(
     @SerialName("agent_id") val agentId: AgentId,
     val name: String? = null,
     val status: String? = null,
@@ -91,7 +91,7 @@ data class PmAgentMetadata(
 )
 
 @Serializable
-data class VibesyncHealthResponse(
+internal data class VibesyncHealthResponse(
     val service: String? = null,
     val version: String? = null,
     val status: String? = null,
@@ -107,7 +107,7 @@ data class VibesyncHealthResponse(
 )
 
 @Serializable
-data class VibesyncStatsResponse(
+internal data class VibesyncStatsResponse(
     val uptime: JsonElement? = null,
     val sync: JsonElement? = null,
     @SerialName("sseClients") val sseClients: Int? = null,
@@ -118,13 +118,13 @@ data class VibesyncStatsResponse(
 )
 
 @Serializable
-data class AgentsMdRefreshRequest(
+internal data class AgentsMdRefreshRequest(
     val projectId: ProjectId? = null,
     val dryRun: Boolean = true,
 )
 
 @Serializable
-data class AgentsMdRefreshSummary(
+internal data class AgentsMdRefreshSummary(
     val total: Int = 0,
     val updated: Int = 0,
     @SerialName("dry_run") val dryRunLegacy: Boolean? = null,

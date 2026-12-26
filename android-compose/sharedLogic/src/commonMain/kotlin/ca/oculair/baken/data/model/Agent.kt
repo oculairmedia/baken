@@ -114,8 +114,11 @@ data class Agent(
     @Serializable(with = ImmutableListSerializer::class) val tools: ImmutableList<Tool> = persistentListOf(),
     @Serializable(with = ImmutableListSerializer::class) val sources: ImmutableList<JsonObject> = persistentListOf(),
     @Serializable(with = ImmutableListSerializer::class) val tags: ImmutableList<String> = persistentListOf(),
-    @Serializable(with = ImmutableListSerializer::class) @SerialName("tool_rules") val toolRules: ImmutableList<JsonObject> = persistentListOf(),
-    @Serializable(with = ImmutableListSerializer::class) @SerialName("tool_exec_environment_variables") val toolExecEnvironmentVariables: ImmutableList<AgentEnvironmentVariable> = persistentListOf(),
+    @Serializable(with = ImmutableListSerializer::class)
+    @SerialName("tool_rules") val toolRules: ImmutableList<JsonObject> = persistentListOf(),
+    @Serializable(with = ImmutableListSerializer::class)
+    @SerialName("tool_exec_environment_variables")
+    val toolExecEnvironmentVariables: ImmutableList<AgentEnvironmentVariable> = persistentListOf(),
     @Serializable(with = ImmutableListSerializer::class) val secrets: ImmutableList<AgentEnvironmentVariable> = persistentListOf(),
     @SerialName("project_id") val projectId: ProjectId? = null,
     @SerialName("template_id") val templateId: String? = null,
@@ -123,14 +126,16 @@ data class Agent(
     @SerialName("compaction_settings") val compactionSettings: CompactionSettings? = null,
     @SerialName("deployment_id") val deploymentId: String? = null,
     @SerialName("entity_id") val entityId: String? = null,
-    @Serializable(with = ImmutableListSerializer::class) @SerialName("identity_ids") val identityIds: ImmutableList<String> = persistentListOf(),
+    @Serializable(with = ImmutableListSerializer::class)
+    @SerialName("identity_ids") val identityIds: ImmutableList<String> = persistentListOf(),
     @Serializable(with = ImmutableListSerializer::class) val identities: ImmutableList<Identity> = persistentListOf(),
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     val system: String? = null,
     @SerialName("enable_sleeptime") val enableSleeptime: Boolean? = null,
     @SerialName("agent_type") val agentType: String? = null,
-    @Serializable(with = ImmutableListSerializer::class) @SerialName("message_ids") val messageIds: ImmutableList<String> = persistentListOf(),
+    @Serializable(with = ImmutableListSerializer::class)
+    @SerialName("message_ids") val messageIds: ImmutableList<String> = persistentListOf(),
     @SerialName("message_buffer_autoclear") val messageBufferAutoclear: Boolean? = null,
     @SerialName("last_run_completion") val lastRunCompletion: String? = null,
     @SerialName("last_run_duration_ms") val lastRunDurationMs: Int? = null,
@@ -204,7 +209,8 @@ internal fun mergeRosterRows(cached: List<Agent>, rows: List<Agent>): List<Agent
 @Serializable
 data class AgentMemory(
     @Serializable(with = ImmutableListSerializer::class) val blocks: ImmutableList<Block> = persistentListOf(),
-    @Serializable(with = ImmutableListSerializer::class) @SerialName("file_blocks") val fileBlocks: ImmutableList<Block> = persistentListOf(),
+    @Serializable(with = ImmutableListSerializer::class)
+    @SerialName("file_blocks") val fileBlocks: ImmutableList<Block> = persistentListOf(),
 )
 
 @Serializable
@@ -215,7 +221,8 @@ data class AgentCreateParams(
     @SerialName("model_settings") val modelSettings: ModelSettings? = null,
     @SerialName("llm_config") val llmConfig: LlmConfig? = null,
     @SerialName("embedding_config") val embeddingConfig: EmbeddingConfig? = null,
-    @Serializable(with = ImmutableListSerializer::class) @SerialName("memory_blocks") val memoryBlocks: ImmutableList<BlockCreateParams>? = null,
+    @Serializable(with = ImmutableListSerializer::class)
+    @SerialName("memory_blocks") val memoryBlocks: ImmutableList<BlockCreateParams>? = null,
     @Serializable(with = ImmutableListSerializer::class) val tools: ImmutableList<String>? = null,
     @Serializable(with = ImmutableListSerializer::class) @SerialName("tool_ids") val toolIds: ImmutableList<ToolId>? = null,
     @Serializable(with = ImmutableListSerializer::class) @SerialName("source_ids") val sourceIds: ImmutableList<String>? = null,
@@ -227,7 +234,8 @@ data class AgentCreateParams(
     val metadata: Map<String, JsonElement>? = null,
     @SerialName("enable_sleeptime") val enableSleeptime: Boolean? = null,
     @SerialName("agent_type") val agentType: String? = null,
-    @Serializable(with = ImmutableListSerializer::class) @SerialName("initial_message_sequence") val initialMessageSequence: ImmutableList<MessageCreate>? = null,
+    @Serializable(with = ImmutableListSerializer::class)
+    @SerialName("initial_message_sequence") val initialMessageSequence: ImmutableList<MessageCreate>? = null,
     @SerialName("include_base_tools") val includeBaseTools: Boolean? = null,
     @SerialName("include_multi_agent_tools") val includeMultiAgentTools: Boolean? = null,
     @SerialName("include_base_tool_rules") val includeBaseToolRules: Boolean? = null,
@@ -301,7 +309,7 @@ data class AgentUpdateParams(
  * Captures the essential model and behavior configuration without including
  * runtime state like message_ids or timestamps.
  */
-data class AgentConfigCheckpoint(
+internal data class AgentConfigCheckpoint(
     val model: String?,
     val embedding: String?,
     val modelSettings: ModelSettings?,

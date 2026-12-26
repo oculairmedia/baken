@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 @Serializable
-data class BatchMessageRequest(
+internal data class BatchMessageRequest(
     @SerialName("agent_id") val agentId: String,
     val messages: List<JsonElement>,
     @SerialName("max_steps") val maxSteps: Int? = null,
@@ -17,13 +17,13 @@ data class BatchMessageRequest(
 )
 
 @Serializable
-data class CreateBatchMessagesRequest(
+internal data class CreateBatchMessagesRequest(
     val requests: List<BatchMessageRequest>,
     @SerialName("callback_url") val callbackUrl: String? = null,
 )
 
 @Serializable
-data class BatchMessage(
+internal data class BatchMessage(
     val id: String,
     @SerialName("agent_id") val agentId: String? = null,
     val model: String? = null,
@@ -48,6 +48,6 @@ data class BatchMessage(
 )
 
 @Serializable
-data class BatchMessagesResponse(
+internal data class BatchMessagesResponse(
     val messages: List<BatchMessage> = emptyList(),
 )

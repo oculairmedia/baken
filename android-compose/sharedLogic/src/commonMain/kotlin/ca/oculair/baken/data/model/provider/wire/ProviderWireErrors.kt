@@ -14,7 +14,7 @@ import kotlinx.serialization.encoding.Encoder
 
 /** Stable error codes. Unknown values decode without retaining hostile text. */
 @Serializable(with = ProviderErrorCodeSerializer::class)
-sealed interface ProviderErrorCode {
+internal sealed interface ProviderErrorCode {
     val wireValue: String
 
     data object IdempotencyConflict : ProviderErrorCode { override val wireValue = "IDEMPOTENCY_CONFLICT" }
@@ -46,7 +46,7 @@ sealed interface ProviderErrorCode {
     }
 }
 
-object ProviderErrorCodeSerializer : KSerializer<ProviderErrorCode> {
+private object ProviderErrorCodeSerializer : KSerializer<ProviderErrorCode> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("ProviderErrorCode", PrimitiveKind.STRING)
 
@@ -59,7 +59,7 @@ object ProviderErrorCodeSerializer : KSerializer<ProviderErrorCode> {
 
 /** Missing and unknown capability values are denied by construction. */
 @Serializable(with = ProviderMutationCapabilitySerializer::class)
-sealed interface ProviderMutationCapability {
+internal sealed interface ProviderMutationCapability {
     val wireValue: String
     val isAllowed: Boolean
 
@@ -87,7 +87,7 @@ sealed interface ProviderMutationCapability {
     }
 }
 
-object ProviderMutationCapabilitySerializer : KSerializer<ProviderMutationCapability> {
+private object ProviderMutationCapabilitySerializer : KSerializer<ProviderMutationCapability> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("ProviderMutationCapability", PrimitiveKind.STRING)
 
@@ -103,14 +103,14 @@ object ProviderMutationCapabilitySerializer : KSerializer<ProviderMutationCapabi
  * serializer but never retained, so it cannot enter value semantics, snapshots, or diagnostics.
  */
 @Serializable(with = ProviderManagementErrorDtoSerializer::class)
-class ProviderManagementErrorDto(val code: ProviderErrorCode) {
+internal class ProviderManagementErrorDto(val code: ProviderErrorCode) {
     val message: String get() = code.safeMessage()
 
     override fun toString(): String =
         "ProviderManagementErrorDto(code=${code.wireValue}, message=<redacted>)"
 }
 
-object ProviderManagementErrorDtoSerializer : KSerializer<ProviderManagementErrorDto> {
+private object ProviderManagementErrorDtoSerializer : KSerializer<ProviderManagementErrorDto> {
     override val descriptor = buildClassSerialDescriptor("ProviderManagementErrorDto") {
         element<ProviderErrorCode>("code")
         element<String>("message", isOptional = true)

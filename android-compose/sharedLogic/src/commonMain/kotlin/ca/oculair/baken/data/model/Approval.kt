@@ -9,7 +9,7 @@ data class ApprovalRequest(
 )
 
 @Serializable
-data class ApprovalResponse(
+internal data class ApprovalResponse(
     val approvals: List<ApprovalReturn>,
     val approve: Boolean? = null,
     @SerialName("approval_request_id") val approvalRequestId: String? = null,
@@ -17,7 +17,7 @@ data class ApprovalResponse(
 )
 
 @Serializable
-data class ApprovalReturn(
+internal data class ApprovalReturn(
     @SerialName("tool_call_id") val toolCallId: String,
     val approve: Boolean? = null,
     val reason: String? = null,

@@ -19,7 +19,7 @@ import ca.oculair.baken.data.model.provider.VisibilityPolicy
 import kotlinx.collections.immutable.toPersistentList
 
 /** Secret-safe typed wire failure. No payload-controlled text is included in diagnostics. */
-open class ProviderWireContractException(
+internal open class ProviderWireContractException(
     val reason: Reason,
 ) : IllegalArgumentException(reason.diagnostic) {
     enum class Reason(val diagnostic: String) {
@@ -29,7 +29,7 @@ open class ProviderWireContractException(
     }
 }
 
-class HostMismatchException : ProviderWireContractException(Reason.HostMismatch)
+internal class HostMismatchException : ProviderWireContractException(Reason.HostMismatch)
 
 private fun requireSupportedContract(contractVersion: Int) {
     if (contractVersion != PROVIDER_MANAGEMENT_CONTRACT_VERSION) {
@@ -41,7 +41,7 @@ private fun requireHost(expected: HostId, actual: String) {
     if (actual != expected.value) throw HostMismatchException()
 }
 
-fun ProviderFieldSchemaDto.toDomain(): ProviderFieldSchema = ProviderFieldSchema(
+internal fun ProviderFieldSchemaDto.toDomain(): ProviderFieldSchema = ProviderFieldSchema(
     id = ProviderFieldId(id),
     label = label,
     description = description,
@@ -50,7 +50,7 @@ fun ProviderFieldSchemaDto.toDomain(): ProviderFieldSchema = ProviderFieldSchema
     placeholder = placeholder,
 )
 
-fun ProviderFieldSchema.toDto(): ProviderFieldSchemaDto = ProviderFieldSchemaDto(
+internal fun ProviderFieldSchema.toDto(): ProviderFieldSchemaDto = ProviderFieldSchemaDto(
     id = id.value,
     label = label,
     description = description,
@@ -59,7 +59,7 @@ fun ProviderFieldSchema.toDto(): ProviderFieldSchemaDto = ProviderFieldSchemaDto
     placeholder = placeholder,
 )
 
-fun ProviderDefinitionDto.toDomain(): ProviderDefinition = ProviderDefinition(
+internal fun ProviderDefinitionDto.toDomain(): ProviderDefinition = ProviderDefinition(
     id = ProviderDefinitionId(id),
     displayName = displayName,
     description = description,
@@ -70,7 +70,7 @@ fun ProviderDefinitionDto.toDomain(): ProviderDefinition = ProviderDefinition(
     defaultBaseUrl = defaultBaseUrl,
 )
 
-fun ProviderDefinition.toDto(): ProviderDefinitionDto = ProviderDefinitionDto(
+internal fun ProviderDefinition.toDto(): ProviderDefinitionDto = ProviderDefinitionDto(
     id = id.value,
     displayName = displayName,
     description = description,
@@ -79,7 +79,7 @@ fun ProviderDefinition.toDto(): ProviderDefinitionDto = ProviderDefinitionDto(
     defaultBaseUrl = defaultBaseUrl,
 )
 
-fun RedactedProviderInstanceDto.toDomain(expectedHostId: HostId): RedactedProviderInstance {
+internal fun RedactedProviderInstanceDto.toDomain(expectedHostId: HostId): RedactedProviderInstance {
     requireHost(expectedHostId, hostId)
     return toDomainAfterHostValidation(expectedHostId)
 }
@@ -98,20 +98,20 @@ private fun RedactedProviderInstanceDto.toDomainAfterHostValidation(host: HostId
         configuredHeaderNames = configuredHeaderNames.toPersistentList(),
     )
 
-fun ProviderInstancesListResponseDto.toDomain(expectedHostId: HostId): List<RedactedProviderInstance> {
+internal fun ProviderInstancesListResponseDto.toDomain(expectedHostId: HostId): List<RedactedProviderInstance> {
     requireSupportedContract(contractVersion)
     requireHost(expectedHostId, hostId)
     instances.forEach { requireHost(expectedHostId, it.hostId) }
     return instances.map { it.toDomainAfterHostValidation(expectedHostId) }
 }
 
-fun ProviderInstanceResponseDto.toDomain(expectedHostId: HostId): RedactedProviderInstance {
+internal fun ProviderInstanceResponseDto.toDomain(expectedHostId: HostId): RedactedProviderInstance {
     requireSupportedContract(contractVersion)
     requireHost(expectedHostId, instance.hostId)
     return instance.toDomainAfterHostValidation(expectedHostId)
 }
 
-fun RedactedProviderInstance.toDto(): RedactedProviderInstanceDto = RedactedProviderInstanceDto(
+internal fun RedactedProviderInstance.toDto(): RedactedProviderInstanceDto = RedactedProviderInstanceDto(
     id = id.value,
     hostId = hostId.value,
     definitionId = definitionId.value,
@@ -124,7 +124,7 @@ fun RedactedProviderInstance.toDto(): RedactedProviderInstanceDto = RedactedProv
     configuredHeaderNames = configuredHeaderNames.toList(),
 )
 
-fun ModelRouteDto.toDomain(expectedHostId: HostId): CanonicalModelRoute {
+internal fun ModelRouteDto.toDomain(expectedHostId: HostId): CanonicalModelRoute {
     requireHost(expectedHostId, hostId)
     return toDomainAfterHostValidation(expectedHostId)
 }
@@ -143,14 +143,14 @@ private fun ModelRouteDto.toDomainAfterHostValidation(host: HostId): CanonicalMo
         revision = revision?.let(::CatalogRevision),
     )
 
-fun ModelRoutesListResponseDto.toDomain(expectedHostId: HostId): List<CanonicalModelRoute> {
+internal fun ModelRoutesListResponseDto.toDomain(expectedHostId: HostId): List<CanonicalModelRoute> {
     requireSupportedContract(contractVersion)
     requireHost(expectedHostId, hostId)
     routes.forEach { requireHost(expectedHostId, it.hostId) }
     return routes.map { it.toDomainAfterHostValidation(expectedHostId) }
 }
 
-fun CanonicalModelRoute.toDto(): ModelRouteDto = ModelRouteDto(
+internal fun CanonicalModelRoute.toDto(): ModelRouteDto = ModelRouteDto(
     id = id.value,
     hostId = hostId.value,
     providerInstanceId = providerInstanceId.value,

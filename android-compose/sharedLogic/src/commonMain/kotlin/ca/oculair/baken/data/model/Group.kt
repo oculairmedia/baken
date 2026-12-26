@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
 @Serializable
-data class Group(
+internal data class Group(
     val id: GroupId,
     @SerialName("manager_type") val managerType: String,
     @SerialName("agent_ids") val agentIds: List<AgentId> = emptyList(),
@@ -27,7 +27,7 @@ data class Group(
 )
 
 @Serializable
-data class GroupCreateParams(
+internal data class GroupCreateParams(
     @SerialName("agent_ids") val agentIds: List<AgentId>,
     val description: String,
     @SerialName("manager_config") val managerConfig: JsonObject? = null,
@@ -37,7 +37,7 @@ data class GroupCreateParams(
 )
 
 @Serializable
-data class GroupUpdateParams(
+internal data class GroupUpdateParams(
     @SerialName("agent_ids") val agentIds: List<AgentId>? = null,
     val description: String? = null,
     @SerialName("manager_config") val managerConfig: JsonObject? = null,
@@ -47,7 +47,7 @@ data class GroupUpdateParams(
 )
 
 /** Cursor + filter params for `GET /v1/groups`. */
-data class GroupListParams(
+internal data class GroupListParams(
     val managerType: String? = null,
     val before: String? = null,
     val after: String? = null,
@@ -58,7 +58,7 @@ data class GroupListParams(
 )
 
 /** Cursor pagination for group messages. */
-data class GroupMessagesListParams(
+internal data class GroupMessagesListParams(
     val groupId: String,
     val limit: Int? = null,
     val before: String? = null,
@@ -67,7 +67,7 @@ data class GroupMessagesListParams(
 )
 
 /** Iroh `group.list` filters (no cursor pagination on the admin_rpc path). */
-data class GroupIrohListParams(
+internal data class GroupIrohListParams(
     val managerType: String? = null,
     val projectId: String? = null,
     val showHiddenGroups: Boolean? = null,

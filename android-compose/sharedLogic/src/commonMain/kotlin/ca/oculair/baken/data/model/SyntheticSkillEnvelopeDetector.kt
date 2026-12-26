@@ -78,7 +78,7 @@ object SyntheticSkillEnvelopeDetector {
  * @property args The arguments string following "ARGUMENTS:" (empty string if not present)
  * @property rawContent The complete, unmodified envelope text
  */
-data class SkillEnvelopeInfo(
+internal data class SkillEnvelopeInfo(
     val slug: String,
     val name: String,
     val description: String,
@@ -93,7 +93,7 @@ data class SkillEnvelopeInfo(
  * opening tag, frontmatter (name/description), markdown content, optional
  * ARGUMENTS line, and matching closing tag.
  */
-fun parseSkillEnvelope(content: String?): SkillEnvelopeInfo? {
+internal fun parseSkillEnvelope(content: String?): SkillEnvelopeInfo? {
     val text = content?.trim() ?: return null
     if (text.isEmpty()) return null
 
