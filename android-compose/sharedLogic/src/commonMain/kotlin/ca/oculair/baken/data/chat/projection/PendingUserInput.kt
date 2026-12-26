@@ -81,7 +81,7 @@ fun ChatUiState.withPendingApprovalDetails(details: Map<String, PendingApprovalD
 }
 
 /** [this] marking [queued] approvals as waiting in the outbox; the same state when unchanged. */
-fun ChatUiState.withQueuedApprovals(queued: Set<String>): ChatUiState =
+internal fun ChatUiState.withQueuedApprovals(queued: Set<String>): ChatUiState =
     if (queued == queuedApprovalRequestIds) this else copy(queuedApprovalRequestIds = queued.toImmutableSet())
 
 private fun UiMessage.joinedWith(details: Map<String, PendingApprovalDetails>): UiMessage {
