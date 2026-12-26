@@ -29,28 +29,28 @@ const val A2UI_PROTOCOL_VERSION = "v0.9"
 // against its server-side A2UI_VERSION env (no "v" prefix), so this
 // must stay distinct from [A2UI_PROTOCOL_VERSION] — a leading "v" gets
 // rejected and the handshake silently drops a2ui_negotiated.
-const val A2UI_HELLO_VERSION = "0.9"
+private const val A2UI_HELLO_VERSION = "0.9"
 
 // Short catalog handle the shim's `supported_catalogs` negotiation
 // matches on. NOT the upstream catalog $id URL — the shim does
 // string-equality against its registered handle list.
-const val A2UI_BASIC_CATALOG_ID = "basic"
+internal const val A2UI_BASIC_CATALOG_ID = "basic"
 const val A2UI_LIST_VIEW_WIDGET_ID = "ListView"
 
-const val LETTA_TOOL_APPROVAL_CATALOG_ID = "com.letta.mobile:tool-approval/v1"
+internal const val LETTA_TOOL_APPROVAL_CATALOG_ID = "com.letta.mobile:tool-approval/v1"
 const val LETTA_TOOL_APPROVAL_WIDGET_ID = "ToolApprovalCard"
 
-const val LETTA_SCHEDULE_CATALOG_ID = "com.letta.mobile:schedule/v1"
+internal const val LETTA_SCHEDULE_CATALOG_ID = "com.letta.mobile:schedule/v1"
 const val LETTA_SCHEDULE_CARD_WIDGET_ID = "ScheduleCard"
 const val LETTA_SCHEDULE_SELECTOR_WIDGET_ID = "ScheduleSelectorInput"
 
-val A2UI_DEFAULT_SUPPORTED_CATALOGS: List<String> = listOf(
+private val A2UI_DEFAULT_SUPPORTED_CATALOGS: List<String> = listOf(
     A2UI_BASIC_CATALOG_ID,
     LETTA_TOOL_APPROVAL_CATALOG_ID,
     LETTA_SCHEDULE_CATALOG_ID,
 )
 
-val A2UI_DEFAULT_SUPPORTED_WIDGETS: List<String> = listOf(
+internal val A2UI_DEFAULT_SUPPORTED_WIDGETS: List<String> = listOf(
     "Text",
     "Column",
     "Row",
@@ -88,7 +88,7 @@ val A2UI_DEFAULT_SUPPORTED_WIDGETS: List<String> = listOf(
 )
 
 @Serializable
-data class A2uiCapabilityDeclaration(
+internal data class A2uiCapabilityDeclaration(
     @SerialName("a2ui_version") val a2uiVersion: String = A2UI_HELLO_VERSION,
     @SerialName("supported_catalogs") val supportedCatalogs: List<String> = A2UI_DEFAULT_SUPPORTED_CATALOGS,
     @SerialName("supported_widgets") val supportedWidgets: List<String> = A2UI_DEFAULT_SUPPORTED_WIDGETS,
@@ -96,7 +96,7 @@ data class A2uiCapabilityDeclaration(
 )
 
 @Serializable
-data class A2uiThemeHints(
+internal data class A2uiThemeHints(
     val platform: String = "android-compose",
     @SerialName("material_version") val materialVersion: String = "material3",
     @SerialName("supports_dark_mode") val supportsDarkMode: Boolean = true,
@@ -260,7 +260,7 @@ object A2uiProtocolJson {
     }
 }
 
-fun decodeA2uiMessagesLenient(json: Json, raw: String): List<A2uiMessage>? {
+internal fun decodeA2uiMessagesLenient(json: Json, raw: String): List<A2uiMessage>? {
     val trimmed = raw.trim()
     val firstBrace = trimmed.indexOf('{')
     val firstBracket = trimmed.indexOf('[')
@@ -351,7 +351,7 @@ fun decodeA2uiMessages(json: Json, element: JsonElement): List<A2uiMessage> = wh
     else -> throw SerializationException("Expected A2UI message object or array")
 }
 
-object A2uiMessageSerializer : KSerializer<A2uiMessage> {
+internal object A2uiMessageSerializer : KSerializer<A2uiMessage> {
     override val descriptor: SerialDescriptor = buildClassSerialDescriptor("A2uiMessage")
 
     override fun deserialize(decoder: Decoder): A2uiMessage {

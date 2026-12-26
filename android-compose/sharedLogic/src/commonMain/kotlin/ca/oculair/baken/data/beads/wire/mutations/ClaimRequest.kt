@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ClaimRequest schema. */
 @Serializable
-data class ClaimRequest(
+internal data class ClaimRequest(
     val actor: String,
 )

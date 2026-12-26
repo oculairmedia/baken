@@ -511,7 +511,7 @@ class CanvasApplyOpsTool(
  * Tool: canvas_export_svg
  * Returns the SVG export representation of a canvas.
  */
-class CanvasExportSvgTool(
+internal class CanvasExportSvgTool(
     store: CanvasDocumentStore,
     sessions: CanvasSessionRegistry = CanvasSessionRegistry(),
 ) : BaseCanvasTool(store, sessions) {

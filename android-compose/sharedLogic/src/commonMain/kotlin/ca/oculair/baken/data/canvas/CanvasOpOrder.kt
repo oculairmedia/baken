@@ -9,7 +9,7 @@ package ca.oculair.baken.data.canvas
  * devices can write at an equal (lamport, actorId), and without it the later arrival would win -
  * a different winner on each device.
  */
-object CanvasOpOrder : Comparator<CanvasOp> {
+internal object CanvasOpOrder : Comparator<CanvasOp> {
     override fun compare(a: CanvasOp, b: CanvasOp): Int =
         compare(a.lamport, a.actorId, a.opId, b.lamport, b.actorId, b.opId)
 
@@ -31,7 +31,7 @@ object CanvasOpOrder : Comparator<CanvasOp> {
  * A short, stable fingerprint of a scene, for comparing what two clients hold once they settle:
  * FNV-1a (64-bit) over the canonical scene string the projector writes. Not a security hash.
  */
-object CanvasSceneDigest {
+internal object CanvasSceneDigest {
     fun of(sceneJson: String): String {
         var hash = FNV_OFFSET
         for (byte in sceneJson.encodeToByteArray()) {

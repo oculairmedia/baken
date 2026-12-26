@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve BatchCloseRequest schema. */
 @Serializable
-data class BatchCloseRequest(
+internal data class BatchCloseRequest(
     val actor: String,
     val items: List<BatchCloseItem>,
     val session: String? = null,

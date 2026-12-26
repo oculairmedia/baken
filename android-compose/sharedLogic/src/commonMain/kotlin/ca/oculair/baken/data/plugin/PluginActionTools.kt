@@ -25,7 +25,7 @@ fun interface PluginActionInvoker {
 }
 
 /** A plugin action as a host tool: advertised whatever the App Server's capabilities, like the host's canvas tools. */
-class PluginActionTool(val definition: PluginToolDefinition, private val invoker: PluginActionInvoker) : HostExternalTool {
+internal class PluginActionTool(val definition: PluginToolDefinition, private val invoker: PluginActionInvoker) : HostExternalTool {
     override val name: String get() = definition.name
     override val description: String get() = definition.description
     override val inputSchema: JsonObject get() = definition.inputSchema

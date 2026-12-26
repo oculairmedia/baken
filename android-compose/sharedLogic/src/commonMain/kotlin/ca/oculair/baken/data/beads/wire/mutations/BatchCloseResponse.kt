@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve BatchCloseResponse schema. */
 @Serializable
-data class BatchCloseResponse(
+internal data class BatchCloseResponse(
     val outcomes: List<CloseOutcome>,
 )

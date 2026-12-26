@@ -204,4 +204,4 @@ class SharedNoteBrowser(private val notebooks: SharedNotebooks) {
 private val CURSOR_REFUSED = SharedNoteListing.Unavailable(SharedNoteListing.Unavailable.INVALID_CURSOR)
 
 /** The host refused the open note's current grant (revoked while it was open). */
-fun DocumentWorkspaceController.withdrawn(): Boolean = state.value.current?.note?.state?.value?.denied == true
+internal fun DocumentWorkspaceController.withdrawn(): Boolean = state.value.current?.note?.state?.value?.denied == true

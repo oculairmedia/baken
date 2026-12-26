@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** One declarative props migration step (plan section 3.1): nothing but these three. */
-sealed interface PluginMigrationOp {
+internal sealed interface PluginMigrationOp {
     /** [from] becomes [to]; when both are present, [to] wins and [from] is dropped. */
     data class Rename(val from: String, val to: String) : PluginMigrationOp
 
@@ -35,7 +35,7 @@ sealed interface PluginMigrationOp {
 }
 
 /** The outcome of migrating an element's props. */
-sealed interface PluginMigrationResult {
+internal sealed interface PluginMigrationResult {
     data class Migrated(val props: JsonObject, val v: Int) : PluginMigrationResult
 
     data class Refused(val reason: String) : PluginMigrationResult
@@ -48,7 +48,7 @@ sealed interface PluginMigrationResult {
  * when an element of an older version is read, and the props validator then holds the result to
  * the current schema.
  */
-object PluginMigrations {
+internal object PluginMigrations {
     fun apply(props: JsonObject, fromV: Int, toV: Int, kind: PluginElementKind): PluginMigrationResult {
         if (toV !in validTargets(fromV, kind)) {
             return PluginMigrationResult.Refused("cannot migrate v$fromV to v$toV; the kind is at v${kind.schemaVersion}")

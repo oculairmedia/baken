@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve BondRef schema. */
 @Serializable
-data class BondRef(
+internal data class BondRef(
     @SerialName("source_id")
     val sourceId: String,
     @SerialName("bond_type")

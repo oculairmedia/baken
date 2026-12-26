@@ -12,7 +12,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A shell call running `meridian` right now: its [toolCallId] in the run, the [scope] the App Server
  * stamped on it, and how many `meridian` invocations it has made so far ([invocation], 1-based).
  */
-data class MeridianLiveCall(
+internal data class MeridianLiveCall(
     val toolCallId: String,
     val scope: AppServerRuntimeScope,
     val invocation: Int,
@@ -35,7 +35,7 @@ data class MeridianLiveCall(
  * issued, refused or claimed), never the token itself. A refusal carries what this host has seen so
  * far, so "the frames never arrive" can be told from "they arrive but none is a `meridian` shell call".
  */
-class MeridianLiveCalls(
+internal class MeridianLiveCalls(
     private val nowMs: () -> Long,
     private val newToken: () -> String,
     private val maxAgeMs: Long = DEFAULT_MAX_AGE_MS,

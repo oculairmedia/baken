@@ -81,7 +81,7 @@ data class CanvasPreviewRender(
 )
 
 @Serializable
-data class CanvasPreviewResult(
+internal data class CanvasPreviewResult(
     val canvasId: String,
     val revision: Long,
     val candidate: Boolean,

@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ApplyBatchRequest schema. */
 @Serializable
-data class ApplyBatchRequest(
+internal data class ApplyBatchRequest(
     val actor: String,
     val items: List<ApplyItem>,
     val provenance: String? = null,

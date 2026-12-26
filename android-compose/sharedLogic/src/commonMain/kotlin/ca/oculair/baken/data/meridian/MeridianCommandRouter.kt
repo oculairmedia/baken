@@ -25,7 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * Capability boundary: only the registry's tools are reachable. There is no REST passthrough, no
  * admin and no profile command here.
  */
-class MeridianCommandRouter(
+internal class MeridianCommandRouter(
     private val registry: ExternalToolRegistry,
     private val limits: MeridianLimits = MeridianLimits(),
     private val rateLimiter: MeridianRateLimiter = MeridianRateLimiter.Unlimited,

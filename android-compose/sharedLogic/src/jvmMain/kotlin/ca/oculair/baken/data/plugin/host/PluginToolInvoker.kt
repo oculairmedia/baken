@@ -25,7 +25,7 @@ class LivePlugin(val driver: PluginDriver, val handlers: LcpHostHandlers, val bo
  * an agent origin, an `emit` in the answer is applied through the plugin's own handlers (rate
  * limits, placement, ownership), and failures come back as tool errors, never exceptions.
  */
-class PluginToolInvoker(private val live: (PluginId) -> LivePlugin?) : PluginActionInvoker {
+internal class PluginToolInvoker(private val live: (PluginId) -> LivePlugin?) : PluginActionInvoker {
     override suspend fun invoke(definition: PluginToolDefinition, input: kotlinx.serialization.json.JsonObject, caller: ExternalToolCaller): ExternalToolResult {
         val plugin = live(PluginId(definition.pluginId)) ?: return ExternalToolResult.Error("${definition.pluginId} is not running; enable it on the host")
         val agentId = caller.agentId ?: UNKNOWN_AGENT

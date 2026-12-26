@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonElement
 /**
  * What a compile came to: a batch ready to check and publish, or why not (nothing to publish).
  */
-sealed interface ComposeCompilation {
+internal sealed interface ComposeCompilation {
     /**
      * [ops] for the batch validator, in publish order, each made from the item at the same index of
      * [itemPaths] (its JSON pointer, `/items/3/children/0`), so a board refusal names the item. Op
@@ -64,7 +64,7 @@ sealed interface ComposeCompilation {
  * AUTO, colour, title and compose provenance; TEXT and GROUP are DrawBox elements carrying their
  * provenance as `_compose`.
  */
-object CanvasComposeCompiler {
+internal object CanvasComposeCompiler {
     const val GROUP_Z = 0
     const val GROUP_LABEL_Z = 1
     const val TEXT_Z = 2

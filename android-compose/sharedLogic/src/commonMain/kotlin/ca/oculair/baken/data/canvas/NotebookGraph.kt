@@ -23,7 +23,7 @@ data class NotebookItem(
 
 /** An item is data, never executable code merely because it was received from a peer. */
 @Serializable
-data class NotebookItemContract(
+internal data class NotebookItemContract(
     val kind: String,
     val version: Int,
     val rendererId: String? = null,
@@ -47,13 +47,13 @@ data class NotebookPeerGrant(
 }
 
 /** Reference is a separate capability: neither reading nor editing implies it. */
-fun mayReadNotebook(grant: NotebookPeerGrant?): Boolean = grant?.mayRead == true
-fun mayEditNotebook(grant: NotebookPeerGrant?): Boolean = grant?.mayEdit == true
-fun mayReferenceNotebook(grant: NotebookPeerGrant?): Boolean = grant?.mayReference == true
+internal fun mayReadNotebook(grant: NotebookPeerGrant?): Boolean = grant?.mayRead == true
+internal fun mayEditNotebook(grant: NotebookPeerGrant?): Boolean = grant?.mayEdit == true
+internal fun mayReferenceNotebook(grant: NotebookPeerGrant?): Boolean = grant?.mayReference == true
 
 /** A locally installed plugin must be trusted for the exact kind and version it handles. */
 @Serializable
-data class NotebookInstalledPlugin(
+internal data class NotebookInstalledPlugin(
     val pluginId: String,
     val kind: String,
     val version: Int,
@@ -61,10 +61,10 @@ data class NotebookInstalledPlugin(
 )
 
 /** This legacy grant check does not establish installation or trust; do not use it to run code. */
-fun mayExecuteNotebookItem(contract: NotebookItemContract?, grant: NotebookPeerGrant?): Boolean =
+internal fun mayExecuteNotebookItem(contract: NotebookItemContract?, grant: NotebookPeerGrant?): Boolean =
     contract?.executable == true && grant?.mayExecutePlugins == true && grant.mayEdit
 
-fun mayRunNotebookPlugin(
+internal fun mayRunNotebookPlugin(
     item: NotebookItem,
     contract: NotebookItemContract?,
     grant: NotebookPeerGrant?,
@@ -77,7 +77,7 @@ fun mayRunNotebookPlugin(
         installedPlugin.kind == item.kind && installedPlugin.version == item.version
 
 /** Agent-tool authorization is independent of plugin execution and document edit grants. */
-fun mayUseNotebookAgentTool(
+internal fun mayUseNotebookAgentTool(
     item: NotebookItem,
     contract: NotebookItemContract?,
     grant: NotebookPeerGrant?,
@@ -98,7 +98,7 @@ data class NotebookDocument(
 )
 
 /** Traverses references once per document so cycles and shared subgraphs cannot recurse forever. */
-fun traverseNotebookDocuments(
+internal fun traverseNotebookDocuments(
     root: NotebookDocumentId,
     lookup: (NotebookDocumentId) -> NotebookDocument?,
 ): List<NotebookDocument> {

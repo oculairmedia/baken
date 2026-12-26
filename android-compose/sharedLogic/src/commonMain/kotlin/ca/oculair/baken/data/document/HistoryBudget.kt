@@ -55,7 +55,7 @@ interface DocumentStorageHealth<F : StorageFault> {
 }
 
 /** A [SharedDocument]'s own storage faults. */
-data class SharedDocumentFault(
+internal data class SharedDocumentFault(
     val kind: Kind,
     /** The document's id as text. */
     val documentKey: String,

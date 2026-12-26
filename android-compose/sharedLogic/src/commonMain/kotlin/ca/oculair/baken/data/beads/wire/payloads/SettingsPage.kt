@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve SettingsPage schema. */
 @Serializable
-data class SettingsPage(
+internal data class SettingsPage(
     val items: List<Setting>,
     @SerialName("has_more")
     val hasMore: Boolean,

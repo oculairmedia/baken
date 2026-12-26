@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonElement
 
 /** Wire representation of the bd serve EventRecord schema. */
 @Serializable
-data class EventRecord(
+internal data class EventRecord(
     val seq: Long,
     val ts: String,
     val op: String,

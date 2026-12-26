@@ -81,7 +81,7 @@ sealed interface ViewInbound {
 }
 
 /** JSON-RPC 2.0 messages the host sends. */
-object ViewRpc {
+internal object ViewRpc {
     private const val VERSION = "2.0"
 
     fun result(id: JsonPrimitive, result: JsonElement): JsonObject = buildJsonObject {

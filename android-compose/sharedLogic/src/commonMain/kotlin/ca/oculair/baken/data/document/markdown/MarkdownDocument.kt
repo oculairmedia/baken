@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  * Markdown text with a title, for the Agent Tray's agent-scoped persistent panel.
  */
 @Serializable
-data class MarkdownDocId(val value: String) {
+internal data class MarkdownDocId(val value: String) {
     override fun toString(): String = value
 
     companion object {
@@ -30,7 +30,7 @@ data class MarkdownDocId(val value: String) {
 }
 
 @Serializable
-data class MarkdownDocument(
+internal data class MarkdownDocument(
     override val id: MarkdownDocId,
     val title: String = "",
     val markdown: String = "",
@@ -45,7 +45,7 @@ data class MarkdownDocument(
 
 /** Ops on a [MarkdownDocument]. Each field is last-writer-wins, so replicas converge in any arrival order. */
 @Serializable
-sealed interface MarkdownOp : DocumentOp {
+internal sealed interface MarkdownOp : DocumentOp {
     @Serializable
     @SerialName("set_markdown")
     data class SetMarkdown(
@@ -65,7 +65,7 @@ sealed interface MarkdownOp : DocumentOp {
     ) : MarkdownOp
 }
 
-object MarkdownReducer : DocumentReducer<MarkdownOp, MarkdownDocument> {
+private object MarkdownReducer : DocumentReducer<MarkdownOp, MarkdownDocument> {
     private val json = Json { encodeDefaults = true }
 
     override fun reduce(snapshot: MarkdownDocument, ops: List<MarkdownOp>, nowEpochMs: Long): MarkdownDocument =
@@ -88,13 +88,13 @@ object MarkdownReducer : DocumentReducer<MarkdownOp, MarkdownDocument> {
 }
 
 /** A [MarkdownDocument] opened as a [SharedDocument]. */
-typealias SharedMarkdownDocument = SharedDocument<MarkdownDocId, MarkdownOp, MarkdownDocument>
+private typealias SharedMarkdownDocument = SharedDocument<MarkdownDocId, MarkdownOp, MarkdownDocument>
 
 /** How a Markdown document's history is bounded and reported. */
-typealias MarkdownDocumentOptions = SharedDocumentOptions<MarkdownDocId, MarkdownOp, MarkdownDocument>
+internal typealias MarkdownDocumentOptions = SharedDocumentOptions<MarkdownDocId, MarkdownOp, MarkdownDocument>
 
 /** Opens Markdown document `seed.id` over [store] and [opLog], starting from [seed] when the store has none. */
-suspend fun openMarkdownDocument(
+internal suspend fun openMarkdownDocument(
     seed: MarkdownDocument,
     store: DocumentStore<MarkdownDocId, MarkdownDocument>,
     opLog: OpLog<MarkdownDocId, MarkdownOp>,

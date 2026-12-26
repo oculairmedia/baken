@@ -133,4 +133,4 @@ data class CanvasDocumentFrame(
 )
 
 /** The document every canvas carries by default: its notes beside the drawing. */
-const val CANVAS_PRIMARY_DOCUMENT_ID: String = "notes"
+private const val CANVAS_PRIMARY_DOCUMENT_ID: String = "notes"

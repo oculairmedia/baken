@@ -18,7 +18,7 @@ import ca.oculair.baken.util.Telemetry
 import kotlinx.serialization.json.JsonObject
 
 /** Where a plugin's scrubbed `host.log` lines go. [TELEMETRY] is the host's [Telemetry]. */
-fun interface PluginLogSink {
+internal fun interface PluginLogSink {
     fun write(pluginId: PluginId, line: LogParams)
 
     companion object {
@@ -49,7 +49,7 @@ fun interface PluginLogSink {
  *  - `host.readElements` is refused: `canvas:read` is not granted in contract v1.
  */
 @Suppress("LongParameterList")
-class HostLcpHandlers(
+internal class HostLcpHandlers(
     private val pluginId: PluginId,
     private val placement: PlacementCompiler,
     private val assets: AssetStore,

@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonElement
 /** Create fields shared by single and batch operations; each operation validates its own members. */
 @Serializable
 @Suppress("LongParameterList") // Mirrors the pinned wire schema.
-data class ApplyCreateItem(
+internal data class ApplyCreateItem(
     val actor: String? = null,
     val key: String? = null,
     val id: String? = null,

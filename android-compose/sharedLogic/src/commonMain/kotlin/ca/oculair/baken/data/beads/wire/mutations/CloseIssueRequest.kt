@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve CloseIssueRequest schema. */
 @Serializable
-data class CloseIssueRequest(
+internal data class CloseIssueRequest(
     val actor: String,
     val reason: String? = null,
     val session: String? = null,
