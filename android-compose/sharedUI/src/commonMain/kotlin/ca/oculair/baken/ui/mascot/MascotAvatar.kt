@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.mascot
 
+import ca.oculair.baken.ui.mascot.motion.LocalSeatAppearance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,9 @@ import ca.oculair.baken.ui.mascot.sync.GazeWriter
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
+
+/** Transport draws at the flight position, not necessarily the destination seat. */
+internal val LocalFlightBounds = compositionLocalOf<(() -> Rect)?> { null }
 
 /**
  * What a platform contributes to draw a live mascot: the per-agent entry (renderer scene +
@@ -192,6 +196,15 @@ fun MascotLive(
     // This surface's slot in the registry, so the other agents' mascots can look at it.
     val slotKey = remember(agentId) { "$agentId#${slotCounter++}" }
     DisposableEffect(registry, slotKey) { onDispose { registry.mascotBounds.remove(slotKey) } }
+    val appearance = LocalSeatAppearance.current
+    val flightBounds = LocalFlightBounds.current ?: remember(appearance) { appearance?.let { { it.bounds } } }
+    LaunchedEffect(registry, slotKey, flightBounds) {
+        if (flightBounds == null) return@LaunchedEffect
+        snapshotFlow { flightBounds() }.collect { rect ->
+            tile.value = rect
+            registry.mascotBounds[slotKey] = MascotSlot(agentId, rect.toGazeRect())
+        }
+    }
     // One surface owns the entry's gaze world at a time; the others queue behind it (MascotEntry).
     val gazeWriter = remember(slotKey) { GazeWriter(slotKey) }
     DisposableEffect(entry, gazeWriter) { onDispose { entry.releaseGazeWorld(gazeWriter) } }
@@ -204,6 +217,7 @@ fun MascotLive(
     // plain size() is coerced down to the parent's constraints and never overscales.
     Box(
         modifier = modifier.mascotSemantics(identity, live = true).requiredSize(size).onGloballyPositioned {
+            if (flightBounds != null) return@onGloballyPositioned
             val r = it.boundsInWindow()
             tile.value = r
             val slot = MascotSlot(agentId, GazeRect(r.left, r.top, r.right, r.bottom))

@@ -43,6 +43,8 @@ private fun MascotTransport.Flight.centerY(to: Rect): Float {
 }
 
 /** The character's width this frame: the seat's sizes blended along the hop, never past either. */
+private fun MascotTransport.Flight.visibleWidth(to: Rect): Float = if (to.isEmpty) 0f else width(to)
+
 private fun MascotTransport.Flight.width(to: Rect): Float {
     leaving?.let { return it.width }
     val t = body.travel.coerceIn(0f, 1f)
@@ -66,7 +68,7 @@ private fun MascotTransport.Flight.arcLift(to: Rect): Float {
 internal fun MascotTransport.Flight.shownRect(to: Rect): Rect {
     val x = centerX(to)
     val y = centerY(to)
-    val half = width(to) / 2f
+    val half = visibleWidth(to) / 2f
     return Rect(x - half, y - half, x + half, y + half)
 }
 
@@ -83,7 +85,7 @@ internal fun MascotTransport.Flight.placement(seat: MascotSeatInfo, origin: Offs
     val y = centerY(to)
     drawnX = x
     drawnY = y
-    drawnWidth = width(to)
+    drawnWidth = visibleWidth(to)
     hasDrawn = true
     return IntOffset((x - drawWidth / 2f - origin.x).roundToInt(), (y - drawWidth / 2f - origin.y).roundToInt())
 }
@@ -99,7 +101,7 @@ internal fun MascotTransport.Flight.applyPose(scope: GraphicsLayerScope, seat: M
     observeFrame()
     val to = seat.bounds
     val drawWidth = seat.drawWidth
-    val flightScale = if (drawWidth > 0f) width(to) / drawWidth else 1f
+    val flightScale = if (drawWidth > 0f) visibleWidth(to) / drawWidth else 1f
     val shown = presence.value
     val enter = if (reducedMotion) 1f else MascotEntrance.scale(shown)
     val enterDeform = if (reducedMotion) 0f else MascotEntrance.deform(shown)
@@ -112,7 +114,7 @@ internal fun MascotTransport.Flight.applyPose(scope: GraphicsLayerScope, seat: M
         scaleY = flightScale * enter * handoffScale * bodyY * exp(enterDeform)
         rotationZ = if (deform && !reducedMotion) body.rotationDegrees + flourish.tilt else 0f
         val entranceAlpha = if (reducedMotion) shown else (shown * ENTRANCE_ALPHA_RATE).coerceAtMost(1f)
-        alpha = entranceAlpha * handoffAlpha()
+        alpha = entranceAlpha * handoffAlpha() * seat.opacity
         // Scaled about the feet, a smaller seat would drop the character's middle: lift it by the
         // unused height so the seat-to-seat scale stays centred, as it was before the body.
         translationY = -(1f - flightScale) * size.height / 2f
