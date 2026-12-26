@@ -14,13 +14,13 @@ import androidx.compose.ui.unit.Dp
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags of [ShellListDetail]. */
-object ShellListDetailTags {
+private object ShellListDetailTags {
     const val LIST = "shell-list-detail-list"
     const val DETAIL = "shell-list-detail-detail"
 }
 
 /** Whether a page of [width] lays a list and its detail side by side: the shell's one wide breakpoint. */
-fun isWideShellWidth(width: Dp): Boolean = width >= LettaDimens.Pane.wideBreakpoint
+private fun isWideShellWidth(width: Dp): Boolean = width >= LettaDimens.Pane.wideBreakpoint
 
 /**
  *  (hard cut S16): the shell's wide layout for a list and the page it opens.
@@ -32,7 +32,7 @@ fun isWideShellWidth(width: Dp): Boolean = width >= LettaDimens.Pane.wideBreakpo
  * filter) survives a rotation across the breakpoint.
  */
 @Composable
-fun ShellListDetail(
+private fun ShellListDetail(
     modifier: Modifier = Modifier,
     list: @Composable (wide: Boolean) -> Unit,
     detail: @Composable () -> Unit,
