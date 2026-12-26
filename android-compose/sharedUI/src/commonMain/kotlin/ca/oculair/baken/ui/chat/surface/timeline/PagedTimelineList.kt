@@ -120,12 +120,16 @@ private fun rememberUndrawnQueue(params: PagedTimelineParams, live: List<ChatRen
 
 private fun presentedPrompts(live: List<ChatRenderItem>, hidden: Set<String>, parked: String?): Set<String> = buildSet {
     for (item in live) {
-        if (item !is ChatRenderItem.Single || !item.isUserPrompt()) continue
-        val id = item.message.clientMessageId ?: item.message.id
+        val id = item.promptIdentity() ?: continue
         if (id !in hidden) add(id)
     }
     // The settled twin may replace the live row before the queue mark clears.
     if (parked != null && parked !in hidden) add(parked)
+}
+
+private fun ChatRenderItem.promptIdentity(): String? {
+    if (this !is ChatRenderItem.Single || !isUserPrompt()) return null
+    return message.clientMessageId ?: message.id
 }
 
 @Composable
