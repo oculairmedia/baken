@@ -62,7 +62,7 @@ sealed interface HeaderTitle {
  * names the page ([LocalHostTitlesPage]), where the bar keeps only its controls.
  */
 @Composable
-fun pageBarTitle(title: String): HeaderTitle = if (LocalHostTitlesPage.current) HeaderTitle.None else HeaderTitle.Text(title)
+internal fun pageBarTitle(title: String): HeaderTitle = if (LocalHostTitlesPage.current) HeaderTitle.None else HeaderTitle.Text(title)
 
 /** The leading affordance: back on a pushed page, the drawer on a root page, or a host's own control. */
 sealed interface HeaderNav {

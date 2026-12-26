@@ -45,7 +45,7 @@ class SearchSlot(
  * keystroke narrows the page ([onQuery]) and nothing opens over it. A phone header becomes the search
  * bar in place, and leaving the bar clears the filter.
  */
-fun pageFilterSearchSlot(query: String, onQuery: (String) -> Unit, placeholder: String): SearchSlot =
+internal fun pageFilterSearchSlot(query: String, onQuery: (String) -> Unit, placeholder: String): SearchSlot =
     SearchSlot(query = query, onQuery = onQuery, config = LettaSearchConfig(placeholder = placeholder, autoFocus = false, showResults = false))
 
 /** Where the shell search is used: on Home (it searches the page) or inside a chat (the agent filter starts on). */
