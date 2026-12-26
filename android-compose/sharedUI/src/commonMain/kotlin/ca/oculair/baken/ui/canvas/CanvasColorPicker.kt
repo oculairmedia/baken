@@ -193,29 +193,34 @@ internal fun CanvasColorPicker(
                 hexText = color.toHex()
                 onPick(color, false)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
-                LettaColorSwatch(LettaSwatch(hsl.toColor(), size = LettaDimens.Control.iconButtonSm))
-                BasicTextField(
-                    value = hexText,
-                    onValueChange = { typed ->
-                        hexText = typed
-                        parseHexColor(typed.trim())?.let { color ->
-                            hsl = color.toHsl()
-                            wheel.selectByColor(color.copy(alpha = 1f), fromUser = false)
-                            onPick(color, false)
-                        }
-                    },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall.merge(TextStyle(color = MaterialTheme.colorScheme.onSurface)),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.small)
-                        .padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.sm)
-                        .semantics { contentDescription = "Hex color" },
-                )
+            HexColorRow(hsl.toColor(), hexText) { typed ->
+                hexText = typed
+                parseHexColor(typed.trim())?.let { color ->
+                    hsl = color.toHsl()
+                    wheel.selectByColor(color.copy(alpha = 1f), fromUser = false)
+                    onPick(color, false)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun HexColorRow(color: Color, hexText: String, onEdit: (String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+        LettaColorSwatch(LettaSwatch(color, size = LettaDimens.Control.iconButtonSm))
+        BasicTextField(
+            value = hexText,
+            onValueChange = onEdit,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodySmall.merge(TextStyle(color = MaterialTheme.colorScheme.onSurface)),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            modifier = Modifier
+                .weight(1f)
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.small)
+                .padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.sm)
+                .semantics { contentDescription = "Hex color" },
+        )
     }
 }
 

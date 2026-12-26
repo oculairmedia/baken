@@ -211,7 +211,7 @@ value class RosterListTag(val value: String) {
 
 /** One row's test tag, and the tags of the parts it draws. */
 @JvmInline
-internal value class RosterRowTag(val value: String) {
+value class RosterRowTag(val value: String) {
     /** The swipe action shown behind the row. */
     val swipeBackdrop: String get() = "$value-swipe"
 
