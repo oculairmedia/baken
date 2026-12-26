@@ -9,7 +9,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -41,6 +40,7 @@ import kotlin.test.assertTrue
  */
 class CompanionSeatHandoffUiTest {
     private class Rig(val shell: FakeMascotShell) {
+        val anchors = CompanionSeatAnchors()
         var badge by mutableStateOf(true)
         var withPage by mutableStateOf(false)
         var pageWeight by mutableFloatStateOf(0f)
@@ -54,7 +54,7 @@ class CompanionSeatHandoffUiTest {
                 CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
                     Box(Modifier.size(widthDp.dp, HEIGHT_DP.dp)) {
                         MascotTransportLayer(reducedMotion = reducedMotion) {
-                            val anchors = remember { CompanionSeatAnchors() }
+                            val anchors = rig.anchors
                             CompositionLocalProvider(LocalCompanionSeatAnchors provides anchors) {
                                 Box(Modifier.size(widthDp.dp, HEIGHT_DP.dp)) {
                                     if (rig.badge) {
@@ -99,6 +99,45 @@ class CompanionSeatHandoffUiTest {
     private fun assertNear(expected: Offset, actual: Offset, message: String) {
         assertEquals(expected.x, actual.x, TOLERANCE_PX, "$message: x of $actual, expected $expected")
         assertEquals(expected.y, actual.y, TOLERANCE_PX, "$message: y of $actual, expected $expected")
+    }
+
+    @Test
+    fun partialWorkKeepsBothEndpointsAcrossAnchorRemoval() = runComposeUiTest {
+        val rig = mount(360)
+        rig.withPage = true
+        mainClock.advanceTimeBy(SETTLE_MILLIS)
+        val anchors = rig.anchors
+        val dock = assertNotNull(anchors.docked)
+        val page = assertNotNull(anchors.page)
+        for (fraction in listOf(1f, 0.1f)) {
+            rig.pageWeight = fraction
+            for (shown in listOf(0.25f, 0.75f, 0.5f)) {
+                anchors.pageShown = shown
+                mainClock.advanceTimeBy(64)
+                val before = rig.seat().center
+                anchors.clear(CompanionLayer.Docked, dock.owner)
+                mainClock.advanceTimeBy(64)
+                assertNear(before, rig.seat().center, "dock removed at $fraction / $shown")
+                anchors.report(CompanionLayer.Docked, dock.owner, dock.rect)
+                anchors.clear(CompanionLayer.Page, page.owner)
+                mainClock.advanceTimeBy(64)
+                assertNear(before, rig.seat().center, "page removed at $fraction / $shown")
+                anchors.report(CompanionLayer.Page, page.owner, page.rect)
+            }
+        }
+    }
+
+    @Test
+    fun gazeLeavesAtTheBadgeWhileTheSeatIsAlreadyDocked() = runComposeUiTest {
+        val rig = mount(360)
+        val badge = rig.seat().center
+        rig.badge = false
+        repeat(SEAT_FRAMES) { mainClock.advanceTimeByFrame() }
+        waitForIdle()
+        assertNear(badge, assertNotNull(rig.flight().leaving).center, "exit")
+        assertTrue((rig.seat().center - badge).getDistance() > TOLERANCE_PX)
+        val gaze = rig.shell.registry.mascotBounds.values.single().bounds
+        assertNear(badge, Offset(gaze.centerX, gaze.centerY), "gaze during exit")
     }
 
     @Test
