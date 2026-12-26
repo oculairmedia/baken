@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  * anything, and it changes only that conversation's reading. `prompt_tokens` is never a
  * substitute: on a cached call it is just the uncached tail (73 tokens on a 29k prompt).
  */
-fun reduceContextReadings(
+internal fun reduceContextReadings(
     readings: Map<ContextReadingKey, Int>,
     frame: ServerFrame,
 ): Map<ContextReadingKey, Int> {
@@ -149,7 +149,7 @@ fun CoroutineScope.observeContextReadings(
  * [snapshots], it starts from the last saved readings and saves every change, so the chip
  * survives a restart.
  */
-fun contextTokenReadingsOf(
+internal fun contextTokenReadingsOf(
     transport: IChannelTransport,
     scope: CoroutineScope,
     snapshots: ContextReadingSnapshots? = null,
