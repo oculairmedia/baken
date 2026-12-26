@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.node.carrier
 
 /** Wire names of the node protocol frames the session builds and reads. The frames themselves are today's node frames. */
-object NodeCarrierWire {
+internal object NodeCarrierWire {
     /** Every frame's discriminator. */
     const val TYPE: String = "type"
 

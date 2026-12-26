@@ -37,7 +37,7 @@ import kotlinx.serialization.json.JsonObject
  *
  * @param name the node's in-process name; the carrier answers only [address], `in-process:<name>`.
  */
-class InProcessNodeCarrier(
+internal class InProcessNodeCarrier(
     name: String,
     private val node: NodePeerIdentity,
     private val acceptor: NodePeerAcceptor,
