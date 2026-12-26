@@ -46,7 +46,9 @@ internal class WorkspaceRelayClient(private val relay: WorkspaceRelayCall) : App
     override suspend fun writeMemoryFile(command: AppServerCommand.WriteMemoryFile): AppServerInboundFrame.WriteMemoryFileResponse {
         val frame = relayed(command, command.requestId).singleOrNull()
             ?: throw IllegalStateException("The Iroh host sent no write_memory_file_response.")
-        return runCatching { AppServerProtocol.json.decodeFromJsonElement(AppServerInboundFrame.WriteMemoryFileResponse.serializer(), frame) }
+        return runCatching {
+            AppServerProtocol.json.decodeFromJsonElement(AppServerInboundFrame.WriteMemoryFileResponse.serializer(), frame)
+        }
             .getOrElse { throw IllegalStateException("The Iroh host sent an unreadable write_memory_file_response.") }
     }
 
@@ -64,12 +66,15 @@ internal class WorkspaceRelayClient(private val relay: WorkspaceRelayCall) : App
     }
 
     // Not relayed: the workspace sources never call these on this client.
-    override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart): AppServerInboundFrame.RuntimeStartResponse = notRelayed("runtime_start")
+    override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart): AppServerInboundFrame.RuntimeStartResponse =
+        notRelayed("runtime_start")
     override suspend fun input(command: AppServerCommand.Input) = notRelayed("input")
     override suspend fun sync(command: AppServerCommand.Sync): AppServerInboundFrame.SyncResponse = notRelayed("sync")
-    override suspend fun abort(command: AppServerCommand.AbortMessage): AppServerInboundFrame.AbortMessageResponse = notRelayed("abort_message")
+    override suspend fun abort(command: AppServerCommand.AbortMessage): AppServerInboundFrame.AbortMessageResponse =
+        notRelayed("abort_message")
     override suspend fun adminRpc(command: AppServerCommand.AdminRpc): AppServerInboundFrame.AdminRpcResponse = notRelayed("admin_rpc")
-    override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) = notRelayed("external_tool_call_response")
+    override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) =
+        notRelayed("external_tool_call_response")
 
     private fun notRelayed(type: String): Nothing =
         throw UnsupportedOperationException("$type is not carried by the workspace relay")
