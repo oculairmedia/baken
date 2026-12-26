@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /** The A2UI action name a ToolApprovalCard answers with. */
-const val A2UI_TOOL_APPROVAL_RESPONSE_ACTION = "tool_approval_response"
+internal const val A2UI_TOOL_APPROVAL_RESPONSE_ACTION = "tool_approval_response"
 
 /**
  * An approval answer parsed from an A2UI `tool_approval_response` action. Parsing alone grants
@@ -20,7 +20,7 @@ data class A2uiToolApprovalSubmission(
     val reason: String?,
 )
 
-val A2uiAction.isToolApprovalResponse: Boolean get() = name == A2UI_TOOL_APPROVAL_RESPONSE_ACTION
+internal val A2uiAction.isToolApprovalResponse: Boolean get() = name == A2UI_TOOL_APPROVAL_RESPONSE_ACTION
 
 /** The approval this action asks for, or null when it is not a well-formed approval answer. */
 fun A2uiAction.toToolApprovalSubmission(): A2uiToolApprovalSubmission? {
