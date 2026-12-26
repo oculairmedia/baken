@@ -117,7 +117,7 @@ fun interface CanvasDocumentRecorder {
 }
 
 /** The board's recorder, for editors composed inside it. */
-val LocalCanvasDocumentRecorder = androidx.compose.runtime.compositionLocalOf<CanvasDocumentRecorder?> { null }
+internal val LocalCanvasDocumentRecorder = androidx.compose.runtime.compositionLocalOf<CanvasDocumentRecorder?> { null }
 
 /**
  * Records [block] as one step when there is a board listening, and simply runs it otherwise.
