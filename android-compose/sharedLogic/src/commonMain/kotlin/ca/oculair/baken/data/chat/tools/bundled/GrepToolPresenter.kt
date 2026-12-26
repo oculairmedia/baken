@@ -15,7 +15,7 @@ import ca.oculair.baken.data.chat.tools.ToolVerb
  * [MAX_CHIPS]) opening its file at that line. A result that lists only files (`files_with_matches`)
  * reads as those files.
  */
-object GrepToolPresenter : ToolPresenter {
+internal object GrepToolPresenter : ToolPresenter {
     override val id: String = "grep"
 
     override val matcher: ToolMatcher = ToolMatcher(listOf("Grep", "grep", "grep_files", "search_file_content", "SearchText"))

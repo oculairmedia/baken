@@ -15,7 +15,7 @@ import ca.oculair.baken.data.chat.tools.ToolVerb
  * live tail of its output (the last [TAIL_LINES] lines, following the result as it grows). Its chip
  * opens the task's output where the host can show one.
  */
-object TaskOutputToolPresenter : ToolPresenter {
+internal object TaskOutputToolPresenter : ToolPresenter {
     override val id: String = "task-output"
 
     override val matcher: ToolMatcher = ToolMatcher(listOf("TaskOutput", "BashOutput", "task_output"))

@@ -16,7 +16,7 @@ import ca.oculair.baken.data.chat.tools.shellCommandInset
  * presenter claims reads as that presenter draws it; any other reads "Ran <command>", opening to
  * `dir $ command` then its output, failed only when it exited non-zero.
  */
-object BashToolPresenter : ToolPresenter {
+internal object BashToolPresenter : ToolPresenter {
     override val id: String = "bash"
 
     override val matcher: ToolMatcher = ToolMatcher(ShellTools.NAMES.toList())

@@ -12,7 +12,7 @@ import ca.oculair.baken.data.chat.tools.ToolVerb
  * letta-code's `Write` (and `write_file`): "Wrote notes.md · 12 lines", opening to the first lines it
  * wrote with their line numbers and "… N more lines" under them; the whole file is the chip's.
  */
-object WriteToolPresenter : ToolPresenter {
+internal object WriteToolPresenter : ToolPresenter {
     override val id: String = "write"
 
     override val matcher: ToolMatcher = ToolMatcher(listOf("Write", "write_file", "write_file_gemini", "WriteFile"))

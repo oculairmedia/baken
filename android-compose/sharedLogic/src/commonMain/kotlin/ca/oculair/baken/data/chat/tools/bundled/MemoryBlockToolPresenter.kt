@@ -17,7 +17,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * persona" and opens to the new value, said to replace the whole block. The chip opens the block
  * in the Memory view.
  */
-object MemoryBlockToolPresenter : ToolPresenter {
+internal object MemoryBlockToolPresenter : ToolPresenter {
     override val id: String = "memory-block"
 
     override val matcher: ToolMatcher = ToolMatcher(REPLACE + ADD + REWRITE)
