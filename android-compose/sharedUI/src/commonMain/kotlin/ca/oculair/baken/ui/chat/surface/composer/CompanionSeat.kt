@@ -22,7 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -132,9 +132,16 @@ internal fun CompanionSeatAnchor(
     Box(
         modifier
             .requiredSize(size)
-            .onGloballyPositioned { anchors.report(layer, owner, it.boundsInWindow()) },
+            .onGloballyPositioned { anchors.report(layer, owner, it.placeInWindow()) },
     )
 }
+
+/**
+ * Where this spot stands in the window, whether or not anything clips it. A spot folded away (the Touch slot above the
+ * resting bar) has no visible bounds: clipped, it would report the window's corner, and the character would fly there.
+ */
+private fun LayoutCoordinates.placeInWindow(): Rect =
+    Rect(localToWindow(Offset.Zero), localToWindow(Offset(size.width.toFloat(), size.height.toFloat())))
 
 /**
  * The page's one [MascotStage.COMPOSER_COMPANION] seat, laid over the whole page. It stands at
