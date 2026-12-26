@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.JsonObject
 
 /** The link of a build with no host: never connected, advertises nothing, and every call fails as unreachable. */
-object NoShellStateLink : ShellStateLink {
+private object NoShellStateLink : ShellStateLink {
     override val hostCapabilities: Set<String> = emptySet()
     override val currentConnection: String? = null
     override val connection: Flow<String?> = flowOf(null)
