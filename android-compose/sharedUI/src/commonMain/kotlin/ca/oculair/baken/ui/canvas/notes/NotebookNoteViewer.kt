@@ -38,7 +38,7 @@ import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 /** The note view of a notebook-backed canvas. */
-val NOTEBOOK_NOTE_VIEWER_ID = CanvasDocumentViewerId("note")
+internal val NOTEBOOK_NOTE_VIEWER_ID = CanvasDocumentViewerId("note")
 
 internal const val NOTEBOOK_NOTE_MISSING_TAG = "notebook-note-viewer-missing"
 internal const val NOTEBOOK_NOTE_FAILED_TAG = "notebook-note-viewer-failed"
