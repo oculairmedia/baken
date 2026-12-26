@@ -83,6 +83,42 @@ class PerfLaunch:
     extra: list[str]
     home: pathlib.Path
     env: dict[str, str] | None = None
+    cpu_timeline: bool = False
+
+
+class Timeline:
+    """Estimate report edges midway between polls; preserve the raw timestamps too."""
+
+    def __init__(self, launch: PerfLaunch):
+        self.path = launch.evidence / "cpu-timeline.json"
+        if launch.cpu_timeline:
+            self.path.unlink(missing_ok=True)
+        self.enabled = launch.cpu_timeline
+        self.interval = 0.1 if self.enabled else 0.2
+        self.samples = []
+        self.edges = {}
+
+    def observe(self, proc, lines):
+        if not self.enabled or "end_ms" in self.edges:
+            return
+        now = time.monotonic() * 1000
+        previous = self.samples[-1][0] if self.samples else now
+        self.samples.append((now, cpu_ms(proc)))
+        for line in lines:
+            if line == "begin route-walk":
+                self.edges["start_ms"] = (previous + now) / 2
+            if line.startswith("frames route-walk "):
+                self.edges["end_ms"] = (previous + now) / 2
+                data = dict(self.edges, samples=self.samples, columns=["monotonic_ms", "cpu_ms"])
+                self.path.write_text(json.dumps(data) + "\n", encoding="utf-8")
+
+
+def report_lines(report, diagnostic):
+    if not report.exists():
+        return []
+    # Ignore an incomplete append until its newline is visible.
+    text = report.read_text(encoding="utf-8")
+    return (text.rpartition("\n")[0] if diagnostic else text).splitlines()
 
 
 def wait_for_clean_exit(popen: subprocess.Popen) -> None:
@@ -105,6 +141,7 @@ def run_once(launch: PerfLaunch) -> dict:
     proc = psutil.Process(popen.pid)
     created_ms = proc.create_time() * 1000.0
     result: dict = {"frames": {}, "memory": {}, "heap": {}}
+    timeline = Timeline(launch)
     seen = 0
     phase_cpu: dict[str, float] = {}
     deadline = time.monotonic() + launch.timeout
@@ -112,7 +149,8 @@ def run_once(launch: PerfLaunch) -> dict:
         while True:
             if time.monotonic() > deadline:
                 raise RuntimeError(f"no 'done' in the perf report after {launch.timeout:.0f} s")
-            lines = report.read_text(encoding="utf-8").splitlines() if report.exists() else []
+            lines = report_lines(report, timeline.enabled)
+            timeline.observe(proc, lines[seen:])
             for line in lines[seen:]:
                 word = line.split(" ", 1)[0]
                 if word == "first-frame":
@@ -137,7 +175,7 @@ def run_once(launch: PerfLaunch) -> dict:
             seen = len(lines)
             if popen.poll() is not None:
                 raise RuntimeError(f"the app exited with code {popen.returncode} before the session finished")
-            time.sleep(0.2)
+            time.sleep(timeline.interval)
     finally:
         if popen.poll() is None:
             popen.kill()
@@ -312,7 +350,7 @@ def measure_runs(options: argparse.Namespace, exe: pathlib.Path) -> list[dict[st
     for index in range(options.runs):
         evidence = options.evidence / f"run-{index + 1}"
         reference = [reference_workload()] if options.reference_diagnostic else []
-        result = run_once(PerfLaunch(exe, evidence, options.timeout, options.extra, evidence / "home"))
+        result = run_once(PerfLaunch(exe, evidence, options.timeout, options.extra, evidence / "home", cpu_timeline=options.cpu_timeline))
         if options.reference_diagnostic:
             reference.append(reference_workload())
         flat = flatten(result)
@@ -341,6 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--extra", action="append", default=[], help="Extra argument passed to the executable.")
     parser.add_argument("--core-identity-ab", action="store_true", help="Compare the two Rust core activation modes.")
     parser.add_argument("--reference-diagnostic", action="store_true")
+    parser.add_argument("--cpu-timeline", action="store_true", help="Record 100 ms CPU samples through route-walk.")
     options = parser.parse_args(argv)
     if options.runs < 1:
         parser.error("--runs must be positive")

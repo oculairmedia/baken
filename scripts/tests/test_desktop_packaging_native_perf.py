@@ -23,6 +23,22 @@ class NativePerfTests(unittest.TestCase):
     def launch(evidence, extra=()):
         return native_perf.PerfLaunch(evidence / "app", evidence, 1, list(extra), evidence / "home")
 
+    def test_timeline_tracks_report_edges_and_process_cpu(self):
+        with tempfile.TemporaryDirectory() as root:
+            launch = self.launch(pathlib.Path(root))
+            proc = Mock()
+            proc.cpu_times.return_value = argparse.Namespace(user=1, system=0.25)
+            native_perf.Timeline(launch).observe(proc, ["begin route-walk"])
+            proc.cpu_times.assert_not_called()
+            timeline = native_perf.Timeline(native_perf.replace(launch, cpu_timeline=True))
+            with patch.object(native_perf.time, "monotonic", side_effect=[1, 1.1, 1.2]):
+                timeline.observe(proc, [])
+                timeline.observe(proc, ["begin route-walk"])
+                timeline.observe(proc, ["frames route-walk count=20"])
+            data = json.loads((launch.evidence / "cpu-timeline.json").read_text())
+            self.assertEqual([1100, 1250], data["samples"][1])
+            self.assertEqual((1050, 1150), (data["start_ms"], data["end_ms"]))
+
     def test_done_report_requires_clean_process_exit(self):
         for code in (0, 7):
             with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp:
