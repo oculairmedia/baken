@@ -91,7 +91,7 @@ private data class SecretApplyResponse(
  * `oauth_config`, as `connect_provider` or as a relayed `provider.connect` admin_rpc; those are
  * blanked as well. Other frames pass through untouched.
  */
-object AgentSecretsRedaction {
+internal object AgentSecretsRedaction {
     private const val SECRET_LIST_RESPONSE = "secret_list_response"
     private const val SECRET_APPLY = "secret_apply"
     private const val CONNECT_PROVIDER = "connect_provider"
