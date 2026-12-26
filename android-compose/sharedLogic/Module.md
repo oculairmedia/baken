@@ -331,7 +331,7 @@ Context-limit choices, controller state and backend operations. App Server/Iroh 
 
 # Package ca.oculair.baken.data.controller
 
-App Server controller coordination, device status, approval decisions and synchronization budgets. Runtime registration and routed events cross this shared boundary before reaching individual client consumers. Keep process launching and platform UI outside controller policy; bind runtime control through [AppServerController](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller/-app-server-controller/index.html) and status publication through `DeviceStatusRepository`.
+App Server controller coordination, approval decisions and synchronization budgets. Runtime registration and routed events cross this shared boundary before reaching individual client consumers. Keep process launching and platform UI outside controller policy; bind runtime control through [AppServerController](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller/-app-server-controller/index.html).
 
 # Package ca.oculair.baken.data.controller.capability
 
