@@ -871,7 +871,7 @@ Unattended launches of a packaged build (CI smoke runs, GraalVM native-image met
 
 # Package ca.oculair.baken.data.storage
 
-Key/value, secure-settings and content-addressed asset ports. Large payloads can live outside document histories; file-backed implementations are platform bindings rather than universal storage. Keep filesystem and secure-store mechanisms behind effect contracts; implement [KeyValueStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-key-value-store/index.html), [AssetStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-asset-store/index.html), [ImageBlobStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-image-blob-store/index.html) and [SecureSettingsStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-secure-settings-store/index.html) for each host.
+Key/value, secure-settings and content-addressed asset ports. Large payloads can live outside document histories; file-backed implementations are platform bindings rather than universal storage. Keep filesystem and secure-store mechanisms behind effect contracts; implement [KeyValueStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-key-value-store/index.html), [AssetStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-asset-store/index.html) and [SecureSettingsStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-secure-settings-store/index.html) for each host.
 
 # Package ca.oculair.baken.data.stream
 
