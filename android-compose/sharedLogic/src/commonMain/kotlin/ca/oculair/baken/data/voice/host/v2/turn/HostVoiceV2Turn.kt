@@ -59,7 +59,7 @@ object TurnInputKindSerializer :
 
 /** What the person said: final [text] (local recognition), or [audio] (mono 16-bit WAVE, Base64) with an optional local [text] hint. Prints sizes only. */
 @Serializable
-data class TurnInput(
+internal data class TurnInput(
     /** Which of text or audio this is. */
     @SerialName("kind") val kind: TurnInputKind,
     /** The recognised text; required for [TurnInputKind.TEXT]. */
@@ -78,14 +78,14 @@ data class TurnInput(
 
 /** A follow-up inside the bounded follow-up window: the turn it follows. */
 @Serializable
-data class TurnFollowUp(
+internal data class TurnFollowUp(
     /** The previous turn. */
     @SerialName("of_turn") val ofTurn: VoiceTurnId,
 )
 
 /** `voice.v2.turn.start` params. [turnId] is the idempotency key and the journal turn id. */
 @Serializable
-data class TurnStartRequest(
+internal data class TurnStartRequest(
     /** Minted by the client; the same id attaches to the first turn, it never dispatches twice. */
     @SerialName("turn_id") val turnId: VoiceTurnId,
     /** Who the turn is for. */
@@ -98,14 +98,14 @@ data class TurnStartRequest(
 
 /** `voice.v2.turn.cancel` params. */
 @Serializable
-data class TurnCancelRequest(
+internal data class TurnCancelRequest(
     /** The turn to cancel. */
     @SerialName("turn_id") val turnId: VoiceTurnId,
 )
 
 /** `voice.v2.turn.rejoin` params: replay the retained non-audio frames after [afterSeq], then continue live. */
 @Serializable
-data class TurnRejoinRequest(
+internal data class TurnRejoinRequest(
     /** The turn. */
     @SerialName("turn_id") val turnId: VoiceTurnId,
     /** The last `seq` the client applied. */
@@ -114,7 +114,7 @@ data class TurnRejoinRequest(
 
 /** The triage outcome a `decision` frame carries. */
 @Serializable(with = TurnRouteSerializer::class)
-enum class TurnRoute(
+internal enum class TurnRoute(
     /** The wire string. */
     val wire: String,
 ) {
@@ -138,11 +138,11 @@ enum class TurnRoute(
 }
 
 /** Serializer for [TurnRoute]. */
-object TurnRouteSerializer : WireEnumSerializer<TurnRoute>("TurnRoute", TurnRoute.entries, { it.wire }, TurnRoute.UNKNOWN)
+internal object TurnRouteSerializer : WireEnumSerializer<TurnRoute>("TurnRoute", TurnRoute.entries, { it.wire }, TurnRoute.UNKNOWN)
 
 /** The kind of a stream frame. */
 @Serializable(with = TurnEventSerializer::class)
-enum class TurnEvent(
+internal enum class TurnEvent(
     /** The wire string. */
     val wire: String,
 ) {
@@ -175,11 +175,11 @@ enum class TurnEvent(
 }
 
 /** Serializer for [TurnEvent]. */
-object TurnEventSerializer : WireEnumSerializer<TurnEvent>("TurnEvent", TurnEvent.entries, { it.wire }, TurnEvent.UNKNOWN)
+internal object TurnEventSerializer : WireEnumSerializer<TurnEvent>("TurnEvent", TurnEvent.entries, { it.wire }, TurnEvent.UNKNOWN)
 
 /** What a piece of reply text is. */
 @Serializable(with = ReplyRoleSerializer::class)
-enum class ReplyRole(
+internal enum class ReplyRole(
     /** The wire string. */
     val wire: String,
 ) {
@@ -197,11 +197,11 @@ enum class ReplyRole(
 }
 
 /** Serializer for [ReplyRole]. */
-object ReplyRoleSerializer : WireEnumSerializer<ReplyRole>("ReplyRole", ReplyRole.entries, { it.wire }, ReplyRole.UNKNOWN)
+internal object ReplyRoleSerializer : WireEnumSerializer<ReplyRole>("ReplyRole", ReplyRole.entries, { it.wire }, ReplyRole.UNKNOWN)
 
 /** The kind of a typed quick action. */
 @Serializable(with = QuickActionKindSerializer::class)
-enum class QuickActionKind(
+internal enum class QuickActionKind(
     /** The wire string. */
     val wire: String,
 ) {
@@ -225,12 +225,12 @@ enum class QuickActionKind(
 }
 
 /** Serializer for [QuickActionKind]. */
-object QuickActionKindSerializer :
+internal object QuickActionKindSerializer :
     WireEnumSerializer<QuickActionKind>("QuickActionKind", QuickActionKind.entries, { it.wire }, QuickActionKind.UNKNOWN)
 
 /** A typed quick-action result. The sentence that confirms it arrives as `reply_text`; the client composes none. */
 @Serializable
-data class QuickAction(
+internal data class QuickAction(
     /** What was done. */
     @SerialName("kind") val kind: QuickActionKind,
     /** A name the host gave it, for example `pasta timer`. */
@@ -248,7 +248,7 @@ data class QuickAction(
  * Prints no text or audio.
  */
 @Serializable
-data class TurnStreamFrame(
+internal data class TurnStreamFrame(
     /** The frame type, `admin_rpc_stream`. */
     @SerialName("type") val type: String = "admin_rpc_stream",
     /** The request this frame belongs to. */
@@ -297,7 +297,7 @@ data class TurnStreamFrame(
 
 /** How a turn ended. */
 @Serializable(with = TurnOutcomeSerializer::class)
-enum class TurnOutcome(
+internal enum class TurnOutcome(
     /** The wire string. */
     val wire: String,
 ) {
@@ -321,11 +321,12 @@ enum class TurnOutcome(
 }
 
 /** Serializer for [TurnOutcome]. */
-object TurnOutcomeSerializer : WireEnumSerializer<TurnOutcome>("TurnOutcome", TurnOutcome.entries, { it.wire }, TurnOutcome.UNKNOWN)
+internal object TurnOutcomeSerializer :
+    WireEnumSerializer<TurnOutcome>("TurnOutcome", TurnOutcome.entries, { it.wire }, TurnOutcome.UNKNOWN)
 
 /** The final `voice.v2.turn.start` result. */
 @Serializable
-data class TurnSummary(
+internal data class TurnSummary(
     /** The turn. */
     @SerialName("turn_id") val turnId: VoiceTurnId,
     /** The conversation it was created in. */

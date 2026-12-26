@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.flow
  * reports for that segment (the loop then says it could not speak it): the host speaks every
  * sentence it asks to be said, and the client never voices words itself.
  */
-class HostTurnSpeech(private val turns: HostTurns) : StreamingSpeechSynthesizer {
+private class HostTurnSpeech(private val turns: HostTurns) : StreamingSpeechSynthesizer {
     override fun stream(text: VoiceText, speed: SpeechSpeed): Flow<PcmChunk> = failing()
 
     override fun stream(text: VoiceText, speed: SpeechSpeed, tone: ToneCue?): Flow<PcmChunk> = stream(text, speed)

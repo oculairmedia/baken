@@ -16,4 +16,4 @@ fun HostVoiceLink.turnAccess(): HostTurnAccess {
 }
 
 /** A fixed [link] as an access (a direct link for an alpha, or a test). */
-fun HostTurnLink.asAccess(): HostTurnAccess = HostTurnAccess { this }
+private fun HostTurnLink.asAccess(): HostTurnAccess = HostTurnAccess { this }

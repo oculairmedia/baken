@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.voice.audio.opus
 
 /** A packet reconstructed from an Ogg logical stream. */
-data class OggPacket(
+internal data class OggPacket(
     /** Packet bytes. */ val bytes: ByteArray,
     /** Page granule position, or -1 if no packet completed on the page. */ val granulePosition: Long,
     /** True when the packet completed on a page flagged end-of-stream, so its granule is the final one. */
@@ -9,10 +9,10 @@ data class OggPacket(
 )
 
 /** Largest packet [OggOpusReader] reassembles: 64 KiB, above any real Opus packet (at most ~61 KB). */
-const val MAX_OGG_PACKET_BYTES = 65_536
+internal const val MAX_OGG_PACKET_BYTES = 65_536
 
 /** Incremental, CRC-verifying Ogg reader for a single continuous logical stream. */
-class OggOpusReader {
+internal class OggOpusReader {
     private var input = ByteArray(0)
     private var partial = ByteArray(0)
     private var continued = false
@@ -80,7 +80,7 @@ class OggOpusReader {
 }
 
 /** Writes a single logical Ogg stream, one complete packet per page. */
-class OggOpusWriter(private val serial: Int = 1) {
+internal class OggOpusWriter(private val serial: Int = 1) {
     private var sequence = 0
 
     /** Encodes a packet as one Ogg page; [granulePosition] uses 48 kHz Opus units. */

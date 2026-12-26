@@ -6,7 +6,7 @@ import ai.onnxruntime.OrtSession
 import java.nio.FloatBuffer
 
 /** ONNX Runtime inference using CPU execution on Android. */
-object AndroidOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
+internal object AndroidOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
     override fun open(mel: ByteArray, embedding: ByteArray, classifiers: List<ByteArray>): OpenWakeWordInference {
         val environment = OrtEnvironment.getEnvironment()
         val options = OrtSession.SessionOptions()

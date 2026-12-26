@@ -47,7 +47,7 @@ class HostSpeechTranscriber(
  * [SpeechEndpointException]s carrying the voice loop's code. There is nothing to warm: the request
  * rides the host connection that is already open.
  */
-class HostSpeechSynthesizer(
+internal class HostSpeechSynthesizer(
     private val endpoint: HostVoiceEndpoint,
     /**
      * The agent answering the reply being spoken, as its session captured it when the reply started

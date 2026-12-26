@@ -79,7 +79,7 @@ interface SpeakerVerifier {
  * A [SpeakerVerifier] over an opened [model]: Kaldi filterbank features, the model, unit length, on
  * [dispatcher] (the model blocks; one call at a time).
  */
-class ModelSpeakerVerifier(
+internal class ModelSpeakerVerifier(
     private val model: SpeakerEmbeddingModel,
     override val modelId: String = SpeakerModels.MODEL_ID,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,

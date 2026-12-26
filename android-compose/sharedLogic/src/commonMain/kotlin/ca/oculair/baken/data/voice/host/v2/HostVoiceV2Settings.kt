@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 
 /** One agent's wake phrase: hearing the catalog model [modelId] routes the turn to [agentId]. One phrase maps to at most one agent. */
 @Serializable
-data class WakeAssignment(
+internal data class WakeAssignment(
     /** The agent the phrase wakes. */
     @SerialName("agent_id") val agentId: VoiceAgentId,
     /** The catalog model that spots the phrase. */
@@ -21,7 +21,7 @@ data class WakeAssignment(
 
 /** What the decision model needs as input for a hands-free turn. */
 @Serializable(with = TriageInputSerializer::class)
-enum class TriageInput(
+internal enum class TriageInput(
     /** The wire string. */
     val wire: String,
 ) {
@@ -36,18 +36,19 @@ enum class TriageInput(
 }
 
 /** Serializer for [TriageInput] with an unknown fallback. */
-object TriageInputSerializer : WireEnumSerializer<TriageInput>("TriageInput", TriageInput.entries, { it.wire }, TriageInput.UNKNOWN)
+internal object TriageInputSerializer :
+    WireEnumSerializer<TriageInput>("TriageInput", TriageInput.entries, { it.wire }, TriageInput.UNKNOWN)
 
 /** The triage facts a client plans its turns by. */
 @Serializable
-data class VoiceTriageSettings(
+internal data class VoiceTriageSettings(
     /** What the decision model needs. */
     @SerialName("input") val input: TriageInput = TriageInput.TEXT,
 )
 
 /** When the host wants the triaged turn's audio for a live call. */
 @Serializable(with = SeedAudioPolicySerializer::class)
-enum class SeedAudioPolicy(
+internal enum class SeedAudioPolicy(
     /** The wire string. */
     val wire: String,
 ) {
@@ -65,12 +66,12 @@ enum class SeedAudioPolicy(
 }
 
 /** Serializer for [SeedAudioPolicy] with an unknown fallback. */
-object SeedAudioPolicySerializer :
+internal object SeedAudioPolicySerializer :
     WireEnumSerializer<SeedAudioPolicy>("SeedAudioPolicy", SeedAudioPolicy.entries, { it.wire }, SeedAudioPolicy.UNKNOWN)
 
 /** Whether live calls are available and how they take their seed. */
 @Serializable
-data class VoiceLiveSettings(
+internal data class VoiceLiveSettings(
     /** True when the host would start a call now. */
     @SerialName("available") val available: Boolean = false,
     /** When the call needs the triaged turn's audio. */
@@ -82,7 +83,7 @@ data class VoiceLiveSettings(
  * calibration are not here; they never leave the device.
  */
 @Serializable
-data class HostVoiceV2Settings(
+internal data class HostVoiceV2Settings(
     /** The contract version, 2. */
     @SerialName("contract_version") val contractVersion: Int = HostVoiceV2Wire.CONTRACT_VERSION,
     /** Opaque version, changed by every write. */
@@ -104,7 +105,7 @@ data class HostVoiceV2Settings(
  * [wakeAssignments], when present, replaces the whole list.
  */
 @Serializable
-data class HostVoiceV2SettingsWrite(
+internal data class HostVoiceV2SettingsWrite(
     /** The contract version, 2. */
     @SerialName("contract_version") val contractVersion: Int = HostVoiceV2Wire.CONTRACT_VERSION,
     /** The new primary agent; null leaves it unchanged. */
@@ -119,7 +120,7 @@ data class HostVoiceV2SettingsWrite(
 
 /** One model the host offers for wake detection. The bytes come from `voice.v2.wake.asset`. */
 @Serializable
-data class WakeCatalogEntry(
+internal data class WakeCatalogEntry(
     /** The stable identity. */
     @SerialName("model_id") val modelId: WakeModelId,
     /** Display label; not an identity. */
@@ -141,7 +142,7 @@ data class WakeCatalogEntry(
 
 /** `voice.v2.wake.catalog` result. */
 @Serializable
-data class WakeCatalog(
+internal data class WakeCatalog(
     /** The contract version, 2. */
     @SerialName("contract_version") val contractVersion: Int = HostVoiceV2Wire.CONTRACT_VERSION,
     /** The catalog version. */
@@ -152,7 +153,7 @@ data class WakeCatalog(
 
 /** `voice.v2.wake.asset` params: which model, and optionally where to resume. */
 @Serializable
-data class WakeAssetRequest(
+internal data class WakeAssetRequest(
     /** The catalog model. */
     @SerialName("model_id") val modelId: WakeModelId,
     /** Byte offset to resume from; null starts at 0. */
@@ -161,7 +162,7 @@ data class WakeAssetRequest(
 
 /** One `admin_rpc_stream` frame of `voice.v2.wake.asset`. Prints no bytes. */
 @Serializable
-data class WakeAssetFrame(
+private data class WakeAssetFrame(
     /** The frame type, `admin_rpc_stream`. */
     @SerialName("type") val type: String = "admin_rpc_stream",
     /** The request this frame belongs to. */
@@ -180,7 +181,7 @@ data class WakeAssetFrame(
 
 /** The final `voice.v2.wake.asset` result. */
 @Serializable
-data class WakeAssetSummary(
+internal data class WakeAssetSummary(
     /** The model sent. */
     @SerialName("model_id") val modelId: WakeModelId,
     /** Total size in bytes. */

@@ -14,13 +14,13 @@ import kotlin.jvm.JvmInline
  * implements it only as a test double. It is an internal concern of the host: no method of the contract exposes a question
  * or a probability, only the resulting [VoiceDecisionOutcome] as a `decision` frame.
  */
-interface VoiceDecisionModel {
+internal interface VoiceDecisionModel {
     /** Answers every question in [request]. A model that cannot answer returns [VoiceJudgement.Unavailable], never throws for being down. */
     suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement
 }
 
 /** How a question is answered. */
-enum class VoiceQuestionKind {
+internal enum class VoiceQuestionKind {
     /** One probability that the criterion holds (0..1). */
     SCORE,
 
@@ -32,7 +32,7 @@ enum class VoiceQuestionKind {
 }
 
 /** One typed question about an utterance. */
-data class VoiceQuestion(
+internal data class VoiceQuestion(
     /** The question's id, the key of its answer. */
     val id: String,
     /** What is asked. */
@@ -45,7 +45,7 @@ data class VoiceQuestion(
 
 /** A probability from 0 to 1. */
 @JvmInline
-value class VoiceProbability(
+internal value class VoiceProbability(
     /** The probability, within 0..1. */
     val value: Double,
 ) {
@@ -55,7 +55,7 @@ value class VoiceProbability(
 }
 
 /** What the decision model sees. Prints no words. */
-data class VoiceJudgementRequest(
+internal data class VoiceJudgementRequest(
     /** The transcript. */
     val utterance: VoiceText,
     /** The audio of the turn; set only when the settings' triage input is audio. */
@@ -69,7 +69,7 @@ data class VoiceJudgementRequest(
 )
 
 /** The model's answers. */
-sealed interface VoiceJudgement {
+internal sealed interface VoiceJudgement {
     /** Answers by question id; a choice answers per criterion. */
     data class Answered(
         /** The probability of each score or yes-no question. */
@@ -83,13 +83,13 @@ sealed interface VoiceJudgement {
 }
 
 /** Turns a judgement into the route; pure, host tuning rather than a wire fact. */
-fun interface VoiceTriagePolicy {
+internal fun interface VoiceTriagePolicy {
     /** The outcome for [judgement] of the questions the policy asked. */
     fun outcome(judgement: VoiceJudgement, liveAvailable: Boolean): VoiceDecisionOutcome
 }
 
 /** The typed route; the `decision` frame carries its [TurnRoute]. */
-sealed interface VoiceDecisionOutcome {
+internal sealed interface VoiceDecisionOutcome {
     /** The route this outcome puts on the wire. */
     val route: TurnRoute
 
@@ -132,7 +132,7 @@ sealed interface VoiceDecisionOutcome {
  * The loop's own [VoiceDecision] for this outcome, or null when the loop has none yet: [VoiceDecisionOutcome.Ignore] ends the turn
  * with nothing, and [VoiceDecisionOutcome.Escalate] is the escalate-to-call decision the engines add to the loop.
  */
-fun VoiceDecisionOutcome.toVoiceDecision(): VoiceDecision? = when (this) {
+internal fun VoiceDecisionOutcome.toVoiceDecision(): VoiceDecision? = when (this) {
     VoiceDecisionOutcome.Answer, is VoiceDecisionOutcome.Lookup -> VoiceDecision.Respond
     is VoiceDecisionOutcome.QuickAction -> VoiceDecision.Act(
         VoiceActionDecision(
