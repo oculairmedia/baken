@@ -106,7 +106,7 @@ internal fun paletteSections(sections: List<LettaSearchSection>, recent: Palette
 }
 
 /** A recent section of up to [limit] agents titled [title]. */
-data class PaletteRecent(val title: String, val limit: Int)
+internal data class PaletteRecent(val title: String, val limit: Int)
 
 private fun LettaSearchRow.toPickerItem(prefix: String): PickerItem<LettaSearchRow> =
     PickerItem(key = "$prefix-$id", value = this, title = label, trailing = sublabel ?: meta)
@@ -129,7 +129,7 @@ internal fun PaletteRowLeading(row: LettaSearchRow) = LettaSearchRowLeading(row.
  * foot names the keys it answers to.
  */
 @Composable
-fun CommandPalettePane(sources: UnifiedSearchSources, onOpen: (UnifiedSearchHit) -> Unit, onDismiss: () -> Unit) {
+internal fun CommandPalettePane(sources: UnifiedSearchSources, onOpen: (UnifiedSearchHit) -> Unit, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var message by remember { mutableStateOf(MessageSearchSelection()) }
     val results = rememberPaletteResults(sources, query, message = message)

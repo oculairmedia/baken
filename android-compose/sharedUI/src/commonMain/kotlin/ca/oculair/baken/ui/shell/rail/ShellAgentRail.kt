@@ -81,7 +81,7 @@ object ShellAgentRailTags {
  * the other parts. A part the rail does not know draws nothing, and a repeated part is drawn once.
  */
 @Composable
-fun ShellAgentRail(
+internal fun ShellAgentRail(
     state: ShellAgentRailState,
     actions: ShellAgentRailActions,
     modifier: Modifier = Modifier,
@@ -257,7 +257,7 @@ private fun ColumnScope.ShellRailOrbList(entries: List<ShellRailEntry>, actions:
 
 /** Fades whichever edge of the rail list has more to scroll to (about one orb's worth). */
 @Composable
-fun Modifier.railScrollFades(listState: LazyListState): Modifier {
+internal fun Modifier.railScrollFades(listState: LazyListState): Modifier {
     val fade = if (LocalLettaReducedMotion.current) snap<Float>() else tween<Float>(FADE_MS)
     val top by animateFloatAsState(if (listState.canScrollBackward) 1f else 0f, fade, label = "railTopFade")
     val bottom by animateFloatAsState(if (listState.canScrollForward) 1f else 0f, fade, label = "railBottomFade")
@@ -294,7 +294,7 @@ private fun ShellRailOrb(entry: ShellRailEntry, actions: ShellAgentRailActions) 
 
 /** A rail tile: [AgentOrb] with its cached mascot still, so a rail never starts a live scene. */
 @Composable
-fun ShellRailAgentTile(
+internal fun ShellRailAgentTile(
     entry: ShellRailEntry,
     size: Dp,
     cornerRadius: Dp = LettaDimens.Radius.sm,

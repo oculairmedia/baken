@@ -26,7 +26,7 @@ import ca.oculair.baken.ui.components.foundation.LettaBusyBar
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags of the agents page. */
-object AgentsPageTags {
+private object AgentsPageTags {
     const val PAGE = "agents-page"
     const val SHARE_PREVIEW = "agents-page-share-preview"
     const val ERROR = "agents-page-error"
@@ -36,7 +36,7 @@ object AgentsPageTags {
 
 /** Everything the agents page draws. */
 @Immutable
-data class AgentsPageState(
+private data class AgentsPageState(
     /** Every agent as (id, name), in roster order. */
     val agents: List<Pair<String, String>> = emptyList(),
     /** Mascot identities by agent id: those agents show their mascot instead of the gradient orb. */
@@ -57,7 +57,7 @@ data class AgentsPageState(
  * through [LettaRefreshable]). [modifier] carries the host frame's insets.
  */
 @Composable
-fun AgentsPage(
+private fun AgentsPage(
     state: AgentsPageState,
     actions: ShellAgentRailActions,
     modifier: Modifier = Modifier,

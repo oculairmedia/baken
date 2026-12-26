@@ -28,7 +28,7 @@ fun UndoDeleteOverlay(
 }
 
 /** What the bar says: where the chat went, never a recovery the app cannot provide. */
-fun undoDeleteMessage(behavior: ConversationDeleteBehavior): String = when (behavior) {
+internal fun undoDeleteMessage(behavior: ConversationDeleteBehavior): String = when (behavior) {
     ConversationDeleteBehavior.MovesToArchived -> "Moved to Archived"
     ConversationDeleteBehavior.RemovesFromLists -> "Removed from your chats"
     ConversationDeleteBehavior.Permanent -> "Chat deleted"

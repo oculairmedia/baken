@@ -28,7 +28,7 @@ import ca.oculair.baken.ui.shell.tokens.ShellType
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags for [HomeConnectionPanel]. */
-object HomeConnectionPanelTags {
+internal object HomeConnectionPanelTags {
     const val PANEL = "home_connection_panel"
     const val RETRY = "home_connection_retry"
 }
@@ -50,7 +50,7 @@ data class HomeConnectionState(
  * [wordmark]: the one line that says what happened must not sit under a brand lockup.
  */
 @Composable
-fun HomeConnectionPanel(
+internal fun HomeConnectionPanel(
     state: HomeConnectionState,
     onRetryConnection: () -> Unit,
     modifier: Modifier = Modifier,

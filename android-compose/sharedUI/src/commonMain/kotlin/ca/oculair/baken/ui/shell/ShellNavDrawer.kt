@@ -36,7 +36,7 @@ data class ShellNavDrawerActions(
     val panel: ShellAgentPanelActions = ShellAgentPanelActions(),
 )
 
-object ShellNavDrawerTags {
+internal object ShellNavDrawerTags {
     const val DRAWER = "shell-nav-drawer"
 
     /** The rail's tinted surface: the full drawer height, behind the system bars. */
@@ -59,7 +59,7 @@ object ShellNavDrawerTags {
  * stops short of the bars. Desktop and web windows report no insets, so nothing moves there.
  */
 @Composable
-fun ShellNavDrawer(
+internal fun ShellNavDrawer(
     state: ShellNavDrawerState,
     actions: ShellNavDrawerActions,
     modifier: Modifier = Modifier,
@@ -104,7 +104,7 @@ fun ShellNavDrawer(
  * window's edges.
  */
 @Composable
-fun ShellNavDrawerSheet(
+internal fun ShellNavDrawerSheet(
     state: ShellNavDrawerState,
     actions: ShellNavDrawerActions,
     modifier: Modifier = Modifier,

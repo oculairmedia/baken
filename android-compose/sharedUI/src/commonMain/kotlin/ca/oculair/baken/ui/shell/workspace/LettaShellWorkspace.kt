@@ -479,7 +479,7 @@ private fun CompactBody(frame: WorkspaceFrame, inspectors: InspectorHost, floati
  * transition is skipped rather than shortened.
  */
 @Composable
-fun ShellCollapsibleSidebar(
+internal fun ShellCollapsibleSidebar(
     visible: Boolean,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,

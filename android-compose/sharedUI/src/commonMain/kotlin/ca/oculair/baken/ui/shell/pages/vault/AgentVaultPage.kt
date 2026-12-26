@@ -75,7 +75,7 @@ data class AgentVaultPageOptions(
 )
 
 /** Test tags for the shared vault page. */
-object AgentVaultPageTags {
+internal object AgentVaultPageTags {
     const val PAGE = "vault_page"
     const val ADD = "vault_add"
     const val REFRESH = "vault_refresh"

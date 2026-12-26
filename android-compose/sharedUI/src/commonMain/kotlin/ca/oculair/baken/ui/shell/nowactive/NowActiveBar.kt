@@ -69,18 +69,18 @@ data class NowActiveBarActions(
     }
 }
 
-object NowActiveBarTags {
+internal object NowActiveBarTags {
     const val IDENTITY = "now_active_identity"
     const val STOP = "now_active_stop"
     const val BACKGROUND_WORK = "now_active_background_work"
 }
 
 /** A run is live (and so stoppable) while the agent thinks, streams or is being stopped. */
-val NowActiveStatus.isLiveRun: Boolean
+internal val NowActiveStatus.isLiveRun: Boolean
     get() = this == NowActiveStatus.Thinking || this == NowActiveStatus.Streaming || this == NowActiveStatus.Stopping
 
 /** The words under the agent name; empty while idle. */
-val NowActiveStatus.label: String
+private val NowActiveStatus.label: String
     get() = when (this) {
         NowActiveStatus.Idle -> ""
         NowActiveStatus.Thinking -> "thinking…"
@@ -94,7 +94,7 @@ val NowActiveStatus.label: String
  * over the agent name and live status. Clicking anywhere brings the pinned conversation on screen.
  */
 @Composable
-fun NowActiveIdentity(state: NowActiveBarState, actions: NowActiveBarActions, modifier: Modifier = Modifier) {
+internal fun NowActiveIdentity(state: NowActiveBarState, actions: NowActiveBarActions, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
@@ -153,7 +153,7 @@ private fun AgentStatusLine(state: NowActiveBarState) {
  * while a run is live).
  */
 @Composable
-fun NowActiveRunControls(state: NowActiveBarState, actions: NowActiveBarActions, modifier: Modifier = Modifier) {
+internal fun NowActiveRunControls(state: NowActiveBarState, actions: NowActiveBarActions, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,

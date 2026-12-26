@@ -13,7 +13,7 @@ import kotlin.time.Instant
 
 /** One agent's conversations on the fleet conversations page, headed by the agent's name. */
 @Immutable
-data class ConversationsPageGroup(
+internal data class ConversationsPageGroup(
     val agentId: String,
     val agentName: String,
     val rows: List<ShellConversationRowModel>,
@@ -25,7 +25,7 @@ data class ConversationsPageGroup(
  * the rest are grouped by agent, most recently active agent first.
  */
 @Immutable
-data class ConversationsPageState(
+internal data class ConversationsPageState(
     val pinned: List<ShellConversationRowModel> = emptyList(),
     val groups: List<ConversationsPageGroup> = emptyList(),
     val archiveFilter: ShellArchiveFilter = ShellArchiveFilter.Active,
@@ -44,7 +44,7 @@ data class ConversationsPageState(
  * (open, archive, delete, rename, pin, fork, the archive filter), keyed by conversation id; [rowMenu]
  * adds host entries after a row's shared menu (Android's conversation inspector).
  */
-data class ConversationsPageActions(
+internal data class ConversationsPageActions(
     val conversations: ShellAgentPanelActions = ShellAgentPanelActions(),
     /** Reloads the conversations: the error's Retry, the pull on touch, the refresh on a pointer host. */
     val onReload: () -> Unit = {},
@@ -54,7 +54,7 @@ data class ConversationsPageActions(
 )
 
 /** What a host knows about the fleet's conversations, in platform-neutral terms. */
-data class ConversationsPageInput(
+internal data class ConversationsPageInput(
     /** Every conversation, most recent first; [ChatConversationSummary.agentId] groups them. */
     val conversations: List<ChatConversationSummary> = emptyList(),
     val archiveFilter: ShellArchiveFilter = ShellArchiveFilter.Active,
@@ -67,7 +67,7 @@ data class ConversationsPageInput(
 )
 
 /** Pure mapping from [ConversationsPageInput] to [ConversationsPageState]. */
-object ConversationsPageMapping {
+internal object ConversationsPageMapping {
     fun state(input: ConversationsPageInput, now: Instant): ConversationsPageState {
         val timeLabel = { raw: String -> TimeLabels.ageLabel(raw, now) }
         val marks = ShellConversationMarks(pinnedIds = input.pinnedIds)

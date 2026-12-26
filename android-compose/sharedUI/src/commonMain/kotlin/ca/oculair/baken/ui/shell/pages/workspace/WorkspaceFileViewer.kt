@@ -52,7 +52,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
  * wide window, a bottom card on a phone.
  */
 @Composable
-fun WorkspaceFileViewer(
+internal fun WorkspaceFileViewer(
     state: WorkspaceFileViewerState,
     actions: WorkspaceFileViewerActions,
     modifier: Modifier = Modifier,
@@ -78,7 +78,7 @@ fun WorkspaceFileViewer(
 }
 
 /** Test tags for the shared file viewer. */
-object WorkspaceFileViewerTags {
+internal object WorkspaceFileViewerTags {
     const val VIEWER = "workspace_file_viewer"
     const val TEXT = "workspace_file_viewer_text"
     const val PLACEHOLDER = "workspace_file_viewer_placeholder"

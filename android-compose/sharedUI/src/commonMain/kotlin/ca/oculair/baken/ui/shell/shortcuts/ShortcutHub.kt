@@ -88,7 +88,7 @@ class ShortcutHub {
 val LocalShortcutHub = staticCompositionLocalOf { ShortcutHub() }
 
 @Composable
-fun ProvideShortcutHub(content: @Composable () -> Unit) {
+internal fun ProvideShortcutHub(content: @Composable () -> Unit) {
     val hub = remember { ShortcutHub() }
     val textInput = remember { Modifier.shortcutTextInput() }
     CompositionLocalProvider(

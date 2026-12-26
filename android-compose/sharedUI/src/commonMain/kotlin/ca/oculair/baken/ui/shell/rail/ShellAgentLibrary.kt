@@ -49,7 +49,7 @@ import ca.oculair.baken.ui.shell.ShellRowMenus
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags of the expanded rail's agent library. */
-object ShellAgentLibraryTags {
+private object ShellAgentLibraryTags {
     const val LIST = "shell-agent-library"
     const val SEARCH = "shell-agent-library-search"
 }
@@ -68,7 +68,7 @@ data class ShellLibraryRailState(
  * expanded to [ShellAgentLibrary]. Each orb keeps its agent's mascot (or gradient orb).
  */
 @Composable
-fun ShellLibraryRail(state: ShellLibraryRailState, actions: ShellAgentRailActions, modifier: Modifier = Modifier) {
+internal fun ShellLibraryRail(state: ShellLibraryRailState, actions: ShellAgentRailActions, modifier: Modifier = Modifier) {
     // The expanded library is the complete roster, including the focused agent, and marks the
     // focused row. In the collapsed rail the focused agent is already represented by its panel.
     val groups = remember(state.agents, state.focus) {
@@ -112,7 +112,7 @@ private fun railEntries(agents: List<Pair<String, String>>, focus: ShellRailFocu
  * menu is the orb's (right-click on pointer, long-press on touch).
  */
 @Composable
-fun ColumnScope.ShellAgentLibrary(groups: List<AgentRailGroup>, entries: List<ShellRailEntry>, actions: ShellAgentRailActions) {
+internal fun ColumnScope.ShellAgentLibrary(groups: List<AgentRailGroup>, entries: List<ShellRailEntry>, actions: ShellAgentRailActions) {
     var query by rememberSaveable { mutableStateOf("") }
     val needle = query.trim()
     // Entries carry the unfiltered position's colour, so identities stay stable while filtering.
@@ -185,7 +185,7 @@ private fun LibraryAgentTile(entry: ShellRailEntry) {
  * Light-dismiss for the expanded library: any press to the right of the rail collapses it.
  * Observed without consuming, so the press still lands on whatever was clicked.
  */
-fun Modifier.railLightDismiss(expanded: Boolean, onDismiss: () -> Unit): Modifier =
+internal fun Modifier.railLightDismiss(expanded: Boolean, onDismiss: () -> Unit): Modifier =
     pointerInput(expanded) {
         if (!expanded) return@pointerInput
         awaitPointerEventScope {

@@ -118,7 +118,7 @@ fun rememberShellTimelineConversationList(
 /** Projects the committed exact target to the timeline without writing chat emissions back to focus. */
 @Suppress("UNUSED_PARAMETER")
 @Composable
-fun SyncTimelineConversations(
+internal fun SyncTimelineConversations(
     workspace: ShellWorkspaceState,
     owner: TimelineConversations?,
     session: String,

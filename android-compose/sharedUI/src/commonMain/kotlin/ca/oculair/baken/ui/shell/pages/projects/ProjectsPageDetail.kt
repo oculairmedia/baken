@@ -34,7 +34,7 @@ import ca.oculair.baken.ui.settings.SettingsSection
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Row keys inside the project detail and the form, for tests (the settings rows tag by key). */
-object ProjectDetailKeys {
+internal object ProjectDetailKeys {
     const val OPEN_CHAT = "project-open-chat"
     const val BUG_REPORT = "project-bug-report"
     const val PROVISION = "project-provision"
