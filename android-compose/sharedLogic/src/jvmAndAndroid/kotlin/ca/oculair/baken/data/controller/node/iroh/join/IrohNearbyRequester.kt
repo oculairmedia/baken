@@ -23,7 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-class IrohNearbyRequester(
+private class IrohNearbyRequester(
     private val connect: suspend (EndpointAddr, ByteArray) -> Connection,
     private val selectedAddress: EndpointAddr,
     private val selectedHost: JoinNodeId,
