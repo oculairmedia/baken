@@ -35,12 +35,12 @@ class MessageMappingState {
     internal fun toolNameForCall(callId: String?): String? = callId?.let { toolCallsById[it]?.name }
 }
 
-fun List<LettaMessage>.mapToAppMessages(): List<AppMessage> {
+private fun List<LettaMessage>.mapToAppMessages(): List<AppMessage> {
     val state = MessageMappingState()
     return mapNotNull { it.mapToAppMessage(state) }
 }
 
-fun LettaMessage.mapToAppMessage(state: MessageMappingState): AppMessage? {
+private fun LettaMessage.mapToAppMessage(state: MessageMappingState): AppMessage? {
     return when (this) {
         is UserMessage -> AppMessage(
             id = id,
