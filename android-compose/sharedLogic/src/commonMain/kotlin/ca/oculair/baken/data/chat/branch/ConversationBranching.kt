@@ -33,7 +33,7 @@ data class EditBranch(val conversation: Conversation, val prompt: BranchDraft) {
 }
 
 /** A fork or edit that cannot run, with a message fit to show the user. */
-class BranchUnavailableException(message: String) : IllegalStateException(message)
+internal class BranchUnavailableException(message: String) : IllegalStateException(message)
 
 /** How [ConversationBranching] reaches the backend. */
 data class BranchBackend(
