@@ -12,10 +12,10 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /** Encoder-boundary secret input, kept in a leaf package so the voice setup writes share it. */
-typealias SecretWriteValue = ca.oculair.baken.data.rpcwire.SecretWriteValue
+internal typealias SecretWriteValue = ca.oculair.baken.data.rpcwire.SecretWriteValue
 
 /** Write-only custom-header values; only header names are safe to inspect. */
-class SecretHeadersWriteValue(headers: Map<String, String>) {
+internal class SecretHeadersWriteValue(headers: Map<String, String>) {
     private val values = headers.toMap()
 
     val names: Set<String> get() = values.keys
@@ -30,7 +30,7 @@ class SecretHeadersWriteValue(headers: Map<String, String>) {
  * secret inputs have no generated equality, hash, copy, or component methods.
  */
 @Serializable(with = CreateProviderInstanceCommandDtoSerializer::class)
-class CreateProviderInstanceCommandDto(
+internal class CreateProviderInstanceCommandDto(
     val hostId: String,
     val definitionId: String,
     val displayName: String,
@@ -55,7 +55,7 @@ class CreateProviderInstanceCommandDto(
             "initialApiKey=${initialApiKey ?: "null"}, customHeaders=${customHeaders ?: "none"})"
 }
 
-object CreateProviderInstanceCommandDtoSerializer : KSerializer<CreateProviderInstanceCommandDto> {
+private object CreateProviderInstanceCommandDtoSerializer : KSerializer<CreateProviderInstanceCommandDto> {
     override val descriptor = buildClassSerialDescriptor("CreateProviderInstanceCommandDto") {
         element<Int>("contract_version")
         element<String>("host_id")
@@ -91,7 +91,7 @@ private object SecretHeaderMapSerializer : KSerializer<Map<String, String>> by
 
 /** Non-secret provider metadata update. Header values use a separate credential mutation path. */
 @Serializable
-data class UpdateProviderInstanceCommandDto(
+internal data class UpdateProviderInstanceCommandDto(
     @SerialName("contract_version") val contractVersion: Int = PROVIDER_MANAGEMENT_CONTRACT_VERSION,
     @SerialName("host_id") val hostId: String,
     @SerialName("instance_id") val instanceId: String,
@@ -108,7 +108,7 @@ data class UpdateProviderInstanceCommandDto(
 
 /** Write-only credential replacement with no generated value semantics. */
 @Serializable(with = ReplaceProviderCredentialCommandDtoSerializer::class)
-class ReplaceProviderCredentialCommandDto(
+internal class ReplaceProviderCredentialCommandDto(
     val hostId: String,
     val instanceId: String,
     val expectedRevision: String? = null,
@@ -123,7 +123,7 @@ class ReplaceProviderCredentialCommandDto(
             "instanceId=$instanceId, expectedRevision=$expectedRevision, apiKey=$apiKey)"
 }
 
-object ReplaceProviderCredentialCommandDtoSerializer : KSerializer<ReplaceProviderCredentialCommandDto> {
+private object ReplaceProviderCredentialCommandDtoSerializer : KSerializer<ReplaceProviderCredentialCommandDto> {
     override val descriptor = buildClassSerialDescriptor("ReplaceProviderCredentialCommandDto") {
         element<Int>("contract_version")
         element<String>("host_id")
@@ -148,7 +148,7 @@ object ReplaceProviderCredentialCommandDtoSerializer : KSerializer<ReplaceProvid
 }
 
 @Serializable
-data class ClearProviderCredentialCommandDto(
+internal data class ClearProviderCredentialCommandDto(
     @SerialName("contract_version") val contractVersion: Int = PROVIDER_MANAGEMENT_CONTRACT_VERSION,
     @SerialName("host_id") val hostId: String,
     @SerialName("instance_id") val instanceId: String,
@@ -156,7 +156,7 @@ data class ClearProviderCredentialCommandDto(
 )
 
 @Serializable(with = ModelVisibilityWireValueSerializer::class)
-sealed interface ModelVisibilityWireValue {
+internal sealed interface ModelVisibilityWireValue {
     val wireValue: String
 
     data object Visible : ModelVisibilityWireValue { override val wireValue = "visible" }
@@ -174,7 +174,7 @@ sealed interface ModelVisibilityWireValue {
     }
 }
 
-object ModelVisibilityWireValueSerializer : KSerializer<ModelVisibilityWireValue> {
+private object ModelVisibilityWireValueSerializer : KSerializer<ModelVisibilityWireValue> {
     override val descriptor = kotlinx.serialization.descriptors.PrimitiveSerialDescriptor(
         "ModelVisibilityWireValue",
         kotlinx.serialization.descriptors.PrimitiveKind.STRING,
@@ -192,7 +192,7 @@ object ModelVisibilityWireValueSerializer : KSerializer<ModelVisibilityWireValue
 }
 
 @Serializable
-data class SetModelVisibilityCommandDto(
+internal data class SetModelVisibilityCommandDto(
     @SerialName("contract_version") val contractVersion: Int = PROVIDER_MANAGEMENT_CONTRACT_VERSION,
     @SerialName("host_id") val hostId: String,
     @SerialName("route_id") val routeId: String,
@@ -201,7 +201,7 @@ data class SetModelVisibilityCommandDto(
 )
 
 @Serializable
-data class SetProviderEnabledCommandDto(
+internal data class SetProviderEnabledCommandDto(
     @SerialName("contract_version") val contractVersion: Int = PROVIDER_MANAGEMENT_CONTRACT_VERSION,
     @SerialName("host_id") val hostId: String,
     @SerialName("instance_id") val instanceId: String,
@@ -210,7 +210,7 @@ data class SetProviderEnabledCommandDto(
 )
 
 @Serializable
-data class DeleteProviderInstanceCommandDto(
+internal data class DeleteProviderInstanceCommandDto(
     @SerialName("contract_version") val contractVersion: Int = PROVIDER_MANAGEMENT_CONTRACT_VERSION,
     @SerialName("host_id") val hostId: String,
     @SerialName("instance_id") val instanceId: String,
@@ -218,7 +218,7 @@ data class DeleteProviderInstanceCommandDto(
 )
 
 @Serializable
-data class ProviderMutationResponseDto(
+internal data class ProviderMutationResponseDto(
     @SerialName("contract_version") val contractVersion: Int,
     @SerialName("success") val success: Boolean,
     @SerialName("revision") val revision: String? = null,
