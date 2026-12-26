@@ -51,7 +51,7 @@ import ca.oculair.baken.ui.shell.header.rememberUnifiedSearch
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags of the command palette and the quick-query bar. */
-object CommandPaletteTags {
+internal object CommandPaletteTags {
     const val PANE = "command-palette"
     const val SEARCH = "command-palette-search"
     const val ROW_PREFIX = "command-palette-row-"
