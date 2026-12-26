@@ -120,6 +120,43 @@ class RunStatusLineUiTest {
         onNodeWithTag(RunStatusTestTags.PHASE).assertDoesNotExist()
     }
 
+    /** Runs the line through [steps] of phase and companion, and says after each whether the phase row is drawn. */
+    private fun phaseRows(vararg steps: Pair<LoopPhase?, Boolean>): List<Boolean> {
+        val seen = mutableListOf<Boolean>()
+        runComposeUiTest {
+            var step by mutableStateOf(steps.first())
+            setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = step.first), companionShowing = step.second) } }
+            for (next in steps) {
+                step = next
+                waitForIdle()
+                seen += onAllNodesWithTag(RunStatusTestTags.PHASE).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        return seen
+    }
+
+    /** As logged on a phone: the phase moves on in the very frame in which the companion leaves, just before the turn ends. */
+    @Test
+    fun aPhaseArrivingAsTheCompanionLeavesDrawsNoLine() {
+        val rows = phaseRows(
+            LoopPhase.SendingRequest to true,
+            LoopPhase.ProcessingResponse to false,
+            null to false,
+        )
+        assertEquals(listOf(false, false, false), rows)
+    }
+
+    @Test
+    fun waitingForApprovalIsSaidOnceTheCompanionLeaves() {
+        assertEquals(listOf(false, true), phaseRows(LoopPhase.ExecutingClientTool to true, LoopPhase.WaitingOnApproval to false))
+    }
+
+    @Test
+    fun theNextTurnDecidesAnew() {
+        val rows = phaseRows(LoopPhase.ProcessingResponse to true, null to false, LoopPhase.ProcessingResponse to false)
+        assertEquals(listOf(false, false, true), rows)
+    }
+
     @Test
     fun aRetryCountdownStaysWhileTheCompanionShows() = runComposeUiTest {
         val retry = LiveRetry(attempt = 2, maxAttempts = 5, delayMs = 4_000L, provider = "anthropic", atEpochMs = 10_000L)
