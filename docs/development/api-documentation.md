@@ -245,7 +245,8 @@ The compiler uses the real `hostNative` platform on each host. For ABI compariso
 and updates, the build gives that target one stable label without changing any
 signatures. Each module has a single reference root under `api/`.
 
-Both Linux and Windows API checks gate the required `test` status. Run `apiDump`
+The Windows API check gates the required `test` status, the Linux one the required
+`shared-multiplatform` status. Run `apiDump`
 on either host, review the signature diff, and commit the updated reference.
 CI never updates references itself and
 stops at the first failure. Artifacts may therefore contain only outputs completed
