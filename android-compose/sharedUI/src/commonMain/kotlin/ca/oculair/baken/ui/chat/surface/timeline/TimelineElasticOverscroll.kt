@@ -139,7 +139,6 @@ internal class TimelineElasticOverscroll(
         /** Caps the launch so the spring's peak stays inside the band instead of plateauing on it. */
         internal const val VELOCITY_CAP_FACTOR: Float = 0.72f
         private const val VISIBILITY_THRESHOLD_PX: Float = 0.1f
-        private const val MIN_BOUNCE_VELOCITY: Float = 1f
     }
 }
 

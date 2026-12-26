@@ -49,15 +49,6 @@ class ChatRowRunAlignmentUiTest {
         ).map { it to GroupPosition.None },
     )
 
-    /** A run with no tool calls: its label sits on a line of its own. */
-    private val proseRun = ChatRenderItem.RunBlock(
-        runId = "run-2",
-        messages = listOf(
-            UiMessage(id = "p", role = "assistant", content = "Looking into it.", timestamp = "2026-07-19T12:00:00Z", runId = "run-2"),
-            UiMessage(id = "q", role = "assistant", content = "All done here.", timestamp = "2026-07-19T12:00:04Z", runId = "run-2"),
-        ).map { it to GroupPosition.None },
-    )
-
     /** [opened] runs are in the page's toggle set: the person opened them (zxk2n.37: folded by default). */
     private fun ComposeUiTest.show(
         item: ChatRenderItem,
