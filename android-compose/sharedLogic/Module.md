@@ -1434,7 +1434,7 @@ Internal spring endpoints shared by force tuning and cluster ownership collectio
 
 # Package ca.oculair.baken.data.feed.client
 
-The client of the conversation feed (`docs/reference/contracts/conversation-feed-v1.md`): `FeedTimelineSource` keeps one ordered list of rows per conversation from `feed.subscribe` pages and `feed_delta` pushes, resyncing from its cursor whenever a frame cannot be followed, and applies a cumulative snapshot over its predecessor in place so only the changed row redraws. `FeedFollower` holds the cursor and the rules, `FeedLink` is the part of the host connection it uses, and `FeedTimelineMetrics` counts list replacements and redrawn rows. Keep transport and presentation outside it; it is used only against a host that advertises the feed and its push, and `channelFeedTimelineSource` returns null against any other.
+The client of the conversation feed (`docs/reference/contracts/conversation-feed-v1.md`): `FeedTimelineSource` keeps one ordered list of rows per conversation from `feed.subscribe` pages and `feed_delta` pushes, resyncing from its cursor whenever a frame cannot be followed, and applies a cumulative snapshot over its predecessor in place so only the changed row redraws. `FeedFollower` holds the cursor and the rules, `FeedLink` is the part of the host connection it uses, and `FeedTimelineMetrics` counts list replacements and redrawn rows. Keep transport and presentation outside it; it is used only against a host that advertises the feed and its push, and `channelFeedRows` returns null against any other.
 
 # Package ca.oculair.baken.data.model.notification
 
@@ -1442,7 +1442,7 @@ Internal parsed-notification wire vocabulary. It centralizes the fixed tag expre
 
 # Package ca.oculair.baken.data.feed.channel
 
-The binding of the feed client to a session's channel transport: `channelFeedLink` sends `feed.subscribe` over the connected host's admin RPC and hands the host's `feed_delta` pushes to the client. Keep feed rules outside it.
+The binding of the feed client to a session's channel transport: `ChannelFeedLink` sends `feed.subscribe` over the connected host's admin RPC and hands the host's `feed_delta` pushes to the client. Keep feed rules outside it.
 
 # Package ca.oculair.baken.data.voice.routing
 
