@@ -39,7 +39,8 @@ fun SubagentDualViewHolder.conversationOpener(entries: () -> List<SubagentEntry>
  * The page's [ChatSurfaceHost.openSubagent] with a dual view: a tapped dispatch (or its report, or
  * an agent task's chip above the composer) opens its subagent beside the parent once [entries] name
  * the child's conversation ([subagentViewForDispatch]), found by its tool call or task id, else (a Letta
- * run only, never an external one) by the newest run with the same description. A subagent whose conversation is not known yet opens nothing.
+ * run only, never an external one) by the newest run with the same description.
+ * A subagent whose conversation is not known yet opens nothing.
  */
 internal fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder, entries: () -> List<SubagentEntry>): ChatSurfaceHost =
     copy(

@@ -94,7 +94,12 @@ data class DreamingHostNotes(
  * the platform passes the session's [controller] and its [notes].
  */
 @Composable
-fun DreamingPanelHost(controller: DreamingController, target: DreamTarget, modifier: Modifier = Modifier, notes: DreamingHostNotes = DreamingHostNotes()) {
+fun DreamingPanelHost(
+    controller: DreamingController,
+    target: DreamTarget,
+    modifier: Modifier = Modifier,
+    notes: DreamingHostNotes = DreamingHostNotes()
+) {
     LaunchedEffect(controller, target) { controller.focus(target) }
     val state by controller.state.collectAsState()
     DreamingPanel(state = state, actions = controller, modifier = modifier, notes = notes)
@@ -106,7 +111,12 @@ fun DreamingPanelHost(controller: DreamingController, target: DreamTarget, modif
  * text keep their height, so a run starting or ending never moves the page.
  */
 @Composable
-internal fun DreamingPanel(state: DreamingState, actions: DreamingActions, modifier: Modifier = Modifier, notes: DreamingHostNotes = DreamingHostNotes()) {
+internal fun DreamingPanel(
+    state: DreamingState,
+    actions: DreamingActions,
+    modifier: Modifier = Modifier,
+    notes: DreamingHostNotes = DreamingHostNotes()
+) {
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(LettaDimens.Space.lg).testTag(DreamingTags.PANEL),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
@@ -144,7 +154,12 @@ private fun DreamingOverview(state: DreamingState, actions: DreamingActions, not
 private fun DreamStatus(state: DreamingState, notes: DreamingHostNotes) {
     val live = state.live.firstOrNull()
     Column(Modifier.fillMaxWidth().testTag(DreamingTags.STATUS), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-        Text(live?.let(DreamingStrings::live) ?: DreamingStrings.NOW_IDLE, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            live?.let(DreamingStrings::live) ?: DreamingStrings.NOW_IDLE,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
         // The bar's slot is always there: a dream starting or ending changes only what it draws.
         Box(Modifier.fillMaxWidth().height(LettaDimens.Space.xs)) {
             if (live != null) LettaBusyBar(Modifier.testTag(DreamingTags.PROGRESS))
@@ -184,9 +199,23 @@ private fun RunNow(state: DreamRunNowState, unsupported: String?, onRun: (String
         Hint(unsupported)
         return
     }
-    OutlinedTextField(value = focus, onValueChange = { focus = it }, label = { Text(DreamingStrings.FOCUS) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
-        Button(onClick = { onRun(focus.trim().ifEmpty { null }) }, enabled = !state.starting, modifier = Modifier.testTag(DreamingTags.RUN_NOW)) {
+    OutlinedTextField(
+        value = focus,
+        onValueChange = { focus = it },
+        label = { Text(DreamingStrings.FOCUS) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)
+    ) {
+        Button(
+            onClick = { onRun(focus.trim().ifEmpty { null }) },
+            enabled = !state.starting,
+            modifier = Modifier.testTag(DreamingTags.RUN_NOW)
+        ) {
             Text(if (state.starting) DreamingStrings.STARTING else DreamingStrings.RUN_NOW)
         }
     }

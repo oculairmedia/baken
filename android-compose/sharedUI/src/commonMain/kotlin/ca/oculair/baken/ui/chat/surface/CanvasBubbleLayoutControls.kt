@@ -414,7 +414,8 @@ private fun LayoutSizeSliders(layout: CanvasBubbleLayout, prefs: CanvasBubbleLay
         row = SliderRow(
             label = stringResource(Res.string.chat_surface_bubble_layout_width),
             value = width,
-            valueText = if (width >= CanvasBubbleLayout.COMPOSER_FULL_DP) stringResource(Res.string.chat_surface_bubble_layout_full) else dpText(width),
+            valueText =
+                if (width >= CanvasBubbleLayout.COMPOSER_FULL_DP) stringResource(Res.string.chat_surface_bubble_layout_full) else dpText(width),
             range = CanvasBubbleLayout.COMPOSER_MIN_DP..CanvasBubbleLayout.COMPOSER_FULL_DP,
             tag = BUBBLE_LAYOUT_WIDTH_SLIDER_TAG,
         ),

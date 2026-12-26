@@ -63,7 +63,11 @@ internal fun SubagentRosterList(
         return
     }
     var backgroundShown by rememberSaveable { mutableStateOf(false) }
-    val sections = subagentRosterSections(roster, backgroundShown, SubagentRosterHeaderActions(onClearFinished) { backgroundShown = !backgroundShown })
+    val sections = subagentRosterSections(
+        roster,
+        backgroundShown,
+        SubagentRosterHeaderActions(onClearFinished) { backgroundShown = !backgroundShown }
+    )
     RosterList(
         spec = RosterSpec(
             sections = sections,
