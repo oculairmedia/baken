@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.mapNotNull
  * stops it and releases the microphone. [onDetected] sees the accepted hit itself, so whoever hands the
  * microphone to the ear can start the pre-roll at [WakeWordHit.position].
  */
-class WakeWordActivationSource(
+internal class WakeWordActivationSource(
     private val listener: WakeWordListener,
     /** Told of each accepted hit (which phrase, where in the capture it ended) just before the loop is activated. */
     private val onDetected: (WakeWordHit) -> Unit = {},
