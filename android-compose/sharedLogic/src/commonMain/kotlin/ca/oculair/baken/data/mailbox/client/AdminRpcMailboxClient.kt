@@ -49,7 +49,7 @@ class AdminRpcMailboxClient(
 
 enum class MailboxFolder(val wire: String) { INBOX("inbox"), SENT("sent"), AWAITING("awaiting") }
 
-object MailboxRpc {
+private object MailboxRpc {
     const val LIST = "mailbox.list"
     const val READ = "mailbox.read"
     const val CLAIM = "mailbox.claim"
