@@ -77,31 +77,34 @@ private fun LettaMessage.mapToAppMessage(state: MessageMappingState): AppMessage
         is ToolCallMessage -> mapToolCall(state)
         is ApprovalRequestMessage -> mapApprovalRequest(state)
         is ToolReturnMessage -> mapToolReturn(state)
-        is ApprovalResponseMessage -> AppMessage(
-            id = id,
-            date = date.toInstantOrNow(),
-            messageType = MessageType.APPROVAL_RESPONSE,
-            content = "",
-            runId = runId,
-            stepId = stepId,
-            approvalResponse = ApprovalResponsePayload(
-                requestId = approvalRequestId,
-                approved = approve,
-                reason = reason,
-                approvals = approvals.orEmpty().mapNotNull { approval ->
-                    val callId = approval.toolCallId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    ApprovalDecisionPayload(
-                        callId,
-                        approval.approve,
-                        ApprovalDecisionStatus.fromWire(approval.status),
-                        approval.reason,
-                    )
-                },
-            ),
-        )
+        is ApprovalResponseMessage -> mapApprovalResponse()
         else -> null
     }
 }
+
+private fun ApprovalResponseMessage.mapApprovalResponse(): AppMessage =
+    AppMessage(
+        id = id,
+        date = date.toInstantOrNow(),
+        messageType = MessageType.APPROVAL_RESPONSE,
+        content = "",
+        runId = runId,
+        stepId = stepId,
+        approvalResponse = ApprovalResponsePayload(
+            requestId = approvalRequestId,
+            approved = approve,
+            reason = reason,
+            approvals = approvals.orEmpty().mapNotNull { approval ->
+                val callId = approval.toolCallId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                ApprovalDecisionPayload(
+                    callId,
+                    approval.approve,
+                    ApprovalDecisionStatus.fromWire(approval.status),
+                    approval.reason,
+                )
+            },
+        ),
+    )
 
 private fun ToolCallMessage.mapToolCall(state: MessageMappingState): AppMessage {
     val toolCall = effectiveToolCalls.firstOrNull()

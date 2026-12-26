@@ -7,6 +7,7 @@ import ca.oculair.baken.data.model.EventMessage
 import ca.oculair.baken.data.model.SummaryMessage
 import ca.oculair.baken.data.model.HiddenReasoningMessage
 import ca.oculair.baken.data.model.LettaMessage
+import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.PingMessage
 import ca.oculair.baken.data.model.ReasoningMessage
 import ca.oculair.baken.data.model.StopReason
@@ -46,33 +47,8 @@ sealed class TimelineSyncEvent {
  * Returns null for message types we don't display (pings, stop reasons, etc.).
  */
 internal fun LettaMessage.toTimelineEvent(position: Double, agentId: String? = null): TimelineEvent.Confirmed? {
-    val (type, text) = when (this) {
-        is UserMessage -> TimelineMessageType.USER to content
-        is AssistantMessage -> TimelineMessageType.ASSISTANT to content
-        is ReasoningMessage -> TimelineMessageType.REASONING to reasoning
-        is ToolCallMessage -> TimelineMessageType.TOOL_CALL to renderToolCallContent(effectiveToolCalls)
-        is ApprovalRequestMessage -> TimelineMessageType.TOOL_CALL to renderToolCallContent(effectiveToolCalls)
-        is ToolReturnMessage -> TimelineMessageType.TOOL_RETURN to (toolReturn.funcResponse ?: "")
-        is SystemMessage -> TimelineMessageType.SYSTEM to content
-        // letta-mobile-5s1n: server-emitted error frames render as a
-        // dedicated ERROR bubble so the user gets visible feedback when a
-        // run aborts mid-flight (previously absorbed into UnknownMessage
-        // and silently dropped).
-        is ca.oculair.baken.data.model.ErrorMessage -> TimelineMessageType.ERROR to text
-        // letta-mobile-kr39h: a compaction summary is a divider in the conversation.
-        is SummaryMessage -> if (hasServerId) TimelineMessageType.COMPACTION to summary.orEmpty() else return null
-        else -> return null
-    }
-    val attachments = when (this) {
-        is UserMessage -> this.attachments
-        is AssistantMessage -> this.attachments
-        is SystemMessage -> this.attachments
-        is ToolReturnMessage -> this.attachments
-        is ReasoningMessage, is ToolCallMessage, is ApprovalRequestMessage,
-        is ApprovalResponseMessage, is HiddenReasoningMessage, is EventMessage, is SummaryMessage,
-        is PingMessage, is UnknownMessage, is StopReason, is UsageStatistics,
-        is ca.oculair.baken.data.model.ErrorMessage -> emptyList()
-    }
+    val (type, text) = timelineContent() ?: return null
+    val attachments = timelineAttachments()
     val identity = rowIdentity(type)
     val date = date?.let(::parseTimelineInstantOrNull) ?: timelineNow()
     val toolCallsList = when (this) {
@@ -103,6 +79,42 @@ internal fun LettaMessage.toTimelineEvent(position: Double, agentId: String? = n
         textSeq = identity.textSeq,
     )
 }
+
+private fun LettaMessage.timelineContent(): Pair<TimelineMessageType, String>? =
+    when (this) {
+        is UserMessage -> TimelineMessageType.USER to content
+        is AssistantMessage -> TimelineMessageType.ASSISTANT to content
+        is ReasoningMessage -> TimelineMessageType.REASONING to reasoning
+        is ToolCallMessage -> TimelineMessageType.TOOL_CALL to renderToolCallContent(effectiveToolCalls)
+        is ApprovalRequestMessage -> TimelineMessageType.TOOL_CALL to renderToolCallContent(effectiveToolCalls)
+        is ToolReturnMessage -> TimelineMessageType.TOOL_RETURN to (toolReturn.funcResponse ?: "")
+        else -> otherTimelineContent()
+    }
+
+private fun LettaMessage.otherTimelineContent(): Pair<TimelineMessageType, String>? =
+    when (this) {
+        is SystemMessage -> TimelineMessageType.SYSTEM to content
+        // letta-mobile-5s1n: server-emitted error frames render as a
+        // dedicated ERROR bubble so the user gets visible feedback when a
+        // run aborts mid-flight (previously absorbed into UnknownMessage
+        // and silently dropped).
+        is ca.oculair.baken.data.model.ErrorMessage -> TimelineMessageType.ERROR to text
+        // letta-mobile-kr39h: a compaction summary is a divider in the conversation.
+        is SummaryMessage -> if (hasServerId) TimelineMessageType.COMPACTION to summary.orEmpty() else null
+        else -> null
+    }
+
+private fun LettaMessage.timelineAttachments(): List<MessageContentPart.Image> =
+    when (this) {
+        is UserMessage -> this.attachments
+        is AssistantMessage -> this.attachments
+        is SystemMessage -> this.attachments
+        is ToolReturnMessage -> this.attachments
+        is ReasoningMessage, is ToolCallMessage, is ApprovalRequestMessage,
+        is ApprovalResponseMessage, is HiddenReasoningMessage, is EventMessage, is SummaryMessage,
+        is PingMessage, is UnknownMessage, is StopReason, is UsageStatistics,
+        is ca.oculair.baken.data.model.ErrorMessage -> emptyList()
+    }
 
 /** What names a timeline row, all read from the wire; nothing is derived from run ids. */
 private data class RowIdentity(val logicalId: String, val otid: String, val turnId: String?, val textSeq: Int)

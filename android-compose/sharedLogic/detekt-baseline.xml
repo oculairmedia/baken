@@ -21,7 +21,6 @@
     <ID>CyclomaticComplexMethod:TimelineHydrationReducer.kt$TimelineHydrationReducer$private fun collapseReconcileFinalSupersets( conversationId: String, events: List&lt;TimelineEvent&gt;, ): List&lt;TimelineEvent&gt;</ID>
     <ID>CyclomaticComplexMethod:TimelineSemanticBodyWindow.kt$TimelineSemanticBodyWindow.Parser$suspend fun scalar(): Int</ID>
     <ID>CyclomaticComplexMethod:TimelineStreamReducer.kt$fun reduceStreamFrame(input: TimelineReducerInput): TimelineReducerOutput</ID>
-    <ID>CyclomaticComplexMethod:TimelineSyncModels.kt$fun LettaMessage.toTimelineEvent(position: Double, agentId: String? = null): TimelineEvent.Confirmed?</ID>
     <ID>CyclomaticComplexMethod:TimelineSyncReconcile.kt$private fun Timeline.findRecentContentSupersetIndex(incoming: TimelineEvent.Confirmed): Int?</ID>
     <ID>CyclomaticComplexMethod:TimelineSyncReconcile.kt$private fun Timeline.findRecentSameRealRunAssistantIndex(incoming: TimelineEvent.Confirmed): Int?</ID>
     <ID>CyclomaticComplexMethod:TimelineSyncStreamSubscriber.kt$internal suspend fun runStreamSubscriber( conversationId: String, messageApi: TimelineTransport, activeStreamCount: TimelineAtomicCounter, events: MutableSharedFlow&lt;TimelineSyncEvent&gt;, seenRunIds: TimelineSeenRunTracker, streamSilenceTimeoutMs: Long, reconcileForExternalRun: suspend (String) -&gt; Unit, ingestStreamEvent: suspend (LettaMessage) -&gt; Unit, setStreamActive: suspend (Boolean) -&gt; Unit, )</ID>
@@ -51,7 +50,6 @@
     <ID>LargeClass:TimelineStreamReducerTest.kt$TimelineStreamReducerTest</ID>
     <ID>LargeClass:TimelineSyncLoop.kt$TimelineSyncLoop</ID>
     <ID>LongMethod:A2uiProtocol.kt$fun decodeA2uiMessagesLenient(json: Json, raw: String): List&lt;A2uiMessage&gt;?</ID>
-    <ID>LongMethod:ApiToDomainMessageMapper.kt$fun LettaMessage.mapToAppMessage(state: MessageMappingState): AppMessage?</ID>
     <ID>LongMethod:AppServerCommandRetryClass.kt$AppServerCommandRetryClass.Companion$fun of(command: AppServerCommand): AppServerCommandRetryClass</ID>
     <ID>LongMethod:AppServerDeviceStatusTest.kt$AppServerDeviceStatusTest$@Test fun decodesFullGolden032DeviceStatus()</ID>
     <ID>LongMethod:AppServerRuntimeEventMapper.kt$AppServerRuntimeEventMapper$open fun map(command: TurnCommand, received: AppServerReceivedFrame): List&lt;RuntimeEventDraft&gt;</ID>
