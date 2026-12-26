@@ -44,7 +44,6 @@ data class CardGroupItem(
 
 class CardGroupScope {
     internal val items = mutableListOf<CardGroupItem>()
-
     fun item(
         onClick: (() -> Unit)? = null,
         modifier: Modifier = Modifier,

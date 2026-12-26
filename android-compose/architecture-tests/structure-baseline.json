@@ -488,7 +488,6 @@
     "ca.oculair.baken.ui.agenteditor -> ca.oculair.baken.ui.runtime",
     "ca.oculair.baken.ui.agenteditor -> ca.oculair.baken.ui.settings",
     "ca.oculair.baken.ui.agenteditor -> ca.oculair.baken.ui.shell.header",
-    "ca.oculair.baken.ui.agenteditor -> ca.oculair.baken.ui.shell.scaffold",
     "ca.oculair.baken.ui.agenteditor -> ca.oculair.baken.ui.theme",
     "ca.oculair.baken.ui.canvas -> ca.oculair.baken.data.canvas",
     "ca.oculair.baken.ui.canvas -> ca.oculair.baken.data.canvas.compose",
@@ -572,7 +571,6 @@
     "ca.oculair.baken.ui.chat.surface -> ca.oculair.baken.ui.components",
     "ca.oculair.baken.ui.chat.surface -> ca.oculair.baken.ui.host",
     "ca.oculair.baken.ui.chat.surface -> ca.oculair.baken.ui.mascot",
-    "ca.oculair.baken.ui.chat.surface -> ca.oculair.baken.ui.shell.scaffold",
     "ca.oculair.baken.ui.chat.surface -> ca.oculair.baken.ui.shell.shortcuts",
     "ca.oculair.baken.ui.chat.surface -> ca.oculair.baken.ui.theme",
     "ca.oculair.baken.ui.chat.surface.ambient -> ca.oculair.baken.ui.chat.render",
@@ -705,7 +703,6 @@
     "ca.oculair.baken.ui.pairing -> ca.oculair.baken.data.pairing",
     "ca.oculair.baken.ui.pairing -> ca.oculair.baken.data.repository.modelcontrol",
     "ca.oculair.baken.ui.pairing -> ca.oculair.baken.ui.shell.header",
-    "ca.oculair.baken.ui.pairing -> ca.oculair.baken.ui.shell.scaffold",
     "ca.oculair.baken.ui.pairing -> ca.oculair.baken.ui.theme",
     "ca.oculair.baken.ui.providers.icons -> ca.oculair.baken.ui.theme",
     "ca.oculair.baken.ui.runtime -> ca.oculair.baken.data.runtime",
@@ -915,7 +912,7 @@
     "ca.oculair.baken.ui.chat.surface.timeline": 58,
     "ca.oculair.baken.ui.host": 55,
     "ca.oculair.baken.ui.mascot": 54,
-    "ca.oculair.baken.ui.theme": 68
+    "ca.oculair.baken.ui.theme": 65
   },
   "schema": 1
 }
