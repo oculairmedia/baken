@@ -12,7 +12,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 
 /** Pure canonical catalog projection. All cache and selection state enters through [CatalogComposerInput]. */
-object CanonicalCatalogComposer {
+internal object CanonicalCatalogComposer {
 
     fun compose(input: CatalogComposerInput): EffectiveCatalogProjection {
         validateInput(input)
