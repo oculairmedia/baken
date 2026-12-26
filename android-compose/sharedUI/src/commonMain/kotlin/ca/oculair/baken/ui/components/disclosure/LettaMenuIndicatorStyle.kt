@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.Color
  * a [tint] when it takes its host's ink ([Color.Unspecified] keeps the emphasis tier's).
  */
 @Immutable
-data class LettaMenuIndicatorStyle(
+internal data class LettaMenuIndicatorStyle(
     val emphasis: ChevronEmphasis = ChevronEmphasis.Neutral,
     val compact: Boolean = true,
     val tint: Color = Color.Unspecified,
