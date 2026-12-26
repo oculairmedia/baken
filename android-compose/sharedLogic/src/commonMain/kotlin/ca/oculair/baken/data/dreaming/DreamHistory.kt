@@ -50,7 +50,7 @@ data class DreamRunDetail(val run: DreamRun, val files: List<MemfsFileDiff>) {
  * Tells dream commits from the rest of the memory log the way letta-code's own memory viewer does
  * (`/\(reflection\)|🔮|reflection:/i`), and strips the markers for display.
  */
-object DreamCommits {
+internal object DreamCommits {
     private val marker = Regex("""\(reflection\)|🔮|reflection:""", RegexOption.IGNORE_CASE)
     private val conventionalPrefix = Regex("""^\s*([a-z]+)\(reflection\)\s*:\s*""", RegexOption.IGNORE_CASE)
     private const val CRYSTAL_BALL = "🔮"

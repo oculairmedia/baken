@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** The method names of the secret request contract (`docs/reference/contracts/secret-request-v1.md`). */
-object SecretRequestMethods {
+internal object SecretRequestMethods {
     /** Agent: create a request. */
     const val REQUEST: String = "secret.request"
 
@@ -80,21 +80,21 @@ data class SecretRequestRefusal(
 
 /** The params of the calls that name one request (status, get, cancel). */
 @Serializable
-data class SecretRequestRef(
+internal data class SecretRequestRef(
     /** The request. */
     val requestId: SecretRequestId,
 )
 
 /** The list a human's client receives: every request the journal still holds, newest first. */
 @Serializable
-data class SecretRequestList(
+internal data class SecretRequestList(
     /** The requests. */
     val requests: List<SecretRequestRecord>,
 )
 
 /** The result of status, submit and cancel: the agent's receipt, absent while the request is open. */
 @Serializable
-data class SecretRequestReceiptResult(
+internal data class SecretRequestReceiptResult(
     /** The receipt, or null (omitted on the wire) while the request is still open. */
     val receipt: SecretRequestReceipt? = null,
 )

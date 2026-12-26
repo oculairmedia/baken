@@ -12,7 +12,7 @@ package ca.oculair.baken.data.storage
  * identical images across messages. The store is conversation-scoped; each
  * conversation's blobs live in a sidecar directory next to messages.jsonl.
  */
-interface ImageBlobStore {
+private interface ImageBlobStore {
     /**
      * Persist image bytes to the blob store and return a resolvable ref.
      * The returned ref is a content-addressed pointer (e.g. "sha256:<hex>")

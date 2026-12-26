@@ -3,7 +3,7 @@ package ca.oculair.baken.data.commands
 import ca.oculair.baken.data.transport.appserver.AppServerClient
 
 /** Native-client compatibility constructor; session graphs own the shared adapter. */
-class AppServerSlashCommandApi(
+internal class AppServerSlashCommandApi(
     client: AppServerClient,
     supportedCommandsProvider: (suspend (String) -> List<String>)? = null,
     requestId: (String) -> String = { "cmd-$it" },
@@ -18,6 +18,6 @@ typealias SlashCommandsApi = ca.oculair.baken.data.commands.api.SlashCommandsApi
 /** A command advertised by the host. */
 typealias AgentSlashCommand = ca.oculair.baken.data.commands.api.AgentSlashCommand
 /** Descriptions for advertised command names. */
-typealias AppServerCommandDescriptions = ca.oculair.baken.data.commands.api.AppServerCommandDescriptions
+internal typealias AppServerCommandDescriptions = ca.oculair.baken.data.commands.api.AppServerCommandDescriptions
 
 internal typealias SlashCommandsResponse = ca.oculair.baken.data.commands.api.SlashCommandsResponse

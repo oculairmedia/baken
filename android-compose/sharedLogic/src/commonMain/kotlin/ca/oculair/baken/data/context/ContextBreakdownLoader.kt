@@ -158,7 +158,7 @@ class ContextBreakdownLoader(
 internal const val BREAKDOWN_REFRESH_QUIET_MS = 10_000L
 
 /** The breakdown a [ContextBreakdownState] holds for [request], when it holds one. */
-fun ContextBreakdownState.overviewFor(request: ContextBreakdownRequest?): ContextWindowOverview? =
+internal fun ContextBreakdownState.overviewFor(request: ContextBreakdownRequest?): ContextWindowOverview? =
     (this as? ContextBreakdownState.Loaded)?.takeIf {
         request == null || (it.request.agentId == request.agentId && it.request.conversationId == request.conversationId)
     }?.overview

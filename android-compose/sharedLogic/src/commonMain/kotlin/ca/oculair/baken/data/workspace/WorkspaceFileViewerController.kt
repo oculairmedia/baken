@@ -43,7 +43,7 @@ fun interface WorkspaceFileOpener {
 data class WorkspaceFileRequest(val path: String, val lines: IntRange? = null)
 
 /** Pure transitions of [WorkspaceFileViewerState]; a read for a file no longer open is dropped. */
-object WorkspaceFileViewerReducer {
+internal object WorkspaceFileViewerReducer {
     fun opening(path: String, lines: IntRange? = null): WorkspaceFileViewerState =
         WorkspaceFileViewerState(path = path, loading = true, lines = lines)
 

@@ -6,9 +6,9 @@ package ca.oculair.baken.data.memory
  * `category*` theme color; the categorization itself lives here so desktop and
  * mobile agree on which block is which color.
  */
-enum class MemoryCategory { Persona, Human, Onboarding, Project, Archival }
+internal enum class MemoryCategory { Persona, Human, Onboarding, Project, Archival }
 
-object MemoryCategories {
+internal object MemoryCategories {
     /**
      * Classify a block by its label. Labels are matched case-insensitively and
      * by substring so common variants ("human", "user_profile", "project_x")

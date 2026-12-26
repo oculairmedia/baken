@@ -3,7 +3,7 @@ package ca.oculair.baken.data.secrets.request
 import kotlin.time.Instant
 
 /** Something that happens to a request; [SecretRequestLifecycle.apply] decides whether it may. */
-sealed interface SecretRequestEvent {
+internal sealed interface SecretRequestEvent {
     /** The human submitted a value and the host starts writing it: pending to submitting. */
     data object Claim : SecretRequestEvent
 
@@ -27,7 +27,7 @@ sealed interface SecretRequestEvent {
 }
 
 /** Why [SecretRequestLifecycle.apply] refused an event. */
-enum class TransitionRefusal {
+internal enum class TransitionRefusal {
     /** The event needs a pending request and this one is not pending. */
     NOT_PENDING,
 
@@ -42,7 +42,7 @@ enum class TransitionRefusal {
 }
 
 /** The outcome of applying an event to a request. */
-sealed interface SecretRequestTransition {
+internal sealed interface SecretRequestTransition {
     /** The event was allowed; [record] is the request afterwards. */
     data class Applied(
         /** The updated request. */
@@ -69,7 +69,7 @@ sealed interface SecretRequestTransition {
  * Terminal states accept no event, so a request is answered at most once. A pending request whose
  * expiry has passed accepts only [SecretRequestEvent.Expire].
  */
-object SecretRequestLifecycle {
+internal object SecretRequestLifecycle {
     /** Applies [event] to [record] at [now]. */
     fun apply(record: SecretRequestRecord, event: SecretRequestEvent, now: Instant): SecretRequestTransition =
         when (event) {

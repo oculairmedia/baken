@@ -6,7 +6,7 @@ import ca.oculair.baken.data.pairing.QrModules
  * An encoded QR symbol: a square grid of [size] x [size] modules without the quiet zone.
  * Immutable; renderers add the light border (four modules recommended) themselves.
  */
-class QrMatrix internal constructor(
+internal class QrMatrix internal constructor(
     /** Symbol version, 1-40. */
     val version: Int,
     /** Error-correction level the symbol was built with. */
@@ -29,7 +29,7 @@ class QrMatrix internal constructor(
 }
 
 /** Outcome of [QrCodeGenerator.encode]. */
-sealed interface QrEncodeResult {
+internal sealed interface QrEncodeResult {
     /** The content fits; [matrix] is the smallest symbol that holds it at the requested level. */
     data class Encoded(val matrix: QrMatrix) : QrEncodeResult
 

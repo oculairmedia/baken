@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.desktopshell
 
 /** One thing the tab strip's picker can open in a tab: a conversation or a canvas. */
-data class TabPickerItem(
+internal data class TabPickerItem(
     val id: String,
     val title: String,
     val subtitle: String,
@@ -15,7 +15,7 @@ data class TabPickerItem(
  * title or subtitle, case-insensitively, so "canvas mer" finds "Canvas (Meridian)". A blank query
  * keeps every item in its given order (recency, as the host supplies them).
  */
-object TabPickerSearch {
+internal object TabPickerSearch {
     fun filter(items: List<TabPickerItem>, query: String): List<TabPickerItem> {
         val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return items

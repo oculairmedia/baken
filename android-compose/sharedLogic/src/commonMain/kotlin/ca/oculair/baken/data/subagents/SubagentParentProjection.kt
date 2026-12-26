@@ -10,7 +10,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /** Shared fail-closed projection policy for child-attributed parent stream frames. */
-object SubagentParentProjection {
+internal object SubagentParentProjection {
     private data class Utf8ByteLimit(val value: Int)
 
     private data class ProjectionLimits(

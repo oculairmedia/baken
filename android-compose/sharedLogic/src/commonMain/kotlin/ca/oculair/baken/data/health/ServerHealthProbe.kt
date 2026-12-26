@@ -6,7 +6,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerDiscovery
 import ca.oculair.baken.data.transport.appserver.AppServerProbeResult
 
 /** Asks an App Server whether it answers: `AppServerProbe.probe` in production, a fake in tests. */
-fun interface AppServerReachability {
+internal fun interface AppServerReachability {
     suspend fun probe(baseUrl: String, bearerToken: String?): AppServerProbeResult
 }
 
@@ -22,7 +22,7 @@ fun interface AppServerReachability {
  *   reports, not a reason to refuse the tap. Only no answer at all ([AppServerProbeResult.Unavailable])
  *   is [ServerHealthState.OFFLINE], as is an address that is not an App Server URL.
  */
-class ServerHealthProbe(private val appServer: AppServerReachability) {
+internal class ServerHealthProbe(private val appServer: AppServerReachability) {
     suspend fun probe(config: LettaConfig): ServerHealthState {
         if (config.mode == LettaConfig.Mode.LOCAL || config.isIrohBackend()) return ServerHealthState.ONLINE
         val url = config.serverUrl.trim()
@@ -39,5 +39,5 @@ class ServerHealthProbe(private val appServer: AppServerReachability) {
 }
 
 /** Whether the probed server answered at all. */
-fun AppServerProbeResult.toServerHealth(): ServerHealthState =
+private fun AppServerProbeResult.toServerHealth(): ServerHealthState =
     if (this is AppServerProbeResult.Unavailable) ServerHealthState.OFFLINE else ServerHealthState.ONLINE

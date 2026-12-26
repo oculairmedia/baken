@@ -10,7 +10,7 @@ import kotlin.math.min
  * ends, the cluster force's owners, and the node the step never moves. Built untuned (every
  * multiplier 1, springs at [restDefault] and [stiffnessDefault]) for the controller's layout.
  */
-class ForceElements(private val size: Int, private val springs: IntArray, restDefault: Float, stiffnessDefault: Float) {
+internal class ForceElements(private val size: Int, private val springs: IntArray, restDefault: Float, stiffnessDefault: Float) {
     val charge = FloatArray(size) { 1f }
     val gravity = FloatArray(size) { 1f }
     val cluster = FloatArray(size) { 1f }

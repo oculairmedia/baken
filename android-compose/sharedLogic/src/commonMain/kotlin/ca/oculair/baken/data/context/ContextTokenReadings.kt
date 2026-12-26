@@ -43,7 +43,7 @@ fun reduceContextReadings(
  * Whether [frame] leaves its conversation's reading exact (`false`, a provider
  * total), estimated (`true`, a compaction's re-estimate) or untouched (null).
  */
-fun contextReadingEstimate(frame: ServerFrame, readings: Map<ContextReadingKey, Int>): Pair<ContextReadingKey, Boolean>? =
+private fun contextReadingEstimate(frame: ServerFrame, readings: Map<ContextReadingKey, Int>): Pair<ContextReadingKey, Boolean>? =
     when (frame) {
         is ServerFrame.UsageStatistics -> frame.exactReading()?.let { (key, _) -> key to false }
         is ServerFrame.RunActivity -> frame.compactionReading(readings)?.let { (key, _) -> key to true }
