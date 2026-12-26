@@ -51,7 +51,7 @@ data class CommandAnswer(val success: Boolean, val output: String?) {
  * embedded Android runtime) never sends an `execute_command_response`; the delta is its only
  * completion. The stream is subscribed before the command is sent.
  */
-suspend fun AppServerClient.executeCommandAnswer(command: AppServerCommand.ExecuteCommand): CommandAnswer = coroutineScope {
+internal suspend fun AppServerClient.executeCommandAnswer(command: AppServerCommand.ExecuteCommand): CommandAnswer = coroutineScope {
     val streamed = async(start = CoroutineStart.UNDISPATCHED) {
         events.mapNotNull { CommandAnswer.fromSlashEnd(it.frame, command) }.first()
     }
