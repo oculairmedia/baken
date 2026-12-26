@@ -11,7 +11,7 @@ import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
  * service. Voice mode and dictation both listen through it. The Nucleus library declares
  * `RECORD_AUDIO`, the `RecognitionService` query and asks for the permission itself.
  */
-fun androidLocalSpeechRecognizer(context: Context): LocalSpeechRecognizer {
+internal fun androidLocalSpeechRecognizer(context: Context): LocalSpeechRecognizer {
     val app = context.applicationContext
     return NucleusLocalSpeechRecognizer {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(app)
