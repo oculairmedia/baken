@@ -16,7 +16,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
  * subagent. Draws nothing for a Letta subagent.
  */
 @Composable
-fun ExternalAgentBadge(identity: SubagentIdentity, modifier: Modifier = Modifier, testTag: String = EXTERNAL_AGENT_BADGE_TAG) {
+internal fun ExternalAgentBadge(identity: SubagentIdentity, modifier: Modifier = Modifier, testTag: String = EXTERNAL_AGENT_BADGE_TAG) {
     val label = identity.label ?: return
     Surface(
         shape = MaterialTheme.shapes.small,
@@ -34,4 +34,4 @@ fun ExternalAgentBadge(identity: SubagentIdentity, modifier: Modifier = Modifier
 }
 
 /** Default test tag of the badge's label; a list gives each row's badge its own. */
-const val EXTERNAL_AGENT_BADGE_TAG = "external-agent-badge"
+internal const val EXTERNAL_AGENT_BADGE_TAG = "external-agent-badge"

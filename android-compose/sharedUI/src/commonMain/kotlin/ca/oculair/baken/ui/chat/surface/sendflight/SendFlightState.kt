@@ -10,7 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 
 /** Where one flight is in its choreography. */
-enum class SendFlightPhase {
+internal enum class SendFlightPhase {
     /** Sent; the ghost holds at the prompt until its row lays out. */
     Awaiting,
 
@@ -31,7 +31,7 @@ enum class SendFlightPhase {
  * state written by the choreography ([flySendFlight]) and read in layout/draw only.
  */
 @Stable
-class SendFlight internal constructor(
+internal class SendFlight internal constructor(
     val id: Int,
     val text: String,
     val source: Rect,
@@ -74,7 +74,7 @@ class SendFlight internal constructor(
  * gates the send: a flight is decoration over it.
  */
 @Stable
-class SendFlightState {
+internal class SendFlightState {
     var flight: SendFlight? by mutableStateOf(null)
         private set
 
@@ -158,4 +158,4 @@ internal class SendFlightRow(val key: SendFlightRowKey, val bornAt: Int, val tex
 }
 
 /** The page's coordinator; null outside a chat page, where sources and targets do nothing. */
-val LocalSendFlight = staticCompositionLocalOf<SendFlightState?> { null }
+internal val LocalSendFlight = staticCompositionLocalOf<SendFlightState?> { null }

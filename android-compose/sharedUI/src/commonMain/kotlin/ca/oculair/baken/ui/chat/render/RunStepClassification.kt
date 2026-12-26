@@ -14,7 +14,7 @@ import ca.oculair.baken.data.model.UiMessage
  */
 @Composable
 @ReadOnlyComposable
-fun UiMessage.runStepDotColor(): Color = when (runStepDotIcon()) {
+private fun UiMessage.runStepDotColor(): Color = when (runStepDotIcon()) {
     StepDotIcon.Reasoning -> MaterialTheme.colorScheme.tertiary
     StepDotIcon.ToolCall -> MaterialTheme.colorScheme.primary
     StepDotIcon.Approval -> MaterialTheme.colorScheme.secondary

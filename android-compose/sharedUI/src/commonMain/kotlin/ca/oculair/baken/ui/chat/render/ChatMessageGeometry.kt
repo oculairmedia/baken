@@ -14,7 +14,7 @@ import ca.oculair.baken.data.chat.projection.ChatRenderItem
 private const val GeometryFullHashMaxChars = 96
 private const val GeometrySampleWindowChars = 24
 
-data class ChatMessageGeometryBucket(
+internal data class ChatMessageGeometryBucket(
     val renderKey: String,
     val widthPx: Int,
     val densityBucket: Int,
@@ -25,13 +25,13 @@ data class ChatMessageGeometryBucket(
     val expansionHash: Int,
 )
 
-data class ChatRenderItemGeometrySignature(
+internal data class ChatRenderItemGeometrySignature(
     val bucket: ChatMessageGeometryBucket,
     val contentLength: Int,
     val contentHash: Int,
 )
 
-class ChatMessageGeometryState(
+internal class ChatMessageGeometryState(
     private val maxEntries: Int = 240,
 ) {
     init {
@@ -147,7 +147,7 @@ class ChatMessageGeometryState(
     }
 }
 
-fun ChatRenderItem.chatGeometrySignature(
+private fun ChatRenderItem.chatGeometrySignature(
     state: ChatRenderItemState,
     chatMode: String,
     widthPx: Int,

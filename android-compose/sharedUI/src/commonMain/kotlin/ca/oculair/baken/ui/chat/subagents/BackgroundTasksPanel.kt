@@ -50,7 +50,7 @@ object BackgroundTasksTags {
  * subagents in the same states. No header of its own: the hosting pane draws the title and close.
  */
 @Composable
-fun BackgroundTasksPanel(
+internal fun BackgroundTasksPanel(
     subagents: List<SubagentEntry>,
     modifier: Modifier = Modifier,
     onOpenConversation: OpenSubagentConversation? = null,
@@ -192,7 +192,7 @@ fun BackgroundTasksToggle(
  * Draws nothing when nothing runs or the host cannot open the pane ([onOpen] null).
  */
 @Composable
-fun BackgroundTasksLauncher(runningCount: Int, onOpen: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun BackgroundTasksLauncher(runningCount: Int, onOpen: (() -> Unit)?, modifier: Modifier = Modifier) {
     if (onOpen == null || runningCount <= 0) return
     BackgroundTasksToggle(runningCount = runningCount, onClick = onOpen, modifier = modifier)
 }
@@ -204,7 +204,7 @@ fun BackgroundTasksLauncher(runningCount: Int, onOpen: (() -> Unit)?, modifier: 
  * its rows below the orb's band and the orb never covers the prompt bubble resting at the list's
  * top. Zero while the launcher hides (nothing runs, or no pane to open).
  */
-fun backgroundTasksLauncherReserve(showing: Boolean): Dp =
+private fun backgroundTasksLauncherReserve(showing: Boolean): Dp =
     if (showing) LettaDimens.Space.sm + backgroundTasksFloatingToggleHeight else 0.dp
 
 /** The floating toggle's height: the orb between its two [LettaDimens.Space.sm] insets. */

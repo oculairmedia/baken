@@ -155,7 +155,7 @@ internal fun String.toSubagentTodoStatus(): SubagentTodoStatus = when (trim().lo
  * empty/error/content fork and the progress-count math so it can be unit
  * tested directly (no Compose needed).
  */
-fun subagentTodoSheetStateFrom(result: Result<List<SubagentTodo>>): SubagentTodoSheetState =
+internal fun subagentTodoSheetStateFrom(result: Result<List<SubagentTodo>>): SubagentTodoSheetState =
     result.fold(
         onSuccess = { todos ->
             if (todos.isEmpty()) {
@@ -234,7 +234,7 @@ fun SubagentTodoSheetHost(
  *    (zero-duration tween) and the in-progress row icon does not animate.
  */
 @Composable
-fun SubagentTodoSheet(
+internal fun SubagentTodoSheet(
     description: String,
     state: SubagentTodoSheetState,
     onDismiss: () -> Unit,

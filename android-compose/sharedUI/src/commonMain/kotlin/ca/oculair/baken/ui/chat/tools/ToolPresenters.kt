@@ -51,13 +51,13 @@ val LocalToolPresenters = staticCompositionLocalOf { BundledToolPresenters.regis
 
 /** [content] drawing tool calls with [registry]. */
 @Composable
-fun ProvideToolPresenters(registry: ToolPresenterRegistry, content: @Composable () -> Unit) {
+internal fun ProvideToolPresenters(registry: ToolPresenterRegistry, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalToolPresenters provides registry, content = content)
 }
 
 /** What a step line leads with: its verb, followed by its subject when it has one ("Called fetch_issue"). */
 @Composable
-fun ToolStepLine.title(): String {
+internal fun ToolStepLine.title(): String {
     val verb = stringResource(verb.resource)
     val subject = subject ?: return verb
     return stringResource(Res.string.rows_tool_step_label, verb, subject)
@@ -89,18 +89,18 @@ private val ToolVerb.resource: StringResource
     }
 
 /** Which tool steps the person flipped open or closed; null where no host keeps them (each step then keeps its own). */
-val LocalToolStepExpansions = staticCompositionLocalOf<ToolStepExpansions?> { null }
+internal val LocalToolStepExpansions = staticCompositionLocalOf<ToolStepExpansions?> { null }
 
 /** [content] remembering tool step expansions in [settings], across reloads. */
 @Composable
-fun ProvideToolStepExpansions(settings: SecureSettingsStore, content: @Composable () -> Unit) {
+internal fun ProvideToolStepExpansions(settings: SecureSettingsStore, content: @Composable () -> Unit) {
     val expansions = remember(settings) { ToolStepExpansions(settings) }
     CompositionLocalProvider(LocalToolStepExpansions provides expansions, content = content)
 }
 
 /** Several steps' label: their [activities] joined in order, its first letter capitalised ("Explored files, ran commands"). */
 @Composable
-fun groupLabel(activities: List<ToolActivity>): String {
+internal fun groupLabel(activities: List<ToolActivity>): String {
     val separator = stringResource(Res.string.rows_steps_join, "", "")
     val phrases = activities.map { stringResource(it.phrase) }
     return phrases.joinToString(separator).replaceFirstChar { it.uppercaseChar() }

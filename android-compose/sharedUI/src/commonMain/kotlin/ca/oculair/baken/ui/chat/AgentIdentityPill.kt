@@ -50,7 +50,7 @@ internal object AgentIdentityPillTestTags {
  * The header also draws its search field inside it.
  */
 @Composable
-fun AgentPillSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun AgentPillSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     PillSurface(modifier, compact = false, content)
 }
 
