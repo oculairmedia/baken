@@ -51,7 +51,7 @@ private fun UiMessage.asChatSearchHit(agentId: AgentId, conversationId: Conversa
  * Letta's message search for a chat [query] over [search] (the host's message repository's answer,
  * parsed), kept to the query's agent and the roles its chips show.
  */
-suspend fun chatSearchRemoteHits(
+internal suspend fun chatSearchRemoteHits(
     agentId: AgentId,
     query: String,
     search: suspend (MessageSearchRequest) -> List<ParsedSearchMessage>,
@@ -59,7 +59,7 @@ suspend fun chatSearchRemoteHits(
     .searchBackend { request -> search(request) }
 
 /** Local hits first, then remote ones, the first hit of each identity winning. */
-fun mergeChatSearchHits(
+internal fun mergeChatSearchHits(
     local: List<ParsedSearchMessage>,
     remote: List<ParsedSearchMessage>,
 ): ImmutableList<ParsedSearchMessage> = (local + remote).distinctBy { it.chatSearchIdentity() }.toImmutableList()
