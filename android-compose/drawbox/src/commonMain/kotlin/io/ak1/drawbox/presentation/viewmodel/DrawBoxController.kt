@@ -1,14 +1,11 @@
 package io.ak1.drawbox.presentation.viewmodel
 
-import androidx.compose.runtime.Composable
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
 import io.ak1.drawbox.domain.model.Element
 import io.ak1.drawbox.domain.model.Event
 import io.ak1.drawbox.domain.model.Intent
 import io.ak1.drawbox.domain.model.State
 import io.ak1.drawbox.domain.model.Mode
-import io.ak1.drawbox.domain.usecase.UseCase
 import io.ak1.drawbox.domain.usecase.SvgExporter
 import io.ak1.drawbox.presentation.reducer.Reducer
 import io.ak1.drawbox.presentation.reducer.holdsText
@@ -50,20 +47,6 @@ import io.ak1.drawbox.domain.model.DrawingSerializer
  *                        Update Flow
  *                            ↓
  *                        UI Recomposes
- * ```
- *
- * **Usage:**
- * ```kotlin
- * @Composable
- * fun MyDrawingScreen() {
- *     val viewModel = rememberDrawBoxController()
- *     val state by viewModel.state.collectAsState()
- *
- *     DrawBox(
- *         state = state,
- *         onIntent = viewModel::onIntent,
- *     )
- * }
  * ```
  *
  * @property state Reactive flow of the current drawing state
@@ -586,37 +569,6 @@ class DrawBoxController(
             existing ?: element
         }
         return if (allSame) current else shared
-    }
-}
-
-/**
- * Composable factory function for creating and caching a [DrawBoxController].
- *
- * Uses Compose's [viewModel] API to ensure the same controller instance
- * is retained across recompositions. Use this in your composable functions:
- *
- * ```kotlin
- * @Composable
- * fun MyScreen() {
- *     val viewModel = rememberDrawBoxController()
- *     val state by viewModel.state.collectAsState()
- *     // ... use viewModel and state
- * }
- * ```
- *
- * @param useCase Optional custom use case instance. If not provided, a default
- *                is created. Override for custom business logic or persistence.
- * @param initialState State used when the controller is first created.
- * @return Remembered [DrawBoxController] instance
- */
-@Composable
-private fun rememberDrawBoxController(
-    useCase: UseCase = UseCase(),
-    initialState: State = State(),
-): DrawBoxController {
-    // Important: Provide initializer for KMP - type reflection unavailable on non-JVM platforms
-    return viewModel {
-        DrawBoxController(/*useCase, */Reducer(useCase), initialState)
     }
 }
 
