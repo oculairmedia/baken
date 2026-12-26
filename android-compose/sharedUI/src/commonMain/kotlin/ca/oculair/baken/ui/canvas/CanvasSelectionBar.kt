@@ -49,7 +49,7 @@ import ca.oculair.baken.ui.components.foundation.LettaMenuItem
  * otherwise. With a [note] active the control edits the note instead.
  */
 @Composable
-fun CanvasSelectionBar(
+internal fun CanvasSelectionBar(
     state: ControlsBarState,
     properties: CanvasProperties,
     hasSelection: Boolean,
@@ -233,7 +233,7 @@ private fun TextColourSwatches(text: ShapeTextActions) {
 }
 
 /** What the bar offers for the active note or text element, and what it knows about it. */
-class NoteBarActions(
+internal class NoteBarActions(
     val onOpen: () -> Unit,
     val onDelete: () -> Unit,
     val style: CanvasTextStyle?,

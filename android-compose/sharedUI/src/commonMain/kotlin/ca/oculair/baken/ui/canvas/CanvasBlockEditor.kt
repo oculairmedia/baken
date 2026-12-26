@@ -210,7 +210,7 @@ private fun VerticallyCentred(
  */
 @OptIn(ExperimentalCascadePreviewApi::class)
 @Composable
-fun CanvasBlockPreview(
+internal fun CanvasBlockPreview(
     json: String,
     modifier: Modifier = Modifier,
     onLightSurface: Boolean = false,

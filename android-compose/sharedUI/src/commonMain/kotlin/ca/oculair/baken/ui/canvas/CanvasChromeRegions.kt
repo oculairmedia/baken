@@ -30,7 +30,7 @@ import ca.oculair.baken.data.canvas.CanvasHistory
  * Bounds are read through providers rather than stored, so chrome that moves or resizes - a bar
  * that appears with a selection, a panel that grows - stays accurate without re-registering.
  */
-class CanvasChromeRegions {
+internal class CanvasChromeRegions {
     /**
      * Where the board's scene root sits in the window.
      *
@@ -88,7 +88,7 @@ internal fun Modifier.canvasChrome(regions: CanvasChromeRegions?): Modifier {
 }
 
 /** The board the control is drawn on, so a popup can register itself as chrome. */
-val LocalCanvasChromeRegions = androidx.compose.runtime.compositionLocalOf<CanvasChromeRegions?> { null }
+internal val LocalCanvasChromeRegions = androidx.compose.runtime.compositionLocalOf<CanvasChromeRegions?> { null }
 
 
 /** Where one control currently is. Plain, so moving a control does not recompose anything. */
@@ -126,12 +126,12 @@ val LocalCanvasDocumentRecorder = androidx.compose.runtime.compositionLocalOf<Ca
  * frame - because undo that covers only some of them is worse than none: it teaches you it works
  * and then quietly drops the change you cared about.
  */
-suspend fun CanvasDocumentRecorder?.recordingOrJust(label: String, block: suspend () -> Unit) {
+internal suspend fun CanvasDocumentRecorder?.recordingOrJust(label: String, block: suspend () -> Unit) {
     if (this == null) block() else recording(label, block)
 }
 
 /** Runs [change] and records the step it returns, when there is a board listening and it changed something. */
-suspend fun CanvasDocumentRecorder?.recordingStep(change: suspend () -> CanvasHistory.Step.Documents?) {
+internal suspend fun CanvasDocumentRecorder?.recordingStep(change: suspend () -> CanvasHistory.Step.Documents?) {
     val step = change() ?: return
     this?.record(step)
 }

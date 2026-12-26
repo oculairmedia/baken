@@ -44,7 +44,7 @@ internal const val CANVAS_WORKSPACE_LOAD_FAILURE_TAG = "canvas-workspace-load-fa
  * the board's save of the drawing in progress: it is given the save and returns the detach. Null
  * (the default) is a host that never replaces a board under the person.
  */
-val LocalCanvasBoardSave = androidx.compose.runtime.staticCompositionLocalOf<((suspend () -> Boolean) -> () -> Unit)?> { null }
+internal val LocalCanvasBoardSave = androidx.compose.runtime.staticCompositionLocalOf<((suspend () -> Boolean) -> () -> Unit)?> { null }
 
 /**
  * Shared Canvas Workspace composable for Meridian: the DrawBox board with block-document notes

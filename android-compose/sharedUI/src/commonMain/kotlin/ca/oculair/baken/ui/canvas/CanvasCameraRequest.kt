@@ -21,7 +21,7 @@ data class CanvasCameraTarget(
 }
 
 /** The board a camera request is framed on: its canvas, its measured [size], and whether it has [loaded]. */
-class CameraBoard(val canvasId: String?, val size: IntSize, val loaded: Boolean) {
+internal class CameraBoard(val canvasId: String?, val size: IntSize, val loaded: Boolean) {
     /** Loaded and measured: a fit can be worked out. */
     fun isReady(): Boolean = loaded && size.width > 0 && size.height > 0
 }

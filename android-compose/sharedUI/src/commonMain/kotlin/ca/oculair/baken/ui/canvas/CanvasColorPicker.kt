@@ -52,13 +52,13 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.tokens.LettaComponentDimens
 
 /** One colour a picker offers, with the name its swatch reads out. */
-data class NamedColor(val color: Color, val name: String) {
+internal data class NamedColor(val color: Color, val name: String) {
     /** `#rrggbb`, the form the scene stores. */
     val hex: String get() = color.toHex()
 }
 
 /** `#rrggbb` for an opaque colour, `#rrggbbaa` when it is not. */
-fun Color.toHex(): String {
+internal fun Color.toHex(): String {
     val argb = toArgb()
     val rgb = "#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0')
     val a = (argb ushr 24) and 0xFF
@@ -70,7 +70,7 @@ fun Color.toHex(): String {
  * per workspace (provided through [LocalRecentColors]): stroke, fill, text, note and background
  * all feed and read it, which is what makes the picker feel central rather than per control.
  */
-class RecentColors {
+internal class RecentColors {
     val colors = mutableStateListOf<Color>()
 
     fun remember(color: Color) {
@@ -82,11 +82,11 @@ class RecentColors {
 }
 
 /** The board's recent colours; a workspace provides its own so boards do not share a list. */
-val LocalRecentColors = compositionLocalOf<RecentColors?> { null }
+internal val LocalRecentColors = compositionLocalOf<RecentColors?> { null }
 
 /** The provided list, or one for this composition when no workspace provided any. */
 @Composable
-fun rememberRecentColors(): RecentColors = LocalRecentColors.current ?: remember { RecentColors() }
+internal fun rememberRecentColors(): RecentColors = LocalRecentColors.current ?: remember { RecentColors() }
 
 /**
  * The one colour control of the board: a swatch showing [current] that opens [CanvasColorPicker].
@@ -94,7 +94,7 @@ fun rememberRecentColors(): RecentColors = LocalRecentColors.current ?: remember
  * draws over the swatch so a fill and a stroke swatch tell apart.
  */
 @Composable
-fun ColorSwatchPicker(
+internal fun ColorSwatchPicker(
     current: Color,
     palette: List<NamedColor>,
     label: String,
@@ -152,7 +152,7 @@ fun ColorSwatchPicker(
  * edited, so the board updates live without the popup vanishing mid-drag.
  */
 @Composable
-fun CanvasColorPicker(
+internal fun CanvasColorPicker(
     current: Color,
     palette: List<NamedColor>,
     allowNone: Boolean,
@@ -331,7 +331,7 @@ internal fun contrastOn(background: Color): Color =
 private fun Color.luminanceApprox(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
 /** A fixed marker-style palette; the colours whiteboards reach for, plus black and white. */
-val StrokePalette: List<NamedColor> = listOf(
+internal val StrokePalette: List<NamedColor> = listOf(
     NamedColor(InkBlack, "black"),
     NamedColor(InkGray, "gray"),
     NamedColor(InkRed, "red"),
@@ -344,7 +344,7 @@ val StrokePalette: List<NamedColor> = listOf(
 )
 
 /** Sticky-note tints: pale enough for dark text, distinct enough to sort by. */
-val NoteColors: List<NamedColor> = listOf(
+internal val NoteColors: List<NamedColor> = listOf(
     NamedColor(NoteTintYellow, "yellow"),
     NamedColor(NoteTintPink, "pink"),
     NamedColor(NoteTintGreen, "green"),
@@ -355,7 +355,7 @@ val NoteColors: List<NamedColor> = listOf(
 )
 
 /** Parses `#rrggbb` or `#rrggbbaa`; null for anything else. */
-fun parseHexColor(hex: String?): Color? {
+internal fun parseHexColor(hex: String?): Color? {
     val digits = hex?.removePrefix("#")?.takeIf { it.length == 6 || it.length == 8 } ?: return null
     val value = digits.toLongOrNull(16) ?: return null
     return if (digits.length == 6) Color(0xFF000000L or value) else Color(((value and 0xFF) shl 24) or (value shr 8))

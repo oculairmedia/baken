@@ -14,7 +14,7 @@ import ca.oculair.baken.data.canvas.CanvasBackgroundPattern
  * tile of [CanvasBackgroundPattern.spacing] world units is a grid that pans and zooms with the
  * board. Null for `none`.
  */
-fun CanvasBackgroundPattern.painter(): Painter? {
+internal fun CanvasBackgroundPattern.painter(): Painter? {
     val color = parseHexColor(colorHex) ?: PatternDefaultTint
     val size = spacing.coerceAtLeast(MIN_SPACING)
     return when (kind) {
@@ -26,7 +26,7 @@ fun CanvasBackgroundPattern.painter(): Painter? {
 }
 
 /** The tile's tint, the colour DrawBox filters the rasterised tile with. */
-fun CanvasBackgroundPattern.tint(): Color = parseHexColor(colorHex) ?: PatternDefaultTint
+internal fun CanvasBackgroundPattern.tint(): Color = parseHexColor(colorHex) ?: PatternDefaultTint
 
 internal class PatternTilePainter(
     private val spacing: Float,
