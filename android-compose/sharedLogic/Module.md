@@ -769,7 +769,7 @@ Pure crash/backoff policy and runtime health models. Exit decisions describe ign
 
 # Package ca.oculair.baken.data.schedules
 
-Cron construction, next-run projection, formatting and schedule-library state. Backend ports keep editing policy independent of the renderer and transport serving cron commands. Keep schedule execution in the backend rather than client timers; provide schedule reads through [CronScheduleSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schedules/-cron-schedule-source/index.html) and control through [CronApi](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schedules/-cron-api/index.html).
+Cron construction, next-run projection, formatting and schedule-library state. Backend ports keep editing policy independent of the renderer and transport serving cron commands. Keep schedule execution in the backend rather than client timers; provide schedule reads through [CronScheduleSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schedules/-cron-schedule-source/index.html).
 
 # Package ca.oculair.baken.data.schema
 
