@@ -64,4 +64,4 @@ enum class SubagentKind {
 }
 
 /** True when this entry is background work hidden from the subagent chrome. */
-fun SubagentEntry.isBackgroundSubagent(): Boolean = SubagentKind.fromWire(subagentType).isBackground
+internal fun SubagentEntry.isBackgroundSubagent(): Boolean = SubagentKind.fromWire(subagentType).isBackground

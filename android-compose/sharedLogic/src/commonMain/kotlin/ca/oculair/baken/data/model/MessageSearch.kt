@@ -51,7 +51,7 @@ private fun JsonObject.primitive(key: String): String? {
     return (this[key] as? JsonPrimitive)?.contentOrNull
 }
 
-fun JsonElement?.asSearchText(): String? {
+private fun JsonElement?.asSearchText(): String? {
     return when (this) {
         is JsonPrimitive -> contentOrNull
         is JsonArray -> mapNotNull { part ->

@@ -19,7 +19,7 @@ import kotlinx.collections.immutable.toImmutableList
  * the set lives here, the same on every platform: a name the host does not offer (device_action
  * off the phone) simply matches nothing.
  */
-object CompactAgentProfile {
+internal object CompactAgentProfile {
     /** Marks an agent as compact; the shared App Server client keeps its runs to [CLIENT_TOOLS] and no skills. */
     const val TAG: String = "profile:compact"
 

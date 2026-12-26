@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * `include_hidden`), so it is a guard for paths that bypass that default (the
  * host's on-disk readers), not a second policy.
  */
-object HiddenListFilter {
+internal object HiddenListFilter {
     private val SUBAGENT_TAG_PREFIXES = listOf("type:", "parent:")
 
     /** The App Server's subagent marker tag (`LETTA_CODE_SUBAGENT_TAG`). */
