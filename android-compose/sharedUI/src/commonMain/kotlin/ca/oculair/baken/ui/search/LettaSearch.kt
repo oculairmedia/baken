@@ -96,7 +96,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 internal enum class LettaSearchParts { All, FieldOnly, PanelOnly }
 
 @Composable
-fun LettaSearchBody(
+private fun LettaSearchBody(
     query: String,
     onQueryChange: (String) -> Unit,
     sections: List<LettaSearchSection>,
@@ -522,7 +522,7 @@ private fun LettaSearchResultRow(row: LettaSearchRow, onClick: () -> Unit) {
  * rows lead with it too, so a result looks the same in both.
  */
 @Composable
-fun LettaSearchRowLeading(leading: LettaSearchLeading, label: String) {
+internal fun LettaSearchRowLeading(leading: LettaSearchLeading, label: String) {
     when (leading) {
         is LettaSearchLeading.None -> Unit
         is LettaSearchLeading.Icon -> LettaIcon(
@@ -544,7 +544,7 @@ fun LettaSearchRowLeading(leading: LettaSearchLeading, label: String) {
  * panel — a sidebar section, a page header, the Home screen.
  */
 @Composable
-fun LettaSearchInline(
+private fun LettaSearchInline(
     query: String,
     onQueryChange: (String) -> Unit,
     sections: List<LettaSearchSection>,
@@ -569,7 +569,7 @@ fun LettaSearchInline(
  * two platforms.
  */
 @Composable
-fun LettaSearchDropdownContent(
+private fun LettaSearchDropdownContent(
     query: String,
     onQueryChange: (String) -> Unit,
     sections: List<LettaSearchSection>,
@@ -595,7 +595,7 @@ fun LettaSearchDropdownContent(
  * Clicking the scrim dismisses; clicking the panel does not.
  */
 @Composable
-fun LettaSearchPopover(
+private fun LettaSearchPopover(
     query: String,
     onQueryChange: (String) -> Unit,
     sections: List<LettaSearchSection>,
@@ -641,13 +641,13 @@ fun LettaSearchPopover(
 }
 
 /** Stable handle for tests and automation to type into any Letta search. */
-const val SearchFieldTestTag: String = "letta-search-field"
+internal const val SearchFieldTestTag: String = "letta-search-field"
 
 /** The anchored field's trigger (the header's search box or icon). */
 const val SearchTriggerTestTag: String = "letta-search-trigger"
 
 /** The anchored field's pane, whichever container the host drew it in. */
-const val SearchPanelTestTag: String = "letta-search-panel"
+internal const val SearchPanelTestTag: String = "letta-search-panel"
 
 private const val WEIGHT_FILL = 1f
 private const val ScrimAlpha = 0.45f
