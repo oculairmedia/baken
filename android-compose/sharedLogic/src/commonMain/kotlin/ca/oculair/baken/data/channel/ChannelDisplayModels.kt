@@ -57,7 +57,7 @@ enum class ChannelDisplayStatus(val label: String) {
         get() = this == Reconnecting || this == Disconnected
 }
 
-object ChannelDisplayMapper {
+internal object ChannelDisplayMapper {
     fun build(
         backendDescriptor: BackendDescriptor,
         channelTransportState: ChannelTransportState,
@@ -150,7 +150,7 @@ object ChannelDisplayMapper {
     }
 }
 
-class ChannelLibraryController<Graph : SessionRepositoryGraph>(
+internal class ChannelLibraryController<Graph : SessionRepositoryGraph>(
     private val sessionGraphProvider: SessionRepositoryGraphProvider<Graph>,
     private val scope: CoroutineScope,
 ) : ChannelLibrarySource {
