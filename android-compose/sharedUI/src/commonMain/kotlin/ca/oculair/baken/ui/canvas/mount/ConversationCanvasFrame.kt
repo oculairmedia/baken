@@ -28,7 +28,7 @@ import kotlinx.coroutines.delay
  * The window's canvas picker: which board each conversation shows and the side menu's pick.
  * Null (the default) is a host without mounts, where every conversation shows its own board.
  */
-val LocalConversationCanvasPicker = staticCompositionLocalOf<ConversationCanvasPicker?> { null }
+private val LocalConversationCanvasPicker = staticCompositionLocalOf<ConversationCanvasPicker?> { null }
 
 /** Gives every view inside [content] the window's [picker], and the side menu its view of it. */
 @Composable
