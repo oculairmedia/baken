@@ -37,12 +37,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class InitiatorLifecycleTest {
-    private enum class Dial { Alone, Admin, Viewing, Closed }
+    private enum class Dial { Alone, Admin, Viewing, Closed, Late, LateClosed, Replaced, Reset }
 
     @Test fun singleConnectionGetsOneTail() = runTest { exercise(Dial.Alone) }
     @Test fun adminDialDoesNotStealTheTail() = runTest { exercise(Dial.Admin) }
     @Test fun replacementViewerAndInitiatorBothGetTheTail() = runTest { exercise(Dial.Viewing) }
     @Test fun disconnectedInitiatorGetsNothingMore() = runTest { exercise(Dial.Closed) }
+
+    @Test fun idleAndFinishAfterCollectorExitReachTheSupersededInitiator() = runTest { exercise(Dial.Late) }
+    @Test fun closeAfterCollectorExitRetiresTheLeaseRecipient() = runTest { exercise(Dial.LateClosed) }
+    @Test fun anotherInputReplacesALeaseWithNoEnd() = runTest { exercise(Dial.Replaced) }
+    @Test fun resetDropsTheOutstandingRecipient() = runTest { exercise(Dial.Reset) }
 
     private suspend fun TestScope.exercise(dial: Dial) {
         val registry = ConnectionRegistry()
@@ -63,29 +68,57 @@ class InitiatorLifecycleTest {
         first.events.clear()
 
         val second = Phone()
+        val successor = ReplyController()
         if (dial != Dial.Alone) {
-            backgroundScope.launch { second.serve(controller, host, registry) }
+            backgroundScope.launch { second.serve(successor, host, registry) }
             runCurrent()
             assertTrue(registry.viewersFor(CONVERSATION.value).isEmpty())
             if (dial == Dial.Viewing) registry.register(CONVERSATION.value, registry.connections().single())
             if (dial == Dial.Closed) connection.cancelAndJoin()
         }
+        suspend fun finishBody() {
+            controller.finish.complete(Unit)
+            runCurrent()
+            assertEquals(0, host.liveTurnCount)
+        }
+        if (dial in setOf(Dial.Late, Dial.LateClosed, Dial.Replaced, Dial.Reset)) finishBody()
+        val recorded = first.events.toList()
+        when (dial) {
+            Dial.LateClosed -> connection.cancelAndJoin()
+            Dial.Reset -> host.lifecycle.disconnected()
+            Dial.Replaced -> {
+                second.sendInput(Dial.Admin)
+                runCurrent()
+                assertEquals(1, host.liveTurnCount)
+                frames.emit(decode(loopStatus(LoopPhase.ProcessingResponse, listOf(RUN)).replace("turn-4d1c", "successor")))
+                runCurrent()
+                assertTrue("PROCESSING_API_RESPONSE" in second.events)
+                successor.finish.complete(Unit)
+            }
+            else -> Unit
+        }
         frames.emit(decode(idleLoopStatus()))
         frames.emit(turnFinished())
         runCurrent()
-        controller.finish.complete(Unit)
+        if (dial in setOf(Dial.LateClosed, Dial.Replaced, Dial.Reset)) {
+            assertEquals(recorded, first.events)
+            return
+        }
+        if (dial != Dial.Late) finishBody()
+        assertTail(dial, first, second)
+        val before = first.events.toList()
+        frames.emit(decode(loopStatus(LoopPhase.ProcessingResponse, listOf(RUN))))
         runCurrent()
-        assertEquals(0, host.liveTurnCount)
+        if (dial != Dial.Alone) assertEquals(before, first.events)
+    }
+
+    private fun assertTail(dial: Dial, first: Phone, second: Phone) {
         val tail = listOf("WAITING_ON_INPUT", "turn_finished")
         if (dial == Dial.Closed) assertTrue(first.events.isEmpty()) else {
             assertEquals(tail, first.lifecycle())
             assertEquals(listOf("stream_delta") + tail, first.events.takeLast(3))
         }
         assertEquals(if (dial == Dial.Viewing) tail else emptyList(), second.lifecycle())
-        val before = first.events.toList()
-        frames.emit(decode(loopStatus(LoopPhase.ProcessingResponse, listOf(RUN))))
-        runCurrent()
-        if (dial != Dial.Alone) assertEquals(before, first.events)
     }
 
     private class Phone(private val wire: FakeNodeWire = FakeNodeWire("a".repeat(64))) : NodeConnectionWire by wire {
