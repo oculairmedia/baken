@@ -13,7 +13,10 @@ import ca.oculair.baken.data.model.ConversationId
  * says so through telemetry, it never fails a turn.
  */
 interface TurnJournal {
-    /** The writer for turn [turn] (its client message id) of [conversation], owned by [agent]. Nothing is stored until the turn's first event. */
+    /**
+     * The writer for turn [turn] (its client message id) of [conversation], owned by [agent]. Nothing is stored
+     * until the turn's first event.
+     */
     fun openTurn(agent: AgentId, conversation: ConversationId, turn: String): TurnJournalWriter
 
     /** Whether the journal holds turn [turn] of [conversation], owned by [agent]: a re-sent input for it must not run again. */
@@ -31,7 +34,10 @@ interface TurnJournal {
 
 /** The journal's view of one turn. */
 interface TurnJournalWriter {
-    /** Records one delta body (its JSON text) as the turn's next event. The first one opens the turn: from then a re-sent input for it is a duplicate, also after a restart. */
+    /**
+     * Records one delta body (its JSON text) as the turn's next event. The first one opens the turn: from then
+     * a re-sent input for it is a duplicate, also after a restart.
+     */
     fun append(deltaJson: String)
 
     /** The turn's initiator stopped receiving: a redial re-sending the input must be served the tail. */

@@ -37,7 +37,9 @@ internal object CanvasBatchValidator {
     fun check(sceneJson: String, ops: List<CanvasOp>, kinds: PluginKindCatalog = PluginKindCatalog.Empty): CanvasBatchCheck {
         val board = PluginBoardKinds.of(sceneJson, ops)
         val shaped = ops.mapIndexed { index, op -> index to CanvasSceneValidator.ops(listOf(op), kinds, board) }
-        val shapeProblems = shaped.flatMap { (index, check) -> (check as? CanvasOpsCheck.Invalid)?.let { shapeViolations(index, ops[index], it) }.orEmpty() }
+        val shapeProblems = shaped.flatMap { (index, check) ->
+            (check as? CanvasOpsCheck.Invalid)?.let { shapeViolations(index, ops[index], it) }.orEmpty()
+        }
         if (shapeProblems.isNotEmpty()) return CanvasBatchCheck.Invalid(shapeProblems)
         val normalised = shaped.flatMap { (_, check) -> (check as CanvasOpsCheck.Valid).ops }
         val projection = CanvasBatchProjection(sceneJson, CanvasBatchSteps.of(normalised, CanvasOpProjector.maxLamport(sceneJson)))
@@ -59,7 +61,15 @@ internal object CanvasBatchValidator {
         }
         // One per rule broken, each named by where it is: `pe-1/fallback/title`.
         return located.map { problem ->
-            violation(index, op, CanvasStateViolation(CanvasStateInvariant.PLUGIN_ELEMENT_SHAPE, op.elementId + problem.path, "${problem.path} ${problem.reason}"))
+            violation(
+                index,
+                op,
+                CanvasStateViolation(
+                    CanvasStateInvariant.PLUGIN_ELEMENT_SHAPE,
+                    op.elementId + problem.path,
+                    "${problem.path} ${problem.reason}"
+                )
+            )
         }
     }
 

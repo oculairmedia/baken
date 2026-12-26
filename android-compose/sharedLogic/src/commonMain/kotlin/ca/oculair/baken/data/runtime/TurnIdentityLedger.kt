@@ -64,7 +64,8 @@ class TurnIdentityLedger(
     }
 
     /**
-     * Once per conversation: gives rows with no identity a turn id by prompt adjacency, over [orderedRows] oldest first. The request path backfills only the newest [HISTORY_LIMIT]
+     * Once per conversation: gives rows with no identity a turn id by prompt adjacency, over [orderedRows]
+     * oldest first. The request path backfills only the newest [HISTORY_LIMIT]
      * rows; older rows stay unidentified (a client shows them as singles).
      */
     suspend fun backfillHistory(conversationId: String, orderedRows: List<JsonObject>) =

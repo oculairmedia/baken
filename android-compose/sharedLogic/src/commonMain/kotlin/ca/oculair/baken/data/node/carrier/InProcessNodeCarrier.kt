@@ -24,7 +24,8 @@ import kotlinx.serialization.json.JsonObject
  * The carrier for the node in the shell's own process. Each dial makes one link of channels, one per lane direction
  * plus a pair per call lane, and hands its node end to [acceptor] (the node), served in [scope] (the node's lifetime).
  * Only [NodeFrame]s cross, each as a deep snapshot of its JSON tree (a [JsonObject] may wrap a map its builder still
- * holds), without re-encoding, so nothing else the shell or the node holds is reachable from the other side. Moving the node into its own process later
+ * holds), without re-encoding, so nothing else the shell or the node holds is reachable from the other side.
+ * Moving the node into its own process later
  * swaps this carrier for one that serializes, with no change above it.
  *
  * The shell's end reports [node] (the node's own Iroh endpoint id, so the shell sees the same node either way); the
