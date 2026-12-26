@@ -250,13 +250,22 @@ private class SeatPlacement(private val anchors: CompanionSeatAnchors, private v
         // Where the page hides the character there is nowhere to travel to: it comes and goes at its docked spot.
         val weight = pageWeight.coerceIn(0f, 1f) * anchors.pageShown
         val page = anchors.page?.rect ?: lastPage
-        val duringMorph = page != null && pageWeight > 0f
-        val travels = canTravel(duringMorph)
-        val docked = anchors.docked?.let { glide.shown(it, lastDock, animate && travels, duringMorph, handOff) } ?: lastDock
+        val docked = dockEnd(duringMorph = page != null && pageWeight > 0f)
         lastDock = if (settledOnPage(pageWeight)) page else docked
         lastPage = page
-        val from = lastDock ?: return page ?: Rect.Zero
-        return if (page == null) from else lerp(from, page, weight)
+        return between(lastDock, page, weight)
+    }
+
+    /** The canvas end of the travel now, or where it last was once its reporter is gone. */
+    private fun dockEnd(duringMorph: Boolean): Rect? {
+        val anchor = anchors.docked ?: return lastDock
+        return glide.shown(anchor, lastDock, animate && canTravel(duringMorph), duringMorph, handOff)
+    }
+
+    private fun between(dock: Rect?, page: Rect?, weight: Float): Rect = when {
+        dock == null -> page ?: Rect.Zero
+        page == null -> dock
+        else -> lerp(dock, page, weight)
     }
 }
 
