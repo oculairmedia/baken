@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Why an asset upload outside a canvas did not reach the host's store; [message] is safe to show. */
-class CanvasRelayUploadException(message: String) : Exception(message)
+internal class CanvasRelayUploadException(message: String) : Exception(message)
 
 /**
  * Assets put in the host's store outside any canvas (a plugin package before

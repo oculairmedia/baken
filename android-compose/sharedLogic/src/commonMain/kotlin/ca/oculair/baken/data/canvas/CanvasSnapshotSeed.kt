@@ -24,7 +24,7 @@ fun interface CanvasSnapshotSeed {
  * it writes, so a seed queued on one connection is found again on the next, and sent once.
  * Seeds stay out of the bounded log, which would let go of them as it lets go of the history.
  */
-class StoreCanvasSnapshotSeed(
+internal class StoreCanvasSnapshotSeed(
     private val store: CanvasDocumentStore,
     private val opLog: CanvasOpLog,
 ) : CanvasSnapshotSeed {

@@ -35,7 +35,7 @@ data class CanvasDryRunResult(
     val message: String? = null,
 )
 
-object CanvasDryRun {
+internal object CanvasDryRun {
     const val PARAM = "dry_run"
 
     /** Whether the call asked only to check: `dry_run` true, as a boolean or the string a model may send. */

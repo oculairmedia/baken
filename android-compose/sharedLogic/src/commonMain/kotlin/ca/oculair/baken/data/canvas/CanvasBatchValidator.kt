@@ -33,7 +33,7 @@ sealed interface CanvasBatchCheck {
  * installed kinds; [PluginKindCatalog.Empty] where none are), the kind read from the board for a
  * write that names none.
  */
-object CanvasBatchValidator {
+internal object CanvasBatchValidator {
     fun check(sceneJson: String, ops: List<CanvasOp>, kinds: PluginKindCatalog = PluginKindCatalog.Empty): CanvasBatchCheck {
         val board = PluginBoardKinds.of(sceneJson, ops)
         val shaped = ops.mapIndexed { index, op -> index to CanvasSceneValidator.ops(listOf(op), kinds, board) }

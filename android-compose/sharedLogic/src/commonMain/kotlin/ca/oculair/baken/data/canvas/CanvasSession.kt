@@ -942,7 +942,7 @@ class CanvasSession(
 /**
  * Metadata for tracking checkpoints and commits in [CanvasSession].
  */
-data class CanvasCommitMetadata(
+private data class CanvasCommitMetadata(
     val actorId: String = "system",
     val description: String = "",
 )

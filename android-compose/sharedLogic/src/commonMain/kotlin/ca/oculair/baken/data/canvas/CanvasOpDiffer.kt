@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * Computes the delta [CanvasOp] operations between two DrawBox scene JSON strings.
  */
-object CanvasOpDiffer {
+internal object CanvasOpDiffer {
 
     private val json = Json {
         ignoreUnknownKeys = true
