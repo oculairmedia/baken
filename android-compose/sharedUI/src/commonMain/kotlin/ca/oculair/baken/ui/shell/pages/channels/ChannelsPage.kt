@@ -43,7 +43,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
  * beside it; below it they stack in one column and the detail rises as a bottom sheet.
  */
 @Composable
-fun ChannelsPage(
+internal fun ChannelsPage(
     state: ChannelsPageState,
     actions: ChannelsPageActions,
     modifier: Modifier = Modifier,
@@ -62,7 +62,7 @@ fun ChannelsPage(
  * channel's detail; [slots] are the host's own header controls.
  */
 @Immutable
-data class ChannelsPageOptions(
+internal data class ChannelsPageOptions(
     val showTitle: Boolean = true,
     val touch: Boolean = false,
     val showDetails: Boolean = false,
@@ -70,7 +70,7 @@ data class ChannelsPageOptions(
 )
 
 /** Test tags for the shared Channels page. */
-object ChannelsPageTags {
+internal object ChannelsPageTags {
     const val PAGE = "channels_page"
     const val SEARCH = "channels_search"
     const val REFRESH = "channels_refresh"
