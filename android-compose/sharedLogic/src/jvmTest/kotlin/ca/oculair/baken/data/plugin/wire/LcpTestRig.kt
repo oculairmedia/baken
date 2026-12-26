@@ -82,7 +82,8 @@ internal class LcpTestRig(
         it.start()
     }
 
-    suspend fun initialize(settings: JsonObject = JsonObject(emptyMap())): InitializeResult = hostSession.initialize(initializeParams(settings))
+    suspend fun initialize(settings: JsonObject = JsonObject(emptyMap())): InitializeResult =
+        hostSession.initialize(initializeParams(settings))
 
     /** Initialized and activated. */
     suspend fun ready(): LcpTestRig = also {
@@ -91,7 +92,10 @@ internal class LcpTestRig(
     }
 
     companion object {
-        fun initializeParams(settings: JsonObject = JsonObject(emptyMap()), offered: List<Int> = LcpWire.SUPPORTED_CONTRACT_VERSIONS) = InitializeParams(
+        fun initializeParams(
+            settings: JsonObject = JsonObject(emptyMap()),
+            offered: List<Int> = LcpWire.SUPPORTED_CONTRACT_VERSIONS
+        ) = InitializeParams(
             contractVersion = offered.max(),
             contractVersions = offered,
             pluginId = "letta.example",
