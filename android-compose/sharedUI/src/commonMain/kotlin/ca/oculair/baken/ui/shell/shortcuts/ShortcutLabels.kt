@@ -14,7 +14,7 @@ fun ShortcutChord.label(): String {
 }
 
 /** The chord shown for this entry on [platform], with a web alternate noted when it differs. */
-fun ShellShortcut.helpLabel(platform: ShortcutPlatform): String {
+private fun ShellShortcut.helpLabel(platform: ShortcutPlatform): String {
     val active = chordOn(platform).label()
     val alternate = webAlternate
     if (alternate == null || platform == ShortcutPlatform.Web) return active

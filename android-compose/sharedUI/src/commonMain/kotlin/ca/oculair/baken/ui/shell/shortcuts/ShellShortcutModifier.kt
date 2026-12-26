@@ -32,7 +32,7 @@ import androidx.compose.ui.input.key.type
  * goes on to the host and focus stays where it was (the board keeps its keys).
  */
 @Composable
-fun rememberShellShortcuts(binding: ShellShortcutBinding?): Modifier {
+internal fun rememberShellShortcuts(binding: ShellShortcutBinding?): Modifier {
     val hub = LocalShortcutHub.current
     DisposableEffect(hub, binding) {
         hub.binding = binding
