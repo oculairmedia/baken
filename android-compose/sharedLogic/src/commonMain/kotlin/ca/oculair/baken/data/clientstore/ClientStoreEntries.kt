@@ -5,7 +5,7 @@ package ca.oculair.baken.data.clientstore
  * a `clientstore` segment (the `ClientPersistenceOutsideClientStore` guardrail), and what those
  * packages keep is declared here. Keep it tiny: anything the user creates or chooses is host state.
  */
-object ClientStoreEntries {
+internal object ClientStoreEntries {
     // Connection bootstrap.
     val BackendConfigs = bootstrap("configs", "Backend configs and their tokens, Android")
     val ActiveBackendConfig = bootstrap("active_config_id", "Which backend config this device connects with, Android")
