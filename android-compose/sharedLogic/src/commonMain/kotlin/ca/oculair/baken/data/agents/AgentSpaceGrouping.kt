@@ -14,7 +14,7 @@ data class AgentRailSpace(
     val agentCount: Int get() = groups.sumOf { it.agentIds.size }
 }
 
-const val RAIL_CATCH_ALL_SPACE = "Agents"
+internal const val RAIL_CATCH_ALL_SPACE = "Agents"
 
 /**
  * Derives spaces from naming conventions ("PM - social-hause" → space "PM"):
