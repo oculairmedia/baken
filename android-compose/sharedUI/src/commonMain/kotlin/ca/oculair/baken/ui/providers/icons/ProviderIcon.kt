@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import ca.oculair.baken.ui.theme.LettaDimens
 
-object ProviderIconTags {
+internal object ProviderIconTags {
     /** A tile drawing the brand logo: prefix + the first id passed. */
     const val LOGO_PREFIX = "provider_icon_logo_"
 
@@ -34,7 +34,7 @@ object ProviderIconTags {
  * else [label]'s initial.
  */
 @Immutable
-data class ProviderIdentity(
+internal data class ProviderIdentity(
     val id: String,
     val label: String = id,
     val aliases: List<String?> = emptyList(),
@@ -50,7 +50,7 @@ private const val LOGO_FRACTION = 0.55f
  * container when [connected], as the initial tile always was.
  */
 @Composable
-fun ProviderIcon(
+internal fun ProviderIcon(
     provider: ProviderIdentity,
     modifier: Modifier = Modifier,
     size: Dp = LettaDimens.Orb.md,
