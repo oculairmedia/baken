@@ -215,7 +215,10 @@ class RunStatusLineUiTest {
         setContent {
             MaterialTheme {
                 RunStatusLine(
-                    RuntimeLiveStatus(phase = LoopPhase.ExecutingCommand, notice = LiveNotice("Compacting conversation", NoticeLevel.Warning)),
+                    RuntimeLiveStatus(
+                        phase = LoopPhase.ExecutingCommand,
+                        notice = LiveNotice("Compacting conversation", NoticeLevel.Warning),
+                    ),
                 )
             }
         }
@@ -251,7 +254,14 @@ class RunStatusLineUiTest {
                 RunStatusLine(
                     RuntimeLiveStatus(
                         commands = listOf(
-                            CommandActivity("cmd-9", "git status", slash = false, state = CommandState.Failed, output = "fatal: not a repo", preformatted = true),
+                            CommandActivity(
+                                "cmd-9",
+                                "git status",
+                                slash = false,
+                                state = CommandState.Failed,
+                                output = "fatal: not a repo",
+                                preformatted = true,
+                            ),
                         ),
                     ),
                 )
