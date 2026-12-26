@@ -31,7 +31,7 @@ import kotlin.time.Duration.Companion.seconds
  * What [AdminRpcSecretRequestClient] needs from a host connection: one admin RPC and what the host
  * advertised. It mirrors [IChannelTransport.adminRpc]; see [asSecretRequestLink].
  */
-interface SecretRequestLink {
+internal interface SecretRequestLink {
     /** The capabilities the host advertised on this connection. */
     val hostCapabilities: Set<String>
 
@@ -40,7 +40,7 @@ interface SecretRequestLink {
 }
 
 /** This transport as a [SecretRequestLink]. */
-fun IChannelTransport.asSecretRequestLink(): SecretRequestLink = object : SecretRequestLink {
+private fun IChannelTransport.asSecretRequestLink(): SecretRequestLink = object : SecretRequestLink {
     override val hostCapabilities: Set<String> get() = this@asSecretRequestLink.hostCapabilities
 
     override suspend fun call(method: String, body: String): AppServerInboundFrame.AdminRpcResponse =
@@ -64,7 +64,7 @@ fun IChannelTransport.asSecretRequestLink(): SecretRequestLink = object : Secret
  * What it cannot wipe: the base64 [String] the JSON layer needs, the params body [String], and the
  * transport's own copies of the request frame.
  */
-class AdminRpcSecretRequestClient(
+internal class AdminRpcSecretRequestClient(
     private val link: SecretRequestLink,
     private val pollInterval: Duration = DEFAULT_POLL_INTERVAL,
 ) : SecretRequestClient {
