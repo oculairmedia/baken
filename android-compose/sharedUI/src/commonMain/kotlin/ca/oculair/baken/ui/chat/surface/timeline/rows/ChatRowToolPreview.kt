@@ -37,7 +37,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import org.jetbrains.compose.resources.stringResource
 
 /** The host's [MemoryPreview] of tool steps; null where it has no Memory view, and memory steps show no chip. */
-val LocalMemoryPreview = staticCompositionLocalOf<MemoryPreview<UiToolCall>?> { null }
+internal val LocalMemoryPreview = staticCompositionLocalOf<MemoryPreview<UiToolCall>?> { null }
 
 /**
  * The detail panes tool steps open, drawn once per timeline where the window keeps its detail
