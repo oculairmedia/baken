@@ -18,6 +18,24 @@ with patch.dict(sys.modules, {"psutil": Mock(), spec.name: native_perf}):
 native_perf.psutil.Process.return_value.create_time.return_value = 0.0
 
 
+pages_spec = importlib.util.spec_from_file_location("pages", REPO / "scripts/desktop/route_walk_pages.py")
+pages = importlib.util.module_from_spec(pages_spec)
+pages_spec.loader.exec_module(pages)
+
+
+class PageTests(unittest.TestCase):
+    def test_interpolates_cpu_at_dwell_edges(self):
+        data = dict(start_ms=50, end_ms=3050, samples=[[0, 0], [1500, 1500], [1600, 1700], [3100, 1700]])
+        costs, drift = pages.page_costs(data, ["Home", "Chat"])
+        self.assertEqual({"Home": 1550, "Chat": 100}, costs)
+        self.assertEqual(0, drift)
+
+    def test_marks_only_strict_separation(self):
+        a = [1, 2, 3, 4]
+        self.assertNotIn("*", pages.row("Home", a, [4, 5, 6, 7]))
+        self.assertIn("*", pages.row("Home", [5, 6, 7, 8], a))
+
+
 class NativePerfTests(unittest.TestCase):
     @staticmethod
     def launch(evidence, extra=()):
