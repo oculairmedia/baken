@@ -24,26 +24,6 @@ class TelemetryFlag(initialValue: Boolean) {
     }
 }
 
-private class TelemetryContext {
-    inline fun event(
-        tag: String,
-        name: String,
-        vararg attrs: Pair<String, TelemetryValue>,
-        durationMs: Long? = null,
-        level: Telemetry.Level = Telemetry.Level.INFO,
-    ) = Telemetry.event(tag, name, *attrs, durationMs = durationMs, level = level)
-
-    inline fun error(
-        tag: String,
-        name: String,
-        throwable: Throwable,
-        vararg attrs: Pair<String, TelemetryValue>,
-    ) = Telemetry.error(tag, name, throwable, *attrs)
-
-    inline fun startTimer(tag: String, name: String): Telemetry.Timer =
-        Telemetry.startTimer(tag, name)
-}
-
 object Telemetry {
     var delegate: TelemetryDelegate? = null
 
