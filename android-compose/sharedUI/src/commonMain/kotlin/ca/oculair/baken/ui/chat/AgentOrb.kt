@@ -44,7 +44,7 @@ import ca.oculair.baken.ui.components.foundation.lettaClickable
  */
 
 /** Brush for the agent orb at [index] (cycles through the palette). */
-fun agentOrbBrush(index: Int): Brush {
+internal fun agentOrbBrush(index: Int): Brush {
     val gradients = AgentOrbGradients
     val (start, end) = gradients[((index % gradients.size) + gradients.size) % gradients.size]
     // Penpot gradient runs ~(0.2,0.1) -> (0.9,0.95); a default linear gradient
@@ -54,7 +54,7 @@ fun agentOrbBrush(index: Int): Brush {
 
 /** A rounded-square gradient agent orb (rail / sidebar avatar), or that agent's mascot when known. */
 @Composable
-fun AgentOrb(
+internal fun AgentOrb(
     index: Int,
     size: Dp,
     modifier: Modifier = Modifier,
@@ -96,7 +96,7 @@ fun AgentOrb(
  * highlight top-left.
  */
 @Composable
-fun AgentSphere(
+internal fun AgentSphere(
     size: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -157,7 +157,7 @@ private fun AgentActivity.ringColor(): Color = when (this) {
  * have room to breathe without being clipped.
  */
 @Composable
-fun AgentActivityOrb(
+internal fun AgentActivityOrb(
     size: Dp,
     activity: AgentActivity,
     modifier: Modifier = Modifier,
