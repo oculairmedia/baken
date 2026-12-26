@@ -18,7 +18,7 @@ import kotlin.math.sqrt
  * UNSUPPORTED_FORMAT, a clip declared WAVE without a RIFF header with BAD_RESPONSE. Ask the speech
  * endpoint for [AudioEncoding.WAV].
  */
-object ClipDecoder {
+internal object ClipDecoder {
     /** [clip] as PCM. Throws [VoiceAudioException] when refused. */
     fun decode(clip: AudioClip): PcmAudio {
         val bytes = clip.bytes
@@ -37,7 +37,7 @@ object ClipDecoder {
  * Plays [clip] whole on this player, decoded by [ClipDecoder]: a clip it refuses throws
  * [VoiceAudioException] before the output is opened.
  */
-suspend fun AudioPlayer.play(clip: AudioClip, onLevel: (AudioLevel) -> Unit) {
+internal suspend fun AudioPlayer.play(clip: AudioClip, onLevel: (AudioLevel) -> Unit) {
     val pcm = ClipDecoder.decode(clip)
     play(flowOf(PcmChunk(pcm.samples, pcm.format)), onLevel)
 }
@@ -50,7 +50,7 @@ internal object ContainerSniffer {
 }
 
 /** Loudness of PCM runs, for meters and the avatar's mouth. */
-object PcmLevels {
+internal object PcmLevels {
     private const val FULL_SCALE = 32_768.0
     private const val FLOOR_DB = -50.0
     private const val SILENCE_DB = -120.0

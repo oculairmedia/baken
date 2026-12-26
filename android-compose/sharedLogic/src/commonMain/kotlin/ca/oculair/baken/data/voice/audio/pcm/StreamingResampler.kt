@@ -20,7 +20,7 @@ import kotlin.math.sin
  * last few input samples it still needs; [finish] flushes them. Not thread-safe; one stream per
  * instance.
  */
-class StreamingResampler(
+internal class StreamingResampler(
     from: PcmFormat,
     to: PcmFormat,
 ) {
