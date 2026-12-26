@@ -237,8 +237,5 @@ class TimelineImageRecoveryTest {
             bodies[reference] = base64
             return reference
         }
-
-        override suspend fun resolveImage(scope: TimelineScope, reference: StoredImageBodyReference): String? =
-            bodies[reference]
     }
 }

@@ -352,40 +352,6 @@ private suspend fun persistImageBody(
     null
 }
 
-/**
- * [TimelineSnapshotCodec.storedEnvelopeToTimeline] plus image bodies, resolved newest first within
- * [maxDecodedImageBytes]. Anything missing, corrupt, or past the budget stays a placeholder.
- */
-private suspend fun StoredTimelineEnvelope.toTimelineWithImageBodies(
-    bodies: ConfirmedTimelineImageBodies,
-    maxDecodedImageBytes: Long = 32L * 1024 * 1024,
-): Timeline {
-    var remaining = maxDecodedImageBytes
-    val budgeted = object : TimelineImageBodyReader {
-        override suspend fun resolveImage(reference: StoredImageBodyReference): String? {
-            if (reference.decodedBytes !in 1..remaining) return null
-            remaining -= reference.decodedBytes
-            return bodies.resolveImage(scope, reference)
-        }
-    }
-    val resolved = ArrayList<TimelineEvent.Confirmed>(events.size)
-    for (stored in events.asReversed()) {
-        resolved += if (stored.attachments.any { it.bodyReference != null }) {
-            stored.toConfirmedTimelineEventWithImageBodies(budgeted)
-        } else {
-            stored.toConfirmedTimelineEvent()
-        }
-    }
-    resolved.reverse()
-    return Timeline(
-        conversationId = scope.conversationId,
-        events = resolved.toPersistentList(),
-        liveCursor = liveCursor,
-        backfillCursor = backfillCursor,
-        releasedOlderCount = releasedOlderCount,
-    )
-}
-
 /** Resolve only a selected event, never during metadata enumeration. Missing bytes stay placeholders. */
 suspend fun StoredTimelineEvent.toConfirmedTimelineEventWithImageBodies(
     bodies: TimelineImageBodyReader?,
