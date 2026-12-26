@@ -5,7 +5,7 @@ package ca.oculair.baken.data.timeline
  * event. Kept as production code so diagnostics and the live reducer cannot
  * drift apart.
  */
-enum class StreamTextMergeBranch {
+internal enum class StreamTextMergeBranch {
     EMPTY_INCOMING,
     EQUAL,
     CUMULATIVE,
@@ -22,7 +22,7 @@ enum class StreamTextMergeBranch {
     APPEND,
 }
 
-data class StreamTextMergeResult(
+internal data class StreamTextMergeResult(
     val text: String,
     val branch: StreamTextMergeBranch,
     val garbleRisk: Boolean,
@@ -112,7 +112,7 @@ data class StreamTextMergeResult(
  * the stream SHAPE — not the per-frame content. Defaults to false so existing
  * callers keep the historical append behaviour.
  */
-fun mergeStreamText(
+internal fun mergeStreamText(
     existing: String,
     incoming: String,
     canUseSnapshotMerge: Boolean,

@@ -21,7 +21,7 @@ data class ShellCommand(
  * find a `meridian …` invocation and its stdin, and it never throws: an unterminated quote yields
  * null, an unterminated heredoc takes the rest of the script.
  */
-object ShellScript {
+internal object ShellScript {
     fun scan(script: String): List<ShellCommand>? = Scanner(script).run()
 }
 

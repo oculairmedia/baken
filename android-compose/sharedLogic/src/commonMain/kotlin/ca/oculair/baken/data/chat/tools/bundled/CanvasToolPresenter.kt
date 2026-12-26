@@ -25,7 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * "Read canvas · layout"), opens to a small preview of the op (the composed items, the ops in
  * order), and its chip opens the canvas.
  */
-object CanvasToolPresenter : ToolPresenter {
+internal object CanvasToolPresenter : ToolPresenter {
     override val id: String = "canvas"
 
     override val matcher: ToolMatcher = ToolMatcher(CanvasToolNames.ALL)

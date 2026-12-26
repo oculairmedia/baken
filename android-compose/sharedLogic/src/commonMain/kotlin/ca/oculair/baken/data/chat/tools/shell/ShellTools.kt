@@ -74,7 +74,7 @@ fun String.shellQuoted(): String = if (SAFE_WORD.matches(this)) this else "'" + 
 fun List<String>.asShellScript(): String = joinToString(" ") { it.shellQuoted() }
 
 /** The string elements of a JSON array argv. */
-fun List<JsonElement>.argvWords(): List<String> = mapNotNull { (it as? JsonPrimitive)?.content }
+private fun List<JsonElement>.argvWords(): List<String> = mapNotNull { (it as? JsonPrimitive)?.content }
 
 private fun String.isPrefixWord(): Boolean = ENV_ASSIGNMENT.matches(this) || this in PREFIX_PROGRAMS
 

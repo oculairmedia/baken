@@ -4,4 +4,4 @@ import kotlinx.coroutines.CoroutineDispatcher
 
 expect val timelineIoDispatcher: CoroutineDispatcher
 
-expect fun isTimelineNetworkFailure(t: Throwable): Boolean
+internal expect fun isTimelineNetworkFailure(t: Throwable): Boolean

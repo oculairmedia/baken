@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.chat.tools
 
 /** A [ToolPresenterSpec] as a [ToolPresenter]: what a plugin's manifest contributes. */
-class SpecToolPresenter(override val id: String, private val spec: ToolPresenterSpec) : ToolPresenter {
+internal class SpecToolPresenter(override val id: String, private val spec: ToolPresenterSpec) : ToolPresenter {
     override val matcher: ToolMatcher = ToolMatcher(spec.tools, spec.requiredArgs.toSet())
 
     override fun line(call: ToolCallFacts, scope: ToolPresenterScope): ToolStepLine = ToolStepLine(

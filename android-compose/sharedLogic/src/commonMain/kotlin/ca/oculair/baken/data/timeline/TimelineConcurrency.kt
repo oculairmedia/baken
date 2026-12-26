@@ -4,7 +4,7 @@ import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-class TimelineAtomicCounter(initialValue: Int = 0) {
+internal class TimelineAtomicCounter(initialValue: Int = 0) {
     private val value = atomic(initialValue)
 
     fun incrementAndGet(): Int = value.incrementAndGet()
@@ -12,7 +12,7 @@ class TimelineAtomicCounter(initialValue: Int = 0) {
     fun decrementAndGet(): Int = value.decrementAndGet()
 }
 
-class TimelineAtomicFlag(initialValue: Boolean = false) {
+internal class TimelineAtomicFlag(initialValue: Boolean = false) {
     private val value = atomic(initialValue)
 
     fun get(): Boolean = value.value

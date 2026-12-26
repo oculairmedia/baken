@@ -42,7 +42,7 @@ internal data class ToolReturnFoldResult(
  * ToolReturnTruncation pointer). 128 KiB of UTF-8 text is far larger than any
  * legitimate rendered tool result yet small enough to never wedge a turn.
  */
-const val DEFAULT_MAX_INBOUND_TOOL_RETURN_BYTES: Int = 128 * 1024
+private const val DEFAULT_MAX_INBOUND_TOOL_RETURN_BYTES: Int = 128 * 1024
 
 /**
  * The row's single return (`toolReturnContent` / `toolReturnIsError`) belongs to its FIRST call: the

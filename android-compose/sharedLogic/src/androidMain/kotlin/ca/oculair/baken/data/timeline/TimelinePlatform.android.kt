@@ -20,4 +20,4 @@ actual fun compareTimelineInstants(left: TimelineInstant, right: TimelineInstant
 actual fun timelineInstantDurationMillis(start: TimelineInstant, end: TimelineInstant): Long =
     java.time.Duration.between(start, end).toMillis()
 
-actual fun newTimelineClientId(): String = UUID.randomUUID().toString()
+internal actual fun newTimelineClientId(): String = UUID.randomUUID().toString()

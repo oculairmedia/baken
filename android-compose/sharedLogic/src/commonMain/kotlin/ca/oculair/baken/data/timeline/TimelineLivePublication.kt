@@ -59,13 +59,13 @@ data class TimelineSettledRecord(
 }
 
 /** Deferred content is explicit, not a null/missing message or a truncated serialized event. */
-sealed interface TimelineSettledProjection {
+internal sealed interface TimelineSettledProjection {
     data class Rendered(val item: ChatRenderItem) : TimelineSettledProjection
     data class Deferred(val reference: TimelineBodyReference) : TimelineSettledProjection
     data object NotRenderable : TimelineSettledProjection
 }
 
-fun TimelineSettledRecord.projectBounded(
+internal fun TimelineSettledRecord.projectBounded(
     scope: TimelineScope,
     ownAgentId: String? = null,
 ): TimelineSettledProjection {
@@ -208,7 +208,7 @@ internal const val STRAND_GUARD_REVISION_DELTA = 1024L
 
 data class TimelineLiveFence(val selection: TimelineEngineSelection, val requestId: TimelineRequestId)
 
-data class TimelineLivePublication(
+internal data class TimelineLivePublication(
     val fence: TimelineLiveFence,
     val block: TimelineLiveBlock,
     /** First durable revision able to carry this turn; only the sync writer can reach it. */

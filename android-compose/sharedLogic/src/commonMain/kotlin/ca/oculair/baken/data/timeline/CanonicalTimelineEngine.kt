@@ -29,7 +29,7 @@ data class TimelineEngineSelection(
 
 data class TimelineEngineRequest(val selection: TimelineEngineSelection, val remote: TimelineRemotePageRequest)
 
-data class TimelineEnginePublication(
+internal data class TimelineEnginePublication(
     val selection: TimelineEngineSelection? = null,
     val durableRevision: Long = 0,
 )
@@ -608,7 +608,9 @@ class CanonicalTimelineEngine(
         mutex.withLock {
             check(selection === mutablePublication.value.selection) { "Stale selection" }
             require(maxRows > 0)
-            TimelineBoundedReader(store).preview(selection.scope, position, budget.copy(maxMetadataRows = minOf(maxRows, budget.maxMetadataRows)))
+            TimelineBoundedReader(store).preview(
+                selection.scope, position, budget.copy(maxMetadataRows = minOf(maxRows, budget.maxMetadataRows))
+            )
         }
 
     /** Chunk access shares the selection fence; a reference cannot cross conversation ownership. */

@@ -272,7 +272,7 @@ fun TimelineEvent.Confirmed.toStoredTimelineEvent(): StoredTimelineEvent =
     )
 
 /** Opt-in S1/S2 path: caller must commit the event in the same scoped ledger transaction. */
-suspend fun TimelineEvent.Confirmed.toStoredTimelineEventWithImageBodies(
+internal suspend fun TimelineEvent.Confirmed.toStoredTimelineEventWithImageBodies(
     bodies: TimelineImageBodyWriter,
 ): StoredTimelineEvent = toStoredTimelineEvent().copy(
     attachments = attachments.mapNotNull { image ->
@@ -299,7 +299,7 @@ suspend fun TimelineEvent.Confirmed.toStoredTimelineEventWithImageBodies(
  * [previous], the last envelope the store durably accepted, lets an unchanged message reuse the
  * reference it already has instead of decoding and hashing its image again on every write.
  */
-suspend fun StoredTimelineEnvelope.withImageBodies(
+internal suspend fun StoredTimelineEnvelope.withImageBodies(
     timeline: Timeline,
     bodies: ConfirmedTimelineImageBodies,
     previous: StoredTimelineEnvelope? = null,
@@ -356,7 +356,7 @@ private suspend fun persistImageBody(
  * [TimelineSnapshotCodec.storedEnvelopeToTimeline] plus image bodies, resolved newest first within
  * [maxDecodedImageBytes]. Anything missing, corrupt, or past the budget stays a placeholder.
  */
-suspend fun StoredTimelineEnvelope.toTimelineWithImageBodies(
+private suspend fun StoredTimelineEnvelope.toTimelineWithImageBodies(
     bodies: ConfirmedTimelineImageBodies,
     maxDecodedImageBytes: Long = 32L * 1024 * 1024,
 ): Timeline {

@@ -57,7 +57,7 @@ fun projectRunActivity(
  * Keeping this decision beside the projection prevents a host from applying
  * conversation-wide activity to every historical run.
  */
-fun isActiveStreamingRenderItem(
+internal fun isActiveStreamingRenderItem(
     renderItem: ChatRenderItem,
     conversationIsStreaming: Boolean,
     newestMessageId: String?,

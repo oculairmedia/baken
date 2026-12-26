@@ -27,7 +27,7 @@ enum class ToolTimelineState {
  * Immutable presentation model representing a single tool call within a timeline group.
  */
 @Immutable
-data class ToolTimelineCall(
+internal data class ToolTimelineCall(
     val key: String,
     val toolCallId: String?,
     val name: String,
@@ -57,7 +57,7 @@ data class ToolTimelineCall(
  * Immutable presentation model representing a group of tool calls (e.g. from a message or run).
  */
 @Immutable
-data class ToolTimelineGroup(
+internal data class ToolTimelineGroup(
     val key: String,
     val calls: List<ToolTimelineCall>,
     val state: ToolTimelineState,
@@ -141,7 +141,7 @@ private fun UiToolCall.settledStateWithoutStatus(): ToolTimelineState =
 /**
  * Derives a human-readable safe summary for a tool call without risking platform exceptions.
  */
-fun deriveToolCallSummary(name: String, arguments: String): String {
+internal fun deriveToolCallSummary(name: String, arguments: String): String {
     val cleanName = name.ifBlank { "Tool" }
     val trimmed = arguments.trim()
     if (trimmed.isEmpty() || trimmed == "{}") return cleanName
@@ -192,7 +192,7 @@ private fun extractPrimaryJsonArg(rawJson: String): String? {
 /**
  * Projects a [UiToolCall] into a [ToolTimelineCall]. Reuses [previousCall] if content is equal.
  */
-fun projectToolTimelineCall(
+internal fun projectToolTimelineCall(
     toolCall: UiToolCall,
     messageApprovalRequest: UiApprovalRequest? = null,
     keyOverride: String? = null,
@@ -239,7 +239,7 @@ fun projectToolTimelineCall(
  * Projects a [UiMessage] into a [ToolTimelineGroup] if it contains tool calls.
  * Reuses unchanged [previousGroup] or unchanged individual calls inside the group.
  */
-fun projectToolTimelineGroup(
+internal fun projectToolTimelineGroup(
     message: UiMessage,
     groupKeyOverride: String? = null,
     fallbackIndex: Int = 0,
@@ -277,7 +277,7 @@ fun projectToolTimelineGroup(
  * reuse against [previousGroup] are identical to the message-backed path by
  * construction — there is exactly one implementation.
  */
-fun projectToolTimelineGroupFromCalls(
+internal fun projectToolTimelineGroupFromCalls(
     toolCalls: List<UiToolCall>,
     groupKey: String,
     messageId: String? = null,
@@ -354,14 +354,14 @@ private fun aggregateGroupState(calls: List<ToolTimelineCall>): ToolTimelineStat
  * within one group — so a run-gutter indicator cannot show "normal" while a later group
  * is running, awaiting approval, or failed.
  */
-fun List<ToolTimelineGroup>.aggregateState(): ToolTimelineState =
+private fun List<ToolTimelineGroup>.aggregateState(): ToolTimelineState =
     aggregateStates(map { it.state })
 
 /**
  * Wire status for a projected state, so a fallback card that derives its own error/complete
  * styling from `status` (rather than from the projection) still reflects reality.
  */
-fun ToolTimelineState.toWireStatus(): String? = when (this) {
+internal fun ToolTimelineState.toWireStatus(): String? = when (this) {
     ToolTimelineState.Failed, ToolTimelineState.Rejected -> ToolReturnStatus.ERROR
     ToolTimelineState.Succeeded -> ToolReturnStatus.SUCCESS
     ToolTimelineState.Warning -> "warning"
@@ -372,7 +372,7 @@ fun ToolTimelineState.toWireStatus(): String? = when (this) {
  * Projects a list of [UiMessage]s into a list of [ToolTimelineGroup]s,
  * deduplicating group keys and preserving referential identity against [previousGroups].
  */
-fun projectToolTimelineGroups(
+internal fun projectToolTimelineGroups(
     messages: List<UiMessage>,
     previousGroups: List<ToolTimelineGroup> = emptyList(),
 ): List<ToolTimelineGroup> {
@@ -439,7 +439,7 @@ private fun List<ToolTimelineGroup>.matchesByIdentity(other: List<ToolTimelineGr
 /**
  * Stateful projector that holds cached timeline groups across updates to enforce referential identity.
  */
-class ToolTimelineProjector {
+internal class ToolTimelineProjector {
     private var cachedGroups: List<ToolTimelineGroup> = emptyList()
 
     fun project(messages: List<UiMessage>): List<ToolTimelineGroup> {
