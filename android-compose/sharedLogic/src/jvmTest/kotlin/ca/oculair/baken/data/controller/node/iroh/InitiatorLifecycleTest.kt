@@ -37,19 +37,77 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class InitiatorLifecycleTest {
+    private companion object {
+        val TAIL = listOf("WAITING_ON_INPUT", "turn_finished")
+        val DELTA_THEN_TAIL = listOf("stream_delta") + TAIL
+    }
+
     private enum class Dial { Alone, Admin, Viewing, Closed, Late, LateClosed, Replaced, Reset }
 
-    @Test fun singleConnectionGetsOneTail() = runTest { exercise(Dial.Alone) }
-    @Test fun adminDialDoesNotStealTheTail() = runTest { exercise(Dial.Admin) }
-    @Test fun replacementViewerAndInitiatorBothGetTheTail() = runTest { exercise(Dial.Viewing) }
-    @Test fun disconnectedInitiatorGetsNothingMore() = runTest { exercise(Dial.Closed) }
+    /** What reached each connection: [initiator] up to the turn's end, [extra] for the initiator after that. */
+    private class Outcome(val initiator: List<String>, val replacement: List<String>, val extra: List<String>) {
+        val initiatorLifecycle = initiator.filterNot { it == "stream_delta" }
+    }
 
-    @Test fun idleAndFinishAfterCollectorExitReachTheSupersededInitiator() = runTest { exercise(Dial.Late) }
-    @Test fun closeAfterCollectorExitRetiresTheLeaseRecipient() = runTest { exercise(Dial.LateClosed) }
-    @Test fun anotherInputReplacesALeaseWithNoEnd() = runTest { exercise(Dial.Replaced) }
-    @Test fun resetDropsTheOutstandingRecipient() = runTest { exercise(Dial.Reset) }
+    @Test
+    fun singleConnectionGetsOneTail() = runTest {
+        val seen = exercise(Dial.Alone)
+        assertEquals(TAIL, seen.initiatorLifecycle)
+        assertEquals(DELTA_THEN_TAIL, seen.initiator.takeLast(3))
+    }
 
-    private suspend fun TestScope.exercise(dial: Dial) {
+    @Test
+    fun adminDialDoesNotStealTheTail() = runTest {
+        val seen = exercise(Dial.Admin)
+        assertEquals(TAIL, seen.initiatorLifecycle)
+        assertEquals(DELTA_THEN_TAIL, seen.initiator.takeLast(3))
+        assertEquals(emptyList(), seen.replacement)
+        assertEquals(emptyList(), seen.extra)
+    }
+
+    @Test
+    fun replacementViewerAndInitiatorBothGetTheTail() = runTest {
+        val seen = exercise(Dial.Viewing)
+        assertEquals(TAIL, seen.initiatorLifecycle)
+        assertEquals(DELTA_THEN_TAIL, seen.initiator.takeLast(3))
+        assertEquals(TAIL, seen.replacement)
+        assertEquals(emptyList(), seen.extra)
+    }
+
+    @Test
+    fun disconnectedInitiatorGetsNothingMore() = runTest {
+        val seen = exercise(Dial.Closed)
+        assertEquals(emptyList(), seen.initiator)
+        assertEquals(emptyList(), seen.replacement)
+        assertEquals(emptyList(), seen.extra)
+    }
+
+    @Test
+    fun idleAndFinishAfterCollectorExitReachTheSupersededInitiator() = runTest {
+        val seen = exercise(Dial.Late)
+        assertEquals(TAIL, seen.initiatorLifecycle)
+        assertEquals(DELTA_THEN_TAIL, seen.initiator.takeLast(3))
+        assertEquals(emptyList(), seen.replacement)
+        assertEquals(emptyList(), seen.extra)
+    }
+
+    @Test
+    fun closeAfterCollectorExitRetiresTheLeaseRecipient() = runTest {
+        assertEquals(emptyList(), exercise(Dial.LateClosed).extra)
+    }
+
+    @Test
+    fun anotherInputReplacesALeaseWithNoEnd() = runTest {
+        assertEquals(emptyList(), exercise(Dial.Replaced).extra)
+    }
+
+    @Test
+    fun resetDropsTheOutstandingRecipient() = runTest {
+        assertEquals(emptyList(), exercise(Dial.Reset).extra)
+    }
+
+    /** Plays one turn with [dial] as the second connection's part in it. */
+    private suspend fun TestScope.exercise(dial: Dial): Outcome {
         val registry = ConnectionRegistry()
         val host = testTurnHost()
         val controller = ReplyController()
@@ -100,29 +158,19 @@ class InitiatorLifecycleTest {
         frames.emit(turnFinished())
         runCurrent()
         if (dial in setOf(Dial.LateClosed, Dial.Replaced, Dial.Reset)) {
-            assertEquals(recorded, first.events)
-            return
+            return Outcome(recorded, second.lifecycle(), first.events.drop(recorded.size))
         }
         if (dial != Dial.Late) finishBody()
-        assertTail(dial, first, second)
         val before = first.events.toList()
+        val replacement = second.lifecycle()
         frames.emit(decode(loopStatus(LoopPhase.ProcessingResponse, listOf(RUN))))
         runCurrent()
-        if (dial != Dial.Alone) assertEquals(before, first.events)
+        return Outcome(before, replacement, first.events.drop(before.size))
     }
 
     private suspend fun verifyClaim(dial: Dial, registry: ConnectionRegistry) {
         assertTrue(registry.viewersFor(CONVERSATION.value).isEmpty())
         if (dial == Dial.Viewing) registry.register(CONVERSATION.value, registry.connections().single())
-    }
-
-    private fun assertTail(dial: Dial, first: Phone, second: Phone) {
-        val tail = listOf("WAITING_ON_INPUT", "turn_finished")
-        if (dial == Dial.Closed) assertTrue(first.events.isEmpty()) else {
-            assertEquals(tail, first.lifecycle())
-            assertEquals(listOf("stream_delta") + tail, first.events.takeLast(3))
-        }
-        assertEquals(if (dial == Dial.Viewing) tail else emptyList(), second.lifecycle())
     }
 
     private class Phone(private val wire: FakeNodeWire = FakeNodeWire("a".repeat(64))) : NodeConnectionWire by wire {

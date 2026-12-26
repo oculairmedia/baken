@@ -29,10 +29,17 @@ class LifecycleInputBindingTest {
     private val a = MessageId("a")
     private val b = MessageId("b")
 
-    @Test fun supersededInputJoinsAnExistingLease() = runTest { merged(slow = false) }
-    @Test fun mergedInputIsNotTimedOutAsAnObserver() = runTest { merged(slow = true) }
+    @Test
+    fun supersededInputJoinsAnExistingLease() = runTest {
+        assertEquals(listOf(first), endsOfMergedInput(slow = false))
+    }
 
-    private suspend fun TestScope.merged(slow: Boolean) {
+    @Test
+    fun mergedInputIsNotTimedOutAsAnObserver() = runTest {
+        assertEquals(listOf(first), endsOfMergedInput(slow = true))
+    }
+
+    private suspend fun TestScope.endsOfMergedInput(slow: Boolean): List<AppServerTurnId> {
         val rig = Rig(this)
         rig.status(first, listOf(a))
         val phone = rig.input(b, slow)
@@ -40,7 +47,7 @@ class LifecycleInputBindingTest {
         rig.status(first, listOf(a, b))
         rig.end(first, listOf(a, b))
         advanceTimeBy(100)
-        assertEquals(listOf(first), phone.ends)
+        return phone.ends
     }
 
     @Test fun unnamedEndProtectsALiveSlowSender() = runTest {
@@ -52,10 +59,18 @@ class LifecycleInputBindingTest {
         assertEquals(listOf(first), phone.ends)
     }
 
-    @Test fun twoPendingSendersGetOnlyTheirOwnNamedEnds() = runTest { queued(named = true) }
-    @Test fun namedEndCorrectsAnUnattributedStart() = runTest { queued(named = false) }
+    @Test
+    fun twoPendingSendersGetOnlyTheirOwnNamedEnds() = runTest {
+        assertEquals(listOf(first) to listOf(next), endsOfTwoSenders(named = true))
+    }
 
-    private suspend fun TestScope.queued(named: Boolean) {
+    @Test
+    fun namedEndCorrectsAnUnattributedStart() = runTest {
+        assertEquals(listOf(first) to listOf(next), endsOfTwoSenders(named = false))
+    }
+
+    /** The ends each of two waiting senders got, when the first start names its input or not. */
+    private suspend fun TestScope.endsOfTwoSenders(named: Boolean): Pair<List<AppServerTurnId>, List<AppServerTurnId>> {
         val rig = Rig(this)
         val one = rig.input(a)
         val two = rig.input(b)
@@ -66,8 +81,7 @@ class LifecycleInputBindingTest {
         rig.status(next, listOf(b))
         rig.end(next, listOf(b))
         runCurrent()
-        assertEquals(listOf(first), one.ends)
-        assertEquals(listOf(next), two.ends)
+        return one.ends.toList() to two.ends.toList()
     }
 
     private class Phone(input: MessageId, private val slow: Boolean = false) : ViewerHandle {
