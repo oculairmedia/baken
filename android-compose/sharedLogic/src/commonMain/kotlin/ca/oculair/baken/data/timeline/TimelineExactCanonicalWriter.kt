@@ -7,6 +7,7 @@ import ca.oculair.baken.data.timeline.snapshot.toConfirmedTimelineEvent
 import ca.oculair.baken.data.timeline.snapshot.toStoredTimelineEvent
 import ca.oculair.baken.data.timeline.snapshot.toStoredTimelineEventWithImageBodies
 import ca.oculair.baken.data.timeline.snapshot.TimelineImageBodyWriter
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 
 /** Retry the same page/frame after resolving this condition; the transaction has not committed. */
@@ -45,9 +46,7 @@ class TimelineExactCanonicalWriter(
                 timelineInstantDurationMillis(parseTimelineInstant("1970-01-01T00:00:00Z"), it)
             } ?: 0, record.identity,
         )
-        val bytes = TimelineSnapshotCodec.json.encodeToString(
-            ca.oculair.baken.data.model.LettaMessage.serializer(), record.message
-        ).encodeToByteArray()
+        val bytes = encoded(ca.oculair.baken.data.model.LettaMessage.serializer(), record.message)
         // Replaying the row the ledger already holds is not a change (letta-mobile-bglj6.1.12).
         if (located != null && transaction.holdsIdentical(record.identity, key, bytes)) return false
         transaction.put(TimelineStoredRecord(key, TIMELINE_OPAQUE_MESSAGE_CONTENT_TYPE, bytes))
@@ -91,9 +90,7 @@ class TimelineExactCanonicalWriter(
         if (owner == null) {
             // A return may lead its call across a page boundary. Keep its exact wire body so
             // the later owner merge can fold it instead of leaving a completed standalone row.
-            val deferred = TimelineSnapshotCodec.json.encodeToString(
-                DeferredToolReturn.serializer(), DeferredToolReturn(returned),
-            ).encodeToByteArray()
+            val deferred = encoded(DeferredToolReturn.serializer(), DeferredToolReturn(returned))
             if (deferred.size > DEFERRED_RETURN_MAX_BYTES) {
                 throw TimelineMergeUnavailable(TimelineMessageId(returned.id), "deferred_tool_return_budget")
             }
@@ -221,16 +218,13 @@ class TimelineExactCanonicalWriter(
                 oldAttachment.byteSize == attachment.byteSize
             ) oldAttachment.copy(toolCallId = attachment.toolCallId) else attachment
         })
-        val bytes = TimelineSnapshotCodec.json.encodeToString(StoredTimelineEvent.serializer(), retained).encodeToByteArray()
+        val bytes = encoded(StoredTimelineEvent.serializer(), retained)
         if (historicalBytes != null && bytes.contentEquals(historicalBytes)) return indexed
         if (canonical.otid.isNotBlank()) transaction.putEvidence("identity/otid/${canonical.otid}", identity.value.encodeToByteArray())
         transaction.put(TimelineStoredRecord(key, TIMELINE_EVENT_CONTENT_TYPE, bytes))
         if (merged.messageType == TimelineMessageType.ASSISTANT) {
             val evidence = TerminalOwnershipEvidence.checkpoint(scope, canonical)
-            transaction.putEvidence(
-                ownerKey,
-                TimelineSnapshotCodec.json.encodeToString(TerminalOwnershipEvidence.serializer(), evidence).encodeToByteArray()
-            )
+            transaction.putEvidence(ownerKey, encoded(TerminalOwnershipEvidence.serializer(), evidence))
         }
         return true
     }
@@ -326,6 +320,10 @@ class TimelineExactCanonicalWriter(
         ).toConfirmedTimelineEvent()
         return CanonicalResidentRow(identity, key, bytes, event)
     }
+
+    /** [value] as the stored JSON bytes of the snapshot codec. */
+    private fun <T> encoded(serializer: KSerializer<T>, value: T): ByteArray =
+        TimelineSnapshotCodec.json.encodeToString(serializer, value).encodeToByteArray()
 
     private fun deferredReturnKey(callId: String) = "tool-return/deferred/$callId"
 
