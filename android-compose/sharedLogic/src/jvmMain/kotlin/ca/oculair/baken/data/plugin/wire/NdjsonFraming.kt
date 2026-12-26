@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.withLock
  * [maxLineBytes] is dropped as it streams (never buffered whole) and reported as one
  * [LcpInboundFrame.Oversized].
  */
-class NdjsonFramer(private val maxLineBytes: Int = LcpWire.MAX_MESSAGE_BYTES) {
+internal class NdjsonFramer(private val maxLineBytes: Int = LcpWire.MAX_MESSAGE_BYTES) {
     private val line = GrowableBytes()
     private var dropped: Long = -1
 
@@ -86,12 +86,12 @@ private class GrowableBytes {
 }
 
 /** Where an NDJSON transport reads: the next chunk of bytes, or null at the end of the stream. */
-fun interface LcpByteSource {
+internal fun interface LcpByteSource {
     suspend fun read(): ByteArray?
 }
 
 /** Where an NDJSON transport writes. */
-interface LcpByteSink {
+internal interface LcpByteSink {
     suspend fun write(bytes: ByteArray)
 
     fun close()
@@ -102,7 +102,7 @@ interface LcpByteSink {
  * driver): frames with [NdjsonFramer], writes each message as one line under a lock so concurrent
  * senders never interleave.
  */
-class NdjsonLcpTransport(
+internal class NdjsonLcpTransport(
     private val source: LcpByteSource,
     private val sink: LcpByteSink,
     maxLineBytes: Int = LcpWire.MAX_MESSAGE_BYTES,
@@ -138,7 +138,7 @@ class NdjsonLcpTransport(
 }
 
 /** What a WebSocket session offers a [TextFrameLcpTransport]: whole text frames. */
-interface LcpTextFrames {
+internal interface LcpTextFrames {
     suspend fun send(text: String)
 
     /** The next text frame, or null once the socket is closed. */
@@ -151,7 +151,7 @@ interface LcpTextFrames {
  * The WebSocket framing (plan section 5, `service` runtime): one message per text frame, the same
  * codec and the same size cap as NDJSON. A frame over the cap is reported as oversized unread.
  */
-class TextFrameLcpTransport(private val frames: LcpTextFrames) : LcpTransport {
+internal class TextFrameLcpTransport(private val frames: LcpTextFrames) : LcpTransport {
     override suspend fun send(text: String) = frames.send(text)
 
     override suspend fun receive(): LcpInboundFrame? {

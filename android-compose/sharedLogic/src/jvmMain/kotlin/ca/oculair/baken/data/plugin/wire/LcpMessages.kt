@@ -39,7 +39,7 @@ data class SettingsChangedParams(val settings: JsonObject)
 
 /** `data` of an [LcpErrorCode.ACTION_FAILED] error: the plugin's own error code (SPI `ActionResult.Error.code`). */
 @Serializable
-data class LcpActionErrorData(val code: String)
+private data class LcpActionErrorData(val code: String)
 
 /** `host.emit`'s answer. */
 @Serializable

@@ -13,7 +13,7 @@ import java.util.zip.ZipInputStream
  * reading it, and hashes the package so it is pinned by sha256 (R3). The layout and the manifest
  * are then held by [PluginPackages.assemble].
  */
-class ZipPluginPackageReader(
+internal class ZipPluginPackageReader(
     private val maxUnpackedBytes: Long = PluginPackageLimits.MAX_UNPACKED_BYTES,
 ) : PluginPackageReader {
     override fun read(bytes: ByteArray, expectedSha256: String?): PluginPackageResult {

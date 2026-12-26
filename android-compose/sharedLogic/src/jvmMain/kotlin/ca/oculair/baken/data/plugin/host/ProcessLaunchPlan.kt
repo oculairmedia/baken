@@ -84,10 +84,10 @@ data class ProcessHostEnvironment(
 )
 
 /** A refused launch: the manifest names something that cannot run from its package. */
-class PluginLaunchException(message: String) : Exception(message)
+internal class PluginLaunchException(message: String) : Exception(message)
 
 /** Everything a spawn needs. [toString] lists env keys only: values may be secrets. */
-class ProcessLaunchPlan(val command: List<String>, val environment: Map<String, String>, val directory: File) {
+internal class ProcessLaunchPlan(val command: List<String>, val environment: Map<String, String>, val directory: File) {
     fun start(): Process {
         val builder = ProcessBuilder(command).directory(directory)
         builder.environment().apply { clear(); putAll(environment) }
@@ -102,7 +102,7 @@ class ProcessLaunchPlan(val command: List<String>, val environment: Map<String, 
  * bare program on [path]), the working directory inside the package, and an environment of `PATH`
  * plus the manifest's resolved `env` substitutions and nothing else from the host.
  */
-object ProcessLaunchPlanner {
+internal object ProcessLaunchPlanner {
     private val NODE_COMMANDS = setOf("node", "nodejs")
 
     fun plan(

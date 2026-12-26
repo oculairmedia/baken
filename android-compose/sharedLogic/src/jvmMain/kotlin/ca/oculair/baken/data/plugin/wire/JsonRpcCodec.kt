@@ -17,7 +17,7 @@ import kotlinx.serialization.json.put
  * message per text, at most [LcpWire.MAX_MESSAGE_BYTES] of UTF-8, batches refused, params always
  * an object. Encoding is compact, so an encoded message never holds a raw line break.
  */
-object JsonRpcCodec {
+internal object JsonRpcCodec {
     private val EMPTY = JsonObject(emptyMap())
 
     fun encode(message: JsonRpcMessage): String = LcpWire.json.encodeToString(JsonObject.serializer(), toJson(message))

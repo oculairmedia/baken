@@ -28,7 +28,7 @@ import kotlinx.serialization.json.JsonObject
  * Every driver state change after start is passed to [onState], which the runtime turns into
  * registry transitions.
  */
-class PluginDriverHost(
+internal class PluginDriverHost(
     private val canvas: HostCanvasBackend,
     private val assets: AssetStore,
     private val kinds: PluginKindCatalog,

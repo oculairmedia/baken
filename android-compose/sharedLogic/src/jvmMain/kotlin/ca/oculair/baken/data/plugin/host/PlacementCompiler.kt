@@ -55,7 +55,7 @@ fun interface PluginCanvasAccess {
  *    batch it refuses answers `-32602` and writes nothing.
  */
 @OptIn(ExperimentalUuidApi::class)
-class PlacementCompiler(
+internal class PlacementCompiler(
     private val pluginId: PluginId,
     private val kinds: PluginKindCatalog,
     private val backend: HostCanvasBackend,

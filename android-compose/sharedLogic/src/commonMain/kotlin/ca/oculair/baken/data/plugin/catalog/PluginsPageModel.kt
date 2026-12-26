@@ -52,7 +52,7 @@ data class PluginConsentSheet(
 }
 
 /** What pressing Install on [PluginConsentSheet] amounts to. */
-sealed interface PluginConsentVerdict {
+internal sealed interface PluginConsentVerdict {
     /** Some item has no decision yet. */
     data object Undecided : PluginConsentVerdict
 
@@ -151,7 +151,7 @@ internal fun PluginConsentSheet.decide(item: PluginConsentItem, allow: Boolean):
     if (items.any { it.key == item.key }) copy(decisions = decisions + (item.key to allow)) else this
 
 /** The Plugins page's pure state machine; [PluginsPageController] feeds it. */
-object PluginsPageModel {
+internal object PluginsPageModel {
     fun reduce(state: PluginsPageState, event: PluginsPageEvent): PluginsPageState = event.applyTo(state)
 
     /** What Install means for [sheet]: wait for every decision, refuse on any Deny, else grant exactly what was asked. */

@@ -42,7 +42,7 @@ data class LcpHostBinding(val capabilities: Set<PluginCapability>, val scrubber:
  * Contract version negotiation (plan section 3.2): the host offers every version it speaks, the
  * plugin answers one of them or refuses with [LcpErrorCode.CONTRACT_MISMATCH].
  */
-object LcpHandshake {
+internal object LcpHandshake {
     /** The plugin's side: the best version both speak, or the refusal to answer. */
     fun choose(offered: List<Int>, spoken: List<Int>): Int =
         offered.filter { it in spoken }.maxOrNull() ?: throw mismatch("the plugin speaks contract $spoken, the host offered $offered", spoken)
