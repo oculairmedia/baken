@@ -610,7 +610,7 @@ class DrawBoxController(
  * @return Remembered [DrawBoxController] instance
  */
 @Composable
-fun rememberDrawBoxController(
+private fun rememberDrawBoxController(
     useCase: UseCase = UseCase(),
     initialState: State = State(),
 ): DrawBoxController {
