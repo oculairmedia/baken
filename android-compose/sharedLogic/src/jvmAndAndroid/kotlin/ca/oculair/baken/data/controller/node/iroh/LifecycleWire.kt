@@ -7,6 +7,7 @@ import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
@@ -71,17 +72,24 @@ private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId): Boolean
     else -> false
 }
 
-internal typealias LifecycleRecipient = Pair<ViewerHandle, NodeTurn?>
+/** One upstream turn owns its recipients even if the engine collector finishes before this relay. */
+internal typealias LifecycleLease = Pair<AppServerTurnId, List<WeakReference<ViewerHandle>>>
+
+internal fun AppServerTurnId.bindInitiators(previous: LifecycleLease?, active: Map<ViewerHandle, NodeTurn>): LifecycleLease {
+    if (previous?.first == this) return previous
+    return this to active.map { (viewer, turn) ->
+        turn.lifecycleAssigned = true
+        (viewer as? IrohViewerHandle)?.liveWire ?: WeakReference(viewer)
+    }
+}
 
 /** A queued initiator write follows the original connection, not a replacement peer registration. */
 internal fun ObserverWriteQueue.lifecycleFrame(
-    recipient: LifecycleRecipient,
+    viewer: ViewerHandle,
     key: AppServerRuntimeScope,
     fields: JsonObject,
-    observer: TurnFanoutDelivery,
+    observer: TurnFanoutDelivery?,
 ) {
-    val (viewer, owner) = recipient
-    if ("turn_id" in fields) owner?.lifecycleEnded = true
     val type = if ("loop_status" in fields) "update_loop_status" else "turn_finished"
     enqueue(viewer) {
         yield()
@@ -89,9 +97,8 @@ internal fun ObserverWriteQueue.lifecycleFrame(
             if (viewer is IrohViewerHandle) viewer.writeProtocolFrame(type, key, fields)
             else viewer.writeFrame(protocolFrame(type, key, fields, null).toString())
         }
-        if (owner != null) {
-            if (owner.fanout.liveInitiator === viewer) write()
-        } else if (withTimeoutOrNull(observer.observerWriteTimeoutMs) { write() } != true) {
+        if (observer == null) write()
+        else if (withTimeoutOrNull(observer.observerWriteTimeoutMs) { write() } != true) {
             runCatching { observer.unregisterViewer(key.conversationId, viewer) }
         }
     }

@@ -235,7 +235,7 @@ class NodeTurnHost internal constructor(
 
     internal val lifecycle = HostLifecycle(scope, observerWrites) { runtime ->
         clientTurns[ConversationId(runtime.conversationId)].orEmpty()
-            .filter { it.agentId.value == runtime.agentId && !it.lifecycleEnded }
+            .filter { it.agentId.value == runtime.agentId && !it.lifecycleAssigned }
             .mapNotNull { turn -> turn.fanout.liveInitiator?.let { it to turn } }.toMap()
     }
 
@@ -392,6 +392,6 @@ internal class NodeTurn(
     val initiatorEndpointId: String = "",
     val body: suspend () -> Unit,
 ) {
-    // Guarded by HostLifecycle's mutex. A release can drain a successor before this collector exits.
-    var lifecycleEnded = false
+    // Guarded by HostLifecycle's mutex. Never attach this input to a subsequent lease.
+    var lifecycleAssigned = false
 }

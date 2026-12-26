@@ -121,6 +121,7 @@ class ViewerRegistration internal constructor(
     /** Close the read fence before attempting registry cleanup. */
     internal suspend fun closeWith(registry: ConnectionRegistry?) {
         isCurrent = false
+        (viewer as? IrohViewerHandle)?.liveWire?.clear()
         runCatching { registry?.release(this) }
     }
 }

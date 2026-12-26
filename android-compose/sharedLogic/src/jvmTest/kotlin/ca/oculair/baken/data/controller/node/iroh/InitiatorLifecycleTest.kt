@@ -72,8 +72,7 @@ class InitiatorLifecycleTest {
         if (dial != Dial.Alone) {
             backgroundScope.launch { second.serve(successor, host, registry) }
             runCurrent()
-            assertTrue(registry.viewersFor(CONVERSATION.value).isEmpty())
-            if (dial == Dial.Viewing) registry.register(CONVERSATION.value, registry.connections().single())
+            verifyClaim(dial, registry)
             if (dial == Dial.Closed) connection.cancelAndJoin()
         }
         suspend fun finishBody() {
@@ -110,6 +109,11 @@ class InitiatorLifecycleTest {
         frames.emit(decode(loopStatus(LoopPhase.ProcessingResponse, listOf(RUN))))
         runCurrent()
         if (dial != Dial.Alone) assertEquals(before, first.events)
+    }
+
+    private suspend fun verifyClaim(dial: Dial, registry: ConnectionRegistry) {
+        assertTrue(registry.viewersFor(CONVERSATION.value).isEmpty())
+        if (dial == Dial.Viewing) registry.register(CONVERSATION.value, registry.connections().single())
     }
 
     private fun assertTail(dial: Dial, first: Phone, second: Phone) {

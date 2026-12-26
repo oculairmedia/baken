@@ -35,8 +35,8 @@ internal class HostLifecycle(
     private val permits = Semaphore(4)
     private var wave = SupervisorJob(scope.coroutineContext[Job])
     val journals = java.util.concurrent.ConcurrentHashMap.newKeySet<AppServerRuntimeScope>()
-    private val leases = mutableMapOf<AppServerRuntimeScope, AppServerTurnId>()
-    private val awaitingEnd = mutableMapOf<AppServerRuntimeScope, AppServerTurnId>()
+    private val leases = mutableMapOf<AppServerRuntimeScope, LifecycleLease>()
+    private val awaitingEnd = mutableMapOf<AppServerRuntimeScope, LifecycleLease>()
     private val syncing = mutableMapOf<AppServerRuntimeScope, CompletableDeferred<Unit>>()
     private val retry = mutableSetOf<AppServerRuntimeScope>()
     private var disconnected = false
@@ -117,7 +117,11 @@ internal class HostLifecycle(
         !frame.isLifecycle()
     }
 
-    private val knownTurn: (AppServerRuntimeScope) -> AppServerTurnId? = { leases[it] ?: awaitingEnd[it] }
+    private val lease: (AppServerRuntimeScope) -> LifecycleLease? = { leases[it] ?: awaitingEnd[it] }
+    private val knownTurn: (AppServerRuntimeScope) -> AppServerTurnId? = { lease(it)?.first }
+    private val recipients: (AppServerRuntimeScope) -> Set<ViewerHandle> = { key ->
+        lease(key)?.second.orEmpty().mapNotNullTo(mutableSetOf()) { it.get() }
+    }
 
     /** Every collector owns one release; disconnect retires all outstanding tokens. */
     suspend fun hold(runtime: AppServerRuntimeScope, input: MessageId? = null): suspend () -> Unit {
@@ -171,7 +175,10 @@ internal class HostLifecycle(
         val loop = frame.loopStatus
         val fields = JsonObject(raw.filterKeys { it == "loop_status" })
         if (loop.status == "WAITING_ON_INPUT" || !loop.turnId?.value.isNullOrBlank()) {
-            loop.turnId?.let { awaitingEnd.remove(key); leases[key] = it }
+            loop.turnId?.let { id ->
+                leases[key] = id.bindInitiators(lease(key), initiators(key))
+                awaitingEnd.remove(key)
+            }
             retry.remove(key)
             val answer = syncing.remove(key)
             answer?.complete(Unit)
@@ -188,12 +195,12 @@ internal class HostLifecycle(
             if (!state[key].isIdle()) questionEnd(key, anonymous = frame.turnId == null)
             return false
         }
-        leases.remove(key)
-        awaitingEnd.remove(key)
         syncing.remove(key)?.complete(Unit)
         retry.remove(key)
         val wasUnknown = state[key] == UNKNOWN
         publish(key, JsonObject(raw.filterKeys { it in TERMINAL_FIELDS }))
+        leases.remove(key)
+        awaitingEnd.remove(key)
         if (wasUnknown) publish(key, IDLE) else state[key] = IDLE
         return true
     }
@@ -235,7 +242,7 @@ internal class HostLifecycle(
     }
 
     private val send = { viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject ->
-        writes.lifecycleFrame(LifecycleRecipient(viewer, initiators(key)[viewer]), key, fields, delivery)
+        writes.lifecycleFrame(viewer, key, fields, delivery.takeUnless { viewer in recipients(key) })
     }
 
     private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
@@ -243,8 +250,9 @@ internal class HostLifecycle(
         // Superseding a peer removes its subscriptions, not its in-flight input. Snapshot
         // the actual handles once; the ordered queue owns the write beyond collector exit.
         val viewers = delivery.viewersFor(key.conversationId)
-        val owners = initiators(key)
-        (viewers + owners.keys).forEach { writes.lifecycleFrame(LifecycleRecipient(it, owners[it]), key, fields, delivery) }
+        val owners = recipients(key)
+        owners.forEach { writes.lifecycleFrame(it, key, fields, null) }
+        (viewers - owners).forEach { writes.lifecycleFrame(it, key, fields, delivery) }
     }
 }
 
