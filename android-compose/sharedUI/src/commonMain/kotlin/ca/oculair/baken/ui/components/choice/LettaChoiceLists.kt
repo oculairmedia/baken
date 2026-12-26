@@ -74,7 +74,12 @@ internal fun LettaCheckboxRow(label: LettaRowLabel, state: ToggleableState, onCl
  * clears them; [onSelectAll] gets which. With nothing to choose the row is disabled.
  */
 @Composable
-internal fun LettaSelectAllRow(label: LettaRowLabel, count: LettaSelectionCount, onSelectAll: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+internal fun LettaSelectAllRow(
+    label: LettaRowLabel,
+    count: LettaSelectionCount,
+    onSelectAll: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val state = count.state
     LettaCheckboxRow(
         label = label.copy(enabled = label.enabled && count.total > 0),
