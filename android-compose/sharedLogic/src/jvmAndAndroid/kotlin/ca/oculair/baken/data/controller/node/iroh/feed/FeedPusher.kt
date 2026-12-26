@@ -27,7 +27,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * conversation, so a burst of snapshots is one write, not one per snapshot.
  *
  * A frame carries `after_seq`, the head before the first entry it carries, so a viewer whose cursor is below it knows it
- * missed entries (a frame it never got, a frame dropped here) and re-reads `feed.subscribe` from its cursor. Nothing here decides what a viewer holds: a viewer
+ * missed entries (a frame it never got, a frame dropped here) and re-reads `feed.subscribe` from its cursor.
+ * Nothing here decides what a viewer holds: a viewer
  * whose queue is full simply misses frames, and the next one it receives tells it so. Each viewer is authorized when the frame
  * is sent, by the same rule `feed.subscribe` applies: it must have advertised the push capability, hold `chat.read`, be allowed
  * to read the conversation under the name it views it by, and have the owning agent in scope. Telemetry carries counts only.
@@ -41,7 +42,10 @@ internal class FeedPusher(
 ) {
     private val lock = Any()
 
-    /** Conversations written since the last frame, each with the head before the first of those writes: the seq its frame continues from. */
+    /**
+     * Conversations written since the last frame, each with the head before the first of those writes: the
+     * seq its frame continues from.
+     */
     private val dirty = LinkedHashMap<JournalKey, Long>()
     private val writes = ObserverWriteQueue(scope)
     private val queued = ConcurrentHashMap<ViewerHandle, Int>()
