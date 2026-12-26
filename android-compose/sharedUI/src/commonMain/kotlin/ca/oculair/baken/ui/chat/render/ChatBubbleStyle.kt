@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import ca.oculair.baken.ui.theme.lettaUserBubble
 
-data class ChatBubbleStyle(
+internal data class ChatBubbleStyle(
     val alignEnd: Boolean,
     val containerColor: Color,
     val roleColor: Color,
@@ -13,7 +13,7 @@ data class ChatBubbleStyle(
 )
 
 @Composable
-fun bubbleStyle(
+internal fun bubbleStyle(
     role: String,
     isStreaming: Boolean = false,
     isError: Boolean = false,

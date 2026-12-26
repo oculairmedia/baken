@@ -42,7 +42,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * card that folds away stops drawing the eyes at once. [interest] shapes how the pull fades.
  */
 @Composable
-fun Modifier.mascotAttention(
+internal fun Modifier.mascotAttention(
     key: AttentionKey,
     kind: AttentionKind,
     enabled: Boolean = true,
@@ -186,7 +186,7 @@ private fun PointerInputChange.isFingerDown(): Boolean = pressed && type == Poin
  * mascot's cursor for [MASCOT_TOUCH_PRESENCE]. Mouse and stylus hover are the desktop capture's.
  */
 @Composable
-fun Modifier.mascotTouchPresence(): Modifier {
+internal fun Modifier.mascotTouchPresence(): Modifier {
     val registry = LocalMascotRegistry.current
     val presence = remember(registry) { MascotTouchPresence(registry.cursor) }
     val placed = remember { PlacedSurface() }

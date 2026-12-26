@@ -26,10 +26,10 @@ import ca.oculair.baken.ui.theme.LettaDimens
  * What a section's chips open: the host's opener for a [SettingsChip.target] (the shell's members
  * view opens an agent by its id). Null (Settings) draws every chip plain.
  */
-val LocalSettingsChipOpener = staticCompositionLocalOf<((String) -> Unit)?> { null }
+internal val LocalSettingsChipOpener = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /** The test tag of a chips row's "+N more" chip. */
-const val SETTINGS_CHIPS_MORE_SUFFIX = "-more"
+internal const val SETTINGS_CHIPS_MORE_SUFFIX = "-more"
 
 /**
  * A labelled set of chips: tonal chips that wrap to the row's width, the first [SettingsRow.Chips.visible]

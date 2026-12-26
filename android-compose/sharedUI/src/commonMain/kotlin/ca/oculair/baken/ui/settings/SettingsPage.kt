@@ -97,7 +97,7 @@ internal class PageGroups(val groups: List<Pair<SettingsGroup, List<SettingsCont
     val skeletons: List<SettingsGroup> get() = groups.drop(drawn).map { it.first }
 }
 
-object SettingsPageTags {
+internal object SettingsPageTags {
     const val PAGE = "settings-page"
     const val PAIRING = "settings-pairing"
     const val GROUP_PREFIX = "settings-group-"
@@ -123,7 +123,7 @@ object SettingsPageTags {
  * scrolls to its anchor on open.
  */
 @Composable
-fun SettingsPage(
+internal fun SettingsPage(
     state: SettingsPageState,
     services: SettingsPageServices,
     modifier: Modifier = Modifier,

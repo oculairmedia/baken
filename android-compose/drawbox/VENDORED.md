@@ -18,9 +18,10 @@ those are fixed where they live, and each fix is a candidate to contribute upstr
 
 ## What was taken
 
-- `DrawBox/src/{commonMain,androidMain,jvmMain,commonTest}` unchanged, as `src/`.
-- From `drawbox-ui`: only `ControlsBarState`, `ControlsBarIntent` and `ControlsBarDispatch`, copied
-  unchanged into `src/commonMain/.../ui/controls/ControlsBarModel.kt` in their original package.
+- `DrawBox/src/{commonMain,androidMain,jvmMain,commonTest}`, as `src/`.
+- Omitted the unused controller factory and controls dispatch alias.
+- From `drawbox-ui`: only `ControlsBarState` and `ControlsBarIntent`, copied
+  into `src/commonMain/.../ui/controls/ControlsBarModel.kt` in their original package.
   Letta draws its own controls (the published `drawbox-ui` Android artifact ships without its
   resources; see letta-mobile-r5f3r), so nothing else from that module is used.
 

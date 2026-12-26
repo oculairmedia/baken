@@ -75,7 +75,7 @@ fun LettaRefreshAction(
 
 /** The shared refresh icon button; only [LettaRefreshAction] and pointer-only host slots draw it. */
 @Composable
-fun LettaRefreshIconButton(onRefresh: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun LettaRefreshIconButton(onRefresh: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     IconButton(onClick = onRefresh, enabled = enabled, modifier = modifier) {
         Icon(LettaIcons.Refresh, contentDescription = if (enabled) REFRESH_LABEL else REFRESHING_LABEL)
     }
@@ -83,7 +83,7 @@ fun LettaRefreshIconButton(onRefresh: () -> Unit, modifier: Modifier = Modifier,
 
 /** True on desktop and web, where a page shows a refresh button instead of the pull. */
 @Composable
-fun isPointerHost(): Boolean = LocalLettaHost.current.input == LettaInput.Pointer
+internal fun isPointerHost(): Boolean = LocalLettaHost.current.input == LettaInput.Pointer
 
 /** Test tags of [LettaRefreshable]. */
 object LettaRefreshTags {

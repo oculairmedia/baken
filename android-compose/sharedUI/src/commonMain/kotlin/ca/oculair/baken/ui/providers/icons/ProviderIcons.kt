@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  *
  * The logos are trademarks of their owners, shown nominatively to identify each provider.
  */
-enum class ProviderBrand(internal val tokens: Set<String>, private val load: () -> BrandLogo) {
+internal enum class ProviderBrand(internal val tokens: Set<String>, private val load: () -> BrandLogo) {
     AZURE(setOf("azure"), { AzureLogo }),
     VERTEX(setOf("vertex", "vertexai"), { VertexAiLogo }),
     BEDROCK(setOf("bedrock", "amazon", "aws"), { BedrockLogo }),
@@ -61,7 +61,7 @@ enum class ProviderBrand(internal val tokens: Set<String>, private val load: () 
  * Documented fallback: anything else — generic endpoints (`openai-compatible`, `vllm`, `sglang`) or a
  * self-named alias — returns null, and [ProviderIcon] draws the provider's glyph or initial instead.
  */
-object ProviderIcons {
+internal object ProviderIcons {
     private val separators = Regex("[-_./()\\s]+")
 
     /** Segments that make an id a generic endpoint rather than the brand it is compatible with. */

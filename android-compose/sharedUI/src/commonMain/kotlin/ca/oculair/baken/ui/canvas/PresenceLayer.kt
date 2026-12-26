@@ -21,7 +21,7 @@ import ca.oculair.baken.ui.theme.pill.LettaPillColors
 /**
  * Parses hex color strings (#RRGGBB or #RRGGBBAA) into Compose [Color].
  */
-fun parsePresenceColor(hex: String, fallback: Color = PresenceFallbackColor): Color {
+private fun parsePresenceColor(hex: String, fallback: Color = PresenceFallbackColor): Color {
     val clean = hex.trim().removePrefix("#")
     return try {
         when (clean.length) {
@@ -48,7 +48,7 @@ fun parsePresenceColor(hex: String, fallback: Color = PresenceFallbackColor): Co
  * Designed to sit above the DrawBox canvas without intercepting pointer touches.
  */
 @Composable
-fun PresenceLayer(
+internal fun PresenceLayer(
     presences: List<CanvasPresence>,
     currentPeerId: String? = null,
     modifier: Modifier = Modifier,

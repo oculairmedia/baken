@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
  * week strip and the month grid. Spacing, radii and type still come from [LettaDimens] and
  * MaterialTheme; these are only the sizes a calendar needs that the shared scale does not name.
  */
-object CalendarDimens {
+internal object CalendarDimens {
     /** One hour of a time grid. A 30-minute event block is half of it. */
     val hourHeight: Dp = 48.dp
 

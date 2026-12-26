@@ -24,7 +24,7 @@ import kotlin.time.Instant
  * shows until someone picks one). A schedule with no agent takes the theme's primary.
  */
 @Composable
-fun scheduleAccent(agent: ScheduleAgentId?): Color {
+private fun scheduleAccent(agent: ScheduleAgentId?): Color {
     if (agent == null) return MaterialTheme.colorScheme.primary
     return LocalCalendarAccent.current(agent.value) ?: Color(MascotIdentity.seeded(agent.value).argb)
 }
@@ -33,19 +33,9 @@ fun scheduleAccent(agent: ScheduleAgentId?): Color {
 @Composable
 internal fun scheduleAccentOfRaw(raw: String?): Color = scheduleAccent(raw?.let(::ScheduleAgentId))
 
-/** The colour of a run's status dot (the run detail, the history). */
-@Composable
-fun statusColor(status: RunStatus): Color = when (status) {
-    RunStatus.Done -> MaterialTheme.customColors.successColor
-    RunStatus.Failed -> MaterialTheme.colorScheme.error
-    RunStatus.Running, RunStatus.Next -> MaterialTheme.customColors.runningColor
-    RunStatus.Skipped, RunStatus.Paused -> MaterialTheme.customColors.onSurfaceMutedColor
-    RunStatus.Unrecorded, RunStatus.Upcoming -> MaterialTheme.colorScheme.outline
-}
-
 /** The glyph a run's block carries for its outcome; null for a run still to come. */
 @Composable
-fun outcomeBadge(status: RunStatus): CalendarBadge? = when (status) {
+internal fun outcomeBadge(status: RunStatus): CalendarBadge? = when (status) {
     RunStatus.Done -> CalendarBadge(CalendarGlyphs.Succeeded, MaterialTheme.customColors.successColor, ScheduleRunText.outcome(status))
     RunStatus.Failed -> CalendarBadge(CalendarGlyphs.Failed, MaterialTheme.colorScheme.error, ScheduleRunText.outcome(status))
     RunStatus.Skipped -> mutedBadge(CalendarGlyphs.Skipped, status)
@@ -59,7 +49,7 @@ private fun mutedBadge(icon: ImageVector, status: RunStatus) =
     CalendarBadge(icon, MaterialTheme.customColors.onSurfaceMutedColor, ScheduleRunText.outcome(status))
 
 /** How a run's block reads: past runs recede, the next one stands out, a paused one fades. */
-fun RunStatus.tone(): CalendarTone = when (this) {
+internal fun RunStatus.tone(): CalendarTone = when (this) {
     RunStatus.Next, RunStatus.Running -> CalendarTone.Highlighted
     RunStatus.Upcoming -> CalendarTone.Upcoming
     RunStatus.Paused -> CalendarTone.Faded
@@ -68,7 +58,7 @@ fun RunStatus.tone(): CalendarTone = when (this) {
 
 /** A run as a calendar block; [showTime] puts its start before the name. */
 @Composable
-fun runEventSpec(run: ScheduleRun, zone: TimeZone, now: Instant, showTime: Boolean = true): CalendarEventSpec = CalendarEventSpec(
+internal fun runEventSpec(run: ScheduleRun, zone: TimeZone, now: Instant, showTime: Boolean = true): CalendarEventSpec = CalendarEventSpec(
     title = run.scheduleName,
     accent = scheduleAccentOfRaw(run.agentId),
     tone = run.status.tone(),
@@ -79,7 +69,7 @@ fun runEventSpec(run: ScheduleRun, zone: TimeZone, now: Instant, showTime: Boole
 
 /** A collapsed high-frequency band as a calendar block: the name, then how many runs it holds. */
 @Composable
-fun bandEventSpec(band: CalendarBand, cadence: String?): CalendarEventSpec {
+internal fun bandEventSpec(band: CalendarBand, cadence: String?): CalendarEventSpec {
     val failed = band.count(RunStatus.Failed)
     val tone = when {
         band.paused -> CalendarTone.Faded
@@ -99,7 +89,7 @@ fun bandEventSpec(band: CalendarBand, cadence: String?): CalendarEventSpec {
 private val WEEKDAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 /** The words the calendar views use for runs and days, pure. */
-object ScheduleRunText {
+internal object ScheduleRunText {
     /** What happened, or will: "Succeeded", "No run record", "Paused". */
     fun outcome(status: RunStatus): String = when (status) {
         RunStatus.Done -> "Succeeded"

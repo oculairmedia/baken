@@ -60,7 +60,7 @@ import ca.oculair.baken.ui.components.foundation.lettaClickable
  * feature-chat, future wasmWeb chat) can pass its own resolver/handler.
  */
 @Composable
-fun AgentMessageProvenanceLabel(
+internal fun AgentMessageProvenanceLabel(
     provenance: AgentMessageProvenance,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
@@ -107,7 +107,7 @@ fun AgentMessageProvenanceLabel(
 
 /** Public so any shell (desktop tool-cards, future wasm chat) can reuse the metadata block. */
 @Composable
-fun AgentMessageProvenanceMetadata(provenance: AgentMessageProvenance, tint: Color) {
+internal fun AgentMessageProvenanceMetadata(provenance: AgentMessageProvenance, tint: Color) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()

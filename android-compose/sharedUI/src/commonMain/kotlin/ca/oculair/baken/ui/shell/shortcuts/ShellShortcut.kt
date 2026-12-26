@@ -91,7 +91,7 @@ data class ShellShortcut(
 }
 
 /** The chord this entry uses on [platform]. */
-fun ShellShortcut.chordOn(platform: ShortcutPlatform): ShortcutChord {
+internal fun ShellShortcut.chordOn(platform: ShortcutPlatform): ShortcutChord {
     val alternate = webAlternate
     return if (platform == ShortcutPlatform.Web && alternate != null) alternate else chord
 }

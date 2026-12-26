@@ -27,7 +27,7 @@ val LocalRowHoldDrag = compositionLocalOf<RowHoldDrag?> { null }
  * Follows one pointer for a [RowHoldDrag]: the drag starts once the pointer is more than [slop]
  * from [origin], then each step's vertical travel is reported; [finish] ends it.
  */
-class RowDragTracker(private val origin: Offset, private val slop: Float, private val drag: RowHoldDrag) {
+internal class RowDragTracker(private val origin: Offset, private val slop: Float, private val drag: RowHoldDrag) {
     var dragging: Boolean = false
         private set
 

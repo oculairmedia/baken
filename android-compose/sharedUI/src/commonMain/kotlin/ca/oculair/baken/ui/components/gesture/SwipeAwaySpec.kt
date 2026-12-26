@@ -5,11 +5,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 
 /** The line an item is flicked along: sideways, or up and down. */
-enum class SwipeAwayAxis { Horizontal, Vertical }
+internal enum class SwipeAwayAxis { Horizontal, Vertical }
 
 /** How far an item must be dragged before letting go puts it away. */
 @Immutable
-sealed interface SwipeAwayThreshold {
+internal sealed interface SwipeAwayThreshold {
     /** The distance in px for an item [extentPx] long along the swipe's axis. */
     fun px(density: Density, extentPx: Float): Float
 
@@ -27,7 +27,7 @@ sealed interface SwipeAwayThreshold {
 }
 
 /** What the item does once it is let go past the threshold. */
-enum class SwipeAwayExit {
+internal enum class SwipeAwayExit {
     /** It slides on off the edge it was flicked towards, then the dismissal runs. */
     OffEdge,
 
@@ -41,14 +41,14 @@ enum class SwipeAwayExit {
  * Callers pass their motion tokens; under reduced motion both snap.
  */
 @Immutable
-class SwipeAwayRelease(val exit: SwipeAwayExit, val exitMillis: Int, val settleMillis: Int)
+internal class SwipeAwayRelease(val exit: SwipeAwayExit, val exitMillis: Int, val settleMillis: Int)
 
 /**
  * One swipe-away gesture: the [axis] it follows, the [threshold] that commits it, how [release] plays
  * and how much the item [fade]s as it travels its own length (0 not at all, 1 to nothing).
  */
 @Immutable
-class SwipeAwaySpec(
+internal class SwipeAwaySpec(
     val threshold: SwipeAwayThreshold,
     val release: SwipeAwayRelease,
     val axis: SwipeAwayAxis = SwipeAwayAxis.Horizontal,

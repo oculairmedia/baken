@@ -34,7 +34,7 @@ import ca.oculair.baken.ui.settings.SettingsSection
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Row keys inside the project detail and the form, for tests (the settings rows tag by key). */
-object ProjectDetailKeys {
+internal object ProjectDetailKeys {
     const val OPEN_CHAT = "project-open-chat"
     const val BUG_REPORT = "project-bug-report"
     const val PROVISION = "project-provision"
@@ -77,7 +77,8 @@ internal fun projectFacts(project: ProjectSummary, state: ProjectsPageState): Li
         project.gitUrl?.let { SettingsRow.Info("project-git", "Git", it) },
         project.status?.let { SettingsRow.Info("project-status", "Status", it) },
         project.lastSyncAt?.let { SettingsRow.Info("project-synced", "Last sync", it) },
-        beads?.let { SettingsRow.Info("project-beads", "Beads remote", it.status, if (it.isProvisioned) SettingsTone.Positive else SettingsTone.Normal) },
+        beads?.let { SettingsRow.Info("project-beads", "Beads remote", it.status,
+            if (it.isProvisioned) SettingsTone.Positive else SettingsTone.Normal) },
     )
 }
 
@@ -93,7 +94,8 @@ internal fun projectActions(
             "Provision Beads remote",
             supporting = beads?.error,
             enabled = state.provisioning != id,
-            confirm = SettingsConfirmText("Provision Beads remote?", "This creates the remote backing store for ${project.name}.", "Provision"),
+            confirm = SettingsConfirmText("Provision Beads remote?",
+                "This creates the remote backing store for ${project.name}.", "Provision"),
         ) { actions.detail.onProvisionBeads(id) }.takeUnless { beads?.isProvisioned == true },
         verbs?.items(ObjectRef("project", id.value), "context-menu").orEmpty().singleOrNull()?.let { item ->
             SettingsRow.Link(ProjectDetailKeys.PIN, item.label, enabled = item.enabled, onClick = item.onClick)
@@ -116,7 +118,8 @@ internal fun projectActions(
 private fun projectChatActions(project: ProjectSummary, actions: ProjectsListActions): List<SettingsRow.Link> {
     val openChat = actions.onOpenChat ?: return emptyList()
     if (project.lettaAgentId?.value.isNullOrBlank()) {
-        return listOf(SettingsRow.Link(ProjectDetailKeys.OPEN_CHAT, "Open chat", supporting = "This project has no agent yet.", enabled = false) {})
+        return listOf(SettingsRow.Link(ProjectDetailKeys.OPEN_CHAT, "Open chat",
+            supporting = "This project has no agent yet.", enabled = false) {})
     }
     return listOf(
         SettingsRow.Link(ProjectDetailKeys.OPEN_CHAT, "Open chat") { openChat(project, ProjectChatIntent.Chat) },

@@ -35,7 +35,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Test tags of [SecretRequestCard]. */
-object SecretRequestCardTags {
+internal object SecretRequestCardTags {
     /** The card. */
     const val CARD = "secret-request-card"
 
@@ -49,7 +49,7 @@ object SecretRequestCardTags {
  * other requests are [othersWaiting] behind it.
  */
 @Immutable
-data class SecretRequestCardModel(
+internal data class SecretRequestCardModel(
     /** The pending request. */
     val request: SecretRequestRecord,
     /** The requesting agent's name, or its id when the host has no name for it. */
@@ -67,7 +67,7 @@ data class SecretRequestCardModel(
  * can mount it; the shell mounts it above the main lane while a request is pending.
  */
 @Composable
-fun SecretRequestCard(model: SecretRequestCardModel, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SecretRequestCard(model: SecretRequestCardModel, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val details = model.request.details
     LettaPanel(modifier = modifier.fillMaxWidth().testTag(SecretRequestCardTags.CARD), tone = LettaPanelTone.Info) {
         Column(Modifier.padding(LettaDimens.Space.lg), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {

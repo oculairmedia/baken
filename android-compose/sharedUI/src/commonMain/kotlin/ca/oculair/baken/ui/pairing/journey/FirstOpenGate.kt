@@ -117,7 +117,7 @@ private fun FirstOpenEffects(journey: FirstOpenJourney, step: FirstOpenStep, cam
  * while connected to such a host, and stays out of the way on a device that may not add others.
  */
 @Composable
-fun JoinRequestOverlay(bindings: InstallAndPairBindings?) {
+internal fun JoinRequestOverlay(bindings: InstallAndPairBindings?) {
     val rpc = bindings?.rpc ?: return
     val scope = rememberCoroutineScope()
     val watcher = remember(rpc) {

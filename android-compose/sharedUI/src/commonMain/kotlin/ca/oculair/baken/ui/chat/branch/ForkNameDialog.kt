@@ -25,7 +25,7 @@ import ca.oculair.baken.ui.host.LettaPaneButtons
 import org.jetbrains.compose.resources.stringResource
 
 /** Test tags for [ForkNameDialog]. */
-object ForkNameDialogTags {
+internal object ForkNameDialogTags {
     const val DIALOG = "fork_name_dialog"
     const val NAME = "fork_name_field"
     const val CONFIRM = "fork_name_confirm"
@@ -37,7 +37,7 @@ object ForkNameDialogTags {
  * conversation list's "Fork…".
  */
 @Composable
-fun ForkNameDialog(
+internal fun ForkNameDialog(
     onFork: (name: String?) -> Unit,
     onDismiss: () -> Unit,
     initialName: String = "",

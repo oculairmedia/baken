@@ -44,16 +44,16 @@ val LocalAgentReplicationSource = staticCompositionLocalOf<AgentReplicationSourc
  * view).
  */
 @Immutable
-class ShellAgentReplication(
+internal class ShellAgentReplication(
     val replication: AgentReplication,
     val openMembers: (() -> Unit)?,
 )
 
 /** The indicator the agent panel draws ([ShellReplicationChip]); null shows nothing. */
-val LocalShellAgentReplication = compositionLocalOf<ShellAgentReplication?> { null }
+internal val LocalShellAgentReplication = compositionLocalOf<ShellAgentReplication?> { null }
 
 /** Test tags of the indicator. */
-object ShellReplicationTags {
+internal object ShellReplicationTags {
     /** The replication status chip in the agent panel. */
     const val CHIP = "shell-replication-chip"
 }
@@ -64,13 +64,13 @@ object ShellReplicationTags {
  * ([LocalShellAgentReplication]) and nothing while there is none.
  */
 @Composable
-fun ShellReplicationChip(modifier: Modifier = Modifier) {
+internal fun ShellReplicationChip(modifier: Modifier = Modifier) {
     LocalShellAgentReplication.current?.let { ShellReplicationChip(it, modifier) }
 }
 
 /** The chip for [shown]: a header hoisted out of the workspace (the desktop's title bar) carries it as state. */
 @Composable
-fun ShellReplicationChip(shown: ShellAgentReplication, modifier: Modifier = Modifier) {
+internal fun ShellReplicationChip(shown: ShellAgentReplication, modifier: Modifier = Modifier) {
     val label = replicationLabel(shown.replication)
     val open = shown.openMembers
     val action = stringResource(Res.string.shell_replication_open_members)

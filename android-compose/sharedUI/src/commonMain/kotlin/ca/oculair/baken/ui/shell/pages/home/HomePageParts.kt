@@ -65,4 +65,4 @@ internal fun HomePromptBar(page: HomePageScope, modifier: Modifier = Modifier) {
 /** The page's name: its heading when it has no greeting, else its pane title for assistive tech. */
 internal const val HOME_PAGE_NAME = "Home"
 /** What Home searches, for a host field (desktop's header) that searches the page in its place. */
-const val HomeSearchPlaceholder: String = "Search agents, tools, blocks and messages"
+internal const val HomeSearchPlaceholder: String = "Search agents, tools, blocks and messages"

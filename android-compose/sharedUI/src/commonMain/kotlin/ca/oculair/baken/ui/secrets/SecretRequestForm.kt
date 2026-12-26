@@ -75,7 +75,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.seconds
 
 /** What the field shows for every typed character: the field's own text never holds anything else. */
-const val SECRET_MASK_CHAR: Char = '\u2022'
+internal const val SECRET_MASK_CHAR: Char = '\u2022'
 
 private val RevealDuration = 15.seconds
 
@@ -93,7 +93,7 @@ private val RevealDuration = 15.seconds
  * while the form is shown.
  */
 @Composable
-fun SecretRequestForm(controller: SecretFormController, agentLabel: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SecretRequestForm(controller: SecretFormController, agentLabel: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val state by controller.state.collectAsState()
     val capabilities = SecureSurfaceEffect()
     LaunchedEffect(controller, capabilities) { controller.surfaceShown(capabilities) }

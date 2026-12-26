@@ -8,7 +8,7 @@ import androidx.compose.runtime.Immutable
  * [trailing] mark after them (the shared menu indicator, for a chip that opens a menu or sheet).
  */
 @Immutable
-class LettaChipSlots(
+internal class LettaChipSlots(
     val leading: (@Composable () -> Unit)? = null,
     val trailing: (@Composable () -> Unit)? = null,
 ) {

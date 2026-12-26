@@ -34,7 +34,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextAccents
  * How a date badge reads, strongest first: the selected day, today, a day outside the month shown
  * (dimmed), any other day.
  */
-enum class CalendarDateTone {
+internal enum class CalendarDateTone {
     Selected,
     Today,
     Dim,
@@ -57,7 +57,7 @@ enum class CalendarDateTone {
  * date with it.
  */
 @Composable
-fun CalendarDateBadge(number: Int, tone: CalendarDateTone, modifier: Modifier = Modifier) {
+internal fun CalendarDateBadge(number: Int, tone: CalendarDateTone, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val fill = when (tone) {
         CalendarDateTone.Selected -> scheme.primary
@@ -77,7 +77,7 @@ fun CalendarDateBadge(number: Int, tone: CalendarDateTone, modifier: Modifier = 
 
 /** Up to [max] coloured dots under a day: one per agent with runs that day. */
 @Composable
-fun CalendarDots(colors: List<Color>, modifier: Modifier = Modifier, max: Int = DEFAULT_DOTS) {
+internal fun CalendarDots(colors: List<Color>, modifier: Modifier = Modifier, max: Int = DEFAULT_DOTS) {
     Row(modifier.height(CalendarDimens.dot), horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair)) {
         colors.take(max).forEach { color -> Box(Modifier.size(CalendarDimens.dot).clip(CircleShape).background(color)) }
     }
@@ -85,7 +85,7 @@ fun CalendarDots(colors: List<Color>, modifier: Modifier = Modifier, max: Int = 
 
 /** A day column's heading over a time grid: the weekday, then its date. */
 @Composable
-fun CalendarDayHeader(weekday: String, column: CalendarColumn, modifier: Modifier = Modifier) {
+internal fun CalendarDayHeader(weekday: String, column: CalendarColumn, modifier: Modifier = Modifier) {
     Column(modifier.padding(vertical = LettaDimens.Space.xs), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             weekday,
@@ -101,7 +101,7 @@ fun CalendarDayHeader(weekday: String, column: CalendarColumn, modifier: Modifie
  * column. Day headers and the all-day lane of collapsed bands use it.
  */
 @Composable
-fun CalendarColumnsRow(
+internal fun CalendarColumnsRow(
     columnCount: Int,
     modifier: Modifier = Modifier,
     gutterLabel: String? = null,
@@ -124,7 +124,7 @@ fun CalendarColumnsRow(
 }
 
 /** One day of a [CalendarWeekStrip]. [description] is read for the whole cell ("Wednesday, October 28, 3 runs"). */
-data class CalendarStripDay(
+internal data class CalendarStripDay(
     val column: CalendarColumn,
     val weekday: String,
     val selected: Boolean,
@@ -137,7 +137,7 @@ data class CalendarStripDay(
  * selects it. Used above a one-day time grid where seven grid columns would not fit.
  */
 @Composable
-fun CalendarWeekStrip(days: List<CalendarStripDay>, onSelect: (CalendarStripDay) -> Unit, modifier: Modifier = Modifier) {
+internal fun CalendarWeekStrip(days: List<CalendarStripDay>, onSelect: (CalendarStripDay) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth()) {
         days.forEach { day ->
             Column(
@@ -165,7 +165,7 @@ fun CalendarWeekStrip(days: List<CalendarStripDay>, onSelect: (CalendarStripDay)
 
 /** The line an agenda draws at the present moment, labelled with the time. */
 @Composable
-fun CalendarNowDivider(label: String, modifier: Modifier = Modifier) {
+internal fun CalendarNowDivider(label: String, modifier: Modifier = Modifier) {
     val color = MaterialTheme.colorScheme.primary
     Row(modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(CalendarDimens.nowDot).clip(CircleShape).background(color))

@@ -36,7 +36,7 @@ private const val MILLIS_PER_MINUTE = 60_000L
 private val ExpiryTick = 15.seconds
 
 /** Test tags of the shell's secret request mount. */
-object SecretRequestModuleTags {
+private object SecretRequestModuleTags {
     /** The secure form's pane. */
     const val FORM_PANE = "secret-request-form-pane"
 }
@@ -47,7 +47,7 @@ object SecretRequestModuleTags {
  * [clock] the expiry countdown reads.
  */
 @Immutable
-class SecretRequestHost(
+internal class SecretRequestHost(
     /** Lists, submits and declines requests. */
     val client: SecretRequestClient,
     /** The person-facing name of an agent, or null when the host has none. */
@@ -63,17 +63,17 @@ class SecretRequestHost(
  * Where the shell's secret request card and form get their requests. Null (the default) is a host
  * with no secret request client, where nothing is mounted at all.
  */
-val LocalSecretRequestHost = staticCompositionLocalOf<SecretRequestHost?> { null }
+private val LocalSecretRequestHost = staticCompositionLocalOf<SecretRequestHost?> { null }
 
 /** Lets the shell inside [content] show and answer secret requests through [host]. */
 @Composable
-fun ProvideSecretRequestHost(host: SecretRequestHost?, content: @Composable () -> Unit) {
+internal fun ProvideSecretRequestHost(host: SecretRequestHost?, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalSecretRequestHost provides host, content = content)
 }
 
 /** The pending requests a mounted card module shows, and how it opens the form for one. */
 @Immutable
-class SecretRequestPanel(
+private class SecretRequestPanel(
     /** The pending requests, soonest expiry first. */
     val pending: List<SecretRequestRecord>,
     /** The host they come from. */
@@ -83,7 +83,7 @@ class SecretRequestPanel(
 )
 
 /** The panel a card module reads; provided by [SecretRequestMount] only while a request is pending. */
-val LocalSecretRequestPanel = staticCompositionLocalOf<SecretRequestPanel?> { null }
+private val LocalSecretRequestPanel = staticCompositionLocalOf<SecretRequestPanel?> { null }
 
 /**
  * Mounts the secret request card module through [card] only while the host lists a pending
@@ -92,7 +92,7 @@ val LocalSecretRequestPanel = staticCompositionLocalOf<SecretRequestPanel?> { nu
  * without a [LocalSecretRequestHost].
  */
 @Composable
-fun SecretRequestMount(card: @Composable (Modifier) -> Unit) {
+internal fun SecretRequestMount(card: @Composable (Modifier) -> Unit) {
     val host = LocalSecretRequestHost.current ?: return
     val pending by remember(host) { host.client.pending(SecretRequestScope.Everyone) }.collectAsState(emptyList())
     var opened by remember(host) { mutableStateOf<SecretRequestRecord?>(null) }
@@ -111,7 +111,7 @@ fun SecretRequestMount(card: @Composable (Modifier) -> Unit) {
  * [SecretRequestMount].
  */
 @Composable
-fun SecretRequestModule(modifier: Modifier) {
+internal fun SecretRequestModule(modifier: Modifier) {
     val panel = LocalSecretRequestPanel.current ?: return
     val first = panel.pending.firstOrNull() ?: return
     val clock = panel.host.clock

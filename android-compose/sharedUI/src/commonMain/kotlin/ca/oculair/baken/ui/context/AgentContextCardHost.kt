@@ -103,7 +103,7 @@ class AgentContextCardBinding(
  * after a compaction; nothing polls.
  */
 @Composable
-fun AgentContextCardHost(binding: AgentContextCardBinding, focus: AgentContextFocus, modifier: Modifier = Modifier) {
+internal fun AgentContextCardHost(binding: AgentContextCardBinding, focus: AgentContextFocus, modifier: Modifier = Modifier) {
     val deps = binding.deps
     var open by remember { mutableStateOf(false) }
     var lastOutcome by remember(focus.agentId, focus.conversationId) { mutableStateOf<CompactionOutcome?>(null) }

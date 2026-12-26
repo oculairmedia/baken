@@ -108,8 +108,7 @@ Dokka does not resolve to numbers are:
 - `listItemSupporting` → `bodySmall` Medium
 - `listItemMetadata` → `labelMedium` SemiBold
 - `listItemMetadataMonospace` → `labelMedium` SemiBold in **JetBrains Mono**
-- `dialogSectionHeading` → `labelLarge` SemiBold
-- `sectionTitle` → `titleSmallEmphasized`
+- `sectionTitle` → `titleSmallEmphasized` for section headings
 - `chatBubbleSender` → `labelMediumEmphasized`
 - `statValue` → `headlineMedium`
 

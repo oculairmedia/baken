@@ -43,7 +43,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
  * default - so a call site never has to branch.
  */
 @Composable
-fun MascotLoading(
+internal fun MascotLoading(
     agentId: String?,
     modifier: Modifier = Modifier,
     size: Dp = MascotLoadingSize,
@@ -103,5 +103,5 @@ private fun LoadingOrbit(diameter: Dp) {
 }
 
 /** The mascot's tile inside the ring; the ring adds [MascotLoadingRingInset] all round. */
-val MascotLoadingSize: Dp = LettaDimens.Orb.lg
+private val MascotLoadingSize: Dp = LettaDimens.Orb.lg
 private val MascotLoadingRingInset = LettaDimens.Space.xs

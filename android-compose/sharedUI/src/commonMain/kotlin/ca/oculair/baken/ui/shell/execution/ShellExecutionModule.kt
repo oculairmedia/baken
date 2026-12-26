@@ -76,7 +76,7 @@ internal object ExecutionPickerTags {
  * builds over its core node's roster and placement flows. Null (the default) is a host without a core node or without
  * an open agent, whose execution modules show as unavailable.
  */
-val LocalShellExecution = staticCompositionLocalOf<ExecutionPicker?> { null }
+internal val LocalShellExecution = staticCompositionLocalOf<ExecutionPicker?> { null }
 
 /**
  * Where the open agent runs, as a shell module at whatever size its place gives it: this device and the constellation's

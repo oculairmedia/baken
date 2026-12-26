@@ -31,7 +31,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaStrokeTokens
  * Each segment is a radio button to assistive technology.
  */
 @Composable
-fun LettaSegmentedControl(choice: LettaSegmentedChoice, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun LettaSegmentedControl(choice: LettaSegmentedChoice, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     SingleChoiceSegmentedButtonRow(modifier) {
         choice.segments.forEachIndexed { index, segment ->
             val selected = segment.key == choice.selected

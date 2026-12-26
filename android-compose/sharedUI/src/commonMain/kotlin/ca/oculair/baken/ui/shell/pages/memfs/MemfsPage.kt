@@ -34,7 +34,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
  * docks beside the open file or commit; below it the page shows one at a time with a back action.
  */
 @Composable
-fun MemfsPage(
+internal fun MemfsPage(
     state: MemfsPageState,
     actions: MemfsPageActions,
     modifier: Modifier = Modifier,
@@ -52,7 +52,7 @@ fun MemfsPage(
  * grows the controls to touch-target size; [readOnly] hides editing (a host without write access).
  */
 @Immutable
-data class MemfsPageOptions(
+internal data class MemfsPageOptions(
     val showTitle: Boolean = true,
     val touch: Boolean = false,
     val readOnly: Boolean = false,
@@ -63,7 +63,7 @@ data class MemfsPageOptions(
 )
 
 /** Test tags for the shared MemFS page. */
-object MemfsPageTags {
+internal object MemfsPageTags {
     const val PAGE = "memfs_page"
     const val SEARCH = "memfs_search"
     const val REFRESH = "memfs_refresh"

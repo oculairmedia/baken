@@ -1,7 +1,7 @@
 package ca.oculair.baken.ui.settings
 
 /** Row keys of the Voice settings, which also tag them for tests. */
-object VoiceSettingsKeys {
+internal object VoiceSettingsKeys {
     /** The section. */
     const val SECTION: String = "voice"
 

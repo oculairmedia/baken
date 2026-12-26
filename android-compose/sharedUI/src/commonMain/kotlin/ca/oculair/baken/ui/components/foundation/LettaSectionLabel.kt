@@ -21,7 +21,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
  * one section label. [contentPadding] is its inset, so a caller lines it up with its own gutter.
  */
 @Composable
-fun LettaSectionLabel(
+internal fun LettaSectionLabel(
     text: String,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = SectionLabelPadding,
@@ -41,7 +41,7 @@ fun LettaSectionLabel(
  * optional [action] at the end of the label's line (an add button, "See all", a menu).
  */
 @Composable
-fun LettaSectionHeader(
+internal fun LettaSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     count: Int? = null,
@@ -58,7 +58,7 @@ fun LettaSectionHeader(
 }
 
 /** "Tools · 12": the one way a section header writes its count. */
-fun lettaSectionTitle(title: String, count: Int?): String = if (count == null) title else "$title · $count"
+internal fun lettaSectionTitle(title: String, count: Int?): String = if (count == null) title else "$title · $count"
 
 private val SectionLabelPadding = PaddingValues(top = LettaSpaceTokens.md, start = LettaSpaceTokens.xs, bottom = LettaSpaceTokens.hair)
 

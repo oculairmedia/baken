@@ -28,7 +28,7 @@ enum class FirstUsableReason { Content, Timeout }
  * its source is bound and the backend is there. A connecting or failed backend leaves the connection
  * hero or the waiting page up, which the timeout ([FIRST_USABLE_TIMEOUT]) then covers.
  */
-fun shellFirstScreenUsable(
+internal fun shellFirstScreenUsable(
     destination: ShellDestination,
     connection: BackendConnectionStatus,
     sourceReady: Boolean,

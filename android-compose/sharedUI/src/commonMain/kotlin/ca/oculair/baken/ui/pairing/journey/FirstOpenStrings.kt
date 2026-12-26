@@ -10,7 +10,7 @@ import ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant
  * The words of the first pairing journey, exactly as the owner-approved prototype has them.
  * One word for the things you own: Devices.
  */
-object FirstOpenStrings {
+internal object FirstOpenStrings {
     private const val NAME = DisplayNames.PRODUCT
 
     // Welcome.
@@ -143,10 +143,10 @@ object FirstOpenStrings {
 }
 
 /** A failure screen: what happened, what it means, and the one way forward ([secondary] when there are two doors). */
-data class FailureCopy(val title: String, val body: String, val action: String, val secondary: String? = null)
+internal data class FailureCopy(val title: String, val body: String, val action: String, val secondary: String? = null)
 
 /** Test tags for the first-open screens and the join card. */
-object FirstOpenTags {
+internal object FirstOpenTags {
     const val SCREEN = "first_open_screen"
     const val ALREADY_USE = "first_open_already_use"
     const val SET_UP_HERE = "first_open_set_up_here"

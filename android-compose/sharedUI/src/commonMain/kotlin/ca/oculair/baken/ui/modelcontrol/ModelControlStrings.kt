@@ -9,7 +9,7 @@ import ca.oculair.baken.data.repository.modelcontrol.ReasoningTier
  * Kotlin like the rest of this package; keeping it here makes the move to
  * `Res.string` a one-file change.
  */
-object ModelControlStrings {
+internal object ModelControlStrings {
     // Picker (A)
     const val MODEL = "Model"
     const val SEARCH_MODELS = "Search models"
@@ -57,7 +57,8 @@ object ModelControlStrings {
     const val REFRESH_PROVIDERS = "Refresh providers and models"
 
     const val CONNECT_ACCOUNT = "Connect an account"
-    const val CONNECT_ACCOUNT_SUBTITLE = "Use a subscription you already pay for. The host keeps the sign-in; every app on it can use the models."
+    const val CONNECT_ACCOUNT_SUBTITLE =
+        "Use a subscription you already pay for. The host keeps the sign-in; every app on it can use the models."
     const val CONNECTED = "Connected"
     const val CONNECTED_BADGE = "Connected"
     const val OTHER_PROVIDERS = "Other providers"

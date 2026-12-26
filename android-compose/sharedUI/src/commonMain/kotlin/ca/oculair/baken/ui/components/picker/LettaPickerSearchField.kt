@@ -17,7 +17,7 @@ internal val LocalPickerPromptSpellcheck = staticCompositionLocalOf { false }
  * field itself (tags); [PickerSearch.autoFocus] puts the caret in it on open, so typing filters at once.
  */
 @Composable
-fun LettaPickerSearchField(
+internal fun LettaPickerSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     search: PickerSearch,

@@ -39,7 +39,7 @@ import ca.oculair.baken.ui.components.foundation.LettaSectionLabel
  * conversation by id, and the footnote says so.
  */
 @Composable
-fun PairedDevicesList(
+internal fun PairedDevicesList(
     state: PairInviteUiState,
     actions: PairDeviceActions,
     nowMs: Long,
@@ -103,7 +103,8 @@ private fun RevocableDeviceRow(device: PairedDevice, revoking: Boolean, nowMs: L
     DeviceRow(device, statusLine = PairingStrings.lastActive(device, nowMs)) {
         when {
             revoking -> Text(PairingStrings.REVOKING, modifier = Modifier.testTag(PairingTags.revoking(device.nodeId)))
-            !confirming -> TextButton(onClick = { confirming = true }, modifier = Modifier.testTag(PairingTags.revokeDevice(device.nodeId))) {
+            !confirming -> TextButton(onClick = { confirming = true },
+                modifier = Modifier.testTag(PairingTags.revokeDevice(device.nodeId))) {
                 Text(PairingStrings.REVOKE)
             }
         }
@@ -146,7 +147,8 @@ private fun DestructiveConfirm(spec: ConfirmSpec, onConfirm: () -> Unit, onCance
                 TextButton(onClick = onCancel) { Text(PairingStrings.CANCEL) }
                 Button(
                     onClick = onConfirm,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError),
                     modifier = Modifier.testTag(spec.confirmTag),
                 ) { Text(spec.confirmLabel) }
             }
@@ -171,7 +173,8 @@ private fun PendingInvites(pending: List<PendingInvite>, cancelling: Set<String>
             if (invite.inviteId in cancelling) {
                 Text(PairingStrings.CANCELLING)
             } else {
-                TextButton(onClick = { onCancel(invite.inviteId) }, modifier = Modifier.testTag(PairingTags.cancelInvite(invite.inviteId))) {
+                TextButton(onClick = { onCancel(invite.inviteId) }, modifier = Modifier
+                    .testTag(PairingTags.cancelInvite(invite.inviteId))) {
                     Text(PairingStrings.CANCEL)
                 }
             }

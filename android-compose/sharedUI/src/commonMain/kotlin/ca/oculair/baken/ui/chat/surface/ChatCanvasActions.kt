@@ -23,7 +23,7 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
  * called with the receipt's canvas and what to do once it is the board on show (never called when
  * the switch was refused). Null (the default) is a window that never switches: the board frames as is.
  */
-val LocalChatCanvasBringToBoard = staticCompositionLocalOf<((CanvasId, () -> Unit) -> Unit)?> { null }
+internal val LocalChatCanvasBringToBoard = staticCompositionLocalOf<((CanvasId, () -> Unit) -> Unit)?> { null }
 
 /** The page's [ChatCanvasActions], switching boards through the window's [LocalChatCanvasBringToBoard]. */
 @Composable

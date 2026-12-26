@@ -32,7 +32,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
  * why no code can be shown (no identity in a private window, the relay unreachable) and a way to try again.
  */
 @Composable
-fun BrowserJoinCard(
+internal fun BrowserJoinCard(
     state: BrowserJoinState?,
     link: String?,
     qr: QrModules?,

@@ -9,10 +9,10 @@ import androidx.compose.runtime.compositionLocalOf
  * @property toggle Shows the view when hidden, hides it when shown.
  */
 @Immutable
-class SharedNotesToggle(val shown: Boolean, val toggle: () -> Unit)
+internal class SharedNotesToggle(val shown: Boolean, val toggle: () -> Unit)
 
 /**
  * The shared-notes toggle the workspace provides to its menus: null while the host cannot reach
  * shared notes or no shell layout is attached, so the menus offer nothing that would not work.
  */
-val LocalSharedNotesToggle = compositionLocalOf<SharedNotesToggle?> { null }
+internal val LocalSharedNotesToggle = compositionLocalOf<SharedNotesToggle?> { null }

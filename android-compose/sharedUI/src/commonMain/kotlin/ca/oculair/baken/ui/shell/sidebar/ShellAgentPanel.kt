@@ -73,23 +73,6 @@ import ca.oculair.baken.sharedui.resources.shared_notes_show
 import ca.oculair.baken.ui.theme.LettaDimens
 import org.jetbrains.compose.resources.stringResource
 
-/** Test tags for the agent panel's parts. */
-object ShellAgentPanelTags {
-    const val PANEL = "shell-agent-panel"
-    const val AGENT_MENU = "shell-agent-panel-agent-menu"
-    /** The New chat row, whatever the lens calls it. */
-    const val NEW_CHAT = "shell-agent-panel-new-chat"
-    /** The focused agent's mascot (or its orb) at the head of the panel. */
-    const val HERO = "shell-agent-panel-hero"
-    /** The host's model-and-context card under the agent's name. */
-    const val AGENT_CARD = "shell-agent-panel-agent-card"
-    /** The roster of chats and canvases. */
-    const val LIBRARY = "shell-agent-panel-library"
-    /** The Active / Archived / All filter over the roster; each segment is tagged [FILTER_SEGMENT_PREFIX] + its filter's name. */
-    const val FILTER = "shell-agent-panel-filter"
-    const val FILTER_SEGMENT_PREFIX = "shell-agent-panel-filter-"
-}
-
 /**
  * The agent panel: the focused agent's header (its mascot large, the name beneath), the per-agent
  * sections (Memory, Schedules, Channels, Skills) and New chat, an Active / Archived / All filter
@@ -101,12 +84,13 @@ object ShellAgentPanelTags {
  * card. Null draws nothing there; it is never drawn on the Home page.
  *
  * Which parts show, and their order, is [LocalPanelLane]: the workspace fills it from the shell
- * layout's panel lane, so the sidebar and the drawer's panel follow the same lane. The panel frame keeps the agent menu's dialogs (so they open wherever the
+ * layout's panel lane, so the sidebar and the drawer's panel follow the same lane. The panel frame keeps
+ * the agent menu's dialogs (so they open wherever the
  * header sits), draws Settings at the bottom wherever the lane lists it, and skips parts it does
  * not know; a repeated part is drawn once.
  */
 @Composable
-fun ShellAgentPanel(
+internal fun ShellAgentPanel(
     state: ShellAgentPanelState,
     actions: ShellAgentPanelActions,
     modifier: Modifier = Modifier,
@@ -181,7 +165,7 @@ fun shellSectionIcon(mode: WorkPlayMode, destination: LensDestination): ImageVec
 }
 
 /** A navigation row: icon and label, drawn raised when it is the open page. */
-data class ShellNavRowModel(
+private data class ShellNavRowModel(
     val label: String,
     val icon: ImageVector,
     val selected: Boolean,
@@ -189,7 +173,7 @@ data class ShellNavRowModel(
 )
 
 @Composable
-fun ShellNavRow(model: ShellNavRowModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ShellNavRow(model: ShellNavRowModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
     LettaListRow(
         spec = LettaListRowSpec(
             title = model.label, icon = model.icon, selected = model.selected,
@@ -393,4 +377,21 @@ private fun ShellPanelNewChat(state: ShellAgentPanelState, actions: ShellAgentPa
         onClick = actions.onNewChat,
         modifier = Modifier.testTag(ShellAgentPanelTags.NEW_CHAT),
     )
+}
+
+/** Test tags for the agent panel's parts. */
+internal object ShellAgentPanelTags {
+    const val PANEL = "shell-agent-panel"
+    const val AGENT_MENU = "shell-agent-panel-agent-menu"
+    /** The New chat row, whatever the lens calls it. */
+    const val NEW_CHAT = "shell-agent-panel-new-chat"
+    /** The focused agent's mascot (or its orb) at the head of the panel. */
+    const val HERO = "shell-agent-panel-hero"
+    /** The host's model-and-context card under the agent's name. */
+    const val AGENT_CARD = "shell-agent-panel-agent-card"
+    /** The roster of chats and canvases. */
+    const val LIBRARY = "shell-agent-panel-library"
+    /** The Active / Archived / All filter over the roster; each segment is tagged [FILTER_SEGMENT_PREFIX] + its filter's name. */
+    const val FILTER = "shell-agent-panel-filter"
+    const val FILTER_SEGMENT_PREFIX = "shell-agent-panel-filter-"
 }

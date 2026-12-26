@@ -18,7 +18,7 @@ val LocalLettaReducedMotion: ProvidableCompositionLocal<Boolean> = staticComposi
  * upstream border-beam defaults; the fade is how long the beam takes to appear or leave when its
  * `active` flag flips.
  */
-object LettaBeamMotion {
+internal object LettaBeamMotion {
     /** One full lap of an orbiting beam (Orbit and OrbitCompact). */
     const val LAP_MILLIS: Int = 2400
 

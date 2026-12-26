@@ -150,7 +150,7 @@ private class VoiceForm(
  * successful save, with whether voice mode can now start.
  */
 @Composable
-fun VoiceSettingsSection(access: VoiceSetupAccess, modifier: Modifier = Modifier, onSaved: ((ready: Boolean) -> Unit)? = null) {
+internal fun VoiceSettingsSection(access: VoiceSetupAccess, modifier: Modifier = Modifier, onSaved: ((ready: Boolean) -> Unit)? = null) {
     VoiceSettingsContent(access, modifier, onSaved, providerPage = false)
 }
 
@@ -400,7 +400,7 @@ private fun SettingsScope.VoiceActionRow(form: VoiceForm, keySaved: Boolean, onS
  * when the person dismissed it).
  */
 @Composable
-fun VoiceSetupPane(access: VoiceSetupAccess, onDone: (ready: Boolean) -> Unit) {
+internal fun VoiceSetupPane(access: VoiceSetupAccess, onDone: (ready: Boolean) -> Unit) {
     LettaPane(
         kind = LettaPaneKind.Modal,
         onDismiss = { onDone(false) },

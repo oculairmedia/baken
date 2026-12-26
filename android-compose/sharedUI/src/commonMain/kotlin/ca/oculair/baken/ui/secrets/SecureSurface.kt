@@ -9,7 +9,7 @@ import ca.oculair.baken.data.secrets.client.SecureSurfaceCapabilities
  * an implementation restores whatever the window had before the first [enter] once the last
  * [exit] runs, so two secure surfaces on one window never undo each other.
  */
-interface SecureSurface {
+internal interface SecureSurface {
     /** Applies the protections; answers which of them are really in place. */
     fun enter(): SecureSurfaceCapabilities
 
@@ -23,7 +23,7 @@ interface SecureSurface {
  * The secure form calls it once; it draws nothing.
  */
 @Composable
-expect fun SecureSurfaceEffect(): SecureSurfaceCapabilities
+internal expect fun SecureSurfaceEffect(): SecureSurfaceCapabilities
 
 /**
  * Hosts a secret text field: where the platform lets an app reach the keyboard's options, the
@@ -31,10 +31,10 @@ expect fun SecureSurfaceEffect(): SecureSurfaceCapabilities
  * draws [content].
  */
 @Composable
-expect fun SecureTextInput(content: @Composable () -> Unit)
+internal expect fun SecureTextInput(content: @Composable () -> Unit)
 
 /** What a [RestoreLedger.release] tells its caller. */
-sealed interface LedgerRelease<out T> {
+internal sealed interface LedgerRelease<out T> {
     /** Another holder still needs the setting: change nothing. */
     data object StillHeld : LedgerRelease<Nothing>
 
@@ -54,7 +54,7 @@ sealed interface LedgerRelease<out T> {
  * restores it, to that recorded value. Pure logic, so the counting is tested without a device; not
  * thread safe (the UI thread owns it).
  */
-class RestoreLedger<K : Any, T> {
+internal class RestoreLedger<K : Any, T> {
     private val holders = HashMap<K, Held<T>>()
 
     /** How many keys are held now. */

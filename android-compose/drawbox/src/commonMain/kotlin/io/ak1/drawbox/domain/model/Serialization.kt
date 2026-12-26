@@ -19,7 +19,7 @@ fun Color.toHexString(): String {
     return "#$r$g$b$a"
 }
 
-fun String.toColor(): Color {
+internal fun String.toColor(): Color {
     val hex = this.removePrefix("#")
     return if (hex.length == 8) {
         val r = hex.substring(0, 2).toInt(16) / 255f
@@ -34,7 +34,7 @@ fun String.toColor(): Color {
 
 fun Offset.toJsonString(): String = "${x},${y}"
 
-fun String.toOffset(): Offset {
+private fun String.toOffset(): Offset {
     val parts = this.split(",")
     return if (parts.size == 2) {
         Offset(parts[0].toFloat(), parts[1].toFloat())
@@ -63,7 +63,7 @@ fun Element.PathSample.toJsonString(): String {
     return if (azimuth == null) "$base,$t" else "$base,$t,${azimuth}"
 }
 
-fun String.toPathSample(fallbackWidth: Float): Element.PathSample {
+private fun String.toPathSample(fallbackWidth: Float): Element.PathSample {
     val parts = this.split(",")
     fun parseTilt(s: String): Float? = if (s == "_") null else s.toFloatOrNull()
     return when (parts.size) {
@@ -98,7 +98,7 @@ fun ShapeType.toTypeString(): String = when (this) {
     ShapeType.LINE -> "LINE"
 }
 
-fun String.toShapeType(): ShapeType = when (this) {
+private fun String.toShapeType(): ShapeType = when (this) {
     "RECTANGLE" -> ShapeType.RECTANGLE
     "CIRCLE" -> ShapeType.CIRCLE
     "TRIANGLE" -> ShapeType.TRIANGLE
@@ -109,7 +109,7 @@ fun String.toShapeType(): ShapeType = when (this) {
 
 fun StrokeStyle.toWireString(): String = name
 
-fun String?.toStrokeStyle(): StrokeStyle = when (this) {
+private fun String?.toStrokeStyle(): StrokeStyle = when (this) {
     "DASHED" -> StrokeStyle.DASHED
     "DOTTED" -> StrokeStyle.DOTTED
     else -> StrokeStyle.SOLID
@@ -293,7 +293,7 @@ fun Element.toDto(inlineImageBytes: Boolean = DrawingSerializer.inlineImageBytes
     )
 }
 
-fun ElementDto.toElement(): Element = when (type) {
+internal fun ElementDto.toElement(): Element = when (type) {
     "Path" -> Element.Path(
         id = id,
         // Prefer the new `samples` wire format; fall back to the legacy
@@ -417,7 +417,7 @@ fun PayLoad.toDto(inlineImageBytes: Boolean = DrawingSerializer.inlineImageBytes
     elements = elements.map { it.toDto(inlineImageBytes) },
 )
 
-fun DrawingExportDto.toPayLoad(): PayLoad = PayLoad(
+private fun DrawingExportDto.toPayLoad(): PayLoad = PayLoad(
     bgColor = bgColor.toColor(),
     elements = elements.map { it.toElement() },
 )

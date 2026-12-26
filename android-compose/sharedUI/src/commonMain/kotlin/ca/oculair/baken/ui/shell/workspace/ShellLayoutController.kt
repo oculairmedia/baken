@@ -41,7 +41,7 @@ class ShellLayoutController(private val store: ShellLayoutStore, val lanes: Shel
 }
 
 /** The layout store for [backend] in [preferences]: one record per backend config. */
-fun shellLayoutStore(backend: LettaConfig?, preferences: SecureSettingsStore): ShellLayoutStore =
+internal fun shellLayoutStore(backend: LettaConfig?, preferences: SecureSettingsStore): ShellLayoutStore =
     ShellLayoutStore(preferences, key = "shell.${backend?.id.orEmpty()}.layout")
 
 /**

@@ -34,7 +34,7 @@ import ca.oculair.baken.ui.shell.rail.ShellRailEntry
  * desktop's right-click menu and the touch long-press menu both receive these lists through
  * [ca.oculair.baken.ui.host.LettaHost.rowMenu], so a row's actions are defined in one place.
  */
-object ShellRowMenus {
+internal object ShellRowMenus {
     /**
      * A conversation: rename and pin or unpin when the host offers them,
      * archive or restore, and delete (the row asks before it deletes). Where delete only moves a
@@ -75,7 +75,7 @@ object ShellRowMenus {
 }
 
 /** A conversation row's secondary actions (archive, delete, optional rename/pin manage menu). */
-data class ShellConversationMenuActions(
+internal data class ShellConversationMenuActions(
     val onArchiveToggle: () -> Unit,
     val onRequestDelete: () -> Unit,
     val manage: ShellConversationManageMenu = ShellConversationManageMenu.None,
@@ -85,7 +85,7 @@ data class ShellConversationMenuActions(
  * A conversation row's manage entries: rename and pin, settle / move to
  * active and the marker. A null action is one the host does not offer.
  */
-data class ShellConversationManageMenu(
+internal data class ShellConversationManageMenu(
     val pinItems: List<LettaMenuItem> = emptyList(),
     val onRenameRequest: (() -> Unit)? = null,
     /**  (G37): fork the chat, asking for the fork's name first. */
@@ -155,7 +155,7 @@ data class ShellHold(
 )
 
 /** [shellLongPress] for a hold with no drag. */
-fun Modifier.shellLongPress(enabled: Boolean, onLongPress: () -> Unit): Modifier =
+private fun Modifier.shellLongPress(enabled: Boolean, onLongPress: () -> Unit): Modifier =
     shellLongPress(enabled, ShellHold(onLongPress))
 
 /**
@@ -165,7 +165,7 @@ fun Modifier.shellLongPress(enabled: Boolean, onLongPress: () -> Unit): Modifier
  * slop (a scroll), leaves everything to the child. With a [ShellHold.hold], a held pointer that then
  * travels past the slop drags: [RowHoldDrag.onStart], each vertical step, then [RowHoldDrag.onEnd].
  */
-fun Modifier.shellLongPress(enabled: Boolean, press: ShellHold): Modifier =
+private fun Modifier.shellLongPress(enabled: Boolean, press: ShellHold): Modifier =
     if (!enabled) {
         this
     } else {

@@ -13,8 +13,8 @@ import ca.oculair.baken.data.secrets.client.SecureSurfaceCapabilities
  * Answers [SecureSurfaceCapabilities.SharedOnly]. The web is deferred for this flow's parity.
  */
 @Composable
-actual fun SecureSurfaceEffect(): SecureSurfaceCapabilities = SecureSurfaceCapabilities.SharedOnly
+internal actual fun SecureSurfaceEffect(): SecureSurfaceCapabilities = SecureSurfaceCapabilities.SharedOnly
 
 /** Web: no reachable input element options, so this only draws [content]. */
 @Composable
-actual fun SecureTextInput(content: @Composable () -> Unit) = content()
+internal actual fun SecureTextInput(content: @Composable () -> Unit) = content()

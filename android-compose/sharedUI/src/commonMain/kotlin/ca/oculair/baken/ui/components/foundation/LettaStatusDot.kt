@@ -30,7 +30,7 @@ import ca.oculair.baken.ui.theme.tokens.LocalLettaCustomColors
  * and has no semantics of its own.
  */
 @Composable
-fun LettaStatusDot(tone: LettaStatusTone, modifier: Modifier = Modifier) {
+internal fun LettaStatusDot(tone: LettaStatusTone, modifier: Modifier = Modifier) {
     LettaStatusDot(color = tone.color(), modifier = modifier)
 }
 
@@ -39,7 +39,7 @@ fun LettaStatusDot(tone: LettaStatusTone, modifier: Modifier = Modifier) {
  * category). Prefer the [LettaStatusTone] overload for a state.
  */
 @Composable
-fun LettaStatusDot(color: Color, modifier: Modifier = Modifier) {
+internal fun LettaStatusDot(color: Color, modifier: Modifier = Modifier) {
     Box(modifier.size(LettaComponentDimens.statusDot).background(color, CircleShape))
 }
 

@@ -87,8 +87,6 @@
     <ID>MaxLineLength:ConfigViewModel.kt$ConfigViewModel$.</ID>
     <ID>MaxLineLength:ConfigViewModel.kt$ConfigViewModel$dynamicColor = if (Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.S) setting(false, { it.dynamicColor }, ::updateDynamicColor) else null</ID>
     <ID>MaxLineLength:ConfigViewModelTest.kt$ConfigViewModelTest$state = EmbeddedModelDownloadState.Downloaded("/data/user/0/com.letta.mobile/files/embedded-lettacode/models/gemma-test.litertlm")</ID>
-    <ID>MaxLineLength:ConversationsAgentsShellTest.kt$ConversationsAgentsShellTest$AgentListRouteContent(AgentsPageState(agents = AGENTS, sharePreview = share.sharedText), ShellAgentRailActions(), AgentListChrome())</ID>
-    <ID>MaxLineLength:ConversationsAgentsShellTest.kt$ConversationsAgentsShellTest$composable&lt;AgentListRoute&gt; { AgentListRouteContent(AgentsPageState(agents = AGENTS), ShellAgentRailActions(), AgentListChrome()) }</ID>
     <ID>MaxLineLength:ConversationsScreen.kt$ConversationsBinding$conversations = uiState.conversations.map { it.conversation.toChatConversationSummary(mapOf(it.conversation.agentId.value to it.agentName)) }</ID>
     <ID>MaxLineLength:ConversationsScreen.kt$ConversationsBinding$onRenameConversation = { id, title -&gt; display(id)?.let { viewModel.renameConversation(it.conversation.id, it.conversation.agentId, title) } }</ID>
     <ID>MaxLineLength:ConversationsScreen.kt$agents.map { agent -&gt; PickerItem(key = agent.id.value, value = agent, title = agent.name.ifBlank { agent.id.value }, subtitle = agent.model) }</ID>

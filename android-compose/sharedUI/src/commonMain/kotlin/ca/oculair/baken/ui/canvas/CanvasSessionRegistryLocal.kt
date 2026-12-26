@@ -19,7 +19,7 @@ val LocalCanvasSessionRegistry = staticCompositionLocalOf<CanvasSessionRegistry?
  * and the views it offers (the shell keeps its own registry when [viewers] is null).
  */
 @Composable
-fun ProvideCanvasHost(
+internal fun ProvideCanvasHost(
     sessions: CanvasSessionRegistry?,
     viewers: CanvasDocumentViewerRegistry?,
     content: @Composable () -> Unit,

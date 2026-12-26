@@ -69,7 +69,7 @@ import ca.oculair.baken.ui.theme.markdownHeadingStyle
 import ca.oculair.baken.ui.theme.markdownQuoteStyle
 
 @Composable
-fun MarkdownText(
+internal fun MarkdownText(
     text: String,
     modifier: Modifier = Modifier,
     textColor: Color = MaterialTheme.colorScheme.onSurface,

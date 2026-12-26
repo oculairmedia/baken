@@ -32,7 +32,7 @@ internal sealed interface AgendaItem {
 }
 
 /** Test tag of the agenda's quiet line that stands for a stretch of empty days. */
-const val SCHEDULE_AGENDA_EMPTY_DAYS_TAG = "schedule_agenda_empty_days"
+internal const val SCHEDULE_AGENDA_EMPTY_DAYS_TAG = "schedule_agenda_empty_days"
 
 /**
  * The agenda's lines for [days]: each day with something on it gets its heading then its entries in

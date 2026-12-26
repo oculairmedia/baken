@@ -22,7 +22,7 @@ import ca.oculair.baken.ui.components.foundation.LettaBusyBar
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags inside the run detail. */
-object RunDetailTags {
+internal object RunDetailTags {
     const val OPEN_CONVERSATION = "open-conversation"
     const val CANCEL = "cancel-run"
     const val DELETE = "delete-run"
@@ -100,7 +100,8 @@ private fun RunActions(detail: RunDetail, state: RunsPageState, actions: RunsPag
     SettingsSection(SettingsHeader("run-actions", "Actions")) {
         val buttons = listOfNotNull(
             open?.let { openConversation ->
-                ActionButton(RunDetailTags.OPEN_CONVERSATION, "Open conversation", { openConversation(run.agentId, conversationId.orEmpty()) }, primary = true)
+                ActionButton(RunDetailTags.OPEN_CONVERSATION, "Open conversation",
+                    { openConversation(run.agentId, conversationId.orEmpty()) }, primary = true)
             },
             ActionButton(RunDetailTags.CANCEL, "Cancel run", { actions.onCancelRun(run.id) }).takeIf { manage && run.isActive },
         )

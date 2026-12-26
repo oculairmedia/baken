@@ -32,7 +32,7 @@ val LocalConversationCanvasPicker = staticCompositionLocalOf<ConversationCanvasP
 
 /** Gives every view inside [content] the window's [picker], and the side menu its view of it. */
 @Composable
-fun ProvideConversationCanvasPicker(picker: ConversationCanvasPicker?, content: @Composable () -> Unit) {
+internal fun ProvideConversationCanvasPicker(picker: ConversationCanvasPicker?, content: @Composable () -> Unit) {
     val menu = remember(picker) { picker?.let(::PickerShellCanvasMounts) }
     CompositionLocalProvider(
         LocalConversationCanvasPicker provides picker,
@@ -110,7 +110,7 @@ private fun ReportCanvasMode(focus: CanvasModeFocus, target: ConversationCanvasT
  * while the board is already on show is left alone. Nothing happens without the window's picker.
  */
 @Composable
-fun CloseCanvasPaneShownOnBoard(paneCanvas: CanvasId?, close: () -> Unit) {
+internal fun CloseCanvasPaneShownOnBoard(paneCanvas: CanvasId?, close: () -> Unit) {
     val picker = LocalConversationCanvasPicker.current ?: return
     val state by remember(picker) { picker.state }.collectAsState(CanvasPickerState())
     val shown by remember(picker) { picker.focus.shownBoard }.collectAsState(null)
@@ -124,7 +124,7 @@ fun CloseCanvasPaneShownOnBoard(paneCanvas: CanvasId?, close: () -> Unit) {
 
 /** [CloseCanvasPaneShownOnBoard] for a host's side [pane] of canvases. */
 @Composable
-fun CloseCanvasPaneShownOnBoard(pane: ShellCanvasPane) {
+internal fun CloseCanvasPaneShownOnBoard(pane: ShellCanvasPane) {
     CloseCanvasPaneShownOnBoard(pane.activeSession?.canvasId, pane::close)
 }
 

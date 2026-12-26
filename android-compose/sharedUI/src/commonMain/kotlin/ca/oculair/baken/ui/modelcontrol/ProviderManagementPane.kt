@@ -37,7 +37,7 @@ import ca.oculair.baken.ui.components.foundation.LettaSectionLabel
 import ca.oculair.baken.ui.components.foundation.lettaSectionTitle
 
 /** Callbacks of [ProviderManagementPane]; [bind] wires them to the shared controller. */
-data class ProviderManagementActions(
+internal data class ProviderManagementActions(
     val onRefresh: () -> Unit,
     val onQueryChange: (String) -> Unit,
     val onFilterChange: (ModelVisibilityFilter) -> Unit,
@@ -88,7 +88,7 @@ data class ProviderManagementActions(
  * destination, which only supply a controller.
  */
 @Composable
-fun ProviderManagementPane(
+internal fun ProviderManagementPane(
     state: ProviderManagementState,
     actions: ProviderManagementActions,
     modifier: Modifier = Modifier,
@@ -107,7 +107,9 @@ fun ProviderManagementPane(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (state.sections.isEmpty() && !state.loading) {
-                    item("empty") { LettaEmptyHint(if (state.error == null) "No providers reported by the host yet" else "Nothing to show") }
+                    item("empty") {
+                        LettaEmptyHint(if (state.error == null) "No providers reported by the host yet" else "Nothing to show")
+                    }
                 } else if (visible.isEmpty()) {
                     item("no-match") { LettaEmptyHint("No providers or models match") }
                 }
@@ -198,7 +200,8 @@ private fun LazyListScope.providerSection(
 ) {
     val section = visible.section
     item("provider-${section.key}") {
-        ProviderHeaderRow(section, expanded = expanded, inAppSignIn = actions.canSignIn, onClick = { actions.onToggleExpanded(section.key) })
+        ProviderHeaderRow(section, expanded = expanded, inAppSignIn = actions.canSignIn,
+            onClick = { actions.onToggleExpanded(section.key) })
     }
     if (!expanded) return
     item("actions-${section.key}") { ProviderActionsRow(section, busy = busy, actions = actions) }

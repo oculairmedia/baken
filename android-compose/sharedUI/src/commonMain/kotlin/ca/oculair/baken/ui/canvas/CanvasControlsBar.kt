@@ -45,7 +45,7 @@ import ca.oculair.baken.ui.icons.LettaIcons
  * the rail has no colour or property to show, so it leaves the control out.
  */
 @Composable
-fun CanvasControlsBar(
+internal fun CanvasControlsBar(
     state: ControlsBarState,
     dispatch: (ControlsBarIntent) -> Unit,
     modifier: Modifier = Modifier,
@@ -62,7 +62,8 @@ fun CanvasControlsBar(
         shadowElevation = LettaDimens.Space.sm,
     ) {
         Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.xs, vertical = LettaDimens.Space.sm),
+            modifier = Modifier.verticalScroll(rememberScrollState())
+                .padding(horizontal = LettaDimens.Space.xs, vertical = LettaDimens.Space.sm),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

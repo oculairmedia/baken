@@ -32,7 +32,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 
 /** One agent in the New conversation directory: its roster subtitle and the orb the rail shows for it. */
 @Immutable
-data class NewConversationAgent(
+internal data class NewConversationAgent(
     val id: String,
     val name: String,
     val subtitle: String?,
@@ -44,7 +44,7 @@ data class NewConversationAgent(
  * pick or an action. A null [onNewCanvas] leaves the canvas action out.
  */
 @Immutable
-class NewConversationActions(
+internal class NewConversationActions(
     val onAgentSelected: (String) -> Unit,
     val onCreateAgent: () -> Unit,
     val onDismiss: () -> Unit,
@@ -53,9 +53,9 @@ class NewConversationActions(
 
 /** The agents the picker lists: [directory] A to Z, the first [recentLimit] of it as Recent. */
 @Immutable
-data class NewConversationDirectory(val directory: List<NewConversationAgent>, val recentLimit: Int)
+internal data class NewConversationDirectory(val directory: List<NewConversationAgent>, val recentLimit: Int)
 
-object NewConversationPickerTags {
+internal object NewConversationPickerTags {
     const val PANE = "new-conversation"
     const val CREATE_AGENT = "new-conversation-create-agent"
     const val NEW_CANVAS = "new-conversation-new-canvas"
@@ -65,7 +65,7 @@ object NewConversationPickerTags {
  * The directory's agents from the rail's recency-ordered (id, name) pairs, each with a roster
  * subtitle (description, else model) and the orb the rail shows (avatar override, else position).
  */
-fun newConversationAgents(
+internal fun newConversationAgents(
     railAgents: List<Pair<String, String>>,
     rosterAgents: List<Agent>,
     avatarStyleByAgentId: Map<String, Int>,
@@ -86,7 +86,7 @@ fun newConversationAgents(
  * The picker's sections: Recent (gone once the user types), then the agents under letter headers,
  * A to Z by name with everything that does not start with a letter under "#", last.
  */
-fun newConversationSections(directory: NewConversationDirectory): List<PickerSection<NewConversationAgent>> {
+internal fun newConversationSections(directory: NewConversationDirectory): List<PickerSection<NewConversationAgent>> {
     val recent = directory.directory.take(directory.recentLimit).map { it.toItem("recent") }
     val letters = directory.directory
         .sortedBy { it.name.lowercase() }
@@ -112,7 +112,7 @@ private fun NewConversationAgent.toItem(prefix: String): PickerItem<NewConversat
  * opens (or starts) its latest conversation through the caller.
  */
 @Composable
-fun NewConversationPicker(directory: NewConversationDirectory, actions: NewConversationActions) {
+internal fun NewConversationPicker(directory: NewConversationDirectory, actions: NewConversationActions) {
     var query by remember { mutableStateOf("") }
     val sections = remember(directory) { newConversationSections(directory) }
     LettaPicker(

@@ -36,15 +36,11 @@ import ca.oculair.baken.data.mailbox.MailItem
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** The mailbox folders defined by the mailbox v1 contract. */
-enum class MailboxFolder(val label: String) { Inbox("Inbox"), Sent("Sent"), Awaiting("Awaiting") }
-
-/** A context may be opened only when the host has already authorized it. */
-@Immutable
-data class MailboxContextLink(val conversationId: String, val label: String = conversationId)
+internal enum class MailboxFolder(val label: String) { Inbox("Inbox"), Sent("Sent"), Awaiting("Awaiting") }
 
 /** Mailbox records and the context links the host has authorized for this viewer. */
 @Immutable
-data class MailboxModuleState(
+internal data class MailboxModuleState(
     val agentId: String,
     val items: List<MailItem>,
     val authorizedContexts: Set<String> = emptySet(),
@@ -56,7 +52,7 @@ data class MailboxModuleActions(
     val onOpenConversation: (String) -> Unit = {},
 )
 
-object MailboxModuleTags {
+internal object MailboxModuleTags {
     const val MODULE = "shell-mailbox-module"
     const val FOLDER_PREFIX = "mailbox-folder-"
     const val ITEM_PREFIX = "mailbox-item-"
@@ -72,7 +68,7 @@ object MailboxModuleTags {
  * before folder or thread selection, so an aggregate host cannot expose another agent's mail.
  */
 @Composable
-fun MailboxModule(state: MailboxModuleState, actions: MailboxModuleActions, modifier: Modifier = Modifier) {
+internal fun MailboxModule(state: MailboxModuleState, actions: MailboxModuleActions, modifier: Modifier = Modifier) {
     var folder by remember(state.agentId) { mutableStateOf(MailboxFolder.Inbox) }
     var selected by remember(state.agentId) { mutableStateOf<MailItem?>(null) }
     val agentItems = remember(state.agentId, state.items) { state.items.filter { it.involves(AgentId(state.agentId)) } }
@@ -202,13 +198,13 @@ private fun ContextLinks(item: MailItem, authorizedContexts: Set<String>, action
 }
 
 /** A host provides the mailbox module wherever its workspace layout places [ShellViews.MAILBOX]. */
-val LocalMailboxModule = staticCompositionLocalOf<MailboxModuleState?> { null }
-val LocalMailboxModuleActions = staticCompositionLocalOf { MailboxModuleActions() }
+internal val LocalMailboxModule = staticCompositionLocalOf<MailboxModuleState?> { null }
+internal val LocalMailboxModuleActions = staticCompositionLocalOf { MailboxModuleActions() }
 private val LocalMailboxRefresh = staticCompositionLocalOf<(() -> Unit)?> { null }
 private val LocalMailboxLoadFailed = staticCompositionLocalOf { false }
 
 @Composable
-fun ProvideMailboxModule(
+private fun ProvideMailboxModule(
     state: MailboxModuleState?,
     actions: MailboxModuleActions = MailboxModuleActions(),
     content: @Composable () -> Unit,
@@ -225,7 +221,7 @@ fun ProvideMailboxModule(
  * the authorization boundary; failures retain no prior agent's records and expose no local cache.
  */
 @Composable
-fun ProvideAdminRpcMailboxModule(
+internal fun ProvideAdminRpcMailboxModule(
     agentId: AgentId?,
     client: AdminRpcMailboxClient?,
     authorizedContexts: Set<String> = emptySet(),

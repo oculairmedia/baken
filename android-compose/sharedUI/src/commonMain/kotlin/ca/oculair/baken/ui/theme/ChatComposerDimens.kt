@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
  * [LettaDimens] scale. Each is a layout fact of the composer (a breakpoint, a popover width,
  * a gesture threshold), not a spacing choice; spacing still comes from [LettaDimens.Space].
  */
-object ChatComposerDimens {
+internal object ChatComposerDimens {
     /** The prompt field grows with its text up to this height, then scrolls. */
     val promptMaxHeight: Dp = 120.dp
 
@@ -50,7 +50,7 @@ object ChatComposerDimens {
  * The Touch composer bar, lifted from the legacy Android composer
  * (feature-chat ChatComposer + designsystem LettaInputBar) so the shared page draws the same bar.
  */
-object TouchComposerDimens {
+internal object TouchComposerDimens {
     /** The "+" and send/stop slots: the rail's touch target. */
     val actionTarget: Dp = LettaDimens.Orb.railSlotWidth
 
@@ -109,7 +109,7 @@ object TouchComposerDimens {
     /** The leading icon of an action sheet row. */
     val sheetIcon: Dp = LettaDimens.Space.xl
 
-    /** An action sheet row's tonal lift and corner at rest, and pressed (legacy ActionSheetItem). */
+    /** An action sheet row's tonal lift and corner at rest, and pressed. */
     val sheetItemElevation: Dp = LettaElevationTokens.ACTION_SHEET_ITEM_RESTING.dp
     val sheetItemCorner: Dp = LettaShapeTokens.ACTION_RADIUS.dp
     val sheetItemPressedElevation: Dp = LettaElevationTokens.ACTION_SHEET_ITEM_PRESSED.dp

@@ -39,7 +39,7 @@ class ShellWorkspaceOverlayActions(
 )
 
 /** Agents shown in the New conversation picker's "Recent" section. */
-const val NEW_CONVERSATION_RECENTS_LIMIT = 8
+private const val NEW_CONVERSATION_RECENTS_LIMIT = 8
 
 /**
  * The workspace's overlay stack, moved from desktop's app overlays: the New

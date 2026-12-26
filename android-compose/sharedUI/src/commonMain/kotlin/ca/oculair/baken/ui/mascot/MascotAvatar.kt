@@ -36,8 +36,6 @@ import androidx.compose.ui.semantics.semantics
 import ca.oculair.baken.avatar.core.body.MascotGesture
 import ca.oculair.baken.avatar.core.model.MotionPreference
 import ca.oculair.baken.ui.haptics.LocalHaptics
-import ca.oculair.baken.avatar.core.model.AvatarLookTarget
-import ca.oculair.baken.avatar.core.gaze.GazeMath
 import ca.oculair.baken.avatar.core.gaze.GazeReach
 import ca.oculair.baken.avatar.core.gaze.GazeRect
 import ca.oculair.baken.avatar.core.gaze.GazeWorld
@@ -117,7 +115,7 @@ internal val LocalMascotHover = compositionLocalOf<((Boolean) -> Unit)?> { null 
  * stay still beside a live companion of the same agent.
  */
 @Composable
-fun mascotAtWork(agentId: String?): Boolean {
+internal fun mascotAtWork(agentId: String?): Boolean {
     if (agentId == null) return false
     val activity = LocalMascotRegistry.current.presence[agentId]?.activity ?: return false
     return activity != AgentActivityKind.IDLE
@@ -125,7 +123,7 @@ fun mascotAtWork(agentId: String?): Boolean {
 
 /** True when [agentId] has an identity and the host can draw it live. */
 @Composable
-fun mascotAvailable(agentId: String?): Boolean {
+internal fun mascotAvailable(agentId: String?): Boolean {
     if (agentId == null) return false
     if (LocalMascotRegistry.current.identities[agentId] == null) return false
     return LocalMascotHost.current.available
@@ -140,7 +138,7 @@ fun mascotAvailable(agentId: String?): Boolean {
  * check [mascotAvailable] first (or use [MascotAvatar]).
  */
 @Composable
-fun MascotLive(
+internal fun MascotLive(
     agentId: String,
     identity: MascotIdentity,
     size: Dp,
@@ -322,7 +320,7 @@ private const val BODY_DROP_FRACTION = 0.06f
  * unavailable.
  */
 @Composable
-fun MascotCandidate(
+internal fun MascotCandidate(
     identity: MascotIdentity,
     size: Dp,
     modifier: Modifier = Modifier,
@@ -330,7 +328,7 @@ fun MascotCandidate(
 
 /** True when the host can draw [identity] as a [MascotCandidate]. */
 @Composable
-fun mascotCandidateAvailable(identity: MascotIdentity): Boolean = LocalMascotHost.current.available
+internal fun mascotCandidateAvailable(identity: MascotIdentity): Boolean = LocalMascotHost.current.available
 
 /**
  * Which scene a candidate identity draws on. Scenes live in one table keyed by string and re-skin
@@ -374,24 +372,8 @@ internal fun MascotStill(
     host.Surface(entry, drawn.requiredSize(size), playing = false)
 }
 
-/**
- * Where the eyes go for a pointer at ([x], [y]) in window space, given the surface's [bounds]:
- * reach is a window-scale distance (at least [minReachPx]), never the tile's own width, so a
- * 32 dp tile does not saturate for a cursor a few px away; saturation is smooth and stops short
- * of the rim so the eyes never sit pinned.
- */
-fun pointerLook(x: Float, y: Float, bounds: Rect, minReachPx: Float): AvatarLookTarget.Screen =
-    GazeMath.toScreen(
-        GazeMath.pointerToGaze(
-            x,
-            y,
-            GazeRect(bounds.left, bounds.top, bounds.right, bounds.bottom),
-            minReachPx,
-        ),
-    )
-
 /** The body spans ~60 % of the artboard; this fills a tile edge to edge. */
-const val MASCOT_TILE_OVERSCALE = 1.6f
+internal const val MASCOT_TILE_OVERSCALE = 1.6f
 
 /** Distinguishes several surfaces of one agent in [MascotIdentityRegistry.mascotBounds]; composition-thread only. */
 private var slotCounter = 0
@@ -417,7 +399,7 @@ private fun Modifier.clickableIfSet(onClick: (() -> Unit)?): Modifier {
  * chip that sits next to a live mascot of the same agent, where two of them moving is one too many.
  */
 @Composable
-fun MascotAvatar(
+internal fun MascotAvatar(
     agentId: String?,
     size: Dp,
     modifier: Modifier = Modifier,

@@ -15,7 +15,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaStrokeTokens
  * It fills the width it is given; inset it with [modifier] padding.
  */
 @Composable
-fun LettaDivider(modifier: Modifier = Modifier) {
+internal fun LettaDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(modifier = modifier, thickness = LettaStrokeTokens.hairline, color = MaterialTheme.colorScheme.outlineVariant)
 }
 
@@ -24,6 +24,6 @@ fun LettaDivider(modifier: Modifier = Modifier) {
  * in the same hairline and colour as [LettaDivider]. It fills the height it is given.
  */
 @Composable
-fun LettaVerticalDivider(modifier: Modifier = Modifier) {
+internal fun LettaVerticalDivider(modifier: Modifier = Modifier) {
     VerticalDivider(modifier = modifier, thickness = LettaStrokeTokens.hairline, color = MaterialTheme.colorScheme.outlineVariant)
 }

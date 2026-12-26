@@ -54,7 +54,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** What the shell's memory preview reads and drives: the Memory page's own controllers. */
 @Immutable
-class ShellMemorySources(
+internal class ShellMemorySources(
     val memory: StateFlow<MemoryPageState>,
     val memoryActions: MemoryPageActions,
     val files: StateFlow<MemfsPageState>,
@@ -64,7 +64,7 @@ class ShellMemorySources(
 )
 
 /** Test tags for the Memory view a memory step opens. */
-object ShellMemoryPreviewTags {
+internal object ShellMemoryPreviewTags {
     const val CHIP = "memory_preview_chip"
     const val PANE = "memory_preview_pane"
     const val EARLIER = "memory_preview_earlier"
@@ -77,7 +77,7 @@ object ShellMemoryPreviewTags {
  * the block's usage and the conversation's earlier edits of it.
  */
 @Stable
-class ShellMemoryPreview(private val sources: ShellMemorySources, private val agent: () -> AgentId?) : MemoryPreview<UiToolCall> {
+internal class ShellMemoryPreview(private val sources: ShellMemorySources, private val agent: () -> AgentId?) : MemoryPreview<UiToolCall> {
     private var opened by mutableStateOf<OpenedEntry?>(null)
 
     /** What is open, if anything. */

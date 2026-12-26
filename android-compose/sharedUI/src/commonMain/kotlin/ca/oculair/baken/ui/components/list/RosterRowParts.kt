@@ -50,7 +50,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
 
 /** The plain roster row: the shared [LettaListRow], selected or under the cursor, clicking through the roster. */
 @Composable
-fun RosterListRow(
+internal fun RosterListRow(
     spec: LettaListRowSpec,
     row: RosterRowState,
     slots: RosterRowSlots = RosterRowSlots(),
@@ -70,7 +70,7 @@ fun RosterListRow(
  * trimmed; Escape, or saving the same title, leaves it as it was.
  */
 @Composable
-fun RosterRenameField(request: RosterRenameRequest, modifier: Modifier = Modifier) {
+internal fun RosterRenameField(request: RosterRenameRequest, modifier: Modifier = Modifier) {
     val title = request.title
     val onDone = request.onDone
     var value by remember { mutableStateOf(TextFieldValue(title, selection = TextRange(0, title.length))) }

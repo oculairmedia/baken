@@ -85,7 +85,7 @@ import org.jetbrains.compose.resources.stringResource
  * the shell, so hiding the view, resizing between phone and wide layouts or remounting the lanes
  * keeps the open note and its draft. Null (the default) is a host that cannot reach shared notes.
  */
-val LocalShellSharedNotes = staticCompositionLocalOf<SharedNoteBrowser?> { null }
+internal val LocalShellSharedNotes = staticCompositionLocalOf<SharedNoteBrowser?> { null }
 
 /** The notes the host shares with this device, bound by the platform shell; null where it cannot reach any. */
 val LocalSharedNotebooks = staticCompositionLocalOf<SharedNotebooks?> { null }
@@ -103,7 +103,7 @@ internal fun rememberSharedNoteBrowser(): SharedNoteBrowser? {
 
 /** Lets every shared-notes view inside [content] list and open notes through [notebooks]. */
 @Composable
-fun ProvideShellSharedNotes(notebooks: SharedNotebooks?, content: @Composable () -> Unit) {
+internal fun ProvideShellSharedNotes(notebooks: SharedNotebooks?, content: @Composable () -> Unit) {
     val browser = remember(notebooks) { notebooks?.let(::SharedNoteBrowser) }
     CompositionLocalProvider(LocalShellSharedNotes provides browser, content = content)
 }

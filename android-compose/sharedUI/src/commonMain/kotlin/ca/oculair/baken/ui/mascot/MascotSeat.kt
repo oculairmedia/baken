@@ -117,7 +117,7 @@ private fun seatPresence(agentId: String?, stage: MascotStage, identity: MascotI
  * stand-in then.
  */
 @Composable
-fun mascotDrawnAt(agentId: String?, stage: MascotStage): Boolean = seatPresence(agentId, stage).drawn
+internal fun mascotDrawnAt(agentId: String?, stage: MascotStage): Boolean = seatPresence(agentId, stage).drawn
 
 /**
  * [agentId]'s character, live, at a place that must show it while the transported one stands at
@@ -127,7 +127,7 @@ fun mascotDrawnAt(agentId: String?, stage: MascotStage): Boolean = seatPresence(
  * the agent's scene.
  */
 @Composable
-fun MascotMirror(
+internal fun MascotMirror(
     agentId: String?,
     size: Dp,
     modifier: Modifier = Modifier,
@@ -141,7 +141,7 @@ fun MascotMirror(
 }
 
 /** Why a seat draws [MascotSeat]'s `empty` content instead of the character. */
-enum class MascotSeatVacancy {
+internal enum class MascotSeatVacancy {
     /** The agent has no mascot the host can draw here: show a stand-in (an orb, a sphere). */
     NO_MASCOT,
     /** The character exists but stands at another seat right now: leave the seat bare. */
@@ -157,7 +157,7 @@ enum class MascotSeatVacancy {
  * editor previews an unsaved pick this way and the live mascot morphs into it).
  */
 @Composable
-fun MascotSeat(
+internal fun MascotSeat(
     agentId: String?,
     stage: MascotStage,
     size: Dp,

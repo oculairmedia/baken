@@ -48,4 +48,4 @@ fun ProvideLettaIdiom(compact: Boolean, content: @Composable () -> Unit) {
  * The shared page header ([ca.oculair.baken.ui.components.LettaPageHeader]) and the pages' own bars
  * read it, so a page on either one follows the rule without doing anything.
  */
-val LocalHostTitlesPage = compositionLocalOf { false }
+internal val LocalHostTitlesPage = compositionLocalOf { false }

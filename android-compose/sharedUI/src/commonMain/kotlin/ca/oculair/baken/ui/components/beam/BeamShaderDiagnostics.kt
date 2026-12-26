@@ -1,7 +1,7 @@
 package ca.oculair.baken.ui.components.beam
 
 /** Host-installed diagnostics for shader failures; install before composing any beam. */
-object BeamShaderDiagnostics {
+internal object BeamShaderDiagnostics {
     /** Reports a compiler failure. Hosts bind this to their telemetry warning sink at startup. */
     var reportFailure: (Throwable) -> Unit = {}
 }

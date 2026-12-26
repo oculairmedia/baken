@@ -28,14 +28,14 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** The branch actions the owner supports, as the message-action policy reads them. */
-fun ChatSurfaceCapabilities.branchSupport(): BranchActionSupport =
+private fun ChatSurfaceCapabilities.branchSupport(): BranchActionSupport =
     BranchActionSupport(fork = fork, edit = editAndResend, rerun = rerunInFork)
 
 /**
  * What a message's menu can ask its owner for. [ChatActions] answers it on the shared page
  * ([asMessageMenuActions]); desktop's own message cards bind it to the desktop controller.
  */
-interface MessageMenuActions {
+internal interface MessageMenuActions {
     fun forkFromMessage(message: UiMessage, name: String? = null)
 
     fun editAndResend(message: UiMessage)
@@ -47,7 +47,7 @@ interface MessageMenuActions {
 }
 
 /** The shared page's owner as a [MessageMenuActions]. */
-fun ChatActions.asMessageMenuActions(): MessageMenuActions {
+internal fun ChatActions.asMessageMenuActions(): MessageMenuActions {
     val owner = this
     return object : MessageMenuActions {
         override fun forkFromMessage(message: UiMessage, name: String?) = owner.forkFromMessage(message, name)
@@ -68,7 +68,7 @@ fun ChatActions.asMessageMenuActions(): MessageMenuActions {
  * [MessageMenuPopup] where the menu should anchor.
  */
 @Stable
-class MessageMenu internal constructor(
+internal class MessageMenu internal constructor(
     val message: UiMessage,
     val availability: MessageActionAvailability,
     private val nameForks: Boolean,
@@ -93,7 +93,7 @@ class MessageMenu internal constructor(
  * replies pass false, since only a prompt can be sent again or edited.
  */
 @Composable
-fun rememberMessageMenu(
+internal fun rememberMessageMenu(
     message: UiMessage,
     capabilities: ChatSurfaceCapabilities,
     actions: MessageMenuActions,
@@ -105,7 +105,7 @@ fun rememberMessageMenu(
 
 /** Draws [menu]'s popup while it is open, and its naming dialog while a fork is being named. */
 @Composable
-fun MessageMenuPopup(menu: MessageMenu) {
+internal fun MessageMenuPopup(menu: MessageMenu) {
     if (menu.naming) {
         ForkNameDialog(
             onFork = { name ->

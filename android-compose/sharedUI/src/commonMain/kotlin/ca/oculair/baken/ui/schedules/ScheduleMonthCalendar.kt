@@ -26,7 +26,7 @@ import kotlinx.datetime.LocalDate
  * one dot per agent and the selected day's agenda follows under the grid.
  */
 @Composable
-fun ScheduleMonthCalendar(params: ScheduleCalendarParams, modifier: Modifier = Modifier) {
+internal fun ScheduleMonthCalendar(params: ScheduleCalendarParams, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth >= CalendarDimens.weekGridMinWidth) {
             Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.lg)) {

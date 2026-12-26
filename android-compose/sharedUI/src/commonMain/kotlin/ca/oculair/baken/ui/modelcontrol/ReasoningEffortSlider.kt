@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import ca.oculair.baken.data.repository.modelcontrol.ReasoningEffortStops
 import ca.oculair.baken.data.repository.modelcontrol.ReasoningTier
 
-object ReasoningEffortSliderTags {
+internal object ReasoningEffortSliderTags {
     const val SLIDER = "reasoning_effort_slider"
     const val VALUE = "reasoning_effort_slider_value"
 }
@@ -15,7 +15,7 @@ object ReasoningEffortSliderTags {
  * chips under every model: a [StepSlider] over the model's effort stops, applied on release.
  */
 @Composable
-fun ReasoningEffortSlider(setting: EffortSetting, onApply: (effort: String?) -> Unit, modifier: Modifier = Modifier) {
+internal fun ReasoningEffortSlider(setting: EffortSetting, onApply: (effort: String?) -> Unit, modifier: Modifier = Modifier) {
     val stops = setting.stops
     StepSlider(
         spec = StepSliderSpec(
@@ -34,8 +34,8 @@ fun ReasoningEffortSlider(setting: EffortSetting, onApply: (effort: String?) -> 
 }
 
 /** A model's effort stops and the effort it runs at now (null = Default). */
-data class EffortSetting(val stops: ReasoningEffortStops, val current: String?)
+internal data class EffortSetting(val stops: ReasoningEffortStops, val current: String?)
 
 /** "Default", or the tier as the picker rows name it ("High"). */
-fun effortLabel(effort: String?): String =
+internal fun effortLabel(effort: String?): String =
     ReasoningTier.of(effort)?.let(ModelControlStrings::tierLabel) ?: effort ?: ModelControlStrings.EFFORT_DEFAULT
