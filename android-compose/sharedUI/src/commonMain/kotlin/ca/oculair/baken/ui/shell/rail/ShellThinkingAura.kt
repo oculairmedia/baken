@@ -39,7 +39,7 @@ import ca.oculair.baken.ui.theme.LocalReducedMotion
  * [shape] is the orb's own corner, so the gradient glow matches the tile it sits behind.
  */
 @Composable
-fun ShellThinkingAura(
+internal fun ShellThinkingAura(
     entry: ShellRailEntry,
     size: Dp,
     modifier: Modifier = Modifier,
