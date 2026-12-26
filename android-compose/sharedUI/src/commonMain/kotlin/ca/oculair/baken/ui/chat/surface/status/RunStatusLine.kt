@@ -12,6 +12,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,7 +109,7 @@ fun RunStatusLine(
     if (companionShowing) SideEffect { covered = true }
     val spokenFor = companionShowing || (covered && status.phase != LoopPhase.WaitingOnApproval)
     val phase = phaseLabel(status).takeUnless { spokenFor && it is PhaseLabel.Fixed }
-    val hint = phaseHint(status)
+    val hint = rememberDueHint(status)
     if (nothingToShow(phase, hint, status, commands)) return
     Column(
         modifier = modifier
@@ -131,6 +132,25 @@ private fun StatusDetails(status: RuntimeLiveStatus, phase: PhaseLabel?, hint: S
     if (phase != null) PhaseRow(phase, now)
     hint?.let { PhaseHint(it) }
     status.notice?.let { NoticeText(it) }
+}
+
+/**
+ * [phaseHint] once its phase has gone on long enough for the quiet it explains to be noticed. Most waits are over within a
+ * fraction of a second, and a hint for those would only push the messages up and back. An approval waits on the person,
+ * so its hint is there at once.
+ */
+@Composable
+private fun rememberDueHint(status: RuntimeLiveStatus): StringResource? {
+    val hint = phaseHint(status)
+    val atOnce = status.phase == LoopPhase.WaitingOnApproval
+    var due by remember(hint) { mutableStateOf(atOnce) }
+    LaunchedEffect(hint) {
+        if (hint != null && !atOnce) {
+            delay(HINT_AFTER_MILLIS)
+            due = true
+        }
+    }
+    return hint.takeIf { due }
 }
 
 private fun nothingToShow(
@@ -362,4 +382,7 @@ private const val MILLIS_PER_SECOND = 1_000L
 private const val COUNTDOWN_TICK_MS = 250L
 private const val OUTPUT_MAX_LINES = 12
 private const val HINT_MAX_LINES = 2
+
+/** How long a phase lasts before its hint shows. */
+internal const val HINT_AFTER_MILLIS = 2_000L
 private const val DIM_ALPHA = 0.6f

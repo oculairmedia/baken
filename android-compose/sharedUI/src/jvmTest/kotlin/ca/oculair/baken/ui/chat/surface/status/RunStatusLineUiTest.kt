@@ -67,6 +67,7 @@ class RunStatusLineUiTest {
     @Test
     fun waitingForTheModelSetsTheExpectationThatNothingMayArrive() = runComposeUiTest {
         setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.WaitingForResponse)) } }
+        mainClock.advanceTimeBy(HINT_AFTER_MILLIS + 100)
         onNodeWithTag(RunStatusTestTags.HINT).assertTextEquals("There may be no new messages while it generates.")
     }
 
@@ -75,6 +76,7 @@ class RunStatusLineUiTest {
         setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.ExecutingClientTool)) } }
         onNodeWithTag(RunStatusTestTags.SPINNER)
             .assertContentDescriptionEquals("This is the latest reported phase, not a live progress indicator.")
+        mainClock.advanceTimeBy(HINT_AFTER_MILLIS + 100)
         onNodeWithTag(RunStatusTestTags.HINT).assertTextEquals("The conversation may stay quiet until the tool returns.")
     }
 
@@ -86,6 +88,7 @@ class RunStatusLineUiTest {
             }
         }
         onNodeWithTag(RunStatusTestTags.PHASE).assertDoesNotExist()
+        mainClock.advanceTimeBy(HINT_AFTER_MILLIS + 100)
         onNodeWithTag(RunStatusTestTags.HINT).assertTextEquals("There may be no new messages while it generates.")
     }
 
