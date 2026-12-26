@@ -41,7 +41,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** Test hooks for the panel's canvas controls. */
-object ShellCanvasTags {
+internal object ShellCanvasTags {
     const val NEW = "shell-canvas-new"
     const val JUMP = "shell-canvas-jump"
     const val USE_OWN = "shell-canvas-use-own"
