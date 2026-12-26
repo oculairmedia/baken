@@ -27,7 +27,7 @@ import kotlinx.serialization.json.put
  *
  * `provider.*` lives in [ProviderAdminHandlers].
  */
-object ModelAdminHandlers {
+internal object ModelAdminHandlers {
     /** Registers the model routes; [tiers] supplies the App Server client and the change notifiers. */
     fun register(
         router: AdminRpcRouter,

@@ -72,7 +72,7 @@ interface PairingInviteStore {
     fun pruneExpired(cutoffMs: Long)
 }
 
-class InMemoryPairingInviteStore : PairingInviteStore {
+internal class InMemoryPairingInviteStore : PairingInviteStore {
     private val invites = mutableListOf<PendingPairingInvite>()
 
     @Synchronized override fun add(invite: PendingPairingInvite) {

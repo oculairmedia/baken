@@ -59,7 +59,7 @@ class InitiatorReplay(
 }
 
 /** The journal of a host built without one: nothing is stored, no redial replay is offered. */
-object NoTurnJournal : TurnJournal, TurnJournalWriter {
+internal object NoTurnJournal : TurnJournal, TurnJournalWriter {
     override fun openTurn(agent: AgentId, conversation: ConversationId, turn: String): TurnJournalWriter = this
 
     override fun knowsTurn(agent: AgentId, conversation: ConversationId, turn: String): Boolean = false

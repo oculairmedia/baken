@@ -20,7 +20,7 @@ import java.util.Base64
  *  - `messages.jsonl` rows are either legacy flat messages or session-log v3 envelopes
  *    (`{"type":"message","message":{…}}`), see [messageBody].
  */
-object LocalBackendLayout {
+internal object LocalBackendLayout {
     const val AGENTS_DIR: String = "agents"
     const val CONVERSATIONS_DIR: String = "conversations"
     const val CONVERSATION_FILE: String = "conversation.json"

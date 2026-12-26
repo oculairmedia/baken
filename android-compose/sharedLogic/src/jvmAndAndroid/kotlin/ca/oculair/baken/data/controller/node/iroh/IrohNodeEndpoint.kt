@@ -265,7 +265,7 @@ class IrohNodeEndpoint(
      * stream), and each connection that starts viewing a conversation gets its parked requests
      * replayed to it alone.
      */
-    fun attachPendingApprovalsPublisher(publisher: PendingApprovalsPublisher) {
+    internal fun attachPendingApprovalsPublisher(publisher: PendingApprovalsPublisher) {
         publisher.attach { conversationId, frame ->
             connectionRegistry.viewersFor(conversationId).count { it.writeFrame(frame) }
         }

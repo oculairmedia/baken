@@ -58,7 +58,7 @@ internal object ModelExposureDocuments {
 }
 
 /** Non-persistent store for routers built without an exposure file (tests, stub CLI). */
-class InMemoryModelExposureStore(initial: Map<String, Boolean> = emptyMap()) : ModelExposureStore {
+internal class InMemoryModelExposureStore(initial: Map<String, Boolean> = emptyMap()) : ModelExposureStore {
     private val lock = ReentrantLock()
     private var current: Map<String, Boolean> = ModelExposureDocuments.merge(emptyMap(), initial)
 

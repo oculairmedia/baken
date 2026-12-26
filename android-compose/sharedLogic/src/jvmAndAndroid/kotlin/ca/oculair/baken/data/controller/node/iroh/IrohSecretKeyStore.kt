@@ -5,7 +5,7 @@ fun interface IrohSecretKeyStore {
     suspend fun loadOrCreate(): ByteArray
 }
 
-class EphemeralIrohSecretKeyStore : IrohSecretKeyStore {
+internal class EphemeralIrohSecretKeyStore : IrohSecretKeyStore {
     override suspend fun loadOrCreate(): ByteArray = IrohSecretKeyStores.generateKeyBytes()
 }
 
