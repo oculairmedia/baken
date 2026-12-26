@@ -40,17 +40,17 @@ internal object PaginationConstants {
  * @param dedupKey stable identity for [T] so we can drop duplicates if a server
  *                 ignores `offset` and re-serves page 1.
  */
-suspend fun <T> exhaustPages(
+suspend fun <T, K : Any> exhaustPages(
     pageSize: Int = PaginationConstants.DEFAULT_PAGE_SIZE,
     maxPages: Int = PaginationConstants.DEFAULT_MAX_PAGES,
     fetch: suspend (limit: Int, offset: Int) -> List<T>,
-    dedupKey: (T) -> Any,
+    dedupKey: (T) -> K,
 ): List<T> {
     require(pageSize > 0) { "pageSize must be > 0, was $pageSize" }
     require(maxPages > 0) { "maxPages must be > 0, was $maxPages" }
 
     val merged = mutableListOf<T>()
-    val seen = HashSet<Any>()
+    val seen = HashSet<K>()
     var iterations = 0
     while (iterations < maxPages) {
         iterations++
@@ -95,18 +95,18 @@ suspend fun <T> exhaustCursorPages(
     dedupKey = itemKey,
 )
 
-suspend fun <T> exhaustCursorPages(
+suspend fun <T, K : Any> exhaustCursorPages(
     pageSize: Int = PaginationConstants.DEFAULT_PAGE_SIZE,
     maxPages: Int = PaginationConstants.BOUNDED_MAX_PAGES,
     fetch: suspend (limit: Int, after: String?) -> List<T>,
     extractCursor: (T) -> String,
-    dedupKey: (T) -> Any,
+    dedupKey: (T) -> K,
 ): List<T> {
     require(pageSize > 0) { "pageSize must be > 0, was $pageSize" }
     require(maxPages > 0) { "maxPages must be > 0, was $maxPages" }
 
     val merged = mutableListOf<T>()
-    val seen = HashSet<Any>()
+    val seen = HashSet<K>()
     var after: String? = null
     var iterations = 0
     while (iterations < maxPages) {
