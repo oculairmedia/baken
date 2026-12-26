@@ -10,7 +10,7 @@ import ca.oculair.baken.data.timeline.snapshot.TimelineImageBodyWriter
 import kotlinx.serialization.Serializable
 
 /** Retry the same page/frame after resolving this condition; the transaction has not committed. */
-class TimelineMergeUnavailable(val identity: TimelineMessageId, val reason: String) :
+internal class TimelineMergeUnavailable(val identity: TimelineMessageId, val reason: String) :
     IllegalStateException("Canonical merge unavailable for ${identity.value}: $reason")
 
 /** Exact terminal ownership and stable indexed positions, with no history-wide materialization. */

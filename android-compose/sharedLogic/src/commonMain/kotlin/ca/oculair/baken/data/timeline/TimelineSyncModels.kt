@@ -45,7 +45,7 @@ sealed class TimelineSyncEvent {
  *
  * Returns null for message types we don't display (pings, stop reasons, etc.).
  */
-fun LettaMessage.toTimelineEvent(position: Double, agentId: String? = null): TimelineEvent.Confirmed? {
+internal fun LettaMessage.toTimelineEvent(position: Double, agentId: String? = null): TimelineEvent.Confirmed? {
     val (type, text) = when (this) {
         is UserMessage -> TimelineMessageType.USER to content
         is AssistantMessage -> TimelineMessageType.ASSISTANT to content
