@@ -47,7 +47,7 @@ interface MemoryBlockLifecycleActions {
 }
 
 /** Label rules: one MemFS path segment, so the node's segment check never rejects it. */
-object MemoryBlockLabels {
+internal object MemoryBlockLabels {
     private val VALID = Regex("^[A-Za-z0-9][A-Za-z0-9_.-]*$")
     const val MAX_LENGTH: Int = 64
 

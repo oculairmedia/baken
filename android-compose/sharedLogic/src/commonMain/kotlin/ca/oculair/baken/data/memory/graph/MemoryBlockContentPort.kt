@@ -31,7 +31,7 @@ interface MemoryBlockContentPort {
  * which the App Server commits via `write_memory_file`), never the global-id
  * route that fails closed on the local backend.
  */
-class SessionGraphMemoryBlockPort(
+internal class SessionGraphMemoryBlockPort(
     private val sessionGraphProvider: SessionRepositoryGraphProvider<*>,
 ) : MemoryBlockContentPort {
     override fun canWrite(): Boolean = graph().blockRepository is IAgentBlockWriteRepository
