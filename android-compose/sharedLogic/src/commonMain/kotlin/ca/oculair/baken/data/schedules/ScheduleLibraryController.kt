@@ -100,7 +100,7 @@ sealed interface ScheduleTiming {
     data class OneTime(val displayTime: String) : ScheduleTiming
 }
 
-fun ScheduledMessage.toScheduleLibraryItem(): ScheduleLibraryItem =
+internal fun ScheduledMessage.toScheduleLibraryItem(): ScheduleLibraryItem =
     ScheduleLibraryItem(
         schedule = this,
         messagePreview = message.messages.firstOrNull()?.content.orEmpty(),
@@ -448,7 +448,7 @@ class ScheduleLibraryController(
 
 }
 
-const val SCHEDULE_ADMIN_UNAVAILABLE_MESSAGE = "Schedule admin isn't available on this Letta server."
+internal const val SCHEDULE_ADMIN_UNAVAILABLE_MESSAGE = "Schedule admin isn't available on this Letta server."
 
 /** A loaded state: these schedules, admin available, no error. */
 private fun ScheduleLibraryState.withSchedules(schedules: List<ScheduledMessage>): ScheduleLibraryState =

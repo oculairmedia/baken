@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
  * replacement (wired by the shared Schedules page, ckmub S14). Until then the panel shows as
  * unavailable unless an Iroh host relays schedules.
  */
-interface CronApi : AutoCloseable {
+private interface CronApi : AutoCloseable {
     suspend fun listCrons(): List<CronTask>
 
     suspend fun deleteCron(id: String)
