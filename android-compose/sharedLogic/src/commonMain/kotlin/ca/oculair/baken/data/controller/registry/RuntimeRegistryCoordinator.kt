@@ -6,6 +6,7 @@ import ca.oculair.baken.runtime.ConversationId
 import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -63,6 +64,8 @@ internal class RuntimeRegistryCoordinator(
     suspend fun recover(): Int = recoveryMutex.withLock {
         val records = try {
             registry.list()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw RuntimeRegistryCoordinatorException("Failed to load runtime records from registry", e)
         }
@@ -88,6 +91,8 @@ internal class RuntimeRegistryCoordinator(
                 )
 
                 recoveredCount++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Log the error but continue recovering other runtimes
                 // In production, this might emit to a logging/monitoring system
@@ -127,6 +132,8 @@ internal class RuntimeRegistryCoordinator(
             // Check if record already exists
             val existing = try {
                 registry.findByAgentAndConversation(agentId, conversationId)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 throw RuntimeRegistryCoordinatorException(
                     "Failed to find runtime record for $agentId/$conversationId",
@@ -150,6 +157,8 @@ internal class RuntimeRegistryCoordinator(
 
             try {
                 registry.save(newRecord)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 throw RuntimeRegistryCoordinatorException(
                     "Failed to save new runtime record for $agentId/$conversationId",
@@ -185,6 +194,8 @@ internal class RuntimeRegistryCoordinator(
     suspend fun removeRecord(id: String) {
         try {
             registry.remove(id)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw RuntimeRegistryCoordinatorException(
                 "Failed to remove runtime record $id",
