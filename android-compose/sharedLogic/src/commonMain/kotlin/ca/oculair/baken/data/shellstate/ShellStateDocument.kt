@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonElement
  * Moving from one host to another (the phone's on-device runtime to a server) is one [export] and
  * one [import] of the whole document, never per-setting migrations.
  */
-interface ShellStateDocument {
+internal interface ShellStateDocument {
     /** The whole document as last confirmed by the host. */
     val snapshot: Flow<ShellStateSnapshot>
 
@@ -38,7 +38,7 @@ interface ShellStateDocument {
 }
 
 /** The schema of the shell state document. */
-object ShellStateSchema {
+internal object ShellStateSchema {
     /** The schema version this build reads and writes; an import of a newer one is refused. */
     const val VERSION: Int = 1
 }
@@ -75,7 +75,7 @@ sealed interface ShellStateActor {
 }
 
 /** The answer to a proposed write or an import. */
-sealed interface ShellStateProposal {
+internal sealed interface ShellStateProposal {
     /** Written; the entry or the document is now at [revision]. */
     data class Applied(val revision: Long) : ShellStateProposal
 
@@ -88,7 +88,7 @@ sealed interface ShellStateProposal {
 
 /** The whole document as moved between hosts; secrets stay in host secure storage and move by their own path. */
 @Serializable
-data class ShellStateExport(
+internal data class ShellStateExport(
     @SerialName("schema_version") val schemaVersion: Int,
     @SerialName("exported_at_ms") val exportedAtMs: Long,
     @SerialName("source_host") val sourceHost: String,
@@ -96,7 +96,7 @@ data class ShellStateExport(
 )
 
 /** What an import may do to the target host's document. */
-enum class ShellStateImportPolicy {
+internal enum class ShellStateImportPolicy {
     /** Only into a host whose document has no entries. */
     IntoEmpty,
 

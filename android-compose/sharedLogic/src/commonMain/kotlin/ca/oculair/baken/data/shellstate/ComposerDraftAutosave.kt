@@ -23,7 +23,7 @@ import kotlinx.coroutines.sync.withLock
  * brought back by a save that was still waiting or in flight, and a send that succeeds after the person started the
  * next draft never wipes that next draft.
  */
-class ComposerDraftAutosave(
+internal class ComposerDraftAutosave(
     private val drafts: HostComposerDrafts,
     private val conversation: ComposerDraftConversation,
     private val scope: CoroutineScope,
