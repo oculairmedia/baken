@@ -15,7 +15,7 @@ import ca.oculair.baken.data.voice.host.v2.turn.TurnSummary
 import kotlinx.coroutines.flow.Flow
 
 /** One thing a streamed turn produced: a frame, then at the end the summary. */
-private sealed interface TurnStreamItem {
+internal sealed interface TurnStreamItem {
     /** A frame, in `seq` order. */
     data class Frame(
         /** The frame. */
