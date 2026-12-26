@@ -106,7 +106,9 @@ internal class SharedDocument<Id, Op : DocumentOp, Snapshot : DocumentSnapshot<I
 
     /** Under the lock: log [ops], fold them into [current], persist, remember them, and keep the budget. */
     private suspend fun commit(current: Snapshot, ops: List<Op>, appendToLog: Boolean) {
-        if (appendToLog) ops.forEach { op -> faults.guarded(SharedDocumentFault.Kind.SAVE_FAILED, "log.append") { backend.opLog.append(id, op) } }
+        if (appendToLog) ops.forEach { op ->
+            faults.guarded(SharedDocumentFault.Kind.SAVE_FAILED, "log.append") { backend.opLog.append(id, op) }
+        }
         lamport = maxOf(lamport, ops.maxOf { it.lamport })
         _snapshot.value = reducer.reduce(current, ops, options.clock())
         faults.guarded(SharedDocumentFault.Kind.SAVE_FAILED, "store.save") { persist(current.revision, ops) }

@@ -37,7 +37,10 @@ internal class LcpAssetUploads {
     }
 
     fun chunk(params: PutAssetChunkParams) {
-        if (params.base64.length > LcpWire.MAX_CHUNK_BASE64_CHARS) drop(params.uploadId, "a chunk is at most ${LcpWire.MAX_CHUNK_BYTES} bytes")
+        if (params.base64.length > LcpWire.MAX_CHUNK_BASE64_CHARS) drop(
+            params.uploadId,
+            "a chunk is at most ${LcpWire.MAX_CHUNK_BYTES} bytes"
+        )
         val bytes = decode(params)
         val problem = synchronized(lock) { append(openUpload(params.uploadId), params.index, bytes) }
         problem?.let { drop(params.uploadId, it) }

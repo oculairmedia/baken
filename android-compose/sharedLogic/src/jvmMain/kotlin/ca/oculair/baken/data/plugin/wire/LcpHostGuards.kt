@@ -44,7 +44,10 @@ internal class LcpCapabilityGuard(private val granted: Set<PluginCapability>) : 
             LcpMethod.READ_ELEMENTS to PluginCapability.CANVAS_READ,
         )
 
-        /** The capabilities a call of [method] with [params] needs; params that do not decode need none here (their handler refuses them). */
+        /**
+         * The capabilities a call of [method] with [params] needs; params that do not decode need none here
+         * (their handler refuses them).
+         */
         fun required(method: LcpMethod, params: JsonObject): Set<PluginCapability> = when (method) {
             LcpMethod.EMIT -> emitNeeds(params)
             else -> setOfNotNull(byMethod[method])
@@ -61,7 +64,8 @@ internal class LcpCapabilityGuard(private val granted: Set<PluginCapability>) : 
         private fun PluginEmit.touchesElements(): Boolean = place.isNotEmpty() || update.isNotEmpty() || remove.isNotEmpty()
 
         private fun PluginEmit.carriesBytes(): Boolean =
-            placeImages.isNotEmpty() || place.any { it.snapshot is SnapshotSource.Bytes } || update.any { it.snapshot is SnapshotSource.Bytes }
+            placeImages.isNotEmpty() ||
+                place.any { it.snapshot is SnapshotSource.Bytes } || update.any { it.snapshot is SnapshotSource.Bytes }
     }
 }
 

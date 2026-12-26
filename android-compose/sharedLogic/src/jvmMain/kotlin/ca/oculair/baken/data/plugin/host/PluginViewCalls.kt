@@ -56,8 +56,11 @@ internal class PluginViewCalls(private val runtime: PluginHostRuntime) {
         val schema = PluginViewSpec.viewActionsOf(plugin.manifest)[call.action]
             ?: refuse("'${call.action}' is not an action a view of ${call.pluginId} may call")
         val problems = JsonSchemaCheck(schema).check(call.input, "/input")
-        if (problems.isNotEmpty()) refuse("the input of '${call.action}' does not hold: " + problems.joinToString("; ") { "${it.path}: ${it.message}" })
-        val live = runtime.live(PluginId(call.pluginId)) ?: return PluginViewActionOutcome.Unavailable("${call.pluginId} is not running on the host")
+        if (problems.isNotEmpty()) refuse(
+            "the input of '${call.action}' does not hold: " + problems.joinToString("; ") { "${it.path}: ${it.message}" }
+        )
+        val live = runtime.live(PluginId(call.pluginId)) ?:
+            return PluginViewActionOutcome.Unavailable("${call.pluginId} is not running on the host")
         val origin = ActionContext(ActionOrigin.View(call.elementId), canvasId = call.canvasId, elementId = call.elementId)
         return try {
             when (val result = live.driver.invoke(ActionCall(call.action, call.input, origin))) {

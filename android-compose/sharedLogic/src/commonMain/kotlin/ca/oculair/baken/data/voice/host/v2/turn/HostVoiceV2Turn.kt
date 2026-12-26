@@ -57,7 +57,10 @@ enum class TurnInputKind(
 object TurnInputKindSerializer :
     WireEnumSerializer<TurnInputKind>("TurnInputKind", TurnInputKind.entries, { it.wire }, TurnInputKind.UNKNOWN)
 
-/** What the person said: final [text] (local recognition), or [audio] (mono 16-bit WAVE, Base64) with an optional local [text] hint. Prints sizes only. */
+/**
+ * What the person said: final [text] (local recognition), or [audio] (mono 16-bit WAVE, Base64) with
+ * an optional local [text] hint. Prints sizes only.
+ */
 @Serializable
 internal data class TurnInput(
     /** Which of text or audio this is. */

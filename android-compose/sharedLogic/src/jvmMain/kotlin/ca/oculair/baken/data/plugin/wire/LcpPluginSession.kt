@@ -38,7 +38,8 @@ internal class LcpPluginSession(transport: LcpTransport, scope: CoroutineScope) 
         return peer.call(LcpCalls.PUT_ASSET_END, PutAssetEndParams(uploadId, LcpAssetUploads.hex(Sha256.digest(bytes)))).ref
     }
 
-    suspend fun readElements(query: ElementQuery): List<PluginElementView> = peer.call(LcpCalls.READ_ELEMENTS, ReadElementsParams(query)).elements
+    suspend fun readElements(query: ElementQuery): List<PluginElementView> =
+        peer.call(LcpCalls.READ_ELEMENTS, ReadElementsParams(query)).elements
 
     suspend fun log(line: LogParams) = peer.notify(LcpCalls.LOG, line)
 

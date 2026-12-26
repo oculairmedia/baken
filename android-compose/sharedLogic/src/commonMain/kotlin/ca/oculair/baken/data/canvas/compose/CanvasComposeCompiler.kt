@@ -175,7 +175,7 @@ internal object CanvasComposeCompiler {
             all.firstOrNull { it.key == labelKey }?.let { clash ->
                 problems += ComposeProblem(
                     if (clash.defaulted) "${group.path}/key" else "${clash.path}/key", ComposeProblemCode.DUPLICATE_KEY,
-                    "'${CanvasComposeIds.piece(artifactId, labelKey)}' is the id of the label of the group at ${group.path}; choose another key",
+            "'${CanvasComposeIds.piece(artifactId, labelKey)}' is the id of the label of the group at ${group.path}; choose another key",
                 )
             }
         }
@@ -206,7 +206,12 @@ internal object CanvasComposeCompiler {
             CanvasComposeColors.of(item.color),
             item.title,
         )
-        is ComposeItem.Checklist -> Built.Document(entry, CanvasCascadeBlocks.checklist(item.items), CanvasComposeColors.of(item.color), item.title)
+        is ComposeItem.Checklist -> Built.Document(
+            entry,
+            CanvasCascadeBlocks.checklist(item.items),
+            CanvasComposeColors.of(item.color),
+            item.title
+        )
         is ComposeItem.Card -> {
             val body = item.markdown?.takeIf { it.isNotBlank() }?.let { blocks(it, "${entry.path}/markdown", problems) }.orEmpty()
             Built.Document(

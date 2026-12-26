@@ -82,7 +82,9 @@ internal object PluginPackages {
     fun assemble(ref: PluginPackageRef, entries: Map<String, ByteArray>): PluginPackageResult {
         val unsafe = entries.keys.filterNot(PluginPackagePaths::isInside)
         if (unsafe.isNotEmpty()) {
-            return PluginPackageResult.Refused(unsafe.map { PluginPackageProblem(PluginPackageProblemCode.UNSAFE_PATH, "'$it' points outside the package", it) })
+            return PluginPackageResult.Refused(
+                unsafe.map { PluginPackageProblem(PluginPackageProblemCode.UNSAFE_PATH, "'$it' points outside the package", it) }
+            )
         }
         val manifestBytes = entries[PluginPackagePaths.MANIFEST] ?: return PluginPackageResult.Refused(
             listOf(PluginPackageProblem(PluginPackageProblemCode.NO_MANIFEST, "a package has ${PluginPackagePaths.MANIFEST} at its root")),
@@ -90,7 +92,11 @@ internal object PluginPackages {
         val manifest = when (val parsed = PluginManifestParser.parse(manifestBytes.decodeToString())) {
             is PluginManifestResult.Parsed -> parsed.manifest
             is PluginManifestResult.Refused -> return PluginPackageResult.Refused(
-                parsed.problems.map { PluginPackageProblem(PluginPackageProblemCode.BAD_MANIFEST, "${it.path.ifEmpty { "/" }}: ${it.message}", PluginPackagePaths.MANIFEST) },
+                parsed.problems.map { PluginPackageProblem(
+                    PluginPackageProblemCode.BAD_MANIFEST,
+                    "${it.path.ifEmpty { "/" }}: ${it.message}",
+                    PluginPackagePaths.MANIFEST
+                ) },
             )
         }
         val layout = layoutOf(manifest, entries.keys)
@@ -130,7 +136,8 @@ internal object PluginPackages {
         )
     }
 
-    private fun isManifestOrPage(path: String): Boolean = path == PluginPackagePaths.MANIFEST || path.startsWith(PluginPackagePaths.PAGES_DIR)
+    private fun isManifestOrPage(path: String): Boolean =
+        path == PluginPackagePaths.MANIFEST || path.startsWith(PluginPackagePaths.PAGES_DIR)
 
     private fun missing(path: String) = PluginPackageProblem(PluginPackageProblemCode.MISSING_FILE, "the package has no $path", path)
 }

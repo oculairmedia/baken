@@ -164,5 +164,6 @@ internal object PluginsPageModel {
     }
 
     private fun refusal(request: PluginInstallRequest, denied: List<PluginConsentItem>): String =
-        "Install refused: you denied ${denied.joinToString { it.label }}. ${request.name} installs only with everything it asks for, so nothing was installed."
+        "Install refused: you denied ${denied.joinToString { it.label }}. ${request.name} installs only with " +
+            "everything it asks for, so nothing was installed."
 }

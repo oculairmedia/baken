@@ -72,7 +72,8 @@ private object MarkdownReducer : DocumentReducer<MarkdownOp, MarkdownDocument> {
         ops.fold(snapshot) { doc, op -> applyOp(doc, op) }.copy(revision = snapshot.revision + 1, updatedAtEpochMs = nowEpochMs)
 
     private fun applyOp(doc: MarkdownDocument, op: MarkdownOp): MarkdownDocument = when (op) {
-        is MarkdownOp.SetMarkdown -> if (wins(doc.markdownStamp, op)) doc.copy(markdown = op.markdown, markdownStamp = OpStamp.of(op)) else doc
+        is MarkdownOp.SetMarkdown ->
+            if (wins(doc.markdownStamp, op)) doc.copy(markdown = op.markdown, markdownStamp = OpStamp.of(op)) else doc
         is MarkdownOp.SetTitle -> if (wins(doc.titleStamp, op)) doc.copy(title = op.title, titleStamp = OpStamp.of(op)) else doc
     }
 

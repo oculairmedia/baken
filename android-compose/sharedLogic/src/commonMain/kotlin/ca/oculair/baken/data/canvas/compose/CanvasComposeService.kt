@@ -109,7 +109,9 @@ internal class ComposeRun(
     },
 ) {
     suspend fun run(input: JsonElement): ComposeOutcome {
-        val ready = when (val compiled = compile(input, target.sceneJson) { CanvasComposeIds.derived(target.toolCallId?.takeIf { it.isNotBlank() }?.let(::ToolCallId)).value }) {
+        val ready = when (val compiled = compile(input, target.sceneJson) {
+                CanvasComposeIds.derived(target.toolCallId?.takeIf { it.isNotBlank() }?.let(::ToolCallId)).value
+            }) {
             is ComposeCompilation.Refused -> return ComposeOutcome.Refused(compiled.refusal)
             is ComposeCompilation.Ready -> compiled
         }
@@ -118,7 +120,9 @@ internal class ComposeRun(
             return ComposeOutcome.Done(ready.receipt(target.canvasId, ComposeStatus.PUBLISHED, target.sceneRevision, warnings))
         }
         val valid = when (val checked = check(ready.ops)) {
-            is CanvasBatchCheck.Invalid -> return ComposeOutcome.Refused(CanvasComposeService.boardRefusal(checked.violations, ready.itemPaths))
+            is CanvasBatchCheck.Invalid -> return ComposeOutcome.Refused(
+                CanvasComposeService.boardRefusal(checked.violations, ready.itemPaths)
+            )
             is CanvasBatchCheck.Valid -> checked
         }
         if (ready.dryRun) return ComposeOutcome.Done(ready.receipt(target.canvasId, ComposeStatus.DRY_RUN, revision = null))

@@ -15,7 +15,10 @@ import kotlin.jvm.JvmInline
  * or a probability, only the resulting [VoiceDecisionOutcome] as a `decision` frame.
  */
 internal interface VoiceDecisionModel {
-    /** Answers every question in [request]. A model that cannot answer returns [VoiceJudgement.Unavailable], never throws for being down. */
+    /**
+     * Answers every question in [request]. A model that cannot answer returns
+     * [VoiceJudgement.Unavailable], never throws for being down.
+     */
     suspend fun judge(request: VoiceJudgementRequest): VoiceJudgement
 }
 

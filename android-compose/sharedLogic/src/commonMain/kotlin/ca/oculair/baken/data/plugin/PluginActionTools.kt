@@ -36,7 +36,8 @@ internal class PluginActionTool(val definition: PluginToolDefinition, private va
     override suspend fun invoke(input: JsonObject, agentId: String?): ExternalToolResult =
         invoke(input, claimedToolCaller(ToolCallScope(agentId)))
 
-    override suspend fun invoke(input: JsonObject, caller: ExternalToolCaller): ExternalToolResult = invoker.invoke(definition, input, caller)
+    override suspend fun invoke(input: JsonObject, caller: ExternalToolCaller): ExternalToolResult =
+        invoker.invoke(definition, input, caller)
 }
 
 /**

@@ -127,7 +127,9 @@ internal class MeridianCommandRouter(
     private suspend fun inputSource(command: MeridianCommand, inputFile: String?, stdin: String?): Result<String?> {
         val text = when {
             inputFile == null -> stdin
-            !stdin.isNullOrBlank() -> return refuse(command, MeridianErrorCode.USAGE, "give the input on stdin or with --input-file, not both")
+            !stdin.isNullOrBlank() -> return refuse(
+                command, MeridianErrorCode.USAGE, "give the input on stdin or with --input-file, not both"
+            )
             else -> {
                 val reader = inputFiles
                     ?: return refuse(command, MeridianErrorCode.USAGE, "--input-file is not available here; pipe the file on stdin")

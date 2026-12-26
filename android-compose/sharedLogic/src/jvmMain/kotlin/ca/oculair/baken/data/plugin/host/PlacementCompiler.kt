@@ -99,7 +99,9 @@ internal class PlacementCompiler(
         }
         val named = emit.update.map { it.elementId } + emit.remove
         named.forEachIndexed { offset, elementId ->
-            if (!owns(elementId)) throw refuse(PluginRefusal.FOREIGN_ELEMENT, "'$elementId' is not an element of $pluginId", emit.place.size + offset)
+            if (!owns(elementId)) throw refuse(
+                PluginRefusal.FOREIGN_ELEMENT, "'$elementId' is not an element of $pluginId", emit.place.size + offset
+            )
         }
     }
 
@@ -131,7 +133,9 @@ internal class PlacementCompiler(
         }
         emit.remove.forEach { ops += CanvasOp.RemovePluginElementOp(opId = "", actorId = actorId, lamport = 0L, elementId = it) }
         val imagesFrom = emit.place.size + emit.update.size + emit.remove.size
-        emit.placeImages.indices.forEach { refuseEntry(imagesFrom + it, PluginRefusal.PLACE_IMAGES, "placeImages is not served in contract v1") }
+        emit.placeImages.indices.forEach {
+            refuseEntry(imagesFrom + it, PluginRefusal.PLACE_IMAGES, "placeImages is not served in contract v1")
+        }
         return Compiled(ops, placed, refused)
     }
 
@@ -147,7 +151,8 @@ internal class PlacementCompiler(
     }
 
     private fun snapshotProblem(snapshot: SnapshotSource?): Pair<PluginRefusal, String>? =
-        (PluginRefusal.INLINE_BYTES to "store the snapshot with host.putAsset and place its ref").takeIf { snapshot is SnapshotSource.Bytes }
+        (PluginRefusal.INLINE_BYTES to "store the snapshot with host.putAsset and place its ref")
+            .takeIf { snapshot is SnapshotSource.Bytes }
 
     private fun place(elementId: String, place: PlaceElement): CanvasOp.SetPluginElementOp {
         val frame = place.frame?.let { CanvasDocumentFrame(it.x, it.y, it.width, it.height) }
@@ -173,9 +178,15 @@ internal class PlacementCompiler(
 
     private fun setOp(elementId: String) = CanvasOp.SetPluginElementOp(opId = "", actorId = actorId, lamport = 0L, elementId = elementId)
 
-    private fun fallbackOf(fallback: ElementFallback) = CanvasPluginFallback(fallback.title, fallback.subtitle, fallback.icon, fallback.openUrl)
+    private fun fallbackOf(fallback: ElementFallback) = CanvasPluginFallback(
+        fallback.title,
+        fallback.subtitle,
+        fallback.icon,
+        fallback.openUrl
+    )
 
-    private fun snapshotOf(source: SnapshotSource): CanvasPluginSnapshot? = (source as? SnapshotSource.Asset)?.let { CanvasPluginSnapshot(it.ref) }
+    private fun snapshotOf(source: SnapshotSource): CanvasPluginSnapshot? =
+        (source as? SnapshotSource.Asset)?.let { CanvasPluginSnapshot(it.ref) }
 
     private fun refuse(refusal: PluginRefusal, message: String, index: Int? = null) = refusals.refuse(pluginId, refusal, message, index)
 

@@ -64,7 +64,10 @@ internal object MeridianToolsWire {
     )
 
     private fun malformed(message: String): MeridianResponse =
-        MeridianError(MeridianErrorCode.USAGE, message, hint = "The meridian shim and this host disagree on the wire; reinstall the shim.").toResponse()
+        MeridianError(
+            MeridianErrorCode.USAGE, message,
+            hint = "The meridian shim and this host disagree on the wire; reinstall the shim."
+        ).toResponse()
 
     private fun firstLine(message: String?): String = message?.lineSequence()?.firstOrNull().orEmpty()
 }

@@ -16,7 +16,12 @@ import ca.oculair.baken.data.model.CanvasOpId
 internal object CanvasStampedBatch {
     fun of(ops: List<CanvasOp>, actorId: CanvasActorId, afterLamport: Long, newOpId: () -> CanvasOpId): CanvasOp.BatchOp {
         val stamped = separately(ops, actorId, afterLamport, newOpId)
-        return CanvasOp.BatchOp(opId = newOpId().value, actorId = actorId.value, lamport = stamped.lastOrNull()?.lamport ?: afterLamport, ops = stamped)
+        return CanvasOp.BatchOp(
+            opId = newOpId().value,
+            actorId = actorId.value,
+            lamport = stamped.lastOrNull()?.lamport ?: afterLamport,
+            ops = stamped
+        )
     }
 
     /**

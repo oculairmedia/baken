@@ -62,7 +62,11 @@ internal class HostLcpHandlers(
     private val secrets = LcpSecretGuard(scrubber)
 
     override suspend fun emit(emit: PluginEmit): EmitReceipt {
-        if (!limits.tryEmit(pluginId)) throw refusals.refuse(pluginId, PluginRefusal.RATE_LIMITED, "over ${limits.emit.amount} emits per ${limits.emit.window}")
+        if (!limits.tryEmit(pluginId)) throw refusals.refuse(
+            pluginId,
+            PluginRefusal.RATE_LIMITED,
+            "over ${limits.emit.amount} emits per ${limits.emit.window}"
+        )
         return placement.emit(emit)
     }
 
@@ -75,7 +79,11 @@ internal class HostLcpHandlers(
         if (assets.has(ref)) return ref.also { recordAsset(0L, mediaType) }
         val size = asset.bytes.size.toLong()
         if (!quota.tryCharge(pluginId, size)) {
-            throw refusals.refuse(pluginId, PluginRefusal.ASSET_QUOTA, "$size bytes would cross ${quota.limit.amount} bytes per ${quota.limit.window}")
+            throw refusals.refuse(
+                pluginId,
+                PluginRefusal.ASSET_QUOTA,
+                "$size bytes would cross ${quota.limit.amount} bytes per ${quota.limit.window}"
+            )
         }
         return runCatching { assets.put(mediaType, asset.bytes).ref }
             .onFailure { quota.refund(pluginId, size) }

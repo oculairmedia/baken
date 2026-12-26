@@ -49,7 +49,8 @@ internal data class PluginKindSpec(
     fun problems(): List<String> = listOfNotNull(
         "'$elementType' is not ext:<pluginId>/<kind>".takeIf { !CanvasPluginElementSchema.TYPE_PATTERN.matches(elementType) },
         "$elementType schemaVersion is $schemaVersion; versions start at 1".takeIf { schemaVersion < 1 },
-        "$elementType props schema is not a closed object (type object, additionalProperties false)".takeIf { !propsSchema.isClosedObject() },
+        "$elementType props schema is not a closed object (type object, additionalProperties false)"
+            .takeIf { !propsSchema.isClosedObject() },
     )
 
     private fun JsonObject.isClosedObject(): Boolean =

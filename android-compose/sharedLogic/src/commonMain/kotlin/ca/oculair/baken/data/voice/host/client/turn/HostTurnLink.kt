@@ -47,7 +47,10 @@ sealed interface HostTurnTarget {
         val model: WakeModelRef,
     ) : HostTurnTarget
 
-    /** [agent] by name (tap to ask, or the agent a running conversation is already bound to), in [conversation] when it is the one in focus. */
+    /**
+     * [agent] by name (tap to ask, or the agent a running conversation is already bound to), in
+     * [conversation] when it is the one in focus.
+     */
     data class Agent(
         /** The agent. */
         val agent: HostAgentRef,

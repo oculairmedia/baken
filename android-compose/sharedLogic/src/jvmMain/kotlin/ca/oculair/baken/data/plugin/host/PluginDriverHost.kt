@@ -54,7 +54,9 @@ internal class PluginDriverHost(
      * Ordinary factory/start failures answer a scrubbed Faulted state after cleanup. Cancellation
      * and fatal errors propagate after stopping any partially created driver.
      */
-    suspend fun launch(plugin: InstalledPlugin, packageDir: Path, onState: suspend (PluginDriver, PluginDriverState) -> Unit): PluginDriverState {
+    suspend fun launch(
+        plugin: InstalledPlugin, packageDir: Path, onState: suspend (PluginDriver, PluginDriverState) -> Unit
+    ): PluginDriverState {
         val id = plugin.pluginId
         if (!plugin.consented) return PluginDriverState.Faulted("consent does not cover $id ${plugin.version}; consent again to run it")
         val provider = providers.resolve(plugin.manifest).getOrElse {
@@ -62,7 +64,9 @@ internal class PluginDriverHost(
         }
         val board = CallerBoard(canvas)
         val secrets = PluginSecrets()
-        val handlers = HostLcpHandlers(id, PlacementCompiler(id, kinds, canvas, board, refusals), assets, secrets.scrubber(), limits, quota, refusals)
+        val handlers = HostLcpHandlers(
+            id, PlacementCompiler(id, kinds, canvas, board, refusals), assets, secrets.scrubber(), limits, quota, refusals
+        )
         val spec = PluginLaunchSpec(plugin.manifest, packageDir, defaultSettings(plugin.manifest), secrets, plugin.consent.capabilities)
         var driver: PluginDriver? = null
         return runCatching {

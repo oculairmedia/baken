@@ -113,7 +113,9 @@ private suspend fun executeCreateCanvas(
         // canvas is only revealed to a caller its ACL lets read.
         val bound = context.store.createForConversationIfAbsent(candidate)
         if (bound.id != candidate.id && !canRead(bound, callerAgentId)) {
-            return ExternalToolResult.Error("Unauthorized: actor '$callerAgentId' cannot read the canvas for conversation '$conversationId'")
+            return ExternalToolResult.Error(
+                "Unauthorized: actor '$callerAgentId' cannot read the canvas for conversation '$conversationId'"
+            )
         }
         bound
     } else {

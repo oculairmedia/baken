@@ -56,7 +56,8 @@ internal object PluginMigrations {
         var current = props
         for (v in fromV until toV) {
             kind.migrations[v.toString()].orEmpty().forEachIndexed { index, step ->
-                val op = PluginMigrationOp.of(step) ?: return PluginMigrationResult.Refused("migration $v step $index is not rename, default or drop")
+                val op = PluginMigrationOp.of(step) ?:
+                    return PluginMigrationResult.Refused("migration $v step $index is not rename, default or drop")
                 current = applyOp(current, op)
             }
         }
