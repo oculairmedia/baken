@@ -2,8 +2,11 @@
 
 package ca.oculair.baken.ui.canvas
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -24,7 +27,10 @@ class CanvasEditorControlsTest {
         setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalRecentColors provides recent) {
-                    CanvasColorPicker(Color.Black, StrokePalette, false, { color, done -> picks.add(color to done) }, flat = true)
+                    // The wheel is as tall as it is wide: unbounded, it would cover the swatches above it.
+                    Box(Modifier.width(COLOR_PICKER_WIDTH)) {
+                        CanvasColorPicker(Color.Black, StrokePalette, false, { color, done -> picks.add(color to done) }, flat = true)
+                    }
                 }
             }
         }
