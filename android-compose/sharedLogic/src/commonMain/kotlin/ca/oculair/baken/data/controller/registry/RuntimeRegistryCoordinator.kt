@@ -62,13 +62,7 @@ internal class RuntimeRegistryCoordinator(
      * @throws RuntimeRegistryCoordinatorException if recovery fails for any record
      */
     suspend fun recover(): Int = recoveryMutex.withLock {
-        val records = try {
-            registry.list()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw RuntimeRegistryCoordinatorException("Failed to load runtime records from registry", e)
-        }
+        val records = registryCall("Failed to load runtime records from registry") { registry.list() }
 
         var recoveredCount = 0
 
@@ -130,15 +124,8 @@ internal class RuntimeRegistryCoordinator(
         val perKeyLock = lockFor(agentId, conversationId)
         return perKeyLock.withLock {
             // Check if record already exists
-            val existing = try {
+            val existing = registryCall("Failed to find runtime record for $agentId/$conversationId") {
                 registry.findByAgentAndConversation(agentId, conversationId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                throw RuntimeRegistryCoordinatorException(
-                    "Failed to find runtime record for $agentId/$conversationId",
-                    e,
-                )
             }
 
             if (existing != null) {
@@ -155,16 +142,7 @@ internal class RuntimeRegistryCoordinator(
                 role = role,
             )
 
-            try {
-                registry.save(newRecord)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                throw RuntimeRegistryCoordinatorException(
-                    "Failed to save new runtime record for $agentId/$conversationId",
-                    e,
-                )
-            }
+            registryCall("Failed to save new runtime record for $agentId/$conversationId") { registry.save(newRecord) }
 
             newRecord
         }
@@ -192,16 +170,16 @@ internal class RuntimeRegistryCoordinator(
      * @throws RuntimeRegistryCoordinatorException if the operation fails
      */
     suspend fun removeRecord(id: String) {
-        try {
-            registry.remove(id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw RuntimeRegistryCoordinatorException(
-                "Failed to remove runtime record $id",
-                e,
-            )
-        }
+        registryCall("Failed to remove runtime record $id") { registry.remove(id) }
+    }
+
+    /** Runs one registry [call]; a failure is reported as [failure], while cancellation passes through. */
+    private suspend fun <T> registryCall(failure: String, call: suspend () -> T): T = try {
+        call()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw RuntimeRegistryCoordinatorException(failure, e)
     }
 
     companion object {
