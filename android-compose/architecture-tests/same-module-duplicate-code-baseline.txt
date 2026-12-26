@@ -28,7 +28,6 @@ android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/pro
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/controller/extras/ExtraTools.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/controller/extras/ExtraTools.kt 9
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Agent.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Agent.kt 45
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/EmbeddingConfig.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Model.kt 6
-android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Identity.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Identity.kt 12
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/LettaConfig.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/repository/LettaConfigPersistence.kt 11
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/LlmConfig.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Model.kt 11
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Message.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Message.kt 1117
