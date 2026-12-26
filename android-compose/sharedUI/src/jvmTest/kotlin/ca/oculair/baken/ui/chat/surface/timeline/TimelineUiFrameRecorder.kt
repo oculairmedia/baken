@@ -31,7 +31,7 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.surface.ChatSurfaceAppearance
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
 import ca.oculair.baken.ui.chat.surface.ChatSurface
-import ca.oculair.baken.ui.chat.surface.ChatSurfaceUiTest
+import ca.oculair.baken.ui.chat.session.ChatSessionPort
 import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import ca.oculair.baken.ui.host.LettaHost
 import ca.oculair.baken.ui.host.LettaInput
@@ -71,7 +71,7 @@ internal class TimelineUiFrameRecorder(
         state = state.copy(messages = persistentListOf(message), isStreaming = active)
     }
 
-    fun mountTouch(port: ChatSurfaceUiTest.TestPort) = with(test) {
+    fun mountTouch(port: ChatSessionPort) = with(test) {
         mainClock.autoAdvance = false
         setContent {
             uiDensity = LocalDensity.current
