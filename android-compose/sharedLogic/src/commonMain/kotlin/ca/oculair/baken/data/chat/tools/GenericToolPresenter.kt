@@ -5,7 +5,7 @@ package ca.oculair.baken.data.chat.tools
  * preferred argument, opening to its arguments as `key: value` lines followed by its result. A file
  * the call names still opens in the preview.
  */
-object GenericToolPresenter : ToolPresenter {
+internal object GenericToolPresenter : ToolPresenter {
     override val id: String = "generic"
 
     override val matcher: ToolMatcher = ToolMatcher(listOf("*"))

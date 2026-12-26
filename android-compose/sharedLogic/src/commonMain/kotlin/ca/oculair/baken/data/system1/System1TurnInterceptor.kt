@@ -16,7 +16,7 @@ import ca.oculair.baken.util.Telemetry
  * Only [TurnInput.UserMessage] is assessed. A tool-approval response carries no
  * free-text user intent and passes through untouched.
  */
-class System1TurnInterceptor(
+internal class System1TurnInterceptor(
     private val engine: System1DecisionEngine,
     private val blockingEnabled: Boolean = false,
 ) {
@@ -90,7 +90,7 @@ class System1TurnInterceptor(
  * consumers cannot mistake fallback defaults ("difficulty: trivial", "jailbreak:
  * 0.0") for a real reading.
  */
-fun System1Assessment.toMetadata(): Map<String, String> {
+private fun System1Assessment.toMetadata(): Map<String, String> {
     if (!available) return emptyMap()
     return mapOf(
         "system1_disposition" to disposition.name,

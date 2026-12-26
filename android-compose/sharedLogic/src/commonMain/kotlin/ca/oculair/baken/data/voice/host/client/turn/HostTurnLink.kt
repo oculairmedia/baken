@@ -47,7 +47,10 @@ sealed interface HostTurnTarget {
         val model: WakeModelRef,
     ) : HostTurnTarget
 
-    /** [agent] by name (tap to ask, or the agent a running conversation is already bound to), in [conversation] when it is the one in focus. */
+    /**
+     * [agent] by name (tap to ask, or the agent a running conversation is already bound to), in
+     * [conversation] when it is the one in focus.
+     */
     data class Agent(
         /** The agent. */
         val agent: HostAgentRef,
@@ -192,7 +195,7 @@ sealed interface HostTurnItem {
 }
 
 /** A host turn failed; [code] is the voice loop's code for it. Carries no words. */
-class HostTurnException(
+internal class HostTurnException(
     /** Why. */
     val code: VoiceErrorCode,
 ) : Exception("Host turn failed: $code")

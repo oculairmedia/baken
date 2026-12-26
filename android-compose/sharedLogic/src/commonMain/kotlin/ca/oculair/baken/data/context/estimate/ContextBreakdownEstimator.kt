@@ -11,7 +11,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /** The four sections a local-backend prompt can be split into from disk. */
-data class ContextSections(
+internal data class ContextSections(
     val system: Int,
     val memory: Int,
     val summary: Int,
@@ -27,7 +27,7 @@ data class ContextSections(
 }
 
 /** Where the exact total a breakdown was matched to came from. */
-enum class ContextTotalSource(val wire: String) {
+internal enum class ContextTotalSource(val wire: String) {
     /** The client's latest streamed `usage_statistics.context_tokens`. */
     Client("client"),
 
@@ -44,7 +44,7 @@ enum class ContextTotalSource(val wire: String) {
  * by Hamilton scaling when they exceed the total. The legacy five rows sum to [total] exactly.
  * Without a total [tools] is null and [total] is the partial sum of the four sections.
  */
-data class ContextBreakdownEstimate(
+internal data class ContextBreakdownEstimate(
     val sections: ContextSections,
     val tools: Int?,
     val total: Int,
@@ -67,10 +67,10 @@ data class ContextBreakdownEstimate(
 }
 
 /** A context window and the record field it was read from. */
-data class ContextWindowSize(val tokens: Int, val source: String)
+internal data class ContextWindowSize(val tokens: Int, val source: String)
 
 /** Everything [ContextBreakdownEstimator.estimate] reads; all of it comes from the local store. */
-data class LocalContextInputs(
+internal data class LocalContextInputs(
     /** `conversations/<key>/system-prompt.json`: `{content, coreMemory?}`. */
     val systemPromptSidecar: JsonObject?,
     val agent: JsonObject,
@@ -80,7 +80,7 @@ data class LocalContextInputs(
     val reportedTotal: Int?,
 )
 
-object ContextBreakdownEstimator {
+internal object ContextBreakdownEstimator {
     fun estimate(inputs: LocalContextInputs, estimator: TokenEstimator = CharsPerToken): ContextBreakdownEstimate {
         val prompt = splitPrompt(inputs)
         val transcript = inputs.transcript
@@ -195,7 +195,7 @@ object ContextBreakdownEstimator {
  * The `agent.context` answer: the legacy overview fields (so an older client still reads it) plus
  * `source`, `calibrated`, `tools_derived` and the rest that say how far to trust it.
  */
-fun ContextBreakdownEstimate.toAgentContextJson(): JsonObject = buildJsonObject {
+internal fun ContextBreakdownEstimate.toAgentContextJson(): JsonObject = buildJsonObject {
     put("context_window_size_current", total)
     put("context_window_size_max", window?.tokens ?: 0)
     put("num_messages", messageCount)
@@ -238,7 +238,7 @@ fun ContextBreakdownEstimate.toAgentContextJson(): JsonObject = buildJsonObject 
 }
 
 /** `agent.context`'s `source` for an answer computed by [ContextBreakdownEstimator]. */
-const val ESTIMATE_SOURCE: String = "estimate"
+internal const val ESTIMATE_SOURCE: String = "estimate"
 
 private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 

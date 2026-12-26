@@ -14,7 +14,7 @@ import ca.oculair.baken.data.plugin.PluginActionTool
  * @property flagAliases short flag names for input properties (`--canvas` for `canvas_id`)
  * @property hidden an alias kept out of the help listing (`canvas guide compose`)
  */
-data class MeridianCommand(
+internal data class MeridianCommand(
     val path: List<String>,
     val tool: ExternalTool,
     val positional: List<String> = emptyList(),
@@ -26,7 +26,7 @@ data class MeridianCommand(
 }
 
 /** A group of commands under one first word, e.g. `canvas`, with its one-line purpose. */
-data class MeridianGroup(val name: String, val summary: String)
+internal data class MeridianGroup(val name: String, val summary: String)
 
 /**
  * Maps the registry's tools onto commands (design table "CLI surface"). Curated names come first:
@@ -34,7 +34,7 @@ data class MeridianGroup(val name: String, val summary: String)
  * `plugin <pluginId> <action>`. Any other tool the registry can invoke, today or added later, is
  * reachable as `tool <name>`, so nothing a host serves is left as a native-only tool.
  */
-object MeridianCommandCatalog {
+internal object MeridianCommandCatalog {
     const val CANVAS = "canvas"
     const val AGENTS = "agents"
     const val AGENT_MESSAGE = "agent-message"

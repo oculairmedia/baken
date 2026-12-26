@@ -19,7 +19,7 @@ fun List<UiMessage>.withoutVoiceCallAcknowledgements(): List<UiMessage> {
  * Whether the newest turn of [messages] (oldest first) is a voice call being filed: its journal entry, or the agent's bare
  * acknowledgement of it. Such a turn is not the agent replying to the person, so it raises no "agent replied" notification.
  */
-fun endsWithVoiceCallAcknowledgement(messages: List<UiMessage>): Boolean {
+internal fun endsWithVoiceCallAcknowledgement(messages: List<UiMessage>): Boolean {
     val newest = messages.lastOrNull() ?: return false
     return newest.voiceCall != null || messages.lastIndex in voiceCallAcknowledgementIndices(messages)
 }

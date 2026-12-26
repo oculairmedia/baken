@@ -7,7 +7,7 @@ package ca.oculair.baken.data.runtime
  * live turn's viewers would map them to TurnDone(failed) and kill the UI while
  * the owning run is still in progress.
  */
-fun isTurnAlreadyActiveMessage(message: String?): Boolean {
+internal fun isTurnAlreadyActiveMessage(message: String?): Boolean {
     if (message.isNullOrBlank()) return false
     val normalized = message.lowercase()
     return "already active" in normalized ||

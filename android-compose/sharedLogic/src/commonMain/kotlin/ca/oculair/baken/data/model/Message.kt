@@ -309,7 +309,11 @@ data class ToolReturnMessage(
                 return if (fromList.funcResponse == null && rawFuncResponse != null) {
                     fromList.copy(funcResponse = rawFuncResponse, stdout = fromList.stdout ?: stdout, stderr = fromList.stderr ?: stderr)
                 } else if (fromList.funcResponse == null && contentPartResponse != null) {
-                    fromList.copy(funcResponse = contentPartResponse, stdout = fromList.stdout ?: stdout, stderr = fromList.stderr ?: stderr)
+                    fromList.copy(
+                        funcResponse = contentPartResponse,
+                        stdout = fromList.stdout ?: stdout,
+                        stderr = fromList.stderr ?: stderr
+                    )
                 } else {
                     fromList
                 }
@@ -324,7 +328,13 @@ data class ToolReturnMessage(
                 )
                 toolReturnRaw is JsonObject && toolReturnRaw.looksLikeToolReturnEnvelope() ->
                     Json.decodeFromJsonElement(ToolReturn.serializer(), toolReturnRaw)
-                else -> ToolReturn(toolCallId = toolCallId ?: "", status = status ?: "unknown", funcResponse = contentPartResponse, stdout = stdout, stderr = stderr)
+                else -> ToolReturn(
+                    toolCallId = toolCallId ?: "",
+                    status = status ?: "unknown",
+                    funcResponse = contentPartResponse,
+                    stdout = stdout,
+                    stderr = stderr
+                )
             }
         }
 
@@ -487,7 +497,7 @@ data class ApprovalResult(
 )
 
 @Serializable
-data class ApprovalSubmission(
+internal data class ApprovalSubmission(
     @SerialName("tool_call_id") val toolCallId: String,
     val approve: Boolean,
     val reason: String? = null,
@@ -592,7 +602,7 @@ data class MessageCreate(
 )
 
 @Serializable
-data class ApprovalCreate(
+internal data class ApprovalCreate(
     @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val type: String = "approval",
     val approvals: List<ApprovalSubmission>? = null,

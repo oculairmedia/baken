@@ -68,7 +68,7 @@ sealed interface WebPushCard {
 }
 
 /** Bounds UTF-8 preview bytes while leaving space for the other card fields. */
-object WebPushCardBudget {
+internal object WebPushCardBudget {
     fun fitPreview(raw: String, maxUtf8Bytes: Int = 512): String {
         require(maxUtf8Bytes >= 0)
         if (raw.encodeToByteArray().size <= maxUtf8Bytes) return raw

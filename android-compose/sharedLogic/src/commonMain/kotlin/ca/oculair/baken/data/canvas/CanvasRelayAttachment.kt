@@ -118,7 +118,7 @@ class CanvasRelayAttachment(
  * [this] link as the [CanvasRelayConnection] the relay drives: messages encoded one frame each,
  * writes serialized; a host on another protocol version reads as a refusal.
  */
-fun CanvasRelayLink.asRelayConnection(): CanvasRelayConnection = LinkedRelayConnection(this)
+private fun CanvasRelayLink.asRelayConnection(): CanvasRelayConnection = LinkedRelayConnection(this)
 
 private class LinkedRelayConnection(private val link: CanvasRelayLink) : CanvasRelayConnection {
     private val writes = Mutex()

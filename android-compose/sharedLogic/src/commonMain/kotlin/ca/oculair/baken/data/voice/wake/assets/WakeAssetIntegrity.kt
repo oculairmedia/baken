@@ -5,11 +5,11 @@ import okio.FileSystem
 import okio.Path
 
 /** Checks that downloaded or cached bytes still match their model pin. */
-fun WakeWordAsset.matchesPinnedBytes(bytes: ByteArray): Boolean =
+internal fun WakeWordAsset.matchesPinnedBytes(bytes: ByteArray): Boolean =
     bytes.size.toLong() == byteSize && bytes.toByteString().sha256().hex() == sha256.hex
 
 /** Reads an asset from storage only while its recorded size still matches its pin. */
-class FileWakeAssetHandle(
+internal class FileWakeAssetHandle(
     override val asset: WakeWordAsset,
     private val fileSystem: FileSystem,
     private val path: Path,

@@ -23,7 +23,7 @@ enum class VadSensitivity {
  * zero-crossing rates are crossings per second (so they hold at any sample rate), rates are the
  * time a floor takes to cover about two thirds of a step.
  */
-data class EnergyDetectorConfig(
+internal data class EnergyDetectorConfig(
     /** Audio per hop. */
     val hop: Duration = 16.milliseconds,
     /** The noise floor never goes below this. */
@@ -86,7 +86,7 @@ data class EnergyDetectorConfig(
  * it; whispered or fricative-only speech scores low; speech that starts in the very first hops
  * seeds the floor high until the first pause.
  */
-class EnergySpeechDetector(
+internal class EnergySpeechDetector(
     format: AudioFrameFormat,
     private val config: EnergyDetectorConfig = EnergyDetectorConfig(),
 ) : SpeechDetector {

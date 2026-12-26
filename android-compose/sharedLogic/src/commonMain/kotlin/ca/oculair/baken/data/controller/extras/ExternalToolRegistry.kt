@@ -343,8 +343,3 @@ class ExternalToolRegistry(
         }
     }
 }
-
-/**
- * Exception thrown when a tool is not found in the registry.
- */
-class ToolNotFoundException(toolName: String) : Exception("Tool not found: $toolName")

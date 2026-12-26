@@ -6,7 +6,7 @@ import kotlinx.serialization.KSerializer
  * How a refusal is spelled in the admin RPC `error` text (contract M3): the code, or for
  * `invalid_request` the code, `:` and the problem (`invalid_request:purpose_blank`).
  */
-object SecretRefusalText {
+internal object SecretRefusalText {
     private const val PROBLEM_SEPARATOR = ':'
 
     /** The `error` text of [refusal]. */

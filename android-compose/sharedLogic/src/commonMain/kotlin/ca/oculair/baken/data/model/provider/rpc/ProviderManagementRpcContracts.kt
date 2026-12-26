@@ -3,7 +3,7 @@ package ca.oculair.baken.data.model.provider.rpc
 /**
  * Standard method names for the provider_management_v1 Admin RPC contract.
  */
-object ProviderRpcMethods {
+internal object ProviderRpcMethods {
     const val CONTRACT_NAME = "provider_management_v1"
     const val CONTRACT_VERSION = 1
 

@@ -42,7 +42,7 @@ fun interface OpenWakeWordInferenceFactory {
 }
 
 /** Inference factory for platforms without an ONNX Runtime adapter. */
-object UnavailableOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
+internal object UnavailableOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
     override fun open(mel: ByteArray, embedding: ByteArray, classifiers: List<ByteArray>): OpenWakeWordInference =
         throw UnsupportedOperationException("openWakeWord unavailable")
 }

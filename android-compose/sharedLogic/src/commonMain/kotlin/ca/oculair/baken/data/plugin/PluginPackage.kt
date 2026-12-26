@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.plugin
 
 /** Limits on a `.lcp` package (plan section 3.1 and R3: the relay's asset cap). */
-object PluginPackageLimits {
+internal object PluginPackageLimits {
     const val MAX_PACKAGE_BYTES: Long = 50L * 1024 * 1024
 
     /** What a package may unpack to, so a small zip cannot expand without bound. */
@@ -11,7 +11,7 @@ object PluginPackageLimits {
 }
 
 /** What a package carries for its runtime (plan section 1). */
-sealed interface PluginPayload {
+internal sealed interface PluginPayload {
     data class Jar(val path: String) : PluginPayload
 
     /** Every file outside the manifest and `pages/`: what the process runs from its working directory. */
@@ -22,11 +22,11 @@ sealed interface PluginPayload {
 }
 
 /** Where everything is in a package: the manifest at the root, the runtime's [payload], and each page's html by page id. */
-data class PluginPackageLayout(val payload: PluginPayload, val pages: Map<String, String>) {
+internal data class PluginPackageLayout(val payload: PluginPayload, val pages: Map<String, String>) {
     val manifest: String get() = PluginPackagePaths.MANIFEST
 }
 
-enum class PluginPackageProblemCode {
+internal enum class PluginPackageProblemCode {
     TOO_LARGE,
     TOO_MANY_ENTRIES,
     UNSAFE_PATH,
@@ -40,10 +40,10 @@ enum class PluginPackageProblemCode {
 }
 
 /** One reason a package is refused; [entry] is the file it concerns, when it concerns one. */
-data class PluginPackageProblem(val code: PluginPackageProblemCode, val message: String, val entry: String? = null)
+internal data class PluginPackageProblem(val code: PluginPackageProblemCode, val message: String, val entry: String? = null)
 
 /** A package that was read whole and holds together: its content [ref], manifest, layout and files. */
-class PluginPackage(
+internal class PluginPackage(
     val ref: PluginPackageRef,
     val manifest: PluginManifest,
     val layout: PluginPackageLayout,
@@ -57,7 +57,7 @@ class PluginPackage(
     override fun toString(): String = "PluginPackage(${manifest.id} ${manifest.version}, $ref, ${files.size} files)"
 }
 
-sealed interface PluginPackageResult {
+internal sealed interface PluginPackageResult {
     data class Read(val pkg: PluginPackage) : PluginPackageResult
 
     data class Refused(val problems: List<PluginPackageProblem>) : PluginPackageResult
@@ -67,7 +67,7 @@ sealed interface PluginPackageResult {
  * Reads a `.lcp` package (a zip). The platform reader unpacks and hashes; [PluginPackages.assemble]
  * holds the content together, so the rules are common and the jvm reader is only I/O.
  */
-fun interface PluginPackageReader {
+internal fun interface PluginPackageReader {
     /** [bytes] as a package; when [expectedSha256] is given, a package whose hash differs is refused (pinning). */
     fun read(bytes: ByteArray, expectedSha256: String?): PluginPackageResult
 }
@@ -77,12 +77,14 @@ fun interface PluginPackageReader {
  * runtime's files present (the jar for `jvm`; the command and working directory for `process`;
  * nothing beyond pages for `service`), every page's html present, every path inside the package.
  */
-object PluginPackages {
+internal object PluginPackages {
     /** The package of [entries] (path to bytes, as unpacked) whose content is [ref]. */
     fun assemble(ref: PluginPackageRef, entries: Map<String, ByteArray>): PluginPackageResult {
         val unsafe = entries.keys.filterNot(PluginPackagePaths::isInside)
         if (unsafe.isNotEmpty()) {
-            return PluginPackageResult.Refused(unsafe.map { PluginPackageProblem(PluginPackageProblemCode.UNSAFE_PATH, "'$it' points outside the package", it) })
+            return PluginPackageResult.Refused(
+                unsafe.map { PluginPackageProblem(PluginPackageProblemCode.UNSAFE_PATH, "'$it' points outside the package", it) }
+            )
         }
         val manifestBytes = entries[PluginPackagePaths.MANIFEST] ?: return PluginPackageResult.Refused(
             listOf(PluginPackageProblem(PluginPackageProblemCode.NO_MANIFEST, "a package has ${PluginPackagePaths.MANIFEST} at its root")),
@@ -90,7 +92,11 @@ object PluginPackages {
         val manifest = when (val parsed = PluginManifestParser.parse(manifestBytes.decodeToString())) {
             is PluginManifestResult.Parsed -> parsed.manifest
             is PluginManifestResult.Refused -> return PluginPackageResult.Refused(
-                parsed.problems.map { PluginPackageProblem(PluginPackageProblemCode.BAD_MANIFEST, "${it.path.ifEmpty { "/" }}: ${it.message}", PluginPackagePaths.MANIFEST) },
+                parsed.problems.map { PluginPackageProblem(
+                    PluginPackageProblemCode.BAD_MANIFEST,
+                    "${it.path.ifEmpty { "/" }}: ${it.message}",
+                    PluginPackagePaths.MANIFEST
+                ) },
             )
         }
         val layout = layoutOf(manifest, entries.keys)
@@ -130,7 +136,8 @@ object PluginPackages {
         )
     }
 
-    private fun isManifestOrPage(path: String): Boolean = path == PluginPackagePaths.MANIFEST || path.startsWith(PluginPackagePaths.PAGES_DIR)
+    private fun isManifestOrPage(path: String): Boolean =
+        path == PluginPackagePaths.MANIFEST || path.startsWith(PluginPackagePaths.PAGES_DIR)
 
     private fun missing(path: String) = PluginPackageProblem(PluginPackageProblemCode.MISSING_FILE, "the package has no $path", path)
 }

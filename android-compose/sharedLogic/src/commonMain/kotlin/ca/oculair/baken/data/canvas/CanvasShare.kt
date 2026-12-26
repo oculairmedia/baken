@@ -14,7 +14,7 @@ import kotlin.jvm.JvmInline
 /**
  * Thrown when an exported canvas payload exceeds the maximum raw image byte limit.
  */
-class CanvasAttachmentTooLargeException(message: String) : IllegalArgumentException(message)
+internal class CanvasAttachmentTooLargeException(message: String) : IllegalArgumentException(message)
 
 /**
  * Strongly typed recipient key for staged canvas attachments. On Android it names the chat
@@ -51,7 +51,7 @@ enum class CanvasMimeType(val value: String) {
  * [consumeStagedAttachments]. Carrying the image on the event as well would hand a live chat the
  * image twice: once from the event and once more when it next drains the queue at startup.
  */
-class CanvasShareStaging {
+private class CanvasShareStaging {
     private val stagingMutex = Mutex()
     private val pendingAttachmentsByConversation = mutableMapOf<String, MutableList<MessageContentPart.Image>>()
     private val _stagedAttachmentEvents = MutableSharedFlow<CanvasConversationTarget>(extraBufferCapacity = 32)

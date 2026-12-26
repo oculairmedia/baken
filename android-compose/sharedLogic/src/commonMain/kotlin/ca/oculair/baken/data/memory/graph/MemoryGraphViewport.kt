@@ -98,7 +98,7 @@ object MemoryGraphNodeMetrics {
  * max(drawn radius, touch radius) of the tap. Small, zoomed-out nodes stay
  * tappable on a phone; overlapping targets resolve to the closest centre.
  */
-object MemoryGraphHitTest {
+internal object MemoryGraphHitTest {
     fun nodeAt(
         tap: MemoryGraphPoint,
         target: MemoryGraphHitTarget,
@@ -126,7 +126,7 @@ object MemoryGraphHitTest {
 
 /** Everything a hit test reads, bundled so the call site stays small. */
 @Immutable
-data class MemoryGraphHitTarget(
+internal data class MemoryGraphHitTarget(
     val view: MemoryGraphView,
     val layout: MemoryGraphLayout,
     val viewport: MemoryGraphViewport,

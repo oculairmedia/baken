@@ -25,9 +25,14 @@ class LivePlugin(val driver: PluginDriver, val handlers: LcpHostHandlers, val bo
  * an agent origin, an `emit` in the answer is applied through the plugin's own handlers (rate
  * limits, placement, ownership), and failures come back as tool errors, never exceptions.
  */
-class PluginToolInvoker(private val live: (PluginId) -> LivePlugin?) : PluginActionInvoker {
-    override suspend fun invoke(definition: PluginToolDefinition, input: kotlinx.serialization.json.JsonObject, caller: ExternalToolCaller): ExternalToolResult {
-        val plugin = live(PluginId(definition.pluginId)) ?: return ExternalToolResult.Error("${definition.pluginId} is not running; enable it on the host")
+internal class PluginToolInvoker(private val live: (PluginId) -> LivePlugin?) : PluginActionInvoker {
+    override suspend fun invoke(
+        definition: PluginToolDefinition,
+        input: kotlinx.serialization.json.JsonObject,
+        caller: ExternalToolCaller
+    ): ExternalToolResult {
+        val plugin = live(PluginId(definition.pluginId)) ?:
+            return ExternalToolResult.Error("${definition.pluginId} is not running; enable it on the host")
         val agentId = caller.agentId ?: UNKNOWN_AGENT
         val callId = plugin.board.begin(HostCanvasCaller(agentId, caller.conversationId, caller.toolCallId, caller.identity))
         val origin = ActionOrigin.Agent(agentId, caller.conversationId, caller.toolCallId)
@@ -44,7 +49,9 @@ class PluginToolInvoker(private val live: (PluginId) -> LivePlugin?) : PluginAct
     /** The answer for the agent; an `emit` in it is applied for this very call, whatever call it names. */
     private suspend fun answer(plugin: LivePlugin, result: ActionResult, callId: PluginCallId): ExternalToolResult = when (result) {
         is ActionResult.Error -> ExternalToolResult.Error("${result.code}: ${result.message}")
-        is ActionResult.Ok -> ExternalToolResult.Success(content(result, result.emit?.let { plugin.handlers.emit(it.copy(callId = callId.value)) }))
+        is ActionResult.Ok -> ExternalToolResult.Success(
+            content(result, result.emit?.let { plugin.handlers.emit(it.copy(callId = callId.value)) })
+        )
     }
 
     private fun content(result: ActionResult.Ok, receipt: EmitReceipt?): String {

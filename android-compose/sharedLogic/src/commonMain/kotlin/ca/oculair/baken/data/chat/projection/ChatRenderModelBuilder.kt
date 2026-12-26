@@ -490,7 +490,7 @@ private fun UiMessage.isTurnLatencyTarget(): Boolean =
         approvalResponse == null &&
         attachments.isEmpty()
 
-fun dedupeReasoningAssistantEchoes(messages: List<UiMessage>): List<UiMessage> {
+internal fun dedupeReasoningAssistantEchoes(messages: List<UiMessage>): List<UiMessage> {
     val result = ArrayList<UiMessage>(messages.size)
     var lastReasoningContent: String? = null
     for (msg in messages) {
@@ -516,7 +516,7 @@ private fun UiMessage.isPlainAssistantTextEchoOf(lastReasoningContent: String?):
         carriesOnlyText()
 }
 
-fun filterMessagesForMode(
+internal fun filterMessagesForMode(
     messages: List<UiMessage>,
     mode: ChatDisplayMode,
 ): List<UiMessage> {
@@ -547,7 +547,7 @@ fun filterMessagesForMode(
     }
 }
 
-fun dedupeGroupedMessagesForLazyKeys(
+internal fun dedupeGroupedMessagesForLazyKeys(
     groupedMessages: List<Pair<UiMessage, GroupPosition>>,
 ): List<Pair<UiMessage, GroupPosition>> {
     // Defensive: LazyColumn crashes on duplicate item keys. mergeOlderMessages
@@ -591,7 +591,7 @@ private fun String.isOptimisticUiMessageId(): Boolean = IdFormats.isOptimisticMe
  * available so downstream consumers (notifications, latency metadata)
  * latch onto the confirmed identity.
  */
-fun dedupeOptimisticContentTwins(
+private fun dedupeOptimisticContentTwins(
     grouped: List<Pair<UiMessage, GroupPosition>>,
 ): List<Pair<UiMessage, GroupPosition>> {
     if (grouped.size < 2) return grouped

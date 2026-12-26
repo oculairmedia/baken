@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withTimeout
 
 /** What an implementation gives the contract spec: a session, and a way to play the host's side of the stream. */
-interface LiveSessionHarness {
+internal interface LiveSessionHarness {
     /** The session under test, already open (its stream connected). */
     val session: LiveSession
 
@@ -35,7 +35,7 @@ interface LiveSessionHarness {
  * idempotent, sends one `voice.end` and the stream then finishes; a connection that drops without `voice.ended` still finishes the
  * stream; and nothing it sends carries a float position (positions are integer samples).
  */
-abstract class LiveSessionContract(newHarness: () -> LiveSessionHarness) : FunSpec({
+internal abstract class LiveSessionContract(newHarness: () -> LiveSessionHarness) : FunSpec({
     fun ended() = LiveEvent(type = LiveEventType.ENDED, reason = "client_end")
     fun delta(i: Int) = LiveEvent(type = LiveEventType.RESPONSE_TRANSCRIPT_DELTA, itemId = "i1", delta = "t$i")
 

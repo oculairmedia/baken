@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonObject
  * runtime-captured, or restart-required — and keep invalidation in one place
  * instead of scattering ad-hoc checks across handlers.
  */
-object RuntimeInvalidationPolicy {
+internal object RuntimeInvalidationPolicy {
     /**
      * Agent fields that force [ca.oculair.baken.data.controller.AppServerController.stopRuntime]
      * after a successful `agent.update`.

@@ -23,7 +23,7 @@ import kotlinx.serialization.json.longOrNull
  *
  * Branching session trees (`parentId` forks) are read linearly, in file order.
  */
-data class LocalTranscriptContext(
+internal data class LocalTranscriptContext(
     /** The latest compaction's summary message, or null when the conversation was never compacted. */
     val summary: JsonObject?,
     /** In-context messages other than [summary], oldest first. */

@@ -143,7 +143,7 @@ object BackendConfigPolicy {
     }
 }
 
-class BackendConfigSecureTokenStore(
+internal class BackendConfigSecureTokenStore(
     private val configStore: BackendConfigStore,
 ) : SecureTokenStore {
     override fun observeHasToken(): Flow<Boolean> =

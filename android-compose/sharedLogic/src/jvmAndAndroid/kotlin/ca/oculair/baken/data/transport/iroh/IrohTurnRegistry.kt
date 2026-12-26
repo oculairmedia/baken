@@ -111,7 +111,7 @@ class IrohActiveTurn(request: IrohTurnRequest) {
     }
 }
 
-sealed interface IrohTryStartResult {
+internal sealed interface IrohTryStartResult {
     data class Started(val turn: IrohActiveTurn) : IrohTryStartResult
     data class Busy(val activeTurn: IrohActiveTurn, val rejectedToken: IrohTurnToken) : IrohTryStartResult
 }
@@ -121,7 +121,7 @@ sealed interface IrohTryStartResult {
  * All operations identify a turn by its immutable value objects, preventing unrelated
  * conversations from affecting each other's send jobs, terminals, or frame ownership.
  */
-class IrohTurnRegistry() {
+internal class IrohTurnRegistry() {
     private var clock: () -> Long = kotlin.time.TimeSource.Monotonic.markNow().let { origin ->
         { origin.elapsedNow().inWholeMilliseconds }
     }

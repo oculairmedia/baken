@@ -165,7 +165,7 @@ interface WakeWordSession {
  * A recording of the person saying a phrase once, for calibration. The frames are copied on
  * construction, because a frame source may reuse a frame's sample array after it is processed.
  */
-class CalibrationRecording(frames: List<AudioFrame>) {
+internal class CalibrationRecording(frames: List<AudioFrame>) {
     /** Owned copies of the recording's frames; never stored beyond calibration. */
     val frames: List<AudioFrame> = frames.map { AudioFrame(it.samples.copyOf(), it.start) }
 
@@ -173,7 +173,7 @@ class CalibrationRecording(frames: List<AudioFrame>) {
 }
 
 /** Optional capability: derive a phrase's sensitivity from the person saying it a few times. */
-interface CalibratingWakeWordSession : WakeWordSession {
+internal interface CalibratingWakeWordSession : WakeWordSession {
     /** The sensitivity that catches [recordings] of [phrase], or null when they are not usable. */
     suspend fun calibrate(phrase: WakePhrase, recordings: List<CalibrationRecording>): WakeSensitivity?
 }

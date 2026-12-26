@@ -45,7 +45,7 @@ import kotlinx.coroutines.plus
  * stream) and must throw on a delivery failure so the session can hand that failure back to the
  * writer.
  */
-fun interface CanonicalTimelineSend {
+internal fun interface CanonicalTimelineSend {
     /**
      * Delivers [message] as the host transport sees fit, under the identity the session minted and
      * already wrote optimistically.
@@ -73,7 +73,7 @@ fun interface CanonicalTimelineSend {
  * new one and closes this one; [close] cancels this session's projection but never retires the
  * conversation's writer, which stays with its owner.
  */
-class CanonicalTimelineChatSession(
+internal class CanonicalTimelineChatSession(
     private val coordinator: CanonicalTimelineCoordinator,
     private val owner: CanonicalTimelineCoordinator.Owner,
     private val writer: TimelineExternalTransportWriter,

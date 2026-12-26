@@ -9,7 +9,7 @@ package ca.oculair.baken.data.timeline
  * request rather than by how urgent its caller happened to feel, and so telemetry can name the
  * source when a write appears where one was not expected.
  */
-enum class SnapshotPersistReason {
+internal enum class SnapshotPersistReason {
     /** An applied stream delta. The highest-volume source by far. */
     STREAM_FRAME,
 

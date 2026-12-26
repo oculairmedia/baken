@@ -15,7 +15,7 @@ import ca.oculair.baken.data.controller.extras.ToolOffer
  * The meta-tool routes through a [MeridianCommandRouter] on the same registry, so every tool stays
  * reachable whichever the agent is offered.
  */
-class MeridianToolOffer(
+internal class MeridianToolOffer(
     private val modes: AgentToolsModes,
     private val router: MeridianCommandRouter,
 ) : ToolOffer {

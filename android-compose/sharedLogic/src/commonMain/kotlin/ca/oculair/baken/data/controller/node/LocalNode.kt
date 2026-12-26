@@ -45,7 +45,7 @@ import kotlinx.coroutines.CoroutineScope
  * @property server The server-side interface (hosting runtimes)
  * @property client The client-side interface (connecting to other nodes)
  */
-data class LocalNode(
+internal data class LocalNode(
     val server: NodeServer,
     val client: NodeClient,
 ) {

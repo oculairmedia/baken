@@ -10,7 +10,6 @@ import ca.oculair.baken.data.secrets.request.SecretRequestState
 import ca.oculair.baken.data.secrets.wire.SecretRequestRouteWire
 import ca.oculair.baken.data.secrets.wire.SecretValueBase64
 import ca.oculair.baken.data.serialization.LettaJson
-import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -29,22 +28,14 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * What [AdminRpcSecretRequestClient] needs from a host connection: one admin RPC and what the host
- * advertised. It mirrors [IChannelTransport.adminRpc]; see [asSecretRequestLink].
+ * advertised.
  */
-interface SecretRequestLink {
+internal interface SecretRequestLink {
     /** The capabilities the host advertised on this connection. */
     val hostCapabilities: Set<String>
 
     /** Sends one admin RPC with [body] as its params; throws when the call did not complete. */
     suspend fun call(method: String, body: String): AppServerInboundFrame.AdminRpcResponse
-}
-
-/** This transport as a [SecretRequestLink]. */
-fun IChannelTransport.asSecretRequestLink(): SecretRequestLink = object : SecretRequestLink {
-    override val hostCapabilities: Set<String> get() = this@asSecretRequestLink.hostCapabilities
-
-    override suspend fun call(method: String, body: String): AppServerInboundFrame.AdminRpcResponse =
-        this@asSecretRequestLink.adminRpc(method = method, path = "", body = body)
 }
 
 /**
@@ -64,7 +55,7 @@ fun IChannelTransport.asSecretRequestLink(): SecretRequestLink = object : Secret
  * What it cannot wipe: the base64 [String] the JSON layer needs, the params body [String], and the
  * transport's own copies of the request frame.
  */
-class AdminRpcSecretRequestClient(
+internal class AdminRpcSecretRequestClient(
     private val link: SecretRequestLink,
     private val pollInterval: Duration = DEFAULT_POLL_INTERVAL,
 ) : SecretRequestClient {

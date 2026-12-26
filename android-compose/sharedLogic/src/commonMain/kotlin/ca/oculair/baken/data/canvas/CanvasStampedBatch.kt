@@ -13,10 +13,15 @@ import ca.oculair.baken.data.model.CanvasOpId
  * it in one revision. The Iroh host (`HostCanvasBackend.publish(atomic = true)`) and an app's live
  * session ([CanvasSession.applyAgentBatch]) build it here, so the two publish the same ops.
  */
-object CanvasStampedBatch {
+internal object CanvasStampedBatch {
     fun of(ops: List<CanvasOp>, actorId: CanvasActorId, afterLamport: Long, newOpId: () -> CanvasOpId): CanvasOp.BatchOp {
         val stamped = separately(ops, actorId, afterLamport, newOpId)
-        return CanvasOp.BatchOp(opId = newOpId().value, actorId = actorId.value, lamport = stamped.lastOrNull()?.lamport ?: afterLamport, ops = stamped)
+        return CanvasOp.BatchOp(
+            opId = newOpId().value,
+            actorId = actorId.value,
+            lamport = stamped.lastOrNull()?.lamport ?: afterLamport,
+            ops = stamped
+        )
     }
 
     /**

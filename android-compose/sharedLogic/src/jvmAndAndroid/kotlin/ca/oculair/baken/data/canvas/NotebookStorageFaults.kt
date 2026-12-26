@@ -48,7 +48,7 @@ internal class ObservedStorage(
  * vouch for having recovered from, or the document's board layout is newer than this build
  * understands. The refusal is already recorded as a [CanvasStorageFault.Kind.READ_ONLY] fault.
  */
-class NotebookReadOnlyException(message: String) : IllegalStateException(message)
+internal class NotebookReadOnlyException(message: String) : IllegalStateException(message)
 
 /**
  * Keeps an [Error] thrown on an Automerge repository's own threads (an [OutOfMemoryError] copying

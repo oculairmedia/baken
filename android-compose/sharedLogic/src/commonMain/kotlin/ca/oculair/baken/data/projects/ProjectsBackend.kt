@@ -94,7 +94,7 @@ interface ProjectPinStore {
 }
 
 /** The settings repository's project pins as a [ProjectPinStore]. */
-class SettingsProjectPinStore(private val settings: ISettingsRepository) : ProjectPinStore {
+internal class SettingsProjectPinStore(private val settings: ISettingsRepository) : ProjectPinStore {
     override val pinned: Flow<Set<ProjectKey>>
         get() = settings.getPinnedProjectIds().map { ids -> ids.mapTo(mutableSetOf(), ::ProjectKey) }
 

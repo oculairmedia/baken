@@ -56,7 +56,7 @@ object LcpWire {
  * JSON-RPC error codes on the wire: the five of JSON-RPC 2.0, `-32800` as in LSP, and LCP's own in
  * the server range. [ACTION_FAILED] carries the plugin's own error code in `data.code`.
  */
-object LcpErrorCode {
+internal object LcpErrorCode {
     const val PARSE_ERROR: Int = -32700
     const val INVALID_REQUEST: Int = -32600
     const val METHOD_NOT_FOUND: Int = -32601

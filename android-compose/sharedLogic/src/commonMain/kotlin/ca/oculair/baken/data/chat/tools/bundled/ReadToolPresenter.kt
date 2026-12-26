@@ -12,7 +12,7 @@ import ca.oculair.baken.data.chat.tools.ToolVerb
  * letta-code's `Read` (and its other toolsets' `read_file`): "Read src/Main.kt", its chip opening the
  * file in the preview at the lines it read (`offset`, `limit`). No inset: the file is the preview's to show.
  */
-object ReadToolPresenter : ToolPresenter {
+internal object ReadToolPresenter : ToolPresenter {
     override val id: String = "read"
 
     override val matcher: ToolMatcher = ToolMatcher(listOf("Read", "read_file", "read_file_gemini", "ReadFile"))

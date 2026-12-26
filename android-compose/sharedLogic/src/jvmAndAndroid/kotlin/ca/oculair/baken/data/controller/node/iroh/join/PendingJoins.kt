@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The grant never exceeds the approver's own, is never admin.full, and carries the approver's agent scope.
  */
-class PendingJoins(
+internal class PendingJoins(
     private val dialer: JoinDialer,
     private val pairing: IrohPairingService,
     private val hostId: () -> JoinNodeId,

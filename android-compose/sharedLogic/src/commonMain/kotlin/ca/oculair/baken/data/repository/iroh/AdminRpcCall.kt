@@ -41,35 +41,35 @@ value class SkillName(val value: String) {
 /** Typed device label for Iroh chat gateway telemetry and logging. */
 @JvmInline
 @Serializable
-value class IrohDeviceLabel(val value: String) {
+internal value class IrohDeviceLabel(val value: String) {
     override fun toString(): String = value
 }
 
 /** Typed turn identifier within an Iroh frame stream. */
 @JvmInline
 @Serializable
-value class IrohTurnId(val value: String) {
+internal value class IrohTurnId(val value: String) {
     override fun toString(): String = value
 }
 
 /** Typed failure reason string for turn diagnostics. */
 @JvmInline
 @Serializable
-value class IrohFailureReason(val value: String) {
+internal value class IrohFailureReason(val value: String) {
     override fun toString(): String = value
 }
 
 /** Typed failure kind string for turn diagnostics. */
 @JvmInline
 @Serializable
-value class IrohFailureKind(val value: String) {
+internal value class IrohFailureKind(val value: String) {
     override fun toString(): String = value
 }
 
 /** Typed failure detail string for turn errors. */
 @JvmInline
 @Serializable
-value class IrohFailureDetail(val value: String) {
+internal value class IrohFailureDetail(val value: String) {
     override fun toString(): String = value
 }
 

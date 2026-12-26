@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  * they are not part of the human agent list, so they get no per-agent fetch and the next bulk
  * refresh reconciles them.
  */
-suspend fun observeAgentUpdates(
+internal suspend fun observeAgentUpdates(
     transport: IChannelTransport,
     onDeleted: suspend (AgentId) -> Unit,
     onChanged: suspend (AgentId) -> Unit,
@@ -69,7 +69,7 @@ private val ROSTER_RECONNECT_WINDOW = 30.seconds
  * Calls [refresh] each time [transport] comes back after a disconnect. Pushes sent while a client
  * was offline are lost, so a reconnect must reconcile the whole roster.
  */
-suspend fun observeReconnectRefresh(transport: IChannelTransport, refresh: suspend () -> Unit) {
+internal suspend fun observeReconnectRefresh(transport: IChannelTransport, refresh: suspend () -> Unit) {
     var wasConnected: Boolean? = null
     transport.state.collect { state ->
         val nowConnected = state is ChannelTransportState.Connected

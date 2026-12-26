@@ -64,7 +64,7 @@ enum class SpeechOperation {
  * A speech request failed. The message names only the operation and the fixed [code]; it never
  * carries the URL, the key, the request text or the response body.
  */
-class SpeechEndpointException(
+internal class SpeechEndpointException(
     /** The operation that failed. */
     val operation: SpeechOperation,
     /** Why: UNREACHABLE, UNAUTHORIZED, REJECTED, BAD_RESPONSE, TIMED_OUT, PERMISSION_REQUIRED or INSECURE_TRANSPORT. */

@@ -30,7 +30,7 @@ import kotlinx.atomicfu.atomic
  * logcat tag at VERBOSE), so it is zero-cost when off and easy to turn off once
  * the bug is found. Left in the tree for future render-layer diagnosis.
  */
-object RenderDiagnostics {
+internal object RenderDiagnostics {
     private val renderGeneration = atomic(0L)
 
     // Per-generation set of composed keys, to catch a key composed twice in one
@@ -150,7 +150,8 @@ object RenderDiagnostics {
             "contentDupes" attr contentDupesDescription,
             "contentDupesScanSampled" attr scanNow,
             "keys" attr keys.take(300),
-            level = if (dupKeys.isNotEmpty() || (scanNow && contentDupesDescription != "<none>")) Telemetry.Level.WARN else Telemetry.Level.DEBUG,
+            level = if (dupKeys.isNotEmpty() || (scanNow && contentDupesDescription != "<none>"))
+                Telemetry.Level.WARN else Telemetry.Level.DEBUG,
         )
     }
 

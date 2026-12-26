@@ -45,7 +45,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @param externalToolRegistrar Hook for re-registering external tools (defaults to no-op)
  * @param connectionState The controller's connection state Flow
  */
-class ReconnectCoordinator(
+internal class ReconnectCoordinator(
     private val controller: AppServerController,
     private val registry: RuntimeRegistry,
     private val externalToolRegistrar: ExternalToolRegistrar = NoOpExternalToolRegistrar(),
@@ -379,7 +379,7 @@ class ReconnectCoordinator(
 /**
  * Result of an app resume sync operation.
  */
-sealed interface ResumeSyncResult {
+internal sealed interface ResumeSyncResult {
     /**
      * Successfully synced all active runtimes.
      */
@@ -409,7 +409,7 @@ private class ResumeSyncException(val error: ReconnectError) : Exception(error.m
  * @property reconnectedCount Number of runtimes successfully reconnected
  * @property errors List of errors encountered during reconnect (empty if all succeeded)
  */
-data class ReconnectResult(
+internal data class ReconnectResult(
     val reconnectedCount: Int,
     val errors: List<ReconnectError>,
 ) {
@@ -437,7 +437,7 @@ data class ReconnectResult(
  * @property message Error message
  * @property cause The underlying exception (if any)
  */
-data class ReconnectError(
+internal data class ReconnectError(
     val runtimeRecordId: String?,
     val phase: ReconnectPhase,
     val message: String,
@@ -447,7 +447,7 @@ data class ReconnectError(
 /**
  * Phase of the reconnect process.
  */
-enum class ReconnectPhase {
+internal enum class ReconnectPhase {
     /**
      * Loading runtime records from the registry.
      */

@@ -47,7 +47,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * `sharedLogic` just for this would be the wrong move; the contract is small
  * and stable.
  */
-class DefaultIrohCliRunner(
+internal class DefaultIrohCliRunner(
     /**
      * Maximum wall-clock time for the CLI to finish (spawn + write stdin +
      * drain stdout + exit). The dispatcher's

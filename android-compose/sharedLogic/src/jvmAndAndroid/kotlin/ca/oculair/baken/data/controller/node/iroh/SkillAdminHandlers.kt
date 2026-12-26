@@ -24,7 +24,7 @@ import kotlinx.serialization.json.put
  * - Skill enable/disable is process-global; after mutation every cached runtime
  *   is evicted so agents reseed their toolset on the next turn.
  */
-object SkillAdminHandlers {
+internal object SkillAdminHandlers {
     fun register(
         router: AdminRpcRouter,
         nativeClient: AppServerClient? = null,

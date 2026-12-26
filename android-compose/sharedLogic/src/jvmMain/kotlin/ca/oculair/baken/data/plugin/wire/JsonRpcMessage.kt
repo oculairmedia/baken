@@ -30,7 +30,7 @@ class LcpCallException(val error: JsonRpcError) : Exception("${error.code}: ${er
 }
 
 /** The outcome of reading one line or frame. */
-sealed interface JsonRpcDecoding {
+internal sealed interface JsonRpcDecoding {
     data class Decoded(val message: JsonRpcMessage) : JsonRpcDecoding
 
     /** The message could not be accepted; [answer] is what the reader sends back (none for a broken notification). */

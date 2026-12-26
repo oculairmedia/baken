@@ -18,7 +18,7 @@ import java.util.UUID
  * `<root>/<id>/<version>/`. A version is unpacked into a staging sibling and moved into place
  * whole, so a crash mid-unpack never leaves a half-written package where the driver would run it.
  */
-class PluginPackageStore(val root: Path) {
+internal class PluginPackageStore(val root: Path) {
     val registryFile: Path = root.resolve(REGISTRY_FILE)
 
     /**

@@ -13,7 +13,7 @@ import kotlinx.serialization.json.Json
  * ([CanvasOpProjector.project] on the stored scene, one revision per batch), so a board opened
  * through the primitive and one opened through the session write the same scene.
  */
-object CanvasDocumentReducer : DocumentReducer<CanvasOp, CanvasDocument> {
+private object CanvasDocumentReducer : DocumentReducer<CanvasOp, CanvasDocument> {
     private val json = Json { encodeDefaults = true }
 
     override fun reduce(snapshot: CanvasDocument, ops: List<CanvasOp>, nowEpochMs: Long): CanvasDocument =
@@ -31,10 +31,10 @@ object CanvasDocumentReducer : DocumentReducer<CanvasOp, CanvasDocument> {
 }
 
 /** A board opened as a [SharedDocument]. */
-typealias SharedCanvasDocument = SharedDocument<CanvasId, CanvasOp, CanvasDocument>
+private typealias SharedCanvasDocument = SharedDocument<CanvasId, CanvasOp, CanvasDocument>
 
 /** How a board's history is bounded and reported; tagged for canvas telemetry by default. */
-typealias CanvasDocumentOptions = SharedDocumentOptions<CanvasId, CanvasOp, CanvasDocument>
+internal typealias CanvasDocumentOptions = SharedDocumentOptions<CanvasId, CanvasOp, CanvasDocument>
 
 /**
  * Opens board `seed.id` as a [SharedDocument] over the canvas's own stores - in the apps, the
@@ -45,7 +45,7 @@ typealias CanvasDocumentOptions = SharedDocumentOptions<CanvasId, CanvasOp, Canv
  * The open board's [CanvasSession] still writes through those stores directly; folding its write
  * path into the primitive is the follow-up.
  */
-suspend fun openCanvasDocument(
+internal suspend fun openCanvasDocument(
     seed: CanvasDocument,
     store: CanvasDocumentStore,
     opLog: CanvasOpLog,

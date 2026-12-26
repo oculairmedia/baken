@@ -37,7 +37,7 @@ sealed interface BrowserJoinState {
 }
 
 /** What can happen to a joining browser. Host events carry the handshake-proven sender. */
-sealed interface BrowserJoinEvent {
+internal sealed interface BrowserJoinEvent {
     /** A host dialled in on the join protocol and echoed this QR's nonce. */
     data class Welcome(val host: JoinNodeId, val echoedNonce: JoinNonce, val hostNonce: HostNonce) : BrowserJoinEvent
 
@@ -57,7 +57,7 @@ sealed interface BrowserJoinEvent {
  * can admit or refuse; past [JoinPolicy.browserDeadlineSec] a non-final join expires; final states never
  * change.
  */
-object BrowserJoinMachine {
+internal object BrowserJoinMachine {
     fun next(state: BrowserJoinState, event: BrowserJoinEvent): BrowserJoinState = when (state) {
         is BrowserJoinState.ShowingCode -> showing(state, event)
         is BrowserJoinState.Waiting -> waiting(state, event)

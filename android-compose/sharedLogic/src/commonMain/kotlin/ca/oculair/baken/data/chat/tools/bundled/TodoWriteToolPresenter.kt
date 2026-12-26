@@ -15,7 +15,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * letta-code's `TodoWrite` (and Codex's `update_plan`): "Updated todos · 2 of 4 done", opening to the
  * whole list as a checklist: done items struck through, the one in progress with a spinner, the rest `○`.
  */
-object TodoWriteToolPresenter : ToolPresenter {
+internal object TodoWriteToolPresenter : ToolPresenter {
     override val id: String = "todo-write"
 
     override val matcher: ToolMatcher = ToolMatcher(listOf("TodoWrite", "todo_write", "update_plan", "write_todos"))

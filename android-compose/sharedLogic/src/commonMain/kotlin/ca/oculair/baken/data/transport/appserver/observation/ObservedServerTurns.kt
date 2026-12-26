@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Authoritative turn knowledge for one App Server runtime on the current connection. */
-sealed interface ServerTurnState {
+internal sealed interface ServerTurnState {
     /** No current authority to stop or declare the runtime idle. */
     data object Unknown : ServerTurnState
     /** The server reported that no turn is running. */
@@ -25,7 +25,7 @@ sealed interface ServerTurnState {
 }
 
 /** Read-only turn observations, keyed by runtime; an absent runtime is unknown. */
-interface ServerTurnObservation {
+internal interface ServerTurnObservation {
     /** Exact turn knowledge from status and terminal frames. */
     val runningServerTurns: StateFlow<Map<AppServerRuntimeScope, ServerTurnState>>
 }

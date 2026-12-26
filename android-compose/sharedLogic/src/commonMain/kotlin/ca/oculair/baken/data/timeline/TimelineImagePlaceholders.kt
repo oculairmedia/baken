@@ -6,7 +6,7 @@ import ca.oculair.baken.data.model.MessageContentPart
  * An image a snapshot kept only as a size pointer: the attachment exists, but its bytes were
  * not restored on this device. Renderers show it as a placeholder.
  */
-val MessageContentPart.Image.isSizeOnlyPlaceholder: Boolean
+internal val MessageContentPart.Image.isSizeOnlyPlaceholder: Boolean
     get() = base64.isEmpty() && storedByteSize != null
 
 /** Decoded size of [MessageContentPart.Image.base64], estimated the same way the snapshot codec records it. */

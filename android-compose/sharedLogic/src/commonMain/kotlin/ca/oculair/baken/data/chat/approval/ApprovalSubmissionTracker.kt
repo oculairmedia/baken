@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.update
  * a card from turning actionable again between a successful submit and the server's decision
  * reaching the timeline, which invited a second answer to the same request.
  */
-class ApprovalSubmissionTracker {
+internal class ApprovalSubmissionTracker {
     private val conversationByRequest = LinkedHashMap<String, String>()
     private val _submitting = MutableStateFlow<Set<String>>(emptySet())
 

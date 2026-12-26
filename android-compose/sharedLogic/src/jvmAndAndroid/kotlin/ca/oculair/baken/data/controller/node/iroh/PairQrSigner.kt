@@ -48,7 +48,7 @@ fun interface PairQrSigner {
  * (additive, backward-compatible) without surfacing a fake: it is the protocol
  * doc's "unknown legacy field" tolerated behaviour.
  */
-object NoOpPairQrSigner : PairQrSigner {
+internal object NoOpPairQrSigner : PairQrSigner {
     override fun sign(nodeIdHex: String, signedSecret: String, expiresAtMs: Long): String = ""
 }
 

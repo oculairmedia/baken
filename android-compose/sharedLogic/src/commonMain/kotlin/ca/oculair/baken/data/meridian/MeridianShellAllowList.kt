@@ -27,7 +27,7 @@ import kotlinx.serialization.json.JsonElement
  * (scripts/deploy/meridian-permission-hook.cjs); both are checked against
  * scripts/deploy/meridian-allowlist-vectors.json.
  */
-object MeridianShellAllowList {
+internal object MeridianShellAllowList {
     const val PROGRAM = "meridian"
 
     /** First word -> allowed second words (null: any). */

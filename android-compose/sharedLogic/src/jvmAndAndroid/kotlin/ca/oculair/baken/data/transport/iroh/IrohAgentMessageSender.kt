@@ -34,7 +34,7 @@ sealed interface AgentSendResult {
  * confirms the peer received it; no gap-replay is needed. NO HTTP fallback. Only
  * the SEND path lives here (inbound routing is).
  */
-class IrohAgentMessageSender(
+internal class IrohAgentMessageSender(
     private val endpointProvider: () -> Endpoint,
     private val resolver: IrohAgentAddressResolver,
     private val connectTimeoutMs: Long = 15_000,

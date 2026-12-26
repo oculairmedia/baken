@@ -47,7 +47,7 @@ enum class ProviderOAuthKind(val label: String) {
 }
 
 /** A failed sign-in step, with what went wrong for the state machine. */
-class ProviderSignInException(message: String, val failure: SignInFailure = SignInFailure.PROVIDER_ERROR) : Exception(message)
+internal class ProviderSignInException(message: String, val failure: SignInFailure = SignInFailure.PROVIDER_ERROR) : Exception(message)
 
 /** Why a sign-in ended without a connection. */
 enum class SignInFailure {

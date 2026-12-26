@@ -37,10 +37,10 @@ enum class ProviderConnectMethod {
     NONE,
 }
 
-const val PROVIDER_FIELD_BASE_URL: String = "baseUrl"
+private const val PROVIDER_FIELD_BASE_URL: String = "baseUrl"
 
 /** True when any auth method asks for a base URL. */
-val ConnectableProvider.takesBaseUrl: Boolean
+private val ConnectableProvider.takesBaseUrl: Boolean
     get() = authMethods.any { method -> method.fields.any { it.key == PROVIDER_FIELD_BASE_URL } }
 
 val ConnectableProvider.connectMethod: ProviderConnectMethod
@@ -105,7 +105,7 @@ val ProviderManagementState.settingsLists: ProviderSettingsLists
     get() = ProviderSettingsLists.of(providers)
 
 /** An edit form: like a connect form, with the endpoint's current base URL filled in. */
-fun providerEditForm(provider: ConnectableProvider): ProviderConnectForm {
+internal fun providerEditForm(provider: ConnectableProvider): ProviderConnectForm {
     val base = ProviderConnectForm(provider)
     val url = provider.connectedBaseUrl ?: return base
     return if (base.fields.any { it.key == PROVIDER_FIELD_BASE_URL }) base.withValue(PROVIDER_FIELD_BASE_URL, url) else base

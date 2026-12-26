@@ -31,9 +31,6 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-/** The feed link over a session's channel transport: one `admin_rpc` per read, and the host's `feed_delta` pushes. */
-fun channelFeedLink(transport: IChannelTransport): FeedLink = ChannelFeedLink(transport)
-
 /** Carries the backend session across presentations without retaining the underlying channel in the cache. */
 fun sessionFeedTransport(
     transport: IChannelTransport,
@@ -71,25 +68,6 @@ private class ChannelFeedLink(
     override suspend fun call(method: String, params: JsonObject): FeedReply =
         transport.adminRpc(method = method, path = "", body = params.toString())
             .let { FeedReply(success = it.success, result = it.result, error = it.error) }
-}
-
-/**
- * The feed of [conversation] over [transport], or null when its host does not serve and push the feed: the caller then keeps
- * the path it had. [conversation] is the id the client views the conversation by. The conversation's running turns are reported
- * to [transport]'s turn owner, so a client attaching mid-turn shows the turn and can stop it.
- */
-fun channelFeedTimelineSource(
-    transport: IChannelTransport,
-    agent: ca.oculair.baken.data.model.AgentId,
-    conversation: ca.oculair.baken.data.model.ConversationId,
-    scope: kotlinx.coroutines.CoroutineScope,
-    sink: suspend (ca.oculair.baken.data.model.LettaMessage) -> Unit = {},
-): ca.oculair.baken.data.feed.client.FeedTimelineSource? {
-    val link = channelFeedLink(transport)
-    return ca.oculair.baken.data.feed.client.FeedTimelineSource(
-        link, agent, conversation, scope, transport.activeTurnEvents, sink,
-    )
-        .takeIf { ca.oculair.baken.data.feed.client.FeedTimelineSource.isAvailable(link) }
 }
 
 /**

@@ -5,7 +5,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Whether a tool-running command may run now. */
-sealed interface MeridianAdmission {
+internal sealed interface MeridianAdmission {
     data object Admitted : MeridianAdmission
 
     data class Limited(val retryAfterMs: Long) : MeridianAdmission
@@ -15,7 +15,7 @@ sealed interface MeridianAdmission {
  * The per-conversation rate-limit hook (design: "Calls are rate-limited per conversation"). The
  * router asks it before every command that runs a tool; help, schemas and guides are free.
  */
-fun interface MeridianRateLimiter {
+internal fun interface MeridianRateLimiter {
     suspend fun admit(caller: ExternalToolCaller, command: String): MeridianAdmission
 
     companion object {
@@ -28,7 +28,7 @@ fun interface MeridianRateLimiter {
  * At most [maxCalls] tool-running commands per conversation in any fixed window of [windowMs]
  * (keyed by agent when the call has no conversation). [nowMs] is a monotonic clock.
  */
-class PerConversationRateLimiter(
+internal class PerConversationRateLimiter(
     private val maxCalls: Int,
     private val windowMs: Long,
     private val nowMs: () -> Long,

@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve DeleteIssuesRequest schema. */
 @Serializable
-data class DeleteIssuesRequest(
+internal data class DeleteIssuesRequest(
     val ids: List<String>,
     val actor: String? = null,
     val cascade: Boolean? = null,

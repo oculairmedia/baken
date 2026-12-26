@@ -9,7 +9,7 @@ import ca.oculair.baken.data.chat.tools.ToolStepLine
 import ca.oculair.baken.data.chat.tools.ToolVerb
 
 /** letta-code's `TaskStop` (formerly `KillBash` / `KillShell`): "Stopped task bash_3", and nothing to open. */
-object TaskStopToolPresenter : ToolPresenter {
+internal object TaskStopToolPresenter : ToolPresenter {
     override val id: String = "task-stop"
 
     override val matcher: ToolMatcher = ToolMatcher(listOf("TaskStop", "KillBash", "KillShell", "task_stop"))

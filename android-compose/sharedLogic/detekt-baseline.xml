@@ -50,7 +50,6 @@
     <ID>LargeClass:TimelineRepository.kt$TimelineRepository : TimelineExternalTransportWriterBackendScopedCache</ID>
     <ID>LargeClass:TimelineStreamReducerTest.kt$TimelineStreamReducerTest</ID>
     <ID>LargeClass:TimelineSyncLoop.kt$TimelineSyncLoop</ID>
-    <ID>LongMethod:A2uiProtocol.kt$fun decodeA2uiMessagesLenient(json: Json, raw: String): List&lt;A2uiMessage&gt;?</ID>
     <ID>LongMethod:ApiToDomainMessageMapper.kt$fun LettaMessage.mapToAppMessage(state: MessageMappingState): AppMessage?</ID>
     <ID>LongMethod:AppServerCommandRetryClass.kt$AppServerCommandRetryClass.Companion$fun of(command: AppServerCommand): AppServerCommandRetryClass</ID>
     <ID>LongMethod:AppServerDeviceStatusTest.kt$AppServerDeviceStatusTest$@Test fun decodesFullGolden032DeviceStatus()</ID>
@@ -1598,9 +1597,7 @@
     <ID>ReturnCount:SkillArgumentNormalizer.kt$SkillArgumentNormalizer$fun normalize(arguments: String): NormalizedSkillInvocation?</ID>
     <ID>ReturnCount:SseParser.kt$SseParser$private fun processEvent(event: String): ProcessedEvent</ID>
     <ID>ReturnCount:SubagentParentProjection.kt$SubagentParentProjection$fun activityLine(delta: JsonElement): String?</ID>
-    <ID>ReturnCount:SyntheticSkillEnvelopeDetector.kt$fun parseSkillEnvelope(content: String?): SkillEnvelopeInfo?</ID>
     <ID>ReturnCount:System1ReflexGate.kt$System1ReflexGate$private fun completionReason(draft: String, tokens: List&lt;String&gt;): CompletionReason</ID>
-    <ID>ReturnCount:TerminalOwnershipEvidence.kt$suspend fun mergeOwnedTerminal( scope: TimelineScope, owner: TerminalOwnershipEvidence, incoming: TimelineEvent.Confirmed, maxBytes: Long, reader: TerminalHistoricalBodyReader, ): TerminalEvidenceDecision</ID>
     <ID>ReturnCount:Timeline.kt$Timeline$fun findByServerId( serverId: String, messageType: TimelineMessageType? = null, ): TimelineEvent.Confirmed?</ID>
     <ID>ReturnCount:Timeline.kt$Timeline$fun replaceByServerId(confirmed: TimelineEvent.Confirmed): Timeline</ID>
     <ID>ReturnCount:TimelineHydrationReducer.kt$TimelineHydrationReducer$private fun String.supersedes(existing: String): Boolean</ID>

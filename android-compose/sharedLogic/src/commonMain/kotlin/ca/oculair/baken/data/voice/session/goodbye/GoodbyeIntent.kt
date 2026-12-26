@@ -10,7 +10,7 @@ import ca.oculair.baken.data.voice.VoiceText
  * part of the farewell blocks it. Partial transcripts must never be passed in. The host plugin keeps its own copy of
  * this rule (tools/voice-amphionlive/amphion_plugin/goodbye.py); keep the two lists and the test cases in step.
  */
-object GoodbyeIntent {
+internal object GoodbyeIntent {
     /** Longest utterance (in words) that can still be a farewell. */
     const val MAX_WORDS = 14
 

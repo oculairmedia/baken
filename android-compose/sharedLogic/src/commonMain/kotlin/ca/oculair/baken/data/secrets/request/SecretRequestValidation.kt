@@ -46,7 +46,7 @@ enum class SecretRequestProblem {
 }
 
 /** The outcome of validating an agent's request. */
-sealed interface SecretRequestValidation {
+internal sealed interface SecretRequestValidation {
     /** The request is acceptable; [request] holds the trimmed purpose. */
     data class Valid(
         /** The normalized request the host stores. */

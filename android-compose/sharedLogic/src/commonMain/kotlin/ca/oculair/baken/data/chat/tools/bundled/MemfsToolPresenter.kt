@@ -16,7 +16,7 @@ import ca.oculair.baken.data.chat.tools.ToolVerb
  * replacement opens to only the text that changed, an insert or a new entry to `+ text`, a patch
  * to its diff. The chip opens the entry in the Memory view's files.
  */
-object MemfsToolPresenter : ToolPresenter {
+internal object MemfsToolPresenter : ToolPresenter {
     override val id: String = "memfs"
 
     override val matcher: ToolMatcher = ToolMatcher(listOf(MEMORY, APPLY_PATCH))

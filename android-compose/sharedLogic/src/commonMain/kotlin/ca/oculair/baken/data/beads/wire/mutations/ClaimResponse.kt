@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ClaimResponse schema. */
 @Serializable
-data class ClaimResponse(
+internal data class ClaimResponse(
     val issue: Issue,
     @SerialName("already_claimed")
     val alreadyClaimed: Boolean,
