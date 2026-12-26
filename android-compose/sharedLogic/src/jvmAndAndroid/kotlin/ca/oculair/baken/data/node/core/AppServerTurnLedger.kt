@@ -25,7 +25,7 @@ interface AppServerTurnLedger {
  * server turn may still run (no server terminal and no confirmed abort; see
  * [AppServerTurnEngine.unsettledRuntimeKeys]). An abort is the engine's keyed `abort_message`.
  */
-class EngineTurnLedger(private val engine: AppServerTurnEngine) : AppServerTurnLedger {
+internal class EngineTurnLedger(private val engine: AppServerTurnEngine) : AppServerTurnLedger {
     override fun inFlight(agent: AgentId): Set<ConversationId> =
         (engine.busyRuntimeKeys() + engine.unsettledRuntimeKeys())
             .filter { it.agentId == agent.value }

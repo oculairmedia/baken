@@ -108,10 +108,10 @@ private fun AgentPlacement.holderError() = "not_holder: agent lives on ${holderN
  * This gate as the turn path reads it: for an input to an agent, the fields of its `input_accepted` refusal
  * ([refusalFields]), or null to admit it.
  */
-fun AgentPlacementGate.refusals(): suspend (AgentId) -> JsonObject? = { agent -> admission(agent).refusalFields() }
+internal fun AgentPlacementGate.refusals(): suspend (AgentId) -> JsonObject? = { agent -> admission(agent).refusalFields() }
 
 /** placement-v1 P-63's placement object; `retry_after_ms` only when it has one. */
-fun AgentPlacement.toJson(): JsonObject = buildJsonObject {
+internal fun AgentPlacement.toJson(): JsonObject = buildJsonObject {
     put("agent_id", agentId.value)
     put("holder_node_id", holderNodeId)
     putJsonObject("epoch") {
