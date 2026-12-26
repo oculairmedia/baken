@@ -52,7 +52,7 @@ data class MemoryParityAgentOption(
     val name: String,
 )
 
-class MemoryParityController<Graph : SessionRepositoryGraph>(
+internal class MemoryParityController<Graph : SessionRepositoryGraph>(
     private val sessionGraphProvider: SessionRepositoryGraphProvider<Graph>,
     private val scope: CoroutineScope,
     private val sectionReader: MemoryParitySectionReader = MemoryParitySectionReader(),
