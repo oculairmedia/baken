@@ -130,7 +130,7 @@ internal class SwarmDirectory(private val session: SwarmSession) {
 }
 
 /** Resolves [ref] by exact id first, then by case-insensitive name. */
-fun List<SwarmAgent>.resolveAgent(ref: AgentRef): AgentResolution {
+internal fun List<SwarmAgent>.resolveAgent(ref: AgentRef): AgentResolution {
     firstOrNull { it.id.value == ref.value }?.let { return AgentResolution.Found(it) }
     val named = filter { it.name.equals(ref.value.trim(), ignoreCase = true) }
     return when (named.size) {
@@ -140,7 +140,7 @@ fun List<SwarmAgent>.resolveAgent(ref: AgentRef): AgentResolution {
     }
 }
 
-sealed interface AgentResolution {
+internal sealed interface AgentResolution {
     data class Found(val agent: SwarmAgent) : AgentResolution
 
     data object NotFound : AgentResolution
