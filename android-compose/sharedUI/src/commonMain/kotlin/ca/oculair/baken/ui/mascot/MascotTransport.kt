@@ -1,7 +1,6 @@
 package ca.oculair.baken.ui.mascot
 
 import ca.oculair.baken.ui.mascot.motion.SeatAppearance
-import ca.oculair.baken.ui.mascot.motion.LocalSeatAppearance
 import ca.oculair.baken.ui.mascot.motion.MascotFlourish
 
 import androidx.compose.animation.core.Animatable
@@ -471,7 +470,13 @@ private fun TransportedMascot(
             .seatInput(seat.handlers, hover, SeatDrag(flight, dragFeel)),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalSeatAppearance provides seat.appearance) {
+        val flightBounds = remember(flight, seat) {
+            {
+                flight.observeFrame()
+                flight.shownRect(seat.bounds)
+            }
+        }
+        CompositionLocalProvider(LocalFlightBounds provides flightBounds) {
             SeatedCharacter(seated, boxSize, sceneKey, live)
         }
         // The pencil, in front of the character (the layer draws above every seat), on hover only:

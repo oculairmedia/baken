@@ -50,6 +50,9 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
 
+/** Transport draws at the flight position, not necessarily the destination seat. */
+internal val LocalFlightBounds = compositionLocalOf<(() -> Rect)?> { null }
+
 /**
  * What a platform contributes to draw a live mascot: the per-agent entry (renderer scene +
  * runtime + director) and the composable that paints an entry's scene. Everything else - which
@@ -194,9 +197,10 @@ fun MascotLive(
     val slotKey = remember(agentId) { "$agentId#${slotCounter++}" }
     DisposableEffect(registry, slotKey) { onDispose { registry.mascotBounds.remove(slotKey) } }
     val appearance = LocalSeatAppearance.current
-    LaunchedEffect(registry, slotKey, appearance) {
-        if (appearance == null) return@LaunchedEffect
-        snapshotFlow { appearance.bounds }.collect { rect ->
+    val flightBounds = LocalFlightBounds.current ?: remember(appearance) { appearance?.let { { it.bounds } } }
+    LaunchedEffect(registry, slotKey, flightBounds) {
+        if (flightBounds == null) return@LaunchedEffect
+        snapshotFlow { flightBounds() }.collect { rect ->
             tile.value = rect
             registry.mascotBounds[slotKey] = MascotSlot(agentId, rect.toGazeRect())
         }
@@ -213,7 +217,7 @@ fun MascotLive(
     // plain size() is coerced down to the parent's constraints and never overscales.
     Box(
         modifier = modifier.mascotSemantics(identity, live = true).requiredSize(size).onGloballyPositioned {
-            if (appearance != null) return@onGloballyPositioned
+            if (flightBounds != null) return@onGloballyPositioned
             val r = it.boundsInWindow()
             tile.value = r
             val slot = MascotSlot(agentId, GazeRect(r.left, r.top, r.right, r.bottom))
