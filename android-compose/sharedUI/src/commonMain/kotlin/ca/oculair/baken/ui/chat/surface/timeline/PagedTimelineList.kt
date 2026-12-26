@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -101,35 +100,6 @@ internal fun PagedTimelineFrame(
         PagedOpening.Empty -> Box(modifier.padding(top = params.topReserve)) { params.emptyContent() }
         PagedOpening.Ready -> PagedTimelineBody(params, settled, rows, modifier)
     }
-}
-
-/** A late server queue notice must not retract an already presented prompt during handover. */
-@Composable
-private fun rememberUndrawnQueue(params: PagedTimelineParams, live: List<ChatRenderItem>): Set<String> {
-    val queue = params.state.sendQueue
-    val queued = remember(queue) { params.state.queuedPromptIdentities() }
-    var presented by remember(params.presentation) { mutableStateOf(emptySet<String>()) }
-    val parked = queue.queuedOnServer?.id?.value
-    val hidden = if (parked != null && parked in presented) queued - parked else queued
-    val current = remember(live, hidden, parked) {
-        presentedPrompts(live, hidden, parked)
-    }
-    SideEffect { presented = current }
-    return hidden
-}
-
-private fun presentedPrompts(live: List<ChatRenderItem>, hidden: Set<String>, parked: String?): Set<String> = buildSet {
-    for (item in live) {
-        val id = item.promptIdentity() ?: continue
-        if (id !in hidden) add(id)
-    }
-    // The settled twin may replace the live row before the queue mark clears.
-    if (parked != null && parked !in hidden) add(parked)
-}
-
-private fun ChatRenderItem.promptIdentity(): String? {
-    if (this !is ChatRenderItem.Single || !isUserPrompt()) return null
-    return message.clientMessageId ?: message.id
 }
 
 @Composable
