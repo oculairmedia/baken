@@ -109,7 +109,7 @@ data class WorkingDirectoryPickerHost(
 )
 
 /** Test tags of the working-directory picker. */
-object WorkingDirectoryPickerTags {
+internal object WorkingDirectoryPickerTags {
     const val ROOT = "cwd-picker"
     const val CLOSE = "cwd-picker-close"
     const val PATH = "cwd-picker-path"
