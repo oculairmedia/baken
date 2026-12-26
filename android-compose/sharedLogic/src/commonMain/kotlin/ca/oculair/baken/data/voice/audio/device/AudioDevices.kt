@@ -59,7 +59,7 @@ fun interface AudioFrameSourceFactory {
  * [AudioCapture] on top of a frame source: each frame becomes one little-endian byte chunk. Shared
  * by every platform so capture and frame paths open the device the same way.
  */
-class FrameAudioCapture(
+internal class FrameAudioCapture(
     private val sources: AudioFrameSourceFactory,
     private val frameFormat: AudioFrameFormat = AudioFrameFormat(),
 ) : AudioCapture {
