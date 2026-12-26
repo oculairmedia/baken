@@ -38,10 +38,6 @@ import ca.oculair.baken.ui.theme.LettaDimens
 /** The mailbox folders defined by the mailbox v1 contract. */
 internal enum class MailboxFolder(val label: String) { Inbox("Inbox"), Sent("Sent"), Awaiting("Awaiting") }
 
-/** A context may be opened only when the host has already authorized it. */
-@Immutable
-private data class MailboxContextLink(val conversationId: String, val label: String = conversationId)
-
 /** Mailbox records and the context links the host has authorized for this viewer. */
 @Immutable
 internal data class MailboxModuleState(
