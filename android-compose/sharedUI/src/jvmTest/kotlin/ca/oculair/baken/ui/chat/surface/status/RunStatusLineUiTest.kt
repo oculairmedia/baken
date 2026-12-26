@@ -137,6 +137,27 @@ class RunStatusLineUiTest {
         return seen
     }
 
+    /** As logged on a phone: a wait for the model that lasts a tenth of a second must not push the messages up and back. */
+    @Test
+    fun aHintForAFleetingPhaseTakesNoSpace() = runComposeUiTest {
+        var phase by mutableStateOf<LoopPhase?>(LoopPhase.SendingRequest)
+        mainClock.autoAdvance = false
+        setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = phase), companionShowing = true) } }
+        for (next in listOf(LoopPhase.WaitingForResponse, LoopPhase.ProcessingResponse, null)) {
+            phase = next
+            repeat(6) {
+                mainClock.advanceTimeByFrame()
+                onNodeWithTag(RunStatusTestTags.LINE).assertDoesNotExist()
+            }
+        }
+    }
+
+    @Test
+    fun theApprovalHintDoesNotWait() = runComposeUiTest {
+        setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = LoopPhase.WaitingOnApproval)) } }
+        onNodeWithTag(RunStatusTestTags.HINT).assertExists()
+    }
+
     /** As logged on a phone: the phase moves on in the very frame in which the companion leaves, before the turn ends. */
     @Test
     fun aPhaseArrivingAsTheCompanionLeavesDrawsNoLine() {
