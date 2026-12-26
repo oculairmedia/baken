@@ -6,6 +6,20 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
 class TimelineSyncModelsTest {
+    @Test
+    fun missingContentKeepsRenderableRowsButUnsupportedMessagesAreDropped() {
+        val system = SystemMessage(id = "system", contentRaw = JsonPrimitive("notice"))
+        val row = assertNotNull(system.toTimelineEvent(1.0, agentId = "agent"))
+        assertEquals(TimelineMessageType.SYSTEM, row.messageType)
+        assertEquals("notice", row.content)
+        assertEquals("agent", row.agentId)
+        assertEquals("", ToolReturnMessage(id = "return").toTimelineEvent(2.0)?.content)
+        assertEquals("", SummaryMessage(id = "summary").toTimelineEvent(3.0)?.content)
+        assertNull(SummaryMessage(summary = "unstamped").toTimelineEvent(4.0))
+        assertNull(ApprovalResponseMessage(id = "response").toTimelineEvent(5.0))
+        assertNull(UnknownMessage(id = "unknown").toTimelineEvent(6.0))
+    }
+
     
     @Test
     fun `test toTimelineEvent for UserMessage`() {
