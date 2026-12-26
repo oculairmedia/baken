@@ -143,7 +143,7 @@ val ChatScreenStatus.isConnectionRetryable: Boolean
  * Returns true if this status represents any terminal error condition
  * (backend offline, config missing, or a failed send).
  */
-val ChatScreenStatus.isError: Boolean
+internal val ChatScreenStatus.isError: Boolean
     get() = when (this) {
         is ChatScreenStatus.BackendOffline,
         is ChatScreenStatus.ConfigNeeded,

@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.chat.runtime
 
-data class PromptComposerState(
+internal data class PromptComposerState(
     val text: String = "",
     val status: PromptComposerStatus = PromptComposerStatus.Ready,
     val attachments: List<PromptComposerAttachment> = emptyList(),
@@ -50,37 +50,37 @@ data class PromptComposerState(
     fun finishSend(): PromptComposerState = if (ready) this else copy(status = PromptComposerStatus.Ready)
 }
 
-enum class PromptComposerStatus {
+internal enum class PromptComposerStatus {
     Ready,
     Sending,
     Streaming,
 }
 
-data class PromptComposerOutgoingPayload(
+internal data class PromptComposerOutgoingPayload(
     val text: String,
     val attachments: List<PromptComposerAttachment> = emptyList(),
     val template: PromptComposerTemplate? = null,
     val model: PromptComposerModelMetadata? = null,
 )
 
-data class PromptComposerSendTransition(
+internal data class PromptComposerSendTransition(
     val payload: PromptComposerOutgoingPayload,
     val nextState: PromptComposerState,
 )
 
-data class PromptComposerAttachment(
+internal data class PromptComposerAttachment(
     val id: String,
     val kind: String,
     val metadata: Map<String, String> = emptyMap(),
 )
 
-data class PromptComposerTemplate(
+internal data class PromptComposerTemplate(
     val id: String,
     val label: String? = null,
     val variables: Map<String, String> = emptyMap(),
 )
 
-data class PromptComposerModelMetadata(
+internal data class PromptComposerModelMetadata(
     val id: String,
     val label: String? = null,
     val route: String? = null,
