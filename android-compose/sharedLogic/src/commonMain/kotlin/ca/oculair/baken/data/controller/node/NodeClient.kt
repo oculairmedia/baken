@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.Flow
  * This is transport-agnostic: the client uses the .1 bead transport registry
  * to resolve endpoints to concrete transports (WebSocket, Iroh, etc.).
  */
-interface NodeClient {
+internal interface NodeClient {
     /**
      * Connects to a remote node by its identity.
      *
@@ -68,7 +68,7 @@ interface NodeClient {
  *
  * @property controller The underlying controller for the remote node
  */
-data class RemoteNodeHandle(
+internal data class RemoteNodeHandle(
     val controller: AppServerController,
 ) {
     /** Release controller-owned router/collector resources for this handle. */
@@ -150,7 +150,7 @@ data class RemoteNodeHandle(
  * @param scope Coroutine scope for transport I/O
  * @param controllerFactory Factory for creating controllers from AppServerClient (defaults to DefaultAppServerController)
  */
-class DefaultNodeClient(
+internal class DefaultNodeClient(
     private val scope: CoroutineScope,
     private val controllerFactory: (ca.oculair.baken.data.transport.appserver.AppServerClient) -> AppServerController =
         { client -> ca.oculair.baken.data.controller.DefaultAppServerController(client) },

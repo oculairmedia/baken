@@ -32,7 +32,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * is sent, by the same rule `feed.subscribe` applies: it must have advertised the push capability, hold `chat.read`, be allowed
  * to read the conversation under the name it views it by, and have the owning agent in scope. Telemetry carries counts only.
  */
-class FeedPusher(
+internal class FeedPusher(
     private val scope: CoroutineScope,
     private val journal: FeedJournalStore,
     private val viewersFor: ConversationViewers,

@@ -28,7 +28,7 @@ import kotlinx.coroutines.sync.withLock
  * @param controller The App Server controller to delegate runtime operations to
  * @param registry The persistent runtime registry
  */
-class RuntimeRegistryCoordinator(
+internal class RuntimeRegistryCoordinator(
     private val controller: AppServerController,
     private val registry: RuntimeRegistry,
 ) {
@@ -211,7 +211,7 @@ class RuntimeRegistryCoordinator(
 /**
  * Exception thrown when registry coordinator operations fail.
  */
-class RuntimeRegistryCoordinatorException(
+private class RuntimeRegistryCoordinatorException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)

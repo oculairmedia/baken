@@ -9,7 +9,7 @@ package ca.oculair.baken.data.controller.node.iroh
  * — a route admin-shim never registered, so it 404s — fails closed. The pinned
  * App Server v2 inventory has no identity command either.
  */
-object IdentityAdminHandlers {
+internal object IdentityAdminHandlers {
     fun register(router: AdminRpcRouter) {
         NativeAdminCatalogs.registerEmptyByContract(router, EMPTY_BY_CONTRACT)
         CapabilityUnavailable.denyFailClosed(

@@ -24,7 +24,7 @@ import kotlinx.serialization.json.put
  * caller holding devices.approve (or admin.full); these handlers take the caller's identity, grant and agent
  * scope from the serving connection, never from parameters.
  */
-object JoinAdminHandlers {
+internal object JoinAdminHandlers {
     fun register(router: AdminRpcRouter, joins: PendingJoins) = register(router, joins, null)
 
     internal fun register(router: AdminRpcRouter, joins: PendingJoins, nearby: NearbyJoinCoordinator?) {

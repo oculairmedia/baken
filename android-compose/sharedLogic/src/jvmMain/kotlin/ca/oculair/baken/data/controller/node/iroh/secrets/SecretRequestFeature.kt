@@ -26,7 +26,7 @@ import kotlinx.serialization.json.JsonElement
  * inert today. The class lives in `jvmMain` because the keystore SPI does (owner decision 8): no
  * other host can build it.
  */
-class SecretRequestFeature internal constructor(policy: IrohAuthPolicy, internal val handlers: SecretRequestHandlers) {
+internal class SecretRequestFeature internal constructor(policy: IrohAuthPolicy, internal val handlers: SecretRequestHandlers) {
     /** The six routes; pass to [ca.oculair.baken.data.controller.node.iroh.AdminRpcHostServices.secretRequestRoutes]. */
     val routes: AdminRpcRoutes = SecretRequestRoutes(policy, handlers)
 
@@ -73,7 +73,7 @@ class SecretRequestFeature internal constructor(policy: IrohAuthPolicy, internal
  * Where the feature writes values ([keystore]: none exists on any host yet) and keeps its
  * requests ([journal]).
  */
-data class SecretRequestStorage(
+internal data class SecretRequestStorage(
     /** The keystore provider values are written through, or null when the host has none. */
     val keystore: KeystoreProvider?,
     /** The journal requests are recorded in. */

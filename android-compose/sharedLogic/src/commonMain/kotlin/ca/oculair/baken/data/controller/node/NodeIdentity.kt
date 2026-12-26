@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
  * @property capabilities Advertised capabilities (extras beyond baseline App Server v2)
  */
 @Serializable
-data class NodeIdentity(
+internal data class NodeIdentity(
     val id: String,
     val displayName: String,
     val endpoints: Set<AppServerEndpoint>,

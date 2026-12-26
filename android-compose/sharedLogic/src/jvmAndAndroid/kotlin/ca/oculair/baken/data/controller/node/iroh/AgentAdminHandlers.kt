@@ -19,7 +19,7 @@ import kotlinx.serialization.json.put
  * Phase 2: app_server_v2-owned operations are fail-closed on the native client.
  * There is no LettaShim or direct-disk fallback for these methods.
  */
-object AgentAdminHandlers {
+internal object AgentAdminHandlers {
     fun register(
         router: AdminRpcRouter,
         controller: AppServerController? = null,

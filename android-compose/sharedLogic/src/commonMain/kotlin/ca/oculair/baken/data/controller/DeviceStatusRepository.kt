@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Tracks the latest [AppServerDeviceStatusSnapshot] per runtime.
  */
-interface DeviceStatusRepository {
+private interface DeviceStatusRepository {
     fun status(runtime: AppServerRuntimeScope): StateFlow<AppServerDeviceStatusSnapshot?>
     fun status(agentId: String, conversationId: String): StateFlow<AppServerDeviceStatusSnapshot?> =
         status(AppServerRuntimeScope(agentId, conversationId))
@@ -20,7 +20,7 @@ interface DeviceStatusRepository {
 }
 
 /** Thread-safe default in-memory implementation of [DeviceStatusRepository]. */
-class DefaultDeviceStatusRepository : DeviceStatusRepository {
+private class DefaultDeviceStatusRepository : DeviceStatusRepository {
     private val mutex = SynchronizedObject()
     private val flows = mutableMapOf<AppServerRuntimeScope, MutableStateFlow<AppServerDeviceStatusSnapshot?>>()
 

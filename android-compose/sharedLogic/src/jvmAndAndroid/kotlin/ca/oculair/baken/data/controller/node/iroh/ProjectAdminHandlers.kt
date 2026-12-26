@@ -11,7 +11,7 @@ package ca.oculair.baken.data.controller.node.iroh
  * methods return a typed capability-unavailable rather than dialing the shim,
  * so Projects degrade gracefully without failing chat.
  */
-object ProjectAdminHandlers {
+internal object ProjectAdminHandlers {
     fun register(router: AdminRpcRouter, vibesyncBaseUrl: String?) {
         if (vibesyncBaseUrl == null) {
             CapabilityUnavailable.register(router, PROJECT_METHODS, service = "vibesync")

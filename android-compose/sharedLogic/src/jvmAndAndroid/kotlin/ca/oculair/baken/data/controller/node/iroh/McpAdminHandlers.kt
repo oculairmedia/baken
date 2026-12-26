@@ -14,7 +14,7 @@ package ca.oculair.baken.data.controller.node.iroh
  *    either, and there is no archival-memory store to read, so it fails closed
  *    alongside the passage writes in [ArchiveAdminHandlers].
  */
-object McpAdminHandlers {
+internal object McpAdminHandlers {
     fun register(router: AdminRpcRouter) {
         NativeAdminCatalogs.registerEmptyByContract(router, EMPTY_BY_CONTRACT)
         CapabilityUnavailable.denyFailClosed(
