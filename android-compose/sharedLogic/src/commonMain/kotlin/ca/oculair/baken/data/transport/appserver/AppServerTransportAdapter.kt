@@ -37,7 +37,7 @@ interface AppServerTransportAdapter {
  * Prefer constructing a fresh instance in tests. Production code uses
  * [AppServerTransportRegistry.shared].
  */
-class AppServerTransportRegistry {
+internal class AppServerTransportRegistry {
     private val adapters = mutableMapOf<String, AppServerTransportAdapter>()
 
     /**

@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 
 /** The only provider store the 0.32.x App Server supports (`ConnectProviderStorageTarget`). */
-const val APP_SERVER_PROVIDER_TARGET_LOCAL: String = "local"
+internal const val APP_SERVER_PROVIDER_TARGET_LOCAL: String = "local"
 
 /**
  * `ConversationRuntimeScope` = `RuntimeScope<string | null>`: unlike

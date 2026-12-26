@@ -35,7 +35,7 @@ import kotlinx.serialization.json.Json
  * Wire packet for peer presence telemetry over dedicated ALPN `meridian/canvas-presence/1`.
  */
 @Serializable
-data class CanvasPresenceWirePacket(
+private data class CanvasPresenceWirePacket(
     val canvasId: String,
     val presence: CanvasPresence,
 )
@@ -47,7 +47,7 @@ data class CanvasPresenceWirePacket(
  * Operates independently from document ops, with automatic 10-second TTL expiry and
  * periodic reaper cleanup.
  */
-class IrohCanvasPresenceTransport(
+internal class IrohCanvasPresenceTransport(
     private val scope: CoroutineScope,
     private val endpoint: Endpoint? = null,
     private val ttlMs: Long = 10_000L,

@@ -42,7 +42,7 @@ fun stopRunningReplyWith(owner: (ConversationId) -> ConversationStop?): suspend 
     { conversation -> owner(conversation)?.stopRunning() ?: RunningReplyStop.Unknown }
 
 /** Keeps one Stop controller per conversation for the lifetime of a connection. */
-class ConversationStops internal constructor(
+internal class ConversationStops internal constructor(
     private val scope: CoroutineScope,
     private val available: (ConversationRouteKey) -> Flow<StopAvailability>,
 ) {
@@ -57,7 +57,7 @@ class ConversationStops internal constructor(
 }
 
 /** Binds a host's exact turn commands and read-only status refresh to this connection. */
-fun createConversationStops(
+internal fun createConversationStops(
     scope: CoroutineScope,
     observation: ServerTurnObservation,
     adminRpc: suspend (String, JsonObject) -> AdminRpcResponse,

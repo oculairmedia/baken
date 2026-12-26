@@ -29,7 +29,7 @@ import kotlinx.serialization.json.Json
  * Wire packet for transmitting [CanvasOp]s over the dedicated Iroh ALPN `meridian/canvas-sync/1`.
  */
 @Serializable
-data class CanvasOpWirePacket(
+private data class CanvasOpWirePacket(
     val canvasId: String,
     val op: CanvasOp? = null,
     val requestCatchUpSinceLamport: Long? = null,
@@ -42,7 +42,7 @@ data class CanvasOpWirePacket(
  * dedicated BiStreams with length-prefixed binary framing on ALPN `meridian/canvas-sync/1`.
  * Supports peer dialing via ticket or address, automatic accept loop, and historical op catch-up.
  */
-class IrohCanvasSyncTransport(
+internal class IrohCanvasSyncTransport(
     private val scope: CoroutineScope,
     private val endpoint: Endpoint? = null,
     private val opLog: CanvasOpLog? = null,

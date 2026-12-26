@@ -33,7 +33,7 @@ object NotebookPeerProvisioning {
 }
 
 /** Sync handler for a store owned by the caller, using the host endpoint for identity and dialing. */
-class NotebookEndpointSession private constructor(
+internal class NotebookEndpointSession private constructor(
     private val store: NotebookLocalStore,
     endpoint: Endpoint,
     peers: Set<String>,

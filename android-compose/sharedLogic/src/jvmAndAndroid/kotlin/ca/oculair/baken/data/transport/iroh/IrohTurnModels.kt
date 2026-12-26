@@ -27,7 +27,7 @@ enum class IrohTerminalSource {
     SessionLost,
 }
 
-enum class IrohFrameOwner {
+internal enum class IrohFrameOwner {
     Engine,
     Observer,
 }
@@ -48,7 +48,7 @@ data class IrohTurnRequest(
     val localMessageId: ca.oculair.baken.data.model.MessageId? = null,
 )
 
-data class IrohSendJobRegistration(
+internal data class IrohSendJobRegistration(
     val conversationId: IrohConversationId,
     val job: Job,
 )
