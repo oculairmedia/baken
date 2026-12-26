@@ -120,10 +120,6 @@ public final class ca/oculair/baken/ui/canvas/CanvasCameraTarget {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ca/oculair/baken/ui/canvas/CanvasChromeRegionsKt {
-	public static final fun getLocalCanvasDocumentRecorder ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-}
-
 public abstract interface class ca/oculair/baken/ui/canvas/CanvasDocumentRecorder {
 	public fun record (Lca/oculair/baken/data/canvas/CanvasHistory$Step$Documents;)V
 	public abstract fun recording (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -138,10 +134,6 @@ public final class ca/oculair/baken/ui/canvas/CanvasFocusRequest {
 	public fun <init> ()V
 	public final fun getDocumentId ()Ljava/lang/String;
 	public final fun setDocumentId (Ljava/lang/String;)V
-}
-
-public final class ca/oculair/baken/ui/canvas/CanvasFocusRequestKt {
-	public static final fun getLocalCanvasFocusRequest ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public final class ca/oculair/baken/ui/canvas/CanvasFormattingBarKt {
@@ -224,10 +216,6 @@ public final class ca/oculair/baken/ui/canvas/CanvasSamples {
 	public final fun getDailyLoopJson ()Ljava/lang/String;
 }
 
-public final class ca/oculair/baken/ui/canvas/CanvasSessionRegistryLocalKt {
-	public static final fun getLocalCanvasSessionRegistry ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-}
-
 public final class ca/oculair/baken/ui/canvas/CanvasTableBlock {
 	public static final field $stable I
 	public static final field INSTANCE Lca/oculair/baken/ui/canvas/CanvasTableBlock;
@@ -307,11 +295,9 @@ public final class ca/oculair/baken/ui/canvas/library/CanvasLibraryNoticeKt {
 
 public final class ca/oculair/baken/ui/canvas/mount/ConversationCanvasFrameKt {
 	public static final fun ConversationCanvasFrame (Lca/oculair/baken/data/canvas/mount/client/ConversationCanvasTarget;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
-	public static final fun getLocalConversationCanvasPicker ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public final class ca/oculair/baken/ui/canvas/notes/NotebookNoteViewerKt {
-	public static final fun getNOTEBOOK_NOTE_VIEWER_ID ()Ljava/lang/String;
 	public static final fun notebookCanvasViewers (Lca/oculair/baken/data/canvas/CanvasNotebookIdentity;Lca/oculair/baken/data/canvas/notes/NotebookNoteBackend;)Lca/oculair/baken/ui/canvas/plugin/CanvasDocumentViewerRegistry;
 	public static final fun notebookNoteViewer (Lca/oculair/baken/data/canvas/CanvasNotebookIdentity;Lca/oculair/baken/data/canvas/notes/NotebookNoteBackend;)Lca/oculair/baken/ui/canvas/plugin/CanvasDocumentViewer;
 }
@@ -633,16 +619,6 @@ public final class ca/oculair/baken/ui/canvas/plugin/PluginViewSession {
 	public final fun readPage (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class ca/oculair/baken/ui/chat/AgentActivity : java/lang/Enum {
-	public static final field Error Lca/oculair/baken/ui/chat/AgentActivity;
-	public static final field Firing Lca/oculair/baken/ui/chat/AgentActivity;
-	public static final field Idle Lca/oculair/baken/ui/chat/AgentActivity;
-	public static final field Working Lca/oculair/baken/ui/chat/AgentActivity;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/ui/chat/AgentActivity;
-	public static fun values ()[Lca/oculair/baken/ui/chat/AgentActivity;
-}
-
 public final class ca/oculair/baken/ui/chat/AgentIdentity {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
@@ -776,7 +752,6 @@ public final class ca/oculair/baken/ui/chat/subagents/ActiveSubagent$Status : ja
 }
 
 public final class ca/oculair/baken/ui/chat/subagents/ActiveSubagentKt {
-	public static final fun isHiddenReflection (Lca/oculair/baken/ui/chat/subagents/ActiveSubagent;)Z
 	public static final fun toActiveSubagent (Lca/oculair/baken/data/model/SubagentEntry;)Lca/oculair/baken/ui/chat/subagents/ActiveSubagent;
 	public static final fun toActiveSubagentStatus (Ljava/lang/String;)Lca/oculair/baken/ui/chat/subagents/ActiveSubagent$Status;
 	public static final fun withLingeringTerminals (Lkotlinx/collections/immutable/ImmutableList;J)Lkotlinx/collections/immutable/ImmutableList;
@@ -796,7 +771,6 @@ public final class ca/oculair/baken/ui/chat/subagents/ActiveSubagentRingsTags {
 public final class ca/oculair/baken/ui/chat/subagents/BackgroundTasksPanelKt {
 	public static final fun BackgroundTasksSidePane (Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun BackgroundTasksToggle (ILkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
-	public static final fun backgroundTasksLabel (I)Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/ui/chat/subagents/BackgroundTasksTags {
@@ -850,13 +824,11 @@ public final class ca/oculair/baken/ui/chat/subagents/SubagentDualViewHolder {
 
 public final class ca/oculair/baken/ui/chat/subagents/SubagentDualViewKt {
 	public static final fun SubagentDualViewFrame (Lca/oculair/baken/ui/chat/subagents/SubagentDualViewBinding;Landroidx/compose/ui/Modifier;Lca/oculair/baken/ui/chat/subagents/SubagentDualViewOptions;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
-	public static final fun rememberSubagentDualViewHolder-xVVz2Uc (Ljava/lang/String;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/chat/subagents/SubagentDualViewHolder;
 }
 
 public final class ca/oculair/baken/ui/chat/subagents/SubagentDualViewOpenersKt {
 	public static final fun conversationOpener (Lca/oculair/baken/ui/chat/subagents/SubagentDualViewHolder;Lkotlin/jvm/functions/Function0;)Lkotlin/jvm/functions/Function2;
 	public static final fun openDispatchOr (Lca/oculair/baken/ui/chat/subagents/SubagentDualViewBinding;Ljava/util/List;Lca/oculair/baken/data/subagents/SubagentDispatchTarget;Lkotlin/jvm/functions/Function0;)V
-	public static final fun openExternalDispatch-rT-AMoU (Lca/oculair/baken/ui/chat/subagents/SubagentDualViewHolder;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
 	public static final fun rosterOpener (Lca/oculair/baken/ui/chat/subagents/SubagentDualViewHolder;Lkotlin/jvm/functions/Function0;)Lkotlin/jvm/functions/Function1;
 	public static synthetic fun rosterOpener$default (Lca/oculair/baken/ui/chat/subagents/SubagentDualViewHolder;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lkotlin/jvm/functions/Function1;
 }
@@ -1191,10 +1163,6 @@ public final class ca/oculair/baken/ui/chat/surface/timeline/ChatTimelineSnapsho
 	public static final fun ChatTimelineSnapshot (Lca/oculair/baken/ui/chat/render/ChatUiState;Lca/oculair/baken/ui/chat/session/ChatActions;Landroidx/compose/ui/Modifier;Lca/oculair/baken/ui/chat/surface/ChatSurfaceAppearance;Landroidx/compose/runtime/Composer;II)V
 }
 
-public final class ca/oculair/baken/ui/chat/surface/timeline/OpeningPresentationKt {
-	public static final fun releaseOpeningPresentation (Lkotlinx/coroutines/Job;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
 public final class ca/oculair/baken/ui/chat/surface/timeline/PendingToolAnnouncementKt {
 	public static final fun PendingToolAnnouncementEffect (Ljava/util/List;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
 }
@@ -1293,19 +1261,6 @@ public final class ca/oculair/baken/ui/chat/voice/VoiceCardSwitch {
 	public final fun getSet ()Lkotlin/jvm/functions/Function1;
 }
 
-public final class ca/oculair/baken/ui/chat/voice/VoiceModeHandle {
-	public static final field $stable I
-	public final fun getController ()Lca/oculair/baken/data/voice/session/VoiceModeController;
-	public final fun getSetupOpen ()Z
-	public final fun press ()V
-	public final fun setSetupOpen (Z)V
-}
-
-public final class ca/oculair/baken/ui/chat/voice/VoiceModeKt {
-	public static final fun getLocalVoiceMode ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-	public static final fun rememberVoiceSetupAccess (Lca/oculair/baken/data/storage/SecureSettingsStore;Lca/oculair/baken/data/voice/host/client/HostVoiceLink;Landroidx/compose/runtime/Composer;II)Lca/oculair/baken/ui/chat/voice/VoiceSetupAccess;
-}
-
 public final class ca/oculair/baken/ui/chat/voice/VoiceSetupAccess {
 	public static final field $stable I
 	public fun <init> (Lca/oculair/baken/data/voice/session/VoiceSetupStore;ZLca/oculair/baken/data/voice/local/LocalSpeechAvailability;Lca/oculair/baken/data/voice/host/client/SharedVoiceSetup;Lca/oculair/baken/data/voice/session/choice/WakeWordProvider;Lkotlin/jvm/functions/Function2;Lca/oculair/baken/data/voice/routing/VoiceRoutingSettings;Lca/oculair/baken/ui/chat/voice/VoiceSetupHost;Lkotlin/jvm/functions/Function2;)V
@@ -1341,13 +1296,6 @@ public final class ca/oculair/baken/ui/components/LettaInlineErrorKt {
 
 public final class ca/oculair/baken/ui/components/LettaPopupMenuKt {
 	public static final fun LettaPopupMenu (ZLkotlin/jvm/functions/Function0;Ljava/util/List;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
-}
-
-public final class ca/oculair/baken/ui/components/LettaRefreshTags {
-	public static final field $stable I
-	public static final field INDICATOR Ljava/lang/String;
-	public static final field INSTANCE Lca/oculair/baken/ui/components/LettaRefreshTags;
-	public static final field PULL Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/ui/components/LettaRefreshableKt {
@@ -1437,23 +1385,6 @@ public final class ca/oculair/baken/ui/components/foundation/LettaClickableKt {
 
 public final class ca/oculair/baken/ui/components/foundation/LettaColorSwatchKt {
 	public static final fun LettaColorSwatch (Lca/oculair/baken/ui/components/foundation/LettaSwatch;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
-}
-
-public final class ca/oculair/baken/ui/components/foundation/LettaEmptyContent {
-	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/graphics/vector/ImageVector;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/graphics/vector/ImageVector;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Landroidx/compose/ui/graphics/vector/ImageVector;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/graphics/vector/ImageVector;)Lca/oculair/baken/ui/components/foundation/LettaEmptyContent;
-	public static synthetic fun copy$default (Lca/oculair/baken/ui/components/foundation/LettaEmptyContent;Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/graphics/vector/ImageVector;ILjava/lang/Object;)Lca/oculair/baken/ui/components/foundation/LettaEmptyContent;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getIcon ()Landroidx/compose/ui/graphics/vector/ImageVector;
-	public final fun getText ()Ljava/lang/String;
-	public final fun getTitle ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/ui/components/foundation/LettaMenuItem {
@@ -1597,31 +1528,6 @@ public final class ca/oculair/baken/ui/components/picker/LettaPickerSpec {
 	public final fun getTags ()Lca/oculair/baken/ui/components/picker/PickerTags;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class ca/oculair/baken/ui/components/picker/LettaPickerStrings {
-	public static final field $stable I
-	public static final field BACK Ljava/lang/String;
-	public static final field CLEAR_SEARCH Ljava/lang/String;
-	public static final field INSTANCE Lca/oculair/baken/ui/components/picker/LettaPickerStrings;
-	public static final field LOADING Ljava/lang/String;
-	public static final field NOTHING_HERE Ljava/lang/String;
-	public static final field SEARCH Ljava/lang/String;
-	public final fun noMatch (Ljava/lang/String;)Ljava/lang/String;
-}
-
-public final class ca/oculair/baken/ui/components/picker/LettaPickerTags {
-	public static final field $stable I
-	public static final field BACK Ljava/lang/String;
-	public static final field EMPTY Ljava/lang/String;
-	public static final field ERROR Ljava/lang/String;
-	public static final field INSTANCE Lca/oculair/baken/ui/components/picker/LettaPickerTags;
-	public static final field LIST Ljava/lang/String;
-	public static final field LOADING Ljava/lang/String;
-	public static final field ROOT Ljava/lang/String;
-	public static final field ROW_PREFIX Ljava/lang/String;
-	public static final field SEARCH Ljava/lang/String;
-	public static final field SECTION_PREFIX Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/ui/components/picker/PickMode : java/lang/Enum {
@@ -1923,37 +1829,6 @@ public final class ca/oculair/baken/ui/context/AgentContextCardDeps {
 	public final fun getReadings ()Lca/oculair/baken/data/context/ContextTokenReadings;
 }
 
-public final class ca/oculair/baken/ui/context/AgentContextFocus {
-	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;ZZ)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()Ljava/lang/String;
-	public final fun component6 ()Ljava/lang/Integer;
-	public final fun component7 ()Ljava/lang/Integer;
-	public final fun component8 ()Z
-	public final fun component9 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;ZZ)Lca/oculair/baken/ui/context/AgentContextFocus;
-	public static synthetic fun copy$default (Lca/oculair/baken/ui/context/AgentContextFocus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;ZZILjava/lang/Object;)Lca/oculair/baken/ui/context/AgentContextFocus;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAgentId ()Ljava/lang/String;
-	public final fun getConversationId ()Ljava/lang/String;
-	public final fun getEffort ()Ljava/lang/String;
-	public final fun getModelLabel ()Ljava/lang/String;
-	public final fun getModelScope ()Lca/oculair/baken/data/context/ModelChangeScope;
-	public final fun getModelValue ()Ljava/lang/String;
-	public final fun getModelWindowTokens ()Ljava/lang/Integer;
-	public final fun getPicksTargetConversation ()Z
-	public final fun getTurnRunning ()Z
-	public final fun getWindowTokens ()Ljava/lang/Integer;
-	public fun hashCode ()I
-	public final fun isDefaultConversation ()Z
-	public fun toString ()Ljava/lang/String;
-}
-
 public final class ca/oculair/baken/ui/context/AgentContextSession {
 	public static final field $stable I
 	public fun <init> (Lca/oculair/baken/data/context/ContextTokenReadings;Lca/oculair/baken/data/context/ContextBreakdownLoader;Lca/oculair/baken/data/context/limit/AgentContextRoutes;)V
@@ -2129,11 +2004,6 @@ public final class ca/oculair/baken/ui/host/LettaHoverCard {
 
 public final class ca/oculair/baken/ui/host/LettaIdiomKt {
 	public static final fun ProvideLettaIdiom (ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
-	public static final fun lettaIdiom (Lca/oculair/baken/ui/host/LettaInput;Z)Lca/oculair/baken/ui/host/LettaInput;
-}
-
-public final class ca/oculair/baken/ui/host/LettaIdiom_androidKt {
-	public static final fun rememberPrimaryPointer (Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/host/LettaInput;
 }
 
 public final class ca/oculair/baken/ui/host/LettaInput : java/lang/Enum {
@@ -2153,26 +2023,6 @@ public final class ca/oculair/baken/ui/host/LettaPaneButton {
 	public final fun getLabel ()Ljava/lang/String;
 	public final fun getOnClick ()Lkotlin/jvm/functions/Function0;
 	public final fun getTestTag ()Ljava/lang/String;
-}
-
-public final class ca/oculair/baken/ui/host/LettaPaneButtons {
-	public static final field $stable I
-	public fun <init> ()V
-	public fun <init> (Lca/oculair/baken/ui/host/LettaPaneButton;Lca/oculair/baken/ui/host/LettaPaneButton;Lca/oculair/baken/ui/host/LettaPaneButton;)V
-	public synthetic fun <init> (Lca/oculair/baken/ui/host/LettaPaneButton;Lca/oculair/baken/ui/host/LettaPaneButton;Lca/oculair/baken/ui/host/LettaPaneButton;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getConfirm ()Lca/oculair/baken/ui/host/LettaPaneButton;
-	public final fun getDismiss ()Lca/oculair/baken/ui/host/LettaPaneButton;
-	public final fun getExtra ()Lca/oculair/baken/ui/host/LettaPaneButton;
-}
-
-public final class ca/oculair/baken/ui/host/LettaPaneDefaults {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/host/LettaPaneDefaults;
-	public final fun getAlert ()Lkotlin/jvm/functions/Function4;
-	public final fun getDialog ()Lkotlin/jvm/functions/Function4;
-	public final fun getMenu ()Lkotlin/jvm/functions/Function5;
-	public final fun getPopover ()Lkotlin/jvm/functions/Function4;
-	public final fun getSheet ()Lkotlin/jvm/functions/Function4;
 }
 
 public abstract interface class ca/oculair/baken/ui/host/LettaPaneKind {
@@ -2254,16 +2104,6 @@ public final class ca/oculair/baken/ui/host/LettaPaneKind$Sheet : ca/oculair/bak
 
 public final class ca/oculair/baken/ui/host/LettaPaneKt {
 	public static final fun getLocalPaneWindowSemantics ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-}
-
-public final class ca/oculair/baken/ui/host/LettaPaneTags {
-	public static final field $stable I
-	public static final field ALERT Ljava/lang/String;
-	public static final field CONFIRM Ljava/lang/String;
-	public static final field DIALOG Ljava/lang/String;
-	public static final field INSTANCE Lca/oculair/baken/ui/host/LettaPaneTags;
-	public static final field POPOVER Ljava/lang/String;
-	public static final field SHEET Ljava/lang/String;
 }
 
 public abstract class ca/oculair/baken/ui/host/Overlay {
@@ -2501,10 +2341,6 @@ public abstract interface class ca/oculair/baken/ui/host/RowHoldDrag {
 	public abstract fun onStart ()V
 }
 
-public final class ca/oculair/baken/ui/host/RowHoldDragKt {
-	public static final fun getLocalRowHoldDrag ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-}
-
 public final class ca/oculair/baken/ui/host/purpose/PanePurpose : java/lang/Enum {
 	public static final field Form Lca/oculair/baken/ui/host/purpose/PanePurpose;
 	public static final field Info Lca/oculair/baken/ui/host/purpose/PanePurpose;
@@ -2691,34 +2527,12 @@ public final class ca/oculair/baken/ui/icons/LettaIcons {
 	public final fun getZoomOut ()Landroidx/compose/ui/graphics/vector/ImageVector;
 }
 
-public final class ca/oculair/baken/ui/image/ImageBitmapDecoder_androidKt {
-	public static final fun decodeImageBitmap ([B)Landroidx/compose/ui/graphics/ImageBitmap;
-}
-
-public final class ca/oculair/baken/ui/input/DefaultHandleCursors : ca/oculair/baken/ui/input/HandleCursors {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/input/DefaultHandleCursors;
-	public fun getGrab ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public fun getGrabbing ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public fun getMove ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public fun getNotAllowed ()Landroidx/compose/ui/input/pointer/PointerIcon;
-	public fun resize (Lca/oculair/baken/ui/input/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
-}
-
 public abstract interface class ca/oculair/baken/ui/input/HandleCursors {
 	public abstract fun getGrab ()Landroidx/compose/ui/input/pointer/PointerIcon;
 	public abstract fun getGrabbing ()Landroidx/compose/ui/input/pointer/PointerIcon;
 	public abstract fun getMove ()Landroidx/compose/ui/input/pointer/PointerIcon;
 	public abstract fun getNotAllowed ()Landroidx/compose/ui/input/pointer/PointerIcon;
 	public abstract fun resize (Lca/oculair/baken/ui/input/ResizeDirection;)Landroidx/compose/ui/input/pointer/PointerIcon;
-}
-
-public final class ca/oculair/baken/ui/input/HandleCursorsKt {
-	public static final fun horizontalResizePointerIcon ()Landroidx/compose/ui/input/pointer/PointerIcon;
-}
-
-public final class ca/oculair/baken/ui/input/HandleCursors_androidKt {
-	public static final fun getPlatformHandleCursors ()Lca/oculair/baken/ui/input/HandleCursors;
 }
 
 public final class ca/oculair/baken/ui/input/ResizeDirection : java/lang/Enum {
@@ -2969,7 +2783,6 @@ public final class ca/oculair/baken/ui/markdown/StreamingMarkdownParserKt {
 	public static final fun looksLikeMarkdownTable (Ljava/lang/String;)Z
 	public static final fun parseMarkdownTable (Ljava/lang/String;)Lca/oculair/baken/ui/markdown/ParsedMarkdownTable;
 	public static final fun partitionStreamingMarkdown (Ljava/lang/String;)Lca/oculair/baken/ui/markdown/StreamingMarkdownPartition;
-	public static final fun splitMarkdownBlocks (Ljava/lang/String;)Ljava/util/List;
 	public static final fun tailHasOpenBlockFence (Ljava/lang/String;)Z
 }
 
@@ -3024,7 +2837,6 @@ public abstract class ca/oculair/baken/ui/mascot/MascotEntry {
 	public static synthetic fun retarget$default (Lca/oculair/baken/ui/mascot/MascotEntry;Lca/oculair/baken/avatar/core/model/MascotIdentity;FILjava/lang/Object;)V
 	public final fun setGazeWorld (Lca/oculair/baken/avatar/core/gaze/GazeWorld;)V
 	public final fun setKeystrokes (I)V
-	public final fun setPlatformFacts (Lca/oculair/baken/ui/mascot/MascotPlatformFacts;)V
 	public final fun shownIdentity ()Lca/oculair/baken/avatar/core/model/MascotIdentity;
 	public final fun tickTo (J)V
 	protected abstract fun writeIdentity (Lca/oculair/baken/avatar/core/model/MascotIdentity;)V
@@ -3072,27 +2884,6 @@ public final class ca/oculair/baken/ui/mascot/MascotIdentityStoreKt {
 	public static final fun chosenMascotIdentity (Lca/oculair/baken/data/model/Agent;Ljava/lang/String;)Lca/oculair/baken/avatar/core/model/MascotIdentity;
 	public static final fun mascotIdentity (Lca/oculair/baken/data/model/Agent;)Lca/oculair/baken/avatar/core/model/MascotIdentity;
 	public static final fun resolveMascotIdentities (Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/storage/SecureSettingsStore;)Ljava/util/Map;
-	public static final fun resolveMascotIdentity (Ljava/lang/String;Lca/oculair/baken/data/model/Agent;Ljava/lang/String;)Lca/oculair/baken/avatar/core/model/MascotIdentity;
-}
-
-public abstract interface class ca/oculair/baken/ui/mascot/MascotMotionListener {
-	public abstract fun onLanded-9f_ko0I (Ljava/lang/String;F)V
-}
-
-public final class ca/oculair/baken/ui/mascot/MascotPlatformFacts {
-	public static final field $stable I
-	public fun <init> ()V
-	public fun <init> (ZZ)V
-	public synthetic fun <init> (ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Z
-	public final fun component2 ()Z
-	public final fun copy (ZZ)Lca/oculair/baken/ui/mascot/MascotPlatformFacts;
-	public static synthetic fun copy$default (Lca/oculair/baken/ui/mascot/MascotPlatformFacts;ZZILjava/lang/Object;)Lca/oculair/baken/ui/mascot/MascotPlatformFacts;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getPointerPresent ()Z
-	public final fun getReduceMotion ()Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/ui/mascot/MascotSlot {
@@ -3107,15 +2898,6 @@ public final class ca/oculair/baken/ui/mascot/MascotSlot {
 	public final fun getBounds ()Lca/oculair/baken/avatar/core/gaze/GazeRect;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class ca/oculair/baken/ui/mascot/MascotStage : java/lang/Enum {
-	public static final field AGENT_PANE_HERO Lca/oculair/baken/ui/mascot/MascotStage;
-	public static final field COMPOSER_COMPANION Lca/oculair/baken/ui/mascot/MascotStage;
-	public static final field WELCOME_HERO Lca/oculair/baken/ui/mascot/MascotStage;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/ui/mascot/MascotStage;
-	public static fun values ()[Lca/oculair/baken/ui/mascot/MascotStage;
 }
 
 public abstract interface class ca/oculair/baken/ui/mascot/MascotStillStore {
@@ -3146,20 +2928,15 @@ public final class ca/oculair/baken/ui/mascot/MascotTransport {
 	public fun <init> ()V
 	public fun <init> (Z)V
 	public synthetic fun <init> (ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun activeStage (Ljava/lang/String;)Lca/oculair/baken/ui/mascot/MascotStage;
 	public final fun bodyOf-hHMPapI (Ljava/lang/String;)Lca/oculair/baken/avatar/core/body/MascotBody;
 	public final fun getFollowsSeatRule ()Z
-	public final fun getMotionListener ()Lca/oculair/baken/ui/mascot/MascotMotionListener;
 	public final fun getRigCarriesBody ()Z
 	public final fun preview (Ljava/lang/String;Lca/oculair/baken/avatar/core/model/MascotIdentity;)V
 	public final fun rest (Ljava/lang/String;)V
-	public final fun setMotionListener (Lca/oculair/baken/ui/mascot/MascotMotionListener;)V
 	public final fun setRigCarriesBody (Z)V
-	public final fun transportTo (Ljava/lang/String;Lca/oculair/baken/ui/mascot/MascotStage;)V
 }
 
 public final class ca/oculair/baken/ui/mascot/MascotTransport$Companion {
-	public final fun activeStage (Ljava/util/Set;Lca/oculair/baken/ui/mascot/MascotStage;)Lca/oculair/baken/ui/mascot/MascotStage;
 }
 
 public final class ca/oculair/baken/ui/mascot/MascotTransportKt {
@@ -3268,22 +3045,6 @@ public final class ca/oculair/baken/ui/pairing/InstallAndPairCardKt {
 	public static final fun approveJoinActions (Lca/oculair/baken/data/pairing/join/machine/JoinApproval;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/ui/pairing/ApproveJoinActions;
 	public static final fun pairingScanActions (Lca/oculair/baken/data/pairing/PairingFlow;Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/pairing/join/machine/JoinApproval;Lkotlin/jvm/functions/Function0;)Lca/oculair/baken/ui/pairing/PairingScanActions;
 	public static final fun pairingScanActions (Lca/oculair/baken/data/pairing/PairingFlow;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;)Lca/oculair/baken/ui/pairing/PairingScanActions;
-}
-
-public final class ca/oculair/baken/ui/pairing/InviteScopeSummary {
-	public static final field $stable I
-	public fun <init> (Ljava/util/List;ZJ)V
-	public final fun component1 ()Ljava/util/List;
-	public final fun component2 ()Z
-	public final fun component3 ()J
-	public final fun copy (Ljava/util/List;ZJ)Lca/oculair/baken/ui/pairing/InviteScopeSummary;
-	public static synthetic fun copy$default (Lca/oculair/baken/ui/pairing/InviteScopeSummary;Ljava/util/List;ZJILjava/lang/Object;)Lca/oculair/baken/ui/pairing/InviteScopeSummary;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAgentNames ()Ljava/util/List;
-	public final fun getAllowSettings ()Z
-	public final fun getTtlMs ()J
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/ui/pairing/Nearby {
@@ -3443,7 +3204,6 @@ public final class ca/oculair/baken/ui/pairing/PairingStrings {
 	public static final field VERIFYING_TITLE Ljava/lang/String;
 	public final fun accepted (Lca/oculair/baken/data/pairing/PairedDevice;)Ljava/lang/String;
 	public final fun access (Lca/oculair/baken/data/pairing/DeviceAccess;)Ljava/lang/String;
-	public final fun accessSummary (Lca/oculair/baken/ui/pairing/InviteScopeSummary;)Ljava/lang/String;
 	public final fun agentScope (Lca/oculair/baken/data/pairing/PairedDevice;)Ljava/lang/String;
 	public final fun countdown-EED-Bjw (J)Ljava/lang/String;
 	public final fun countdownAnnouncement-EED-Bjw (J)Ljava/lang/String;
@@ -3461,10 +3221,6 @@ public final class ca/oculair/baken/ui/pairing/PairingStrings {
 	public final fun trustExpiresLine-EED-Bjw (J)Ljava/lang/String;
 	public final fun trustHostLine (Lca/oculair/baken/data/pairing/PairingState$ConfirmHost;)Ljava/lang/String;
 	public final fun trustTitle (Lca/oculair/baken/data/pairing/PairingState$ConfirmHost;)Ljava/lang/String;
-}
-
-public final class ca/oculair/baken/ui/pairing/PairingStringsKt {
-	public static final fun getDisplayName (Lca/oculair/baken/data/pairing/PairedDevice;)Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/ui/pairing/ScanCamera {
@@ -3611,10 +3367,6 @@ public final class ca/oculair/baken/ui/search/LettaSearchChipRow {
 	public final fun getExclusive ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class ca/oculair/baken/ui/search/LettaSearchChipTagsKt {
-	public static final fun messageSearchChipRows (Lca/oculair/baken/data/search/MessageSearchCapabilities;Lca/oculair/baken/data/search/MessageSearchSelection;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
 }
 
 public final class ca/oculair/baken/ui/search/LettaSearchConfig {
@@ -3867,10 +3619,6 @@ public final class ca/oculair/baken/ui/settings/HostAppearanceBindingKt {
 	public static final fun rememberHostAppearanceSettings (Lca/oculair/baken/data/shellstate/HostAppearance;ZLandroidx/compose/runtime/Composer;II)Lca/oculair/baken/data/settings/AppearanceSettings;
 }
 
-public final class ca/oculair/baken/ui/settings/HostAppearanceBinding_androidKt {
-	public static final fun wallpaperColoursSupported ()Z
-}
-
 public final class ca/oculair/baken/ui/settings/SavedBackends {
 	public static final field $stable I
 	public fun <init> (Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
@@ -4041,7 +3789,6 @@ public final class ca/oculair/baken/ui/share/OutgoingSharesKt {
 public final class ca/oculair/baken/ui/shell/FirstUsableContentKt {
 	public static final fun ReportFirstUsableContent-NcHsxvU (ZJLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ReportShellFirstUsable (Lca/oculair/baken/data/shell/ShellDestination;Lca/oculair/baken/data/model/BackendConnectionStatus;ZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
-	public static final fun getFIRST_USABLE_TIMEOUT ()J
 }
 
 public final class ca/oculair/baken/ui/shell/FirstUsableReason : java/lang/Enum {
@@ -4130,25 +3877,7 @@ public final class ca/oculair/baken/ui/shell/ShellDrawerLibrary {
 }
 
 public final class ca/oculair/baken/ui/shell/ShellFloatingChromeInsetKt {
-	public static final fun belowFloatingChrome (Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/Modifier;
 	public static final fun getLocalShellFloatingChromeInset ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-}
-
-public final class ca/oculair/baken/ui/shell/ShellHold {
-	public static final field $stable I
-	public fun <init> (Lkotlin/jvm/functions/Function0;Lca/oculair/baken/ui/host/RowHoldDrag;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lca/oculair/baken/ui/host/RowHoldDrag;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Lkotlin/jvm/functions/Function0;
-	public final fun component2 ()Lca/oculair/baken/ui/host/RowHoldDrag;
-	public final fun component3 ()Lkotlin/jvm/functions/Function0;
-	public final fun copy (Lkotlin/jvm/functions/Function0;Lca/oculair/baken/ui/host/RowHoldDrag;Lkotlin/jvm/functions/Function0;)Lca/oculair/baken/ui/shell/ShellHold;
-	public static synthetic fun copy$default (Lca/oculair/baken/ui/shell/ShellHold;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/ui/host/RowHoldDrag;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lca/oculair/baken/ui/shell/ShellHold;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getHold ()Lca/oculair/baken/ui/host/RowHoldDrag;
-	public final fun getOnHeldRelease ()Lkotlin/jvm/functions/Function0;
-	public final fun getOnLongPress ()Lkotlin/jvm/functions/Function0;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/ui/shell/ShellNavDrawerActions {
@@ -4251,7 +3980,6 @@ public final class ca/oculair/baken/ui/shell/ShellPageDeps {
 
 public final class ca/oculair/baken/ui/shell/ShellPageKt {
 	public static final fun ShellPage (Lca/oculair/baken/data/shell/ShellDestination;Lca/oculair/baken/ui/shell/ShellPageDeps;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
-	public static final fun getEmptyShellPage ()Lca/oculair/baken/ui/shell/ShellPageContent;
 	public static final fun getLocalShellPageFramed ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun shellHomePage (Lca/oculair/baken/data/home/HomePageState;Lca/oculair/baken/ui/shell/pages/home/HomePageCallbacks;Lca/oculair/baken/ui/shell/pages/home/HomePageOptions;)Lca/oculair/baken/ui/shell/ShellPageContent;
 	public static synthetic fun shellHomePage$default (Lca/oculair/baken/data/home/HomePageState;Lca/oculair/baken/ui/shell/pages/home/HomePageCallbacks;Lca/oculair/baken/ui/shell/pages/home/HomePageOptions;ILjava/lang/Object;)Lca/oculair/baken/ui/shell/ShellPageContent;
@@ -4275,11 +4003,6 @@ public final class ca/oculair/baken/ui/shell/ShellRowMenusKt {
 
 public final class ca/oculair/baken/ui/shell/ShellWorkspaceBindingKt {
 	public static final fun SyncShellWorkspace (Lca/oculair/baken/data/shell/ShellWorkspaceState;Lca/oculair/baken/ui/shell/ShellChatSelection;Landroidx/compose/runtime/Composer;I)V
-	public static final fun navDrawerActions (Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;Lkotlin/jvm/functions/Function0;)Lca/oculair/baken/ui/shell/ShellNavDrawerActions;
-	public static final fun navDrawerInput (Lca/oculair/baken/data/shell/ShellWorkspaceState;Ljava/util/List;Lca/oculair/baken/ui/shell/ShellDrawerConversations;Lca/oculair/baken/ui/shell/ShellDrawerLibrary;)Lca/oculair/baken/ui/shell/ShellNavDrawerInput;
-	public static synthetic fun navDrawerInput$default (Lca/oculair/baken/data/shell/ShellWorkspaceState;Ljava/util/List;Lca/oculair/baken/ui/shell/ShellDrawerConversations;Lca/oculair/baken/ui/shell/ShellDrawerLibrary;ILjava/lang/Object;)Lca/oculair/baken/ui/shell/ShellNavDrawerInput;
-	public static final fun navDrawerState (Lca/oculair/baken/data/shell/ShellWorkspaceState;Ljava/util/List;Lkotlin/time/Instant;Lca/oculair/baken/ui/shell/ShellDrawerConversations;Lca/oculair/baken/ui/shell/ShellDrawerLibrary;)Lca/oculair/baken/ui/shell/ShellNavDrawerState;
-	public static synthetic fun navDrawerState$default (Lca/oculair/baken/data/shell/ShellWorkspaceState;Ljava/util/List;Lkotlin/time/Instant;Lca/oculair/baken/ui/shell/ShellDrawerConversations;Lca/oculair/baken/ui/shell/ShellDrawerLibrary;ILjava/lang/Object;)Lca/oculair/baken/ui/shell/ShellNavDrawerState;
 	public static final fun rememberShellWorkspaceState (Lca/oculair/baken/data/shell/ShellDestination;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/data/shell/ShellWorkspaceState;
 }
 
@@ -4535,17 +4258,6 @@ public final class ca/oculair/baken/ui/shell/header/ShellSearchContext {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ca/oculair/baken/ui/shell/header/ShellSearchFilters {
-	public static final field $stable I
-	public fun <init> ()V
-	public final fun filterToAgent (Lca/oculair/baken/ui/shell/header/ShellSearchContext;)Z
-	public final fun getMessage ()Lca/oculair/baken/data/search/MessageSearchSelection;
-	public final fun getScopeId ()Ljava/lang/String;
-	public final fun setFilterToAgent (Z)V
-	public final fun setMessage (Lca/oculair/baken/data/search/MessageSearchSelection;)V
-	public final fun setScopeId (Ljava/lang/String;)V
-}
-
 public final class ca/oculair/baken/ui/shell/header/UnifiedSearchDestination {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
@@ -4612,7 +4324,6 @@ public final class ca/oculair/baken/ui/shell/header/UnifiedSearchQuery {
 
 public final class ca/oculair/baken/ui/shell/header/UnifiedSearchResultsKt {
 	public static final fun rememberConversationMessageIndex (Ljava/util/List;Lca/oculair/baken/data/search/ConversationMessageReader;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/data/search/MessageSearchSource;
-	public static final fun rememberUnifiedSearchSections (Lca/oculair/baken/ui/shell/header/UnifiedSearchQuery;Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;Landroidx/compose/runtime/Composer;I)Ljava/util/List;
 }
 
 public final class ca/oculair/baken/ui/shell/header/UnifiedSearchSources {
@@ -4812,18 +4523,6 @@ public final class ca/oculair/baken/ui/shell/pages/ShellLibraryControllers {
 
 public final class ca/oculair/baken/ui/shell/pages/ShellLibraryControllersKt {
 	public static final fun rememberShellLibraryControllers (Lca/oculair/baken/data/session/SessionRepositoryGraphProvider;Lca/oculair/baken/ui/shell/pages/ShellLibrarySources;Lkotlinx/coroutines/CoroutineScope;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/pages/ShellLibraryControllers;
-}
-
-public final class ca/oculair/baken/ui/shell/pages/ShellLibraryFactory {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/shell/pages/ShellLibraryFactory;
-	public final fun channels (Lca/oculair/baken/data/session/SessionRepositoryGraphProvider;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/channel/ChannelsPageController;
-	public final fun home (Lca/oculair/baken/data/session/SessionRepositoryGraphProvider;Lca/oculair/baken/data/storage/SecureSettingsStore;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/home/HomePageController;
-	public final fun memory (Lca/oculair/baken/data/session/SessionRepositoryGraphProvider;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/memory/graph/MemoryPageController;
-	public final fun scheduleFleet (Lca/oculair/baken/data/session/SessionRepositoryGraph;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/schedules/fleet/ScheduleFleetController;
-	public final fun schedules (Lca/oculair/baken/data/session/SessionRepositoryGraph;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/schedules/ScheduleLibraryController;
-	public final fun skills (Lca/oculair/baken/data/session/SessionRepositoryGraph;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/skills/SkillsCatalogController;
-	public final fun tools (Lca/oculair/baken/data/session/SessionRepositoryGraph;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/tools/ToolLibraryController;
 }
 
 public final class ca/oculair/baken/ui/shell/pages/ShellLibrarySources {
@@ -5112,18 +4811,6 @@ public final class ca/oculair/baken/ui/shell/pages/workspace/WorkspaceFiles {
 	public final fun getViewer ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
-public final class ca/oculair/baken/ui/shell/palette/CommandPaletteTags {
-	public static final field $stable I
-	public static final field AMBIENT Ljava/lang/String;
-	public static final field INSTANCE Lca/oculair/baken/ui/shell/palette/CommandPaletteTags;
-	public static final field KEYS Ljava/lang/String;
-	public static final field PANE Ljava/lang/String;
-	public static final field QUICK_QUERY Ljava/lang/String;
-	public static final field ROW_PREFIX Ljava/lang/String;
-	public static final field SEARCH Ljava/lang/String;
-	public static final field SEARCHING Ljava/lang/String;
-}
-
 public final class ca/oculair/baken/ui/shell/palette/QuickQueryActions {
 	public static final field $stable I
 	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
@@ -5291,12 +4978,6 @@ public final class ca/oculair/baken/ui/shell/rail/ShellRailMapping {
 	public final fun recency (Ljava/lang/String;)Lkotlin/time/Instant;
 }
 
-public final class ca/oculair/baken/ui/shell/scaffold/LettaPageScaffoldDefaults {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/shell/scaffold/LettaPageScaffoldDefaults;
-	public final fun getInsets (Landroidx/compose/runtime/Composer;I)Landroidx/compose/foundation/layout/WindowInsets;
-}
-
 public final class ca/oculair/baken/ui/shell/scaffold/LettaPageScaffoldKt {
 	public static final fun LettaPageScaffold-mxsUjTo (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;JLandroidx/compose/foundation/layout/WindowInsets;Landroidx/compose/foundation/layout/WindowInsets;ZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 }
@@ -5445,11 +5126,6 @@ public final class ca/oculair/baken/ui/shell/shortcuts/ShortcutHub {
 	public final fun getInTextInput ()Z
 	public final fun getTextInputs ()I
 	public final fun setBinding (Lca/oculair/baken/ui/shell/shortcuts/ShellShortcutBinding;)V
-}
-
-public final class ca/oculair/baken/ui/shell/shortcuts/ShortcutHubKt {
-	public static final fun getLocalShortcutHub ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-	public static final fun shortcutTextInput (Landroidx/compose/ui/Modifier;)Landroidx/compose/ui/Modifier;
 }
 
 public final class ca/oculair/baken/ui/shell/shortcuts/ShortcutKeystroke {
@@ -5924,13 +5600,6 @@ public final class ca/oculair/baken/ui/shell/sidebar/ShellRenameChatDialogKt {
 	public static final fun ShellRenameChatDialog (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
 }
 
-public final class ca/oculair/baken/ui/shell/sidebar/ShellRenameChatDialogTags {
-	public static final field $stable I
-	public static final field FIELD Ljava/lang/String;
-	public static final field INSTANCE Lca/oculair/baken/ui/shell/sidebar/ShellRenameChatDialogTags;
-	public static final field SAVE Ljava/lang/String;
-}
-
 public final class ca/oculair/baken/ui/shell/sidebar/ShellSidebarInput {
 	public static final field $stable I
 	public fun <init> (Lca/oculair/baken/ui/shell/sidebar/ShellPanelAgent;Lca/oculair/baken/data/lens/WorkPlayMode;ZLca/oculair/baken/data/lens/LensDestination;ZLca/oculair/baken/ui/shell/sidebar/ShellArchiveFilter;Ljava/util/List;Ljava/util/List;Lca/oculair/baken/ui/shell/sidebar/ShellConversationMarks;Lca/oculair/baken/ui/shell/sidebar/ShellChatOptionsState;Ljava/util/List;Lca/oculair/baken/data/model/CanvasId;Ljava/util/Set;)V
@@ -6165,15 +5834,9 @@ public final class ca/oculair/baken/ui/shell/workspace/ShellDocumentModuleKt {
 }
 
 public final class ca/oculair/baken/ui/shell/workspace/ShellFleetListsKt {
-	public static final fun fleetPaletteDestinations-Q-EyjAo (Lca/oculair/baken/data/lens/WorkPlayMode;Ljava/lang/String;)Ljava/util/List;
-	public static synthetic fun fleetPaletteDestinations-Q-EyjAo$default (Lca/oculair/baken/data/lens/WorkPlayMode;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
 	public static final fun fleetSearchSources-PueUpLM (Ljava/util/List;Ljava/util/List;Ljava/lang/String;Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
 	public static synthetic fun fleetSearchSources-PueUpLM$default (Ljava/util/List;Ljava/util/List;Ljava/lang/String;Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;ILjava/lang/Object;)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
 	public static final fun fleetTabFor (Ljava/util/List;)Lkotlin/jvm/functions/Function1;
-}
-
-public final class ca/oculair/baken/ui/shell/workspace/ShellFloatingChromeKt {
-	public static final fun underFloatingChrome-3ABfNKs (Lca/oculair/baken/ui/chat/surface/ChatSurfacePlatform;F)Lca/oculair/baken/ui/chat/surface/ChatSurfacePlatform;
 }
 
 public final class ca/oculair/baken/ui/shell/workspace/ShellHistoryControls {
@@ -6206,7 +5869,6 @@ public final class ca/oculair/baken/ui/shell/workspace/ShellLayoutController {
 }
 
 public final class ca/oculair/baken/ui/shell/workspace/ShellLayoutControllerKt {
-	public static final fun getLocalShellLayoutAgentPort ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun rememberShellLayoutController (Lca/oculair/baken/data/model/LettaConfig;Lca/oculair/baken/data/storage/SecureSettingsStore;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/workspace/ShellLayoutController;
 }
 
@@ -6231,7 +5893,6 @@ public final class ca/oculair/baken/ui/shell/workspace/ShellMinimalHeader {
 public final class ca/oculair/baken/ui/shell/workspace/ShellOpenConversationContextKt {
 	public static final fun OpenConversationAgentContextCard-klFu1zk (Lca/oculair/baken/ui/shell/workspace/OpenConversationContextSession;Ljava/lang/String;Lca/oculair/baken/ui/shell/workspace/OpenConversation;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
 	public static final fun rememberOpenConversationChat (Lca/oculair/baken/ui/shell/workspace/OpenConversationContextSession;Lca/oculair/baken/ui/shell/workspace/OpenConversation;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/data/repository/modelcontrol/ModelPickerBinding;
-	public static final fun rememberOpenConversationModelPicker (Lca/oculair/baken/ui/shell/workspace/OpenConversationContextSession;Lca/oculair/baken/ui/shell/workspace/OpenConversation;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/data/repository/modelcontrol/ModelPickerBinding;
 }
 
 public final class ca/oculair/baken/ui/shell/workspace/ShellPairingModuleKt {
@@ -6328,12 +5989,10 @@ public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBindi
 
 public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBindingKt {
 	public static final fun rememberShellWorkspaceHeader (Lca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBinding;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderState;
-	public static final fun sidebarOverflow (Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;)Lca/oculair/baken/ui/shell/workspace/ShellSidebarOverflow;
 	public static final fun tabStripActions (Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;)Lca/oculair/baken/ui/components/tabs/LettaTabStripActions;
 }
 
 public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderKt {
-	public static final fun ShellSidebarToggleButton (Lca/oculair/baken/ui/shell/workspace/ShellSidebarControl;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ShellWorkspaceHeader-6a0pyJM (Lca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderState;Landroidx/compose/ui/Modifier;FLandroidx/compose/runtime/Composer;II)V
 	public static final fun barHeight-3ABfNKs (Lca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderState;F)F
 }
@@ -6734,7 +6393,6 @@ public final class ca/oculair/baken/ui/theme/SharedMaterialThemeKt {
 	public static final fun lettaCategoryPersona (Landroidx/compose/material3/ColorScheme;)J
 	public static final fun lettaColorScheme (ZZLca/oculair/baken/data/model/ThemePreset;)Landroidx/compose/material3/ColorScheme;
 	public static synthetic fun lettaColorScheme$default (ZZLca/oculair/baken/data/model/ThemePreset;ILjava/lang/Object;)Landroidx/compose/material3/ColorScheme;
-	public static final fun lettaCustomColors (Landroidx/compose/material3/ColorScheme;)Lca/oculair/baken/ui/theme/tokens/CustomColors;
 	public static final fun lettaUserBubble (Landroidx/compose/material3/ColorScheme;)J
 }
 
@@ -6858,65 +6516,8 @@ public final class ca/oculair/baken/ui/theme/tokens/CustomColors {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ca/oculair/baken/ui/theme/tokens/CustomColorsKt {
-	public static final fun getLocalLettaCustomColors ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-}
-
-public final class ca/oculair/baken/ui/theme/tokens/LettaAlphaTokens {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/theme/tokens/LettaAlphaTokens;
-	public static final field muted F
-}
-
-public final class ca/oculair/baken/ui/theme/tokens/LettaComponentDimens {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/theme/tokens/LettaComponentDimens;
-	public final fun getBeamCoreStroke-D9Ej5fM ()F
-	public final fun getBeamGlowCompact-D9Ej5fM ()F
-	public final fun getBeamGlowOrbit-D9Ej5fM ()F
-	public final fun getBeamGlowSweep-D9Ej5fM ()F
-	public final fun getBeamHaloStroke-D9Ej5fM ()F
-	public final fun getBeamMinGlowStroke-D9Ej5fM ()F
-	public final fun getEmptyStateIcon-D9Ej5fM ()F
-	public final fun getFloatingNoticeElevation-D9Ej5fM ()F
-	public final fun getSliderThumb-D9Ej5fM ()F
-	public final fun getSliderTrackHeight-D9Ej5fM ()F
-	public final fun getStatusDot-D9Ej5fM ()F
-	public final fun getStatusGlyphStroke-D9Ej5fM ()F
-	public final fun getSwatch-D9Ej5fM ()F
-	public final fun getSwatchSelectedStroke-D9Ej5fM ()F
-}
-
 public final class ca/oculair/baken/ui/theme/tokens/LettaContrastPreferenceKt {
 	public static final fun getLocalLettaHighContrast ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-}
-
-public final class ca/oculair/baken/ui/theme/tokens/LettaControlTokens {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/theme/tokens/LettaControlTokens;
-	public final fun getActionButton-D9Ej5fM ()F
-	public final fun getFieldHeight-D9Ej5fM ()F
-	public final fun getIcon-D9Ej5fM ()F
-	public final fun getIconButton-D9Ej5fM ()F
-	public final fun getIconButtonLg-D9Ej5fM ()F
-	public final fun getIconButtonSm-D9Ej5fM ()F
-	public final fun getIconSm-D9Ej5fM ()F
-	public final fun getMinTouchTarget-D9Ej5fM ()F
-	public final fun getSpinnerLg-D9Ej5fM ()F
-	public final fun getSpinnerMd-D9Ej5fM ()F
-	public final fun getSpinnerSm-D9Ej5fM ()F
-}
-
-public final class ca/oculair/baken/ui/theme/tokens/LettaMotionPreferenceKt {
-	public static final fun getLocalLettaReducedMotion ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-}
-
-public final class ca/oculair/baken/ui/theme/tokens/LettaRowDimens {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/theme/tokens/LettaRowDimens;
-	public static final field disabledAlpha F
-	public final fun getIcon-D9Ej5fM ()F
-	public final fun getSpacing-D9Ej5fM ()F
 }
 
 public final class ca/oculair/baken/ui/theme/tokens/LettaShapes {
@@ -6949,56 +6550,6 @@ public final class ca/oculair/baken/ui/theme/tokens/LettaStatusTone : java/lang/
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/ui/theme/tokens/LettaStatusTone;
 	public static fun values ()[Lca/oculair/baken/ui/theme/tokens/LettaStatusTone;
-}
-
-public final class ca/oculair/baken/ui/theme/tokens/LettaStrokeTokens {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/theme/tokens/LettaStrokeTokens;
-	public final fun getHairline-D9Ej5fM ()F
-	public final fun getSpinner-D9Ej5fM ()F
-	public final fun getSpinnerLg-D9Ej5fM ()F
-}
-
-public final class ca/oculair/baken/ui/theme/tokens/LettaSurfaceSizes {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/theme/tokens/LettaSurfaceSizes;
-	public static final field dropScrimAlpha F
-	public static final field inlineVideoAspectRatio F
-	public static final field mascotLoadingTrackAlpha F
-	public static final field mascotTileAlpha F
-	public static final field mascotTileSelectedAlpha F
-	public static final field resizeHandleAlpha F
-	public final fun getAgentPickerListMaxHeight-D9Ej5fM ()F
-	public final fun getBannerMaxWidth-D9Ej5fM ()F
-	public final fun getDropGlyph-D9Ej5fM ()F
-	public final fun getInlineMediaMaxHeight-D9Ej5fM ()F
-	public final fun getMascotGazeMinReach-D9Ej5fM ()F
-	public final fun getMascotPickerTile-D9Ej5fM ()F
-	public final fun getPairingResultGlyph-D9Ej5fM ()F
-	public final fun getRosterSwipeThreshold-D9Ej5fM ()F
-	public final fun getSelectionActionMinWidth-D9Ej5fM ()F
-	public final fun getSelectionToolbarShadow-D9Ej5fM ()F
-	public final fun getSelectionToolbarTonalElevation-D9Ej5fM ()F
-	public final fun getSidePaneMaxWidth-D9Ej5fM ()F
-	public final fun getSidePaneMinWidth-D9Ej5fM ()F
-	public final fun getSidePaneWidth-D9Ej5fM ()F
-	public final fun getSnackbarMaxWidth-D9Ej5fM ()F
-	public final fun getSnackbarSwipeThreshold-D9Ej5fM ()F
-	public final fun getWideContentGutter-D9Ej5fM ()F
-	public final fun getWideContentMaxWidth-D9Ej5fM ()F
-}
-
-public final class ca/oculair/baken/ui/theme/tokens/LettaTextAccents {
-	public static final field $stable I
-	public static final field INSTANCE Lca/oculair/baken/ui/theme/tokens/LettaTextAccents;
-	public final fun getBodySemibold (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
-	public final fun getBodySmallSemibold (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
-	public final fun getCodeDisplay (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
-	public final fun getLabelLargeRegular (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
-	public final fun getLabelMediumRegular (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
-	public final fun getLabelMediumSemibold (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
-	public final fun getMonogram (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
-	public final fun getTitleLargeSemibold (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/text/TextStyle;
 }
 
 public final class ca/oculair/baken/ui/theme/tokens/LettaTextStyles {
