@@ -24,7 +24,7 @@ import kotlinx.serialization.json.contentOrNull
  * Kept in `sharedLogic/commonMain` per the cardinal rule so Android reuses
  * the identical projection once its chat render lands.
  */
-object AgentMessageProvenanceProjection {
+internal object AgentMessageProvenanceProjection {
 
     private val json = Json { ignoreUnknownKeys = true }
 
