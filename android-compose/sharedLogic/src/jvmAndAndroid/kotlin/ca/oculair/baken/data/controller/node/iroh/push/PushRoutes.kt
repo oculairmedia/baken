@@ -17,7 +17,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
 /** Enrollment routes for a host that can deliver encrypted Web Push cards. */
-object PushRoutes {
+internal object PushRoutes {
     /**
      * [currentPairingGeneration] is the current persisted pairing generation for a peer with
      * chat access, or null if it is unknown or revoked. No caller can select another peer's slot.

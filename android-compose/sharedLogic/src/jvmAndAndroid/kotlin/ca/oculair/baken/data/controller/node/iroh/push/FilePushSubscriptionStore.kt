@@ -9,7 +9,7 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 
 /** Atomically stores one owner-only registration per paired endpoint. */
-class FilePushSubscriptionStore(stateDirectory: Path) : PushSubscriptionStore {
+internal class FilePushSubscriptionStore(stateDirectory: Path) : PushSubscriptionStore {
     private val file = stateDirectory.resolve("webpush-subscriptions.json")
 
     override fun get(peerEndpoint: String): WebPushSubscription? =

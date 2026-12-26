@@ -8,7 +8,7 @@ import java.util.Base64
 import kotlinx.serialization.Serializable
 
 /** A host's existing VAPID identity, created once while holding the state file's process lock. */
-class HostVapidKeyStore(stateDirectory: Path) {
+internal class HostVapidKeyStore(stateDirectory: Path) {
     private val file = stateDirectory.resolve("webpush-vapid.json")
     private val keys: VapidKeys by lazy {
         AtomicJsonFile.withProcessLock(file) {
