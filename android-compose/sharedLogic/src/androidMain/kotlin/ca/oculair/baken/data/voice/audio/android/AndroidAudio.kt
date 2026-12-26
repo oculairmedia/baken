@@ -49,7 +49,7 @@ enum class AndroidCaptureMode {
 }
 
 /** How an Android microphone is opened. */
-data class AndroidCaptureOptions(
+internal data class AndroidCaptureOptions(
     /** The capture path. */
     val mode: AndroidCaptureMode = AndroidCaptureMode.RECOGNITION,
     /** The input device. */
