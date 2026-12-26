@@ -208,7 +208,7 @@ internal const val STRAND_GUARD_REVISION_DELTA = 1024L
 
 data class TimelineLiveFence(val selection: TimelineEngineSelection, val requestId: TimelineRequestId)
 
-internal data class TimelineLivePublication(
+data class TimelineLivePublication(
     val fence: TimelineLiveFence,
     val block: TimelineLiveBlock,
     /** First durable revision able to carry this turn; only the sync writer can reach it. */
