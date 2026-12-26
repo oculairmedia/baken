@@ -78,7 +78,7 @@ interface JsonSchemaHooks {
  * problem is reported against the branch that was meant; without one, the instance must match
  * some branch. Keywords outside the vocabulary are ignored.
  */
-class JsonSchemaCheck(
+internal class JsonSchemaCheck(
     private val schema: JsonObject,
     private val discriminator: String? = null,
     private val hooks: JsonSchemaHooks = JsonSchemaHooks.Default,
