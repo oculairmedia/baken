@@ -112,7 +112,7 @@ internal fun MascotTransport.Flight.applyPose(scope: GraphicsLayerScope, seat: M
         scaleY = flightScale * enter * handoffScale * bodyY * exp(enterDeform)
         rotationZ = if (deform && !reducedMotion) body.rotationDegrees + flourish.tilt else 0f
         val entranceAlpha = if (reducedMotion) shown else (shown * ENTRANCE_ALPHA_RATE).coerceAtMost(1f)
-        alpha = entranceAlpha * handoffAlpha()
+        alpha = entranceAlpha * handoffAlpha() * seat.opacity()
         // Scaled about the feet, a smaller seat would drop the character's middle: lift it by the
         // unused height so the seat-to-seat scale stays centred, as it was before the body.
         translationY = -(1f - flightScale) * size.height / 2f

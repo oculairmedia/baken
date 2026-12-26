@@ -19,7 +19,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -28,7 +27,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import ca.oculair.baken.avatar.core.body.MascotEntrance
 import ca.oculair.baken.avatar.core.body.MascotBodyTune
 import ca.oculair.baken.ui.mascot.LocalMascotTransport
 import ca.oculair.baken.ui.mascot.MascotSeat
@@ -171,6 +169,7 @@ internal fun CompanionSeatOverlay(
     // lands on it: with no transport layer the seat draws the live mascot itself, and its
     // renderer's pointer filter, though it consumes nothing, is a hit that ends the page's hit test
     // here, so the head under it never saw its drag, tap or long press (letta-mobile-bglj6.1).
+    val opacity = { 1f - pageWeight().coerceIn(0f, 1f) * (1f - anchors.pageShown) }
     val takesInput = onClick != null || onEdit != null || onDockDrag != null
     Box(
         modifier
@@ -192,30 +191,19 @@ internal fun CompanionSeatOverlay(
                     // The seat keeps its one size and is scaled to the anchor's (the badge's is
                     // smaller): the renderer is never resized while the seat moves between them.
                     val scale = if (placeable.width > 0 && rect.width > 0f) rect.width / placeable.width else 1f
-                    // Where the page hides its companion (Touch, at rest) it fades and sinks away.
-                    // Gone, it is still placed, at no size: an unplaced seat would leave its last
-                    // bounds published (whole, under reduced motion), and the mascot layer would go
-                    // on drawing it there and taking its taps over the bar.
-                    val shown = (1f - pageWeight().coerceIn(0f, 1f) * (1f - anchors.pageShown)).coerceAtLeast(0f)
-                    // Fully hidden collapses to nothing so the mascot layer publishes no bounds
-                    // (TouchCompanionHiddenSeatTest). Appearing, it rises from the feet with one
-                    // overshoot and a half-height rise; going, it sinks back the same way
-                    // (letta-mobile-te3n1.3). Uniform: the layer reads the seat's bounds as a square.
-                    val appearScale = MascotEntrance.scale(shown)
+                    val shown = opacity()
+                    val appearScale = placement.appearance(shown)
                     placeable.placeWithLayer(
                         (rect.center.x - placeable.width / 2f - placement.origin.x).roundToInt(),
                         (rect.center.y - placeable.height / 2f - placement.origin.y).roundToInt(),
                     ) {
-                        transformOrigin = TransformOrigin(pivotFractionX = 0.5f, pivotFractionY = 1f)
                         scaleX = scale * appearScale
                         scaleY = scale * appearScale
-                        // Feet-pivot scale would drop the visual centre; lift by the unused
-                        // (1 - scale) so a smaller badge still sits on the anchor centre.
-                        translationY = ((1f - shown) - (1f - scale)) * placeable.height / 2f
                         alpha = shown
                     }
                 }
             },
+            opacity = opacity,
             onClick = onClick,
             onEdit = onEdit,
             onDrag = onDockDrag,
@@ -237,12 +225,17 @@ private class SeatPlacement(private val anchors: CompanionSeatAnchors, private v
     var handOff: (Rect) -> Unit = {}
     private var last: Rect? = null
 
+    // Even with motion off, collapse at zero so the invisible seat cannot intercept touches.
+    fun appearance(shown: Float): Float = if (animate || shown == 0f) shown else 1f
+
+    private fun canTravel(duringMorph: Boolean): Boolean = !duringMorph || anchors.pageShown > 0f
+
     fun rect(pageWeight: Float): Rect {
         // Where the page hides the character there is nowhere to travel to: it comes and goes at its docked spot.
         val weight = pageWeight.coerceIn(0f, 1f) * anchors.pageShown
         val page = anchors.page?.rect
         val duringMorph = page != null && pageWeight > 0f
-        val travels = !duringMorph || anchors.pageShown > 0f
+        val travels = canTravel(duringMorph)
         val docked = anchors.docked?.let { glide.shown(it, last, animate && travels, duringMorph, handOff) }
         val next = when {
             docked != null && page != null -> lerp(docked, page, weight)

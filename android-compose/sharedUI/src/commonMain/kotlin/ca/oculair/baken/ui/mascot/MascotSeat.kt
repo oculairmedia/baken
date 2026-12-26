@@ -176,6 +176,7 @@ fun MascotSeat(
      * [MascotTransport.followsSeatRule] (Android); any other layer draws live.
      */
     live: Boolean = true,
+    opacity: () -> Float = { 1f },
     empty: @Composable (MascotSeatVacancy) -> Unit,
 ) {
     val transport = LocalMascotTransport.current
@@ -196,8 +197,10 @@ fun MascotSeat(
     var layoutWidth by remember { mutableFloatStateOf(0f) }
     val seatKey = key?.takeIf { presence != SeatPresence.NoMascot }
     val inTransit = LocalMascotSeatInTransit.current
+    val currentOpacity by rememberUpdatedState(opacity)
+    val layerOpacity = remember { { currentOpacity() } }
     LaunchedEffect(transport, seatKey, bounds, layoutWidth, overscale, identity, live, inTransit) {
-        transport.publishSeat(seatKey, bounds) { MascotSeatInfo(it, overscale, identity, handlers, layoutWidth, live, inTransit) }
+        transport.publishSeat(seatKey, bounds) { MascotSeatInfo(it, overscale, identity, handlers, layoutWidth, live, inTransit, layerOpacity) }
     }
     Box(
         modifier = modifier.requiredSize(size).onGloballyPositioned {

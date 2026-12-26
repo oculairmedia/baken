@@ -107,6 +107,7 @@ internal data class MascotSeatInfo(
      * handoff in place.
      */
     val inTransit: Boolean = false,
+    val opacity: () -> Float = { 1f },
 ) {
     val onClick: (() -> Unit)? get() = handlers.onClick
     val onEdit: (() -> Unit)? get() = handlers.onEdit
