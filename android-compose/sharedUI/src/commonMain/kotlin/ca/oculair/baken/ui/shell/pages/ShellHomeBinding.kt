@@ -70,7 +70,7 @@ class ShellHomeFleet(
  * The fleet from backend [conversations] (hosts that list them straight from the backend: Android,
  * the browser): hidden ones dropped, and a conversation without an agent name named from [roster].
  */
-fun shellHomeFleet(
+internal fun shellHomeFleet(
     conversations: List<Conversation>,
     roster: List<Agent>,
     runningAgentIds: Set<String> = emptySet(),

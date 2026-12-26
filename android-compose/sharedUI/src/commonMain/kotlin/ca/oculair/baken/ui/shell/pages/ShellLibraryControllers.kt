@@ -193,7 +193,7 @@ private fun <T : AutoCloseable> StartedWhileComposed(controller: T, start: (T) -
  * set whenever the page opens or the agent changes.
  */
 @Composable
-fun ShellLibraryFocusEffects(controllers: ShellLibraryControllers, page: ShellPageKind, agent: AgentId?) {
+internal fun ShellLibraryFocusEffects(controllers: ShellLibraryControllers, page: ShellPageKind, agent: AgentId?) {
     LaunchedEffect(controllers.memory, page, agent) {
         if (page == ShellPageKind.Memory) controllers.memory.follow(agent)
     }
