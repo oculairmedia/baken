@@ -31,7 +31,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import kotlinx.coroutines.delay
 
 /** Inviter callbacks, grouped so the panel's signature stays small. */
-class PairDeviceActions(
+internal class PairDeviceActions(
     val onMint: (PairInviteRequest) -> Unit,
     val onNewCode: () -> Unit = {},
     /** Back to the scope form (also "Done" after a redemption). */
@@ -56,7 +56,7 @@ class PairDeviceActions(
 }
 
 /** One inviter render: the session state, the agents the form may offer, and the time it is drawn at. */
-class PairDeviceView(val state: PairInviteUiState, val agents: List<AgentChoice>, val nowMs: Long) {
+internal class PairDeviceView(val state: PairInviteUiState, val agents: List<AgentChoice>, val nowMs: Long) {
     val phase: InvitePhase get() = InvitePhases.of(state, nowMs)
 }
 
@@ -77,7 +77,7 @@ class PairDeviceBinding(
  * redeemed) above the paired-devices list. Stateless: [PairDeviceView.nowMs] is passed in.
  */
 @Composable
-fun PairDevicePanel(
+internal fun PairDevicePanel(
     view: PairDeviceView,
     actions: PairDeviceActions,
     modifier: Modifier = Modifier,
@@ -108,7 +108,7 @@ fun PairDevicePanel(
  * device shows up. Platforms only build the [PairDeviceBinding].
  */
 @Composable
-fun PairDeviceSessionPanel(binding: PairDeviceBinding, modifier: Modifier = Modifier) {
+internal fun PairDeviceSessionPanel(binding: PairDeviceBinding, modifier: Modifier = Modifier) {
     val session = binding.session
     val state by session.state.collectAsState()
     val nowMs = rememberTickingNow(binding.clock, active = state.invite != null)

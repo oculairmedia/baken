@@ -39,7 +39,7 @@ import ca.oculair.baken.ui.components.foundation.LettaSectionLabel
  * conversation by id, and the footnote says so.
  */
 @Composable
-fun PairedDevicesList(
+internal fun PairedDevicesList(
     state: PairInviteUiState,
     actions: PairDeviceActions,
     nowMs: Long,

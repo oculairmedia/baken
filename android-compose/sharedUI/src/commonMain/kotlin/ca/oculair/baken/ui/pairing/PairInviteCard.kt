@@ -59,7 +59,7 @@ data class AgentChoice(val id: String, val name: String)
  * Cancelled ("New code", never an auto-refresh) or Redeemed.
  */
 @Composable
-fun PairInviteCard(
+internal fun PairInviteCard(
     view: PairDeviceView,
     actions: PairDeviceActions,
     modifier: Modifier = Modifier,
