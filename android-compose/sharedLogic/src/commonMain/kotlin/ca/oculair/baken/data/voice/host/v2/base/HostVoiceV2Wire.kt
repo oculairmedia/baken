@@ -143,7 +143,7 @@ value class WakeModelId(
 /** Opaque version of the host's voice settings; changes on every write. */
 @JvmInline
 @Serializable
-value class VoiceSettingsRevision(
+internal value class VoiceSettingsRevision(
     /** The revision. */
     val value: String,
 ) {
@@ -153,7 +153,7 @@ value class VoiceSettingsRevision(
 /** Opaque version of the wake catalog. */
 @JvmInline
 @Serializable
-value class WakeCatalogRevision(
+internal value class WakeCatalogRevision(
     /** The revision. */
     val value: String,
 ) {
@@ -163,7 +163,7 @@ value class WakeCatalogRevision(
 /** The id of an auto-end proposal the host made. */
 @JvmInline
 @Serializable
-value class EndProposalId(
+internal value class EndProposalId(
     /** The id. */
     val value: String,
 ) {
@@ -176,7 +176,7 @@ value class EndProposalId(
  */
 @JvmInline
 @Serializable
-value class CallSample(
+internal value class CallSample(
     /** The sample count; never negative. */
     val value: Long,
 ) {
@@ -187,7 +187,7 @@ value class CallSample(
 
 /** A half-open range `[from, to)` of call samples. */
 @Serializable
-data class CallSampleRange(
+internal data class CallSampleRange(
     /** First sample in the range. */
     val from: CallSample,
     /** First sample after the range. */
@@ -222,7 +222,7 @@ open class WireEnumSerializer<E : Enum<E>>(
  * The failures only v2 adds; v1's codes ([ca.oculair.baken.data.voice.host.HostVoiceErrorCode]) keep their meaning.
  * [wire] is the exact `error` string, never extended; [voiceCode] is the voice loop's own code for it.
  */
-enum class HostVoiceV2ErrorCode(
+internal enum class HostVoiceV2ErrorCode(
     /** The `error` string on the wire. */
     val wire: String,
     /** Whether sending the same request again may succeed. */
