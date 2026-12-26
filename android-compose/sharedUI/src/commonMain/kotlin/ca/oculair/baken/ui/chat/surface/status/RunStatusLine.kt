@@ -12,6 +12,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -101,7 +102,11 @@ fun RunStatusLine(
 ) {
     var dismissed by remember { mutableStateOf(emptySet<String>()) }
     val commands = status.commands.filter { it.running || it.commandId !in dismissed }
-    val phase = phaseLabel(status).takeUnless { companionShowing && it is PhaseLabel.Fixed }
+    // The companion and runtime status clear independently. Do not reintroduce the
+    // same plain label between those clears; a new phase gets its own decision.
+    var covered by remember(status.phase) { mutableStateOf(false) }
+    if (companionShowing) SideEffect { covered = true }
+    val phase = phaseLabel(status).takeUnless { (companionShowing || covered) && it is PhaseLabel.Fixed }
     val hint = phaseHint(status)
     if (nothingToShow(phase, hint, status, commands)) return
     Column(
