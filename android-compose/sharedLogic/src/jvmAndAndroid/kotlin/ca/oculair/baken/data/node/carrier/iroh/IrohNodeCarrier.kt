@@ -47,7 +47,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Addresses are `iroh://<ticket>`, a bare ticket, `<node id hex>@host:port[,host:port]` or a bare node id hex. The
  * link's coroutines run in [scope]; the caller owns [endpoint] and closes it.
  */
-class IrohNodeCarrier(
+internal class IrohNodeCarrier(
     private val endpoint: Endpoint,
     private val scope: CoroutineScope,
     private val alpn: ByteArray = IrohAppServerTransportAdapter.DEFAULT_ALPN,
