@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 
 /** This device's standing for voice, as the host sees it. The host keys it by the paired peer. */
 @Serializable(with = DeviceStandingSerializer::class)
-enum class DeviceStanding(
+internal enum class DeviceStanding(
     /** The wire string. */
     val wire: String,
 ) {
@@ -26,12 +26,12 @@ enum class DeviceStanding(
 }
 
 /** Serializer for [DeviceStanding]. */
-object DeviceStandingSerializer :
+internal object DeviceStandingSerializer :
     WireEnumSerializer<DeviceStanding>("DeviceStanding", DeviceStanding.entries, { it.wire }, DeviceStanding.UNKNOWN)
 
 /** Why a device's standing changed. */
 @Serializable(with = DeviceChangeReasonSerializer::class)
-enum class DeviceChangeReason(
+internal enum class DeviceChangeReason(
     /** The wire string. */
     val wire: String,
 ) {
@@ -55,12 +55,12 @@ enum class DeviceChangeReason(
 }
 
 /** Serializer for [DeviceChangeReason]. */
-object DeviceChangeReasonSerializer :
+internal object DeviceChangeReasonSerializer :
     WireEnumSerializer<DeviceChangeReason>("DeviceChangeReason", DeviceChangeReason.entries, { it.wire }, DeviceChangeReason.UNKNOWN)
 
 /** `voice.v2.device.state` result and the body of the pushed [DeviceFrame]. */
 @Serializable
-data class DeviceState(
+internal data class DeviceState(
     /** This device's standing. */
     @SerialName("state") val state: DeviceStanding,
     /** The settings version, so a client knows when to re-read them. */
@@ -69,14 +69,14 @@ data class DeviceState(
 
 /** `voice.v2.device.select` params. */
 @Serializable
-data class DeviceSelectRequest(
+internal data class DeviceSelectRequest(
     /** True to take over from another active device; false fails with `voice.v2.standby`. The alpha sends true. */
     @SerialName("takeover") val takeover: Boolean = false,
 )
 
 /** The `voice_v2_device` frame the host pushes on the control channel when this device's standing changes. */
 @Serializable
-data class DeviceFrame(
+internal data class DeviceFrame(
     /** The frame type, `voice_v2_device`. */
     @SerialName("type") val type: String = HostVoiceV2Wire.DEVICE_FRAME_TYPE,
     /** The new standing. */
