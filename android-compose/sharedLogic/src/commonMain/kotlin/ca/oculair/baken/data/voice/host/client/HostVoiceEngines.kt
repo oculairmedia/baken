@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.catch
  * transcriber's do. Each request's purpose goes to the host, which turns it into the speech server's
  * cleanup hint.
  */
-class HostSpeechTranscriber(
+internal class HostSpeechTranscriber(
     private val endpoint: HostVoiceEndpoint,
     private val language: SpeechLanguage? = null,
     private val acknowledged: () -> Boolean,

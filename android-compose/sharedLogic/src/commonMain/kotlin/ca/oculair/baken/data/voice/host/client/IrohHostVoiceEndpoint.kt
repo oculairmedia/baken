@@ -63,7 +63,7 @@ import kotlin.time.Duration.Companion.seconds
  * Every failure is a [HostVoiceException]; a transport failure is [HostVoiceErrorCode.INTERNAL]. Nothing
  * here logs, and nothing it throws carries audio, words, the address or a key.
  */
-class IrohHostVoiceEndpoint(
+internal class IrohHostVoiceEndpoint(
     private val link: HostVoiceLink,
     private val speechIdle: Duration = DEFAULT_SPEECH_IDLE,
     private val busyBackoff: Duration = DEFAULT_BUSY_BACKOFF,

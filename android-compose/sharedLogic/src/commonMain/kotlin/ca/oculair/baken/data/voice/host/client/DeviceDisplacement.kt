@@ -30,7 +30,7 @@ fun HostVoiceLink.displacements(): Flow<Unit> = devicePushes.mapNotNull { push -
  * start and select the device while it is in flight; the caller compares the stamp with its current one and ignores a
  * confirmation that is older than the session it would end.
  */
-fun HostVoiceLink.confirmedDisplacements(stamp: () -> Long): Flow<Long> =
+internal fun HostVoiceLink.confirmedDisplacements(stamp: () -> Long): Flow<Long> =
     displacements().map { stamp() }.filter { !stillActive() }
 
 private suspend fun HostVoiceLink.stillActive(): Boolean {
