@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * command's program words. Every reader of shell calls (the step presenters, the meridian
  * recogniser) goes through here, so they agree on what ran.
  */
-object ShellTools {
+internal object ShellTools {
     /** Shell-tool names, lower-cased. */
     val NAMES: Set<String> = setOf(
         "bash", "shell", "run_shell_command", "shell_command", "local_shell",
@@ -59,19 +59,19 @@ object ShellTools {
 }
 
 /** The command's words from its program on: `NAME=value`, `env`, `exec`, … dropped. */
-fun ShellCommand.programWords(): List<String> = words.dropWhile { it.isPrefixWord() }
+internal fun ShellCommand.programWords(): List<String> = words.dropWhile { it.isPrefixWord() }
 
 /** Whether this word names a shell (`bash`, `/bin/sh`, …). */
-fun String.isShellProgram(): Boolean = substringAfterLast('/') in SHELLS
+internal fun String.isShellProgram(): Boolean = substringAfterLast('/') in SHELLS
 
 /** Whether this word is a shell's run-a-script flag (`-c`, `-lc`, `-ec`). */
-fun String.isShellScriptFlag(): Boolean = SCRIPT_FLAG.matches(this)
+internal fun String.isShellScriptFlag(): Boolean = SCRIPT_FLAG.matches(this)
 
 /** This word single-quoted when it needs it, so an argv re-reads as the same words. */
-fun String.shellQuoted(): String = if (SAFE_WORD.matches(this)) this else "'" + replace("'", "'\\''") + "'"
+private fun String.shellQuoted(): String = if (SAFE_WORD.matches(this)) this else "'" + replace("'", "'\\''") + "'"
 
 /** An argv's words as one script. */
-fun List<String>.asShellScript(): String = joinToString(" ") { it.shellQuoted() }
+internal fun List<String>.asShellScript(): String = joinToString(" ") { it.shellQuoted() }
 
 /** The string elements of a JSON array argv. */
 private fun List<JsonElement>.argvWords(): List<String> = mapNotNull { (it as? JsonPrimitive)?.content }
