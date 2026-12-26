@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve SweepResult schema. */
 @Serializable
-data class SweepResult(
+internal data class SweepResult(
     @SerialName("dry_run")
     val dryRun: Boolean,
     val swept: Int,

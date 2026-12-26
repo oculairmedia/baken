@@ -12,17 +12,17 @@ import kotlin.time.Duration.Companion.milliseconds
 enum class LcpSide { HOST, PLUGIN }
 
 /** The side opposite this one. */
-fun LcpSide.other(): LcpSide = if (this == LcpSide.HOST) LcpSide.PLUGIN else LcpSide.HOST
+internal fun LcpSide.other(): LcpSide = if (this == LcpSide.HOST) LcpSide.PLUGIN else LcpSide.HOST
 
 /** Whether a peer on [side] may receive a method travelling this way. */
-fun LcpDirection.deliversTo(side: LcpSide): Boolean = when (this) {
+internal fun LcpDirection.deliversTo(side: LcpSide): Boolean = when (this) {
     LcpDirection.HOST_TO_PLUGIN -> side == LcpSide.PLUGIN
     LcpDirection.PLUGIN_TO_HOST -> side == LcpSide.HOST
     LcpDirection.EITHER -> true
 }
 
 /** The spelling the reference doc uses for a direction. */
-val LcpDirection.label: String
+internal val LcpDirection.label: String
     get() = when (this) {
         LcpDirection.HOST_TO_PLUGIN -> "host->plugin"
         LcpDirection.PLUGIN_TO_HOST -> "plugin->host"
@@ -30,7 +30,7 @@ val LcpDirection.label: String
     }
 
 /** Whether the method is answered. */
-val LcpMethod.isRequest: Boolean get() = !notification
+internal val LcpMethod.isRequest: Boolean get() = !notification
 
 /** How long the receiver gets, or null for the peer's default. */
-val LcpMethod.deadline: Duration? get() = deadlineMillis?.milliseconds
+internal val LcpMethod.deadline: Duration? get() = deadlineMillis?.milliseconds

@@ -78,7 +78,7 @@ sealed interface CanvasRelayDecoded {
 }
 
 @Serializable
-data class CanvasRelayFrame(val v: Int, val message: CanvasRelayMessage)
+private data class CanvasRelayFrame(val v: Int, val message: CanvasRelayMessage)
 
 @Serializable
 sealed interface CanvasRelayMessage {

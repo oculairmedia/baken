@@ -71,7 +71,7 @@ interface CompactionRepository {
  * Tries this repository, then [fallback] when this one cannot compact at all
  * (e.g. the Iroh relay first, then a desktop's bundled App Server). Any other outcome stands.
  */
-fun CompactionRepository.orElse(fallback: CompactionRepository): CompactionRepository = object : CompactionRepository {
+internal fun CompactionRepository.orElse(fallback: CompactionRepository): CompactionRepository = object : CompactionRepository {
     override suspend fun compact(request: CompactionRequest): CompactionOutcome {
         val first = this@orElse.compact(request)
         return if (first == CompactionOutcome.Unsupported) fallback.compact(request) else first

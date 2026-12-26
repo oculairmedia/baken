@@ -59,34 +59,8 @@ value class MemFsCommitId(
     override fun toString(): String = value
 }
 
-/** Optional presentation metadata accompanying a virtual-memory file. */
-@Serializable
-data class MemFsMetadata(
-    /** Media type, or null when unknown. */
-    val mimeType: String? = null,
-    /** Optional human-readable explanation of the file. */
-    val description: String? = null,
-    /** Labels used to organize or discover the file. */
-    val tags: Set<String> = emptySet(),
-)
-
 /**
- * Text and metadata at a virtual path/revision; this value performs no I/O.
- */
-@Serializable
-data class MemFsFile(
-    /** Absolute virtual-memory location of this file. */
-    val path: MemFsPath,
-    /** Revision associated with this memory file or commit. */
-    val revision: MemFsRevision,
-    /** Text content at the stated revision. */
-    val content: String,
-    /** Presentation metadata stored with the text. */
-    val metadata: MemFsMetadata = MemFsMetadata(),
-)
-
-/**
- * Change marker for one path at a revision. Content is separate in [MemFsFile].
+ * Change marker for one path at a revision.
  */
 @Serializable
 data class MemFsCommit(

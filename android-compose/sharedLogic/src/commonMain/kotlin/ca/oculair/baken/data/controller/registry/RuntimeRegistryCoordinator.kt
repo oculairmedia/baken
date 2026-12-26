@@ -6,6 +6,7 @@ import ca.oculair.baken.runtime.ConversationId
 import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -28,7 +29,7 @@ import kotlinx.coroutines.sync.withLock
  * @param controller The App Server controller to delegate runtime operations to
  * @param registry The persistent runtime registry
  */
-class RuntimeRegistryCoordinator(
+internal class RuntimeRegistryCoordinator(
     private val controller: AppServerController,
     private val registry: RuntimeRegistry,
 ) {
@@ -61,11 +62,7 @@ class RuntimeRegistryCoordinator(
      * @throws RuntimeRegistryCoordinatorException if recovery fails for any record
      */
     suspend fun recover(): Int = recoveryMutex.withLock {
-        val records = try {
-            registry.list()
-        } catch (e: Exception) {
-            throw RuntimeRegistryCoordinatorException("Failed to load runtime records from registry", e)
-        }
+        val records = registryCall("Failed to load runtime records from registry") { registry.list() }
 
         var recoveredCount = 0
 
@@ -88,6 +85,8 @@ class RuntimeRegistryCoordinator(
                 )
 
                 recoveredCount++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Log the error but continue recovering other runtimes
                 // In production, this might emit to a logging/monitoring system
@@ -125,13 +124,8 @@ class RuntimeRegistryCoordinator(
         val perKeyLock = lockFor(agentId, conversationId)
         return perKeyLock.withLock {
             // Check if record already exists
-            val existing = try {
+            val existing = registryCall("Failed to find runtime record for $agentId/$conversationId") {
                 registry.findByAgentAndConversation(agentId, conversationId)
-            } catch (e: Exception) {
-                throw RuntimeRegistryCoordinatorException(
-                    "Failed to find runtime record for $agentId/$conversationId",
-                    e,
-                )
             }
 
             if (existing != null) {
@@ -148,14 +142,7 @@ class RuntimeRegistryCoordinator(
                 role = role,
             )
 
-            try {
-                registry.save(newRecord)
-            } catch (e: Exception) {
-                throw RuntimeRegistryCoordinatorException(
-                    "Failed to save new runtime record for $agentId/$conversationId",
-                    e,
-                )
-            }
+            registryCall("Failed to save new runtime record for $agentId/$conversationId") { registry.save(newRecord) }
 
             newRecord
         }
@@ -183,14 +170,16 @@ class RuntimeRegistryCoordinator(
      * @throws RuntimeRegistryCoordinatorException if the operation fails
      */
     suspend fun removeRecord(id: String) {
-        try {
-            registry.remove(id)
-        } catch (e: Exception) {
-            throw RuntimeRegistryCoordinatorException(
-                "Failed to remove runtime record $id",
-                e,
-            )
-        }
+        registryCall("Failed to remove runtime record $id") { registry.remove(id) }
+    }
+
+    /** Runs one registry [call]; a failure is reported as [failure], while cancellation passes through. */
+    private suspend fun <T> registryCall(failure: String, call: suspend () -> T): T = try {
+        call()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw RuntimeRegistryCoordinatorException(failure, e)
     }
 
     companion object {
@@ -211,7 +200,7 @@ class RuntimeRegistryCoordinator(
 /**
  * Exception thrown when registry coordinator operations fail.
  */
-class RuntimeRegistryCoordinatorException(
+private class RuntimeRegistryCoordinatorException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)

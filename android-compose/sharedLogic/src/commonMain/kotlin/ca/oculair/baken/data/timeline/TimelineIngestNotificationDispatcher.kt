@@ -20,7 +20,7 @@ data class PendingIngestNotification(
  * after the lock has been released so notification lookup/network work cannot
  * block timeline rendering.
  */
-class TimelineIngestNotificationDispatcher(
+internal class TimelineIngestNotificationDispatcher(
     private val conversationId: String,
     private val listener: IngestedMessageListener?,
     private val listenerProvider: (() -> IngestedMessageListener?)?,

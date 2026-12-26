@@ -8,7 +8,7 @@ import kotlinx.coroutines.sync.withLock
  * What one kind of shared document means: how ops fold into a snapshot, who may write it, how
  * heavy an op is for the history budget, and how far a snapshot's clock has got.
  */
-interface DocumentReducer<Op : DocumentOp, Snapshot> {
+internal interface DocumentReducer<Op : DocumentOp, Snapshot> {
     /**
      * [snapshot] with [ops] applied in the order given, as ONE new revision stamped [nowEpochMs].
      * Conflicts are settled by [DocumentOpOrder] inside the reducer, so arrival order never
@@ -27,7 +27,7 @@ interface DocumentReducer<Op : DocumentOp, Snapshot> {
 }
 
 /** Where one kind of document lives: its meaning ([reducer]), its snapshots ([store]) and its ops ([opLog]). */
-data class DocumentBackend<Id, Op : DocumentOp, Snapshot : DocumentSnapshot<Id>>(
+internal data class DocumentBackend<Id, Op : DocumentOp, Snapshot : DocumentSnapshot<Id>>(
     val reducer: DocumentReducer<Op, Snapshot>,
     val store: DocumentStore<Id, Snapshot>,
     val opLog: OpLog<Id, Op>,
@@ -37,7 +37,7 @@ data class DocumentBackend<Id, Op : DocumentOp, Snapshot : DocumentSnapshot<Id>>
  * How a [SharedDocument] bounds and reports its history: the [budget], where history goes past it
  * ([archive]; none keeps everything and says so), the [clock], and the telemetry [tag].
  */
-data class SharedDocumentOptions<Id, Op, Snapshot>(
+internal data class SharedDocumentOptions<Id, Op, Snapshot>(
     val budget: HistoryBudget = HistoryBudget(),
     val archive: OpArchive<Id, Op, Snapshot>? = null,
     val clock: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
@@ -45,7 +45,7 @@ data class SharedDocumentOptions<Id, Op, Snapshot>(
 )
 
 /** A stretch of history set aside by archive-and-continue: [ops] took [base] to [head]. */
-data class ArchivedHistory<Op, Snapshot>(
+internal data class ArchivedHistory<Op, Snapshot>(
     val base: Snapshot,
     val ops: List<Op>,
     val head: Snapshot,
@@ -56,7 +56,7 @@ data class ArchivedHistory<Op, Snapshot>(
  * Where archived history goes. [archive] must be durable when it returns and throw when it cannot
  * be: only then does the [SharedDocument] let go of the live history.
  */
-interface OpArchive<Id, Op, Snapshot> {
+internal interface OpArchive<Id, Op, Snapshot> {
     suspend fun archive(documentId: Id, history: ArchivedHistory<Op, Snapshot>)
 
     /** Everything archived for [documentId], oldest first: the restore path. */
@@ -64,7 +64,7 @@ interface OpArchive<Id, Op, Snapshot> {
 }
 
 /** An [OpArchive] that lasts as long as the process: tests, and hosts without storage. */
-class InMemoryOpArchive<Id, Op, Snapshot> : OpArchive<Id, Op, Snapshot> {
+internal class InMemoryOpArchive<Id, Op, Snapshot> : OpArchive<Id, Op, Snapshot> {
     private val mutex = Mutex()
     private val byDocument = mutableMapOf<Id, MutableList<ArchivedHistory<Op, Snapshot>>>()
 
@@ -77,7 +77,7 @@ class InMemoryOpArchive<Id, Op, Snapshot> : OpArchive<Id, Op, Snapshot> {
 }
 
 /** What [SharedDocument.apply] did with each op it was handed. */
-data class DocumentApplyResult<Op, Snapshot>(
+internal data class DocumentApplyResult<Op, Snapshot>(
     /** The document after the call. */
     val snapshot: Snapshot,
     /** Ops that landed, in the order given. */
@@ -89,7 +89,7 @@ data class DocumentApplyResult<Op, Snapshot>(
 )
 
 /** One document's peers, over a [PresenceTransport] keyed like the document. */
-class DocumentPresence<Id, P : PeerPresence>(
+internal class DocumentPresence<Id, P : PeerPresence>(
     val documentId: Id,
     private val transport: PresenceTransport<Id, P>,
 ) {

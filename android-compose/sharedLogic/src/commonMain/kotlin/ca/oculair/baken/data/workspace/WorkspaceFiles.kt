@@ -20,7 +20,7 @@ interface WorkspaceFileSource {
 }
 
 /** Messages the viewer shows instead of a host's raw error text. */
-object WorkspaceFileErrors {
+internal object WorkspaceFileErrors {
     const val NOT_FOUND: String = "This file does not exist."
 
     /** A relative path from a tool that is not a memory tool, with no working directory to resolve it. */

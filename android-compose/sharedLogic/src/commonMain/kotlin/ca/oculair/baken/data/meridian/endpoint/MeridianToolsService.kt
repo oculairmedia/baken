@@ -16,10 +16,11 @@ import kotlinx.serialization.json.put
  *
  * Order of checks: the wire shape, then the bearer token when the transport needs one (the loopback
  * TCP fallback; a Unix socket is guarded by its file mode), then either a tool-token issue (the
- * PreToolUse hook's request) or the caller binding, then the router, which applies its own size caps and per-conversation rate limit. The router is the only
+ * PreToolUse hook's request) or the caller binding, then the router, which applies its own size caps and
+ * per-conversation rate limit. The router is the only
  * thing reachable: no REST passthrough, no admin, no profile commands.
  */
-class MeridianToolsService(
+internal class MeridianToolsService(
     private val router: MeridianCommandRouter,
     private val binder: MeridianCallerBinder,
     private val requiredToken: String? = null,

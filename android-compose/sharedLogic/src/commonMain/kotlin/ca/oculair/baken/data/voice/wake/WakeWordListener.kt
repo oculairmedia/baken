@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 
 /** Whether the listener is running. */
-enum class WakeListenerState {
+internal enum class WakeListenerState {
     /** Not listening. */
     STOPPED,
 
@@ -30,7 +30,7 @@ enum class WakeListenerState {
 }
 
 /** What the listener reports. */
-sealed interface WakeWordEvent {
+internal sealed interface WakeWordEvent {
     /** The frame source is open and the engine is listening. */
     data object Listening : WakeWordEvent
 
@@ -59,7 +59,7 @@ sealed interface WakeWordEvent {
 }
 
 /** Which engine to prefer and how to gate hits. */
-data class WakeWordListenerConfig(
+internal data class WakeWordListenerConfig(
     /** The engine to try first. */
     val preferredEngine: WakeWordEngineId? = null,
     /** The gates. */
@@ -77,7 +77,7 @@ data class WakeWordListenerConfig(
  * not complete until the frame source is released and the session closed. With no usable engine the
  * frame source is never opened. Phrase changes ([setPhrases]) apply live, without reopening.
  */
-class WakeWordListener(
+internal class WakeWordListener(
     private val source: AudioFrameSource,
     private val engines: WakeWordEngines,
     private val config: WakeWordListenerConfig = WakeWordListenerConfig(),

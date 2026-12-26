@@ -9,7 +9,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** At most [amount] units (calls, bytes) per plugin in any trailing [window]. */
-data class PluginRateLimit(val amount: Long, val window: Duration = 1.seconds) {
+internal data class PluginRateLimit(val amount: Long, val window: Duration = 1.seconds) {
     init {
         require(amount >= 0) { "a rate limit's amount is never negative" }
         require(window.isPositive()) { "a rate limit's window is positive" }
@@ -23,7 +23,7 @@ data class PluginRateLimit(val amount: Long, val window: Duration = 1.seconds) {
  * counted on its own. In memory: a restarted host starts every plugin afresh, which is fine at a
  * one-second window.
  */
-class PluginRateLimits(
+internal class PluginRateLimits(
     val emit: PluginRateLimit = PluginRateLimit(DEFAULT_EMITS_PER_SECOND),
     val log: PluginRateLimit = PluginRateLimit(DEFAULT_LOGS_PER_SECOND),
     nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },

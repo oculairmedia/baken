@@ -30,7 +30,7 @@ data class OpenWakeWordPhrase(
 
 /** Host catalog document; malformed or ambiguous entries invalidate the whole document. */
 @Serializable
-data class OpenWakeWordCatalog(
+internal data class OpenWakeWordCatalog(
     /** Available model entries. */ val entries: List<OpenWakeWordPhrase>,
 ) {
     /**

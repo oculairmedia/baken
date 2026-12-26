@@ -29,7 +29,7 @@ enum class ClientSlashCommand(val id: String, val description: String) {
     }
 }
 
-object ClientSlashCommands {
+internal object ClientSlashCommands {
     /** [command] as a composer entry: an action command, so choosing it runs instead of sending. */
     fun toComposerCommand(command: ClientSlashCommand): ChatComposerCommand =
         ChatComposerCommand(id = command.id, label = command.id, description = command.description, fillsComposer = false)

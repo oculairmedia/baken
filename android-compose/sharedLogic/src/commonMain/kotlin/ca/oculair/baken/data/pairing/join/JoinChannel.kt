@@ -39,7 +39,7 @@ interface JoinListener {
 }
 
 /** The join protocol's ALPN. Must equal `JOIN_ALPN` in native/iroh-wasm/src/join.rs. */
-val JOIN_ALPN: ByteArray get() = "meridian/join/1".encodeToByteArray()
+internal val JOIN_ALPN: ByteArray get() = "meridian/join/1".encodeToByteArray()
 
 /** Join frames are a few hundred bytes. Must equal `JOIN_MAX_FRAME_BYTES` in native/iroh-wasm/src/join.rs. */
-const val JOIN_MAX_FRAME_BYTES: Int = 4 * 1024
+internal const val JOIN_MAX_FRAME_BYTES: Int = 4 * 1024

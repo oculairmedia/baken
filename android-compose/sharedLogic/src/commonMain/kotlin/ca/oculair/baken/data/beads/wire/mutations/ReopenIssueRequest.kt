@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ReopenIssueRequest schema. */
 @Serializable
-data class ReopenIssueRequest(
+internal data class ReopenIssueRequest(
     val actor: String,
     val reason: String? = null,
     @SerialName("expected_version")

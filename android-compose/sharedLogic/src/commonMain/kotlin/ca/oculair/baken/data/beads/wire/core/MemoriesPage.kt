@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve MemoriesPage schema. */
 @Serializable
-data class MemoriesPage(
+internal data class MemoriesPage(
     val items: List<Memory>,
     @SerialName("has_more")
     val hasMore: Boolean,

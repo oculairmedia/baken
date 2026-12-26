@@ -15,7 +15,7 @@ import kotlinx.serialization.json.put
  * transport with no admin_rpc at all says so: all three are [ContextLimitOutcome.Unsupported], so
  * the slider hides rather than failing (the Tool Detail pattern).
  */
-class AdminRpcContextLimitRepository(
+internal class AdminRpcContextLimitRepository(
     private val rpc: AdminRpcInvoker,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) : ContextLimitRepository {

@@ -58,7 +58,7 @@ import kotlin.time.Instant
  * One host process owns a journal: a submitting record this instance is not writing is treated as
  * left behind by a stopped host and failed as interrupted.
  */
-class SecretRequestService(
+internal class SecretRequestService(
     journal: SecretRequestJournal,
     provider: KeystoreProvider,
     private val settings: SecretRequestSettings = SecretRequestSettings(),

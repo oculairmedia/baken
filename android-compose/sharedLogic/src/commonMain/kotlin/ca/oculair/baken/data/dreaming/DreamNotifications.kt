@@ -6,7 +6,7 @@ import ca.oculair.baken.data.model.SubagentStatus
 import ca.oculair.baken.data.storage.SecureSettingsStore
 
 /** One dream that ended, for a "dream finished" notification. */
-data class DreamFinished(
+internal data class DreamFinished(
     val agentId: String,
     val description: String,
     val succeeded: Boolean,
@@ -17,7 +17,7 @@ data class DreamFinished(
  * explicit terminal status counts: a run that merely drops out of a snapshot may still be running
  * (the registry retains and re-verifies those), so it is never announced as finished.
  */
-class DreamFinishTracker {
+internal class DreamFinishTracker {
     private var running: Map<String, SubagentEntry> = emptyMap()
 
     /** The dreams that were running in the previous snapshot and are terminal in [entries]. */

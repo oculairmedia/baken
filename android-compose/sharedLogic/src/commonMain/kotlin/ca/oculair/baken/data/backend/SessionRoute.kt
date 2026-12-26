@@ -76,4 +76,4 @@ sealed interface RemoteRoute<out T : Any> {
 fun <T : Any> T.bound(): RemoteRoute<T> = RemoteRoute.Bound(this)
 
 /** [this] bound when non-null, otherwise [route] absent. */
-fun <T : Any> T?.routeOr(route: SessionRoute): RemoteRoute<T> = this?.let { RemoteRoute.Bound(it) } ?: RemoteRoute.Absent(route)
+internal fun <T : Any> T?.routeOr(route: SessionRoute): RemoteRoute<T> = this?.let { RemoteRoute.Bound(it) } ?: RemoteRoute.Absent(route)

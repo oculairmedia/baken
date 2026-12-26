@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve SweepRequest schema. */
 @Serializable
-data class SweepRequest(
+internal data class SweepRequest(
     val tier: String,
     val actor: String? = null,
     @SerialName("closed_before")

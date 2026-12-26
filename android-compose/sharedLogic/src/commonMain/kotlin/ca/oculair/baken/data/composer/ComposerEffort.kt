@@ -52,7 +52,7 @@ enum class ComposerEffort(val label: String, val wire: String) {
  * State holding both the thinking toggle and the effort level.
  */
 @Serializable
-data class ComposerEffortState(
+internal data class ComposerEffortState(
     val thinking: Boolean = true,
     val effort: ComposerEffort = ComposerEffort.Medium
 ) {

@@ -18,7 +18,7 @@ import kotlinx.serialization.Serializable
  * [System1Client] decodes leniently rather than failing a user turn.
  */
 @Serializable
-enum class System1Disposition {
+internal enum class System1Disposition {
     /** Nothing objectionable; dispatch to System 2 normally. */
     ALLOW,
 
@@ -34,7 +34,7 @@ enum class System1Disposition {
 
 /** Safety preflight: jailbreak, injection, sensitive data, harm, topic. */
 @Serializable
-data class System1GuardReport(
+internal data class System1GuardReport(
     @SerialName("jailbreak_prob") val jailbreakProb: Double = 0.0,
     @SerialName("injection_prob") val injectionProb: Double = 0.0,
     @SerialName("sensitive_data_prob") val sensitiveDataProb: Double = 0.0,
@@ -52,7 +52,7 @@ data class System1GuardReport(
  * Treat it as a hint, never as a gate. See the README's calibration findings.
  */
 @Serializable
-data class System1RouteReport(
+internal data class System1RouteReport(
     val difficulty: Double = 0.0,
     @SerialName("difficulty_label") val difficultyLabel: String = "trivial",
     val domain: String = "other",
@@ -65,7 +65,7 @@ data class System1RouteReport(
 
 /** User intent and sentiment. */
 @Serializable
-data class System1TriageReport(
+internal data class System1TriageReport(
     val intent: String = "other",
     @SerialName("intent_confidence") val intentConfidence: Double = 0.0,
     @SerialName("is_urgent") val isUrgent: Boolean = false,
@@ -83,7 +83,7 @@ data class System1TriageReport(
  * deterministically, on-device, for free.
  */
 @Serializable
-data class System1InteractionReport(
+internal data class System1InteractionReport(
     @SerialName("expects_response") val expectsResponse: Boolean = false,
     @SerialName("expects_response_prob") val expectsResponseProb: Double = 0.0,
     @SerialName("interaction_mode") val interactionMode: String = "respond_now",
@@ -94,7 +94,7 @@ data class System1InteractionReport(
 
 /** Full assessment from `POST /v1/system1/evaluate` — one batched forward pass. */
 @Serializable
-data class System1Assessment(
+internal data class System1Assessment(
     val disposition: System1Disposition = System1Disposition.ALLOW,
     val reason: String = "",
     val guard: System1GuardReport = System1GuardReport(),
@@ -127,7 +127,7 @@ data class System1Assessment(
 
 /** Request body shared by every System 1 endpoint. */
 @Serializable
-data class System1EvaluateRequest(
+internal data class System1EvaluateRequest(
     val text: String,
     @SerialName("previous_draft") val previousDraft: String? = null,
     val context: Map<String, String>? = null,

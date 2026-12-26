@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonElement
 
 /** Wire representation of the bd serve ApplyDepAddItem schema. */
 @Serializable
-data class ApplyDepAddItem(
+internal data class ApplyDepAddItem(
     val source: Ref,
     val target: Ref,
     val type: String,

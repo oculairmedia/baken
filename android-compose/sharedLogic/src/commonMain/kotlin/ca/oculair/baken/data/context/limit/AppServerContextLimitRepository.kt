@@ -44,10 +44,12 @@ class AppServerContextLimitRepository(
 }
 
 /** One `/context-limit` answer, shared by the client path and the host relay. */
-fun CommandAnswer.toOutcome(requested: Int): ContextLimitOutcome = when {
+internal fun CommandAnswer.toOutcome(requested: Int): ContextLimitOutcome = when {
     !success && output.orEmpty().startsWith(UNKNOWN_COMMAND) -> ContextLimitOutcome.Unsupported
     // letta-code wraps a thrown error as "Failed: <message>" (its validation text, e.g. the 30,000 floor).
-    !success -> ContextLimitOutcome.Failed(output?.removePrefix(FAILED_PREFIX)?.takeIf { it.isNotBlank() } ?: "Couldn't change the context limit")
+    !success -> ContextLimitOutcome.Failed(
+        output?.removePrefix(FAILED_PREFIX)?.takeIf { it.isNotBlank() } ?: "Couldn't change the context limit"
+    )
     else -> ContextLimitOutcome.Applied(ContextLimitCommandOutput.parse(output, requested))
 }
 

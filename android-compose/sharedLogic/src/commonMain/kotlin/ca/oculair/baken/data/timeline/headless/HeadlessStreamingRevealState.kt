@@ -7,7 +7,7 @@ package ca.oculair.baken.data.timeline.headless
  * then reveal at whatever cadence and chunk size the UI wants. The invariant is that [revealed] is
  * always a prefix of [buffer].
  */
-class HeadlessStreamingRevealState(
+internal class HeadlessStreamingRevealState(
     initialBuffer: String = "",
     initialRevealedCount: Int = 0,
     private val defaultRevealCodePoints: Int = DEFAULT_REVEAL_CODE_POINTS,
@@ -121,7 +121,7 @@ class HeadlessStreamingRevealState(
     }
 }
 
-enum class HeadlessStreamingRevealPhase {
+internal enum class HeadlessStreamingRevealPhase {
     IDLE,
     REVEALING,
     WAITING,
@@ -129,7 +129,7 @@ enum class HeadlessStreamingRevealPhase {
     STOPPED,
 }
 
-data class HeadlessStreamingRevealSnapshot(
+internal data class HeadlessStreamingRevealSnapshot(
     val buffer: String,
     val revealed: String,
     val phase: HeadlessStreamingRevealPhase,

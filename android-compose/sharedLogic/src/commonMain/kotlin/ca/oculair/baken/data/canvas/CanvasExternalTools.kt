@@ -113,7 +113,9 @@ private suspend fun executeCreateCanvas(
         // canvas is only revealed to a caller its ACL lets read.
         val bound = context.store.createForConversationIfAbsent(candidate)
         if (bound.id != candidate.id && !canRead(bound, callerAgentId)) {
-            return ExternalToolResult.Error("Unauthorized: actor '$callerAgentId' cannot read the canvas for conversation '$conversationId'")
+            return ExternalToolResult.Error(
+                "Unauthorized: actor '$callerAgentId' cannot read the canvas for conversation '$conversationId'"
+            )
         }
         bound
     } else {
@@ -511,7 +513,7 @@ class CanvasApplyOpsTool(
  * Tool: canvas_export_svg
  * Returns the SVG export representation of a canvas.
  */
-class CanvasExportSvgTool(
+internal class CanvasExportSvgTool(
     store: CanvasDocumentStore,
     sessions: CanvasSessionRegistry = CanvasSessionRegistry(),
 ) : BaseCanvasTool(store, sessions) {

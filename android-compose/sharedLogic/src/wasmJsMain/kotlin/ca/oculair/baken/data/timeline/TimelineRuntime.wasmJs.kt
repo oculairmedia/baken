@@ -5,7 +5,7 @@ import kotlinx.coroutines.Dispatchers
 
 actual val timelineIoDispatcher: CoroutineDispatcher = Dispatchers.Default
 
-actual fun isTimelineNetworkFailure(t: Throwable): Boolean {
+internal actual fun isTimelineNetworkFailure(t: Throwable): Boolean {
     val message = generateSequence(t) { it.cause }
         .mapNotNull(Throwable::message)
         .joinToString(" ")

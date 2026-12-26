@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.transport.appserver.turn
 
 /** Stopped means cancellation was accepted, not that the terminal event arrived. */
-sealed interface AppServerStopOutcome {
+internal sealed interface AppServerStopOutcome {
     /** The App Server accepted the cancellation of the named turn. */
     data object Stopped : AppServerStopOutcome
     /** The named turn had already ended; nothing was cancelled. */

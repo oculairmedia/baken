@@ -25,7 +25,7 @@ import kotlinx.serialization.encoding.Encoder
  * secrets.
  */
 @Serializable
-data class ProviderFieldSchema(
+internal data class ProviderFieldSchema(
     val id: ProviderFieldId,
     val label: String,
     val description: String? = null,
@@ -42,7 +42,7 @@ data class ProviderFieldSchema(
  * re-encodes to the canonical string. Unknown dialects are preserved in [Unknown].
  */
 @Serializable(with = ProviderProtocolSerializer::class)
-sealed interface ProviderProtocol {
+internal sealed interface ProviderProtocol {
     val wireValue: String
 
     data object OpenAi : ProviderProtocol {
@@ -76,7 +76,7 @@ sealed interface ProviderProtocol {
     }
 }
 
-object ProviderProtocolSerializer : KSerializer<ProviderProtocol> {
+private object ProviderProtocolSerializer : KSerializer<ProviderProtocol> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("ProviderProtocol", PrimitiveKind.STRING)
 
@@ -93,7 +93,7 @@ object ProviderProtocolSerializer : KSerializer<ProviderProtocol> {
  * Immutable metadata and schema definition for an LLM provider type supported by a host.
  */
 @Serializable
-data class ProviderDefinition(
+internal data class ProviderDefinition(
     val id: ProviderDefinitionId,
     @SerialName("display_name") val displayName: String,
     val description: String? = null,
@@ -118,7 +118,7 @@ data class ProviderDefinition(
  * string. Unknown states are preserved in [Unknown].
  */
 @Serializable(with = CredentialStatusSerializer::class)
-sealed interface CredentialStatus {
+internal sealed interface CredentialStatus {
     val wireValue: String
 
     data object Configured : CredentialStatus {
@@ -152,7 +152,7 @@ sealed interface CredentialStatus {
     }
 }
 
-object CredentialStatusSerializer : KSerializer<CredentialStatus> {
+private object CredentialStatusSerializer : KSerializer<CredentialStatus> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("CredentialStatus", PrimitiveKind.STRING)
 
@@ -173,7 +173,7 @@ object CredentialStatusSerializer : KSerializer<CredentialStatus> {
  * string. Unknown statuses are preserved in [Unknown].
  */
 @Serializable(with = OperationalStatusSerializer::class)
-sealed interface OperationalStatus {
+internal sealed interface OperationalStatus {
     val wireValue: String
 
     data object Active : OperationalStatus {
@@ -207,7 +207,7 @@ sealed interface OperationalStatus {
     }
 }
 
-object OperationalStatusSerializer : KSerializer<OperationalStatus> {
+private object OperationalStatusSerializer : KSerializer<OperationalStatus> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("OperationalStatus", PrimitiveKind.STRING)
 
@@ -241,7 +241,7 @@ private fun String.isHttpHeaderName(): Boolean =
  * credential values or custom header values).
  */
 @Serializable
-data class RedactedProviderInstance(
+internal data class RedactedProviderInstance(
     val id: ProviderInstanceId,
     @SerialName("host_id") val hostId: HostId,
     @SerialName("definition_id") val definitionId: ProviderDefinitionId,

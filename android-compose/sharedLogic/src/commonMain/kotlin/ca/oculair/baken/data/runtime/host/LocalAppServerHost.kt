@@ -57,12 +57,12 @@ class LocalAppServerStartException(
  * exited, or never became ready before its node ended. Only a new app process can run it, so the
  * connection supervisor stops redialling ([TerminalConnectionFailure]). [reason] says what ended it.
  */
-class LocalAppServerTerminatedException(val reason: String) :
+internal class LocalAppServerTerminatedException(val reason: String) :
     IllegalStateException(LocalAppServerHost.RESTART_THE_APP),
     TerminalConnectionFailure
 
 /** The user stopped the local App Server; it stays off until they start it again. */
-class LocalAppServerStoppedException :
+internal class LocalAppServerStoppedException :
     IllegalStateException("The local runtime is stopped. Start it from Settings or the chat banner.")
 
 /**

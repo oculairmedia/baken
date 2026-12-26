@@ -20,10 +20,10 @@ const val UNCONFIGURED_BACKEND_KEY = "default"
 const val ANDROID_REMOTE_LETTA_ID_PREFIX = "remote-letta"
 
 /** Desktop remote descriptor id prefix (`desktop-remote-letta:<configId>`). */
-const val DESKTOP_REMOTE_LETTA_ID_PREFIX = "desktop-remote-letta"
+internal const val DESKTOP_REMOTE_LETTA_ID_PREFIX = "desktop-remote-letta"
 
 /** Browser remote descriptor id prefix (`web-remote-letta:<configId>`). */
-const val WEB_REMOTE_LETTA_ID_PREFIX = "web-remote-letta"
+internal const val WEB_REMOTE_LETTA_ID_PREFIX = "web-remote-letta"
 
 /**
  * Shared remote-Letta [BackendDescriptor] for hosts that are not running a

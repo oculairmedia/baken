@@ -59,7 +59,7 @@ internal fun CoroutineScope.announcedListenUrl(
 }
 
 /** The loopback URL from letta-code's `Listening on ws://127.0.0.1:<port>` line, else null. */
-fun parseLocalAppServerListenUrl(line: String): String? =
+internal fun parseLocalAppServerListenUrl(line: String): String? =
     Regex("""Listening on (ws://(?:127\.0\.0\.1|localhost):\d+)\b""")
         .find(line)
         ?.groupValues

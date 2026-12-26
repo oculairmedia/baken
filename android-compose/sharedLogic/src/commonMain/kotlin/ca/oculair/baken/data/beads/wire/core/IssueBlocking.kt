@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve IssueBlocking schema. */
 @Serializable
-data class IssueBlocking(
+internal data class IssueBlocking(
     val id: String,
     @SerialName("blocked_by")
     val blockedBy: List<String>,

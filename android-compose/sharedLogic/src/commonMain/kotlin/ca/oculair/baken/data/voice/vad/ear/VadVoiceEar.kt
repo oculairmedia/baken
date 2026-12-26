@@ -148,7 +148,7 @@ data class VadEarConfig(
  * its code (UNSUPPORTED_FORMAT when the source's rate or channels differ from [VadEarConfig.format])
  * and then holds until cancelled. All timing comes from sample positions, never a clock.
  */
-class VadVoiceEar(
+internal class VadVoiceEar(
     private val source: AudioFrameSource,
     private val transcriber: SpeechTranscriber,
     private val config: VadEarConfig = VadEarConfig(),

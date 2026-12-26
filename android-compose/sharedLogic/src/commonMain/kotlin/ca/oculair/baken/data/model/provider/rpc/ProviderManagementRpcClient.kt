@@ -5,7 +5,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
 /** Immutable result of negotiating one exact provider-management contract version. */
-data class ProviderRpcAvailability(
+internal data class ProviderRpcAvailability(
     val contractVersion: Int,
     val methods: Set<String>,
     val capabilities: Set<ProviderManagementCapability>,
@@ -30,7 +30,7 @@ data class ProviderRpcAvailability(
 }
 
 /** Secret-safe transport request. Payload access is restricted to transport implementations. */
-class ProviderRpcTransportRequest internal constructor(
+internal class ProviderRpcTransportRequest internal constructor(
     val contractName: String,
     val contractVersion: Int,
     val method: String,
@@ -44,17 +44,17 @@ class ProviderRpcTransportRequest internal constructor(
 }
 
 /** Secret-safe transport response. Body access is restricted to the RPC decoder. */
-class ProviderRpcTransportResponse(private val encodedBody: String) {
+internal class ProviderRpcTransportResponse(private val encodedBody: String) {
     internal fun bodyForDecoding(): String = encodedBody
 
     override fun toString(): String = "ProviderRpcTransportResponse(body=<redacted>)"
 }
 
-fun interface ProviderRpcTransport {
+internal fun interface ProviderRpcTransport {
     suspend fun execute(request: ProviderRpcTransportRequest): ProviderRpcTransportResponse
 }
 
-sealed interface ProviderRpcClientError {
+internal sealed interface ProviderRpcClientError {
     val code: String
     val method: String
 
@@ -94,7 +94,7 @@ sealed interface ProviderRpcClientError {
     }
 }
 
-sealed interface ProviderRpcClientResult<out Response> {
+internal sealed interface ProviderRpcClientResult<out Response> {
     data class Success<Response>(val value: Response) : ProviderRpcClientResult<Response>
     data class Failure(val error: ProviderRpcClientError) : ProviderRpcClientResult<Nothing>
 }
@@ -109,7 +109,7 @@ private fun <Result> RpcStep<Result>.toClientResult(): ProviderRpcClientResult<R
     is RpcStep.Failed -> ProviderRpcClientResult.Failure(error)
 }
 
-class ProviderRpcCodec<Request, Response>(
+internal class ProviderRpcCodec<Request, Response>(
     internal val requestSerializer: KSerializer<Request>,
     internal val responseSerializer: KSerializer<Response>,
     internal val validateRequest: (Request) -> Boolean,
@@ -120,7 +120,7 @@ class ProviderRpcCodec<Request, Response>(
  * One typed invocation. Request values are deliberately omitted from [toString] so credential
  * mutation DTOs cannot leak through diagnostics.
  */
-class ProviderRpcCall<Request, Response>(
+internal class ProviderRpcCall<Request, Response>(
     val method: String,
     internal val request: Request,
     internal val codec: ProviderRpcCodec<Request, Response>,
@@ -131,7 +131,7 @@ class ProviderRpcCall<Request, Response>(
 }
 
 /** Stateless KMP RPC boundary; availability is supplied per call so reconnect transitions are atomic. */
-class ProviderManagementRpcClient(
+internal class ProviderManagementRpcClient(
     private val transport: ProviderRpcTransport,
     private val json: Json = Json,
 ) {

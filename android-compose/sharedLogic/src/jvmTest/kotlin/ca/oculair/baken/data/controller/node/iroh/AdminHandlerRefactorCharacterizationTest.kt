@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
  * Characterization of remaining admin_rest_service proxy routes after Phase 2
  * removed native→shim fallbacks for runtime-owned operations.
  */
-class AdminHandlerRefactorCharacterizationTest {
+internal class AdminHandlerRefactorCharacterizationTest {
     class FakeTransport : AdminProxyTransport {
         var lastMethod: String? = null
         var lastUrl: String? = null

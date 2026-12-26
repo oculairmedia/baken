@@ -137,7 +137,7 @@ data class ChatPermissionModeUiState(
 }
 
 /** The chip's state for a runtime's [PermissionModeState]; [unavailableReason] locks it. */
-fun PermissionModeState.toUiState(
+internal fun PermissionModeState.toUiState(
     unavailableReason: String? = null,
     runtime: ca.oculair.baken.data.runtime.PermissionModeRuntime? = null,
 ): ChatPermissionModeUiState =

@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve QueryPage schema. */
 @Serializable
-data class QueryPage(
+internal data class QueryPage(
     val items: List<IssueWithCounts>,
     @SerialName("has_more")
     val hasMore: Boolean,

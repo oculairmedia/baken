@@ -19,7 +19,7 @@ import ca.oculair.baken.runtime.ToolApprovalDecisionValue
  * Stream frames are classified by [frameKind] — the App Server's own `message_type` vocabulary,
  * shared with the turn processor — never by re-parsing the frame body here.
  */
-object RunPhaseReducer {
+internal object RunPhaseReducer {
 
     /** Apply one event to [state]. Returns [state] unchanged when the event says nothing about phase. */
     fun reduce(state: ConversationRunState, event: RuntimeEventPayload, nowMs: Long): ConversationRunState {

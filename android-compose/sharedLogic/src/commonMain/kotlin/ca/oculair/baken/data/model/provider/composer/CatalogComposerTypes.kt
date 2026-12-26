@@ -21,22 +21,22 @@ import kotlinx.serialization.Serializable
 
 @JvmInline
 @Serializable
-value class CatalogAccountScopeId(val value: String)
+internal value class CatalogAccountScopeId(val value: String)
 
 @JvmInline
 @Serializable
-value class CatalogSessionScopeId(val value: String)
+internal value class CatalogSessionScopeId(val value: String)
 
 /** Scope carried by projections so host/account/session caches cannot share an entry. */
 @Serializable
-data class CatalogScope(
+internal data class CatalogScope(
     val hostId: HostId,
     val accountId: CatalogAccountScopeId? = null,
     val sessionId: CatalogSessionScopeId? = null,
 )
 
 @Serializable
-sealed interface ExclusionReason {
+internal sealed interface ExclusionReason {
     data object HostMismatch : ExclusionReason
     data object HiddenByUser : ExclusionReason
     data object HiddenByPolicy : ExclusionReason
@@ -46,14 +46,14 @@ sealed interface ExclusionReason {
 }
 
 /** Host-authoritative declaration that one route is a legacy identity of another route. */
-data class CatalogAliasBinding(
+internal data class CatalogAliasBinding(
     val canonicalRouteId: ModelRouteId,
     val aliasRouteId: ModelRouteId,
     val legacyIdentity: String,
 )
 
 @Serializable
-data class EffectiveModelRoute(
+internal data class EffectiveModelRoute(
     val id: ModelRouteId,
     val hostId: HostId,
     val providerInstanceId: ProviderInstanceId,
@@ -76,13 +76,13 @@ data class EffectiveModelRoute(
 )
 
 @Serializable
-data class ExcludedModelRoute(
+internal data class ExcludedModelRoute(
     val route: CanonicalModelRoute,
     val reason: ExclusionReason,
 )
 
 @Serializable
-sealed interface SelectionResolution {
+internal sealed interface SelectionResolution {
     data object None : SelectionResolution
     data object Unresolved : SelectionResolution
 
@@ -94,7 +94,7 @@ sealed interface SelectionResolution {
 }
 
 @Serializable
-data class EffectiveCatalogProjection(
+internal data class EffectiveCatalogProjection(
     val scope: CatalogScope,
     @Serializable(with = ImmutableListSerializer::class)
     val routes: ImmutableList<EffectiveModelRoute> = persistentListOf(),
@@ -106,7 +106,7 @@ data class EffectiveCatalogProjection(
 }
 
 /** All state affecting composition is explicit; the composer reads no process-global state. */
-data class CatalogComposerInput(
+internal data class CatalogComposerInput(
     val activeHostId: HostId,
     val modelRoutes: ImmutableList<CanonicalModelRoute>,
     val accountScopeId: CatalogAccountScopeId? = null,

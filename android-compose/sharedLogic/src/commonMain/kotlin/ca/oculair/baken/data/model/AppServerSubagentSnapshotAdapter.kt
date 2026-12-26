@@ -16,7 +16,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerProtocol
  * Shared adapter maps this into mobile [SubagentEntry].
  */
 @Serializable
-data class AppServerSubagentSnapshot(
+internal data class AppServerSubagentSnapshot(
     @SerialName("subagent_id") val subagentId: String? = null,
     @SerialName("tool_call_id") val toolCallId: String? = null,
     @SerialName("conversation_id") val conversationId: String? = null,
@@ -51,12 +51,12 @@ data class AppServerSubagentSnapshot(
  * Maps an upstream App Server `SubagentSnapshot` into the mobile [SubagentEntry]
  * projection. Host modules remain binding-only.
  */
-data class SubagentParentIdentity(
+internal data class SubagentParentIdentity(
     val conversationId: String,
     val agentId: String?,
 )
 
-object AppServerSubagentSnapshotAdapter {
+internal object AppServerSubagentSnapshotAdapter {
 
     fun toEntry(
         snapshot: AppServerSubagentSnapshot,
@@ -179,7 +179,7 @@ object AppServerSubagentSnapshotAdapter {
     }.getOrNull()
 }
 
-fun SubagentActivitySnapshot.bounded(): SubagentActivitySnapshot {
+internal fun SubagentActivitySnapshot.bounded(): SubagentActivitySnapshot {
     val normalized = lines.asSequence()
         .map(::sanitizeSubagentActivityLine)
         .filter { it.isNotBlank() }
@@ -220,5 +220,5 @@ private fun String.takeUtf8Bytes(maxBytes: Int): String {
     return substring(0, index)
 }
 
-const val SUBAGENT_ACTIVITY_MAX_LINES: Int = 4
-const val SUBAGENT_ACTIVITY_MAX_LINE_BYTES: Int = 240
+private const val SUBAGENT_ACTIVITY_MAX_LINES: Int = 4
+internal const val SUBAGENT_ACTIVITY_MAX_LINE_BYTES: Int = 240

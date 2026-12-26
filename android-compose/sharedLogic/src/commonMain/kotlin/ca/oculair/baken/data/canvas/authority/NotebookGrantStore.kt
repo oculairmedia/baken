@@ -43,9 +43,9 @@ interface NotebookGrantStore {
 }
 
 /** References require both capabilities for the same exact grant. */
-fun mayResolveNotebookReference(grant: NotebookPeerGrant?): Boolean =
+internal fun mayResolveNotebookReference(grant: NotebookPeerGrant?): Boolean =
     mayReadNotebook(grant) && mayReferenceNotebook(grant)
 
 /** Content-bearing editor operations require both read and edit capabilities. */
-fun mayEditNotebookContent(grant: NotebookPeerGrant?): Boolean =
+internal fun mayEditNotebookContent(grant: NotebookPeerGrant?): Boolean =
     mayReadNotebook(grant) && mayEditNotebook(grant)

@@ -14,7 +14,7 @@ import java.nio.file.Path
  * ([PluginHostEvent.QUOTA_STORE_FAILED]) and treated as empty; a write that fails is reported and the
  * in-memory window keeps counting, so storage trouble never fails an upload.
  */
-class PluginAssetQuotaFile(val path: Path) {
+internal class PluginAssetQuotaFile(val path: Path) {
     @Serializable
     private data class Saved(val version: Int = VERSION, val plugins: Map<String, List<WindowTake>> = emptyMap())
 

@@ -9,7 +9,7 @@ import kotlin.io.encoding.Base64
  * truncation a barge-in reports is exactly what was played, so it is never above what was delivered or played. Not thread-safe;
  * the pipeline serialises calls.
  */
-class LiveAudioLedger {
+internal class LiveAudioLedger {
     private val delivered = mutableMapOf<String, Long>()
     private val played = mutableMapOf<String, Long>()
     private val dropped = mutableMapOf<String, MutableList<LiveDrop>>()

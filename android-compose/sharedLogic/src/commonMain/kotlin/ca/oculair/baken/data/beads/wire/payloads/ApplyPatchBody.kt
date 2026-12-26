@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonElement
  */
 @Serializable
 @Suppress("LongParameterList") // Mirrors the pinned wire schema.
-data class ApplyPatchBody(
+internal data class ApplyPatchBody(
     val title: String? = null,
     val description: String? = null,
     val design: String? = null,

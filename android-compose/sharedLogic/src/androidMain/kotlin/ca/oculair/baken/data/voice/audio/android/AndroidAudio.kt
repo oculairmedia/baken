@@ -57,7 +57,7 @@ data class AndroidCaptureOptions(
 )
 
 /** The capture effects actually running on the open microphone. */
-data class CaptureEffects(
+internal data class CaptureEffects(
     /** Acoustic echo cancellation is attached and enabled. */
     val echoCanceler: Boolean = false,
     /** Noise suppression is attached and enabled. */
@@ -69,7 +69,7 @@ data class CaptureEffects(
  * is open. [echoCancelled] is true on the COMMUNICATION path when the device offers acoustic echo
  * cancellation (the source attaches and enables it on every open).
  */
-class AndroidFrameSource internal constructor(
+internal class AndroidFrameSource internal constructor(
     private val delegate: MeteredFrameSource,
     /** The effects running now; all false while closed or in RECOGNITION mode. */
     val effects: StateFlow<CaptureEffects>,
@@ -81,7 +81,7 @@ class AndroidFrameSource internal constructor(
  * capture fails with PERMISSION_REQUIRED until the app has been granted `RECORD_AUDIO`. No
  * foreground service: capture works while the app is in the foreground.
  */
-class AndroidAudio(private val context: Context) {
+internal class AndroidAudio(private val context: Context) {
     private val manager: AudioManager = context.getSystemService(AudioManager::class.java)
 
     /**

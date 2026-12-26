@@ -5,7 +5,7 @@ package ca.oculair.baken.data.plugin.view
  * owns one per view, so a busy page never slows another. Not thread-safe; the bridge admits
  * messages one at a time.
  */
-class ViewRateLimiter(
+internal class ViewRateLimiter(
     private val limit: Int = LcpView.MAX_MESSAGES_PER_SECOND,
     private val windowMs: Long = WINDOW_MS,
 ) {

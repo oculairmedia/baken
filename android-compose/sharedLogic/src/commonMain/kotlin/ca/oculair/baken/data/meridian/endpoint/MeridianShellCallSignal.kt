@@ -21,7 +21,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * close it too, in case an end delta is lost. Subagent frames (`subagent_id`) are ignored: a
  * subagent's shell does not run in the parent conversation's scope.
  */
-sealed interface MeridianShellCallSignal {
+internal sealed interface MeridianShellCallSignal {
     /** A shell call whose command runs `meridian` started executing in [scope]. */
     data class Started(val scope: AppServerRuntimeScope, val toolCallId: String) : MeridianShellCallSignal
 

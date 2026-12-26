@@ -12,7 +12,7 @@ package ca.oculair.baken.data.controller.capability
  * - Fake: return a fixed set of capabilities for testing
  * - Static: return factory-default or extended capabilities based on config
  */
-interface CapabilityAdvertiser {
+internal interface CapabilityAdvertiser {
     /**
      * Retrieve the set of capability strings advertised by the endpoint.
      *
@@ -29,7 +29,7 @@ interface CapabilityAdvertiser {
  *
  * @param capabilities Set of capability strings to advertise
  */
-class InMemoryCapabilityAdvertiser(
+internal class InMemoryCapabilityAdvertiser(
     private val capabilities: Set<String> = emptySet(),
 ) : CapabilityAdvertiser {
     override suspend fun advertise(): Set<String> = capabilities
@@ -38,7 +38,7 @@ class InMemoryCapabilityAdvertiser(
 /**
  * Factory-default advertiser: returns empty set (baseline only).
  */
-class FactoryDefaultAdvertiser : CapabilityAdvertiser {
+internal class FactoryDefaultAdvertiser : CapabilityAdvertiser {
     override suspend fun advertise(): Set<String> = emptySet()
 }
 
@@ -47,7 +47,7 @@ class FactoryDefaultAdvertiser : CapabilityAdvertiser {
  *
  * @param extras Set of extra capabilities to advertise. Defaults to all known extras.
  */
-class ExtendedCapabilityAdvertiser(
+internal class ExtendedCapabilityAdvertiser(
     private val extras: Set<String> = setOf(
         "image_hydration",
         "subagent_chips",

@@ -131,7 +131,7 @@ class RuntimeCrashPolicy(private val config: RuntimeCrashPolicyConfig = RuntimeC
 }
 
 /** Keeps the last [capacity] stderr lines of a child, for crash reports and the health card. */
-class StderrRing(private val capacity: Int = DEFAULT_CAPACITY) {
+internal class StderrRing(private val capacity: Int = DEFAULT_CAPACITY) {
     private val lines = ArrayDeque<String>(capacity)
 
     fun add(line: String) {

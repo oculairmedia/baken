@@ -15,7 +15,7 @@ import kotlinx.serialization.json.contentOrNull
  * `content` (a string or an array) on disk, or in `parts` once a reader has normalized it; both
  * are accepted. Anything unreadable counts zero rather than failing the estimate.
  */
-object LocalMessageTokens {
+internal object LocalMessageTokens {
     /** letta-code's `IMAGE_TOKEN_ESTIMATE`. */
     const val IMAGE_TOKENS: Int = 1200
 

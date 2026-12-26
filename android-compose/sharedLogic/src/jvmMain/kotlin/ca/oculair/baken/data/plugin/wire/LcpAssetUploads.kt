@@ -16,7 +16,7 @@ class LcpUploadedAsset(val mediaType: String, val bytes: ByteArray, val sha256: 
  * size, and the lowercase hex SHA-256 matching. Any broken rule refuses the call with
  * [LcpErrorCode.UPLOAD_REFUSED] and drops the upload, so nothing half-sent is ever stored.
  */
-class LcpAssetUploads {
+internal class LcpAssetUploads {
     private class Upload(val mediaType: String, val byteSize: Int) {
         val bytes = ByteArray(byteSize)
         var received = 0
@@ -37,7 +37,10 @@ class LcpAssetUploads {
     }
 
     fun chunk(params: PutAssetChunkParams) {
-        if (params.base64.length > LcpWire.MAX_CHUNK_BASE64_CHARS) drop(params.uploadId, "a chunk is at most ${LcpWire.MAX_CHUNK_BYTES} bytes")
+        if (params.base64.length > LcpWire.MAX_CHUNK_BASE64_CHARS) drop(
+            params.uploadId,
+            "a chunk is at most ${LcpWire.MAX_CHUNK_BYTES} bytes"
+        )
         val bytes = decode(params)
         val problem = synchronized(lock) { append(openUpload(params.uploadId), params.index, bytes) }
         problem?.let { drop(params.uploadId, it) }

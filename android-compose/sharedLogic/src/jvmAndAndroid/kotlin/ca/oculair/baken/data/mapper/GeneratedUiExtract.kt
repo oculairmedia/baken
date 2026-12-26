@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 
-fun extractGeneratedUi(raw: kotlinx.serialization.json.JsonElement?): GeneratedUiPayload? =
+internal fun extractGeneratedUi(raw: kotlinx.serialization.json.JsonElement?): GeneratedUiPayload? =
     runCatching {
         val obj = raw as? JsonObject ?: return@runCatching null
         val type = (obj["type"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull

@@ -127,7 +127,12 @@ object CanvasComposeReserve {
      * The height to book for a NOTE, CHECKLIST or CARD document of [blocks] at [width] (the kind's
      * width; [fontScale] is the document style's, 1 for anything compose writes).
      */
-    fun reserve(kind: ComposeKind, blocks: List<ReserveBlock>, width: Float = CanvasComposeContract.width(kind), fontScale: Float = 1f): Float {
+    fun reserve(
+        kind: ComposeKind,
+        blocks: List<ReserveBlock>,
+        width: Float = CanvasComposeContract.width(kind),
+        fontScale: Float = 1f
+    ): Float {
         require(kind.document) { "$kind is not a note; use reserveText, the drawing's own size or the group's children" }
         return ReserveColumn(width.toDouble(), fontScale.toDouble()).reserve(blocks)
     }
@@ -157,7 +162,7 @@ object CanvasComposeReserve {
  * A note card's column, [width] world units wide with its type scaled by [fontScale]: the height
  * [CanvasComposeReserve] books for blocks set in it.
  */
-class ReserveColumn(private val width: Double, private val fontScale: Double = 1.0) {
+internal class ReserveColumn(private val width: Double, private val fontScale: Double = 1.0) {
     /** The whole card: chrome and blocks, times the safety factor, clamped to the reserve range. */
     fun reserve(blocks: List<ReserveBlock>): Float {
         val body = blocks.sumOf(::blockHeight)
