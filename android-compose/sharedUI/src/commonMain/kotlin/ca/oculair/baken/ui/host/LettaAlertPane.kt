@@ -34,7 +34,7 @@ class LettaPaneButton(
 
 /** A pane's action row: [extra] alone at the start (Download transcript), then [dismiss] and [confirm] at the end. */
 @Immutable
-class LettaPaneButtons(
+internal class LettaPaneButtons(
     val confirm: LettaPaneButton? = null,
     val dismiss: LettaPaneButton? = null,
     val extra: LettaPaneButton? = null,

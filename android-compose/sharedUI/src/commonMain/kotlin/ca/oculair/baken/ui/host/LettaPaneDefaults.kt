@@ -54,7 +54,7 @@ import ca.oculair.baken.ui.host.purpose.PanePurpose
 import ca.oculair.baken.ui.text.SeparateRootSelection
 
 /** The shared containers every host starts from. Platforms override single entries on [LettaHost]. */
-object LettaPaneDefaults {
+internal object LettaPaneDefaults {
     val Sheet: PaneContainer = { spec, content -> SheetContainer(spec, content) }
     val Popover: PaneContainer = { spec, content -> PopoverContainer(spec, content) }
     val Dialog: PaneContainer = { spec, content -> DialogContainer(spec, LettaDimens.Pane.modalWidth, LettaPaneTags.DIALOG, content) }
