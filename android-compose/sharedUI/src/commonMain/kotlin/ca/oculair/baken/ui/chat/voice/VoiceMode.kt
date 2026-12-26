@@ -95,7 +95,7 @@ internal val LocalVoiceProviderPage = staticCompositionLocalOf<(@Composable (Mod
 internal val LocalOpenVoiceSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** The chat page's voice mode, or null where it is not offered; read by the chat bar. */
-val LocalVoiceMode = staticCompositionLocalOf<VoiceModeHandle?> { null }
+internal val LocalVoiceMode = staticCompositionLocalOf<VoiceModeHandle?> { null }
 
 /**
  * The voice setup over [settings], the store the host keeps server tokens in, so the API key lands
@@ -103,7 +103,7 @@ val LocalVoiceMode = staticCompositionLocalOf<VoiceModeHandle?> { null }
  * over [hostLink] (the host connection; null where there is none). Null where voice mode is not offered.
  */
 @Composable
-fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceLink? = null): VoiceSetupAccess? {
+internal fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceLink? = null): VoiceSetupAccess? {
     if (!voiceModeSupported) return null
     val audio = rememberVoiceAudio()
     return remember(settings, audio, hostLink) {
@@ -141,7 +141,7 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
  * open over the chat.
  */
 @Stable
-class VoiceModeHandle internal constructor(
+internal class VoiceModeHandle internal constructor(
     /** The controller the button and the status strip drive. */
     val controller: VoiceModeController,
     internal val state: StateFlow<VoiceModeState> = controller.state,
