@@ -283,7 +283,7 @@ data class ActiveSubagent(
  * delegates to [SubagentKind] so the host's
  * "Reflection" / "Reflection integration" labels are hidden too.
  */
-fun ActiveSubagent.isHiddenReflection(): Boolean =
+internal fun ActiveSubagent.isHiddenReflection(): Boolean =
     SubagentKind.fromWire(subagentType).isBackground
 
 /**
