@@ -92,7 +92,6 @@ import io.ak1.drawbox.domain.model.arrowHeadDepth
 import io.ak1.drawbox.domain.model.arrowHeadSize
 import io.ak1.drawbox.domain.model.bounds
 import io.ak1.drawbox.domain.model.positions
-import io.ak1.drawbox.domain.model.controlPoint
 import io.ak1.drawbox.domain.model.distance
 import io.ak1.drawbox.domain.model.effectiveMode
 import io.ak1.drawbox.domain.model.hitTest
