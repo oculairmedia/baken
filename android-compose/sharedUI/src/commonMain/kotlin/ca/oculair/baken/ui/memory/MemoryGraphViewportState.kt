@@ -23,7 +23,7 @@ import ca.oculair.baken.ui.theme.graph.GraphDimens
  * when to auto-fit (once per graph session, when measured).
  */
 @Stable
-class MemoryGraphViewportState internal constructor(
+internal class MemoryGraphViewportState internal constructor(
     val limits: MemoryGraphZoomLimits,
     private val fitPaddingPx: Float,
     private val compactFitPaddingPx: Float,
@@ -142,7 +142,7 @@ internal data class MemoryGraphInsets(val left: Float = 0f, val top: Float = 0f,
 internal fun Offset.toPoint(): MemoryGraphPoint = MemoryGraphPoint(x, y)
 
 @Composable
-fun rememberMemoryGraphViewportState(): MemoryGraphViewportState {
+internal fun rememberMemoryGraphViewportState(): MemoryGraphViewportState {
     LocalGraphSession.current?.let { return it.viewport }
     return rememberStandaloneViewport()
 }

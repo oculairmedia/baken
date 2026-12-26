@@ -15,7 +15,7 @@ import io.ak1.drawbox.DrawboxCachePressure
  * composition, so the UI-thread-only caches are only ever touched from the UI thread.
  */
 @Composable
-fun ReleaseCachesUnderPressure() {
+internal fun ReleaseCachesUnderPressure() {
     val context = LocalPlatformContext.current
     LaunchedEffect(context) {
         MemoryPressure.levels.collect { level ->
