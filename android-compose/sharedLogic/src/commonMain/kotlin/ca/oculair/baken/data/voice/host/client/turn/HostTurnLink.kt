@@ -192,7 +192,7 @@ sealed interface HostTurnItem {
 }
 
 /** A host turn failed; [code] is the voice loop's code for it. Carries no words. */
-class HostTurnException(
+internal class HostTurnException(
     /** Why. */
     val code: VoiceErrorCode,
 ) : Exception("Host turn failed: $code")
