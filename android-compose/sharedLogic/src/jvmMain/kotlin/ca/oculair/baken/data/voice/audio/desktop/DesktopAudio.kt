@@ -33,7 +33,7 @@ import kotlin.time.Duration.Companion.seconds
  * the system's microphone prompt belongs to the packaged app, and a denied microphone delivers
  * silence rather than an error (unverified per platform).
  */
-object DesktopAudio {
+internal object DesktopAudio {
     /**
      * A microphone frame source on `TargetDataLine` in exactly [format] (16-bit signed
      * little-endian). A device that cannot capture that format fails the collection with
