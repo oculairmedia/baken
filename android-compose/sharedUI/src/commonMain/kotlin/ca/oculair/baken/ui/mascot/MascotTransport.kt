@@ -470,12 +470,7 @@ private fun TransportedMascot(
             .seatInput(seat.handlers, hover, SeatDrag(flight, dragFeel)),
         contentAlignment = Alignment.Center,
     ) {
-        val flightBounds = remember(flight, seat) {
-            {
-                flight.observeFrame()
-                flight.shownRect(seat.bounds)
-            }
-        }
+        val flightBounds = rememberFlightBounds(flight, seat)
         CompositionLocalProvider(LocalFlightBounds provides flightBounds) {
             SeatedCharacter(seated, boxSize, sceneKey, live)
         }
@@ -484,6 +479,15 @@ private fun TransportedMascot(
         seat.onEdit?.let { onEdit ->
             if (hovered) MascotEditBadge(onEdit, Modifier.align(Alignment.BottomEnd))
         }
+    }
+}
+
+/** Where the character is drawn now, for its gaze: on the way during a hop or a handoff, at its seat otherwise. */
+@Composable
+private fun rememberFlightBounds(flight: MascotTransport.Flight, seat: MascotSeatInfo): () -> Rect = remember(flight, seat) {
+    {
+        flight.observeFrame()
+        flight.shownRect(seat.bounds)
     }
 }
 
