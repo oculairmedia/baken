@@ -140,11 +140,11 @@ enum class ShellSettingsSection {
 }
 
 /** The Skills page section of this destination: its anchor on Skills, else the default. */
-val ShellDestination.skillsSection: ShellSkillsSection
+internal val ShellDestination.skillsSection: ShellSkillsSection
     get() = (this as? ShellDestination.Skills)?.section ?: ShellSkillsSection.Skills
 
 /** The Settings anchor of this destination, if it is Settings with one. */
-val ShellDestination.settingsSection: ShellSettingsSection?
+internal val ShellDestination.settingsSection: ShellSettingsSection?
     get() = (this as? ShellDestination.Settings)?.section
 
 private val LensSections: Map<ShellPageKind, LensDestination> = mapOf(
