@@ -12,7 +12,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Read-only host admin RPC method serving placement + target summary for core-less clients (web). */
-const val NODE_PLACEMENT_VIEW = "node.placement.view"
+internal const val NODE_PLACEMENT_VIEW = "node.placement.view"
 
 /** Wire response of [NODE_PLACEMENT_VIEW]. */
 @Serializable
