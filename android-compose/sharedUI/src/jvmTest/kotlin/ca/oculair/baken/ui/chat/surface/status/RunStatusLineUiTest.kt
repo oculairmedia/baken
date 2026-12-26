@@ -125,7 +125,9 @@ class RunStatusLineUiTest {
         val seen = mutableListOf<Boolean>()
         runComposeUiTest {
             var step by mutableStateOf(steps.first())
-            setContent { MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = step.first), companionShowing = step.second) } }
+            setContent {
+                MaterialTheme { RunStatusLine(RuntimeLiveStatus(phase = step.first), companionShowing = step.second) }
+            }
             for (next in steps) {
                 step = next
                 waitForIdle()
@@ -135,7 +137,7 @@ class RunStatusLineUiTest {
         return seen
     }
 
-    /** As logged on a phone: the phase moves on in the very frame in which the companion leaves, just before the turn ends. */
+    /** As logged on a phone: the phase moves on in the very frame in which the companion leaves, before the turn ends. */
     @Test
     fun aPhaseArrivingAsTheCompanionLeavesDrawsNoLine() {
         val rows = phaseRows(
@@ -148,7 +150,8 @@ class RunStatusLineUiTest {
 
     @Test
     fun waitingForApprovalIsSaidOnceTheCompanionLeaves() {
-        assertEquals(listOf(false, true), phaseRows(LoopPhase.ExecutingClientTool to true, LoopPhase.WaitingOnApproval to false))
+        val rows = phaseRows(LoopPhase.ExecutingClientTool to true, LoopPhase.WaitingOnApproval to false)
+        assertEquals(listOf(false, true), rows)
     }
 
     @Test
