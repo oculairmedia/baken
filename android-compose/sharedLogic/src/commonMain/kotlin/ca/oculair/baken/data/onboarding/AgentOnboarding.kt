@@ -1,10 +1,10 @@
 package ca.oculair.baken.data.onboarding
 
 /** A first-run setup task offered to a fresh agent. */
-enum class OnboardingTaskKind { SetPersona, ConnectChannel, AddSkills }
+private enum class OnboardingTaskKind { SetPersona, ConnectChannel, AddSkills }
 
 /** One row in the first-run checklist (icon/action resolved per platform). */
-data class OnboardingTask(
+private data class OnboardingTask(
     val kind: OnboardingTaskKind,
     val title: String,
     val subtitle: String,
@@ -19,7 +19,7 @@ data class OnboardingTask(
  * render the same copy and the same task set from one source of truth. Platforms
  * supply the icons and map each [OnboardingTaskKind] to a navigation action.
  */
-object AgentOnboarding {
+private object AgentOnboarding {
     fun greeting(agentName: String?): String =
         "Hi, I'm ${agentName?.takeIf { it.isNotBlank() } ?: "your agent"}"
 
