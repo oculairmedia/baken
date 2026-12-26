@@ -12,10 +12,10 @@ import ca.oculair.baken.data.pairing.PairingState
 value class TimeLeft(val ms: Long)
 
 /** What a new code will grant, as the inviter's form summarises it. Null [agentNames] = every agent. */
-data class InviteScopeSummary(val agentNames: List<String>?, val allowSettings: Boolean, val ttlMs: Long)
+internal data class InviteScopeSummary(val agentNames: List<String>?, val allowSettings: Boolean, val ttlMs: Long)
 
 /** A paired device's label: its name, or the start of its NodeId when it has none. */
-val PairedDevice.displayName: String get() = name.ifBlank { nodeId.take(DEVICE_FINGERPRINT_CHARS) }
+internal val PairedDevice.displayName: String get() = name.ifBlank { nodeId.take(DEVICE_FINGERPRINT_CHARS) }
 
 private const val DEVICE_FINGERPRINT_CHARS = 8
 
@@ -151,7 +151,7 @@ object PairingStrings {
         return if (seconds >= SECONDS_PER_MINUTE) "Pairing code expires in 1 minute" else "Pairing code expires in $seconds seconds"
     }
 
-    fun accessSummary(scope: InviteScopeSummary): String {
+    internal fun accessSummary(scope: InviteScopeSummary): String {
         val agents = scope.agentNames?.joinToString(", ")?.ifBlank { "no agents" } ?: INVITE_ALL_AGENTS
         val level = if (scope.allowSettings) "chat + settings" else "chat only"
         return "Access: $agents · $level · expires in ${scope.ttlMs / MS_PER_MINUTE} min"
