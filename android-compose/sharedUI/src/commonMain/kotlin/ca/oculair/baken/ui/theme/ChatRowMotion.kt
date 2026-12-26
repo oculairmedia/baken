@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 
 /**
  * The timeline rows' motion vocabulary, ported from the legacy Android
- * chat (designsystem LettaMotion and ChatMotionPolicy) so the shared page's disclosures, label
+ * chat (ChatMotionPolicy) so the shared page's disclosures, label
  * swaps and fold-aways play the same ramps: enter over [LettaMotionTokens.ENTER_MILLIS] on
  * LinearOutSlowIn, exit over [LettaMotionTokens.EXIT_MILLIS] on FastOutLinearIn, fades on the
  * shorter fast-fade durations.
@@ -55,8 +55,8 @@ internal class ChatRowMotion(private val reduced: Boolean) {
     }
 
     /**
-     * A block sliding in from a share of its own height while it grows (legacy
-     * LettaMotion.verticalEnter); the reasoning body slides from a quarter of its height.
+     * A block sliding in from a share of its own height while it grows;
+     * the reasoning body slides from a quarter of its height.
      */
     fun reasoningBodyEnter(): EnterTransition {
         if (reduced) return EnterTransition.None

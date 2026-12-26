@@ -1,11 +1,9 @@
 package ca.oculair.baken.ui.components
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -30,11 +28,3 @@ internal object LettaCardDefaults {
         contentColor = contentColor,
     )
 }
-
-@Composable
-private fun Modifier.expressiveContentSize(enabled: Boolean = true): Modifier =
-    if (enabled) {
-        animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())
-    } else {
-        this
-    }

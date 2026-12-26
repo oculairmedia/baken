@@ -1,7 +1,6 @@
 package ca.oculair.baken.ui.theme
 
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -11,10 +10,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 
@@ -38,22 +34,6 @@ data class ChatTypography(
     val timestamp: TextStyle,
 )
 
-data class ChatShapes(
-    val bubbleRadius: Dp = LettaChatTokens.shapes.bubbleRadiusDp.dp,
-    val codeBlockRadius: Dp = LettaChatTokens.shapes.codeBlockRadiusDp.dp,
-    val bubble: Shape = RoundedCornerShape(LettaChatTokens.shapes.bubbleRadiusDp.dp),
-)
-
-data class ChatDimens(
-    val bubblePaddingHorizontal: Dp = LettaChatTokens.dimens.bubblePaddingHorizontalDp.dp,
-    val bubblePaddingVertical: Dp = LettaChatTokens.dimens.bubblePaddingVerticalDp.dp,
-    val bubbleMaxWidthFraction: Float = LettaChatTokens.dimens.bubbleMaxWidthFraction,
-    val messageSpacing: Dp = LettaChatTokens.dimens.messageSpacingDp.dp,
-    val groupedMessageSpacing: Dp = LettaChatTokens.dimens.groupedMessageSpacingDp.dp,
-    val ungroupedMessageSpacing: Dp = LettaChatTokens.dimens.ungroupedMessageSpacingDp.dp,
-    val contentPaddingHorizontal: Dp = LettaChatTokens.dimens.contentPaddingHorizontalDp.dp,
-)
-
 val LocalChatColors = staticCompositionLocalOf<ChatColors> { error("No ChatColors provided") }
 // ChatTypography + ChatFontScale use `compositionLocalOf` rather than
 // `staticCompositionLocalOf` so committed font-scale changes can skip
@@ -63,8 +43,6 @@ val LocalChatColors = staticCompositionLocalOf<ChatColors> { error("No ChatColor
 // Continuous text reflow during pinch has to be throttled and profiled before
 // it replaces the current GPU-layer pinch preview in ChatMessageList.
 val LocalChatTypography = compositionLocalOf<ChatTypography> { error("No ChatTypography provided") }
-val LocalChatShapes = staticCompositionLocalOf { ChatShapes() }
-val LocalChatDimens = staticCompositionLocalOf { ChatDimens() }
 val LocalChatFontScale = compositionLocalOf { 1f }
 // letta-mobile-5e0f.r2: signals an active pinch-to-zoom gesture.
 // animateContentSize sites in the chat tree gate themselves on this so
@@ -234,8 +212,6 @@ fun LettaChatTheme(
     CompositionLocalProvider(
         LocalChatColors provides chatColors,
         LocalChatTypography provides chatTypography,
-        LocalChatShapes provides ChatShapes(),
-        LocalChatDimens provides ChatDimens(),
         LocalChatFontScale provides fontScale,
         content = content,
     )
@@ -248,11 +224,3 @@ val MaterialTheme.chatColors: ChatColors
 @Suppress("UnusedReceiverParameter")
 val MaterialTheme.chatTypography: ChatTypography
     @Composable @ReadOnlyComposable get() = LocalChatTypography.current
-
-@Suppress("UnusedReceiverParameter")
-private val MaterialTheme.chatShapes: ChatShapes
-    @Composable @ReadOnlyComposable get() = LocalChatShapes.current
-
-@Suppress("UnusedReceiverParameter")
-private val MaterialTheme.chatDimens: ChatDimens
-    @Composable @ReadOnlyComposable get() = LocalChatDimens.current

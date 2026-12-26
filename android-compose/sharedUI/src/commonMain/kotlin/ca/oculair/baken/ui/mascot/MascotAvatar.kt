@@ -36,8 +36,6 @@ import androidx.compose.ui.semantics.semantics
 import ca.oculair.baken.avatar.core.body.MascotGesture
 import ca.oculair.baken.avatar.core.model.MotionPreference
 import ca.oculair.baken.ui.haptics.LocalHaptics
-import ca.oculair.baken.avatar.core.model.AvatarLookTarget
-import ca.oculair.baken.avatar.core.gaze.GazeMath
 import ca.oculair.baken.avatar.core.gaze.GazeReach
 import ca.oculair.baken.avatar.core.gaze.GazeRect
 import ca.oculair.baken.avatar.core.gaze.GazeWorld
@@ -373,22 +371,6 @@ internal fun MascotStill(
     LaunchedEffect(entry, presence) { entry.ensureLoaded(); entry.apply(presence) }
     host.Surface(entry, drawn.requiredSize(size), playing = false)
 }
-
-/**
- * Where the eyes go for a pointer at ([x], [y]) in window space, given the surface's [bounds]:
- * reach is a window-scale distance (at least [minReachPx]), never the tile's own width, so a
- * 32 dp tile does not saturate for a cursor a few px away; saturation is smooth and stops short
- * of the rim so the eyes never sit pinned.
- */
-private fun pointerLook(x: Float, y: Float, bounds: Rect, minReachPx: Float): AvatarLookTarget.Screen =
-    GazeMath.toScreen(
-        GazeMath.pointerToGaze(
-            x,
-            y,
-            GazeRect(bounds.left, bounds.top, bounds.right, bounds.bottom),
-            minReachPx,
-        ),
-    )
 
 /** The body spans ~60 % of the artboard; this fills a tile edge to edge. */
 internal const val MASCOT_TILE_OVERSCALE = 1.6f

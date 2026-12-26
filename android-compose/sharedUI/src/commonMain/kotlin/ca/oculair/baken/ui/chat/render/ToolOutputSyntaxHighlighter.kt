@@ -3,34 +3,17 @@ package ca.oculair.baken.ui.chat.render
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import ca.oculair.baken.data.tooloutput.DiffFile
-import ca.oculair.baken.data.tooloutput.ToolOutputBlock
-import ca.oculair.baken.data.tooloutput.ToolOutputDocument
-import ca.oculair.baken.data.tooloutput.ToolOutputParser
 import ca.oculair.baken.ui.theme.customColors
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
-private const val TOOL_OUTPUT_DOCUMENT_CACHE_ENTRIES = 32
 private const val TOOL_OUTPUT_HIGHLIGHT_CACHE_ENTRIES = 128
 private const val TOOL_OUTPUT_CACHE_FINGERPRINT_CHARS = 96
 
-private val toolOutputDocumentCache =
-    ToolOutputLruCache<ToolOutputContentKey, ToolOutputDocument>(
-        TOOL_OUTPUT_DOCUMENT_CACHE_ENTRIES,
-    )
 private val toolOutputHighlightCache =
     ToolOutputLruCache<ToolOutputHighlightCacheKey, List<ToolOutputHighlightSpan>>(
         TOOL_OUTPUT_HIGHLIGHT_CACHE_ENTRIES,
     )
-
-private object ToolOutputCaches {
-    fun getDocument(key: ToolOutputContentKey): ToolOutputDocument? =
-        toolOutputDocumentCache.get(key)
-
-    fun getHighlightSpans(key: ToolOutputHighlightCacheKey): List<ToolOutputHighlightSpan>? =
-        toolOutputHighlightCache.get(key)
-}
 
 private data class ToolOutputHighlightCacheKey(
     val content: ToolOutputContentKey,
@@ -84,15 +67,6 @@ private fun String.toolOutputContentKey(): ToolOutputContentKey =
         suffix = takeLast(TOOL_OUTPUT_CACHE_FINGERPRINT_CHARS),
     )
 
-private fun cachedToolOutputDocument(raw: String): ToolOutputDocument {
-    if (raw.length > ToolOutputDocumentMaxCacheableRawChars) {
-        return ToolOutputParser.parse(raw)
-    }
-    return toolOutputDocumentCache.getOrPut(raw.toolOutputContentKey()) {
-        ToolOutputParser.parse(raw)
-    }
-}
-
 internal fun cachedToolOutputHighlightSpans(
     text: String,
     mode: ToolOutputHighlightMode,
@@ -107,11 +81,6 @@ internal fun cachedToolOutputHighlightSpans(
     ) {
         highlightToolOutputText(text = text, mode = mode, languageHint = languageHint)
     }
-
-private fun clearToolOutputRenderCachesForTest() {
-    toolOutputDocumentCache.clear()
-    toolOutputHighlightCache.clear()
-}
 
 private class ToolOutputLruCache<K, V>(
     private val maxEntries: Int,
@@ -135,12 +104,6 @@ private class ToolOutputLruCache<K, V>(
                 values.remove(values.keys.first())
             }
             produced
-        }
-    }
-
-    fun clear() {
-        synchronized(lock) {
-            values.clear()
         }
     }
 }
@@ -512,91 +475,3 @@ private val shellKeywords = setOf(
     "sed",
     "yarn",
 )
-
-private data class LimitedText(
-    val text: String,
-    val omittedLines: Int,
-    val omittedChars: Int,
-)
-
-private data class LimitedDiffFiles(
-    val files: List<DiffFile>,
-    val omittedLines: Int,
-)
-
-private fun limitDiffFilesForRendering(
-    files: List<DiffFile>,
-    maxLines: Int = ToolOutputMaxRenderedLines,
-): LimitedDiffFiles {
-    if (maxLines <= 0) {
-        return LimitedDiffFiles(files = emptyList(), omittedLines = files.sumOf { it.lines.size })
-    }
-
-    val limitedFiles = mutableListOf<DiffFile>()
-    var usedLines = 0
-    var omittedLines = 0
-    files.forEach { file ->
-        val remaining = maxLines - usedLines
-        if (remaining <= 0) {
-            omittedLines += file.lines.size
-        } else {
-            val visibleLines = file.lines.take(remaining)
-            if (visibleLines.isNotEmpty()) {
-                limitedFiles += file.copy(lines = visibleLines)
-            }
-            usedLines += visibleLines.size
-            omittedLines += file.lines.size - visibleLines.size
-        }
-    }
-    return LimitedDiffFiles(files = limitedFiles, omittedLines = omittedLines)
-}
-
-private fun limitRenderedText(
-    text: String,
-    maxLines: Int = ToolOutputMaxRenderedLines,
-    maxChars: Int = ToolOutputMaxRenderedChars,
-): LimitedText {
-    val lines = text.lines()
-    val safeMaxLines = maxLines.coerceAtLeast(0)
-    val safeMaxChars = maxChars.coerceAtLeast(0)
-    val omittedLines = (lines.size - safeMaxLines).coerceAtLeast(0)
-    val byLine = lines.take(safeMaxLines).joinToString("\n")
-    val rendered = byLine.take(safeMaxChars)
-    val omittedChars = (byLine.length - rendered.length).coerceAtLeast(0)
-    return LimitedText(text = rendered, omittedLines = omittedLines, omittedChars = omittedChars)
-}
-
-private fun formatTable(rows: List<List<String>>): String {
-    if (rows.isEmpty()) return ""
-    val width = rows.maxOf { it.size }
-    val columnWidths = (0 until width).map { column ->
-        rows.maxOf { row -> row.getOrNull(column)?.length ?: 0 }
-    }
-    return rows.joinToString("\n") { row ->
-        (0 until width).joinToString("  ") { column ->
-            row.getOrNull(column).orEmpty().padEnd(columnWidths[column])
-        }.trimEnd()
-    }
-}
-
-private fun ToolOutputBlock.previewText(): String = when (this) {
-    is ToolOutputBlock.Json -> pretty
-    is ToolOutputBlock.Diff -> raw
-    is ToolOutputBlock.StackTrace -> headline
-    is ToolOutputBlock.ShellTranscript -> output.ifBlank { commandLines.joinToString("\n") }
-    is ToolOutputBlock.AnsiLog -> stripped
-    is ToolOutputBlock.Table -> formatTable(rows)
-    is ToolOutputBlock.CodeLike -> raw
-    is ToolOutputBlock.PlainText -> raw
-}
-
-private fun ToolOutputBlock.highlightMode(): ToolOutputHighlightMode = when (this) {
-    is ToolOutputBlock.Json -> ToolOutputHighlightMode.Json
-    is ToolOutputBlock.Diff -> ToolOutputHighlightMode.None
-    is ToolOutputBlock.StackTrace -> ToolOutputHighlightMode.Log
-    is ToolOutputBlock.ShellTranscript -> ToolOutputHighlightMode.Shell
-    is ToolOutputBlock.AnsiLog -> ToolOutputHighlightMode.Log
-    is ToolOutputBlock.Table -> ToolOutputHighlightMode.Table
-    is ToolOutputBlock.CodeLike -> ToolOutputHighlightMode.Code
-    is ToolOutputBlock.PlainText -> ToolOutputHighlightMode.Log
-}

@@ -9,7 +9,6 @@
     <ID>CyclomaticComplexMethod:StreamingMarkdownText.kt$@Composable private fun StreamingMarkdownDocumentBlocks( blocks: List&lt;StreamingMarkdownDocumentBlock&gt;, textColor: Color, stabilizeTables: Boolean, isStreaming: Boolean, tailTransform: (String) -&gt; String, cursorText: String?, cursorAlpha: Float, repairIncompleteMarkdown: Boolean, fadeAppendedText: Boolean = false, )</ID>
     <ID>ForbiddenComment:StreamingMarkdownStructuralInvariantTest.kt$StreamingMarkdownInvariantHelpers$* Reusable pure helper for asserting streaming markdown structural invariants. * KMP-portable (Android-free). * * TODO: move to commonMain testFixtures once StreamingMarkdownText is extracted * to shared code.</ID>
     <ID>InvalidPackageDeclaration:HoldToDictateButtonTest.kt$package ca.oculair.baken.ui.components.audio</ID>
-    <ID>LongMethod:ActionSheet.kt$@Composable fun ActionSheetItem( text: String, icon: ImageVector, onClick: () -&gt; Unit, destructive: Boolean = false, enabled: Boolean = true, supportingText: String? = null, )</ID>
     <ID>LongMethod:AmbientShaderAgentBackground.kt$@Composable fun AmbientShaderAgentBackground( agentStatus: String, modifier: Modifier = Modifier, /** Monotonic pulse incremented when visible assistant content grows. */ streamActivityPulse: Long = 0L, /** * Optional per-agent identity color: when set, NON-TERMINAL states * (idle/running/active) harmonize toward it, so the ambient background * says who you're talking to, not just what state it's in. Failed and * Completed always harmonize toward the theme seed — error semantics must * survive every agent palette. */ identitySeed: Color? = null, /** * The composer's measured height, read at draw time: the glow stays above a composer taller * than the tenth of the screen it assumes (see AmbientMotion.bandAboveComposer). */ composerHeight: () -&gt; androidx.compose.ui.unit.Dp = { androidx.compose.ui.unit.Dp.Unspecified }, content: @Composable BoxScope.() -&gt; Unit, )</ID>
     <ID>LongMethod:ChatTextGeometry.kt$ChatTextGeometryMeasurer$fun clipToVisualLines( text: String, style: TextStyle, widthPx: Int, density: Density, layoutDirection: LayoutDirection, mode: ChatTextLayoutMode, maxLines: Int, maxChars: Int, ): ChatTextVisualClip</ID>
     <ID>LongMethod:HapticEffects.kt$HapticEffects$@SuppressLint("NewApi") internal fun platformSpecFor(cue: LettaHapticCue): PlatformHapticSpec?</ID>
@@ -32,7 +31,6 @@
     <ID>MatchingDeclarationName:AmbientShaderAgentBackground.kt$AmbientAgentStatus</ID>
     <ID>MatchingDeclarationName:Color.kt$HslColor</ID>
     <ID>MatchingDeclarationName:IconSizing.kt$LettaIconSizing</ID>
-    <ID>MatchingDeclarationName:Motion.kt$LettaMotion</ID>
     <ID>MatchingDeclarationName:Sizing.kt$LettaSizing</ID>
     <ID>MatchingDeclarationName:Spacing.kt$LettaSpacing</ID>
     <ID>MatchingDeclarationName:Theme.kt$PresetThemeColors</ID>
@@ -62,7 +60,6 @@
     <ID>TooManyFunctions:StreamingMarkdownParser.kt$ca.oculair.baken.ui.components.StreamingMarkdownParser.kt</ID>
     <ID>UnusedImports:Accordions.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:ColorTest.kt$import kotlin.math.abs</ID>
-    <ID>UnusedImports:FormItem.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:IconSizing.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:MarkdownText.kt$import ca.oculair.baken.ui.theme.scaledBy</ID>
     <ID>UnusedImports:StreamingMarkdownDocumentParserTest.kt$import ca.oculair.baken.ui.markdown.StreamingMarkdownDocument</ID>

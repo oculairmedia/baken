@@ -387,10 +387,6 @@ The now-active conversation indicator. Supply [NowActiveBarState](https://oculai
 
 Bindings between page controllers and shell destinations. Supply the session repository graph and host actions to the dependency/controller binding helpers; repositories and platform implementations must not be recreated inside page composition.
 
-# Package ca.oculair.baken.ui.shell.pages.agents
-
-The agents library page. Supply agent page state and actions to [AgentsPage](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.pages.agents/-agents-page.html); agent fetching, mutation policy and navigation effects stay with the controller/caller.
-
 # Package ca.oculair.baken.ui.shell.pages.channels
 
 The channels page and status/filter parts. Supply channel state and action bindings; channel lifecycle and backend capability decisions must not be invented by filter or status components.
@@ -461,7 +457,7 @@ Agent rail and expanded library. Supply rail/library models and ShellAgentRailAc
 
 # Package ca.oculair.baken.ui.shell.scaffold
 
-Page framing and adaptive list/detail structure. Supply [LettaPageScaffold](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.scaffold/-letta-page-scaffold.html) content slots and [ShellListDetail](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.scaffold/-shell-list-detail.html) list/detail callbacks; child business workflows and navigation state must remain caller-owned.
+Page framing. Supply [LettaPageScaffold](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.scaffold/-letta-page-scaffold.html) content slots; child business workflows and navigation state must remain caller-owned.
 
 # Package ca.oculair.baken.ui.shell.shortcuts
 
