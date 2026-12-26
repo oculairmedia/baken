@@ -67,7 +67,7 @@ data class RunMonitorState(
 }
 
 /** The monitor's search: a case-insensitive match on a run's ids and states. */
-object RunFilter {
+private object RunFilter {
     fun matching(runs: List<Run>, query: String): List<Run> {
         val needle = query.trim().lowercase()
         if (needle.isEmpty()) return runs
@@ -81,7 +81,7 @@ object RunFilter {
 val Run.isActive: Boolean get() = status in ACTIVE_STATUSES
 
 /** A run that ended in an error. */
-val Run.isFailed: Boolean get() = status == ERROR_STATUS || stopReason == ERROR_STATUS
+private val Run.isFailed: Boolean get() = status == ERROR_STATUS || stopReason == ERROR_STATUS
 
 private val ACTIVE_STATUSES = setOf("created", "running")
 private const val ERROR_STATUS = "error"
