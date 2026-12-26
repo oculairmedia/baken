@@ -24,7 +24,7 @@ import kotlinx.coroutines.sync.withLock
  * Storage failures are never fatal and never silent: the document keeps working from memory, logs
  * through [Telemetry], and publishes a [SharedDocumentFault] on [storageFaults].
  */
-class SharedDocument<Id, Op : DocumentOp, Snapshot : DocumentSnapshot<Id>> private constructor(
+internal class SharedDocument<Id, Op : DocumentOp, Snapshot : DocumentSnapshot<Id>> private constructor(
     initial: Snapshot,
     private val backend: DocumentBackend<Id, Op, Snapshot>,
     private val options: SharedDocumentOptions<Id, Op, Snapshot>,
