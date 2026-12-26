@@ -309,7 +309,11 @@ data class ToolReturnMessage(
                 return if (fromList.funcResponse == null && rawFuncResponse != null) {
                     fromList.copy(funcResponse = rawFuncResponse, stdout = fromList.stdout ?: stdout, stderr = fromList.stderr ?: stderr)
                 } else if (fromList.funcResponse == null && contentPartResponse != null) {
-                    fromList.copy(funcResponse = contentPartResponse, stdout = fromList.stdout ?: stdout, stderr = fromList.stderr ?: stderr)
+                    fromList.copy(
+                        funcResponse = contentPartResponse,
+                        stdout = fromList.stdout ?: stdout,
+                        stderr = fromList.stderr ?: stderr
+                    )
                 } else {
                     fromList
                 }
@@ -324,7 +328,13 @@ data class ToolReturnMessage(
                 )
                 toolReturnRaw is JsonObject && toolReturnRaw.looksLikeToolReturnEnvelope() ->
                     Json.decodeFromJsonElement(ToolReturn.serializer(), toolReturnRaw)
-                else -> ToolReturn(toolCallId = toolCallId ?: "", status = status ?: "unknown", funcResponse = contentPartResponse, stdout = stdout, stderr = stderr)
+                else -> ToolReturn(
+                    toolCallId = toolCallId ?: "",
+                    status = status ?: "unknown",
+                    funcResponse = contentPartResponse,
+                    stdout = stdout,
+                    stderr = stderr
+                )
             }
         }
 
