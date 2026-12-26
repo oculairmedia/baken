@@ -12,7 +12,7 @@ import kotlin.jvm.JvmInline
  * says aloud can change the voice. Its [toString] carries no text.
  */
 @JvmInline
-value class VoiceCore private constructor(
+internal value class VoiceCore private constructor(
     /** The sanitised description, at most [MAX_LENGTH] characters, never logged. */
     val description: String,
 ) {
