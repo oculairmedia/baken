@@ -122,5 +122,5 @@ class WakeStandby(
 }
 
 /** An ear's microphone: [source] as is when the wake word is off, else the standby's shared one. */
-fun earMicrophone(standby: WakeStandby?, source: () -> AudioFrameSource): AudioFrameSource =
+private fun earMicrophone(standby: WakeStandby?, source: () -> AudioFrameSource): AudioFrameSource =
     standby?.earSource() ?: source()
