@@ -139,7 +139,9 @@ class RunMonitorController(
         detailJob = scope.launch {
             runCatchingCancellable { loadDetail(RunId(runId)) }
                 .onSuccess { detail -> stateFlow.update { it.copy(detail = detail, detailLoading = false) } }
-                .onFailure { e -> stateFlow.update { it.copy(detailLoading = false, operationError = errorMessageMapper(e, DETAIL_FAILED)) } }
+                .onFailure { e ->
+                    stateFlow.update { it.copy(detailLoading = false, operationError = errorMessageMapper(e, DETAIL_FAILED)) }
+                }
         }
     }
 

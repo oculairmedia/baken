@@ -36,7 +36,11 @@ data class SnapshotMutationShape(
 internal object TimelineSnapshotMutationCharacterizer {
     fun summarize(envelope: StoredTimelineEnvelope): SnapshotStructuralSummary = SnapshotStructuralSummary(
         schemaVersion = envelope.schemaVersion,
-        scopeFingerprint = fingerprint { mixString(envelope.scope.backendId); mixString(envelope.scope.agentId); mixString(envelope.scope.conversationId) },
+        scopeFingerprint = fingerprint {
+            mixString(envelope.scope.backendId)
+            mixString(envelope.scope.agentId)
+            mixString(envelope.scope.conversationId)
+        },
         liveCursorFingerprint = fingerprint { mixString(envelope.liveCursor) },
         backfillCursorFingerprint = fingerprint { mixString(envelope.backfillCursor) },
         releasedOlderCount = envelope.releasedOlderCount,

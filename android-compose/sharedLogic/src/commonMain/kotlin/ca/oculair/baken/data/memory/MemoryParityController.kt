@@ -298,7 +298,8 @@ class MemoryParitySectionReader(
         capabilities: SessionCapabilities,
         block: suspend () -> T,
     ): MemoryParitySectionRead<T> =
-        if (capabilities.supports(route)) read(section, block) else MemoryParitySectionRead.Unavailable(AppServerRouteUnavailable(route, section))
+        if (capabilities.supports(route)) read(section, block)
+        else MemoryParitySectionRead.Unavailable(AppServerRouteUnavailable(route, section))
 }
 
 sealed interface MemoryParitySectionRead<out T> {

@@ -29,7 +29,8 @@ private val BuiltinAgentTemplates: List<StarterAgentTemplate> = listOf(
         name = "Default Agent",
         description = "A balanced assistant for everyday questions, planning, and coordination.",
         icon = "🤖",
-        systemPrompt = "You are a helpful general-purpose Letta assistant. Be concise, reliable, and proactive about clarifying the next useful step.",
+        systemPrompt = "You are a helpful general-purpose Letta assistant. Be concise, " +
+            "reliable, and proactive about clarifying the next useful step.",
         tags = listOf("starter", "general"),
     ),
     StarterAgentTemplate(
@@ -37,7 +38,8 @@ private val BuiltinAgentTemplates: List<StarterAgentTemplate> = listOf(
         name = "Coding Assistant",
         description = "A starter tuned for debugging, implementation planning, and developer workflows.",
         icon = "💻",
-        systemPrompt = "You are a coding-focused Letta assistant. Prefer precise reasoning, concrete implementation steps, and code-aware troubleshooting.",
+        systemPrompt = "You are a coding-focused Letta assistant. Prefer precise " +
+            "reasoning, concrete implementation steps, and code-aware troubleshooting.",
         tags = listOf("starter", "coding"),
     ),
     StarterAgentTemplate(
@@ -45,7 +47,8 @@ private val BuiltinAgentTemplates: List<StarterAgentTemplate> = listOf(
         name = "Writing Assistant",
         description = "A starter for drafting, editing, summarizing, and shaping tone across written work.",
         icon = "✍️",
-        systemPrompt = "You are a writing-focused Letta assistant. Help shape drafts, improve clarity, and adapt tone to the audience while preserving intent.",
+        systemPrompt = "You are a writing-focused Letta assistant. Help shape drafts, " +
+            "improve clarity, and adapt tone to the audience while preserving intent.",
         tags = listOf("starter", "writing"),
     ),
 )

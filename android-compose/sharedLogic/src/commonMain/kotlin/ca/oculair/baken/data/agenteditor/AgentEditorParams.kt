@@ -89,7 +89,8 @@ internal object AgentEditorParams {
             model = form.model.takeIf { it != original.model },
             system = prompt.takeIf { it != original.systemPrompt },
             tags = CompactAgentProfile.tagsWith(agent?.tags, form.compactProfile == true).toImmutableList().takeIf { compactChanged },
-            contextWindowLimit = AgentEditorValidation.contextLimitOf(form.contextLimit).takeIf { form.contextLimit != original.contextLimit },
+            contextWindowLimit = AgentEditorValidation.contextLimitOf(form.contextLimit)
+                .takeIf { form.contextLimit != original.contextLimit },
             modelSettings = effortSettings(form, agent).takeIf { form.reasoningEffort != original.reasoningEffort },
         )
         return params.takeIf { it != AgentUpdateParams() }
