@@ -39,17 +39,13 @@ fun Color.complementary(): Color {
 }
 
 internal val DarkSurface = Color(LettaColorTokens.DARK_SURFACE)
-private val DarkSurfaceVariant = Color(LettaColorTokens.DARK_SURFACE_VARIANT)
-private val DarkSurfaceContainer = Color(LettaColorTokens.DARK_SURFACE_CONTAINER)
 internal val DarkPrimary = Color(LettaColorTokens.DARK_PRIMARY)
 internal val DarkOnSurface = Color(LettaColorTokens.DARK_ON_SURFACE)
 internal val DarkOnSurfaceVariant = Color(LettaColorTokens.DARK_ON_SURFACE_VARIANT)
 internal val DarkError = Color(LettaColorTokens.DARK_ERROR)
 internal val DarkOnError = Color(LettaColorTokens.DARK_ON_ERROR)
-private val DarkBackground = Color(LettaColorTokens.DARK_BACKGROUND)
 
 internal val LightSurface = Color(LettaColorTokens.LIGHT_SURFACE)
-private val LightSurfaceVariant = Color(LettaColorTokens.LIGHT_SURFACE_VARIANT)
 internal val LightSurfaceContainer = Color(LettaColorTokens.LIGHT_SURFACE_CONTAINER)
 internal val LightPrimary = Color(LettaColorTokens.LIGHT_PRIMARY)
 internal val LightOnSurface = Color(LettaColorTokens.LIGHT_ON_SURFACE)

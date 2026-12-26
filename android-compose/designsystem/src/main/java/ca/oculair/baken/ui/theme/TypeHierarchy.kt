@@ -20,9 +20,6 @@ internal val Typography.listItemMetadataMonospace: TextStyle
         fontWeight = FontWeight.SemiBold,
     )
 
-private val Typography.dialogSectionHeading: TextStyle
-    get() = labelLarge.copy(fontWeight = FontWeight.SemiBold)
-
 val Typography.sectionTitle: TextStyle
     get() = titleSmallEmphasized
 

@@ -57,7 +57,7 @@ internal object ChatRowType {
 }
 
 /**
- * The chat timeline's rhythm, from LettaChatTokens (ChatDimens / ChatShapes on Android): a tight
+ * The chat timeline's rhythm, from LettaChatTokens: a tight
  * beat between the steps of one turn, a looser section break between speakers.
  */
 internal object ChatRowSpacing {
