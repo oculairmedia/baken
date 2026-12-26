@@ -20,7 +20,7 @@ internal expect fun PointerEvent.mouseNavigationPress(): MouseNavigation?
  * and native overlays outside this layout do not see them.
  */
 @Composable
-fun Modifier.mouseNavigationButtons(onBack: () -> Unit, onForward: () -> Unit): Modifier {
+internal fun Modifier.mouseNavigationButtons(onBack: () -> Unit, onForward: () -> Unit): Modifier {
     // Read through state so a new lambda each recomposition does not restart the watch.
     val back by rememberUpdatedState(onBack)
     val forward by rememberUpdatedState(onForward)
