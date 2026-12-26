@@ -83,7 +83,7 @@ internal val LocalHomeLane = compositionLocalOf { HomeViews.Default }
  * Entering this page requests fresh aggregates once per composition lifetime; Retry is shown for a backend error.
  */
 @Composable
-fun HomePage(
+internal fun HomePage(
     state: HomePageState,
     callbacks: HomePageCallbacks,
     modifier: Modifier = Modifier,
