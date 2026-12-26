@@ -84,7 +84,7 @@ data class SubagentDualViewState(
 }
 
 /** Open views are bounded: the oldest closes when one more opens. */
-const val MAX_OPEN_SUBAGENT_VIEWS: Int = 6
+internal const val MAX_OPEN_SUBAGENT_VIEWS: Int = 6
 
 private const val SHORT_AGENT_ID_LENGTH = 8
 

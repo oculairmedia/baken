@@ -27,7 +27,7 @@ interface SubagentRegistryStore {
  * Non-durable store. Useful for tests and for callers that genuinely do not
  * want restart survival (e.g. an ephemeral CLI probe).
  */
-class InMemorySubagentRegistryStore(
+internal class InMemorySubagentRegistryStore(
     initial: List<SubagentChipRecord> = emptyList(),
 ) : SubagentRegistryStore {
     private var records: List<SubagentChipRecord> = initial
