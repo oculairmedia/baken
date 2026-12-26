@@ -320,13 +320,6 @@ class TimelineExactCanonicalWriter(
         return CanonicalResidentRow(identity, key, bytes, event)
     }
 
-    private fun missingTerminalBody(identity: TimelineMessageId): Nothing =
-        throw TimelineMergeUnavailable(identity, "missing_terminal_body_for_index")
-
-    /** [value] as the stored JSON bytes of the snapshot codec. */
-    private fun <T> encoded(serializer: KSerializer<T>, value: T): ByteArray =
-        TimelineSnapshotCodec.json.encodeToString(serializer, value).encodeToByteArray()
-
     private fun deferredReturnKey(callId: String) = "tool-return/deferred/$callId"
 
     /**
@@ -355,3 +348,10 @@ class TimelineExactCanonicalWriter(
         return TimelineMessageId(alias ?: serverId)
     }
 }
+
+private fun missingTerminalBody(identity: TimelineMessageId): Nothing =
+    throw TimelineMergeUnavailable(identity, "missing_terminal_body_for_index")
+
+/** [value] as the stored JSON bytes of the snapshot codec. */
+private fun <T> encoded(serializer: KSerializer<T>, value: T): ByteArray =
+    TimelineSnapshotCodec.json.encodeToString(serializer, value).encodeToByteArray()
