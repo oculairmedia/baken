@@ -29,7 +29,7 @@ data class TimelineEngineSelection(
 
 data class TimelineEngineRequest(val selection: TimelineEngineSelection, val remote: TimelineRemotePageRequest)
 
-internal data class TimelineEnginePublication(
+data class TimelineEnginePublication(
     val selection: TimelineEngineSelection? = null,
     val durableRevision: Long = 0,
 )
