@@ -26,7 +26,7 @@ private const val MARKDOWN_QUOTE_INK_ALPHA = 0.7f
  * letter spacing so every advance is one em-width, and ligatures off so `=>`, `==`, `->` keep one
  * cell per character.
  */
-fun markdownCodeBlockStyle(typography: Typography, color: Color): TextStyle = typography.bodySmall.copy(
+internal fun markdownCodeBlockStyle(typography: Typography, color: Color): TextStyle = typography.bodySmall.copy(
     fontFamily = LettaCodeFont,
     color = color,
     letterSpacing = 0.sp,
@@ -37,18 +37,18 @@ fun markdownCodeBlockStyle(typography: Typography, color: Color): TextStyle = ty
 fun markdownBodyStyle(typography: Typography, color: Color): TextStyle = typography.bodyMedium.copy(color = color)
 
 /** A block quote: body text, medium weight, one step quieter than [color]. */
-fun markdownQuoteStyle(typography: Typography, color: Color): TextStyle =
+internal fun markdownQuoteStyle(typography: Typography, color: Color): TextStyle =
     typography.bodyMedium.copy(color = color.copy(alpha = MARKDOWN_QUOTE_INK_ALPHA), fontWeight = FontWeight.Medium)
 
 /** A list bullet: body text in medium weight. */
-fun markdownBulletStyle(typography: Typography, color: Color): TextStyle =
+internal fun markdownBulletStyle(typography: Typography, color: Color): TextStyle =
     typography.bodyMedium.copy(color = color, fontWeight = FontWeight.Medium)
 
 /**
  * Heading [level] (1-6) in [color]: h1-h3 are headlineSmall, titleLarge and titleMedium in semibold;
  * h4-h6 are titleSmall, bodyLarge and bodyMedium in medium weight.
  */
-fun markdownHeadingStyle(level: Int, typography: Typography, color: Color): TextStyle = when (level) {
+internal fun markdownHeadingStyle(level: Int, typography: Typography, color: Color): TextStyle = when (level) {
     1 -> typography.headlineSmall.copy(color = color, fontWeight = FontWeight.SemiBold)
     2 -> typography.titleLarge.copy(color = color, fontWeight = FontWeight.SemiBold)
     3 -> typography.titleMedium.copy(color = color, fontWeight = FontWeight.SemiBold)
@@ -58,25 +58,25 @@ fun markdownHeadingStyle(level: Int, typography: Typography, color: Color): Text
 }
 
 /** A table's header cells: the table's cell style (`bodySmall`) in semibold. */
-fun markdownTableHeaderStyle(typography: Typography): TextStyle = typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
+internal fun markdownTableHeaderStyle(typography: Typography): TextStyle = typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
 
 /** Strong emphasis inside a run of text (markdown `**bold**`, an unhighlighted code keyword). */
-val MarkdownStrongSpan: SpanStyle = SpanStyle(fontWeight = FontWeight.Bold)
+internal val MarkdownStrongSpan: SpanStyle = SpanStyle(fontWeight = FontWeight.Bold)
 
 /** Inline code inside a run of text: the code font on [background]. */
-fun markdownInlineCodeSpan(background: Color): SpanStyle = SpanStyle(fontFamily = LettaCodeFont, background = background)
+internal fun markdownInlineCodeSpan(background: Color): SpanStyle = SpanStyle(fontFamily = LettaCodeFont, background = background)
 
 /** Corner radius of markdown's inline-code chip, in sp so it scales with the text it sits in. */
-val MarkdownInlineCodeCorner: TextUnit = 4.sp
+internal val MarkdownInlineCodeCorner: TextUnit = 4.sp
 
 /** Horizontal padding inside markdown's inline-code chip. */
-val MarkdownInlineCodePaddingHorizontal: TextUnit = 4.sp
+internal val MarkdownInlineCodePaddingHorizontal: TextUnit = 4.sp
 
 /** Vertical padding inside markdown's inline-code chip. */
-val MarkdownInlineCodePaddingVertical: TextUnit = 2.sp
+internal val MarkdownInlineCodePaddingVertical: TextUnit = 2.sp
 
 /** Space kept above and below markdown's inline-code chip so it does not touch neighbouring lines. */
-val MarkdownInlineCodeMargin: TextUnit = 2.sp
+internal val MarkdownInlineCodeMargin: TextUnit = 2.sp
 
 /** Height an oversized a2ui-json fallback fence is collapsed to until the reader expands it. */
-val MarkdownCollapsedFallbackMaxHeight: Dp = 240.dp
+internal val MarkdownCollapsedFallbackMaxHeight: Dp = 240.dp

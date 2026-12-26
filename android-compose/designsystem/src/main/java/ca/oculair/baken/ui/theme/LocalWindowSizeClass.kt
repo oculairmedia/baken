@@ -8,8 +8,8 @@ val LocalWindowSizeClass = staticCompositionLocalOf<WindowSizeClass> {
     error("No WindowSizeClass provided. Ensure it is set in MainActivity.")
 }
 
-val WindowSizeClass.isExpandedWidth: Boolean
+private val WindowSizeClass.isExpandedWidth: Boolean
     get() = widthSizeClass != WindowWidthSizeClass.Compact
 
-val WindowSizeClass.isWideWidth: Boolean
+private val WindowSizeClass.isWideWidth: Boolean
     get() = widthSizeClass == WindowWidthSizeClass.Expanded

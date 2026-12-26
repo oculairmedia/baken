@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.IntSize
  * stack into wobble; user-triggered expansion gets the slower Material
  * easing used for readable local state changes.
  */
-object LettaMotion {
+private object LettaMotion {
     const val STREAMING_SIZE_MILLIS: Int = LettaMotionTokens.STREAMING_SIZE_MILLIS
     const val CONTENT_SIZE_MILLIS: Int = LettaMotionTokens.CONTENT_SIZE_MILLIS
     const val ENTER_MILLIS: Int = LettaMotionTokens.ENTER_MILLIS
