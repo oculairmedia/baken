@@ -11,7 +11,7 @@ import ca.oculair.baken.data.model.reflection.ReflectionLastOutcome
 import ca.oculair.baken.data.model.reflection.ReflectionLastOutcomeStatus
 
 /** The Dreaming surface's text. Our own words over letta-code's behaviour. */
-object DreamingStrings {
+internal object DreamingStrings {
     const val TITLE = "Dreaming"
     const val INTRO = "After a turn, a background run reviews recent conversations " +
         "and folds what it learned into memory, without interrupting your work."

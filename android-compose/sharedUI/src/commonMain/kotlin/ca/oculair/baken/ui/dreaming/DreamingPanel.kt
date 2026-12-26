@@ -45,7 +45,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.util.time.TimeLabels
 import androidx.compose.ui.semantics.Role
 
-object DreamingTags {
+internal object DreamingTags {
     const val PANEL = "dreaming_panel"
     const val UNSUPPORTED = "dreaming_unsupported"
     const val STATUS = "dreaming_status"
@@ -106,7 +106,7 @@ fun DreamingPanelHost(controller: DreamingController, target: DreamTarget, modif
  * text keep their height, so a run starting or ending never moves the page.
  */
 @Composable
-fun DreamingPanel(state: DreamingState, actions: DreamingActions, modifier: Modifier = Modifier, notes: DreamingHostNotes = DreamingHostNotes()) {
+internal fun DreamingPanel(state: DreamingState, actions: DreamingActions, modifier: Modifier = Modifier, notes: DreamingHostNotes = DreamingHostNotes()) {
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(LettaDimens.Space.lg).testTag(DreamingTags.PANEL),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
