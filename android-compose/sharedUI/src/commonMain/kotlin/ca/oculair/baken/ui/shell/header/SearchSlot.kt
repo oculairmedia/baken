@@ -59,7 +59,7 @@ data class ShellSearchContext(val onHome: Boolean = false, val inChat: Boolean =
  * one being talked to, and off anywhere else, where it would hide every other agent's conversations.
  */
 @Stable
-class ShellSearchFilters {
+private class ShellSearchFilters {
     var scopeId: String by mutableStateOf(UnifiedShellSearch.ALL)
     var message: MessageSearchSelection by mutableStateOf(MessageSearchSelection())
     private var chosenFilterToAgent: Boolean? by mutableStateOf(null)
