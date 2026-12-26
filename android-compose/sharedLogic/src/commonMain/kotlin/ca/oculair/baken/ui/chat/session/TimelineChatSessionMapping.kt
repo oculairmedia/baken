@@ -42,7 +42,7 @@ data class TimelineComposerDraft(
 }
 
 /** One message to send: its text and staged images. */
-data class TimelineSend(
+internal data class TimelineSend(
     val text: String,
     val attachments: List<MessageContentPart.Image>,
 )
@@ -51,7 +51,7 @@ data class TimelineSend(
  * Session errors, loading and approval submissions, plus the legacy stop lifecycle.
  * Owner-backed ports ignore [cancelling] and [clearedLocally] in favor of their coordinator.
  */
-data class TimelineRunState(
+internal data class TimelineRunState(
     val loading: Boolean = true,
     val loadError: String? = null,
     /** The last send or control failure; kept until the next send, so the glow reads "failed". */
@@ -97,7 +97,7 @@ internal val IdlePresenceSignals = ChatPresenceSignals(
 )
 
 /** The page's timeline state for one presentation of the conversation. */
-fun timelineChatUiState(
+internal fun timelineChatUiState(
     target: TimelineChatTarget,
     presentation: ChatPresentation,
     run: TimelineRunState,
@@ -187,7 +187,7 @@ fun ChatComposerError.message(limits: AttachmentLimits): String = when (this) {
  * [search] and [goals] turn on when the host hands the port the same hooks
  * ([TimelineChatSessionOptions.search], [TimelineChatSessionOptions.goalStatus]).
  */
-fun timelineCapabilities(
+internal fun timelineCapabilities(
     controls: TimelineChatRunControls,
     search: Boolean = false,
     goals: Boolean = false,
