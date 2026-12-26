@@ -69,7 +69,7 @@ internal fun LettaInlineNotice(
 private const val DEFAULT_TITLE = "Couldn't load this view"
 
 /** Test tags of [LettaInlineError]. */
-object LettaInlineErrorTags {
+internal object LettaInlineErrorTags {
     const val ERROR = "letta-inline-error"
     const val RETRY = "letta-inline-error-retry"
     const val DISMISS = "letta-inline-error-dismiss"

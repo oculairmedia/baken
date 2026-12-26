@@ -91,7 +91,7 @@ fun LettaSidePane(
 
 /** The title row alone, for hosts that lay the page out themselves. */
 @Composable
-fun LettaSidePaneHeader(
+internal fun LettaSidePaneHeader(
     title: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
