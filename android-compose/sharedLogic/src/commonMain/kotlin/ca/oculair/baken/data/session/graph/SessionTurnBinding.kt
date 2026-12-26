@@ -28,7 +28,7 @@ fun bindSessionTurns(
 }
 
 /** Abort only the server run still bound to the captured logical turn in this session. */
-suspend fun abortSessionTurn(
+internal suspend fun abortSessionTurn(
     session: ca.oculair.baken.data.presence.ActiveTurnSession,
     source: ca.oculair.baken.data.transport.api.RuntimeTurnEventSource,
     agent: ca.oculair.baken.data.model.AgentId,
