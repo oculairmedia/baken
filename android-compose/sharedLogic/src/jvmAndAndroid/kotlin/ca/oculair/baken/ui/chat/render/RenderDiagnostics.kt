@@ -150,7 +150,8 @@ internal object RenderDiagnostics {
             "contentDupes" attr contentDupesDescription,
             "contentDupesScanSampled" attr scanNow,
             "keys" attr keys.take(300),
-            level = if (dupKeys.isNotEmpty() || (scanNow && contentDupesDescription != "<none>")) Telemetry.Level.WARN else Telemetry.Level.DEBUG,
+            level = if (dupKeys.isNotEmpty() || (scanNow && contentDupesDescription != "<none>"))
+                Telemetry.Level.WARN else Telemetry.Level.DEBUG,
         )
     }
 

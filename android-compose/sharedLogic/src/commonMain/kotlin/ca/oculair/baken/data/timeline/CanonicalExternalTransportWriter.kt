@@ -84,10 +84,21 @@ class CanonicalExternalTransportWriter(
     private suspend fun owner(agentId: String?, conversationId: String) =
         coordinator.acquire(resolveScope(agentId, conversationId))
 
-    override suspend fun appendExternalTransportLocal(conversationId: String, content: String, otid: String, attachments: List<MessageContentPart.Image>) =
+    override suspend fun appendExternalTransportLocal(
+        conversationId: String,
+        content: String,
+        otid: String,
+        attachments: List<MessageContentPart.Image>
+    ) =
         appendExternalTransportLocal(null, conversationId, content, otid, attachments)
 
-    override suspend fun appendExternalTransportLocal(agentId: String?, conversationId: String, content: String, otid: String, attachments: List<MessageContentPart.Image>): String {
+    override suspend fun appendExternalTransportLocal(
+        agentId: String?,
+        conversationId: String,
+        content: String,
+        otid: String,
+        attachments: List<MessageContentPart.Image>
+    ): String {
         coordinator.appendPending(owner(agentId, conversationId), CanonicalPendingLocalStore.Record(otid, content, attachments, now()))
         return otid
     }
@@ -137,7 +148,14 @@ class CanonicalExternalTransportWriter(
         maintenance.turnEnded(owner, clean)
     }
 
-    override suspend fun cleanupAbandonedAssistantFragments(agentId: String?, conversationId: String, runId: String?, turnId: String?, reason: String, candidateRunIds: Set<String>): Int =
+    override suspend fun cleanupAbandonedAssistantFragments(
+        agentId: String?,
+        conversationId: String,
+        runId: String?,
+        turnId: String?,
+        reason: String,
+        candidateRunIds: Set<String>
+    ): Int =
         maintenance.cleanup(owner(agentId, conversationId), TimelineTurnCleanup(runId, turnId, reason, candidateRunIds))
 
     override suspend fun repairExpiredConversationCursor(conversationId: String, fallbackSeq: Long?) =
@@ -153,10 +171,20 @@ class CanonicalExternalTransportWriter(
         expectedWatermark: Long?,
     ) = maintenance.repairCursor(owner(agentId, conversationId), fallbackSeq, expectedWatermark)
 
-    override suspend fun reconcileExternalTransportSend(conversationId: String, agentId: String, externalConversationId: String, otid: String) =
+    override suspend fun reconcileExternalTransportSend(
+        conversationId: String,
+        agentId: String,
+        externalConversationId: String,
+        otid: String
+    ) =
         reconcileExternalTransportSendScoped(agentId, conversationId, externalConversationId, otid)
 
-    override suspend fun reconcileExternalTransportSendScoped(agentId: String?, conversationId: String, externalConversationId: String, otid: String) {
+    override suspend fun reconcileExternalTransportSendScoped(
+        agentId: String?,
+        conversationId: String,
+        externalConversationId: String,
+        otid: String
+    ) {
         require(conversationId == externalConversationId) { "Canonical scope must name the remote conversation" }
         val owner = owner(agentId, conversationId)
         coordinator.completeExternal(owner)
@@ -168,7 +196,13 @@ class CanonicalExternalTransportWriter(
         // An absent echo is not confirmation. Durable pending survives retries/restart.
     }
 
-    override suspend fun reconcileRecentMessages(agentId: String?, conversationId: String, reason: String, forceRefresh: Boolean, connectionGeneration: Long): RecentMessagesReconcileOutcome =
+    override suspend fun reconcileRecentMessages(
+        agentId: String?,
+        conversationId: String,
+        reason: String,
+        forceRefresh: Boolean,
+        connectionGeneration: Long
+    ): RecentMessagesReconcileOutcome =
         try {
             val owner = owner(agentId, conversationId)
             // A redial retires the old stream before history becomes the source of truth.

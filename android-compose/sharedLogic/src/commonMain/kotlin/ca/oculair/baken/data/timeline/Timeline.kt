@@ -204,7 +204,8 @@ data class Timeline(
     /** Cursor for backfill pagination (oldest known message id). */
     val backfillCursor: String? = null,
     /** Recent abandoned assistant fragments removed locally; suppresses delayed reconcile reinserts. */
-    val abandonedAssistantFragmentSuppressions: kotlinx.collections.immutable.PersistentSet<AbandonedAssistantFragmentSuppression> = kotlinx.collections.immutable.persistentSetOf(),
+    val abandonedAssistantFragmentSuppressions: kotlinx.collections.immutable.PersistentSet<AbandonedAssistantFragmentSuppression> =
+        kotlinx.collections.immutable.persistentSetOf(),
     /** Monotonic fingerprint for all non-tail events so UI projections can trust unchanged history. */
     val stablePrefixVersion: Long = events.stablePrefixFingerprint(),
     /** Monotonic nudge for event-driven visible timeline invalidations with unchanged event lists. */

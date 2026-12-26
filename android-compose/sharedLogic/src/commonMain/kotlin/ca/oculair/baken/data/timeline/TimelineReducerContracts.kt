@@ -241,7 +241,9 @@ fun enrichTimelineFromSnapshot(timeline: Timeline, snapshot: List<LettaMessage>)
         val byReturn = if (ev.approvalRequestId == null) matchingReturns.isNotEmpty() else ev.allApprovalCallsReturned(matchingReturns)
         if (matchingReturn == null && !byResponse && !byReturn) return@map ev
         val fold = foldToolReturnBodies(ev.toolReturnContentByCallId, ev.toolReturnTruncationByCallId, matchingReturns)
-        val errors = ev.toolReturnIsErrorByCallId + matchingReturns.associate { (id, value) -> id to (value.isErr == true || value.status == "error") }
+        val errors = ev.toolReturnIsErrorByCallId + matchingReturns.associate { (id, value) ->
+            id to (value.isErr == true || value.status == "error")
+        }
         ev.copy(
             approvalDecided = byResponse || byReturn || ev.approvalDecided,
             approvalDecision = ev.approvalOutcomeFromEvidence(evidence) ?: ev.approvalDecision,
@@ -634,7 +636,8 @@ private fun reduceRecentMessagesMutation(
             appended = merge.second,
             changed = next.timeline != state.timeline,
         ),
-        persistenceDelta = if (next.timeline != state.timeline) TimelineMutationDelta.RequiresFullRescan(SnapshotPlanningFallback.RECENT_MESSAGES)
+        persistenceDelta = if (next.timeline != state.timeline)
+            TimelineMutationDelta.RequiresFullRescan(SnapshotPlanningFallback.RECENT_MESSAGES)
         else TimelineMutationDelta.None,
     )
 }
