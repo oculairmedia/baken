@@ -109,9 +109,9 @@ fun RunStatusLine(
     val commands = status.commands.filter { it.running || it.commandId !in dismissed }
     // The companion and the runtime status clear independently, and the phase may still move on in between.
     // Until the loop is idle again the companion has spoken for the turn, so the line does not flash up in that gap.
-    var covered by remember(status.phase == null) { mutableStateOf(false) }
+    var covered by remember(status.phase == null, LocalRunStatusConversation.current) { mutableStateOf(false) }
     if (companionShowing) SideEffect { covered = true }
-    val spokenFor = companionShowing || (covered && status.phase != LoopPhase.WaitingOnApproval)
+    val spokenFor = companionShowing || (covered && status.phase !in SaidWithoutCompanion)
     val phase = phaseLabel(status).takeUnless { spokenFor && it is PhaseLabel.Fixed }
     val hint = rememberDueHint(status)
     if (nothingToShow(phase, hint, status, commands)) return
@@ -385,6 +385,9 @@ private fun CommandActivity.headline(): StringResource = when (state) {
 private const val MILLIS_PER_SECOND = 1_000L
 private const val COUNTDOWN_TICK_MS = 250L
 private const val OUTPUT_MAX_LINES = 12
+/** Phases the person has to hear about even when the companion has just left: it cannot say them any more. */
+private val SaidWithoutCompanion = setOf(LoopPhase.WaitingOnApproval, LoopPhase.Retrying)
+
 private const val HINT_MAX_LINES = 2
 
 /** How long a phase lasts before its hint shows. */
