@@ -150,7 +150,7 @@ fun <T> LettaPicker(
  * Escape goes back a level or dismisses.
  */
 @Composable
-fun <T> ColumnScope.LettaPickerContent(
+internal fun <T> ColumnScope.LettaPickerContent(
     spec: LettaPickerSpec<T>,
     callbacks: PickerCallbacks<T>,
     modifier: Modifier = Modifier,
@@ -303,7 +303,7 @@ private fun RowEnd(item: PickerItem<*>, state: PickerRowState) {
 }
 
 /** A single pick reads as a radio choice, a multi pick as a checkbox, a command as a button. */
-fun Modifier.pickerRowSemantics(state: PickerRowState): Modifier = semantics {
+private fun Modifier.pickerRowSemantics(state: PickerRowState): Modifier = semantics {
     when (state.mode) {
         PickMode.Single -> {
             role = Role.RadioButton
