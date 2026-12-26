@@ -37,7 +37,7 @@ fun interface WorkspaceRelayCall {
  * Nothing here logs. The host's answer can hold secret values (`secret_list_response`), so a
  * failure message is the host's error text or a fixed sentence, never a frame.
  */
-class WorkspaceRelayClient(private val relay: WorkspaceRelayCall) : AppServerClient {
+internal class WorkspaceRelayClient(private val relay: WorkspaceRelayCall) : AppServerClient {
     override val events: Flow<AppServerReceivedFrame> = emptyFlow()
 
     override suspend fun workspaceRequest(command: AppServerWorkspaceCommand): List<JsonObject> =
