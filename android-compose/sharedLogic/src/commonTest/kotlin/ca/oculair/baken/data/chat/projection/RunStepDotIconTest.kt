@@ -9,8 +9,7 @@ import kotlin.test.Test
 
 /**
  * Pure-JVM tests for [runStepDotIcon] â€” the classification used by
- * `RunBlock`'s timeline gutter to pick a per-step indicator. Color resolution
- * lives in `runStepDotColor` and is verified separately via screenshot tests.
+ * `RunBlock`'s timeline gutter to pick a per-step indicator.
  *
  * letta-mobile-m772.5
  */

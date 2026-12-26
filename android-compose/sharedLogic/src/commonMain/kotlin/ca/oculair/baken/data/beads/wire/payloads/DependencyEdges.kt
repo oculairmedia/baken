@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve DependencyEdges schema. */
 @Serializable
-data class DependencyEdges(
+internal data class DependencyEdges(
     val items: List<Dependency>,
     val missing: List<String>,
 )

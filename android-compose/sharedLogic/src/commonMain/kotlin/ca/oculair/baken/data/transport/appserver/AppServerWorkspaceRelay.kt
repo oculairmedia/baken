@@ -54,7 +54,7 @@ enum class WorkspaceRelayMethod(
 }
 
 /** A relayed request or answer that breaks the relay's rules. The message never quotes a value. */
-class WorkspaceRelayException(message: String) : IllegalArgumentException(message)
+internal class WorkspaceRelayException(message: String) : IllegalArgumentException(message)
 
 /**
  * The wire contract between an Iroh client and the host relaying its
@@ -68,7 +68,7 @@ class WorkspaceRelayException(message: String) : IllegalArgumentException(messag
  * [decodeCommand] is the allowlist and the size caps, applied by the host before anything reaches
  * the App Server. Its errors name the field, never the value: secret values ride `secret.apply`.
  */
-object WorkspaceRelay {
+internal object WorkspaceRelay {
     /** Advertised in the host's auth response when it relays these methods. */
     const val CAPABILITY: String = "workspace_relay_v1"
 

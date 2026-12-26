@@ -41,7 +41,7 @@ data class IrohAgentMessage(
 
 /** Result of an ack read from the peer. */
 @Serializable
-data class IrohAgentMessageAck(
+internal data class IrohAgentMessageAck(
     val msgId: String,
     val accepted: Boolean,
     /** Transport acceptance is not application delivery. */

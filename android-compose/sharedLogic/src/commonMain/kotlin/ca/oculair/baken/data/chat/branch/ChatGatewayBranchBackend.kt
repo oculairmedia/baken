@@ -31,7 +31,7 @@ suspend fun TimelineTransport.branchHistory(conversationId: String): BranchHisto
  * edit reports itself unavailable. A fork can be named when the gateway can retitle
  * ([ConversationSummaryGateway]).
  */
-fun ChatGateway.branchBackendOrNull(): BranchBackend? {
+internal fun ChatGateway.branchBackendOrNull(): BranchBackend? {
     val forks = this as? ConversationForkGateway ?: return null
     val extras = this as? ChatGatewayExtras
     val summaries = this as? ConversationSummaryGateway

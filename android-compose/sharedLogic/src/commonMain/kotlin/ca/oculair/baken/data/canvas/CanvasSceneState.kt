@@ -44,7 +44,7 @@ data class CanvasStateViolation(val invariant: CanvasStateInvariant, val subject
 }
 
 /** How large a scene may grow before a write that grows it further is refused. */
-object CanvasSceneLimits {
+internal object CanvasSceneLimits {
     const val MAX_SCENE_CHARS: Int = 8 * 1024 * 1024
     const val MAX_ELEMENTS: Int = 5_000
     const val MAX_ELEMENT_CHARS: Int = 512 * 1024

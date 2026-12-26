@@ -16,7 +16,7 @@ import kotlinx.serialization.json.put
  * rather than failing (the Tool Detail pattern). A transport with no admin_rpc at all (a
  * direct App Server session) is unsupported the same way.
  */
-class AdminRpcCompactionRepository(
+internal class AdminRpcCompactionRepository(
     private val rpc: AdminRpcInvoker,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) : CompactionRepository {

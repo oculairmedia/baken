@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ReadyCount schema. */
 @Serializable
-data class ReadyCount(
+internal data class ReadyCount(
     val total: Long,
 )

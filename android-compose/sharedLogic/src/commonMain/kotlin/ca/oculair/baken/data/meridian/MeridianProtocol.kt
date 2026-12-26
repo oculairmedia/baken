@@ -17,7 +17,7 @@ import kotlinx.serialization.json.put
  * [stdin] is the JSON input, or null/blank when there is none. JSON never travels in argv: flags
  * carry only scalars, so a shell cannot mangle a document.
  */
-data class MeridianRequest(
+internal data class MeridianRequest(
     val argv: List<String>,
     val stdin: String? = null,
     val caller: ExternalToolCaller = claimedToolCaller(ToolCallScope(agentId = null)),
@@ -28,12 +28,12 @@ data class MeridianRequest(
  * `{"error": ...}` object, or help text), [stderr] (human hints only) and the process [exitCode]
  * ([MeridianExit]).
  */
-data class MeridianResponse(val exitCode: Int, val stdout: String, val stderr: String = "") {
+internal data class MeridianResponse(val exitCode: Int, val stdout: String, val stderr: String = "") {
     val ok: Boolean get() = exitCode == MeridianExit.OK
 }
 
 /** The exit-code contract of docs/design/on-demand-tools-via-meridian-cli.md ("CLI surface"). */
-object MeridianExit {
+internal object MeridianExit {
     const val OK = 0
 
     /** The input was refused: a usage error, bad JSON, a size cap, or the tool refused it. */
@@ -47,7 +47,7 @@ object MeridianExit {
 }
 
 /** Every structured error the surface prints, with its wire code and exit code. */
-enum class MeridianErrorCode(val wire: String, val exitCode: Int) {
+internal enum class MeridianErrorCode(val wire: String, val exitCode: Int) {
     USAGE("usage", MeridianExit.REFUSED),
     UNKNOWN_COMMAND("unknown_command", MeridianExit.REFUSED),
     INVALID_JSON("invalid_json", MeridianExit.REFUSED),
@@ -66,7 +66,7 @@ enum class MeridianErrorCode(val wire: String, val exitCode: Int) {
  * same bytes. [pointer] is an RFC 6901 JSON pointer into the input; [detail] is the tool's own
  * structured refusal (canvas_compose's), passed through whole.
  */
-data class MeridianError(
+internal data class MeridianError(
     val code: MeridianErrorCode,
     val message: String,
     val command: String? = null,
@@ -101,7 +101,7 @@ data class MeridianError(
  * Reads `--input-file PATH` for a front door that has a filesystem (the wrapper's endpoint binds
  * one); null means the file could not be read. The router never reads files itself.
  */
-fun interface MeridianInputFiles {
+internal fun interface MeridianInputFiles {
     suspend fun read(path: String): String?
 }
 
@@ -110,7 +110,7 @@ fun interface MeridianInputFiles {
  * tools themselves enforce (canvas_compose's 64 KiB request, the 8M-char scene), so the router only
  * stops input no tool would accept and output no tool return could carry.
  */
-data class MeridianLimits(
+internal data class MeridianLimits(
     val maxInputBytes: Int = DEFAULT_MAX_INPUT_BYTES,
     val maxOutputBytes: Int = DEFAULT_MAX_OUTPUT_BYTES,
     val maxArgs: Int = DEFAULT_MAX_ARGS,

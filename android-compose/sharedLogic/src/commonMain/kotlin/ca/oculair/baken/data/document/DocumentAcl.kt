@@ -98,7 +98,7 @@ internal data class DocumentPrincipal(val kind: Kind?, val id: String) {
 }
 
 /** Thrown when an actor attempts a mutation the document's [DocumentAcl] does not allow. */
-open class UnauthorizedDocumentMutationException(
+internal open class UnauthorizedDocumentMutationException(
     val actorId: String?,
     /** The document's id as text, whatever its id type. */
     val documentKey: String,

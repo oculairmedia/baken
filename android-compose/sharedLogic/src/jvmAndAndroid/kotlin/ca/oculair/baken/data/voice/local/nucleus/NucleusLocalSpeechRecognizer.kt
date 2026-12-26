@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.callbackFlow
  * service; it only labels availability, since Nucleus already falls back to the service when the
  * on-device recogniser lacks the language.
  */
-class NucleusLocalSpeechRecognizer internal constructor(
+internal class NucleusLocalSpeechRecognizer internal constructor(
     private val engine: SpeechEngine,
     private val onDevice: () -> Boolean,
 ) : LocalSpeechRecognizer {

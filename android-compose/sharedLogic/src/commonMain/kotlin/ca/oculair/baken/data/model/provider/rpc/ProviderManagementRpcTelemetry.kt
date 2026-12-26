@@ -8,7 +8,7 @@ import ca.oculair.baken.data.model.HostId
  * Guaranteed to NEVER contain request bodies, URLs with embedded credentials,
  * or secret values.
  */
-data class ProviderRpcTelemetryEvent(
+internal data class ProviderRpcTelemetryEvent(
     val method: String,
     val hostId: HostId,
     val outcome: String,
@@ -20,7 +20,7 @@ data class ProviderRpcTelemetryEvent(
             "peerId=<redacted>, errorCode=$errorCode)"
 }
 
-object ProviderManagementRpcTelemetry {
+internal object ProviderManagementRpcTelemetry {
 
     fun createEvent(
         auth: ProviderRpcAuthContext,

@@ -87,7 +87,7 @@ enum class ActiveTurnTerminalKind {
  * Callers serialize publication and retain retired identities outside this value. Candidate identity
  * must be captured by the operation, never filled from whatever turn is current on callback arrival.
  */
-fun arbitrateActiveTurn(
+internal fun arbitrateActiveTurn(
     current: ActiveTurnState,
     candidate: ActiveTurnState,
     boundary: ActiveTurnBoundary,

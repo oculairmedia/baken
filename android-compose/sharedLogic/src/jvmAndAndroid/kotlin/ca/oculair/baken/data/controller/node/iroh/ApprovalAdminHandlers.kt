@@ -23,7 +23,7 @@ import kotlinx.serialization.json.put
  * pending-approval REST fallback is removed; missing/failed controller delivery
  * returns a typed failure so Ask User answers cannot silently drop.
  */
-object ApprovalAdminHandlers {
+internal object ApprovalAdminHandlers {
     fun register(
         router: AdminRpcRouter,
         controller: AppServerController? = null,

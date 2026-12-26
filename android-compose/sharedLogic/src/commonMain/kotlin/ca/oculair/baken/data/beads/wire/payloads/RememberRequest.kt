@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve RememberRequest schema. */
 @Serializable
-data class RememberRequest(
+internal data class RememberRequest(
     val content: String,
     val key: String? = null,
 )

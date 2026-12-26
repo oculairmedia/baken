@@ -15,7 +15,7 @@ import ca.oculair.baken.data.model.UsageStatistics
  * zero-token, or untrustworthy input data. No sentinel values (e.g. -1 or 0.0) are used.
  */
 @Immutable
-data class ChatUsageStatistics(
+internal data class ChatUsageStatistics(
     /**
      * First-token latency (time to first output token/chunk) in milliseconds.
      * Derived from server-reported TTFT or monotonic timestamp deltas.
@@ -65,7 +65,7 @@ data class ChatUsageStatistics(
  *
  * Returns [null] if no trustworthy metrics can be computed.
  */
-fun projectChatUsageStatistics(
+internal fun projectChatUsageStatistics(
     startEpochMs: Long?,
     firstTokenEpochMs: Long?,
     completionEpochMs: Long?,
@@ -155,7 +155,7 @@ private fun outputTokensPerSecond(validCompletionTokens: Int?, generationDuratio
 /**
  * Projects [ChatUsageStatistics] from ISO-8601 timestamp strings and token counts.
  */
-fun projectChatUsageStatistics(
+internal fun projectChatUsageStatistics(
     startTimestampIso: String?,
     firstTokenTimestampIso: String?,
     completionTimestampIso: String?,
@@ -180,7 +180,7 @@ fun projectChatUsageStatistics(
 /**
  * Projects [ChatUsageStatistics] from a [Run] and optional completion token count.
  */
-fun projectChatUsageStatistics(
+internal fun projectChatUsageStatistics(
     run: Run,
     completionTokens: Int? = null,
 ): ChatUsageStatistics? = projectChatUsageStatistics(
@@ -195,7 +195,7 @@ fun projectChatUsageStatistics(
 /**
  * Projects [ChatUsageStatistics] from a [Step] and optional [StepMetrics].
  */
-fun projectChatUsageStatistics(
+internal fun projectChatUsageStatistics(
     step: Step,
     stepMetrics: StepMetrics? = null,
 ): ChatUsageStatistics? {
@@ -219,7 +219,7 @@ fun projectChatUsageStatistics(
 /**
  * Projects [ChatUsageStatistics] from a [UsageStatistics] payload and optional timestamp boundaries.
  */
-fun projectChatUsageStatistics(
+internal fun projectChatUsageStatistics(
     usage: UsageStatistics,
     startTimestampIso: String? = null,
     firstTokenTimestampIso: String? = null,
@@ -234,7 +234,7 @@ fun projectChatUsageStatistics(
 /**
  * Projects [ChatUsageStatistics] from an ordered list of [UiMessage]s belonging to a turn or run.
  */
-fun projectChatUsageStatistics(
+internal fun projectChatUsageStatistics(
     messages: List<UiMessage>,
     completionTokens: Int? = null,
 ): ChatUsageStatistics? {

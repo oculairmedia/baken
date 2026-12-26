@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ApplyItem schema. */
 @Serializable
-data class ApplyItem(
+internal data class ApplyItem(
     val kind: String,
     val create: ApplyCreateItem? = null,
     val update: ApplyUpdateItem? = null,

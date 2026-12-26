@@ -29,14 +29,14 @@ fun interface PluginKindCatalog {
 }
 
 /** The size a kind is placed at when its writer names no frame, in world units. */
-data class PluginKindSize(val width: Float, val height: Float)
+internal data class PluginKindSize(val width: Float, val height: Float)
 
 /**
  * One element kind of a plugin at one schema version: what the manifest's `elements` map declares
  * (plan section 3.1). [propsSchema] is a closed object schema of [ca.oculair.baken.data.schema.JsonSchemaCheck]'s
  * vocabulary.
  */
-data class PluginKindSpec(
+internal data class PluginKindSpec(
     val elementType: String,
     val schemaVersion: Int,
     val propsSchema: JsonObject,
@@ -49,7 +49,8 @@ data class PluginKindSpec(
     fun problems(): List<String> = listOfNotNull(
         "'$elementType' is not ext:<pluginId>/<kind>".takeIf { !CanvasPluginElementSchema.TYPE_PATTERN.matches(elementType) },
         "$elementType schemaVersion is $schemaVersion; versions start at 1".takeIf { schemaVersion < 1 },
-        "$elementType props schema is not a closed object (type object, additionalProperties false)".takeIf { !propsSchema.isClosedObject() },
+        "$elementType props schema is not a closed object (type object, additionalProperties false)"
+            .takeIf { !propsSchema.isClosedObject() },
     )
 
     private fun JsonObject.isClosedObject(): Boolean =
@@ -61,7 +62,7 @@ data class PluginKindSpec(
  * a host has installed. A spec that cannot be registered, or two specs of one kind at one version,
  * refuse the whole catalog.
  */
-class InMemoryPluginKindCatalog(specs: List<PluginKindSpec>) : PluginKindCatalog {
+internal class InMemoryPluginKindCatalog(specs: List<PluginKindSpec>) : PluginKindCatalog {
     private val byKind: Map<Pair<String, Int>, PluginKindSpec> = specs.associateBy { it.elementType to it.schemaVersion }
     private val plugins: Set<PluginId> = specs.mapTo(mutableSetOf()) { PluginId(it.pluginId) }
 

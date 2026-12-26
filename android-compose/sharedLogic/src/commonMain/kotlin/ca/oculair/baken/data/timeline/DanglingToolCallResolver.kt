@@ -33,7 +33,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * non-committal failure ("No tool result recorded" — never "interrupted",
  * since nothing here actually interrupted anything).
  */
-class DanglingToolCallResolver(
+internal class DanglingToolCallResolver(
     private val conversationId: String,
     private val processor: TimelineProcessor,
     private val state: StateFlow<Timeline>,
@@ -207,7 +207,7 @@ class DanglingToolCallResolver(
  * [TimelineEvent.Confirmed.toolReturnContentByCallId] map, never a local
  * guess.
  */
-fun Timeline.unresolvedToolCallIds(): Set<String> {
+internal fun Timeline.unresolvedToolCallIds(): Set<String> {
     val ids = mutableSetOf<String>()
     events.forEach { ev ->
         if (ev !is TimelineEvent.Confirmed || ev.messageType != TimelineMessageType.TOOL_CALL) return@forEach

@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve StatsResponse schema. */
 @Serializable
-data class StatsResponse(
+internal data class StatsResponse(
     val summary: Statistics,
     @SerialName("blocked_count_skipped")
     val blockedCountSkipped: Boolean,

@@ -181,7 +181,7 @@ object NoOpConfirmedTimelineStore : ConfirmedTimelineStore {
 /**
  * Thread-safe in-memory store for unit tests and deterministic scenarios.
  */
-class InMemoryConfirmedTimelineStore : ConfirmedTimelineStore {
+internal class InMemoryConfirmedTimelineStore : ConfirmedTimelineStore {
     private val lock = SynchronizedObject()
     private val store = LinkedHashMap<String, StoredTimelineEnvelope>()
 

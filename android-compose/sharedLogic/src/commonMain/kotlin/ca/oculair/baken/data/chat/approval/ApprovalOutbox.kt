@@ -114,7 +114,7 @@ class SettingsApprovalOutboxStore(
 }
 
 /** An outbox that lives only as long as the process (tests, previews). */
-class InMemoryApprovalOutboxStore(private var snapshot: ApprovalOutboxSnapshot = ApprovalOutboxSnapshot()) : ApprovalOutboxStore {
+internal class InMemoryApprovalOutboxStore(private var snapshot: ApprovalOutboxSnapshot = ApprovalOutboxSnapshot()) : ApprovalOutboxStore {
     override fun load(): ApprovalOutboxSnapshot = snapshot
 
     override fun save(snapshot: ApprovalOutboxSnapshot) {
@@ -139,7 +139,9 @@ class ApprovalOutbox(
     private val store: ApprovalOutboxStore,
     private val clock: () -> Long = { 0L },
 ) {
-    private val state = MutableStateFlow(store.load().let { it.copy(entries = it.entries.map { e -> e.copy(state = OutboxApprovalState.Queued) }) })
+    private val state = MutableStateFlow(store.load().let {
+        it.copy(entries = it.entries.map { e -> e.copy(state = OutboxApprovalState.Queued) })
+    })
     private val flushLock = Mutex()
 
     /** Every queued answer, oldest first. */
@@ -158,7 +160,9 @@ class ApprovalOutbox(
         update { snapshot ->
             val duplicate = snapshot.entries.any { it.key == entry.key } || entry.key in snapshot.answered
             added = !duplicate
-            if (duplicate) snapshot else snapshot.copy(entries = snapshot.entries + entry.copy(queuedAtMs = clock(), state = OutboxApprovalState.Queued))
+            if (duplicate) snapshot else snapshot.copy(
+                entries = snapshot.entries + entry.copy(queuedAtMs = clock(), state = OutboxApprovalState.Queued)
+            )
         }
         Telemetry.event("ApprovalOutbox", if (added) "enqueued" else "duplicate")
         return added
@@ -208,7 +212,9 @@ class ApprovalOutbox(
         return when (outcome) {
             OutboxSendOutcome.Accepted -> OutboxFlushReport(sent = listOf(entry.key)).also { markAnswered(entry) }
             OutboxSendOutcome.NoLongerPending -> OutboxFlushReport(dropped = listOf(entry.key)).also { cancel(entry) }
-            OutboxSendOutcome.Offline -> OutboxFlushReport(stillQueued = listOf(entry.key)).also { setState(entry, OutboxApprovalState.Queued) }
+            OutboxSendOutcome.Offline -> OutboxFlushReport(stillQueued = listOf(entry.key)).also {
+                setState(entry, OutboxApprovalState.Queued)
+            }
         }
     }
 

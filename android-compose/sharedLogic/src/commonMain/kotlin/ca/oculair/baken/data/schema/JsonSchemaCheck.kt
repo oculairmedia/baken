@@ -53,7 +53,11 @@ interface JsonSchemaHooks {
         SchemaProblem(node.path, SchemaProblemCode.BAD_PATTERN, "'$text' does not match ${node.schema["pattern"]?.jsonPrimitive?.content}")
 
     fun unknownBranch(node: SchemaNode, discriminator: String, value: JsonElement, allowed: List<String>): SchemaProblem =
-        SchemaProblem(node.pointer(discriminator), SchemaProblemCode.NO_BRANCH, "${JsonSchemaText.quoted(value)} is not a $discriminator; use ${JsonSchemaText.orList(allowed)}")
+        SchemaProblem(
+            node.pointer(discriminator),
+            SchemaProblemCode.NO_BRANCH,
+            "${JsonSchemaText.quoted(value)} is not a $discriminator; use ${JsonSchemaText.orList(allowed)}"
+        )
 
     companion object {
         val Default: JsonSchemaHooks = object : JsonSchemaHooks {}
@@ -164,8 +168,16 @@ class JsonSchemaCheck(
             val min = node.schema.number("minimum")?.takeIf { number < it }
             val max = node.schema.number("maximum")?.takeIf { number > it }
             return when {
-                min != null -> SchemaProblem(node.path, SchemaProblemCode.OUT_OF_RANGE, "${node.value} is under the minimum ${node.schema["minimum"]}")
-                max != null -> SchemaProblem(node.path, SchemaProblemCode.OUT_OF_RANGE, "${node.value} is over the maximum ${node.schema["maximum"]}")
+                min != null -> SchemaProblem(
+                    node.path,
+                    SchemaProblemCode.OUT_OF_RANGE,
+                    "${node.value} is under the minimum ${node.schema["minimum"]}"
+                )
+                max != null -> SchemaProblem(
+                    node.path,
+                    SchemaProblemCode.OUT_OF_RANGE,
+                    "${node.value} is over the maximum ${node.schema["maximum"]}"
+                )
                 else -> null
             }
         }
@@ -177,7 +189,11 @@ class JsonSchemaCheck(
                 out += SchemaProblem(node.path, SchemaProblemCode.TOO_LONG, "at most $max characters (got $length)")
             }
             node.schema.int("minLength")?.takeIf { length < it }?.let { min ->
-                out += SchemaProblem(node.path, SchemaProblemCode.TOO_SHORT, if (min == 1) "must not be empty" else "at least $min characters (got $length)")
+                out += SchemaProblem(
+                    node.path,
+                    SchemaProblemCode.TOO_SHORT,
+                    if (min == 1) "must not be empty" else "at least $min characters (got $length)"
+                )
             }
             val pattern = node.schema["pattern"]?.jsonPrimitive?.content ?: return
             if (!Regex(pattern).matches(value.content)) out += hooks.badPattern(node, value.content)
@@ -201,7 +217,11 @@ class JsonSchemaCheck(
         /** No discriminator: the value holds when some branch holds it entirely. */
         private fun visitUndiscriminated(node: SchemaNode, branches: List<JsonObject>) {
             val matches = branches.any { JsonSchemaCheck(it, discriminator, hooks).check(node.value, node.path).isEmpty() }
-            if (!matches) out += SchemaProblem(node.path, SchemaProblemCode.NO_BRANCH, "matches none of the ${branches.size} allowed shapes")
+            if (!matches) out += SchemaProblem(
+                node.path,
+                SchemaProblemCode.NO_BRANCH,
+                "matches none of the ${branches.size} allowed shapes"
+            )
         }
     }
 
@@ -216,7 +236,7 @@ class JsonSchemaCheck(
 }
 
 /** How the check words values and types in its messages. */
-object JsonSchemaText {
+internal object JsonSchemaText {
     fun hasType(value: JsonElement, type: String): Boolean = when (type) {
         "object" -> value is JsonObject
         "array" -> value is JsonArray

@@ -45,7 +45,7 @@ internal class TimelineRunStopHost(
  * [this] with the run dropped locally: no streaming, typing or "stopping…", so the page lets the
  * user move on although the server turn may still be running. Unchanged unless [clearedLocally].
  */
-fun ChatUiState.withRunClearedLocally(clearedLocally: Boolean): ChatUiState =
+internal fun ChatUiState.withRunClearedLocally(clearedLocally: Boolean): ChatUiState =
     if (clearedLocally) copy(isStreaming = false, isAgentTyping = false, isCancelling = false) else this
 
 /** Owner-backed ports derive foreground activity entirely from the captured session snapshot. */

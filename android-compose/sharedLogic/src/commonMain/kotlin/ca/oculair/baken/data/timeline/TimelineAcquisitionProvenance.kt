@@ -369,7 +369,7 @@ data class TimelineAcquisitionTarget(
     val creator: String = "getOrCreate",
 )
 
-object TimelineAcquisitionTelemetry {
+internal object TimelineAcquisitionTelemetry {
     const val TAG: String = "TimelineRepo"
 
     /** Acquisition entry. Fixed attribute allowlist; cardinality bounded by construction. */

@@ -80,7 +80,7 @@ class ImmutableListSerializer<T>(
  * `List<T>` -> `ImmutableList<T>` field in the model classes adds
  * `@Serializable(with = ImmutableListSerializer::class)` annotation.
  */
-fun lettaJson(builderAction: JsonBuilder.() -> Unit = {}): Json {
+internal fun lettaJson(builderAction: JsonBuilder.() -> Unit = {}): Json {
     return Json {
         ignoreUnknownKeys = true
         encodeDefaults = false

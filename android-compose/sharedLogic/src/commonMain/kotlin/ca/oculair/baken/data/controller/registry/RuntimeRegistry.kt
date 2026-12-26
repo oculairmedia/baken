@@ -95,7 +95,7 @@ interface RuntimeRegistry {
 /**
  * Exception thrown when registry operations fail.
  */
-class RuntimeRegistryException(
+internal class RuntimeRegistryException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)

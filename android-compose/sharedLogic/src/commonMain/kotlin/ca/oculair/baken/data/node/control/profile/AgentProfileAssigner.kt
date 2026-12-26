@@ -249,4 +249,4 @@ private const val PROFILE_PREFIX = "profile/"
 private val PROFILE_ID_REGEX = Regex("[a-z0-9][a-z0-9._-]{0,63}")
 
 /** Whether [id] is a valid profile identifier (lowercase alphanumeric plus `.`, `_`, `-`, no slashes). */
-fun isValidProfileId(id: String): Boolean = PROFILE_ID_REGEX.matches(id)
+internal fun isValidProfileId(id: String): Boolean = PROFILE_ID_REGEX.matches(id)

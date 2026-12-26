@@ -18,7 +18,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * mirrors and the other half of the host's tests. Register the plugin's methods on [peer] with
  * [serve] before [start]; the session state machine guards both directions as it does on the host.
  */
-class LcpPluginSession(transport: LcpTransport, scope: CoroutineScope) {
+internal class LcpPluginSession(transport: LcpTransport, scope: CoroutineScope) {
     private val session = PluginWireSession()
     val peer = LcpPeer(transport, LcpPeerConfig(LcpSide.PLUGIN, session), scope)
 
@@ -38,7 +38,8 @@ class LcpPluginSession(transport: LcpTransport, scope: CoroutineScope) {
         return peer.call(LcpCalls.PUT_ASSET_END, PutAssetEndParams(uploadId, LcpAssetUploads.hex(Sha256.digest(bytes)))).ref
     }
 
-    suspend fun readElements(query: ElementQuery): List<PluginElementView> = peer.call(LcpCalls.READ_ELEMENTS, ReadElementsParams(query)).elements
+    suspend fun readElements(query: ElementQuery): List<PluginElementView> =
+        peer.call(LcpCalls.READ_ELEMENTS, ReadElementsParams(query)).elements
 
     suspend fun log(line: LogParams) = peer.notify(LcpCalls.LOG, line)
 

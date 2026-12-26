@@ -31,7 +31,7 @@ interface ConversationEffortGateway {
  * row of a chat's own model list. Matched on the model's handle, id or selection aliases, since a
  * chat list and the catalog name the same route either way; empty when no row advertises any.
  */
-fun reasoningEffortsOf(rows: List<CatalogModel>, model: LlmModel): List<String> {
+internal fun reasoningEffortsOf(rows: List<CatalogModel>, model: LlmModel): List<String> {
     if (rows.isEmpty()) return emptyList()
     val names = (listOfNotNull(model.handle, model.id) + model.selectionAliases).filter(String::isNotBlank).toSet()
     return rows.firstOrNull { it.handle.value in names && it.reasoningEfforts.isNotEmpty() }?.reasoningEfforts.orEmpty()

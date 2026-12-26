@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Update fields shared by single and batch operations; each operation validates its own members. */
 @Serializable
-data class ApplyUpdateItem(
+internal data class ApplyUpdateItem(
     val actor: String? = null,
     val target: Ref? = null,
     val patch: ApplyPatchBody,

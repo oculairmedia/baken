@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** A service answer: a value or a refusal with a stable code. */
-sealed interface SecretServiceResult<out T> {
+internal sealed interface SecretServiceResult<out T> {
     /** The call succeeded with [value]. */
     data class Ok<out T>(
         /** What the call answered. */

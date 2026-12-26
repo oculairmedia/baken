@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve EventsPage schema. */
 @Serializable
-data class EventsPage(
+internal data class EventsPage(
     val records: List<EventRecord>,
     val head: Long,
 )

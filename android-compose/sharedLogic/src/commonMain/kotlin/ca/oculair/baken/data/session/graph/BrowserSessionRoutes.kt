@@ -7,7 +7,7 @@ import ca.oculair.baken.data.model.BackendConnectionStatus
 import ca.oculair.baken.data.model.LettaConfig
 
 /** The browser row of the shared route matrix; a blank address serves no backend. */
-fun webSessionCapabilities(config: LettaConfig): SessionCapabilities =
+internal fun webSessionCapabilities(config: LettaConfig): SessionCapabilities =
     SessionCapabilities.forSession(
         platform = SessionPlatform.WEB,
         kind = hostServedKind(config),

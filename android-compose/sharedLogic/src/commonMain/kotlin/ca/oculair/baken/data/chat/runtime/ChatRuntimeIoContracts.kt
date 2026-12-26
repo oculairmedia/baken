@@ -77,7 +77,7 @@ data class AgentConversationPage(
 )
 
 /** This store's own conversations as the shared conversation lists read them, a page per agent. */
-fun ChatConversationStore.agentConversationReader(): AgentConversationReader =
+internal fun ChatConversationStore.agentConversationReader(): AgentConversationReader =
     AgentConversationReader { agent, after, limit -> listAgentConversations(AgentConversationPage(agent, limit, after)) }
 
 /**

@@ -106,7 +106,7 @@ class AppServerReadinessProbe(
  * backed by it: the socket opens (or its failure is reported at once, with its reason), then
  * `app_server_info` must match [AppServerReadinessProbe.expectation].
  */
-suspend fun awaitAppServerReadiness(probe: AppServerReadinessProbe): AppServerInfoData =
+private suspend fun awaitAppServerReadiness(probe: AppServerReadinessProbe): AppServerInfoData =
     withTimeoutOrNull(probe.timeoutMs.milliseconds) {
         when (val settled = probe.connectionState.first { it.isReady || it is AppServerConnectionState.Failed }) {
             AppServerConnectionState.Ready -> Unit

@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import kotlin.time.Clock
 
-class IrohAgentRepository(
+internal class IrohAgentRepository(
     private val directoryProvider: () -> IrohAdminRpcAgentDirectory?,
     /**
      * When given with [scope], the roster follows Meridian's `agent_updated` pushes and refreshes

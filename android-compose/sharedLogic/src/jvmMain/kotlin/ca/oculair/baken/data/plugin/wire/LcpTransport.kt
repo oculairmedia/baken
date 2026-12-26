@@ -29,7 +29,7 @@ interface LcpTransport {
  * Two in-memory transports joined back to back, for tests and for an in-process plugin speaking the
  * wire: each end's channel holds at most [capacity] messages, so a fast sender waits for its reader.
  */
-class LoopbackLcpTransport private constructor(
+internal class LoopbackLcpTransport private constructor(
     private val outbound: Channel<String>,
     private val inbound: Channel<String>,
 ) : LcpTransport {

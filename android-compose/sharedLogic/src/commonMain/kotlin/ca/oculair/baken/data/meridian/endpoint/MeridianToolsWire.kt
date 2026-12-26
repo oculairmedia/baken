@@ -17,7 +17,7 @@ import kotlinx.serialization.json.Json
  * The endpoint exposes the Meridian command router and nothing else: there is no REST passthrough,
  * no admin and no profile surface on this wire.
  */
-object MeridianToolsWire {
+internal object MeridianToolsWire {
     /** The protocol id a client may send in [MeridianToolsWireRequest.protocol]. */
     const val PROTOCOL = "meridian/tools/1"
 
@@ -64,7 +64,10 @@ object MeridianToolsWire {
     )
 
     private fun malformed(message: String): MeridianResponse =
-        MeridianError(MeridianErrorCode.USAGE, message, hint = "The meridian shim and this host disagree on the wire; reinstall the shim.").toResponse()
+        MeridianError(
+            MeridianErrorCode.USAGE, message,
+            hint = "The meridian shim and this host disagree on the wire; reinstall the shim."
+        ).toResponse()
 
     private fun firstLine(message: String?): String = message?.lineSequence()?.firstOrNull().orEmpty()
 }
@@ -80,7 +83,7 @@ object MeridianToolsWire {
  * once per call); such a request has no argv.
  */
 @Serializable
-data class MeridianToolsWireRequest(
+internal data class MeridianToolsWireRequest(
     val argv: List<String> = emptyList(),
     val stdin: String? = null,
     @SerialName("agent_id") val agentId: String? = null,
@@ -93,11 +96,11 @@ data class MeridianToolsWireRequest(
 
 /** The answer the shim prints: [stdout] to stdout, [stderr] to stderr, and exits with [exitCode]. */
 @Serializable
-data class MeridianToolsWireResponse(
+internal data class MeridianToolsWireResponse(
     @SerialName("exit_code") val exitCode: Int,
     val stdout: String,
     val stderr: String = "",
 )
 
 /** A request line the endpoint refuses before it reaches the router; [response] is the answer. */
-class MeridianWireRefusal(val response: MeridianResponse) : Exception(response.stdout)
+internal class MeridianWireRefusal(val response: MeridianResponse) : Exception(response.stdout)

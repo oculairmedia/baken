@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve BatchCreateItem schema. */
 @Serializable
-data class BatchCreateItem(
+internal data class BatchCreateItem(
     val title: String,
     val description: String? = null,
     val design: String? = null,

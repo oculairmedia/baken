@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve Dependency schema. */
 @Serializable
-data class Dependency(
+internal data class Dependency(
     val id: String? = null,
     @SerialName("issue_id")
     val issueId: String,

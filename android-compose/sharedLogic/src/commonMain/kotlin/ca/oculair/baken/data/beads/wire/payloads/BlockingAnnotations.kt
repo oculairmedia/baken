@@ -5,6 +5,6 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve BlockingAnnotations schema. */
 @Serializable
-data class BlockingAnnotations(
+internal data class BlockingAnnotations(
     val items: List<IssueBlocking>,
 )

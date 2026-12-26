@@ -21,7 +21,7 @@ value class ToneCue(
 }
 
 /** Where a reply's text goes: words to show and speak, or a change of tone. */
-sealed interface TonePiece {
+internal sealed interface TonePiece {
     /** Words, with every cue removed. */
     data class Words(
         /** The words. */
@@ -100,7 +100,7 @@ object ToneCues {
  * holding back an unfinished cue until it closes or proves not to be one. Not thread-safe: one stream
  * serves one reply.
  */
-class ToneCueStream {
+internal class ToneCueStream {
     private val text = StringBuilder()
     private var passed = 0
 

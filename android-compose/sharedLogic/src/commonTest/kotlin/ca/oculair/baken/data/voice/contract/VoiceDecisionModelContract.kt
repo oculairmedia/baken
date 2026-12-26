@@ -22,7 +22,7 @@ import io.kotest.matchers.shouldBe
  * being down; scores stay within 0..1; a choice answers exactly its criteria and they sum to 1; asking nothing is harmless;
  * the same request twice stays complete.
  */
-abstract class VoiceDecisionModelContract(newModel: () -> VoiceDecisionModel) : FunSpec({
+internal abstract class VoiceDecisionModelContract(newModel: () -> VoiceDecisionModel) : FunSpec({
     val agent = VoiceAgentId("agent-a")
     val questions = listOf(
         VoiceQuestion("addressed", VoiceQuestionKind.SCORE, "Is the speaker talking to the assistant?"),

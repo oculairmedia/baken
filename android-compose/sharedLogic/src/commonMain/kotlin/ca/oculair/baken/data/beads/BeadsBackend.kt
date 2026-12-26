@@ -64,11 +64,11 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 
 /** A journal record delivered by the events watch stream. */
-typealias BeadsEvent = EventRecord
+internal typealias BeadsEvent = EventRecord
 
 /** Operations supported by the pinned bd serve HTTP contract. */
 @Suppress("TooManyFunctions")
-interface BeadsBackend {
+internal interface BeadsBackend {
     /** Identity and capabilities received during the connection handshake. */
     val context: ContextResponse
 

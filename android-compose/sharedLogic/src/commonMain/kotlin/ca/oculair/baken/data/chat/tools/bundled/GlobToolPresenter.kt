@@ -14,7 +14,7 @@ import ca.oculair.baken.data.chat.tools.ToolVerb
  * files it found as chips, each opening its file in the preview. The first [MAX_CHIPS] found are chips;
  * the count says how many there were.
  */
-object GlobToolPresenter : ToolPresenter {
+internal object GlobToolPresenter : ToolPresenter {
     override val id: String = "glob"
 
     override val matcher: ToolMatcher =

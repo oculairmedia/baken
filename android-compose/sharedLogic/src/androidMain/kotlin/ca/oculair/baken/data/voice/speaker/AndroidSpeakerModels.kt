@@ -6,7 +6,7 @@ import ai.onnxruntime.OrtSession
 import java.nio.FloatBuffer
 
 /** The speaker model on ONNX Runtime, CPU execution, the same runtime as the wake models. */
-object AndroidSpeakerModels : SpeakerModelFactory {
+internal object AndroidSpeakerModels : SpeakerModelFactory {
     override fun open(bytes: ByteArray): SpeakerEmbeddingModel {
         val environment = OrtEnvironment.getEnvironment()
         val session = OrtSession.SessionOptions().use { options -> environment.createSession(bytes, options) }
