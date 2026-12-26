@@ -58,7 +58,7 @@ class OpenConversation(
 
 /** The composer's meter for [conversation], handed back through [onUsage] as the port's host input. */
 @Composable
-fun OpenConversationContextMeter(
+private fun OpenConversationContextMeter(
     session: OpenConversationContextSession,
     conversation: OpenConversation,
     onUsage: (ContextWindowUsageState) -> Unit,
