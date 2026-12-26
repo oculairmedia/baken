@@ -13,14 +13,6 @@ fun ShortcutChord.label(): String {
     return parts.joinToString("+")
 }
 
-/** The chord shown for this entry on [platform], with a web alternate noted when it differs. */
-private fun ShellShortcut.helpLabel(platform: ShortcutPlatform): String {
-    val active = chordOn(platform).label()
-    val alternate = webAlternate
-    if (alternate == null || platform == ShortcutPlatform.Web) return active
-    return "$active (web: ${alternate.label()})"
-}
-
 internal fun keyName(key: Key): String =
     KEY_NAMES[key] ?: key.toString().substringAfterLast(':').trim().uppercase()
 
