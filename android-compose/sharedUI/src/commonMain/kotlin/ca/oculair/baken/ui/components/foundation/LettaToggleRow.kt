@@ -30,7 +30,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaSpaceTokens
  * switch and ignores taps. [modifier] goes on the row (test tags).
  */
 @Composable
-fun LettaToggleRow(
+internal fun LettaToggleRow(
     label: LettaRowLabel,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
@@ -51,7 +51,7 @@ fun LettaToggleRow(
  * which merges its children into one node.
  */
 @Composable
-fun LettaControlRow(
+internal fun LettaControlRow(
     label: LettaRowLabel,
     modifier: Modifier = Modifier,
     interaction: Modifier = Modifier,
@@ -77,7 +77,7 @@ fun LettaControlRow(
  * its own trailing part but should read the same.
  */
 @Composable
-fun LettaRowWords(label: LettaRowLabel, modifier: Modifier = Modifier) {
+internal fun LettaRowWords(label: LettaRowLabel, modifier: Modifier = Modifier) {
     val titleColor = when {
         label.destructive -> MaterialTheme.colorScheme.error
         label.enabled -> MaterialTheme.colorScheme.onSurface

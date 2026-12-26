@@ -29,7 +29,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaComponentDimens
  * the caller and are set on [modifier].
  */
 @Composable
-fun LettaSlider(
+internal fun LettaSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,

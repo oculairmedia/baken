@@ -25,7 +25,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaStrokeTokens
  * in place of its content. The stroke follows the size.
  */
 @Composable
-fun LettaSpinner(
+internal fun LettaSpinner(
     modifier: Modifier = Modifier,
     size: Dp = LettaControlTokens.spinnerMd,
     color: Color = MaterialTheme.colorScheme.primary,

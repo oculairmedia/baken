@@ -12,12 +12,12 @@ import ca.oculair.baken.ui.icons.LettaIcons
  * [contentDescription] names the step ("Previous week"). Pair it with [LettaNextButton].
  */
 @Composable
-fun LettaPreviousButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun LettaPreviousButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
     LettaIconButton(LettaButtonIcon(LettaIcons.ChevronLeft, contentDescription), onClick = onClick, modifier = modifier, enabled = enabled)
 }
 
 /** The "next" step of a pager: [LettaPreviousButton]'s partner, with the right chevron. */
 @Composable
-fun LettaNextButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun LettaNextButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
     LettaIconButton(LettaButtonIcon(LettaIcons.ChevronRight, contentDescription), onClick = onClick, modifier = modifier, enabled = enabled)
 }

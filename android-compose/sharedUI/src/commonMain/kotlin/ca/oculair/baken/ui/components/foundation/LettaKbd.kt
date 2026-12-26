@@ -15,7 +15,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaStrokeTokens
  * box, for a hint that names keys ("Enter to open") or a menu row's shortcut. Read as its text.
  */
 @Composable
-fun LettaKbd(key: String, modifier: Modifier = Modifier) {
+internal fun LettaKbd(key: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.extraSmall,

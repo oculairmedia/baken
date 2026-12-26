@@ -24,7 +24,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaSpaceTokens
  * whole control (test tags).
  */
 @Composable
-fun LettaSwitch(
+internal fun LettaSwitch(
     label: LettaRowLabel,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,

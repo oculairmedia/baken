@@ -26,7 +26,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaStrokeTokens
  * from the spacing scale.
  */
 @Composable
-fun LettaPanel(
+internal fun LettaPanel(
     modifier: Modifier = Modifier,
     tone: LettaPanelTone = LettaPanelTone.Neutral,
     border: Boolean = false,
@@ -67,7 +67,7 @@ private const val PANEL_BORDER_ALPHA = 0.28f
 /** The fill a [LettaPanel] of this tone draws. */
 @Composable
 @ReadOnlyComposable
-fun LettaPanelTone.containerColor(): Color = when (this) {
+internal fun LettaPanelTone.containerColor(): Color = when (this) {
     LettaPanelTone.Neutral -> MaterialTheme.colorScheme.surfaceContainer
     LettaPanelTone.Info -> MaterialTheme.colorScheme.secondaryContainer
     LettaPanelTone.Warning -> LocalLettaCustomColors.current.warningContainerColor.orElse(MaterialTheme.colorScheme.tertiaryContainer)
@@ -80,7 +80,7 @@ private fun Color.orElse(fallback: Color): Color = if (this == Color.Unspecified
 /** The content colour on a [LettaPanel] of this tone: a warning's is the amber ink, which reads on its container. */
 @Composable
 @ReadOnlyComposable
-fun LettaPanelTone.contentColor(): Color = when (this) {
+internal fun LettaPanelTone.contentColor(): Color = when (this) {
     LettaPanelTone.Neutral -> MaterialTheme.colorScheme.onSurface
     LettaPanelTone.Info -> MaterialTheme.colorScheme.onSecondaryContainer
     LettaPanelTone.Warning -> LocalLettaCustomColors.current.warningTextColor.orElse(MaterialTheme.colorScheme.onTertiaryContainer)
