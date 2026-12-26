@@ -50,7 +50,7 @@ import androidx.compose.foundation.shape.CornerSize
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ActionSheet(
+private fun ActionSheet(
     show: Boolean,
     onDismiss: () -> Unit,
     title: String? = null,
@@ -88,7 +88,7 @@ fun ActionSheet(
  * @param destructive When true, text and icon are tinted with `colorScheme.error`.
  */
 @Composable
-fun ActionSheetItem(
+private fun ActionSheetItem(
     text: String,
     icon: ImageVector,
     onClick: () -> Unit,

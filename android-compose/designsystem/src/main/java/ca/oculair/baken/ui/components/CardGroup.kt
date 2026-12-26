@@ -71,7 +71,7 @@ class CardGroupScope {
 }
 
 /** Default [ListItemColors] for card group items using [MaterialTheme.colorScheme.surfaceContainer]. */
-object CardGroupDefaults {
+private object CardGroupDefaults {
     val listItemColors: ListItemColors
         @Composable get() = MaterialTheme.customColors.listItemColors
 }

@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Color
  * These surfaces should read as quiet content containers on the app scaffold,
  * not as decorative cards. Keep richer motion and emphasis inside the row.
  */
-object LettaCardDefaults {
+internal object LettaCardDefaults {
     val listContainerColor: Color
         @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
 
@@ -32,7 +32,7 @@ object LettaCardDefaults {
 }
 
 @Composable
-fun Modifier.expressiveContentSize(enabled: Boolean = true): Modifier =
+private fun Modifier.expressiveContentSize(enabled: Boolean = true): Modifier =
     if (enabled) {
         animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())
     } else {

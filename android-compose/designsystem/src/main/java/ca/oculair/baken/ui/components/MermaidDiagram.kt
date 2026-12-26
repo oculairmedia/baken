@@ -60,7 +60,7 @@ import ca.oculair.baken.ui.theme.markdownCodeBlockStyle
 import ca.oculair.baken.ui.theme.MERMAID_VIEWPORT_FILL_ALPHA
 
 @Composable
-fun MermaidDiagram(
+internal fun MermaidDiagram(
     source: String,
     modifier: Modifier = Modifier,
 ) {

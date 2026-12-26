@@ -13,7 +13,7 @@ import ca.oculair.baken.ui.common.GroupPosition
 
 private const val SMALL_RADIUS_RATIO = 0.25f
 
-class MessageBubbleShape(
+internal class MessageBubbleShape(
     private val radius: Dp,
     private val isFromUser: Boolean = false,
     private val groupPosition: GroupPosition = GroupPosition.None,
