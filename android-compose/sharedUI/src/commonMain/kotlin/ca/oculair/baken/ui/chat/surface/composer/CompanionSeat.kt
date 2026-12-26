@@ -232,23 +232,24 @@ private class SeatPlacement(private val anchors: CompanionSeatAnchors, private v
 
     /** Hands the character off from where the seat stood (window px) when the docked spot changes hands at rest. */
     var handOff: (Rect) -> Unit = {}
-    private var last: Rect? = null
+    // Work visibility can outlast either reporter. Retain the endpoints, not their blend:
+    // feeding a blended position back into the next lerp moves the character twice.
+    private var lastDock: Rect? = null
+    private var lastPage: Rect? = null
 
     private fun canTravel(duringMorph: Boolean): Boolean = !duringMorph || anchors.pageShown > 0f
 
     fun rect(pageWeight: Float): Rect {
         // Where the page hides the character there is nowhere to travel to: it comes and goes at its docked spot.
         val weight = pageWeight.coerceIn(0f, 1f) * anchors.pageShown
-        val page = anchors.page?.rect
+        val page = anchors.page?.rect ?: lastPage
         val duringMorph = page != null && pageWeight > 0f
         val travels = canTravel(duringMorph)
-        val docked = anchors.docked?.let { glide.shown(it, last, animate && travels, duringMorph, handOff) }
-        val next = when {
-            docked != null && page != null -> lerp(docked, page, weight)
-            else -> docked ?: page ?: last ?: Rect.Zero
-        }
-        last = next
-        return next
+        val docked = anchors.docked?.let { glide.shown(it, lastDock, animate && travels, duringMorph, handOff) } ?: lastDock
+        lastDock = docked
+        lastPage = page
+        if (docked == null) return page ?: Rect.Zero
+        return if (page == null) docked else lerp(docked, page, weight)
     }
 }
 
