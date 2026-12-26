@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * optional [icon] before it, and whether it can be picked.
  */
 @Immutable
-data class LettaSegment(
+internal data class LettaSegment(
     val key: String,
     val label: String,
     val icon: ImageVector? = null,

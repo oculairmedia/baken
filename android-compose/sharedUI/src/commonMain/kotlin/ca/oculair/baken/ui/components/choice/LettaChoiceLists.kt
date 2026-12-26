@@ -35,7 +35,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaSpaceTokens
  * ([LettaSegmentedControl]) for a few short options with nothing to explain.
  */
 @Composable
-fun LettaRadioList(choice: LettaRadioChoice, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun LettaRadioList(choice: LettaRadioChoice, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.selectableGroup()) {
         choice.options.forEach { option ->
             val chosen = option.key == choice.selected
@@ -61,7 +61,7 @@ fun LettaRadioList(choice: LettaRadioChoice, onSelect: (String) -> Unit, modifie
  * [onClick]; it is one checkbox to assistive technology. A disabled label disables the box.
  */
 @Composable
-fun LettaCheckboxRow(label: LettaRowLabel, state: ToggleableState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun LettaCheckboxRow(label: LettaRowLabel, state: ToggleableState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val toggles = Modifier.triStateToggleable(state = state, enabled = label.enabled, role = Role.Checkbox, onClick = onClick)
     ChoiceRowFrame(label = label, modifier = modifier.then(toggles)) {
         TriStateCheckbox(state = state, onClick = null, enabled = label.enabled)
@@ -74,7 +74,7 @@ fun LettaCheckboxRow(label: LettaRowLabel, state: ToggleableState, onClick: () -
  * clears them; [onSelectAll] gets which. With nothing to choose the row is disabled.
  */
 @Composable
-fun LettaSelectAllRow(label: LettaRowLabel, count: LettaSelectionCount, onSelectAll: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+internal fun LettaSelectAllRow(label: LettaRowLabel, count: LettaSelectionCount, onSelectAll: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val state = count.state
     LettaCheckboxRow(
         label = label.copy(enabled = label.enabled && count.total > 0),
