@@ -18,7 +18,7 @@ package ca.oculair.baken.data.system1
  * A heuristic that reads the final token is both exact and free where the model
  * is neither.
  */
-class System1ReflexGate(
+internal class System1ReflexGate(
     private val config: Config = Config(),
 ) {
     /**
