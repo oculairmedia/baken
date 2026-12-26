@@ -591,8 +591,6 @@ assert_contains "$test_job" 'scripts/tests/apt-install-retry-test.sh'
 # fetch: the shared download helper's regression test keeps the retry,
 # mirror-fallback and sha256-gate contract honest.
 assert_contains "$test_job" 'scripts/tests/download-with-retry-test.sh'
-# The Linux job must catch a stale mingw API dump: only api-contract-windows regenerates it.
-assert_contains "$test_job" 'bash scripts/ci/api-dump-mirror-check.sh'
 # Workspace-rooted: these jobs default to working-directory android-compose, where a relative
 # scripts/ path does not exist (the first version of this step failed with "No such file").
 # The desktop-prerequisite install itself moved to shared-ui-desktop-tests with :desktop:test.
@@ -653,6 +651,7 @@ win_api_job="$(
     active && /^  [[:alnum:]_-]+:$/ { exit }
     active { print }' "$android_workflow"
 )"
+assert_contains "$win_api_job" 'runs-on: windows-latest'
 assert_contains "$win_api_job" '- name: Resolve whether the Windows API contract must run'
 assert_contains "$win_api_job" "if: steps.win_api.outputs.run == 'true'"
 assert_contains "$win_api_job" "grep -Eq '^android-compose/(sharedLogic|sharedUI|core/ids|core/runtime|plugin-api|gradle|build-logic)/|\\.api$|^\\.github/workflows/android\\.yml$'"
@@ -1205,14 +1204,12 @@ assert_contains "$pre_push" 'scripts/ci/check-kdoc-hygiene.py'
 assert_contains "$pre_push" 'scripts/ci/check-kmp-common-leaks.py'
 assert_contains "$pre_push" 'scripts/ci/check-api-package-coverage.py'
 assert_contains "$pre_push" 'run_guard headroom "package_headroom.py" --changed --base'
-assert_contains "$pre_push" 'scripts/ci/api-dump-mirror-check.sh'
 
 repo="$TMP/pre-push"
 new_repo "$repo"
 cp "$SOURCE_ROOT/scripts/ci/check-kdoc-hygiene.py" "$repo/scripts/ci/"
 cp "$SOURCE_ROOT/scripts/ci/check-kmp-common-leaks.py" "$repo/scripts/ci/"
 cp "$SOURCE_ROOT/scripts/ci/check-api-package-coverage.py" "$repo/scripts/ci/"
-cp "$SOURCE_ROOT/scripts/ci/api-dump-mirror-check.sh" "$repo/scripts/ci/"
 # Isolate path selection from the unrelated fixture's lack of production baselines.
 # Dedicated generator/parity tests exercise the real checkers separately.
 mkdir -p "$repo/scripts/docs" "$repo/scripts/appserver"
@@ -1225,15 +1222,13 @@ cp "$SOURCE_ROOT/.githooks/pre-push" "$repo/.githooks/"
 # The hygiene check discovers published modules through the dokka aggregate, so the
 # fixture declares exactly one module with one package and matching overviews.
 printf 'dependencies {\n    add("dokka", project(":fake"))\n}\n' >"$repo/android-compose/build.gradle.kts"
-mkdir -p "$repo/android-compose/fake/src/main/kotlin" "$repo/android-compose/fake/api/linux_x64" \
-  "$repo/android-compose/fake/api/mingw_x64"
+mkdir -p "$repo/android-compose/fake/src/main/kotlin" "$repo/android-compose/fake/api"
 printf '# Module Letta Mobile API\n\nOverview words that are long enough to count as an introduction here.\n' \
   >"$repo/android-compose/Module.md"
 printf '# Module :fake\n\nOverview words that are long enough to count as an introduction here.\n\n# Package com.example.fake\n\nMore overview words that are long enough to count as a paragraph.\n' \
   >"$repo/android-compose/fake/Module.md"
 printf 'package com.example.fake\n\nval answer = 42\n' >"$repo/android-compose/fake/src/main/kotlin/Fake.kt"
-printf '// api\n' >"$repo/android-compose/fake/api/linux_x64/fake.api"
-printf '// api\n' >"$repo/android-compose/fake/api/mingw_x64/fake.api"
+printf '// api\n' >"$repo/android-compose/fake/api/fake.api"
 git -C "$repo" add . && git -C "$repo" commit -qm fixtures
 zero_sha="0000000000000000000000000000000000000000"
 run_pre_push() { # $1 = local_sha, $2 = remote_sha; prints combined hook output
@@ -1258,7 +1253,6 @@ assert_contains "$out" 'check-kdoc-hygiene.py: clean'
 assert_contains "$out" 'check-kmp-common-leaks.py: clean'
 assert_contains "$out" 'check-api-package-coverage.py: clean'
 assert_contains "$out" 'skipping scripts/ci/package_headroom.py --changed'
-assert_contains "$out" 'skipping scripts/ci/api-dump-mirror-check.sh'
 
 # A bead id in a pushed .kt file's KDoc blocks the push outright.
 printf 'package com.example.fake\n\n/** Documents the fake. See bead abcde.1 for the story. */\nval answer = 42\n' \
@@ -1278,18 +1272,13 @@ notes_sha="$(git -C "$repo" rev-parse HEAD)"
 out="$(run_pre_push "$notes_sha" "$base")" || fail "pre-push rejected a non-Kotlin push: $out"
 assert_contains "$out" 'skipping scripts/ci/check-kdoc-hygiene.py'
 assert_contains "$out" 'skipping scripts/ci/check-kmp-common-leaks.py'
-assert_contains "$out" 'skipping scripts/ci/api-dump-mirror-check.sh'
 
-# An .api change with a stale mingw mirror blocks the push, while a KDoc-free push
-# proves the mirror gate runs on .api changes alone.
+# A change to the single reference dump needs no second host copy.
 git -C "$repo" checkout -q -b api "$base"
-printf '// api v2\n' >"$repo/android-compose/fake/api/linux_x64/fake.api"
-git -C "$repo" add . && git -C "$repo" commit -qm stale-mirror
-stale_api_sha="$(git -C "$repo" rev-parse HEAD)"
-if out="$(run_pre_push "$stale_api_sha" "$base")"; then
-  fail "pre-push allowed an .api push with a stale mingw mirror"
-fi
-assert_contains "$out" 'api-dump-mirror'
+printf '// api v2\n' >"$repo/android-compose/fake/api/fake.api"
+git -C "$repo" add . && git -C "$repo" commit -qm single-api-dump
+api_sha="$(git -C "$repo" rev-parse HEAD)"
+out="$(run_pre_push "$api_sha" "$base")" || fail "pre-push rejected a shared API dump update: $out"
 assert_contains "$out" 'skipping scripts/ci/check-kdoc-hygiene.py'
 
 # A brand-new branch (zero remote sha) still finds its changes via merge-base

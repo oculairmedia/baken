@@ -5,7 +5,6 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.jetbrains.kotlin.gradle.dsl.KotlinBaseExtension
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
-import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 /** Compiler-derived public signatures for every module included in API documentation. */
 class ApiContractPlugin : Plugin<Project> {
@@ -16,12 +15,20 @@ class ApiContractPlugin : Plugin<Project> {
                 val abi = project.extensions.getByType(KotlinBaseExtension::class.java).abiValidation
                 abi.referenceDumpDir.set(project.layout.projectDirectory.dir("api"))
                 if (plugin == "org.jetbrains.kotlin.multiplatform") {
-                    project.extensions.getByType(KotlinMultiplatformExtension::class.java)
-                        .targets.withType(KotlinNativeTarget::class.java).matching { it.name == "hostNative" }.configureEach {
-                            // hostNative selects one real target per host. Keep its contract
-                            // independent so updating Windows never overwrites Linux evidence.
-                            abi.referenceDumpDir.set(project.layout.projectDirectory.dir("api/${konanTarget.name}"))
+                    val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+                    kotlin.targets.matching { it.name == "hostNative" }.configureEach {
+                        // Both consumers use the same generated dump; only its target labels change.
+                        val moduleName = project.name
+                        project.tasks.matching { it.name == "internalDumpKotlinAbi" }.configureEach {
+                            doLast {
+                                outputs.files.singleFile.resolve("$moduleName.klib.api").takeIf { it.isFile }?.let { file ->
+                                    val original = file.readText()
+                                    val normalized = normalizeHostNativeLabels(original)
+                                    if (normalized != original) file.writeText(normalized)
+                                }
+                            }
                         }
+                    }
                 }
                 project.tasks.register("apiCheck") {
                     group = "verification"
@@ -37,3 +44,10 @@ class ApiContractPlugin : Plugin<Project> {
         }
     }
 }
+
+private val hostNativeTarget = Regex("\\b(?:linuxX64|mingwX64|macosArm64)\\.hostNative\\b")
+
+internal fun normalizeHostNativeLabels(dump: String): String =
+    Regex("(?m)^// Targets: \\[.*?]").replace(dump) { labels ->
+        hostNativeTarget.replace(labels.value, "linuxX64.hostNative")
+    }
