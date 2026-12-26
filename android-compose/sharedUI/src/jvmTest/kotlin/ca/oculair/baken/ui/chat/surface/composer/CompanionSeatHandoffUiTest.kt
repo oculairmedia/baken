@@ -127,6 +127,28 @@ class CompanionSeatHandoffUiTest {
         }
     }
 
+    /** Settled in the full chat, the character comes and goes at the bar, however it once stood on the canvas. */
+    @Test
+    fun workStartingAndEndingInTheFullChatStaysAtTheBar() = runComposeUiTest {
+        val rig = mount(360)
+        rig.withPage = true
+        mainClock.advanceTimeBy(SETTLE_MILLIS)
+        val anchors = rig.anchors
+        val dock = assertNotNull(anchors.docked)
+        val page = assertNotNull(anchors.page).rect.center
+        assertTrue((dock.rect.center - page).getDistance() > TOLERANCE_PX, "the two places must differ")
+        anchors.pageShown = 0f
+        rig.pageWeight = 1f
+        mainClock.advanceTimeBy(64)
+        anchors.clear(CompanionLayer.Docked, dock.owner)
+        mainClock.advanceTimeBy(64)
+        for (shown in listOf(0.25f, 0.75f, 1f, 0.75f, 0.25f)) {
+            anchors.pageShown = shown
+            mainClock.advanceTimeBy(64)
+            assertNear(page, rig.seat().center, "at the bar with $shown shown")
+        }
+    }
+
     @Test
     fun gazeLeavesAtTheBadgeWhileTheSeatIsAlreadyDocked() = runComposeUiTest {
         val rig = mount(360)
