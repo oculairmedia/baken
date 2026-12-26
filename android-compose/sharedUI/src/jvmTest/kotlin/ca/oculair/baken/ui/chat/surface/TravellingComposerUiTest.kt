@@ -98,6 +98,25 @@ class TravellingComposerUiTest {
         }
     }
 
+    /** With the agent idle the spot above the bar is folded away; it must still say where it is, not the window's corner. */
+    @Test
+    fun theIdleMascotTravelsBetweenItsHeadAndTheBar() = runDesktopComposeUiTest(width = 412, height = 844) {
+        mount(LettaHost.Touch)
+        mainClock.autoAdvance = false
+        for (destination in listOf(ChatSurfacePresentation.ChatFirst, ChatSurfacePresentation.CanvasFirst)) {
+            presentation = destination
+            var reported = 0
+            repeat(40) { frame ->
+                mainClock.advanceTimeBy(16)
+                waitForIdle()
+                val page = anchors.page?.rect ?: return@repeat
+                reported++
+                assertTrue(page.center.y > 844f / 2, "frame $frame to $destination: the spot above the bar is at $page")
+            }
+            assertTrue(reported > 0, "the bar never reported a spot on the way to $destination")
+        }
+    }
+
     @Test fun pointerComposerFirst() = order(LettaHost.Pointer, true)
     @Test fun phoneComposerFirst() = order(LettaHost.Touch, true)
     @Test fun pointerComposerLast() = order(LettaHost.Pointer, false)
