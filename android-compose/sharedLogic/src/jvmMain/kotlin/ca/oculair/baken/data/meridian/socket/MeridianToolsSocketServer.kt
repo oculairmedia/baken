@@ -35,7 +35,7 @@ import java.nio.file.attribute.PosixFilePermissions
  * [MeridianToolsWire.MAX_REQUEST_LINE_BYTES], within [readTimeoutMs]), answer one response line,
  * close. At most [maxConcurrent] calls run at once; more wait for a slot.
  */
-class MeridianToolsSocketServer(
+internal class MeridianToolsSocketServer(
     private val service: MeridianToolsService,
     private val log: (String) -> Unit,
     private val readTimeoutMs: Long = DEFAULT_READ_TIMEOUT_MS,

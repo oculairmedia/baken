@@ -10,7 +10,7 @@ package ca.oculair.baken.data.meridian
  * Returns null when a quote is left open, so the caller can answer a usage error instead of
  * guessing.
  */
-object MeridianArgv {
+internal object MeridianArgv {
     fun split(commandLine: String): List<String>? {
         val state = SplitState()
         var index = 0

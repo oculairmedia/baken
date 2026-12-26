@@ -19,7 +19,7 @@ import kotlinx.serialization.json.put
  * PreToolUse hook's request) or the caller binding, then the router, which applies its own size caps and per-conversation rate limit. The router is the only
  * thing reachable: no REST passthrough, no admin, no profile commands.
  */
-class MeridianToolsService(
+internal class MeridianToolsService(
     private val router: MeridianCommandRouter,
     private val binder: MeridianCallerBinder,
     private val requiredToken: String? = null,
