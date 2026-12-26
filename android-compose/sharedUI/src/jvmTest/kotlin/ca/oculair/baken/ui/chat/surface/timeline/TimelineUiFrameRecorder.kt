@@ -139,7 +139,9 @@ internal class TimelineUiFrameRecorder(
         advance(step, minFrames)
         val deadline = TimeSource.Monotonic.markNow() + STEP_TIMEOUT
         while (!done()) {
-            check(deadline.hasNotPassedNow()) { "$step never finished (store failures: [${rig.storeFailures}]); last frame: ${recorded.last()}" }
+            check(deadline.hasNotPassedNow()) {
+                "$step never finished (store failures: [${rig.storeFailures}]); last frame: ${recorded.last()}"
+            }
             advance(step, 1)
         }
     }
@@ -169,7 +171,8 @@ internal class TimelineUiFrameRecorder(
         scrollProbe ?: ScrollCommandProbe(list).also { scrollProbe = it }
 
     private fun spinnerVisible(rows: List<RowBounds>): Boolean =
-        rows.any { it.key == FOOTER_LOADING_KEY } || SPINNER_TAGS.any { tag -> test.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        rows.any { it.key == FOOTER_LOADING_KEY } ||
+            SPINNER_TAGS.any { tag -> test.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 
     /** Writes what the list draws now to build/chat-surface-frames/<label>.png, for review. Never committed. */
     fun writeFrameImage(label: String) {
