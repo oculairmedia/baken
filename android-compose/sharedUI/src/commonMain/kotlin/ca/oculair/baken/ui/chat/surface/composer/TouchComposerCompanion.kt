@@ -20,11 +20,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.presence.AgentActivityKind
 import ca.oculair.baken.data.presence.AgentPresence
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.composer_open_chat
 import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.render.ConversationState
 import ca.oculair.baken.ui.chat.surface.timeline.ThinkingStatusText
 import ca.oculair.baken.ui.components.disclosure.LettaUnfoldButton
 import ca.oculair.baken.ui.mascot.LocalMascotRegistry
@@ -139,8 +141,17 @@ internal fun ComposerThinkingStatus(uiState: ChatUiState) {
 internal fun companionWorking(uiState: ChatUiState, presence: AgentPresence?): Boolean {
     if (uiState.isStreaming || uiState.isAgentTyping) return true
     if (!uiState.a2uiThinkingDelayMessage.isNullOrBlank()) return true
+    if (uiState.hasRunnablePrompt()) return true
     val activity = presence?.activity
     return activity != null && activity != AgentActivityKind.IDLE
+}
+
+/** Keep the seat up through the idle handoff, not while a paused or remote queue waits. */
+private fun ChatUiState.hasRunnablePrompt(): Boolean {
+    val conversation = conversationState as? ConversationState.Ready ?: return false
+    if (sendQueue.paused || sendQueue.heldByOtherClient) return false
+    val head = sendQueue.items.firstOrNull() ?: return false
+    return head.conversationId.value == conversation.conversationId && head.kind == QueuedKind.Message && head.failure == null
 }
 
 /** The canvas bar's way up to the chat: a chevron at its start (swiping the bar up does the same). */
