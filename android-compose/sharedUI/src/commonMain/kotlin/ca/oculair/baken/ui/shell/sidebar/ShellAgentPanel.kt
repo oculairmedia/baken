@@ -73,23 +73,6 @@ import ca.oculair.baken.sharedui.resources.shared_notes_show
 import ca.oculair.baken.ui.theme.LettaDimens
 import org.jetbrains.compose.resources.stringResource
 
-/** Test tags for the agent panel's parts. */
-internal object ShellAgentPanelTags {
-    const val PANEL = "shell-agent-panel"
-    const val AGENT_MENU = "shell-agent-panel-agent-menu"
-    /** The New chat row, whatever the lens calls it. */
-    const val NEW_CHAT = "shell-agent-panel-new-chat"
-    /** The focused agent's mascot (or its orb) at the head of the panel. */
-    const val HERO = "shell-agent-panel-hero"
-    /** The host's model-and-context card under the agent's name. */
-    const val AGENT_CARD = "shell-agent-panel-agent-card"
-    /** The roster of chats and canvases. */
-    const val LIBRARY = "shell-agent-panel-library"
-    /** The Active / Archived / All filter over the roster; each segment is tagged [FILTER_SEGMENT_PREFIX] + its filter's name. */
-    const val FILTER = "shell-agent-panel-filter"
-    const val FILTER_SEGMENT_PREFIX = "shell-agent-panel-filter-"
-}
-
 /**
  * The agent panel: the focused agent's header (its mascot large, the name beneath), the per-agent
  * sections (Memory, Schedules, Channels, Skills) and New chat, an Active / Archived / All filter
@@ -394,4 +377,21 @@ private fun ShellPanelNewChat(state: ShellAgentPanelState, actions: ShellAgentPa
         onClick = actions.onNewChat,
         modifier = Modifier.testTag(ShellAgentPanelTags.NEW_CHAT),
     )
+}
+
+/** Test tags for the agent panel's parts. */
+internal object ShellAgentPanelTags {
+    const val PANEL = "shell-agent-panel"
+    const val AGENT_MENU = "shell-agent-panel-agent-menu"
+    /** The New chat row, whatever the lens calls it. */
+    const val NEW_CHAT = "shell-agent-panel-new-chat"
+    /** The focused agent's mascot (or its orb) at the head of the panel. */
+    const val HERO = "shell-agent-panel-hero"
+    /** The host's model-and-context card under the agent's name. */
+    const val AGENT_CARD = "shell-agent-panel-agent-card"
+    /** The roster of chats and canvases. */
+    const val LIBRARY = "shell-agent-panel-library"
+    /** The Active / Archived / All filter over the roster; each segment is tagged [FILTER_SEGMENT_PREFIX] + its filter's name. */
+    const val FILTER = "shell-agent-panel-filter"
+    const val FILTER_SEGMENT_PREFIX = "shell-agent-panel-filter-"
 }
