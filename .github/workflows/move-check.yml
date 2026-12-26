@@ -5,6 +5,7 @@ on:
     paths: &paths
       - 'core/**'
       - 'android-compose/sharedLogic/src/**/data/node/**'
+      - 'android-compose/sharedLogic/src/**/data/controller/node/**'
       - 'android-compose/iroh-wrapper-cli/**'
       - 'android-compose/cli/src/**/NodeMoveCheck*.kt'
       - 'android-compose/cli/src/**/MoveCheckDriverTest.kt'

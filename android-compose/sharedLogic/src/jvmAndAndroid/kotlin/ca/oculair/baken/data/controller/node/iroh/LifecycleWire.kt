@@ -52,10 +52,10 @@ internal fun lifecycleHolder(predecessor: AppServerTurnId?, input: MessageId?): 
 }
 
 /** Whether [input] belongs to the ended turn; null when the end or the holder names no input. */
-private fun AppServerInboundFrame.TurnFinished.answers(input: MessageId?): Boolean? =
+internal fun AppServerInboundFrame.TurnFinished.answers(input: MessageId?): Boolean? =
     input?.takeIf { clientMessageIds.isNotEmpty() }?.let { it.value in clientMessageIds }
 
-private fun AppServerInboundFrame.UpdateLoopStatus.names(input: MessageId?): Boolean =
+internal fun AppServerInboundFrame.UpdateLoopStatus.names(input: MessageId?): Boolean =
     input != null && loopStatus.clientMessageIdsByRunId.values.any { input.value in it }
 
 /** A frame's boundary check and action; only the check is run again at the front. */
@@ -71,7 +71,7 @@ private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId): Boolean
     else -> false
 }
 
-/** A null policy keeps the initiator's unbounded delivery contract. */
+/** A queued initiator write follows the original connection, not a replacement peer registration. */
 internal fun ObserverWriteQueue.lifecycleFrame(
     viewer: ViewerHandle,
     key: AppServerRuntimeScope,
@@ -97,11 +97,12 @@ internal fun Long.followsGeneration(previous: Long?, failed: Long): Boolean =
 
 internal suspend fun AppServerReceivedFrame.processLifecycle(
     key: AppServerRuntimeScope,
-    status: suspend (AppServerRuntimeScope, AppServerInboundFrame.UpdateLoopStatus, JsonObject) -> Boolean,
-    finish: suspend (AppServerRuntimeScope, AppServerInboundFrame.TurnFinished, JsonObject) -> Boolean,
+    active: List<NodeTurn>,
+    status: suspend (AppServerRuntimeScope, AppServerInboundFrame.UpdateLoopStatus, JsonObject, List<NodeTurn>) -> Boolean,
+    finish: suspend (AppServerRuntimeScope, AppServerInboundFrame.TurnFinished, JsonObject, List<NodeTurn>) -> Boolean,
 ): Boolean = when (val event = frame) {
-    is AppServerInboundFrame.UpdateLoopStatus -> status(key, event, raw)
-    is AppServerInboundFrame.TurnFinished -> finish(key, event, raw)
+    is AppServerInboundFrame.UpdateLoopStatus -> status(key, event, raw, active)
+    is AppServerInboundFrame.TurnFinished -> finish(key, event, raw, active)
     else -> true
 }
 
