@@ -93,7 +93,7 @@ suspend fun openAppServerWebSocket(
 }
 
 /** One connection's readiness check: the socket state to watch and the client to ask. */
-class AppServerReadinessProbe(
+private class AppServerReadinessProbe(
     val connectionState: StateFlow<AppServerConnectionState>,
     val client: AppServerClient,
     val expectation: AppServerReadinessExpectation,
@@ -135,5 +135,5 @@ private fun AppServerReadinessExpectation.toCompatibilityRequirement() = AppServ
 )
 
 private const val SUPPORTED_APP_SERVER_PROTOCOL_VERSION = 1
-const val APP_SERVER_READINESS_TIMEOUT_MS: Long = 15_000L
-const val APP_SERVER_REQUEST_TIMEOUT_MS: Long = 30_000L
+private const val APP_SERVER_READINESS_TIMEOUT_MS: Long = 15_000L
+private const val APP_SERVER_REQUEST_TIMEOUT_MS: Long = 30_000L
