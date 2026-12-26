@@ -83,7 +83,7 @@ data class ProjectsPageState(
 }
 
 /** The page's order and search. */
-object ProjectOrdering {
+private object ProjectOrdering {
     fun visible(state: ProjectsPageState): List<ProjectSummary> {
         val needle = state.query.trim().lowercase()
         val matching = if (needle.isEmpty()) state.projects else state.projects.filter { it.matches(needle) }
@@ -99,7 +99,7 @@ object ProjectOrdering {
 }
 
 /** The newest of the project's activity stamps (ISO strings sort by time). */
-fun ProjectSummary.lastActivity(): String = lastActivityAt ?: updatedAt ?: lastSyncAt ?: lastCheckedAt ?: lastScanAt ?: ""
+private fun ProjectSummary.lastActivity(): String = lastActivityAt ?: updatedAt ?: lastSyncAt ?: lastCheckedAt ?: lastScanAt ?: ""
 
 /** A project's Beads remote is set up. */
 val BeadsRemoteStatus.isProvisioned: Boolean get() = status == PROVISIONED
