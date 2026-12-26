@@ -57,7 +57,7 @@ internal class MascotPresenceSignals {
 }
 
 /** The platform's part of the signals: what the host knows that presence does not. */
-data class MascotPlatformFacts(val reduceMotion: Boolean = false, val pointerPresent: Boolean = false)
+internal data class MascotPlatformFacts(val reduceMotion: Boolean = false, val pointerPresent: Boolean = false)
 
 internal fun AgentPresence.toMascotSignals(platform: MascotPlatformFacts): MascotSignals = MascotSignals(
     activity = activity.toAvatarActivity(),
