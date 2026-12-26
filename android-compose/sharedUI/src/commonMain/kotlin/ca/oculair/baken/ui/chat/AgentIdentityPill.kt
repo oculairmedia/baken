@@ -43,17 +43,6 @@ internal object AgentIdentityPillTestTags {
     const val TRIGGER = "agent_identity_pill_trigger"
 }
 
-/**
- * The chat header's black pill: the shape, colours, padding and type style every agent pill
- * shares. It sets its own text style rather than inheriting one, so it looks the same in an app
- * bar's title slot (which would hand it titleLarge) and floating on its own (which would not).
- * The header also draws its search field inside it.
- */
-@Composable
-private fun AgentPillSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    PillSurface(modifier, compact = false, content)
-}
-
 @Composable
 private fun PillSurface(modifier: Modifier, compact: Boolean, content: @Composable () -> Unit) {
     Surface(
@@ -82,7 +71,7 @@ data class AgentIdentity(
 )
 
 /**
- * The agent at a glance - avatar, name and favourite mark in [AgentPillSurface]. The phone canvas
+ * The agent at a glance - avatar, name and favourite mark in [PillSurface]. The phone canvas
  * mode also keeps this pill where the header was; tap and long-press actions stay available.
  */
 @Composable
