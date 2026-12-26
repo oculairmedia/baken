@@ -14,7 +14,7 @@ data class MemfsCommitRef(val agentId: String, val sha: String)
  * and feeds results back through these; every result names the agent and file, scope or commit it
  * was for, and a result for anything no longer on screen leaves the state untouched.
  */
-object MemfsPageReducer {
+internal object MemfsPageReducer {
     /** A new agent: everything from the previous one is dropped. */
     fun withAgent(state: MemfsPageState, agentId: String?): MemfsPageState =
         if (state.agentId == agentId) state else MemfsPageState(agentId = agentId, query = state.query, tab = state.tab)

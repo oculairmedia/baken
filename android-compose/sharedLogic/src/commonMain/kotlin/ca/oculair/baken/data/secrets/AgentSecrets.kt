@@ -78,7 +78,7 @@ data class AgentSecretsFeature(val enabled: Boolean) {
 }
 
 /** Secret names are environment-variable style; the server upper-cases them. */
-object AgentSecretKeys {
+internal object AgentSecretKeys {
     private val VALID = Regex("^[A-Z_][A-Z0-9_]*$")
 
     fun normalize(key: String): String = key.trim().uppercase()

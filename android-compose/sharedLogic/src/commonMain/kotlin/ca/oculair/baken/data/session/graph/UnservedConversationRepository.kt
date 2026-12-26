@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
  * step repositories need no equivalent here: an App Server repository with no client, or their
  * [ca.oculair.baken.data.backend.RemoteRoute.Absent] form, already answers that way.
  */
-class UnservedConversationRepository :
+internal class UnservedConversationRepository :
     UnservedStandIn(SessionRoute.CONVERSATIONS, "IConversationRepository"),
     IConversationRepository {
     override fun getConversations(agentId: AgentId): Flow<List<Conversation>> = unserved("getConversations")

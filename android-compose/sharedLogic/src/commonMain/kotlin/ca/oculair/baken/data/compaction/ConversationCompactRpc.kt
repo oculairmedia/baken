@@ -33,7 +33,7 @@ enum class CompactionMode(val wire: String) {
 }
 
 /** Which App Server command a compaction went through. */
-enum class CompactionPath(val wire: String) {
+internal enum class CompactionPath(val wire: String) {
     ExecuteCommand("execute_command"),
     ConversationCompact("conversation_compact"),
 }

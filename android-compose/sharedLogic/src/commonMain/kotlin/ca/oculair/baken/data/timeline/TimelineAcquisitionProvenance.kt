@@ -248,7 +248,7 @@ data class ConversationAttributionQuery(
     val parentAgentCandidateIds: Set<String> = emptySet(),
 )
 
-fun classifyConversationAttribution(
+internal fun classifyConversationAttribution(
     query: ConversationAttributionQuery,
 ): TimelineConversationAttribution {
     if (query.selectedConversationId.isNullOrBlank()) return TimelineConversationAttribution.UNKNOWN
@@ -290,7 +290,7 @@ class SequentialAcquisitionIdGenerator(
 }
 
 /** Bounding + redaction helpers. Every emitted string goes through these. */
-object TimelineProvenanceRedaction {
+internal object TimelineProvenanceRedaction {
     /** Max UTF-16 length of any single emitted identifier. */
     const val MAX_IDENTIFIER_LENGTH: Int = 64
 
@@ -363,7 +363,7 @@ object TimelineProvenanceRedaction {
  */
 val timelineAcquisitionProvenanceEnabled: TelemetryFlag = TelemetryFlag(true)
 
-data class TimelineAcquisitionTarget(
+internal data class TimelineAcquisitionTarget(
     val agentId: String?,
     val conversationId: String,
     val creator: String = "getOrCreate",

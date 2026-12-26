@@ -4,7 +4,7 @@ import ca.oculair.baken.data.chat.tools.shell.ShellCommandLine
 import ca.oculair.baken.data.chat.tools.shell.asShellScript
 
 /** A [CommandPresenterSpec] as a [CommandPresenter]: what a plugin's manifest contributes. */
-class SpecCommandPresenter(override val id: String, private val spec: CommandPresenterSpec) : CommandPresenter {
+internal class SpecCommandPresenter(override val id: String, private val spec: CommandPresenterSpec) : CommandPresenter {
     override val matcher: CommandMatcher = CommandMatcher(spec.program, spec.subcommands)
 
     override fun line(call: ToolCallFacts, command: ShellCommandLine): ToolStepLine = ToolStepLine(

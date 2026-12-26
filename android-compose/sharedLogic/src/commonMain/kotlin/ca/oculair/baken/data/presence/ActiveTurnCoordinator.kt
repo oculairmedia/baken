@@ -24,7 +24,7 @@ data class ActiveTurnIdentity(val runId: String, val turnId: String) {
 }
 
 /** Exact request and tool binding; submit validates the answer and returns acknowledged acceptance. */
-class ActiveTurnApproval(
+internal class ActiveTurnApproval(
     val requestId: ToolApprovalId,
     val toolCallId: ToolCallId,
     val submit: suspend (Boolean) -> Boolean,
@@ -100,7 +100,7 @@ class ActiveTurnCoordinator(
     }
 
     /** Bind the exact request to transport validation, not an offline enqueue. */
-    fun awaitApproval(turn: ActiveTurnIdentity, approval: ActiveTurnApproval) {
+    internal fun awaitApproval(turn: ActiveTurnIdentity, approval: ActiveTurnApproval) {
         synchronized(lock) {
             if (!state.value.isActive(turn, deleted) || !requests.register(approval)) return
             tools.getOrPut(approval.toolCallId.value) { null }

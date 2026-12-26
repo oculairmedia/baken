@@ -75,7 +75,7 @@ enum class ServiceCredentialErrorCode(
 }
 
 /** A service-credentials request failed with [code]. The message names the code only. */
-class ServiceCredentialException(
+internal class ServiceCredentialException(
     /** Why the request failed. */
     val code: ServiceCredentialErrorCode,
 ) : Exception("Service credential request failed: ${code.wire}")

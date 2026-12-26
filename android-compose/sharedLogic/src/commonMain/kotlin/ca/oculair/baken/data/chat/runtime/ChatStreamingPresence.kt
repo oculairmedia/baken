@@ -69,7 +69,7 @@ data class ChatStreamInputs(
  *    exact combination that left the composer stuck on "Thinking…" + red
  *    cancel while the run disclosure correctly showed "Worked for 5.0s".
  */
-object ChatStreamingPresencePolicy {
+internal object ChatStreamingPresencePolicy {
     fun derive(inputs: ChatStreamInputs): ChatStreamingPresence {
         // letta-mobile-dir4k: mask stale `turnInFlight` with the projection.
         // If the projection says the run is settled, the turn cannot be in

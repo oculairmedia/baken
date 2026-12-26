@@ -18,7 +18,7 @@ import ca.oculair.baken.util.runCatchingCancellable
  * answers "Unknown command", or a client without `execute_command`, is
  * [ContextLimitOutcome.Unsupported].
  */
-class AppServerContextLimitRepository(
+internal class AppServerContextLimitRepository(
     private val client: suspend () -> AppServerClient?,
     private val supportedCommands: suspend (ContextLimitRequest) -> List<String>? = { null },
     private val requestId: (String) -> String = { "context-limit-$it" },

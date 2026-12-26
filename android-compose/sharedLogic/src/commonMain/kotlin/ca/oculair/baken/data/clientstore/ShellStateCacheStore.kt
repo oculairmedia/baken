@@ -14,7 +14,7 @@ import ca.oculair.baken.data.storage.SecureSettingsStore
  * written to the device. A value that cannot be read, or that is of a newer schema than this build reads, is no
  * mirror; no call here throws.
  */
-class ShellStateCacheStore(private val store: SecureSettingsStore) : ShellStateSnapshotCache, DisposableCache {
+internal class ShellStateCacheStore(private val store: SecureSettingsStore) : ShellStateSnapshotCache, DisposableCache {
     override val entry: ClientStoreEntry = ClientStoreEntries.ShellStateMirror
 
     override fun load(): ShellStateSnapshot? = runCatching {

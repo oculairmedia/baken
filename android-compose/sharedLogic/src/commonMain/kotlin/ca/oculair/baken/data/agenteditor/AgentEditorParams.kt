@@ -16,7 +16,7 @@ import kotlinx.collections.immutable.toImmutableList
  * The provider types a `model_settings` write accepts (moved from feature-editagent's use cases):
  * a write naming any other provider type is refused by the server.
  */
-object ModelSettingsProviderTypes {
+internal object ModelSettingsProviderTypes {
     private val Supported = setOf(
         "openai", "sglang", "anthropic", "google_ai", "google_vertex", "azure", "xai", "zai", "groq",
         "deepseek", "together", "bedrock", "baseten", "openrouter", "chatgpt_oauth",
@@ -32,7 +32,7 @@ object ModelSettingsProviderTypes {
 }
 
 /** How a form is filled from an agent, and what a save sends. */
-object AgentEditorParams {
+internal object AgentEditorParams {
     /** The form for [agent] as it is now. */
     fun formOf(agent: Agent): AgentEditorForm = AgentEditorForm(
         name = agent.name,
@@ -89,7 +89,8 @@ object AgentEditorParams {
             model = form.model.takeIf { it != original.model },
             system = prompt.takeIf { it != original.systemPrompt },
             tags = CompactAgentProfile.tagsWith(agent?.tags, form.compactProfile == true).toImmutableList().takeIf { compactChanged },
-            contextWindowLimit = AgentEditorValidation.contextLimitOf(form.contextLimit).takeIf { form.contextLimit != original.contextLimit },
+            contextWindowLimit = AgentEditorValidation.contextLimitOf(form.contextLimit)
+                .takeIf { form.contextLimit != original.contextLimit },
             modelSettings = effortSettings(form, agent).takeIf { form.reasoningEffort != original.reasoningEffort },
         )
         return params.takeIf { it != AgentUpdateParams() }

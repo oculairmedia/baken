@@ -52,7 +52,7 @@ data class MemoryParityAgentOption(
     val name: String,
 )
 
-class MemoryParityController<Graph : SessionRepositoryGraph>(
+internal class MemoryParityController<Graph : SessionRepositoryGraph>(
     private val sessionGraphProvider: SessionRepositoryGraphProvider<Graph>,
     private val scope: CoroutineScope,
     private val sectionReader: MemoryParitySectionReader = MemoryParitySectionReader(),
@@ -298,7 +298,8 @@ class MemoryParitySectionReader(
         capabilities: SessionCapabilities,
         block: suspend () -> T,
     ): MemoryParitySectionRead<T> =
-        if (capabilities.supports(route)) read(section, block) else MemoryParitySectionRead.Unavailable(AppServerRouteUnavailable(route, section))
+        if (capabilities.supports(route)) read(section, block)
+        else MemoryParitySectionRead.Unavailable(AppServerRouteUnavailable(route, section))
 }
 
 sealed interface MemoryParitySectionRead<out T> {

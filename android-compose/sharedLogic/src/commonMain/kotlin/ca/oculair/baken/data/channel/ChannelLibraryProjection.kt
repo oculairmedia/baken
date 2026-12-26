@@ -13,7 +13,7 @@ data class ChannelLibraryProjection(
     val sections: List<ChannelDisplaySection>,
 )
 
-fun projectChannelLibrary(
+internal fun projectChannelLibrary(
     channels: List<ChannelDisplayItem>,
     statusFilter: ChannelDisplayStatus?,
     query: String,

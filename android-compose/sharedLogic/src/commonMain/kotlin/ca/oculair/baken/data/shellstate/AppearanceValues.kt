@@ -24,7 +24,7 @@ object AppearanceKeys {
 }
 
 /** One appearance entry to write: the document [key] and its JSON [value]. */
-data class AppearanceEdit(val key: String, val value: JsonElement)
+internal data class AppearanceEdit(val key: String, val value: JsonElement)
 
 /**
  * What the person chose for the look of the app, as the names the document stores ([theme] and [themePreset] are the
@@ -47,7 +47,7 @@ data class AppearanceValues(
     )
 
     /** The edits that record every choice here whose key is not in [taken]: what a migration may propose. */
-    fun editsExcept(taken: Set<String>): List<AppearanceEdit> = listOfNotNull(
+    internal fun editsExcept(taken: Set<String>): List<AppearanceEdit> = listOfNotNull(
         theme?.let { AppearanceEdit(AppearanceKeys.THEME, JsonPrimitive(it)) },
         themePreset?.let { AppearanceEdit(AppearanceKeys.THEME_PRESET, JsonPrimitive(it)) },
         dynamicColor?.let { AppearanceEdit(AppearanceKeys.DYNAMIC_COLOR, JsonPrimitive(it)) },

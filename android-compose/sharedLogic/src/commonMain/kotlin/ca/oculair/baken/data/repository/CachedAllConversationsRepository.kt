@@ -36,7 +36,7 @@ import kotlinx.coroutines.sync.withLock
 /** A [CachedAllConversationsRepository.refresh] read: it answers every call numbered up to [startedAfterRequest]. */
 
 @Suppress("NoDetachedCoroutineLifecycle")
-fun defaultCachedAllConversationsRepositoryScope(): CoroutineScope =
+private fun defaultCachedAllConversationsRepositoryScope(): CoroutineScope =
     CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 /**

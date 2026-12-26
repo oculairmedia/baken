@@ -331,7 +331,7 @@ fun chronologicalMessages(items: List<ChatRenderItem>): List<UiMessage> =
  * Single that repeats an id an earlier Single already rendered. Order is
  * preserved and RunBlocks are never dropped.
  */
-fun deduplicateRenderItemsByMessageId(items: List<ChatRenderItem>): List<ChatRenderItem> {
+internal fun deduplicateRenderItemsByMessageId(items: List<ChatRenderItem>): List<ChatRenderItem> {
     if (items.size < 2) return items
     // Message ids owned by ANY RunBlock — a message can never legitimately render
     // twice, so this collapse is always safe regardless of position.

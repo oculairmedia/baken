@@ -54,7 +54,7 @@ sealed interface ParsedInvite {
 }
 
 @OptIn(ExperimentalEncodingApi::class)
-object ScannedInviteParser {
+internal object ScannedInviteParser {
     private const val SUPPORTED_VERSION = 1
     private const val INVITE_PREFIX = "invite:"
     private val NODE_ID = Regex("^[0-9a-f]{64}$")

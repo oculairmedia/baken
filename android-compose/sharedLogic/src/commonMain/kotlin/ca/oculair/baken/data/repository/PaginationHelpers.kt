@@ -15,7 +15,7 @@ package ca.oculair.baken.data.repository
  * cannot spin forever. They return early when a short page arrives so the
  * common case (one or two pages of real data) finishes quickly.
  */
-object PaginationConstants {
+internal object PaginationConstants {
     /** Default page size when the underlying API does not impose one. */
     const val DEFAULT_PAGE_SIZE: Int = 50
 
