@@ -47,7 +47,7 @@ interface NodeRuntimeFacts {
 }
 
 /** The OS family a node reports: never a version, a hostname or anything else host-specific. */
-object NodeOs {
+internal object NodeOs {
     /** The family of a JVM `os.name` (or any OS name), or [NodeInfoWire.UNKNOWN]. */
     fun family(osName: String?): String {
         val name = osName?.lowercase().orEmpty()
