@@ -237,6 +237,13 @@ private class SeatPlacement(private val anchors: CompanionSeatAnchors, private v
     private var lastDock: Rect? = null
     private var lastPage: Rect? = null
 
+    /**
+     * At rest in the full chat with the character fully there or fully gone. Its old place on the canvas is over then:
+     * the docked end moves to where it stands, so work starting or ending later brings it in and out at the bar.
+     */
+    private fun settledOnPage(pageWeight: Float): Boolean =
+        anchors.docked == null && anchors.page != null && pageWeight >= 1f && (anchors.pageShown <= 0f || anchors.pageShown >= 1f)
+
     private fun canTravel(duringMorph: Boolean): Boolean = !duringMorph || anchors.pageShown > 0f
 
     fun rect(pageWeight: Float): Rect {
@@ -246,10 +253,10 @@ private class SeatPlacement(private val anchors: CompanionSeatAnchors, private v
         val duringMorph = page != null && pageWeight > 0f
         val travels = canTravel(duringMorph)
         val docked = anchors.docked?.let { glide.shown(it, lastDock, animate && travels, duringMorph, handOff) } ?: lastDock
-        lastDock = docked
+        lastDock = if (settledOnPage(pageWeight)) page else docked
         lastPage = page
-        if (docked == null) return page ?: Rect.Zero
-        return if (page == null) docked else lerp(docked, page, weight)
+        val from = lastDock ?: return page ?: Rect.Zero
+        return if (page == null) from else lerp(from, page, weight)
     }
 }
 
