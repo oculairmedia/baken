@@ -7,7 +7,6 @@ import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
-import java.lang.ref.WeakReference
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
@@ -53,10 +52,10 @@ internal fun lifecycleHolder(predecessor: AppServerTurnId?, input: MessageId?): 
 }
 
 /** Whether [input] belongs to the ended turn; null when the end or the holder names no input. */
-private fun AppServerInboundFrame.TurnFinished.answers(input: MessageId?): Boolean? =
+internal fun AppServerInboundFrame.TurnFinished.answers(input: MessageId?): Boolean? =
     input?.takeIf { clientMessageIds.isNotEmpty() }?.let { it.value in clientMessageIds }
 
-private fun AppServerInboundFrame.UpdateLoopStatus.names(input: MessageId?): Boolean =
+internal fun AppServerInboundFrame.UpdateLoopStatus.names(input: MessageId?): Boolean =
     input != null && loopStatus.clientMessageIdsByRunId.values.any { input.value in it }
 
 /** A frame's boundary check and action; only the check is run again at the front. */
@@ -70,17 +69,6 @@ private fun AppServerInboundFrame.belongsToTail(lease: AppServerTurnId): Boolean
     is AppServerInboundFrame.TurnFinished -> turnId == lease
     is AppServerInboundFrame.UpdateLoopStatus -> loopStatus.status == "WAITING_ON_INPUT"
     else -> false
-}
-
-/** One upstream turn owns its recipients even if the engine collector finishes before this relay. */
-internal typealias LifecycleLease = Pair<AppServerTurnId, List<WeakReference<ViewerHandle>>>
-
-internal fun AppServerTurnId.bindInitiators(previous: LifecycleLease?, active: Map<ViewerHandle, NodeTurn>): LifecycleLease {
-    if (previous?.first == this) return previous
-    return this to active.map { (viewer, turn) ->
-        turn.lifecycleAssigned = true
-        (viewer as? IrohViewerHandle)?.liveWire ?: WeakReference(viewer)
-    }
 }
 
 /** A queued initiator write follows the original connection, not a replacement peer registration. */
@@ -109,11 +97,12 @@ internal fun Long.followsGeneration(previous: Long?, failed: Long): Boolean =
 
 internal suspend fun AppServerReceivedFrame.processLifecycle(
     key: AppServerRuntimeScope,
-    status: suspend (AppServerRuntimeScope, AppServerInboundFrame.UpdateLoopStatus, JsonObject) -> Boolean,
-    finish: suspend (AppServerRuntimeScope, AppServerInboundFrame.TurnFinished, JsonObject) -> Boolean,
+    active: List<NodeTurn>,
+    status: suspend (AppServerRuntimeScope, AppServerInboundFrame.UpdateLoopStatus, JsonObject, List<NodeTurn>) -> Boolean,
+    finish: suspend (AppServerRuntimeScope, AppServerInboundFrame.TurnFinished, JsonObject, List<NodeTurn>) -> Boolean,
 ): Boolean = when (val event = frame) {
-    is AppServerInboundFrame.UpdateLoopStatus -> status(key, event, raw)
-    is AppServerInboundFrame.TurnFinished -> finish(key, event, raw)
+    is AppServerInboundFrame.UpdateLoopStatus -> status(key, event, raw, active)
+    is AppServerInboundFrame.TurnFinished -> finish(key, event, raw, active)
     else -> true
 }
 

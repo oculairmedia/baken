@@ -5,6 +5,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RunId
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.flow.Flow
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.util.Telemetry
@@ -235,8 +236,7 @@ class NodeTurnHost internal constructor(
 
     internal val lifecycle = HostLifecycle(scope, observerWrites) { runtime ->
         clientTurns[ConversationId(runtime.conversationId)].orEmpty()
-            .filter { it.agentId.value == runtime.agentId && !it.lifecycleAssigned }
-            .mapNotNull { turn -> turn.fanout.liveInitiator?.let { it to turn } }.toMap()
+            .filter { it.agentId.value == runtime.agentId }
     }
 
     internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle) =
@@ -392,6 +392,6 @@ internal class NodeTurn(
     val initiatorEndpointId: String = "",
     val body: suspend () -> Unit,
 ) {
-    // Guarded by HostLifecycle's mutex. Never attach this input to a subsequent lease.
-    var lifecycleAssigned = false
+    // Guarded by HostLifecycle's mutex. Only an attributed frame establishes consumption.
+    var consumedBy: AppServerTurnId? = null
 }

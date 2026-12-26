@@ -26,7 +26,7 @@ import kotlinx.serialization.json.JsonObject
 internal class HostLifecycle(
     private val scope: CoroutineScope,
     private val writes: ObserverWriteQueue,
-    private val initiators: (AppServerRuntimeScope) -> Map<ViewerHandle, NodeTurn> = { emptyMap() },
+    private val initiators: (AppServerRuntimeScope) -> List<NodeTurn> = { emptyList() },
 ) {
     private val lock = Mutex()
     private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
@@ -106,8 +106,9 @@ internal class HostLifecycle(
         if (frame !is AppServerInboundFrame.UpdateLoopStatus && retry.remove(key)) sync(key)
         // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
         // the lease here: a later status can already be current when the relay consumes it.
+        val active = frame.captureInputs(key, initiators)
         val process: suspend () -> Unit = {
-            if (received.processLifecycle(key, ::status, ::finish)) accepted(knownTurn(key))
+            if (received.processLifecycle(key, active, ::status, ::finish)) accepted(knownTurn(key))
         }
         tails.blockerOf(key, holders, frame) { knownTurn(key) }?.let { blocked ->
             tails.appendHeld(key, holders, blocked to process)
@@ -120,7 +121,7 @@ internal class HostLifecycle(
     private val lease: (AppServerRuntimeScope) -> LifecycleLease? = { leases[it] ?: awaitingEnd[it] }
     private val knownTurn: (AppServerRuntimeScope) -> AppServerTurnId? = { lease(it)?.first }
     private val recipients: (AppServerRuntimeScope) -> Set<ViewerHandle> = { key ->
-        lease(key)?.second.orEmpty().mapNotNullTo(mutableSetOf()) { it.get() }
+        lease(key).liveRecipients { initiators(key) }
     }
 
     /** Every collector owns one release; disconnect retires all outstanding tokens. */
@@ -171,12 +172,17 @@ internal class HostLifecycle(
         }
     }
 
-    private suspend fun status(key: AppServerRuntimeScope, frame: AppServerInboundFrame.UpdateLoopStatus, raw: JsonObject): Boolean {
+    private suspend fun status(
+        key: AppServerRuntimeScope,
+        frame: AppServerInboundFrame.UpdateLoopStatus,
+        raw: JsonObject,
+        active: List<NodeTurn>,
+    ): Boolean {
         val loop = frame.loopStatus
         val fields = JsonObject(raw.filterKeys { it == "loop_status" })
         if (loop.status == "WAITING_ON_INPUT" || !loop.turnId?.value.isNullOrBlank()) {
-            loop.turnId?.let { id ->
-                leases[key] = id.bindInitiators(lease(key), initiators(key))
+            loop.leaseId(knownTurn(key))?.let { id ->
+                leases[key] = id.bindInitiators(lease(key), active, frame)
                 awaitingEnd.remove(key)
             }
             retry.remove(key)
@@ -190,7 +196,12 @@ internal class HostLifecycle(
         return true
     }
 
-    private suspend fun finish(key: AppServerRuntimeScope, frame: AppServerInboundFrame.TurnFinished, raw: JsonObject): Boolean {
+    private suspend fun finish(
+        key: AppServerRuntimeScope,
+        frame: AppServerInboundFrame.TurnFinished,
+        raw: JsonObject,
+        active: List<NodeTurn>,
+    ): Boolean {
         if (frame.turnId == null || knownTurn(key) != frame.turnId) {
             if (!state[key].isIdle()) questionEnd(key, anonymous = frame.turnId == null)
             return false
@@ -198,6 +209,7 @@ internal class HostLifecycle(
         syncing.remove(key)?.complete(Unit)
         retry.remove(key)
         val wasUnknown = state[key] == UNKNOWN
+        leases[key] = requireNotNull(frame.turnId).bindInitiators(lease(key), active, frame)
         publish(key, JsonObject(raw.filterKeys { it in TERMINAL_FIELDS }))
         leases.remove(key)
         awaitingEnd.remove(key)
