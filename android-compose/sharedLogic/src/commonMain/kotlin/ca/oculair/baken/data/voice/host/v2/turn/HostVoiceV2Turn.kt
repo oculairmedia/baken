@@ -321,7 +321,8 @@ internal enum class TurnOutcome(
 }
 
 /** Serializer for [TurnOutcome]. */
-internal object TurnOutcomeSerializer : WireEnumSerializer<TurnOutcome>("TurnOutcome", TurnOutcome.entries, { it.wire }, TurnOutcome.UNKNOWN)
+internal object TurnOutcomeSerializer :
+    WireEnumSerializer<TurnOutcome>("TurnOutcome", TurnOutcome.entries, { it.wire }, TurnOutcome.UNKNOWN)
 
 /** The final `voice.v2.turn.start` result. */
 @Serializable
