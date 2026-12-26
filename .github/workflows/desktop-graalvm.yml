@@ -64,6 +64,10 @@ on:
         description: Run ID containing calibrated injected native application artifact.
         type: string
         default: ""
+      route_walk_candidate_run:
+        description: Run ID with desktop-native-windows MSI (takes precedence over injected build).
+        type: string
+        default: ''
       build_pinned_route_walk_control:
         description: Build pinned Windows route-walk control once (90-day workflow artifact).
         type: boolean
@@ -479,7 +483,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [identical-1, identical-2, injected]
+        mode: [identical-1, identical-2, "${{ inputs.route_walk_candidate_run != '' && 'candidate' || 'injected' }}"]
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -495,6 +499,14 @@ jobs:
           run-id: 47713858512
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/control-installer
+      - name: Download candidate installer
+        if: matrix.mode == 'candidate'
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-native-windows
+          run-id: ${{ inputs.route_walk_candidate_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate-installer
       - name: Download injected application
         if: matrix.mode == 'injected' && inputs.route_walk_injected_build_run != ''
         uses: actions/download-artifact@v4
@@ -527,7 +539,18 @@ jobs:
           $control = $controlBins[0].FullName
           $controlHash = (Get-FileHash $control -Algorithm SHA256).Hash
           if ($controlHash -ne '6F218B07C07D18D60394498F2A823399BC2D5EC858F64F755FDAAD20DBB68B00') { throw "Unexpected control executable hash: $controlHash" }
-          if ($env:MODE -eq 'injected') {
+          if ($env:MODE -eq 'candidate') {
+            $dir = Join-Path $env:RUNNER_TEMP 'candidate-app'
+            New-Item -ItemType Directory -Path $dir | Out-Null
+            $installer = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'candidate-installer') -Recurse -File -Filter '*.msi')
+            if ($installer.Count -ne 1) { throw 'Expected one candidate MSI' }
+            $params = @('/a', ('"{0}"' -f $installer[0].FullName), '/qn', '/norestart', ('TARGETDIR="{0}"' -f $dir))
+            $extract = Start-Process msiexec.exe -ArgumentList $params -Wait -PassThru -WindowStyle Hidden
+            if ($extract.ExitCode -ne 0) { throw "Candidate MSI extraction failed: $($extract.ExitCode)" }
+            $bins = @(Get-ChildItem $dir -Recurse -File -Filter 'baken.exe')
+            if ($bins.Count -ne 1) { throw 'Expected one candidate baken.exe' }
+            $candidate = $bins[0].FullName
+          } elseif ($env:MODE -eq 'injected') {
             $candidates = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'injected-app') -Recurse -File -Include 'baken.exe','letta-desktop.exe')
             if ($candidates.Count -ne 1) { throw 'Expected one injected executable' }
             $candidate = $candidates[0].FullName
@@ -553,9 +576,11 @@ jobs:
           foreach ($trial in $order) {
             $exe = if ($trial.StartsWith('A')) { $control } else { $candidate }
             Write-Host "Measuring $trial"
-            python $harness $exe (Join-Path $evidence $trial) --runs 1
+            python $harness $exe (Join-Path $evidence $trial) --runs 1 --cpu-timeline
             if ($LASTEXITCODE -ne 0) { throw "$trial failed with $LASTEXITCODE" }
           }
+          python scripts/desktop/route_walk_pages.py $evidence | Tee-Object -FilePath (Join-Path $evidence 'pages.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Page comparison failed' }
       - name: Upload matched samples
         if: always()
         uses: actions/upload-artifact@v4
@@ -563,6 +588,8 @@ jobs:
           name: route-walk-${{ matrix.mode }}
           path: |
             ${{ runner.temp }}/matched/comparison.json
+            ${{ runner.temp }}/matched/pages.txt
+            ${{ runner.temp }}/matched/*/run-1/cpu-timeline.json
             ${{ runner.temp }}/matched/*/perf.json
             ${{ runner.temp }}/matched/*/run-1/perf-report.txt
             ${{ runner.temp }}/matched/*/run-1/stdout.log
