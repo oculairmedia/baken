@@ -6,9 +6,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class McpServer(
@@ -33,41 +30,3 @@ data class McpServer(
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
 )
-
-internal fun McpServer.effectiveServerType(): String? =
-    type ?: serverType ?: mcpServerType ?: config.stringValue("type", "server_type", "mcp_server_type")
-
-internal fun McpServer.effectiveServerUrl(): String? =
-    serverUrl ?: config.stringValue("server_url")
-
-internal fun McpServer.effectiveCommand(): String? =
-    command ?: config.stringValue("command") ?: config.nestedObject("stdio_config")?.stringValue("command")
-
-internal fun McpServer.effectiveArgs(): List<String> =
-    args.takeIf { it.isNotEmpty() }
-        ?: config.stringListValue("args")
-        ?: config.nestedObject("stdio_config")?.stringListValue("args")
-        ?: emptyList()
-
-internal fun McpServer.effectiveEnv(): Map<String, String>? =
-    env ?: config.stringMapValue("env") ?: config.nestedObject("stdio_config")?.stringMapValue("env")
-
-internal fun McpServer.effectiveAuthHeader(): String? =
-    authHeader ?: config.stringValue("auth_header")
-
-internal fun McpServer.effectiveAuthToken(): String? =
-    authToken ?: token ?: config.stringValue("auth_token", "token")
-
-internal fun McpServer.effectiveCustomHeaders(): Map<String, String>? =
-    customHeaders ?: config.stringMapValue("custom_headers")
-
-private fun JsonObject?.nestedObject(key: String): JsonObject? = this?.get(key)?.jsonObject
-
-private fun JsonObject?.stringValue(vararg keys: String): String? =
-    keys.firstNotNullOfOrNull { key -> this?.get(key)?.let { runCatching { it.jsonPrimitive.content }.getOrNull() } }
-
-private fun JsonObject?.stringListValue(key: String): List<String>? =
-    (this?.get(key)?.jsonArray)?.mapNotNull { runCatching { it.jsonPrimitive.content }.getOrNull() }
-
-private fun JsonObject?.stringMapValue(key: String): Map<String, String>? =
-    this?.get(key)?.jsonObject?.mapValues { (_, value) -> value.jsonPrimitive.content }
