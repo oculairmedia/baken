@@ -15,7 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * agent is reasoning, responding or running a tool. Deriving it twice is how the mascot and the
  * timeline end up disagreeing about the same frame.
  */
-enum class RuntimeFrameKind {
+internal enum class RuntimeFrameKind {
     REASONING,
     ASSISTANT,
     TOOL_CALL,
@@ -30,7 +30,7 @@ enum class RuntimeFrameKind {
  * The `message_type` sets the App Server uses on the wire. `client_tool_*` are the local-runtime
  * spellings of the same two events.
  */
-object RuntimeFrameTypes {
+internal object RuntimeFrameTypes {
     val toolCall: Set<String> = setOf("client_tool_start", "tool_call_message")
     val toolReturn: Set<String> = setOf("client_tool_end", "tool_return_message")
     val reasoning: Set<String> = setOf("reasoning_message", "hidden_reasoning_message")
@@ -44,15 +44,15 @@ object RuntimeFrameTypes {
  * The frame's `message_type`, taken from the envelope field when the mapper set it and otherwise
  * from the frame body (the App Server nests the real type under `delta` on stream deltas).
  */
-fun RuntimeEventPayload.RemoteStreamFrame.resolvedMessageType(): String? =
+private fun RuntimeEventPayload.RemoteStreamFrame.resolvedMessageType(): String? =
     messageType ?: frameMessageType(body)
 
 /** True when either the envelope's or the body's `message_type` is in [types]. */
-fun RuntimeEventPayload.RemoteStreamFrame.matchesAnyType(types: Set<String>): Boolean =
+internal fun RuntimeEventPayload.RemoteStreamFrame.matchesAnyType(types: Set<String>): Boolean =
     listOf(messageType, frameMessageType(body)).any(types::contains)
 
 /** Classify a stream frame by its message kind. */
-fun RuntimeEventPayload.RemoteStreamFrame.frameKind(): RuntimeFrameKind = when {
+internal fun RuntimeEventPayload.RemoteStreamFrame.frameKind(): RuntimeFrameKind = when {
     matchesAnyType(RuntimeFrameTypes.reasoning) -> RuntimeFrameKind.REASONING
     matchesAnyType(RuntimeFrameTypes.assistant) -> RuntimeFrameKind.ASSISTANT
     matchesAnyType(RuntimeFrameTypes.toolCall) -> RuntimeFrameKind.TOOL_CALL
@@ -64,7 +64,7 @@ fun RuntimeEventPayload.RemoteStreamFrame.frameKind(): RuntimeFrameKind = when {
 }
 
 /** The `message_type` carried inside a raw frame body, if it parses as one. */
-fun frameMessageType(body: String): String? = runCatching {
+internal fun frameMessageType(body: String): String? = runCatching {
     val raw = AppServerProtocol.json.parseToJsonElement(body).jsonObject
     val delta = raw["delta"]?.jsonObject ?: raw
     delta["message_type"]?.jsonPrimitive?.content

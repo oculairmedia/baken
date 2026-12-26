@@ -12,7 +12,7 @@ import kotlinx.serialization.json.jsonObject
  * keep their last cumulative text; a frame without a stamp is not a message and is ignored.
  * Single-writer: the one coroutine relaying the turn feeds it and reads it after the turn ends.
  */
-class SettledTurnCollector(private val fallbackTurnId: String?) {
+internal class SettledTurnCollector(private val fallbackTurnId: String?) {
     private val messages = LinkedHashMap<String, SettledMessage>()
     private var turnId: String? = fallbackTurnId
 

@@ -33,7 +33,7 @@ import kotlinx.atomicfu.locks.synchronized
  * `external_tool_call_request` — and deliberately NOT by connection generation,
  * because the whole point is surviving a generation rollover.
  */
-class ExternalToolResultCache(
+internal class ExternalToolResultCache(
     private val maxEntries: Int = MAX_ENTRIES,
     private val ttlMs: Long = ORPHAN_TTL_MS,
     private val nowMs: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
