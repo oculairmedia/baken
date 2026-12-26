@@ -16,7 +16,7 @@ import ca.oculair.baken.data.model.CanvasArtifactId
  * example is a real request that CanvasComposeGuideTest sends and checks is refused with that code
  * at that path. docs/reference/canvas-compose-v1.md carries a copy, held equal by a jvmTest.
  */
-object CanvasComposeGuide {
+internal object CanvasComposeGuide {
     /**
      * The guide is read once per session; it has to stay a short read. Raised from 8 000 when v2
      * added four kinds, each with its fields, caps and how it is drawn.

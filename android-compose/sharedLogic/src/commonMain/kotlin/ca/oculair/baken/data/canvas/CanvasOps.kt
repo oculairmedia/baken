@@ -196,7 +196,7 @@ sealed interface CanvasOp : DocumentOp {
  * externally supplied op names whoever the model chose; before it is validated, logged,
  * broadcast or stamped into scene provenance it is rebound to the authenticated caller.
  */
-fun CanvasOp.withActor(actorId: CanvasActorId): CanvasOp = when (this) {
+internal fun CanvasOp.withActor(actorId: CanvasActorId): CanvasOp = when (this) {
     is CanvasOp.ReplaceSceneOp -> copy(actorId = actorId.value)
     is CanvasOp.AddElementOp -> copy(actorId = actorId.value)
     is CanvasOp.UpdateElementOp -> copy(actorId = actorId.value)
@@ -247,7 +247,7 @@ internal val CanvasOp.opIdPrefix: String get() = opId.substringBefore('-')
  * cannot carry the clock it was born with: the scene has moved on, and last-writer-wins would
  * discard a stale op without a word. It is stamped at the moment it is applied instead.
  */
-fun CanvasOp.withStamp(opId: CanvasOpId, lamport: Long): CanvasOp = when (this) {
+internal fun CanvasOp.withStamp(opId: CanvasOpId, lamport: Long): CanvasOp = when (this) {
     is CanvasOp.ReplaceSceneOp -> copy(opId = opId.value, lamport = lamport)
     is CanvasOp.AddElementOp -> copy(opId = opId.value, lamport = lamport)
     is CanvasOp.UpdateElementOp -> copy(opId = opId.value, lamport = lamport)
@@ -267,7 +267,7 @@ fun CanvasOp.withStamp(opId: CanvasOpId, lamport: Long): CanvasOp = when (this) 
  * Tool payload DTOs for App Server external tools (canvas_*).
  */
 @Serializable
-data class CanvasCreateArgs(
+internal data class CanvasCreateArgs(
     val title: String? = null,
     @SerialName("conversation_id")
     val conversationId: String? = null,
@@ -276,13 +276,13 @@ data class CanvasCreateArgs(
 )
 
 @Serializable
-data class CanvasCreateResult(
+internal data class CanvasCreateResult(
     @SerialName("canvas_id")
     val canvasId: String,
 )
 
 @Serializable
-data class CanvasGetSceneArgs(
+internal data class CanvasGetSceneArgs(
     @SerialName("canvas_id")
     val canvasId: String,
 )
@@ -304,7 +304,7 @@ data class CanvasGetSceneResult(
 )
 
 @Serializable
-data class CanvasReplaceSceneArgs(
+internal data class CanvasReplaceSceneArgs(
     @SerialName("canvas_id")
     val canvasId: String,
     @SerialName("scene_json")
@@ -320,7 +320,7 @@ data class CanvasReplaceSceneResult(
 )
 
 @Serializable
-data class CanvasApplyOpsArgs(
+internal data class CanvasApplyOpsArgs(
     @SerialName("canvas_id")
     val canvasId: String,
     val ops: List<CanvasOp>,
@@ -335,18 +335,18 @@ data class CanvasApplyOpsResult(
 )
 
 @Serializable
-data class CanvasExportSvgArgs(
+internal data class CanvasExportSvgArgs(
     @SerialName("canvas_id")
     val canvasId: String,
 )
 
 @Serializable
-data class CanvasExportSvgResult(
+internal data class CanvasExportSvgResult(
     val svg: String,
 )
 
 @Serializable
-data class CanvasListArgs(
+internal data class CanvasListArgs(
     @SerialName("conversation_id")
     val conversationId: String? = null,
     @SerialName("agent_id")
@@ -354,14 +354,14 @@ data class CanvasListArgs(
 )
 
 @Serializable
-data class CanvasListResult(
+internal data class CanvasListResult(
     val ids: List<String>,
     /** The same canvases with what an agent needs to pick one; [CanvasListEntry.current] is the caller's own conversation's. */
     val canvases: List<CanvasListEntry> = emptyList(),
 )
 
 @Serializable
-data class CanvasListEntry(
+internal data class CanvasListEntry(
     @SerialName("canvas_id")
     val canvasId: String,
     val title: String? = null,

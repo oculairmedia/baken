@@ -42,7 +42,7 @@ data class ComposeTarget(
  * terms ([ComposeErrorCode.UNAUTHORIZED], [ComposeErrorCode.CANVAS_NOT_FOUND], ...). Any other
  * failure is answered as [ComposeErrorCode.BOARD_REFUSED].
  */
-class ComposePublishException(val code: ComposeErrorCode, message: String) : Exception(message)
+internal class ComposePublishException(val code: ComposeErrorCode, message: String) : Exception(message)
 
 /**
  * The one entry point both hosts call for `canvas_compose` (plan section

@@ -157,7 +157,7 @@ object CanvasComposeReserve {
  * A note card's column, [width] world units wide with its type scaled by [fontScale]: the height
  * [CanvasComposeReserve] books for blocks set in it.
  */
-class ReserveColumn(private val width: Double, private val fontScale: Double = 1.0) {
+internal class ReserveColumn(private val width: Double, private val fontScale: Double = 1.0) {
     /** The whole card: chrome and blocks, times the safety factor, clamped to the reserve range. */
     fun reserve(blocks: List<ReserveBlock>): Float {
         val body = blocks.sumOf(::blockHeight)

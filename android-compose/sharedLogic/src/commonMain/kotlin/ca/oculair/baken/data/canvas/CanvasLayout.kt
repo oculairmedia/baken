@@ -53,7 +53,7 @@ data class CanvasLayoutBindings(
 
 /** `{"error":"stale_cursor","revision":<current>}` — the agent calls again with no cursor. */
 @Serializable
-data class CanvasLayoutRefusal(
+internal data class CanvasLayoutRefusal(
     val error: String,
     val revision: Long,
 )

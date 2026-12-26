@@ -94,7 +94,7 @@ abstract class StateCanvasDeliveryStore : CanvasDeliveryStore {
 }
 
 /** Delivery record for tests; [snapshot] is what a durable store would have written. */
-class InMemoryCanvasDeliveryStore(initial: CanvasDeliveryState = CanvasDeliveryState()) : StateCanvasDeliveryStore() {
+internal class InMemoryCanvasDeliveryStore(initial: CanvasDeliveryState = CanvasDeliveryState()) : StateCanvasDeliveryStore() {
     var snapshot: CanvasDeliveryState = initial
         private set
 
