@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
  *
  * Everything else ([commitTurn], [setOutputActive], [retry]) is the local ear's.
  */
-class ServerTriageEar(
+internal class ServerTriageEar(
     private val local: VoiceEar,
     private val turns: HostTurns,
     private val context: TriageContext = TriageContext.Primary,
