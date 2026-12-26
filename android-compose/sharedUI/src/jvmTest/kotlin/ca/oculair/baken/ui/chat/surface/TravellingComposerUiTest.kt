@@ -2,6 +2,7 @@
 
 package ca.oculair.baken.ui.chat.surface
 
+import kotlin.math.abs
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -115,6 +116,29 @@ class TravellingComposerUiTest {
             }
             assertTrue(reported > 0, "the bar never reported a spot on the way to $destination")
         }
+    }
+
+    /** Idle, the mascot shows only on the canvas: it comes and goes at its own place there and never crosses the screen. */
+    @Test
+    fun theIdleMascotStaysAtItsPlaceOnTheCanvas() = runDesktopComposeUiTest(width = 412, height = 844) {
+        mount(LettaHost.Touch)
+        val key = MascotTransport.SeatKey(COMPANION_TEST_AGENT, MascotStage.COMPOSER_COMPANION)
+        val home = assertNotNull(shell.transport.seat(key)).bounds
+        mainClock.autoAdvance = false
+        val back = listOf(ChatSurfacePresentation.ChatFirst, ChatSurfacePresentation.CanvasFirst)
+        for (destination in back + back) {
+            presentation = destination
+            val widths = List(40) { frame ->
+                mainClock.advanceTimeBy(16)
+                waitForIdle()
+                val seat = shell.transport.seat(key)?.bounds?.takeIf { it.width > 1f } ?: return@List 0f
+                val sideways = abs(seat.center.x - home.center.x)
+                assertTrue(sideways <= 3f && seat.top >= home.top - home.height / 4, "frame $frame to $destination: $seat, home $home")
+                seat.width
+            }
+            assertTrue(widths.count { it > 1f && it < home.width - 1f } >= 3, "it must grow or shrink, not pop: $widths")
+        }
+        assertEquals(home, assertNotNull(shell.transport.seat(key)).bounds)
     }
 
     @Test fun pointerComposerFirst() = order(LettaHost.Pointer, true)
