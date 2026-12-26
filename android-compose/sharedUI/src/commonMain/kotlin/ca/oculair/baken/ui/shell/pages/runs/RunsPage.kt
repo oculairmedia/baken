@@ -39,7 +39,7 @@ import ca.oculair.baken.ui.shell.pages.channels.ChannelsPageSlots
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags of the Runs page. */
-object RunsPageTags {
+internal object RunsPageTags {
     const val PAGE = "runs-page"
     const val SEARCH = "runs-page-search"
     const val REFRESH = "runs-page-refresh"
@@ -56,7 +56,7 @@ object RunsPageTags {
 
 /** What the Runs page shows: the monitor's state and the agents' names for its rows. */
 @Immutable
-data class RunsPageState(
+internal data class RunsPageState(
     val monitor: RunMonitorState = RunMonitorState(),
     val agentNames: Map<String, String> = emptyMap(),
     /** Cancel and delete exist on this host (not over Iroh). */
@@ -67,7 +67,7 @@ data class RunsPageState(
 
 /** What the page reports back. A null [onOpenConversation] hides the detail's "Open conversation". */
 @Immutable
-data class RunsPageActions(
+internal data class RunsPageActions(
     val onRefresh: () -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
     val onActiveOnlyChange: (Boolean) -> Unit = {},
@@ -83,7 +83,7 @@ data class RunsPageActions(
  * The page's actions over the shared [RunMonitorController]: every host binds
  * the monitor the same way and only says where a run's conversation opens.
  */
-fun RunMonitorController.runsPageActions(
+internal fun RunMonitorController.runsPageActions(
     onOpenConversation: ((agentId: String, conversationId: String) -> Unit)?,
 ) = RunsPageActions(
     onRefresh = ::refresh,
@@ -104,7 +104,7 @@ fun RunMonitorController.runsPageActions(
  * insets; [slots] are the host's search field and refresh control.
  */
 @Composable
-fun RunsPage(
+internal fun RunsPage(
     state: RunsPageState,
     actions: RunsPageActions,
     modifier: Modifier = Modifier,

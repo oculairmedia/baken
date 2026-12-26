@@ -22,7 +22,7 @@ import ca.oculair.baken.ui.components.foundation.LettaBusyBar
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags inside the run detail. */
-object RunDetailTags {
+internal object RunDetailTags {
     const val OPEN_CONVERSATION = "open-conversation"
     const val CANCEL = "cancel-run"
     const val DELETE = "delete-run"
