@@ -24,7 +24,7 @@ class TelemetryFlag(initialValue: Boolean) {
     }
 }
 
-class TelemetryContext {
+private class TelemetryContext {
     inline fun event(
         tag: String,
         name: String,
