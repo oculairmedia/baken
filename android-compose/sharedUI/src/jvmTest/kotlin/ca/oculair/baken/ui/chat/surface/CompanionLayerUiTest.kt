@@ -4,6 +4,8 @@ package ca.oculair.baken.ui.chat.surface
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
@@ -61,7 +63,8 @@ class CompanionLayerUiTest {
         setContent {
             shell.Provide {
                 MascotTransportLayer(false, Modifier.background(Color.Black)) {
-                    Box(Modifier.fillMaxSize().clickable { taps++ })
+                    val source = remember { MutableInteractionSource() }
+                    Box(Modifier.fillMaxSize().clickable(interactionSource = source, indication = null) { taps++ })
                     CompanionSeatOverlay(anchors, COMPANION_TEST_AGENT, { weight.floatValue }, {}, null)
                 }
             }

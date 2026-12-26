@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.mascot
 
+import ca.oculair.baken.ui.mascot.motion.LocalSeatAppearance
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -176,7 +177,6 @@ fun MascotSeat(
      * [MascotTransport.followsSeatRule] (Android); any other layer draws live.
      */
     live: Boolean = true,
-    opacity: () -> Float = { 1f },
     empty: @Composable (MascotSeatVacancy) -> Unit,
 ) {
     val transport = LocalMascotTransport.current
@@ -197,14 +197,15 @@ fun MascotSeat(
     var layoutWidth by remember { mutableFloatStateOf(0f) }
     val seatKey = key?.takeIf { presence != SeatPresence.NoMascot }
     val inTransit = LocalMascotSeatInTransit.current
-    val currentOpacity by rememberUpdatedState(opacity)
-    val layerOpacity = remember { { currentOpacity() } }
-    LaunchedEffect(transport, seatKey, bounds, layoutWidth, overscale, identity, live, inTransit) {
-        transport.publishSeat(seatKey, bounds) { MascotSeatInfo(it, overscale, identity, handlers, layoutWidth, live, inTransit, layerOpacity) }
+    val appearance = LocalSeatAppearance.current
+    LaunchedEffect(transport, seatKey, bounds, layoutWidth, overscale, identity, live, inTransit, appearance) {
+        transport.publishSeat(seatKey, bounds) {
+            MascotSeatInfo(it, overscale, identity, handlers, layoutWidth, live, inTransit, appearance)
+        }
     }
     Box(
         modifier = modifier.requiredSize(size).onGloballyPositioned {
-            bounds = it.boundsInWindow()
+            bounds = if (appearance == null) it.boundsInWindow() else appearance.resting
             layoutWidth = it.size.width.toFloat()
         },
         contentAlignment = Alignment.Center,

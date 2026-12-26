@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.mascot
 
+import ca.oculair.baken.ui.mascot.motion.SeatAppearance
+import ca.oculair.baken.ui.mascot.motion.LocalSeatAppearance
 import ca.oculair.baken.ui.mascot.motion.MascotFlourish
 
 import androidx.compose.animation.core.Animatable
@@ -87,7 +89,7 @@ enum class MascotStage(internal val rank: Int) {
  * write the seat back into the transport's state and recompose the layer - a loop, every frame.
  */
 internal data class MascotSeatInfo(
-    val bounds: Rect,
+    val resting: Rect,
     val overscale: Float,
     val identity: MascotIdentity?,
     val handlers: SeatHandlers,
@@ -107,8 +109,10 @@ internal data class MascotSeatInfo(
      * handoff in place.
      */
     val inTransit: Boolean = false,
-    val opacity: () -> Float = { 1f },
+    val appearance: SeatAppearance? = null,
 ) {
+    val opacity: Float get() = appearance?.opacity() ?: 1f
+    val bounds: Rect get() = appearance?.bounds ?: resting
     val onClick: (() -> Unit)? get() = handlers.onClick
     val onEdit: (() -> Unit)? get() = handlers.onEdit
 
@@ -120,7 +124,7 @@ internal data class MascotSeatInfo(
 
     /** [layoutWidth] when the seat reports one, else the width of its [bounds]. */
     private fun seatDrawWidth(): Float {
-        return if (layoutWidth > 0f) layoutWidth else bounds.width
+        return if (layoutWidth > 0f) layoutWidth else resting.width
     }
 }
 
@@ -467,7 +471,9 @@ private fun TransportedMascot(
             .seatInput(seat.handlers, hover, SeatDrag(flight, dragFeel)),
         contentAlignment = Alignment.Center,
     ) {
-        SeatedCharacter(seated, boxSize, sceneKey, live)
+        CompositionLocalProvider(LocalSeatAppearance provides seat.appearance) {
+            SeatedCharacter(seated, boxSize, sceneKey, live)
+        }
         // The pencil, in front of the character (the layer draws above every seat), on hover only:
         // one way to edit the agent from any mascot, so no seat needs to travel to the editor.
         seat.onEdit?.let { onEdit ->
@@ -545,10 +551,10 @@ private fun MascotTransport.hopEnds(flight: MascotTransport.Flight, next: Mascot
     val leaving = seat(MascotTransport.SeatKey(flight.shownAgent ?: next.agentId, previous))?.bounds
     val from = leaving?.let { flight.shownRect(it) } ?: flight.drawnRect() ?: return null
     val destination = seat(next)?.bounds ?: return null
-    return from to destination
+    return (from to destination).takeUnless { from.isEmpty || destination.isEmpty }
 }
 
-/** Whether the stage change to [next] rides on a surface's own move: the seat it leaves, or the one it goes to, is [MascotSeatInfo.inTransit]. */
+/** Whether either end of the stage change rides on a moving surface. */
 private fun MascotTransport.travelsWithSurface(flight: MascotTransport.Flight, next: MascotTransport.SeatKey): Boolean {
     val previous = flight.shownStage ?: return false
     val leaving = MascotTransport.SeatKey(flight.shownAgent ?: next.agentId, previous)

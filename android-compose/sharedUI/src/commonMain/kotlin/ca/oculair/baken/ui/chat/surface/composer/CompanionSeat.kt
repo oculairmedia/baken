@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberUpdatedState
+import ca.oculair.baken.ui.mascot.motion.LocalSeatAppearance
+import ca.oculair.baken.ui.mascot.motion.SeatAppearance
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -169,7 +173,10 @@ internal fun CompanionSeatOverlay(
     // lands on it: with no transport layer the seat draws the live mascot itself, and its
     // renderer's pointer filter, though it consumes nothing, is a hit that ends the page's hit test
     // here, so the head under it never saw its drag, tap or long press (letta-mobile-bglj6.1).
-    val opacity = { 1f - pageWeight().coerceIn(0f, 1f) * (1f - anchors.pageShown) }
+    val weight by rememberUpdatedState(pageWeight)
+    val appearance = remember(anchors, animate) {
+        SeatAppearance(animate) { 1f - weight().coerceIn(0f, 1f) * (1f - anchors.pageShown) }
+    }
     val takesInput = onClick != null || onEdit != null || onDockDrag != null
     Box(
         modifier
@@ -180,37 +187,39 @@ internal fun CompanionSeatOverlay(
                 if (placement.origin != origin) placement.origin = origin
             },
     ) {
-        MascotSeat(
-            agentId = agentId,
-            stage = MascotStage.COMPOSER_COMPANION,
-            size = ChatMascotDimens.composerCompanion,
-            modifier = Modifier.layout { measurable, _ ->
-                val placeable = measurable.measure(Constraints())
-                layout(placeable.width, placeable.height) {
-                    val rect = placement.rect(pageWeight())
-                    // The seat keeps its one size and is scaled to the anchor's (the badge's is
-                    // smaller): the renderer is never resized while the seat moves between them.
-                    val scale = if (placeable.width > 0 && rect.width > 0f) rect.width / placeable.width else 1f
-                    val shown = opacity()
-                    val appearScale = placement.appearance(shown)
-                    placeable.placeWithLayer(
-                        (rect.center.x - placeable.width / 2f - placement.origin.x).roundToInt(),
-                        (rect.center.y - placeable.height / 2f - placement.origin.y).roundToInt(),
-                    ) {
-                        scaleX = scale * appearScale
-                        scaleY = scale * appearScale
-                        alpha = shown
+        CompositionLocalProvider(LocalSeatAppearance provides appearance) {
+            MascotSeat(
+                agentId = agentId,
+                stage = MascotStage.COMPOSER_COMPANION,
+                size = ChatMascotDimens.composerCompanion,
+                modifier = Modifier.layout { measurable, _ ->
+                    val placeable = measurable.measure(Constraints())
+                    layout(placeable.width, placeable.height) {
+                        val rect = placement.rect(pageWeight())
+                        // The seat keeps its one size and is scaled to the anchor's (the badge's is
+                        // smaller): the renderer is never resized while the seat moves between them.
+                        val scale = if (placeable.width > 0 && rect.width > 0f) rect.width / placeable.width else 1f
+                        appearance.resting = rect
+                        val shown = appearance.opacity()
+                        val appearScale = appearance.scale(shown)
+                        placeable.placeWithLayer(
+                            (rect.center.x - placeable.width / 2f - placement.origin.x).roundToInt(),
+                            (rect.center.y - placeable.height / 2f - placement.origin.y).roundToInt(),
+                        ) {
+                            scaleX = scale * appearScale
+                            scaleY = scale * appearScale
+                            alpha = shown
+                        }
                     }
-                }
-            },
-            opacity = opacity,
-            onClick = onClick,
-            onEdit = onEdit,
-            onDrag = onDockDrag,
-            // Only seated on the dock: on (or growing into) the page the character moves nothing.
-            dragEnabled = { pageWeight() <= 0f },
-            empty = {},
-        )
+                },
+                onClick = onClick,
+                onEdit = onEdit,
+                onDrag = onDockDrag,
+                // Only seated on the dock: on (or growing into) the page the character moves nothing.
+                dragEnabled = { pageWeight() <= 0f },
+                empty = {},
+            )
+        }
     }
 }
 
@@ -224,9 +233,6 @@ private class SeatPlacement(private val anchors: CompanionSeatAnchors, private v
     /** Hands the character off from where the seat stood (window px) when the docked spot changes hands at rest. */
     var handOff: (Rect) -> Unit = {}
     private var last: Rect? = null
-
-    // Even with motion off, collapse at zero so the invisible seat cannot intercept touches.
-    fun appearance(shown: Float): Float = if (animate || shown == 0f) shown else 1f
 
     private fun canTravel(duringMorph: Boolean): Boolean = !duringMorph || anchors.pageShown > 0f
 
