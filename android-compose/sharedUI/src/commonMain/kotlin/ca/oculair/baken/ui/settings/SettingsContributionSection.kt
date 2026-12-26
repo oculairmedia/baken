@@ -36,7 +36,7 @@ fun SettingsContributionSection(contribution: SettingsContribution, modifier: Mo
  * read what is on screen.
  */
 @Composable
-fun SettingsModelSection(model: SettingsSectionModel, modifier: Modifier = Modifier) {
+internal fun SettingsModelSection(model: SettingsSectionModel, modifier: Modifier = Modifier) {
     val drafts = remember(model.key) { mutableStateMapOf<String, Draft>() }
     val current = SettingsDrafts(model.rows.filterIsInstance<SettingsRow.Text>().associate { it.key to drafts.textOf(it) })
     SettingsSection(SettingsHeader(model.key, model.title, model.supporting), modifier) {

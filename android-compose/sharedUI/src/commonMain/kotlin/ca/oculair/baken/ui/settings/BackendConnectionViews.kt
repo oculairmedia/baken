@@ -18,13 +18,13 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
 import ca.oculair.baken.ui.components.foundation.LettaStatusLabel
 
-object BackendConnectionTags {
+internal object BackendConnectionTags {
     const val STATUS = "backend-connection-status"
     const val NOTICE = "backend-connection-notice"
 }
 
 /** The status line's words. */
-val BackendConnectionStatus.label: String
+internal val BackendConnectionStatus.label: String
     get() = when (this) {
         BackendConnectionStatus.Unconfigured -> "Not configured"
         BackendConnectionStatus.Connecting -> "Connecting"
@@ -33,7 +33,7 @@ val BackendConnectionStatus.label: String
     }
 
 /** What to do next, for a page that has no conversation to show yet. */
-fun BackendConnectionStatus.hint(): String = when (this) {
+private fun BackendConnectionStatus.hint(): String = when (this) {
     is BackendConnectionStatus.Connected -> "Pick an agent to start a conversation."
     BackendConnectionStatus.Connecting -> "Connecting to the App Server…"
     is BackendConnectionStatus.Failed -> "Could not reach the App Server. Check the backend settings."
@@ -66,7 +66,7 @@ data class BackendConnectionNoticeActions(
  * next, the last [error], and the way to the settings or the agent list.
  */
 @Composable
-fun BackendConnectionNotice(
+internal fun BackendConnectionNotice(
     status: BackendConnectionStatus,
     error: String?,
     actions: BackendConnectionNoticeActions,

@@ -106,7 +106,7 @@ object SettingsSectionTags {
  * A settings card's heading: its key (the test tag), its title and an optional explanation.
  * [showTitle] false leaves the title to the group header above the card (a group's own section).
  */
-data class SettingsHeader(val key: String, val title: String, val supporting: String? = null, val showTitle: Boolean = true)
+internal data class SettingsHeader(val key: String, val title: String, val supporting: String? = null, val showTitle: Boolean = true)
 
 /**
  * One settings card, drawn by the shared [LettaCard].
@@ -114,7 +114,7 @@ data class SettingsHeader(val key: String, val title: String, val supporting: St
  * the row models in ca.oculair.baken.data.settings; a platform describes its own sections as data.
  */
 @Composable
-fun SettingsSection(header: SettingsHeader, modifier: Modifier = Modifier, content: @Composable SettingsScope.() -> Unit) {
+internal fun SettingsSection(header: SettingsHeader, modifier: Modifier = Modifier, content: @Composable SettingsScope.() -> Unit) {
     LettaCard(modifier = modifier.fillMaxWidth().testTag(SettingsSectionTags.SECTION_PREFIX + header.key)) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.sm),
@@ -140,7 +140,7 @@ fun SettingsSection(header: SettingsHeader, modifier: Modifier = Modifier, conte
  * (label, one-line helper, trailing value, a whole-row hit target); fields, buttons, notes, logs and
  * progress keep their own shape.
  */
-object SettingsScope {
+internal object SettingsScope {
     /** A switch: the whole row toggles it. */
     @Composable
     fun ToggleRow(row: SettingsRow.Toggle) {
@@ -431,7 +431,7 @@ private fun ProviderRowSurface(content: @Composable () -> Unit) {
 }
 
 /** A button of a [SettingsScope.ActionRow]. */
-data class ActionButton(val key: String, val label: String, val onClick: () -> Unit, val primary: Boolean = false, val enabled: Boolean = true)
+internal data class ActionButton(val key: String, val label: String, val onClick: () -> Unit, val primary: Boolean = false, val enabled: Boolean = true)
 
 /** [SettingsAction] as a button over the section's current drafts. */
 internal fun SettingsAction.toButton(drafts: SettingsDrafts): ActionButton = ActionButton(

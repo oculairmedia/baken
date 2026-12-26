@@ -37,7 +37,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextAccents
  * the search under the title. [Medium]: the same list under a sticky row of section chips. [Wide]: a
  * section rail (search on top, scroll-spy selection) beside a content column capped at a readable width.
  */
-enum class SettingsLayout(
+internal enum class SettingsLayout(
     /** The content column's side gutter. */
     val gutter: Dp,
     /** The content column's widest; a phone uses its whole width. */
@@ -62,7 +62,7 @@ enum class SettingsLayout(
  * last group once the page is scrolled to its end (a short last group never reaches the top).
  * [anchors] are each group's top in the scrolling column, in page order.
  */
-fun settingsScrollSpy(anchors: List<Pair<SettingsGroup, Int>>, scroll: Int, atEnd: Boolean, slop: Int): SettingsGroup? {
+internal fun settingsScrollSpy(anchors: List<Pair<SettingsGroup, Int>>, scroll: Int, atEnd: Boolean, slop: Int): SettingsGroup? {
     if (anchors.isEmpty()) return null
     if (atEnd && scroll > 0) return anchors.last().first
     return anchors.lastOrNull { (_, top) -> top <= scroll + slop }?.first ?: anchors.first().first

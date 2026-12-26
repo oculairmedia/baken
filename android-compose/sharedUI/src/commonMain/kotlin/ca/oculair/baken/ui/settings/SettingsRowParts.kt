@@ -33,10 +33,10 @@ import ca.oculair.baken.ui.theme.LettaDimens
  * Why the rows in scope cannot be used now ("Needs a connected host"); null when they can. A locked
  * row is disabled and shows the reason in place of its helper.
  */
-val LocalSettingsLock = compositionLocalOf<String?> { null }
+internal val LocalSettingsLock = compositionLocalOf<String?> { null }
 
 /** What a locked row says while no host is connected. */
-const val SETTINGS_NEEDS_HOST = "Needs a connected host"
+internal const val SETTINGS_NEEDS_HOST = "Needs a connected host"
 
 /** A row's words: its label, its one-line helper, and whether it reads as destructive. */
 @Immutable
