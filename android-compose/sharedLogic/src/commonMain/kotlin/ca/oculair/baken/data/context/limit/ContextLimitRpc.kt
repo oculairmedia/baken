@@ -58,7 +58,7 @@ data class ContextLimitResult(
  * to 128,000 tokens." or "Current conversation max context set to 1,000,000 tokens[ with
  * override]." (a reset says "reset to"). [requested] stands in when the figure cannot be read.
  */
-object ContextLimitCommandOutput {
+internal object ContextLimitCommandOutput {
     private val applied = Regex("""max context (?:set|reset) to ([\d,]+) tokens""")
     private const val AGENT_PREFIX = "Agent "
     private const val CONVERSATION_PREFIX = "Current conversation "

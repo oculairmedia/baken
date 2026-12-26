@@ -35,7 +35,7 @@ interface ContextLimitRepository {
 }
 
 /** Tries this repository, then [fallback] when this one cannot change the limit at all. */
-fun ContextLimitRepository.orElse(fallback: ContextLimitRepository): ContextLimitRepository = object : ContextLimitRepository {
+internal fun ContextLimitRepository.orElse(fallback: ContextLimitRepository): ContextLimitRepository = object : ContextLimitRepository {
     override suspend fun apply(request: ContextLimitRequest): ContextLimitOutcome {
         val first = this@orElse.apply(request)
         return if (first == ContextLimitOutcome.Unsupported) fallback.apply(request) else first
