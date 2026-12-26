@@ -36,7 +36,8 @@ internal enum class TriageInput(
 }
 
 /** Serializer for [TriageInput] with an unknown fallback. */
-internal object TriageInputSerializer : WireEnumSerializer<TriageInput>("TriageInput", TriageInput.entries, { it.wire }, TriageInput.UNKNOWN)
+internal object TriageInputSerializer :
+    WireEnumSerializer<TriageInput>("TriageInput", TriageInput.entries, { it.wire }, TriageInput.UNKNOWN)
 
 /** The triage facts a client plans its turns by. */
 @Serializable
