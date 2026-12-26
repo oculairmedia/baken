@@ -23,7 +23,7 @@ data class StarterAgentTemplate(
 )
 
 /** The starters every host offers; an agent made from one goes through the App Server's `agent_create`. */
-val BuiltinAgentTemplates: List<StarterAgentTemplate> = listOf(
+private val BuiltinAgentTemplates: List<StarterAgentTemplate> = listOf(
     StarterAgentTemplate(
         id = "default",
         name = "Default Agent",
