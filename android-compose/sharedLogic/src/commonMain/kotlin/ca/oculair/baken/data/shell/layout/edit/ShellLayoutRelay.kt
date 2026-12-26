@@ -52,7 +52,7 @@ object ShellLayoutRelay {
  * nothing on the host. It answers with whatever the app viewing the caller's conversation returns
  * through [relay].
  */
-class ShellLayoutRelayTool(
+private class ShellLayoutRelayTool(
     private val relay: AppToolRelayHost,
 ) : HostExternalTool by ShellLayoutTool(ShellLayoutAgentPort()) {
     override suspend fun invoke(input: JsonObject, agent: String?): ExternalToolResult =

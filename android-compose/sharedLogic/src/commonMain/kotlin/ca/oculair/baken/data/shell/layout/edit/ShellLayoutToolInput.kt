@@ -45,7 +45,7 @@ data class ShellLayoutReading(val request: ShellLayoutRequest?, val errors: List
  * Reads a `shell_layout` input strictly: unknown fields, wrong types and missing fields are each
  * reported (as [ShellLayoutEditRule.MALFORMED], with the op they are in) rather than ignored.
  */
-object ShellLayoutToolInput {
+internal object ShellLayoutToolInput {
     /** The op names the input accepts. */
     val opNames: List<String> = listOf(SET_LANE, ADD, REMOVE, MOVE, RESET)
 

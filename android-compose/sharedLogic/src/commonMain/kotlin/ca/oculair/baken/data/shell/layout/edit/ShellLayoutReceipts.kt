@@ -21,7 +21,7 @@ import kotlinx.serialization.json.putJsonObject
  * The `shell_layout` tool's JSON receipts: what changed (each touched lane before and after) and a
  * short summary, or each problem as {op_index, rule, detail} with nothing applied.
  */
-object ShellLayoutReceipts {
+internal object ShellLayoutReceipts {
     private const val NO_CHANGE = "No change: the layout already is this."
     private const val NOTHING_APPLIED = "Nothing was applied. Call with action get for the lanes and the views each may hold."
 
