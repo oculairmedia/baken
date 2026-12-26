@@ -117,7 +117,7 @@ internal class ModelSpeakerVerifier(
  * publishes. Delivered like the wake front end: the host serves it from its wake model catalog
  * (`voice.v2.wake.asset`, model id [HOST_MODEL_ID]) and the client accepts only these exact bytes.
  */
-object SpeakerModels {
+internal object SpeakerModels {
     /** The id recorded in an enrollment template; a template of another id is discarded. */
     const val MODEL_ID: String = "campplus_en_voxceleb_16k_v1"
 

@@ -19,7 +19,7 @@ fun interface BargeInGate {
  * press still interrupts). A verifier that fails admits, so a broken model falls back to plain
  * voice-activity barge-in instead of locking the person out. Scores and audio are never logged.
  */
-class SpeakerGate(
+internal class SpeakerGate(
     private val verifier: suspend () -> SpeakerVerifier?,
     private val template: SpeakerTemplate,
     private val threshold: Float,
