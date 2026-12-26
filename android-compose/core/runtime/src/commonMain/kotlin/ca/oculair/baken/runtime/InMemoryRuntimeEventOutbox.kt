@@ -14,7 +14,7 @@ import kotlinx.coroutines.sync.withLock
  * @param eventIdFactory assigns IDs for drafts/offsets; uniqueness is the caller’s responsibility.
  * @param clock supplies the recorded time separately for each envelope.
  */
-class InMemoryRuntimeEventOutbox(
+internal class InMemoryRuntimeEventOutbox(
     private val eventIdFactory: (RuntimeEventDraft, RuntimeEventOffset) -> RuntimeEventId,
     private val clock: () -> EpochMillis,
 ) : RuntimeEventOutbox {

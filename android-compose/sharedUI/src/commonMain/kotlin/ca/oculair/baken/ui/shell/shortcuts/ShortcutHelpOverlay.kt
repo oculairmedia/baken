@@ -25,7 +25,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
  * the browser).
  */
 @Composable
-fun ShortcutHelpOverlay(onDismiss: () -> Unit) {
+internal fun ShortcutHelpOverlay(onDismiss: () -> Unit) {
     val binding = LocalShortcutHub.current.binding ?: return
     val platform = binding.platform
     val spec = LettaAlertSpec(

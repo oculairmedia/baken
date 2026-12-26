@@ -65,12 +65,12 @@ enum class PluginInstallState {
 }
 
 /** Answers what the board knows about an element's plugin; shells provide one through [LocalPluginAvailability]. */
-fun interface PluginAvailabilitySource {
+internal fun interface PluginAvailabilitySource {
     fun availabilityOf(element: CanvasPluginElement): PluginAvailability
 }
 
 /** The availability of each element's plugin; by default nothing is known and no badge is drawn. */
-val LocalPluginAvailability = staticCompositionLocalOf { PluginAvailabilitySource { PluginAvailability.Unknown } }
+internal val LocalPluginAvailability = staticCompositionLocalOf { PluginAvailabilitySource { PluginAvailability.Unknown } }
 
 /** An element's snapshot as far as this client has it. */
 @Immutable
@@ -105,7 +105,8 @@ data class PluginElementStatus(val status: String?, val progress: Float?) {
 
         /** The status of [props], or null when they carry neither a status nor a progress. */
         fun of(props: JsonObject): PluginElementStatus? {
-            val status = (props[STATUS] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.take(MAX_STATUS)?.takeIf { it.isNotEmpty() }
+            val status = (props[STATUS] as? JsonPrimitive)?.takeIf { it.isString }
+                ?.content?.trim()?.take(MAX_STATUS)?.takeIf { it.isNotEmpty() }
             val progress = (props[PROGRESS] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
                 ?.takeIf { it.isFinite() }?.toFloat()?.coerceIn(0f, 1f)
             if (status == null && progress == null) return null

@@ -11,7 +11,7 @@ import ca.oculair.baken.ui.mascot.MASCOT_TILE_OVERSCALE
  * (the thinking aura) read it here, beside [AgentOrb], rather than reaching into the mascot package.
  */
 @Composable
-fun agentTileStill(identity: MascotIdentity): ImageBitmap? = LocalMascotHost.current.stills?.get(identity)
+internal fun agentTileStill(identity: MascotIdentity): ImageBitmap? = LocalMascotHost.current.stills?.get(identity)
 
 /** How much larger than its tile an agent's still is drawn, so the character fills the orb's square. */
-const val AGENT_TILE_OVERSCALE: Float = MASCOT_TILE_OVERSCALE
+internal const val AGENT_TILE_OVERSCALE: Float = MASCOT_TILE_OVERSCALE

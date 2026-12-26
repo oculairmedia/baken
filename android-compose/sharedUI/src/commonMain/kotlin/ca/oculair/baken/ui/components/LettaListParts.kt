@@ -13,7 +13,7 @@ import ca.oculair.baken.ui.theme.customColors
  * show, use [ca.oculair.baken.ui.components.foundation.LettaEmptyState].
  */
 @Composable
-fun LettaEmptyHint(text: String, modifier: Modifier = Modifier) {
+internal fun LettaEmptyHint(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
@@ -27,7 +27,7 @@ fun LettaEmptyHint(text: String, modifier: Modifier = Modifier) {
  * agenda). [LettaPageHeader] draws its caption with it.
  */
 @Composable
-fun LettaCaption(text: String, modifier: Modifier = Modifier) {
+internal fun LettaCaption(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.labelSmall,

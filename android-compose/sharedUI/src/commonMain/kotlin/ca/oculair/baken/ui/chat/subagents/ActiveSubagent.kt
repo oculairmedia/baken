@@ -283,21 +283,21 @@ data class ActiveSubagent(
  * delegates to [SubagentKind] so the host's
  * "Reflection" / "Reflection integration" labels are hidden too.
  */
-fun ActiveSubagent.isHiddenReflection(): Boolean =
+internal fun ActiveSubagent.isHiddenReflection(): Boolean =
     SubagentKind.fromWire(subagentType).isBackground
 
 /**
  * Whether this entry keeps the rings' clock ticking: a visible run that is still going or still
  * lingering after it ended. A hidden reflection never does.
  */
-fun ActiveSubagent.keepsRingsTicking(): Boolean = !isHiddenReflection() && (isTerminal || isActive)
+internal fun ActiveSubagent.keepsRingsTicking(): Boolean = !isHiddenReflection() && (isTerminal || isActive)
 
 /**
  * Whether the active-subagent bar should reserve layout: self plan and/or any
  * non-reflection dispatched entry. An all-reflection snapshot must hide the
  * bar entirely (no empty LazyRow padding).
  */
-fun Iterable<ActiveSubagent>.hasVisibleActiveSubagentBarEntries(): Boolean =
+internal fun Iterable<ActiveSubagent>.hasVisibleActiveSubagentBarEntries(): Boolean =
     any { it.isSelf || !it.isHiddenReflection() }
 
 /**

@@ -67,7 +67,7 @@ internal object QueuedSendsPanelTestTags {
 }
 
 /** The label on a queued message: where it stands in line. */
-fun queuedSendLabel(position: Int): String = "Queued · $position"
+private fun queuedSendLabel(position: Int): String = "Queued · $position"
 
 /** The server queue notice does not identify which client owns the preceding response. */
 const val QUEUED_ON_SERVER_LABEL = "Queued on server · waiting for the previous response"
@@ -76,14 +76,14 @@ const val QUEUED_ON_SERVER_LABEL = "Queued on server · waiting for the previous
 const val QUEUED_BEHIND_OWN_STOP_LABEL = "Queued on server · waiting for the previous response to stop"
 
 /** The label on [ConversationSendQueue.queuedOnServer]: what it waits behind. */
-fun queuedOnServerLabel(behind: ServerQueueBlocker): String = when (behind) {
+internal fun queuedOnServerLabel(behind: ServerQueueBlocker): String = when (behind) {
     ServerQueueBlocker.OtherClient -> QUEUED_ON_SERVER_LABEL
     ServerQueueBlocker.OwnStoppingTurn -> QUEUED_BEHIND_OWN_STOP_LABEL
     ServerQueueBlocker.OwnRunningTurn -> QUEUED_ON_SERVER_LABEL
 }
 
 /** The row's header: how many wait, and what holds them (a Stop, or another device's turn). */
-fun queuedSendsHeader(queue: ConversationSendQueue): String {
+private fun queuedSendsHeader(queue: ConversationSendQueue): String {
     val count = queue.items.size + if (queue.queuedOnServer != null) 1 else 0
     val mixed = queue.items.any { it.kind is QueuedKind.Move }
     val noun = if (mixed) { if (count == 1) "item" else "items" } else if (count == 1) "message" else "messages"

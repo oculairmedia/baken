@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.search
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,13 +10,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -58,7 +55,6 @@ import ca.oculair.baken.ui.components.foundation.LettaIcon
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.gestures.detectTapGestures
 
 /**
  * The one search surface.
@@ -70,12 +66,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
  * own field, its own row layout and its own idea of contrast and spacing. They
  * differ only in where they are drawn and which parts are switched on, so they
  * are one component with a [LettaSearchConfig], not four components.
- *
- * [LettaSearchBody] is the whole implementation. [LettaSearchInline],
- * [LettaSearchDropdownContent] and [LettaSearchPopover] are thin hosts around
- * it — a popover and a dropdown render the *same* body, so a fix to row
- * layout or keyboard handling lands everywhere at once. Adding a fifth surface
- * should mean writing a config, not a composable.
  *
  * Filtering is the caller's, through `TextMatch` / `CommandPalette` in
  * sharedLogic. This package renders what it is given and never sorts or
@@ -94,26 +84,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
  * the scope row, the actions, the empty state and the results.
  */
 internal enum class LettaSearchParts { All, FieldOnly, PanelOnly }
-
-@Composable
-fun LettaSearchBody(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    sections: List<LettaSearchSection>,
-    onRowSelected: (LettaSearchRow) -> Unit,
-    modifier: Modifier = Modifier,
-    config: LettaSearchConfig = LettaSearchConfig(),
-) {
-    LettaSearchScaffold(
-        query = query,
-        onQueryChange = onQueryChange,
-        sections = sections,
-        onRowSelected = onRowSelected,
-        modifier = modifier,
-        config = config,
-        parts = LettaSearchParts.All,
-    )
-}
 
 @Composable
 internal fun LettaSearchScaffold(
@@ -522,7 +492,7 @@ private fun LettaSearchResultRow(row: LettaSearchRow, onClick: () -> Unit) {
  * rows lead with it too, so a result looks the same in both.
  */
 @Composable
-fun LettaSearchRowLeading(leading: LettaSearchLeading, label: String) {
+internal fun LettaSearchRowLeading(leading: LettaSearchLeading, label: String) {
     when (leading) {
         is LettaSearchLeading.None -> Unit
         is LettaSearchLeading.Icon -> LettaIcon(
@@ -539,119 +509,16 @@ fun LettaSearchRowLeading(leading: LettaSearchLeading, label: String) {
     }
 }
 
-/**
- * Inline: the body with no chrome of its own, for hosts that already have a
- * panel — a sidebar section, a page header, the Home screen.
- */
-@Composable
-fun LettaSearchInline(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    sections: List<LettaSearchSection>,
-    onRowSelected: (LettaSearchRow) -> Unit,
-    modifier: Modifier = Modifier,
-    config: LettaSearchConfig = LettaSearchConfig(),
-) {
-    LettaSearchBody(
-        query = query,
-        onQueryChange = onQueryChange,
-        sections = sections,
-        onRowSelected = onRowSelected,
-        modifier = modifier.fillMaxWidth(),
-        config = config,
-    )
-}
-
-/**
- * Dropdown: the body sized for an anchored menu. The caller owns the
- * `DropdownMenu` (and therefore its anchoring and dismissal) and puts this
- * inside it, so this package does not have to know about popup positioning on
- * two platforms.
- */
-@Composable
-fun LettaSearchDropdownContent(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    sections: List<LettaSearchSection>,
-    onRowSelected: (LettaSearchRow) -> Unit,
-    modifier: Modifier = Modifier,
-    config: LettaSearchConfig = LettaSearchConfig(),
-) {
-    LettaSearchBody(
-        query = query,
-        onQueryChange = onQueryChange,
-        sections = sections,
-        onRowSelected = onRowSelected,
-        modifier = modifier.widthIn(min = LettaSearchDimens.dropdownMinWidth, max = LettaSearchDimens.dropdownMaxWidth),
-        config = config.copy(
-            maxResultsHeight = config.maxResultsHeight ?: LettaSearchDimens.dropdownMaxResultsHeight,
-            lazyResults = false,
-        ),
-    )
-}
-
-/**
- * Popover: a scrim over the window with the body centred in a raised surface.
- * Clicking the scrim dismisses; clicking the panel does not.
- */
-@Composable
-fun LettaSearchPopover(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    sections: List<LettaSearchSection>,
-    onRowSelected: (LettaSearchRow) -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-    config: LettaSearchConfig = LettaSearchConfig(),
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = ScrimAlpha))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClickLabel = "Dismiss",
-                role = Role.Button,
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            modifier = modifier
-                .widthIn(min = LettaSearchDimens.popoverMinWidth, max = LettaSearchDimens.popoverMaxWidth)
-                // Taps on the panel stop here rather than reaching the scrim's dismiss.
-                .pointerInput(Unit) { detectTapGestures {} },
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            shadowElevation = PopoverElevation,
-        ) {
-            LettaSearchBody(
-                query = query,
-                onQueryChange = onQueryChange,
-                sections = sections,
-                onRowSelected = onRowSelected,
-                config = config.copy(
-                    maxResultsHeight = config.maxResultsHeight ?: LettaSearchDimens.popoverMaxResultsHeight,
-                ),
-            )
-        }
-    }
-}
-
 /** Stable handle for tests and automation to type into any Letta search. */
-const val SearchFieldTestTag: String = "letta-search-field"
+internal const val SearchFieldTestTag: String = "letta-search-field"
 
 /** The anchored field's trigger (the header's search box or icon). */
 const val SearchTriggerTestTag: String = "letta-search-trigger"
 
 /** The anchored field's pane, whichever container the host drew it in. */
-const val SearchPanelTestTag: String = "letta-search-panel"
+internal const val SearchPanelTestTag: String = "letta-search-panel"
 
 private const val WEIGHT_FILL = 1f
-private const val ScrimAlpha = 0.45f
-
 
 /** A results section's label sits on the rows' own inset. */
 private val SearchSectionPadding = PaddingValues(
@@ -660,4 +527,3 @@ private val SearchSectionPadding = PaddingValues(
     top = LettaDimens.Space.sm,
     bottom = LettaDimens.Space.hair,
 )
-private val PopoverElevation = LettaDimens.Space.sm

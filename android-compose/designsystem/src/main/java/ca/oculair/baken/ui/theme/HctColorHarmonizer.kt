@@ -20,7 +20,7 @@ import com.google.android.material.color.utilities.Hct
  * Material ships HCT/Blend as `@RestrictTo(LIBRARY_GROUP)` helpers; suppress
  * RestrictedApi for this intentional theme-harmonization use.
  */
-object HctColorHarmonizer {
+internal object HctColorHarmonizer {
     fun harmonize(
         stateColor: Color,
         seedColor: Color,

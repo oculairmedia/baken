@@ -39,9 +39,10 @@ fun SubagentDualViewHolder.conversationOpener(entries: () -> List<SubagentEntry>
  * The page's [ChatSurfaceHost.openSubagent] with a dual view: a tapped dispatch (or its report, or
  * an agent task's chip above the composer) opens its subagent beside the parent once [entries] name
  * the child's conversation ([subagentViewForDispatch]), found by its tool call or task id, else (a Letta
- * run only, never an external one) by the newest run with the same description. A subagent whose conversation is not known yet opens nothing.
+ * run only, never an external one) by the newest run with the same description.
+ * A subagent whose conversation is not known yet opens nothing.
  */
-fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder, entries: () -> List<SubagentEntry>): ChatSurfaceHost =
+internal fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder, entries: () -> List<SubagentEntry>): ChatSurfaceHost =
     copy(
         openSubagent = { call, agent, description ->
             if (call.isNotBlank()) {
@@ -57,7 +58,7 @@ fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder, entries
  * dispatch [call], found in [entries] by its tool call or task id; true when it opened one. A Letta
  * run, or a run [entries] have not resolved, opens nothing here, so a caller keeps its own route for it.
  */
-fun SubagentDualViewHolder.openExternalDispatch(
+internal fun SubagentDualViewHolder.openExternalDispatch(
     entries: List<SubagentEntry>,
     call: ToolCallId,
     childAgent: AgentId?,

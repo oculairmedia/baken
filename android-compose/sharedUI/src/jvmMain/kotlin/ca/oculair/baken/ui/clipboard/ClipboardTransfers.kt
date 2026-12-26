@@ -37,7 +37,7 @@ object AwtClipboardTransfers : ClipboardTransfers {
 }
 
 /** The window's Compose clipboard: reading it suspends while the clipboard owner answers. */
-class ComposeClipboardTransfers(private val clipboard: Clipboard) : ClipboardTransfers {
+internal class ComposeClipboardTransfers(private val clipboard: Clipboard) : ClipboardTransfers {
     override fun readNow(): Transferable? = null
 
     @OptIn(ExperimentalComposeUiApi::class)

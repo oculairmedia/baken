@@ -97,7 +97,7 @@ fun SyncShellWorkspace(workspace: ShellWorkspaceState, selection: ShellChatSelec
  * (no roster, or the connection failed) keeps its id with a blank name, so the panel heads nothing. With no activity signal to cut a
  * recents strip by, the whole roster shows, scrolling.
  */
-fun ShellWorkspaceState.navDrawerInput(
+private fun ShellWorkspaceState.navDrawerInput(
     agents: List<Pair<String, String>>,
     conversations: ShellDrawerConversations = ShellDrawerConversations(),
     library: ShellDrawerLibrary = ShellDrawerLibrary(),
@@ -129,7 +129,7 @@ fun ShellWorkspaceState.navDrawerInput(
 }
 
 /** The drawer's state for the workspace: Home, Settings and the open section draw selected. */
-fun ShellWorkspaceState.navDrawerState(
+internal fun ShellWorkspaceState.navDrawerState(
     agents: List<Pair<String, String>>,
     now: Instant,
     conversations: ShellDrawerConversations = ShellDrawerConversations(),
@@ -149,7 +149,7 @@ fun ShellWorkspaceState.navDrawerState(
 }
 
 /** Where the drawer's controls go; [afterNavigate] closes a modal drawer. */
-fun ShellWorkspaceNavigator.navDrawerActions(afterNavigate: () -> Unit): ShellNavDrawerActions {
+internal fun ShellWorkspaceNavigator.navDrawerActions(afterNavigate: () -> Unit): ShellNavDrawerActions {
     fun go(destination: ShellDestination) {
         navigate(destination)
         afterNavigate()

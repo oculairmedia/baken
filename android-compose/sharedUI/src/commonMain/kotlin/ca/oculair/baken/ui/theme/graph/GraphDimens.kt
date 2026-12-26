@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
  * on a Canvas, so they live here rather than as literals in the draw pass. The alphas are the
  * emphasis steps a graph uses to focus one node and dim the rest.
  */
-object GraphDimens {
+internal object GraphDimens {
     /** A resting edge; a focused one is [edgeFocused]. */
     val edge: Dp = 1.25.dp
     val edgeFocused: Dp = 2.25.dp

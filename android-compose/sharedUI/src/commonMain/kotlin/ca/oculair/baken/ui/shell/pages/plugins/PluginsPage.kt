@@ -38,7 +38,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import kotlinx.coroutines.launch
 
 /** Test tags of the Plugins page. */
-object PluginsPageTags {
+internal object PluginsPageTags {
     const val PAGE = "plugins-page"
     const val ERROR = "plugins-page-error"
     const val LIVE_VIEWS = "plugins-page-live-views"
@@ -69,7 +69,7 @@ object PluginsPageTags {
  * desktop shell draws its own title).
  */
 @Immutable
-data class PluginsPageOptions(
+internal data class PluginsPageOptions(
     val onPickPackage: (() -> Unit)? = null,
     val onBack: (() -> Unit)? = null,
 )
@@ -82,7 +82,7 @@ data class PluginsPageOptions(
  * plugin is installed; and this device's "Live plugin views" switch. Data and calls come from sharedLogic's [PluginsPageController].
  */
 @Composable
-fun PluginsPage(
+internal fun PluginsPage(
     state: PluginsPageState,
     actions: PluginsPageActions,
     modifier: Modifier = Modifier,
@@ -173,4 +173,5 @@ fun rememberPluginsContributions(model: PluginViewsModel?, onOpen: () -> Unit): 
     listOfNotNull(pluginsSettingsContributionOrNull(model?.let { rememberPluginsEntry(it, onOpen) }))
 
 private const val TITLE = "Plugins"
-private const val INTRO = "Plugins add element kinds, agent tools and pages. Each one runs only with what you allowed when you installed it."
+private const val INTRO =
+    "Plugins add element kinds, agent tools and pages. Each one runs only with what you allowed when you installed it."

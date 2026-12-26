@@ -34,7 +34,7 @@ import kotlin.time.ExperimentalTime
 import ca.oculair.baken.ui.icons.LettaIcons
 
 /** Which side of an element a quick-create target sits on, and which way the new one goes. */
-enum class QuickCreateDirection(val dx: Float, val dy: Float, val label: String, internal val icon: ImageVector) {
+internal enum class QuickCreateDirection(val dx: Float, val dy: Float, val label: String, internal val icon: ImageVector) {
     UP(0f, -1f, "above", LettaIcons.ArrowUp),
     RIGHT(1f, 0f, "to the right", LettaIcons.ArrowForward),
     DOWN(0f, 1f, "below", LettaIcons.ArrowDown),
@@ -278,7 +278,7 @@ internal object CanvasQuickCreate {
 }
 
 /** What an arrow pulled out of a target can make where it is let go, in its menu's order. */
-enum class QuickCreateKind(val label: String) {
+internal enum class QuickCreateKind(val label: String) {
     SAME("Same as this"),
     RECTANGLE("Rectangle"),
     ROUNDED("Rounded rectangle"),

@@ -92,7 +92,6 @@ import io.ak1.drawbox.domain.model.arrowHeadDepth
 import io.ak1.drawbox.domain.model.arrowHeadSize
 import io.ak1.drawbox.domain.model.bounds
 import io.ak1.drawbox.domain.model.positions
-import io.ak1.drawbox.domain.model.controlPoint
 import io.ak1.drawbox.domain.model.distance
 import io.ak1.drawbox.domain.model.effectiveMode
 import io.ak1.drawbox.domain.model.hitTest
@@ -902,7 +901,9 @@ fun DrawBox(
             }) {
                 if (activeIds.isNotEmpty()) {
                     orderedElements.forEach { el ->
-                        if (el.id in activeIds && el.id !in hiddenElementIds) renderElement(el, pathCache, imageCache, textCache, textMeasurer, vp.scale, shapeTextFor(el))
+                        if (el.id in activeIds && el.id !in hiddenElementIds) {
+                            renderElement(el, pathCache, imageCache, textCache, textMeasurer, vp.scale, shapeTextFor(el))
+                        }
                     }
                 }
                 drawSelectionChrome(

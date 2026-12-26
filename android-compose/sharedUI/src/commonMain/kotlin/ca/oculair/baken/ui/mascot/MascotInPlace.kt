@@ -63,7 +63,7 @@ private const val LIVE_SWAP_MS = 220
  * mascot drawing carries it, so a test can check that two pictures of one agent agree without
  * reading pixels.
  */
-object MascotSemantics {
+internal object MascotSemantics {
     val Identity: SemanticsPropertyKey<MascotIdentity> = SemanticsPropertyKey("MascotIdentity")
     val Live: SemanticsPropertyKey<Boolean> = SemanticsPropertyKey("MascotLive")
 }

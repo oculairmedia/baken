@@ -35,7 +35,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 import ca.oculair.baken.ui.components.disclosure.LettaMenuIndicator
 
 /** Test tags of the drawer context card and its sheet. */
-object AgentContextTags {
+internal object AgentContextTags {
     const val CARD = "agent-context-card"
     const val CARD_MODEL = "agent-context-card-model"
     const val CARD_USAGE = "agent-context-card-usage"
@@ -58,7 +58,7 @@ object AgentContextTags {
  * model-and-context sheet (a bottom sheet on a phone, a popover beside the desktop sidebar).
  */
 @Composable
-fun AgentContextCard(model: AgentContextCardModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AgentContextCard(model: AgentContextCardModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val reducedMotion = LocalReducedMotion.current
     Surface(
         onClick = onClick,

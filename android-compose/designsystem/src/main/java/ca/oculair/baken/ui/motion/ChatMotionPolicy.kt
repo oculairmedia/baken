@@ -29,7 +29,7 @@ import ca.oculair.baken.ui.theme.LettaMotionTokens
  * Pre-allocated animation specs and tokens for chat activity motion semantics.
  * Top-level immutable references guarantee zero per-frame allocation during token lookup.
  */
-object ChatMotionTokens {
+internal object ChatMotionTokens {
     // -------------------------------------------------------------------------
     // 1. Running Cue (.4 shimmer, active task indicator)
     // -------------------------------------------------------------------------
@@ -134,7 +134,7 @@ object ChatMotionTokens {
  * Policy contract for active work / pulse / shimmer indicators (.4 shimmer).
  */
 @Immutable
-data class RunningCuePolicy(
+internal data class RunningCuePolicy(
     val spec: AnimationSpec<Float>,
     val minAlpha: Float,
     val maxAlpha: Float,
@@ -146,7 +146,7 @@ data class RunningCuePolicy(
  * Policy contract for timeline / activity item insertions (.5 timeline primitives).
  */
 @Immutable
-data class InsertionPolicy(
+internal data class InsertionPolicy(
     val enter: EnterTransition,
     val exit: ExitTransition,
     val sizeSpec: FiniteAnimationSpec<IntSize>,
@@ -156,7 +156,7 @@ data class InsertionPolicy(
  * Policy contract for card / tool detail expansion (.8 auto-expand/collapse).
  */
 @Immutable
-data class ExpansionPolicy(
+internal data class ExpansionPolicy(
     val enter: EnterTransition,
     val exit: ExitTransition,
     val sizeSpec: FiniteAnimationSpec<IntSize>,
@@ -166,7 +166,7 @@ data class ExpansionPolicy(
  * Policy contract for staged completion collapse of reasoning / tool blocks (.8 auto-expand/collapse).
  */
 @Immutable
-data class StagedCollapsePolicy(
+internal data class StagedCollapsePolicy(
     val enter: EnterTransition,
     val exit: ExitTransition,
     val sizeSpec: FiniteAnimationSpec<IntSize>,
@@ -176,7 +176,7 @@ data class StagedCollapsePolicy(
  * Policy contract for terminal content swap & typewriter reveals (.10 streaming markdown fade, .11 reasoning typewriter).
  */
 @Immutable
-data class TerminalSwapPolicy(
+internal data class TerminalSwapPolicy(
     val enter: EnterTransition,
     val exit: ExitTransition,
     val crossfadeSpec: FiniteAnimationSpec<Float>,
@@ -195,7 +195,7 @@ data class TerminalSwapPolicy(
  * Note: Outer LazyColumn item placement is unanimated; content text parsing is kept strictly separate from motion code.
  */
 @Stable
-interface ChatMotionPolicy {
+internal interface ChatMotionPolicy {
     val isReducedMotionEnabled: Boolean
     val runningCue: RunningCuePolicy
     val insertion: InsertionPolicy
@@ -297,6 +297,6 @@ private object ReducedChatMotionPolicy : ChatMotionPolicy {
  * Seamlessly integrates with [rememberReducedMotionEnabled].
  */
 @Composable
-fun rememberChatMotionPolicy(
+internal fun rememberChatMotionPolicy(
     reducedMotionEnabled: Boolean = rememberReducedMotionEnabled(),
 ): ChatMotionPolicy = ChatMotionPolicy.of(reducedMotionEnabled)

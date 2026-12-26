@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
  * series draws a hairline baseline instead of nothing so columns stay aligned.
  */
 @Composable
-fun FleetBarSpark(
+internal fun FleetBarSpark(
     values: List<Int>,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,

@@ -19,7 +19,7 @@ import ca.oculair.baken.data.plugin.runtimeview.RuntimeViewObject
  * must report recoverable failures; this is not an exception sandbox or a runtime code loader.
  */
 @Composable
-fun RuntimeObjectViewHost(
+internal fun RuntimeObjectViewHost(
     mountId: RuntimeViewMountId,
     value: RuntimeViewObject?,
     bindings: RuntimeViewBindings,

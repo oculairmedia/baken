@@ -146,7 +146,7 @@ private fun MemoryErrorBanner(message: String) {
  * [labels] entry, tagged by [tags], the [selected] one raised.
  */
 @Composable
-fun MemoryViewSwitch(labels: List<String>, tags: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun MemoryViewSwitch(labels: List<String>, tags: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     LettaChipTabRow {
         labels.forEachIndexed { index, label ->
             LettaChipTab(text = label, active = index == selected, onClick = { onSelect(index) }, modifier = Modifier.testTag(tags[index]))

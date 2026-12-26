@@ -107,7 +107,7 @@ fun LettaPageScaffold(
 }
 
 /** Defaults for [LettaPageScaffold]. */
-object LettaPageScaffoldDefaults {
+internal object LettaPageScaffoldDefaults {
     /**
      * The system bars and the display cutout, without the keyboard (the scaffold adds that when
      * `imeAware`). Zero on desktop and web, whose windows report no such insets.

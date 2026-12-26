@@ -47,7 +47,7 @@ import ca.oculair.baken.ui.shell.sidebar.shellConversationMenu
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags of the conversations page. */
-object ConversationsPageTags {
+internal object ConversationsPageTags {
     const val PAGE = "conversations-page"
     const val LIST = "conversations-page-list"
     /** The Active / Archived / All filter; each segment is tagged [filter]. */
@@ -69,7 +69,7 @@ object ConversationsPageTags {
  * row's refresh on a pointer host. [modifier] carries the host frame's insets.
  */
 @Composable
-fun ConversationsPage(state: ConversationsPageState, actions: ConversationsPageActions, modifier: Modifier = Modifier) {
+internal fun ConversationsPage(state: ConversationsPageState, actions: ConversationsPageActions, modifier: Modifier = Modifier) {
     Column(modifier.testTag(ConversationsPageTags.PAGE).padding(horizontal = LettaDimens.Space.md)) {
         val error = state.error
         when {
@@ -124,7 +124,8 @@ private fun ConversationsRosterList(
         RosterSpec(
             sections = sections,
             key = ShellConversationRowModel::id,
-            selection = RosterSelection(isSelected = ShellConversationRowModel::selected, onSelect = { panel.onConversationSelected(it.id) }),
+            selection = RosterSelection(isSelected = ShellConversationRowModel::selected,
+                onSelect = { panel.onConversationSelected(it.id) }),
             actions = RosterActions(
                 menu = { model, row ->
                     if (actions.browseOnly) emptyList()

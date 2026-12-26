@@ -9,7 +9,7 @@ import androidx.compose.runtime.Immutable
  * error colour.
  */
 @Immutable
-data class LettaRowLabel(
+internal data class LettaRowLabel(
     val title: String,
     val supporting: String? = null,
     val enabled: Boolean = true,

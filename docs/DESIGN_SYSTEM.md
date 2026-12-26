@@ -108,8 +108,7 @@ Dokka does not resolve to numbers are:
 - `listItemSupporting` → `bodySmall` Medium
 - `listItemMetadata` → `labelMedium` SemiBold
 - `listItemMetadataMonospace` → `labelMedium` SemiBold in **JetBrains Mono**
-- `dialogSectionHeading` → `labelLarge` SemiBold
-- `sectionTitle` → `titleSmallEmphasized`
+- `sectionTitle` → `titleSmallEmphasized` for section headings
 - `chatBubbleSender` → `labelMediumEmphasized`
 - `statValue` → `headlineMedium`
 
@@ -146,6 +145,9 @@ object initializers.
 - `typography.codeBlockFontSizeSp` 12, `codeBlockLineHeightSp` 16
 
 ## Design system rules (from AGENTS.md)
+
+- For contextual actions, follow `TouchComposerActionSheet`: `LettaPane` with `LettaPaneKind.Sheet` hosts Material 3 `ListItem` rows. The default sheet container uses `ModalBottomSheet`.
+- For settings switches, follow `SettingsSection`: `SettingsRow.Toggle` renders `LettaToggleRow`, or `LettaControlRow` with a `Switch` for provider settings.
 
 1. **Stable chrome, expressive content** — app bars/drawers are stable structure; rich emphasis and shared transitions belong on content surfaces (cards, rows, detail headers).
 2. **Fix geometry before tuning motion** — don't paper over layout bugs with animation tweaks.

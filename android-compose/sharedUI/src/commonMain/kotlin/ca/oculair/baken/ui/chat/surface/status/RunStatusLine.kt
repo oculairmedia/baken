@@ -99,7 +99,7 @@ internal val LocalRunStatusConversation = staticCompositionLocalOf<String?> { nu
  * Draws nothing when [status] has nothing to say, so it costs no space between turns.
  */
 @Composable
-fun RunStatusLine(
+internal fun RunStatusLine(
     status: RuntimeLiveStatus,
     modifier: Modifier = Modifier,
     companionShowing: Boolean = false,

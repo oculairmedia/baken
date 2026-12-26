@@ -50,7 +50,7 @@ import ca.oculair.baken.ui.shell.pages.channels.ChannelsPageSlots
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags of the Projects page. */
-object ProjectsPageTags {
+internal object ProjectsPageTags {
     const val PAGE = "projects-page"
     const val SEARCH = "projects-page-search"
     const val REFRESH = "projects-page-refresh"
@@ -66,11 +66,11 @@ object ProjectsPageTags {
 }
 
 /** How a project's chat opens: plainly, or straight into a bug report. */
-enum class ProjectChatIntent { Chat, BugReport }
+internal enum class ProjectChatIntent { Chat, BugReport }
 
 /** The list's actions: reload, search, open, pin, new project, and the chat a project opens. */
 @Immutable
-data class ProjectsListActions(
+internal data class ProjectsListActions(
     val onRefresh: () -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
     val onSelect: (ProjectKey?) -> Unit = {},
@@ -83,7 +83,7 @@ data class ProjectsListActions(
 
 /** The open project's actions. */
 @Immutable
-data class ProjectDetailActions(
+internal data class ProjectDetailActions(
     val onStartEdit: (ProjectKey) -> Unit = {},
     val onProvisionBeads: (ProjectKey) -> Unit = {},
     val onArchive: (ProjectKey) -> Unit = {},
@@ -92,14 +92,14 @@ data class ProjectDetailActions(
 
 /** The create / edit form's actions. */
 @Immutable
-data class ProjectEditorActions(
+internal data class ProjectEditorActions(
     val onDraftChange: (ProjectDraft) -> Unit = {},
     val onSubmit: () -> Unit = {},
     val onClose: () -> Unit = {},
 )
 
 @Immutable
-data class ProjectsPageActions(
+internal data class ProjectsPageActions(
     val list: ProjectsListActions = ProjectsListActions(),
     val detail: ProjectDetailActions = ProjectDetailActions(),
     val editor: ProjectEditorActions = ProjectEditorActions(),
@@ -109,7 +109,7 @@ data class ProjectsPageActions(
  * The page's actions over the shared [ProjectsPageController]: every host binds
  * the catalog the same way and only says where a project's chat opens ([onOpenChat]; null hides it).
  */
-fun ProjectsPageController.projectsPageActions(onOpenChat: ((ProjectSummary, ProjectChatIntent) -> Unit)?) = ProjectsPageActions(
+internal fun ProjectsPageController.projectsPageActions(onOpenChat: ((ProjectSummary, ProjectChatIntent) -> Unit)?) = ProjectsPageActions(
     list = ProjectsListActions(
         onRefresh = ::refresh,
         onQueryChange = ::setQuery,
@@ -144,7 +144,7 @@ fun ProjectsPageController.projectsPageActions(onOpenChat: ((ProjectSummary, Pro
  * [modifier] carries the host frame's insets; [slots] are the host's search field and refresh.
  */
 @Composable
-fun ProjectsPage(
+internal fun ProjectsPage(
     state: ProjectsPageState,
     actions: ProjectsPageActions,
     modifier: Modifier = Modifier,
@@ -242,7 +242,7 @@ private fun ProjectsNotice(message: String, onDismiss: () -> Unit) {
  * empty list or a failed load. [onOpenSettings] offers the way to another backend, when the host has one.
  */
 @Composable
-fun ProjectsUnavailable(onOpenSettings: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun ProjectsUnavailable(onOpenSettings: (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxSize().padding(LettaDimens.Space.lg).testTag(ProjectsPageTags.UNAVAILABLE),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
@@ -259,5 +259,6 @@ private const val SEARCH_PLACEHOLDER = "Search projects"
 private const val NEW_PROJECT = "New project"
 private const val DISMISS = "Dismiss"
 internal const val UNAVAILABLE_TITLE = "Projects need an Iroh host"
-private const val UNAVAILABLE_BODY = "Projects come from a VibeSync host relayed over Iroh. This backend has none: connect to an Iroh host to see its projects."
+private const val UNAVAILABLE_BODY =
+    "Projects come from a VibeSync host relayed over Iroh. This backend has none: connect to an Iroh host to see its projects."
 private const val OPEN_SETTINGS = "Open Settings"

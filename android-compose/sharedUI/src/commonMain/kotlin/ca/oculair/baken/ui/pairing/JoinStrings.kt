@@ -6,7 +6,7 @@ import ca.oculair.baken.data.pairing.join.ComparisonCode
 import ca.oculair.baken.data.pairing.join.machine.JoinRefusal
 
 /** Copy for signing a browser in by QR: the browser's card and the approving device's card. */
-object JoinStrings {
+internal object JoinStrings {
     // Browser.
     const val BROWSER_TITLE = "Sign in with your phone"
     const val BROWSER_STEPS =
@@ -76,7 +76,7 @@ object JoinStrings {
 }
 
 /** Test tags for the browser sign-in surfaces. */
-object JoinTags {
+internal object JoinTags {
     const val BROWSER_CARD = "join_browser_card"
     const val BROWSER_QR = "join_browser_qr"
     const val BROWSER_LINK = "join_browser_link"

@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 import kotlin.math.round
 
 @Stable
-class PinchScalePreviewController(
+internal class PinchScalePreviewController(
     private val minScale: Float,
     private val maxScale: Float,
     private val step: Float,

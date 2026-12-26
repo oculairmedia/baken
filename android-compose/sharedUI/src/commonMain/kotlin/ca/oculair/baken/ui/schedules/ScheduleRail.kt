@@ -57,20 +57,20 @@ import androidx.compose.ui.semantics.Role
 import ca.oculair.baken.ui.icons.LettaIcons
 
 /** What the schedules rail shows: the overview, one schedule's detail, or one run's detail. */
-sealed interface ScheduleRailState {
+internal sealed interface ScheduleRailState {
     data object Overview : ScheduleRailState
     data class Detail(val scheduleId: String) : ScheduleRailState
     data class Run(val run: ScheduleRun) : ScheduleRailState
 }
 
 /** Test tags of the schedules rail. */
-object ScheduleRailTags {
+private object ScheduleRailTags {
     const val ACTIVE_LIST = "schedule-rail-active"
 }
 
 /** What the rail draws from and asks its host to do. A null [onTogglePause] disables Pause / Resume. */
 @Immutable
-data class ScheduleRailParams(
+internal data class ScheduleRailParams(
     val rail: ScheduleRailState,
     val defs: List<ScheduleDef>,
     val defsById: Map<String, ScheduleDef>,
@@ -92,11 +92,12 @@ data class ScheduleRailParams(
  * on a phone, and [modifier] sizes it there.
  */
 @Composable
-fun ScheduleRail(params: ScheduleRailParams, modifier: Modifier = Modifier.fillMaxSize()) {
+internal fun ScheduleRail(params: ScheduleRailParams, modifier: Modifier = Modifier.fillMaxSize()) {
     Box(modifier.padding(LettaDimens.Space.lg)) {
         when (val rail = params.rail) {
             ScheduleRailState.Overview -> ScheduleOverviewRail(params)
-            is ScheduleRailState.Detail -> params.defsById[rail.scheduleId]?.let { ScheduleDetailRail(it, params) } ?: ScheduleOverviewRail(params)
+            is ScheduleRailState.Detail -> params.defsById[rail.scheduleId]
+                ?.let { ScheduleDetailRail(it, params) } ?: ScheduleOverviewRail(params)
             is ScheduleRailState.Run -> ScheduleRunDetailRail(rail.run, params)
         }
     }
@@ -104,7 +105,7 @@ fun ScheduleRail(params: ScheduleRailParams, modifier: Modifier = Modifier.fillM
 
 /** The 30-day stats, then every active schedule, the next one to fire picked out. */
 @Composable
-fun ScheduleOverviewRail(params: ScheduleRailParams) {
+private fun ScheduleOverviewRail(params: ScheduleRailParams) {
     val history = params.history
     Column(Modifier.fillMaxSize()) {
         RailLabel("OVERVIEW")
@@ -208,7 +209,8 @@ private fun NextRunContent(def: ScheduleDef, next: Instant?, now: Instant, zone:
 private fun ReliabilityBlock(reliability: ScheduleReliability) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         RailLabel("RELIABILITY", Modifier.weight(1f))
-        Text("${reliability.succeeded}/${reliability.total}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${reliability.succeeded}/${reliability.total}",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.height(LettaDimens.Space.sm))
     ReliabilityStrip(reliability.squares)
@@ -297,18 +299,19 @@ private fun RailLabel(text: String, modifier: Modifier = Modifier) {
 
 /** A labelled value under a hairline (cadence, agent, when). */
 @Composable
-fun ScheduleDefRow(label: String, value: String) {
+private fun ScheduleDefRow(label: String, value: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.sm)) {
         Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.customColors.onSurfaceMutedColor)
         Spacer(Modifier.height(LettaDimens.Space.hair))
         Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(LettaDimens.Space.sm))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = LettaDimens.Alpha.hairline)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant
+            .copy(alpha = LettaDimens.Alpha.hairline)))
     }
 }
 
 /** The rail's words, pure. */
-object ScheduleRailText {
+internal object ScheduleRailText {
     const val CONTROL_NOTE = "Run now needs a backend control endpoint (not available yet)."
 
     fun cadence(def: ScheduleDef): String =

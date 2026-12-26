@@ -22,4 +22,4 @@ fun rememberHostAppearanceSettings(appearance: HostAppearance, dynamicColorSuppo
  * Whether this OS offers the page its wallpaper's dynamic colours ([AppearanceSettings.dynamicColor]'s row
  * draws only where it does: Android 12 and later; the desktop and the browser have none).
  */
-expect fun wallpaperColoursSupported(): Boolean
+internal expect fun wallpaperColoursSupported(): Boolean

@@ -136,12 +136,12 @@ class ShellAdminPages(
     val plugins: ShellPageContent<ShellDestination.Plugins>? = null,
 )
 
-object ShellPageTags {
+internal object ShellPageTags {
     const val EMPTY = "shell_page_empty"
 }
 
 /** A destination nobody can draw here: an empty page rather than a crash. */
-val EmptyShellPage = ShellPageContent<ShellDestination> { _, modifier ->
+internal val EmptyShellPage = ShellPageContent<ShellDestination> { _, modifier ->
     Box(modifier.fillMaxSize().testTag(ShellPageTags.EMPTY))
 }
 
@@ -170,7 +170,7 @@ fun shellHomePage(
 }
 
 /** The shared Channels page. */
-fun shellChannelsPage(
+internal fun shellChannelsPage(
     state: ChannelsPageState,
     actions: ChannelsPageActions,
     options: ChannelsPageOptions = ChannelsPageOptions(),
@@ -179,7 +179,7 @@ fun shellChannelsPage(
 }
 
 /** The shared Skills page, opened on the destination's section (the Tools anchor). */
-fun shellSkillsPage(
+internal fun shellSkillsPage(
     state: SkillsPageState,
     actions: SkillsPageActions,
     options: SkillsPageOptions = SkillsPageOptions(),
@@ -193,7 +193,7 @@ fun shellSkillsPage(
 }
 
 /** The shared Schedules page. */
-fun shellSchedulesPage(
+internal fun shellSchedulesPage(
     state: SchedulesPageState,
     actions: SchedulesPageActions,
     options: SchedulesPageOptions = SchedulesPageOptions(),
@@ -202,7 +202,7 @@ fun shellSchedulesPage(
 }
 
 /** The shared Memory page: the block graph and the agent's files. */
-fun shellMemoryPage(binding: MemoryWorkspaceBinding) = ShellPageContent<ShellDestination.Memory> { _, modifier ->
+internal fun shellMemoryPage(binding: MemoryWorkspaceBinding) = ShellPageContent<ShellDestination.Memory> { _, modifier ->
     MemoryWorkspacePage(binding = binding, modifier = modifier)
 }
 
@@ -211,7 +211,7 @@ fun shellMemoryPage(binding: MemoryWorkspaceBinding) = ShellPageContent<ShellDes
  * whose chat page is its own container registers this only where a chat route has no agent. It is
  * a list, not the chat surface, so it rests below the floating chrome itself.
  */
-fun shellConversationsPage(
+internal fun shellConversationsPage(
     state: ConversationsPageState,
     actions: ConversationsPageActions,
 ) = ShellPageContent<ShellDestination.Chat> { _, modifier ->
@@ -224,7 +224,8 @@ fun shellSettingsPage(
     services: SettingsPageServices,
     onBack: (() -> Unit)? = null,
 ) = ShellPageContent<ShellDestination.Settings> { destination, modifier ->
-    SettingsPage(state = state.copy(section = destination.section ?: state.section), services = services, modifier = modifier, onBack = onBack)
+    SettingsPage(state = state.copy(section = destination.section ?: state.section),
+        services = services, modifier = modifier, onBack = onBack)
 }
 
 /**
@@ -232,7 +233,7 @@ fun shellSettingsPage(
  * host's editor for an agent id (null: a new agent), kept by the host for as long as it shows the page
  * (Android's view model, the desktop pane's composition); [options] wires the page for that editor.
  */
-class AgentEditorBinding(
+internal class AgentEditorBinding(
     val controller: @Composable (agentId: String?) -> AgentEditorController,
     val options: @Composable (agentId: String?, controller: AgentEditorController) -> AgentEditorPageOptions =
         { _, _ -> AgentEditorPageOptions() },
@@ -245,14 +246,14 @@ class AgentEditorBinding(
 val LocalShellPageFramed = staticCompositionLocalOf { false }
 
 /** The shared agent editor, for the destination's agent or a new one. */
-fun shellAgentEditorPage(binding: AgentEditorBinding) = ShellPageContent<ShellDestination.AgentEditor> { destination, modifier ->
+internal fun shellAgentEditorPage(binding: AgentEditorBinding) = ShellPageContent<ShellDestination.AgentEditor> { destination, modifier ->
     val controller = binding.controller(destination.agentId)
     val state by controller.state.collectAsState()
     AgentEditorPage(state = state, actions = controller, options = binding.options(destination.agentId, controller), modifier = modifier)
 }
 
 /** The shared run monitor; [slots] are the host's search field and refresh. */
-fun shellRunsPage(
+internal fun shellRunsPage(
     state: RunsPageState,
     actions: RunsPageActions,
     slots: ChannelsPageSlots = ChannelsPageSlots(),
@@ -261,7 +262,7 @@ fun shellRunsPage(
 }
 
 /** The shared starter templates. */
-fun shellTemplatesPage(state: AgentTemplatesState, actions: TemplatesPageActions) =
+internal fun shellTemplatesPage(state: AgentTemplatesState, actions: TemplatesPageActions) =
     ShellPageContent<ShellDestination.Templates> { _, modifier ->
         TemplatesPage(state = state, actions = actions, modifier = modifier)
     }
@@ -270,7 +271,7 @@ fun shellTemplatesPage(state: AgentTemplatesState, actions: TemplatesPageActions
  * The shared projects catalog. Projects ride an Iroh host's relay: a host
  * whose backend cannot list them binds [shellProjectsUnavailablePage] instead.
  */
-fun shellProjectsPage(
+internal fun shellProjectsPage(
     state: ProjectsPageState,
     actions: ProjectsPageActions,
     slots: ChannelsPageSlots = ChannelsPageSlots(),
@@ -279,17 +280,17 @@ fun shellProjectsPage(
 }
 
 /** The Projects destination on a backend without projects: says so, and why. */
-fun shellProjectsUnavailablePage(onOpenSettings: (() -> Unit)? = null) =
+internal fun shellProjectsUnavailablePage(onOpenSettings: (() -> Unit)? = null) =
     ShellPageContent<ShellDestination.Projects> { _, modifier ->
         ProjectsUnavailable(onOpenSettings = onOpenSettings, modifier = modifier)
     }
 
-fun ShellSkillsSection.toPageSection(): SkillsPageSection = when (this) {
+internal fun ShellSkillsSection.toPageSection(): SkillsPageSection = when (this) {
     ShellSkillsSection.Skills -> SkillsPageSection.Skills
     ShellSkillsSection.Tools -> SkillsPageSection.Tools
 }
 
-fun SkillsPageSection.toShellSection(): ShellSkillsSection = when (this) {
+internal fun SkillsPageSection.toShellSection(): ShellSkillsSection = when (this) {
     SkillsPageSection.Skills -> ShellSkillsSection.Skills
     SkillsPageSection.Tools -> ShellSkillsSection.Tools
 }

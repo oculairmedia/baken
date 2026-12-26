@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
  * Values are lifted from the two timelines this one replaces (desktop's message list and
  * Android's feature-chat list) so the shared page looks like what each platform shipped.
  */
-object ChatTimelineDimens {
+internal object ChatTimelineDimens {
     /** Top fade ramp: taller than the bottom so it reads under the header (desktop list). */
     val topFadeLength: Dp = 72.dp
 

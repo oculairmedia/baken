@@ -11,7 +11,7 @@ import androidx.compose.ui.input.pointer.pointerInput
  * opens a message's actions the way a desktop app does; touch keeps its long-press. The press is
  * consumed so it does not also reach the text selection underneath. Null [onClick] adds nothing.
  */
-fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier {
+internal fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier {
     if (onClick == null) return this
     return pointerInput(onClick) {
         awaitPointerEventScope {

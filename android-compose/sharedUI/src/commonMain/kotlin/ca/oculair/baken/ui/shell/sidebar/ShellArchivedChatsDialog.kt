@@ -28,7 +28,7 @@ import ca.oculair.baken.ui.host.LettaPaneKind
  * a restored chat leaves and the rows below glide up instead of jumping.
  */
 @Composable
-fun ShellArchivedChatsDialog(
+internal fun ShellArchivedChatsDialog(
     rows: List<ShellConversationRowModel>,
     onRestore: (String) -> Unit,
     onOpen: (String) -> Unit,

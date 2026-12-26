@@ -15,12 +15,12 @@ import ca.oculair.baken.ui.components.foundation.LettaChipTabRow
 import androidx.compose.ui.semantics.Role
 
 /** Test tags for the shared search's mode and role chips. */
-object LettaSearchChipTags {
+private object LettaSearchChipTags {
     fun chip(id: String): String = "letta-search-chip-$id"
 }
 
 /** Mode chips when the host supports more than one; role chips whenever the host searches messages. */
-fun messageSearchChipRows(
+internal fun messageSearchChipRows(
     capabilities: MessageSearchCapabilities,
     selection: MessageSearchSelection,
     onChange: (MessageSearchSelection) -> Unit,
@@ -34,7 +34,7 @@ fun messageSearchChipRows(
 }
 
 @Composable
-fun LettaSearchChipRows(rows: List<LettaSearchChipRow>, modifier: Modifier = Modifier) {
+internal fun LettaSearchChipRows(rows: List<LettaSearchChipRow>, modifier: Modifier = Modifier) {
     if (rows.isEmpty()) return
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.sm),

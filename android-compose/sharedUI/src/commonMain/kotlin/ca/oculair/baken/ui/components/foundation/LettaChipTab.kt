@@ -65,7 +65,7 @@ fun LettaChipTab(
  * sideways when the page is too narrow for every chip.
  */
 @Composable
-fun LettaChipTabRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+internal fun LettaChipTabRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(LettaSpaceTokens.sm),

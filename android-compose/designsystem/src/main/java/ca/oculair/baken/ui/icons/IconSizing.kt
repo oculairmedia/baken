@@ -3,7 +3,7 @@ package ca.oculair.baken.ui.icons
 import androidx.compose.ui.unit.Dp
 import ca.oculair.baken.ui.theme.tokens.LettaSpaceTokens
 
-object LettaIconSizing {
+internal object LettaIconSizing {
     val Toolbar: Dp = LettaSpaceTokens.xl
     val ListLeading: Dp = LettaSpaceTokens.xl
     val Inline: Dp = LettaSpaceTokens.lg

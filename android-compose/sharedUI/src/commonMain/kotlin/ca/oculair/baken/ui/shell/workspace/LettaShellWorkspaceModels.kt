@@ -24,7 +24,7 @@ import ca.oculair.baken.data.shell.layout.ShellLayoutConfigStore
 import ca.oculair.baken.data.repository.api.SubagentParentScope
 import ca.oculair.baken.data.shell.ShellDestination
 
-object LettaShellWorkspaceTags {
+internal object LettaShellWorkspaceTags {
     const val WORKSPACE = "shell-workspace"
     const val WIDE = "shell-workspace-wide"
     const val COMPACT = "shell-workspace-compact"

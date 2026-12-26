@@ -72,7 +72,7 @@ class ShellLibraryControllers(
 }
 
 /** The controllers over one graph generation; each is built from the shared controller classes. */
-object ShellLibraryFactory {
+internal object ShellLibraryFactory {
     fun memory(provider: ShellGraphProvider, scope: CoroutineScope): MemoryPageController =
         MemoryPageController.forSession(provider, scope, ShellPageErrors::memory)
 
@@ -193,7 +193,7 @@ private fun <T : AutoCloseable> StartedWhileComposed(controller: T, start: (T) -
  * set whenever the page opens or the agent changes.
  */
 @Composable
-fun ShellLibraryFocusEffects(controllers: ShellLibraryControllers, page: ShellPageKind, agent: AgentId?) {
+internal fun ShellLibraryFocusEffects(controllers: ShellLibraryControllers, page: ShellPageKind, agent: AgentId?) {
     LaunchedEffect(controllers.memory, page, agent) {
         if (page == ShellPageKind.Memory) controllers.memory.follow(agent)
     }

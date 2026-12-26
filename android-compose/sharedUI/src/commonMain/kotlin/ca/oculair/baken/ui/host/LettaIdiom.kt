@@ -17,7 +17,7 @@ import androidx.compose.runtime.remember
  * [pointer] is the platform's primary pointer, which the window root reports as [LettaHost.input];
  * [compact] is the workspace's own fold decision (below [ca.oculair.baken.ui.theme.LettaDimens.Pane.wideBreakpoint]).
  */
-fun lettaIdiom(pointer: LettaInput, compact: Boolean): LettaInput = if (compact) LettaInput.Touch else pointer
+internal fun lettaIdiom(pointer: LettaInput, compact: Boolean): LettaInput = if (compact) LettaInput.Touch else pointer
 
 /**
  * The platform's primary pointer, what a window root reports as [LettaHost.input]: Touch on
@@ -25,7 +25,7 @@ fun lettaIdiom(pointer: LettaInput, compact: Boolean): LettaInput = if (compact)
  * says right now (a phone or tablet browser is coarse; it follows the query's changes).
  */
 @Composable
-expect fun rememberPrimaryPointer(): LettaInput
+internal expect fun rememberPrimaryPointer(): LettaInput
 
 /**
  * Re-provides the host in effect with its input resolved by [lettaIdiom] for a window that is
@@ -48,4 +48,4 @@ fun ProvideLettaIdiom(compact: Boolean, content: @Composable () -> Unit) {
  * The shared page header ([ca.oculair.baken.ui.components.LettaPageHeader]) and the pages' own bars
  * read it, so a page on either one follows the rule without doing anything.
  */
-val LocalHostTitlesPage = compositionLocalOf { false }
+internal val LocalHostTitlesPage = compositionLocalOf { false }

@@ -40,7 +40,8 @@ import ca.oculair.baken.ui.components.foundation.LettaMenuEntry
 import ca.oculair.baken.ui.components.foundation.LettaMenuItem
 
 /**
- * The contextual bar that floats on the selection, the way Miro shows what applies to it: one master control ([CanvasPropertyControl]) for every colour and property of the
+ * The contextual bar that floats on the selection, the way Miro shows what applies to it: one master
+ * control ([CanvasPropertyControl]) for every colour and property of the
  * target, then ordering and delete for a drawn selection, or open-large and delete for the
  * active note or text element.
  *
@@ -49,7 +50,7 @@ import ca.oculair.baken.ui.components.foundation.LettaMenuItem
  * otherwise. With a [note] active the control edits the note instead.
  */
 @Composable
-fun CanvasSelectionBar(
+internal fun CanvasSelectionBar(
     state: ControlsBarState,
     properties: CanvasProperties,
     hasSelection: Boolean,
@@ -77,7 +78,8 @@ fun CanvasSelectionBar(
     ) {
         // Scrolls rather than clips when the board is narrower than the bar, as on a phone.
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+                .padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -233,7 +235,7 @@ private fun TextColourSwatches(text: ShapeTextActions) {
 }
 
 /** What the bar offers for the active note or text element, and what it knows about it. */
-class NoteBarActions(
+internal class NoteBarActions(
     val onOpen: () -> Unit,
     val onDelete: () -> Unit,
     val style: CanvasTextStyle?,

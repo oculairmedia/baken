@@ -8,7 +8,7 @@ import androidx.compose.runtime.Immutable
  * under the list and announced.
  */
 @Immutable
-data class LettaRadioChoice(
+internal data class LettaRadioChoice(
     val options: List<LettaChoiceOption>,
     val selected: String?,
     val enabled: Boolean = true,

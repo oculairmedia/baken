@@ -68,7 +68,7 @@ import ca.oculair.baken.ui.components.foundation.lettaClickable
 
 /** The mode's name as the picker and the settings show it. */
 @Composable
-fun AppServerPermissionMode.displayName(): String = stringResource(
+internal fun AppServerPermissionMode.displayName(): String = stringResource(
     when (this) {
         AppServerPermissionMode.Standard -> Res.string.composer_permission_mode_standard
         AppServerPermissionMode.AcceptEdits -> Res.string.composer_permission_mode_accept_edits
@@ -79,7 +79,7 @@ fun AppServerPermissionMode.displayName(): String = stringResource(
 
 /** One line on what the mode does. */
 @Composable
-fun AppServerPermissionMode.description(): String = stringResource(
+internal fun AppServerPermissionMode.description(): String = stringResource(
     when (this) {
         AppServerPermissionMode.Standard -> Res.string.composer_permission_mode_standard_hint
         AppServerPermissionMode.AcceptEdits -> Res.string.composer_permission_mode_accept_edits_hint

@@ -54,7 +54,7 @@ import ca.oculair.baken.ui.host.purpose.PanePurpose
 import ca.oculair.baken.ui.text.SeparateRootSelection
 
 /** The shared containers every host starts from. Platforms override single entries on [LettaHost]. */
-object LettaPaneDefaults {
+internal object LettaPaneDefaults {
     val Sheet: PaneContainer = { spec, content -> SheetContainer(spec, content) }
     val Popover: PaneContainer = { spec, content -> PopoverContainer(spec, content) }
     val Dialog: PaneContainer = { spec, content -> DialogContainer(spec, LettaDimens.Pane.modalWidth, LettaPaneTags.DIALOG, content) }
@@ -124,7 +124,7 @@ private fun MenuContainer(expanded: Boolean, spec: PaneSpec, content: @Composabl
  * Containers draw it inside their window; review renders draw it in place.
  */
 @Composable
-fun LettaDialogFrame(
+internal fun LettaDialogFrame(
     spec: PaneSpec,
     width: Dp = LettaDimens.Pane.modalWidth,
     tag: String = LettaPaneTags.DIALOG,
@@ -153,7 +153,7 @@ internal fun PaneSpec.keyDismiss(): (() -> Unit)? = onDismiss.takeIf { purpose.d
 
 /** A popover's visual frame: a compact raised card, sized by [PaneSpec.size] when given. */
 @Composable
-fun LettaPopoverFrame(spec: PaneSpec, content: @Composable ColumnScope.() -> Unit) {
+private fun LettaPopoverFrame(spec: PaneSpec, content: @Composable ColumnScope.() -> Unit) {
     val width = spec.size.width
     Surface(
         modifier = spec.modifier
@@ -179,7 +179,8 @@ private fun PaneTitle(title: String?) {
         text = title,
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(start = LettaDimens.Space.xl, end = LettaDimens.Space.xl, top = LettaDimens.Space.lg, bottom = LettaDimens.Space.md),
+        modifier = Modifier.padding(start = LettaDimens.Space.xl, end = LettaDimens.Space.xl,
+            top = LettaDimens.Space.lg, bottom = LettaDimens.Space.md),
     )
 }
 

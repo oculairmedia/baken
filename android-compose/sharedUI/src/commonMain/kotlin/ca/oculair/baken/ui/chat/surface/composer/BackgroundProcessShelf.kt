@@ -61,7 +61,7 @@ internal fun ComposerRunningTasks(model: ComposerModel, modifier: Modifier, onEm
 
 /** The shared composer shelf for active App Server `device_status.background_processes`. */
 @Composable
-fun BackgroundProcessShelf(
+internal fun BackgroundProcessShelf(
     processes: List<AppServerBackgroundProcess>,
     onStop: (String) -> Unit,
     modifier: Modifier = Modifier,

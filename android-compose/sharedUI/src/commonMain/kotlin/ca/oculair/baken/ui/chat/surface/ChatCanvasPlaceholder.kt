@@ -36,4 +36,4 @@ fun chatCanvasKey(conversationId: String?, generation: Long): String? =
     conversationId?.takeIf { it.isNotBlank() }?.let { "canvas:$generation:$it" }
 
 /** True while the chat page shows its board with the chat over it (canvas mode); the chat surface provides it to its board. */
-val LocalChatCanvasOnBoard = androidx.compose.runtime.compositionLocalOf { false }
+internal val LocalChatCanvasOnBoard = androidx.compose.runtime.compositionLocalOf { false }

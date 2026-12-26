@@ -42,7 +42,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** How a border beam moves. */
-enum class LettaBeamStyle {
+internal enum class LettaBeamStyle {
     /** A comet circling the whole border with a soft inner glow: cards, panels, the composer. */
     Orbit,
 
@@ -57,7 +57,7 @@ enum class LettaBeamStyle {
 }
 
 /** Which way an orbiting beam travels, judged along the top edge. */
-enum class LettaBeamDirection(internal val sign: Float) {
+internal enum class LettaBeamDirection(internal val sign: Float) {
     /** Left to right along the top edge. */
     Clockwise(1f),
 
@@ -77,7 +77,7 @@ enum class LettaBeamDirection(internal val sign: Float) {
  * @param direction which way an orbiting beam travels
  */
 @Immutable
-data class LettaBeamSpec(
+internal data class LettaBeamSpec(
     val colors: List<Color>,
     val shape: Shape,
     val style: LettaBeamStyle = LettaBeamStyle.Orbit,
@@ -85,7 +85,7 @@ data class LettaBeamSpec(
 )
 
 /** The theme's beam colours. */
-object LettaBeamDefaults {
+internal object LettaBeamDefaults {
     /** The colours for [tone], tail to head, read from the theme (except [LettaBeamTone.Spectrum]). */
     @Composable
     @ReadOnlyComposable
@@ -125,7 +125,7 @@ object LettaBeamDefaults {
  *
  * Ported from border-beam-android by ismnoiet (MIT, see sharedUI/THIRD_PARTY_LICENSES).
  */
-fun Modifier.lettaBorderBeam(spec: LettaBeamSpec, active: Boolean = true): Modifier =
+internal fun Modifier.lettaBorderBeam(spec: LettaBeamSpec, active: Boolean = true): Modifier =
     graphicsLayer() then BorderBeamElement(spec, active, 1f, 1f)
 
 internal fun Modifier.composerBorderBeam(spec: LettaBeamSpec, active: Boolean): Modifier =

@@ -205,7 +205,7 @@ private fun headerTitle(state: ShellWorkspaceHeaderState, dragLaneWidth: Dp): He
 
 /** The sidebar toggle (a panel glyph, not a hamburger). */
 @Composable
-fun ShellSidebarToggleButton(control: ShellSidebarControl, modifier: Modifier = Modifier) {
+internal fun ShellSidebarToggleButton(control: ShellSidebarControl, modifier: Modifier = Modifier) {
     val label = stringResource(if (control.collapsed) Res.string.shell_sidebar_show else Res.string.shell_sidebar_hide)
     val icon = if (control.collapsed) LettaIcons.PanelLeftOpen else LettaIcons.PanelLeftClose
     LocalLettaHost.current.tooltip(label) {

@@ -44,5 +44,3 @@ sealed interface ControlsBarIntent {
     data class SetStrokeEnabled(val enabled: Boolean) : ControlsBarIntent
     data class SetFillColor(val color: Color?) : ControlsBarIntent
 }
-
-typealias ControlsBarDispatch = (ControlsBarIntent) -> Unit

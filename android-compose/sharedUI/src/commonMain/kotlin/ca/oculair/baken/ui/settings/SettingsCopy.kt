@@ -3,13 +3,13 @@ package ca.oculair.baken.ui.settings
 import ca.oculair.baken.ui.notify.AgentNotificationsStrings
 
 /** A standard row's key, its label (1-3 words, sentence case) and its one-line helper (the effect, ~60 chars). */
-data class SettingsLabel(val key: String, val title: String, val helper: String? = null)
+internal data class SettingsLabel(val key: String, val title: String, val helper: String? = null)
 
 /**
  * The words of the Settings page's standard rows, in one place so the rows
  * and the page search read the same text. Nouns for settings, verbs for actions, no Enable/Disable.
  */
-object SettingsCopy {
+internal object SettingsCopy {
     val MODE = SettingsLabel(BackendSettingsTags.MODE, "Runtime")
     val STATUS = SettingsLabel(BackendSettingsTags.STATUS, "Status")
     val ADDRESS = SettingsLabel(BackendSettingsTags.SERVER_URL, "Host address")
@@ -37,7 +37,8 @@ object SettingsCopy {
     val PROVIDERS = SettingsLabel("providers-open", "Manage providers", "Accounts, API keys, voice and the models offered")
 
     val CLEAR_TOKEN = SettingsLabel(BackendSettingsTags.CLEAR_TOKEN, "Remove access token", "Deletes the saved token from this device")
-    val RESET_IDENTITY = SettingsLabel(BackendSettingsTags.RESET_IDENTITY, "Reset device identity", "Paired hosts must pair this device again")
+    val RESET_IDENTITY = SettingsLabel(BackendSettingsTags.RESET_IDENTITY,
+        "Reset device identity", "Paired hosts must pair this device again")
 
     const val SEARCH = "Search settings"
 

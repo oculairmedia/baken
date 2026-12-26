@@ -38,24 +38,20 @@ fun Color.complementary(): Color {
     return Color.hsl((hsl.hue + 180f).mod(360f), hsl.saturation, hsl.lightness, alpha)
 }
 
-val DarkSurface = Color(LettaColorTokens.DARK_SURFACE)
-val DarkSurfaceVariant = Color(LettaColorTokens.DARK_SURFACE_VARIANT)
-val DarkSurfaceContainer = Color(LettaColorTokens.DARK_SURFACE_CONTAINER)
-val DarkPrimary = Color(LettaColorTokens.DARK_PRIMARY)
-val DarkOnSurface = Color(LettaColorTokens.DARK_ON_SURFACE)
-val DarkOnSurfaceVariant = Color(LettaColorTokens.DARK_ON_SURFACE_VARIANT)
-val DarkError = Color(LettaColorTokens.DARK_ERROR)
-val DarkOnError = Color(LettaColorTokens.DARK_ON_ERROR)
-val DarkBackground = Color(LettaColorTokens.DARK_BACKGROUND)
+internal val DarkSurface = Color(LettaColorTokens.DARK_SURFACE)
+internal val DarkPrimary = Color(LettaColorTokens.DARK_PRIMARY)
+internal val DarkOnSurface = Color(LettaColorTokens.DARK_ON_SURFACE)
+internal val DarkOnSurfaceVariant = Color(LettaColorTokens.DARK_ON_SURFACE_VARIANT)
+internal val DarkError = Color(LettaColorTokens.DARK_ERROR)
+internal val DarkOnError = Color(LettaColorTokens.DARK_ON_ERROR)
 
-val LightSurface = Color(LettaColorTokens.LIGHT_SURFACE)
-val LightSurfaceVariant = Color(LettaColorTokens.LIGHT_SURFACE_VARIANT)
-val LightSurfaceContainer = Color(LettaColorTokens.LIGHT_SURFACE_CONTAINER)
-val LightPrimary = Color(LettaColorTokens.LIGHT_PRIMARY)
-val LightOnSurface = Color(LettaColorTokens.LIGHT_ON_SURFACE)
-val LightOnSurfaceVariant = Color(LettaColorTokens.LIGHT_ON_SURFACE_VARIANT)
-val LightError = Color(LettaColorTokens.LIGHT_ERROR)
-val LightOnError = Color(LettaColorTokens.LIGHT_ON_ERROR)
+internal val LightSurface = Color(LettaColorTokens.LIGHT_SURFACE)
+internal val LightSurfaceContainer = Color(LettaColorTokens.LIGHT_SURFACE_CONTAINER)
+internal val LightPrimary = Color(LettaColorTokens.LIGHT_PRIMARY)
+internal val LightOnSurface = Color(LettaColorTokens.LIGHT_ON_SURFACE)
+internal val LightOnSurfaceVariant = Color(LettaColorTokens.LIGHT_ON_SURFACE_VARIANT)
+internal val LightError = Color(LettaColorTokens.LIGHT_ERROR)
+internal val LightOnError = Color(LettaColorTokens.LIGHT_ON_ERROR)
 
 /** Light theme's `outlineVariant`: the outline at hairline strength, a hairline, not text. */
 internal const val LIGHT_OUTLINE_VARIANT_ALPHA = 0.45f

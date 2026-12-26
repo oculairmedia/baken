@@ -15,7 +15,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaControlTokens
  * a chevron that expands or collapses content in place, use DisclosureChevron.
  */
 @Composable
-fun LettaNavChevron(modifier: Modifier = Modifier) {
+internal fun LettaNavChevron(modifier: Modifier = Modifier) {
     LettaIcon(
         LettaIcons.ChevronRight,
         contentDescription = null,

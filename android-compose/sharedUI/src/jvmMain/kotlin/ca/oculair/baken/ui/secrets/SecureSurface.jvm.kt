@@ -16,8 +16,8 @@ import ca.oculair.baken.data.secrets.client.SecureSurfaceCapabilities
  * explicit reveal toggle is on. Answers [SecureSurfaceCapabilities.SharedOnly] and changes nothing.
  */
 @Composable
-actual fun SecureSurfaceEffect(): SecureSurfaceCapabilities = SecureSurfaceCapabilities.SharedOnly
+internal actual fun SecureSurfaceEffect(): SecureSurfaceCapabilities = SecureSurfaceCapabilities.SharedOnly
 
 /** Desktop: no input method hook exists, so this only draws [content]. */
 @Composable
-actual fun SecureTextInput(content: @Composable () -> Unit) = content()
+internal actual fun SecureTextInput(content: @Composable () -> Unit) = content()

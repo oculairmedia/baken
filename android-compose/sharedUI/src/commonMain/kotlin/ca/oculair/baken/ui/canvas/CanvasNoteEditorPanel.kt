@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.foundation.text.BasicTextField
 import ca.oculair.baken.ui.text.SpellcheckTextField
@@ -47,7 +46,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import ca.oculair.baken.data.canvas.CanvasSceneDocument
 import ca.oculair.baken.data.canvas.CanvasSession
 import ca.oculair.baken.data.canvas.CanvasTextStyle
@@ -69,7 +67,7 @@ import ca.oculair.baken.ui.components.foundation.LettaMenuEntry
 import ca.oculair.baken.ui.components.foundation.LettaMenuItem
 
 /** What the opened note offers beyond its own text: the board's undo, copying and removing it. */
-class NoteEditorActions(
+internal class NoteEditorActions(
     val canUndo: Boolean,
     val canRedo: Boolean,
     val onUndo: () -> Unit,
@@ -92,7 +90,7 @@ private enum class NoteFoot { ICONS, COLOURS, FORMAT }
  * writes the document.
  */
 @Composable
-fun CanvasNoteEditorPanel(
+internal fun CanvasNoteEditorPanel(
     session: CanvasSession,
     document: CanvasSceneDocument,
     onClose: () -> Unit,
@@ -148,11 +146,20 @@ fun CanvasNoteEditorPanel(
         }
         return
     }
+    FloatingNoteEditor(modifier.fillMaxSize().canvasChrome(chromeRegions), background, insets, onClose, editor)
+}
+
+@Composable
+private fun FloatingNoteEditor(
+    modifier: Modifier,
+    background: Color,
+    insets: WindowInsets,
+    onClose: () -> Unit,
+    editor: @Composable () -> Unit,
+) {
     Box(
         modifier = modifier
-            .fillMaxSize()
-            .canvasChrome(chromeRegions)
-            .background(if (compact) background else BottomSheetDefaults.ScrimColor)
+            .background(BottomSheetDefaults.ScrimColor)
             // A tap on the scrim closes; taps on the note stay in the note.
             .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) },
         contentAlignment = Alignment.Center,
@@ -162,21 +169,14 @@ fun CanvasNoteEditorPanel(
                 .fillMaxSize()
                 // Clear of the system bars, and of the keyboard, which the foot bar rides on.
                 .windowInsetsPadding(insets)
-                .then(
-                    if (compact) {
-                        Modifier
-                    } else {
-                        Modifier
-                            .padding(horizontal = LettaDimens.Space.xl, vertical = NOTE_EDITOR_VERTICAL_MARGIN)
-                            .widthIn(max = NOTE_EDITOR_MAX_WIDTH)
-                    },
-                )
+                .padding(horizontal = LettaDimens.Space.xl, vertical = NOTE_EDITOR_VERTICAL_MARGIN)
+                .widthIn(max = NOTE_EDITOR_MAX_WIDTH)
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) }
                 .semantics { contentDescription = "Note editor" },
-            shape = if (compact) RectangleShape else MaterialTheme.shapes.large,
+            shape = MaterialTheme.shapes.large,
             color = background,
-            tonalElevation = if (compact) 0.dp else LettaDimens.Space.xs,
-            shadowElevation = if (compact) 0.dp else LettaDimens.Space.md,
+            tonalElevation = LettaDimens.Space.xs,
+            shadowElevation = LettaDimens.Space.md,
         ) {
             editor()
         }
@@ -200,7 +200,8 @@ private fun NoteTitleField(session: CanvasSession, document: CanvasSceneDocument
         }
     }
     val style = NoteTitleTextStyle.merge(TextStyle(color = onCard))
-    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) LettaDimens.Space.lg else LettaDimens.Space.xl + LettaDimens.Space.xs)) {
+    Box(modifier = Modifier.fillMaxWidth()
+        .padding(horizontal = if (compact) LettaDimens.Space.lg else LettaDimens.Space.xl + LettaDimens.Space.xs)) {
         if (title.isEmpty()) {
             Text("Title", style = style, color = onCard.copy(alpha = NOTE_TITLE_PLACEHOLDER_ALPHA))
         }

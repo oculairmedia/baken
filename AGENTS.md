@@ -425,7 +425,7 @@ before changing widget payloads, catalog IDs, bindings, or renderer dispatch.
 - Use **chips** for filters, tags, or multi-select style controls.
 - Use **input chips** for user-added items such as editable tags or removable selections.
 - Use **assist chips** for read-only metadata or lightweight status labels.
-- Use **bottom sheets** / `ActionSheet` for contextual and destructive action menus.
+- Use `LettaPane` with `LettaPaneKind.Sheet` for contextual and destructive action menus.
 - Use **dialogs** / sharedUI `LettaConfirmPane` (or `LettaAlertPane`) for confirmation and blocking decisions.
 - Use **switches** for direct on/off settings, not for choosing between multiple modes.
 - Use **cards** and **surfaces** to communicate emphasis and hierarchy, not arbitrary decoration.
@@ -454,7 +454,7 @@ before changing widget payloads, catalog IDs, bindings, or renderer dispatch.
 
 #### Sheets, drawers, and contextual surfaces
 
-- Use Material components such as `ModalBottomSheet`, `ActionSheet`, `ModalNavigationDrawer`, and dialogs for container motion instead of hand-rolled enter/exit animation.
+- Use Material components such as the default sheet pane’s `ModalBottomSheet`, `ModalNavigationDrawer`, and dialogs for container motion instead of hand-rolled enter/exit animation.
 - Let container components own their default motion unless a reusable design-system wrapper needs a documented adjustment.
 - Contextual actions should appear from sheets or menus, not from bespoke animated overlays.
 
@@ -545,7 +545,7 @@ Do not duplicate these — use `MaterialTheme.customColors.warningContainerColor
 
 - Before inventing a new UI pattern, search for an existing implementation in the repo and reuse/adapt it.
 - New portable UI foundations belong in `android-compose/sharedUI/commonMain`; `android-compose/designsystem` retains Android-specific components and legacy adapters.
-- Current reusable foundations include `ActionSheet`, sharedUI `LettaConfirmPane`, `LettaEmptyState`, `LettaInlineError`, the `ui.components.foundation` components, themed top-bar defaults, and the shared design-system theme layer.
+- Current reusable foundations include sharedUI `LettaToggleRow`, `LettaPane`, `LettaConfirmPane`, `LettaEmptyState`, `LettaInlineError`, the `ui.components.foundation` components, themed top-bar defaults, and the shared design-system theme layer.
 
 ### 9. Design-system direction issues
 
@@ -554,37 +554,6 @@ Do not duplicate these — use `MaterialTheme.customColors.warningContainerColor
 - `letta-mobile-pkzn` — Define motion and navigation transition policy
 - `letta-mobile-ns9n` — Standardize selection and emphasis components
 - `letta-mobile-k8x0` — Introduce tertiary color role across app UI
-
-### 10. Historical Android design-system migration checklist
-
-This list predates the shared UI hard cut. Many named screens were removed; it is a record of earlier targets, not instructions to restore them. Apply the component semantics to current shared pages instead.
-
-- **ActionSheet targets**
-  - `FolderAdminScreen`, `ProviderAdminScreen`, `IdentityListScreen`, and other admin list cards with inline edit/delete icon rows should converge on an overflow or long-press `ActionSheet` for contextual actions.
-  - Detail screens that currently expose multiple secondary actions inside dialogs should prefer `ActionSheet` when the action set is contextual rather than confirmational.
-- **ConfirmDialog / TextInputDialog targets** (both components have since been deleted; use sharedUI `LettaConfirmPane` / `LettaAlertPane`)
-  - Use `ConfirmDialog` for dismissible error/info dialogs only when the interaction is a single acknowledge/confirm step; keep destructive confirmations on `ConfirmDialog` rather than raw `AlertDialog`.
-  - Use `TextInputDialog` for single-field rename/create flows before reaching for raw `AlertDialog`.
-  - Multi-field editor flows such as `FolderAdminScreen`, `ProviderAdminScreen`, `ScheduleListScreen`, `EditAgentScreen`, `McpScreen`, and `AgentListScreen` should converge on reusable dialog wrappers instead of bespoke `AlertDialog` forms over time.
-- **FormItem targets**
-  - `AgentListScreen` create/import dialogs and `ScheduleListScreen` create dialog should use `FormItem` for label + helper + switch rows.
-  - `McpScreen` server form, `ProviderAdminScreen` editor dialog, `FolderAdminScreen` editor dialog, and `EditAgentScreen` block/tag sections are the next targets for `FormItem` adoption.
-- **CardGroup targets**
-  - `ConfigScreen` and `AgentSettingsScreen` are the reference implementations.
-  - Grouped admin/detail surfaces in `FolderAdminScreen`, `ProviderAdminScreen`, `IdentityListScreen`, `ArchiveAdminScreen`, `McpServerToolsScreen`, `RunMonitorScreen`, `JobMonitorScreen`, `MessageBatchMonitorScreen`, and `ToolDetailScreen` should migrate from flat `Column` dialog bodies toward `CardGroup` sections.
-- Confirm a target exists before applying this historical checklist. Prefer sharedUI primitives for current shared pages.
-
-### 11. Historical old-style screen audit
-
-The screen names below describe the earlier Android tree. Current ownership is the sharedUI shell/page tree; this list does not certify that these surfaces still exist.
-
-- Most primary screens already use `LettaTopBarDefaults` plus the standardized `Scaffold` / top-bar shell. Treat shell migration as largely complete.
-- Remaining modernization work is concentrated in **dialogs, pickers, and admin/detail surfaces**, not the screen chrome itself.
-- The highest-value remaining targets are:
-  - `ToolPickerDialog`, `CreateToolDialog`, `BlockPickerDialog` — migrate bespoke dialog bodies toward reusable dialog wrappers and semantic typography.
-  - `FolderAdminScreen`, `ProviderAdminScreen`, `GroupAdminScreen`, `IdentityListScreen`, `ArchiveAdminScreen`, `McpServerToolsScreen`, `ToolDetailScreen` — replace flat detail columns and raw dialogs with `CardGroup`, `ConfirmDialog`, `TextInputDialog`, and `ActionSheet` where semantics match.
-  - `EditAgentScreen`, `ScheduleListScreen`, `McpScreen`, `AgentListScreen` — continue migrating multi-field forms toward `FormItem` and reusable dialog structure.
-- When auditing a screen now, prioritize: (1) raw `AlertDialog` replacement, (2) grouped detail surfaces, (3) semantic typography, and only then shell-level chrome changes.
 
 ## Cursor Cloud specific instructions
 

@@ -14,7 +14,7 @@ import ca.oculair.baken.data.model.AgentId
  * rest. The previous agent is let go when focus moves.
  */
 @Composable
-fun DriveMascotStage(selectedAgent: AgentId?, agentPaneVisible: Boolean) {
+internal fun DriveMascotStage(selectedAgent: AgentId?, agentPaneVisible: Boolean) {
     val selectedAgentId = selectedAgent?.value
     val transport = LocalMascotTransport.current
     var placedAgent by remember { mutableStateOf<String?>(null) }

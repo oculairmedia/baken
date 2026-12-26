@@ -44,5 +44,5 @@ private val errorTexts = mapOf(
 )
 
 /** The plain-language sentence for a voice failure [code]; shared by the strip and the Voice settings. */
-fun voiceErrorText(code: VoiceErrorCode): StringResource = errorTexts[code]
+internal fun voiceErrorText(code: VoiceErrorCode): StringResource = errorTexts[code]
     ?: if (code in audioFailures) Res.string.voice_error_audio else Res.string.voice_error_generic

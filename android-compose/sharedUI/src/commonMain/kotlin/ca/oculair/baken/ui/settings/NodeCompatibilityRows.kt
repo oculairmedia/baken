@@ -20,14 +20,14 @@ import ca.oculair.baken.data.settings.SettingsStatus
 import ca.oculair.baken.data.settings.SettingsTone
 
 /** The Backend section's row key for the connected node's compatibility. */
-const val NODE_COMPATIBILITY_KEY: String = "backend-node"
+private const val NODE_COMPATIBILITY_KEY: String = "backend-node"
 
 /**
  * The connected node's version handshake: runs once each time the host hands the page an admin_rpc
  * to a newly connected host ([rpc]) or the [connection] changes, and is null while there is none or before it answers.
  */
 @Composable
-fun rememberNodeHandshake(rpc: NodeInfoRpc?, connection: BackendConnectionStatus? = null): NodeHandshakeResult? {
+internal fun rememberNodeHandshake(rpc: NodeInfoRpc?, connection: BackendConnectionStatus? = null): NodeHandshakeResult? {
     var result by remember(rpc, connection) { mutableStateOf<NodeHandshakeResult?>(null) }
     LaunchedEffect(rpc, connection) {
         result = rpc?.let { NodeHandshake(it).run() }
@@ -36,11 +36,11 @@ fun rememberNodeHandshake(rpc: NodeInfoRpc?, connection: BackendConnectionStatus
 }
 
 /** The handshake as the Backend section's Node row: a status in words and tone, and why. */
-fun NodeHandshakeResult.settingsRow(): SettingsRow.Status =
+internal fun NodeHandshakeResult.settingsRow(): SettingsRow.Status =
     SettingsRow.Status(NODE_COMPATIBILITY_KEY, "Node", settingsStatus(), settingsHelper())
 
 /** The Node row's status: never colour alone. */
-fun NodeHandshakeResult.settingsStatus(): SettingsStatus = when (this) {
+internal fun NodeHandshakeResult.settingsStatus(): SettingsStatus = when (this) {
     NodeHandshakeResult.Legacy -> SettingsStatus("Not checked")
     is NodeHandshakeResult.Failed -> SettingsStatus("Not checked", SettingsTone.Warning)
     is NodeHandshakeResult.Checked -> when (compatibility.availability) {
@@ -52,7 +52,7 @@ fun NodeHandshakeResult.settingsStatus(): SettingsStatus = when (this) {
 }
 
 /** The Node row's helper: the versions when compatible, otherwise every reason. */
-fun NodeHandshakeResult.settingsHelper(): String = when (this) {
+internal fun NodeHandshakeResult.settingsHelper(): String = when (this) {
     NodeHandshakeResult.Legacy -> "This node does not report its version yet."
     is NodeHandshakeResult.Failed -> message
     is NodeHandshakeResult.Checked -> compatibility.helper()
@@ -65,7 +65,7 @@ private fun NodeCompatibility.helper(): String {
 }
 
 /** One reason as a sentence a person can act on: what differs, this side's value and the node's. */
-fun NodeIncompatibility.sentence(): String = when (kind) {
+private fun NodeIncompatibility.sentence(): String = when (kind) {
     NodeIncompatibilityKind.SCHEMA -> "The node speaks node info $actual; this app reads $expected. Update the older one."
     NodeIncompatibilityKind.STORE_FORMAT -> "Store format $actual on the node, $expected here: agents can't move or replicate."
     NodeIncompatibilityKind.LETTA_CODE -> runtimeReason("letta-code version")

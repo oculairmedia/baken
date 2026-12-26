@@ -26,7 +26,7 @@ import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 
 /** Test tags of the per-agent notification section. */
-object AgentNotificationsTags {
+internal object AgentNotificationsTags {
     const val SECTION = "agent-notifications-section"
     const val SWITCH = "agent-notifications-switch"
     const val CAPTION = "agent-notifications-caption"
@@ -40,7 +40,7 @@ object AgentNotificationsTags {
 val LocalAttentionPrefs = staticCompositionLocalOf<AttentionPrefsRepository?> { null }
 
 /** The section's words, in one place. */
-object AgentNotificationsStrings {
+internal object AgentNotificationsStrings {
     const val TITLE = "Notifications"
     const val TOGGLE = "Notify me about this agent"
     const val ON_CAPTION = "Approval requests and finished replies notify you while you're away."
@@ -55,7 +55,7 @@ object AgentNotificationsStrings {
  * now; its height change animates unless the person prefers reduced motion.
  */
 @Composable
-fun AgentNotificationsSection(prefs: AttentionPrefsRepository, agentId: String, modifier: Modifier = Modifier) {
+internal fun AgentNotificationsSection(prefs: AttentionPrefsRepository, agentId: String, modifier: Modifier = Modifier) {
     val current by prefs.prefs.collectAsState()
     val notifying = !current.isMuted(agentId)
     val reducedMotion = LocalReducedMotion.current
@@ -93,7 +93,7 @@ fun AgentNotificationsSection(prefs: AttentionPrefsRepository, agentId: String, 
 
 /** The global switch for approval notifications, for a host's notification settings. */
 @Composable
-fun ApprovalNotificationsSwitch(prefs: AttentionPrefsRepository, modifier: Modifier = Modifier) {
+internal fun ApprovalNotificationsSwitch(prefs: AttentionPrefsRepository, modifier: Modifier = Modifier) {
     val current by prefs.prefs.collectAsState()
     Row(
         modifier = modifier.fillMaxWidth(),

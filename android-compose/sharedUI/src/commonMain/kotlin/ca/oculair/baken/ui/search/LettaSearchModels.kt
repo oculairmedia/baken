@@ -156,8 +156,8 @@ data class LettaSearchConfig(
      *
      * MUST be false inside a `DropdownMenu`: a menu sizes its content by
      * intrinsic width, and lazy layouts refuse to answer an intrinsic
-     * measurement, so a LazyColumn inside one collapses. [LettaSearchDropdownContent]
-     * sets this for you. Every other host should leave it true — the command
+     * measurement, so a LazyColumn inside one collapses.
+     * Every other host should leave it true — the command
      * palette and Home both list hundreds of rows.
      */
     val lazyResults: Boolean = true,

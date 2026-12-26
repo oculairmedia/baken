@@ -5,7 +5,7 @@ import androidx.compose.ui.geometry.Size
 import io.ak1.drawbox.presentation.viewmodel.DrawBoxController
 
 /** An image made ready for the board: re-encoded, no larger than it needs to be, with its size. */
-class CanvasImage(val bytes: ByteArray, val width: Int, val height: Int)
+internal class CanvasImage(val bytes: ByteArray, val width: Int, val height: Int)
 
 /**
  * [bytes] (any format the platform decodes) made ready for the board, or null if they are not an

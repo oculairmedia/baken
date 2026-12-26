@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * a sheet on a phone and a dialog on a pointer window.
  */
 @Composable
-fun ModelPickerHost(binding: ModelPickerBinding, selectedValue: String?) {
+internal fun ModelPickerHost(binding: ModelPickerBinding, selectedValue: String?) {
     ModelPickerHost(binding, selectedValue, effort = null)
 }
 

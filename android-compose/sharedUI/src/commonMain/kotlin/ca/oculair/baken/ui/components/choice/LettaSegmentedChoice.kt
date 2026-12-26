@@ -12,7 +12,7 @@ import androidx.compose.runtime.Immutable
  * inset in each segment, so a few short labels show whole where the default would cut them short.
  */
 @Immutable
-data class LettaSegmentedChoice(
+internal data class LettaSegmentedChoice(
     val segments: List<LettaSegment>,
     val selected: String,
     val enabled: Boolean = true,

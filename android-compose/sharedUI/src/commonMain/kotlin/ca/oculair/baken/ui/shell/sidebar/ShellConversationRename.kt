@@ -7,7 +7,7 @@ import ca.oculair.baken.ui.components.list.RosterRenameField
 import ca.oculair.baken.ui.components.list.RosterRenameRequest
 
 /** Test tags of the conversation row's rename and pin. */
-object ShellConversationTags {
+internal object ShellConversationTags {
     const val RENAME_FIELD = "shell_conversation_rename"
     const val PINNED = "shell_conversation_pinned"
     const val SETTLED = "shell_conversation_settled"
@@ -22,7 +22,7 @@ internal const val CHAT_NAME_PLACEHOLDER = "Chat name"
  * ([RosterRenameField]) with the chat's placeholder and tag.
  */
 @Composable
-fun ShellConversationRenameField(
+internal fun ShellConversationRenameField(
     title: String,
     onRename: (String) -> Unit,
     onDone: () -> Unit,

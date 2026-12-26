@@ -24,7 +24,7 @@ import io.ak1.drawbox.domain.model.Element
  * the value straight to `quadraticTo`), which is exactly what Kuiver's `controlPoint` is, so the
  * two meet without conversion.
  */
-enum class CanvasConnectorShape {
+internal enum class CanvasConnectorShape {
     /** Two points, no bend. */
     STRAIGHT,
 
@@ -33,7 +33,7 @@ enum class CanvasConnectorShape {
 }
 
 /** A connector's endpoints and its control point; [bend] is [Offset.Zero] for a straight run. */
-data class CanvasConnectorGeometry(val points: List<Offset>, val bend: Offset)
+internal data class CanvasConnectorGeometry(val points: List<Offset>, val bend: Offset)
 
 /**
  * The geometry for a connector running [from] to [to].
@@ -42,7 +42,7 @@ data class CanvasConnectorGeometry(val points: List<Offset>, val bend: Offset)
  * clear of a node — measured, since they are unnamed in the published artifact. Our connectors
  * already stop on the note's edge anchor, so they are off: no inset, no shortened line.
  */
-fun connectorGeometry(from: Offset, to: Offset, shape: CanvasConnectorShape): CanvasConnectorGeometry =
+internal fun connectorGeometry(from: Offset, to: Offset, shape: CanvasConnectorShape): CanvasConnectorGeometry =
     when (shape) {
         CanvasConnectorShape.STRAIGHT -> CanvasConnectorGeometry(listOf(from, to), Offset.Zero)
         CanvasConnectorShape.CURVED -> CanvasConnectorGeometry(
@@ -55,5 +55,5 @@ fun connectorGeometry(from: Offset, to: Offset, shape: CanvasConnectorShape): Ca
  * How this connector is currently drawn. A bend of [Offset.Zero] is DrawBox's own "straight",
  * so the shape is read off the element rather than stored beside it.
  */
-fun Element.Shape.connectorShape(): CanvasConnectorShape =
+internal fun Element.Shape.connectorShape(): CanvasConnectorShape =
     if (bend == Offset.Zero) CanvasConnectorShape.STRAIGHT else CanvasConnectorShape.CURVED
