@@ -80,7 +80,7 @@ abstract class DocumentStoreContract<Id, D : DocumentSnapshot<Id>> {
     }
 }
 
-class MarkdownInMemoryStoreContractTest : DocumentStoreContract<MarkdownDocId, MarkdownDocument>() {
+internal class MarkdownInMemoryStoreContractTest : DocumentStoreContract<MarkdownDocId, MarkdownDocument>() {
     override suspend fun newStore(): DocumentStore<MarkdownDocId, MarkdownDocument> = InMemoryDocumentStore()
 
     override fun document(key: String, revision: Long, updatedAtEpochMs: Long, payload: String) =

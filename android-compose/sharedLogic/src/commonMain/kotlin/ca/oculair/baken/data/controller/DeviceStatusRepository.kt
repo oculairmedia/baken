@@ -20,7 +20,7 @@ private interface DeviceStatusRepository {
 }
 
 /** Thread-safe default in-memory implementation of [DeviceStatusRepository]. */
-private class DefaultDeviceStatusRepository : DeviceStatusRepository {
+internal class DefaultDeviceStatusRepository : DeviceStatusRepository {
     private val mutex = SynchronizedObject()
     private val flows = mutableMapOf<AppServerRuntimeScope, MutableStateFlow<AppServerDeviceStatusSnapshot?>>()
 

@@ -48,6 +48,15 @@ internal suspend fun mergeOwnedTerminal(
     if (!owner.owns(incoming)) return TerminalEvidenceDecision.Unavailable("ownership_unproven")
     val body = reader.read(scope, owner, maxBytes)
         ?: return TerminalEvidenceDecision.Unavailable("body_unavailable")
+    return settleLoadedBody(scope, owner, body, incoming)
+}
+
+private fun settleLoadedBody(
+    scope: TimelineScope,
+    owner: TerminalOwnershipEvidence,
+    body: TimelineEvent.Confirmed,
+    incoming: TimelineEvent.Confirmed,
+): TerminalEvidenceDecision {
     if (body.messageType != TimelineMessageType.ASSISTANT ||
         body.otid != owner.otid || body.serverId != owner.serverId ||
         body.runId != owner.runId || body.seqId != owner.seqId

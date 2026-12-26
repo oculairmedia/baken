@@ -162,7 +162,7 @@ internal data class WakeAssetRequest(
 
 /** One `admin_rpc_stream` frame of `voice.v2.wake.asset`. Prints no bytes. */
 @Serializable
-private data class WakeAssetFrame(
+internal data class WakeAssetFrame(
     /** The frame type, `admin_rpc_stream`. */
     @SerialName("type") val type: String = "admin_rpc_stream",
     /** The request this frame belongs to. */
