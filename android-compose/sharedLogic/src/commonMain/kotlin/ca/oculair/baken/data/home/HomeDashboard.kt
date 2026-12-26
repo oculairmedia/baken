@@ -76,7 +76,7 @@ data class PinnedAgentNames(
  * host cannot open them); an agent [names] cannot name is an orphan from another backend and is
  * hidden too (its key stays stored, so switching back restores it).
  */
-fun resolvePinnedItems(
+internal fun resolvePinnedItems(
     keys: List<String>,
     names: PinnedAgentNames,
     availableShortcuts: Set<HomeShortcut> = HomeShortcut.entries.toSet(),
@@ -175,7 +175,7 @@ data class HomeSearchState(
 }
 
 /** The local (instant) part of Home search over [catalog]. */
-fun searchHomeCatalog(catalog: HomeSearchCatalog, query: String): HomeSearchState {
+internal fun searchHomeCatalog(catalog: HomeSearchCatalog, query: String): HomeSearchState {
     if (query.isBlank()) return HomeSearchState(query = query)
     val needle = query.trim().lowercase()
     fun String?.hit(): Boolean = this?.lowercase()?.contains(needle) == true

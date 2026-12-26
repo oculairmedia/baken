@@ -22,16 +22,16 @@ import kotlinx.datetime.toLocalDateTime
  */
 
 /** Number of trailing days the fleet-wide activity series covers. */
-const val FLEET_ACTIVITY_DAYS: Int = 14
+private const val FLEET_ACTIVITY_DAYS: Int = 14
 
 /**
  * Number of trailing hours the per-agent row series covers. At hour granularity each bar is one
  * conversation update, so a row reads as an event strip instead of a fake trend.
  */
-const val FLEET_ACTIVITY_HOURS: Int = 48
+private const val FLEET_ACTIVITY_HOURS: Int = 48
 
 /** Rows shown in the recent-conversations list before it stops. */
-const val FLEET_RECENT_LIMIT: Int = 12
+private const val FLEET_RECENT_LIMIT: Int = 12
 
 /** One conversation as the host knows it - the only input the fleet model needs from a chat list. */
 @Immutable
@@ -139,7 +139,7 @@ data class FleetSort(
  * Header-click semantics: clicking the active column flips direction, clicking a different column
  * adopts that column's natural direction (names read A-Z, counts and recency biggest/newest first).
  */
-fun FleetSort.toggled(next: FleetSortKey): FleetSort =
+internal fun FleetSort.toggled(next: FleetSortKey): FleetSort =
     if (next == key) copy(descending = !descending) else FleetSort(next, next.defaultDescending())
 
 private fun FleetSortKey.defaultDescending(): Boolean = when (this) {
