@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
  * LettaDimens grid; they are named here because "the size of a status dot" is a fact about the dot,
  * not about spacing.
  */
-object LettaComponentDimens {
+internal object LettaComponentDimens {
     /** A status dot's diameter (LettaStatusDot): every hand-built dot used 8 dp. */
     val statusDot: Dp = 8.dp
 
