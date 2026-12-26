@@ -30,6 +30,12 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.surface.ChatSurfaceAppearance
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
+import ca.oculair.baken.ui.chat.surface.ChatSurface
+import ca.oculair.baken.ui.chat.surface.ChatSurfaceUiTest
+import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
+import ca.oculair.baken.ui.host.LettaHost
+import ca.oculair.baken.ui.host.LettaInput
+import ca.oculair.baken.ui.host.ProvideLettaHost
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.time.Duration.Companion.seconds
@@ -63,6 +69,27 @@ internal class TimelineUiFrameRecorder(
 
     fun streaming(message: UiMessage, active: Boolean) {
         state = state.copy(messages = persistentListOf(message), isStreaming = active)
+    }
+
+    fun mountTouch(port: ChatSurfaceUiTest.TestPort) = with(test) {
+        mainClock.autoAdvance = false
+        setContent {
+            uiDensity = LocalDensity.current
+            MaterialTheme {
+                ProvideLettaHost(LettaHost(input = LettaInput.Touch)) {
+                    CompositionLocalProvider(LocalTimelineListProbe provides { listState = it }) {
+                        ChatSurface(
+                            port = port,
+                            presentation = ChatSurfacePresentation.ChatFirst,
+                            onIntent = {},
+                            host = ChatSurfaceHost(),
+                            modifier = Modifier.size(WIDTH.dp, HEIGHT.dp),
+                            pagedTimeline = rig.presentation,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun mount() = with(test) {
