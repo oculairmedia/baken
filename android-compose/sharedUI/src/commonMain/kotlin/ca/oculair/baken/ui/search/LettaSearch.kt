@@ -102,25 +102,7 @@ internal fun LettaSearchScaffold(
 
     Column(modifier = modifier) {
         if (parts != LettaSearchParts.PanelOnly) {
-            config.title?.let { title ->
-                Text(
-                    text = title,
-                    style = LettaTextStyles.titleMediumSemibold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(
-                        start = LettaDimens.Space.lg,
-                        top = LettaDimens.Space.md,
-                        end = LettaDimens.Space.lg,
-                    ),
-                )
-            }
-            LettaSearchField(
-                query = query,
-                onQueryChange = onQueryChange,
-                placeholder = config.placeholder,
-                prefix = config.fieldPrefix,
-                focusRequester = focusRequester,
-            )
+            LettaSearchHeader(query, onQueryChange, config, focusRequester)
         }
         if (parts == LettaSearchParts.FieldOnly) return@Column
 
@@ -152,42 +134,101 @@ internal fun LettaSearchScaffold(
             return@Column
         }
 
-        val listModifier = config.maxResultsHeight
-            ?.let { Modifier.fillMaxWidth().heightIn(max = it) }
-            ?: Modifier.fillMaxWidth()
+        LettaSearchResults(sections, config, onRowSelected)
+    }
+}
 
-        if (config.lazyResults) {
-            LazyColumn(modifier = listModifier) {
-                sections.forEach { section ->
-                    if (config.showSectionHeaders && section.title.isNotBlank()) {
-                        item(key = "header-${section.title}") {
-                            LettaSectionLabel(section.title, contentPadding = SearchSectionPadding)
-                        }
-                    }
-                    items(
-                        count = section.rows.size,
-                        key = { index -> "${section.title}-${section.rows[index].id}" },
-                    ) { index ->
-                        LettaSearchResultRow(
-                            row = section.rows[index],
-                            onClick = { onRowSelected(section.rows[index]) },
-                        )
-                    }
+/** The optional title above the query field. */
+@Composable
+private fun LettaSearchHeader(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    config: LettaSearchConfig,
+    focusRequester: FocusRequester,
+) {
+    config.title?.let { title ->
+        Text(
+            text = title,
+            style = LettaTextStyles.titleMediumSemibold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(
+                start = LettaDimens.Space.lg,
+                top = LettaDimens.Space.md,
+                end = LettaDimens.Space.lg,
+            ),
+        )
+    }
+    LettaSearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = config.placeholder,
+        prefix = config.fieldPrefix,
+        focusRequester = focusRequester,
+    )
+}
+
+/** Every section's rows, in a lazy list or an eager column as [LettaSearchConfig.lazyResults] asks. */
+@Composable
+private fun LettaSearchResults(
+    sections: List<LettaSearchSection>,
+    config: LettaSearchConfig,
+    onRowSelected: (LettaSearchRow) -> Unit,
+) {
+    val listModifier = config.maxResultsHeight
+        ?.let { Modifier.fillMaxWidth().heightIn(max = it) }
+        ?: Modifier.fillMaxWidth()
+
+    if (config.lazyResults) {
+        LazySearchResults(sections, config, onRowSelected, listModifier)
+    } else {
+        EagerSearchResults(sections, config, onRowSelected, listModifier)
+    }
+}
+
+@Composable
+private fun LazySearchResults(
+    sections: List<LettaSearchSection>,
+    config: LettaSearchConfig,
+    onRowSelected: (LettaSearchRow) -> Unit,
+    modifier: Modifier,
+) {
+    LazyColumn(modifier = modifier) {
+        sections.forEach { section ->
+            if (config.showSectionHeaders && section.title.isNotBlank()) {
+                item(key = "header-${section.title}") {
+                    LettaSectionLabel(section.title, contentPadding = SearchSectionPadding)
                 }
             }
-        } else {
-            // Eager column: see LettaSearchConfig.lazyResults. A DropdownMenu
-            // measures its content's intrinsic width and a lazy layout will not
-            // report one, so the menu collapses to nothing.
-            Column(modifier = listModifier.verticalScroll(rememberScrollState())) {
-                sections.forEach { section ->
-                    if (config.showSectionHeaders && section.title.isNotBlank()) {
-                        LettaSectionLabel(section.title, contentPadding = SearchSectionPadding)
-                    }
-                    section.rows.forEach { row ->
-                        LettaSearchResultRow(row = row, onClick = { onRowSelected(row) })
-                    }
-                }
+            items(
+                count = section.rows.size,
+                key = { index -> "${section.title}-${section.rows[index].id}" },
+            ) { index ->
+                LettaSearchResultRow(
+                    row = section.rows[index],
+                    onClick = { onRowSelected(section.rows[index]) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EagerSearchResults(
+    sections: List<LettaSearchSection>,
+    config: LettaSearchConfig,
+    onRowSelected: (LettaSearchRow) -> Unit,
+    modifier: Modifier,
+) {
+    // Eager column: see LettaSearchConfig.lazyResults. A DropdownMenu
+    // measures its content's intrinsic width and a lazy layout will not
+    // report one, so the menu collapses to nothing.
+    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+        sections.forEach { section ->
+            if (config.showSectionHeaders && section.title.isNotBlank()) {
+                LettaSectionLabel(section.title, contentPadding = SearchSectionPadding)
+            }
+            section.rows.forEach { row ->
+                LettaSearchResultRow(row = row, onClick = { onRowSelected(row) })
             }
         }
     }
