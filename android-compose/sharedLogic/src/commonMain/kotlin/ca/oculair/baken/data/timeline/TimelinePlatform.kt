@@ -14,4 +14,4 @@ expect fun compareTimelineInstants(left: TimelineInstant, right: TimelineInstant
 
 expect fun timelineInstantDurationMillis(start: TimelineInstant, end: TimelineInstant): Long
 
-expect fun newTimelineClientId(): String
+internal expect fun newTimelineClientId(): String

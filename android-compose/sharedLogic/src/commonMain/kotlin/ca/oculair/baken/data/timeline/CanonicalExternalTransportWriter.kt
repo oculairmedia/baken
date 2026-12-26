@@ -29,7 +29,7 @@ interface CanonicalTimelineMaintenance {
 }
 
 /** Captured once when a transport is created, never resolved from the active screen on callbacks. */
-class CanonicalTransportScopeResolver(
+internal class CanonicalTransportScopeResolver(
     private val backendId: String,
     private val isBackendCurrent: (String) -> Boolean,
 ) {

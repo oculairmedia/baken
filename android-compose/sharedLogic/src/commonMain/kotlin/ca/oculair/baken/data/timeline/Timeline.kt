@@ -14,7 +14,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
 
-fun String.stripEnvelopeReminders(): String {
+internal fun String.stripEnvelopeReminders(): String {
     return this.replace(Regex("<system-reminder>[\\s\\S]*?</system-reminder>\\s*"), "")
                .replace(Regex("<skill-reminder>[\\s\\S]*?</skill-reminder>\\s*"), "")
                .trim()
@@ -737,7 +737,7 @@ internal fun List<TimelineEvent>.stablePrefixFingerprint(): Long {
 }
 
 /** Generate a new client-side otid for outgoing messages. */
-fun newOtid(): String = IdFormats.CLIENT_MESSAGE_PREFIX + newTimelineClientId()
+internal fun newOtid(): String = IdFormats.CLIENT_MESSAGE_PREFIX + newTimelineClientId()
 
 /** Current wall-clock instant — abstracted for test injection. */
 internal fun now(): TimelineInstant = timelineNow()

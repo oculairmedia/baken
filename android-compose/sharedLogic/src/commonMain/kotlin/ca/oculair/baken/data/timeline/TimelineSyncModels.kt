@@ -135,7 +135,7 @@ internal fun renderToolCallContent(calls: List<ca.oculair.baken.data.model.ToolC
     }
 }
 
-fun normalizeHydratedMessageOrder(messages: List<LettaMessage>): List<LettaMessage> {
+internal fun normalizeHydratedMessageOrder(messages: List<LettaMessage>): List<LettaMessage> {
     if (messages.size < 2) return messages
     val indexed = messages.withIndex()
     return indexed.sortedWith { left, right ->
@@ -209,13 +209,13 @@ private fun String.isContainedSnapshotOf(existing: String): Boolean =
         this == existing ||
         (existing.length >= length && (existing.startsWith(this) || existing.endsWith(this)))
 
-fun latestSeqId(left: Int?, right: Int?): Int? = when {
+internal fun latestSeqId(left: Int?, right: Int?): Int? = when {
     left == null -> right
     right == null -> left
     else -> maxOf(left, right)
 }
 
-fun hydratedMessageTypePriority(message: LettaMessage): Int = when (message) {
+private fun hydratedMessageTypePriority(message: LettaMessage): Int = when (message) {
     is UserMessage -> 0
     is ReasoningMessage, is HiddenReasoningMessage -> 1
     is ToolCallMessage, is ApprovalRequestMessage -> 2
