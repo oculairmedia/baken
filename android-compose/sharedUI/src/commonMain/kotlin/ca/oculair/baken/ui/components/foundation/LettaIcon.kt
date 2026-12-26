@@ -19,7 +19,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaControlTokens
  * ([Color.Unspecified] follows the content colour where it is drawn).
  */
 @Immutable
-data class LettaIconStyle(
+internal data class LettaIconStyle(
     val size: Dp = LettaControlTokens.icon,
     val tint: Color = Color.Unspecified,
 )
@@ -33,7 +33,7 @@ data class LettaIconStyle(
  * words beside it.
  */
 @Composable
-fun LettaIcon(
+internal fun LettaIcon(
     imageVector: ImageVector,
     contentDescription: String?,
     modifier: Modifier = Modifier,
@@ -55,7 +55,7 @@ fun LettaIcon(
  * The glyph's tint defaults to the button's content colour, which dims when it is disabled.
  */
 @Immutable
-data class LettaButtonIcon(
+internal data class LettaButtonIcon(
     val imageVector: ImageVector,
     val contentDescription: String,
     val size: Dp = LettaControlTokens.iconButton,
@@ -69,7 +69,7 @@ data class LettaButtonIcon(
  * pushing its neighbours apart. Replaces `IconButton` calls sized 48, 28, 20 dp and eight other sizes.
  */
 @Composable
-fun LettaIconButton(
+internal fun LettaIconButton(
     icon: LettaButtonIcon,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

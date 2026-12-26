@@ -23,7 +23,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaSpaceTokens
  * note inside a section ("No chats"), use LettaEmptyHint instead.
  */
 @Composable
-fun LettaEmptyState(
+internal fun LettaEmptyState(
     content: LettaEmptyContent,
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,

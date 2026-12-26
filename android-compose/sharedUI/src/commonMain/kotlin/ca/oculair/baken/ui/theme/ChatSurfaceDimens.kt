@@ -4,7 +4,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The shared chat page's shell tokens (the docked panel over the canvas). */
-object ChatSurfaceDimens {
+internal object ChatSurfaceDimens {
     /** The reply card floats over the canvas, so it lifts off it. */
     val dockedReplyElevation: Dp = 6.dp
 
@@ -77,7 +77,7 @@ object ChatSurfaceDimens {
  * The Touch canvas's chat head, a Google-Messages-style bubble with the
  * agent's mascot, snapped to a screen edge over the canvas, and the reply popup it speaks through.
  */
-object ChatHeadDimens {
+internal object ChatHeadDimens {
     /** The head's disc. */
     val head: Dp = 64.dp
 

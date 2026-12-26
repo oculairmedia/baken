@@ -25,7 +25,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaControlTokens
  * chevron points down. Size the button with [modifier].
  */
 @Composable
-fun LettaFoldButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
+internal fun LettaFoldButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
     IconButton(onClick = onClick, modifier = modifier) {
         DisclosureChevron(expanded = true, contentDescription = contentDescription, opensUpward = true)
     }
@@ -39,7 +39,7 @@ fun LettaFoldButton(onClick: () -> Unit, contentDescription: String, modifier: M
  * action glyphs (the touch composer bar's), which it then matches.
  */
 @Composable
-fun LettaUnfoldButton(
+internal fun LettaUnfoldButton(
     onClick: () -> Unit,
     contentDescription: String,
     modifier: Modifier = Modifier,
@@ -67,7 +67,7 @@ fun LettaUnfoldButton(
  * @param chevronDescription The chevron's label; null derives "Expand" / "Collapse" from [expanded].
  */
 @Composable
-fun LettaDisclosureHeader(
+internal fun LettaDisclosureHeader(
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -110,7 +110,7 @@ private val StandaloneHeaderStyle = DisclosureRowStyle(minHeight = LettaControlT
  * [contentDescription] is given: the control it sits in already says what it opens.
  */
 @Composable
-fun LettaMenuIndicator(
+internal fun LettaMenuIndicator(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     style: LettaMenuIndicatorStyle = LettaMenuIndicatorStyle.Default,

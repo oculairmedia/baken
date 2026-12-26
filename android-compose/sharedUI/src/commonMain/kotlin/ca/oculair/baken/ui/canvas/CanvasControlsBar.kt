@@ -45,7 +45,7 @@ import ca.oculair.baken.ui.icons.LettaIcons
  * the rail has no colour or property to show, so it leaves the control out.
  */
 @Composable
-fun CanvasControlsBar(
+internal fun CanvasControlsBar(
     state: ControlsBarState,
     dispatch: (ControlsBarIntent) -> Unit,
     modifier: Modifier = Modifier,

@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
  * Whether a live mascot answers touch and pointer - hover, poke, pet, double-click tricks
  *  - or leaves every touch to what is under it (over the Touch chat head).
  */
-enum class MascotTouch {
+internal enum class MascotTouch {
     ANSWERS,
     PASSES_THROUGH,
     ;

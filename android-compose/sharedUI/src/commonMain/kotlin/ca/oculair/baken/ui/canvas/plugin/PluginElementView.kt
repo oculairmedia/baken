@@ -65,12 +65,12 @@ enum class PluginInstallState {
 }
 
 /** Answers what the board knows about an element's plugin; shells provide one through [LocalPluginAvailability]. */
-fun interface PluginAvailabilitySource {
+internal fun interface PluginAvailabilitySource {
     fun availabilityOf(element: CanvasPluginElement): PluginAvailability
 }
 
 /** The availability of each element's plugin; by default nothing is known and no badge is drawn. */
-val LocalPluginAvailability = staticCompositionLocalOf { PluginAvailabilitySource { PluginAvailability.Unknown } }
+internal val LocalPluginAvailability = staticCompositionLocalOf { PluginAvailabilitySource { PluginAvailability.Unknown } }
 
 /** An element's snapshot as far as this client has it. */
 @Immutable

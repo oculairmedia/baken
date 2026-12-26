@@ -13,7 +13,7 @@ import androidx.compose.animation.core.Spring
  * path that ramps up and settles without overshoot ([SendFlight.flightEasing]), then hands off
  * to the real row with a short cross-fade.
  */
-object ChatMotionTokens {
+internal object ChatMotionTokens {
     object SendFlight {
         /** Source to target. Long enough to read as a throw, short enough not to feel slow. */
         const val FLIGHT_MILLIS: Int = 420

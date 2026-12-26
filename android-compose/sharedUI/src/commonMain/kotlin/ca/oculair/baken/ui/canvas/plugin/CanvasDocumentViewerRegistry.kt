@@ -98,7 +98,7 @@ fun ProvideCanvasDocumentViewerRegistry(registry: CanvasDocumentViewerRegistry, 
  * Pass a remembered viewer; a new instance each composition re-registers on every change it causes.
  */
 @Composable
-fun RegisterCanvasDocumentViewer(viewer: CanvasDocumentViewer) {
+internal fun RegisterCanvasDocumentViewer(viewer: CanvasDocumentViewer) {
     val registry = LocalCanvasDocumentViewerRegistry.current ?: return
     DisposableEffect(registry, viewer) {
         val registration = registry.register(viewer)

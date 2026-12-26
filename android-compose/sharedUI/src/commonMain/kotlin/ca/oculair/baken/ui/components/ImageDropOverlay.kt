@@ -26,7 +26,7 @@ import ca.oculair.baken.ui.components.foundation.LettaIcon
  * tells the user where the files will land and what is accepted.
  */
 @Composable
-fun ImageDropOverlay(modifier: Modifier = Modifier) {
+internal fun ImageDropOverlay(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()

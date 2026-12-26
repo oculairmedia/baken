@@ -38,13 +38,13 @@ import ca.oculair.baken.ui.theme.tokens.LettaSpaceTokens
  * text-input marker here, so a focused field keeps its keystrokes from the shell's chords. Nothing
  * by default (a host without shortcuts).
  */
-val LocalLettaTextInputModifier = staticCompositionLocalOf<Modifier> { Modifier }
+internal val LocalLettaTextInputModifier = staticCompositionLocalOf<Modifier> { Modifier }
 
 /** The shared search fields' placeholder when a caller passes none. */
-const val LETTA_SEARCH_PLACEHOLDER = "Search"
+private const val LETTA_SEARCH_PLACEHOLDER = "Search"
 
 /** The shared search fields' clear button, as a screen reader says it. */
-const val LETTA_SEARCH_CLEAR = "Clear search"
+internal const val LETTA_SEARCH_CLEAR = "Clear search"
 
 /**
  * How a shared search field behaves beyond its text: its [placeholder] (also its screen-reader
@@ -53,7 +53,7 @@ const val LETTA_SEARCH_CLEAR = "Clear search"
  * [LettaInlineSearchField], a [fieldModifier] for the text field itself (tags).
  */
 @Immutable
-data class LettaSearchOptions(
+internal data class LettaSearchOptions(
     val placeholder: String = LETTA_SEARCH_PLACEHOLDER,
     val onClear: (() -> Unit)? = null,
     val focusRequester: FocusRequester? = null,
@@ -71,7 +71,7 @@ data class LettaSearchOptions(
  * frame (a picker, a popup, a header bar). [modifier] goes on the field, so a caller's test tag finds it.
  */
 @Composable
-fun LettaSearchField(
+internal fun LettaSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -103,7 +103,7 @@ fun LettaSearchField(
  * the caller's state round-trips the text. [modifier] goes on the row.
  */
 @Composable
-fun LettaInlineSearchField(
+internal fun LettaInlineSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,

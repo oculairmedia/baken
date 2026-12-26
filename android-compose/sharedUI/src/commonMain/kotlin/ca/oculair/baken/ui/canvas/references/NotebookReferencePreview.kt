@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NotebookReferencePreview(
+internal fun NotebookReferencePreview(
     session: NotebookReferenceSession,
     onOpenTarget: (NotebookDocumentId) -> Unit,
     modifier: Modifier = Modifier,

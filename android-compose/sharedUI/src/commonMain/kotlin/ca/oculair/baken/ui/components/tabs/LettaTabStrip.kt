@@ -75,7 +75,7 @@ data class LettaTabStripActions(
 )
 
 /** Test tags of the strip. */
-object LettaTabStripTags {
+internal object LettaTabStripTags {
     const val STRIP = "letta-tab-strip"
 
     fun tab(key: String): String = "letta-tab-$key"
@@ -98,7 +98,7 @@ object LettaTabStripTags {
  * [tabMenu] wraps each tab in its host-provided context menu; [pinEnabled] enables pin actions.
  */
 @Composable
-fun LettaTabStrip(
+internal fun LettaTabStrip(
     tabs: List<LettaTab>,
     activeKey: String?,
     actions: LettaTabStripActions,

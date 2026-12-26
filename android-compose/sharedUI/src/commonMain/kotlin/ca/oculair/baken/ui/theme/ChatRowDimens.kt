@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
  * The few sizes the shared chat rows need that the [LettaDimens] scale
  * does not name. Each one bounds content the transcript must not let grow without limit.
  */
-object ChatRowDimens {
+internal object ChatRowDimens {
     /** Cap for an expanded user prompt: tall enough to read, never a full viewport. */
     val promptExpandedMaxHeight: Dp = 340.dp
 
@@ -63,7 +63,7 @@ object ChatRowDimens {
  * Background tints for the chat rows. These colour a SURFACE (a diff row, an error inset),
  * never content, which is why they sit under the content-alpha floor.
  */
-object ChatRowAlpha {
+internal object ChatRowAlpha {
     /** Added / removed diff row wash. */
     const val diffRowTint: Float = 0.12f
 

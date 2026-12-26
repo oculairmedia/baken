@@ -110,7 +110,7 @@ internal fun pluginIcon(name: String?): ImageVector = when (name?.trim()?.lowerc
 }
 
 /** The badges a card wears, in the order it wears them. */
-enum class PluginCardBadge { NOT_INSTALLED, NEWER_VERSION, OFFLINE, FAULT }
+internal enum class PluginCardBadge { NOT_INSTALLED, NEWER_VERSION, OFFLINE, FAULT }
 
 /** Which badges [view] wears. */
 internal fun badgesOf(view: PluginElementView): List<PluginCardBadge> = buildList {

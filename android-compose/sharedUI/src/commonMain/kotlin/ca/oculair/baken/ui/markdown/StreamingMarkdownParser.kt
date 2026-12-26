@@ -12,7 +12,7 @@ data class StreamingMarkdownPartition(
     val activeTail: String,
 )
 
-data class StreamingMarkdownRenderPlan(
+internal data class StreamingMarkdownRenderPlan(
     val committedBlocks: List<MarkdownBlock>,
     val activeTail: String,
 )
@@ -227,7 +227,7 @@ private val markdownLinkSourceRegex = Regex("""\[([^]]+)]\([^)]+\)""")
 private val markdownCodeSourceRegex = Regex("""`([^`\n]+)`""")
 private val markdownMarkerSourceRegex = Regex("""\*\*|__|\*|_|~~""")
 
-fun buildStreamingMarkdownRenderPlan(
+internal fun buildStreamingMarkdownRenderPlan(
     partition: StreamingMarkdownPartition,
     isStreaming: Boolean,
 ): StreamingMarkdownRenderPlan {

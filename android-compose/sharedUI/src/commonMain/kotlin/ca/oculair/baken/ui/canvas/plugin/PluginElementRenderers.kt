@@ -60,7 +60,7 @@ val LocalPluginElementRenderers = staticCompositionLocalOf { PluginElementRender
 
 /** [content] with the renderers [registrations] adds to the ones already provided. */
 @Composable
-fun ProvidePluginElementRenderers(
+internal fun ProvidePluginElementRenderers(
     registrations: PluginElementRenderers.() -> PluginElementRenderers,
     content: @Composable () -> Unit,
 ) {

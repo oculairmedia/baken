@@ -28,7 +28,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaShapes
  * instead of a text button.
  */
 @Immutable
-data class LettaNoticeAction(
+internal data class LettaNoticeAction(
     val label: String,
     val onClick: () -> Unit,
     val tag: String = "",
@@ -42,7 +42,7 @@ data class LettaNoticeAction(
  * overlay banner) and casts the floating notice's shadow.
  */
 @Immutable
-data class LettaNotice(
+internal data class LettaNotice(
     val message: String,
     val tone: LettaPanelTone = LettaPanelTone.Info,
     val title: String? = null,
@@ -61,7 +61,7 @@ data class LettaNotice(
  * snackbar. [modifier] goes on the panel.
  */
 @Composable
-fun LettaInlineNotice(
+internal fun LettaInlineNotice(
     notice: LettaNotice,
     modifier: Modifier = Modifier,
     action: LettaNoticeAction? = null,

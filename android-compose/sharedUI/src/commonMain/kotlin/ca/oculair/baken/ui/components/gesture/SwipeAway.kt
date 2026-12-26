@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
  * where the drag is off ([enabled] false: a pointer host that has a close control instead).
  */
 @Composable
-fun Modifier.swipeAway(spec: SwipeAwaySpec, enabled: Boolean = true, onDismiss: () -> Unit): Modifier {
+internal fun Modifier.swipeAway(spec: SwipeAwaySpec, enabled: Boolean = true, onDismiss: () -> Unit): Modifier {
     val dismiss = rememberUpdatedState(onDismiss)
     val described = this.semantics { dismiss { dismiss.value(); true } }
     if (!enabled) return described

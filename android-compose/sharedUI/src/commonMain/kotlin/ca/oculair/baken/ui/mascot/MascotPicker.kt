@@ -52,7 +52,7 @@ import ca.oculair.baken.ui.components.foundation.LettaColorSwatch
 import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
 
 /** The rotation slider's resolution: 24 positions, 0 to 345 degrees. */
-const val MASCOT_ROTATION_STEP: Int = 15
+internal const val MASCOT_ROTATION_STEP: Int = 15
 
 /**
  * The Grokbot-style identity picker: a grid of the eight bodies, drawn in the chosen colour and at
@@ -61,7 +61,7 @@ const val MASCOT_ROTATION_STEP: Int = 15
  * renderer fall back to the flat silhouette. Shared by every platform's edit-agent surface.
  */
 @Composable
-fun MascotPicker(
+internal fun MascotPicker(
     identity: MascotIdentity,
     onChange: (MascotIdentity) -> Unit,
     modifier: Modifier = Modifier,
@@ -116,7 +116,7 @@ private fun MascotRotationChoice(rotationDegrees: Int, onDrag: (Int) -> Unit, on
 }
 
 /** [degrees] to the nearest slider position, folded into one turn. */
-fun snapRotation(degrees: Int): Int {
+private fun snapRotation(degrees: Int): Int {
     val step = MASCOT_ROTATION_STEP
     return MascotIdentity.normalizeRotation(((degrees + step / 2).floorDiv(step)) * step)
 }
@@ -229,12 +229,12 @@ private fun MascotColorChoice(
 
 /** A mascot body as a flat silhouette in its colour - the identity at a glance, no renderer needed. */
 @Composable
-fun MascotShapeGlyph(shape: MascotShape, argb: Int, size: Dp, modifier: Modifier = Modifier) {
+internal fun MascotShapeGlyph(shape: MascotShape, argb: Int, size: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size).padding(LettaDimens.Space.hair)) { drawMascotShape(shape, Color(argb)) }
 }
 
 /** The eight silhouettes, normalised to the draw area. Approximations of `art/body-*.svg`. */
-fun DrawScope.drawMascotShape(shape: MascotShape, color: Color) {
+private fun DrawScope.drawMascotShape(shape: MascotShape, color: Color) {
     val w = size.width; val h = size.height
     val c = Offset(w / 2f, h / 2f)
     val r = minOf(w, h) / 2f

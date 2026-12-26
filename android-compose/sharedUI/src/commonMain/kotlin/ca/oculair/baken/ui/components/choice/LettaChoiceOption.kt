@@ -7,7 +7,7 @@ import androidx.compose.runtime.Immutable
  * the label (what picking it means), whether it can be picked, and a test [tag] for its row.
  */
 @Immutable
-data class LettaChoiceOption(
+internal data class LettaChoiceOption(
     val key: String,
     val label: String,
     val description: String? = null,

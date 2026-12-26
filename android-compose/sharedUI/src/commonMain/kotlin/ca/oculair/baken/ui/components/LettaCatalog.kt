@@ -37,7 +37,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextAccents
  * the description and [trailing] at the card's end (an add button, a status pill).
  */
 @Composable
-fun LettaCatalogCard(
+internal fun LettaCatalogCard(
     title: String,
     description: String?,
     accent: Color,
@@ -98,7 +98,7 @@ private fun CatalogCardRow(
 
 /** A full-width informational / empty-state box, padded by [contentPadding]. */
 @Composable
-fun LettaInfoBox(
+internal fun LettaInfoBox(
     message: String,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = LettaDimens.Space.xxl, vertical = LettaDimens.Space.md),
@@ -116,7 +116,7 @@ fun LettaInfoBox(
 }
 
 /** Standard content padding for a catalog grid on a wide window (the grid itself is a RosterList with columns). */
-val LettaCatalogGridPadding: PaddingValues =
+internal val LettaCatalogGridPadding: PaddingValues =
     PaddingValues(start = LettaDimens.Space.xxl, end = LettaDimens.Space.xxl, top = LettaDimens.Space.lg, bottom = LettaDimens.Space.lg)
 
 private const val AVATAR_ALPHA = 0.2f

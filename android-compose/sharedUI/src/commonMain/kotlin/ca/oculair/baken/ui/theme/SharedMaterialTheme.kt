@@ -204,7 +204,7 @@ fun lettaCategoryPersona(scheme: ColorScheme): Color =
  * the vermilion deepened on light ([LettaColorTokens.LIGHT_PRIMARY_TEXT]) or lifted on dark (DARK_PRIMARY_TEXT) to
  * 4.5:1 on every surface level; any other scheme (a preset, Android's wallpaper colours) keeps its own primary.
  */
-fun lettaPrimaryText(scheme: ColorScheme): Color = when (scheme.primary) {
+internal fun lettaPrimaryText(scheme: ColorScheme): Color = when (scheme.primary) {
     Color(LettaColorTokens.LIGHT_PRIMARY) -> Color(LettaColorTokens.LIGHT_PRIMARY_TEXT)
     Color(LettaColorTokens.DARK_PRIMARY) -> Color(LettaColorTokens.DARK_PRIMARY_TEXT)
     else -> scheme.primary

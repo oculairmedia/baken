@@ -16,7 +16,7 @@ import io.ak1.drawbox.ui.controls.ControlsBarState
  * Bridges DrawBoxController state and intents with DrawBox UI ControlsBar, and with the board's
  * own property control for what DrawBox's bar state does not carry (width, opacity, dash, radius).
  */
-object CanvasControlsBridge {
+internal object CanvasControlsBridge {
     fun buildControlsBarState(
         state: State,
         canUndo: Boolean,
@@ -173,7 +173,7 @@ object CanvasControlsBridge {
 }
 
 /** What the master control shows for a drawing selection or the current tool. */
-data class CanvasProperties(
+internal data class CanvasProperties(
     val selectionCount: Int,
     val strokeWidth: Float,
     val opacity: Float,
@@ -194,7 +194,7 @@ data class CanvasProperties(
  * The property changes DrawBox's own bar intents do not cover. Kept apart from
  * [ControlsBarIntent] because that interface is sealed in its module.
  */
-sealed interface CanvasPropertyIntent {
+internal sealed interface CanvasPropertyIntent {
     data class SetStrokeWidth(val width: Float) : CanvasPropertyIntent
     data class SetOpacity(val opacity: Float) : CanvasPropertyIntent
     data class SetStrokeStyle(val style: StrokeStyle) : CanvasPropertyIntent

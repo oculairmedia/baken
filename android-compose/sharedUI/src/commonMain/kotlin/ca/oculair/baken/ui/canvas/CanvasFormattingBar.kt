@@ -45,7 +45,7 @@ import ca.oculair.baken.ui.icons.LettaIcons
  * however small the note is.
  */
 @Composable
-fun CanvasFormattingBar(
+internal fun CanvasFormattingBar(
     toolbar: NoteToolbar,
     modifier: Modifier = Modifier,
 ) {

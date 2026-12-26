@@ -69,7 +69,7 @@ import ca.oculair.baken.ui.components.foundation.LettaMenuEntry
 import ca.oculair.baken.ui.components.foundation.LettaMenuItem
 
 /** What the opened note offers beyond its own text: the board's undo, copying and removing it. */
-class NoteEditorActions(
+internal class NoteEditorActions(
     val canUndo: Boolean,
     val canRedo: Boolean,
     val onUndo: () -> Unit,
@@ -92,7 +92,7 @@ private enum class NoteFoot { ICONS, COLOURS, FORMAT }
  * writes the document.
  */
 @Composable
-fun CanvasNoteEditorPanel(
+internal fun CanvasNoteEditorPanel(
     session: CanvasSession,
     document: CanvasSceneDocument,
     onClose: () -> Unit,

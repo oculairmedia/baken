@@ -46,7 +46,7 @@ class LettaPaneButtons(
  * [LettaPaneKind.Dialog] for a longer form or list).
  */
 @Immutable
-class LettaAlertSpec(
+internal class LettaAlertSpec(
     val title: String,
     val buttons: LettaPaneButtons,
     val kind: LettaPaneKind = LettaPaneKind.Alert,
@@ -62,7 +62,7 @@ class LettaAlertSpec(
  * padding and takes the height left over the action row, which always stays in view.
  */
 @Composable
-fun LettaAlertPane(spec: LettaAlertSpec, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun LettaAlertPane(spec: LettaAlertSpec, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     LettaPane(spec.kind, onDismiss = onDismiss, title = spec.title, testTag = spec.testTag, purpose = spec.purpose) {
         Column(
             modifier = Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = LettaDimens.Space.xl),
@@ -77,7 +77,7 @@ fun LettaAlertPane(spec: LettaAlertSpec, onDismiss: () -> Unit, content: @Compos
 
 /** The action row every alert-shaped pane ends with. */
 @Composable
-fun LettaPaneButtonRow(buttons: LettaPaneButtons) {
+internal fun LettaPaneButtonRow(buttons: LettaPaneButtons) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(LettaDimens.Space.lg),
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm, Alignment.End),

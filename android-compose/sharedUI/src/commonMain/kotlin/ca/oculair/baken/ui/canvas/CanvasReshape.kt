@@ -65,7 +65,7 @@ internal object CanvasReshape {
 }
 
 /** What the selection bar offers for changing the selected shape's kind. */
-class ShapeReshapeActions(
+internal class ShapeReshapeActions(
     val current: ShapeType?,
     val onPick: (ShapeType) -> Unit,
 )
