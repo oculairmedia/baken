@@ -110,13 +110,13 @@ data class ScheduleRun(
 )
 
 /** Agenda: the time-ordered runs of one day. */
-data class AgendaDay(
+internal data class AgendaDay(
     val date: LocalDate,
     val runs: List<ScheduleRun>,
 )
 
 /** A run placed on the Week time-grid. */
-data class WeekRun(
+internal data class WeekRun(
     val run: ScheduleRun,
     /** 0 = first day of the grid week .. 6. */
     val dayIndex: Int,
@@ -124,26 +124,26 @@ data class WeekRun(
     val minuteOfDay: Int,
 )
 
-data class WeekGrid(
+internal data class WeekGrid(
     val weekStart: LocalDate,
     val days: List<LocalDate>,
     val runs: List<WeekRun>,
 )
 
 /** A tick on a Timeline swimlane. */
-data class TimelineTick(
+internal data class TimelineTick(
     val instant: Instant,
     val status: RunStatus,
 )
 
-data class TimelineLane(
+internal data class TimelineLane(
     val scheduleId: String,
     val scheduleName: String,
     val cadence: String,
     val ticks: List<TimelineTick>,
 )
 
-data class Timeline(
+internal data class Timeline(
     val start: Instant,
     val end: Instant,
     val lanes: List<TimelineLane>,
@@ -338,7 +338,7 @@ object ScheduleProjection {
     }
 
     /** Agenda for [date]: every run that day, time-ordered, status-tagged. */
-    fun agenda(
+    internal fun agenda(
         defs: List<ScheduleDef>,
         date: LocalDate,
         now: Instant,
@@ -365,7 +365,7 @@ object ScheduleProjection {
     }
 
     /** Week time-grid starting at [weekStart] (a Monday by convention). */
-    fun week(
+    internal fun week(
         defs: List<ScheduleDef>,
         weekStart: LocalDate,
         now: Instant,
@@ -398,7 +398,7 @@ object ScheduleProjection {
      * lanes were always anchored to today, so navigating weeks left the ticks
      * mismatched against the headers.
      */
-    fun timeline(
+    internal fun timeline(
         defs: List<ScheduleDef>,
         now: Instant,
         zone: TimeZone,
