@@ -238,10 +238,12 @@ private class SeatPlacement(private val anchors: CompanionSeatAnchors, private v
     private var last: Rect? = null
 
     fun rect(pageWeight: Float): Rect {
-        val weight = pageWeight.coerceIn(0f, 1f)
+        // Where the page hides the character there is nowhere to travel to: it comes and goes at its docked spot.
+        val weight = pageWeight.coerceIn(0f, 1f) * anchors.pageShown
         val page = anchors.page?.rect
-        val duringMorph = page != null && weight > 0f
-        val docked = anchors.docked?.let { glide.shown(it, last, animate, duringMorph, handOff) }
+        val duringMorph = page != null && pageWeight > 0f
+        val travels = !duringMorph || anchors.pageShown > 0f
+        val docked = anchors.docked?.let { glide.shown(it, last, animate && travels, duringMorph, handOff) }
         val next = when {
             docked != null && page != null -> lerp(docked, page, weight)
             else -> docked ?: page ?: last ?: Rect.Zero
