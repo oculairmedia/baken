@@ -45,4 +45,4 @@ sealed interface ControlsBarIntent {
     data class SetFillColor(val color: Color?) : ControlsBarIntent
 }
 
-typealias ControlsBarDispatch = (ControlsBarIntent) -> Unit
+private typealias ControlsBarDispatch = (ControlsBarIntent) -> Unit

@@ -767,5 +767,5 @@ private fun ShapeType.isLineLike(): Boolean =
     this == ShapeType.LINE || this == ShapeType.ARROW
 
 /** Shape types whose visual outline can be rounded at the corners. */
-fun ShapeType.supportsCornerRadius(): Boolean =
+private fun ShapeType.supportsCornerRadius(): Boolean =
     this == ShapeType.RECTANGLE || this == ShapeType.TRIANGLE

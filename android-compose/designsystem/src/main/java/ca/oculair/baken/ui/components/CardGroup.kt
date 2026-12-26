@@ -71,7 +71,7 @@ class CardGroupScope {
 }
 
 /** Default [ListItemColors] for card group items using [MaterialTheme.colorScheme.surfaceContainer]. */
-object CardGroupDefaults {
+private object CardGroupDefaults {
     val listItemColors: ListItemColors
         @Composable get() = MaterialTheme.customColors.listItemColors
 }
@@ -141,7 +141,13 @@ fun CardGroup(
         if (title != null) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
                 ProvideTextStyle(MaterialTheme.typography.sectionTitle) {
-                    Box(modifier = Modifier.padding(start = LettaDimens.Space.xs, top = LettaDimens.Space.sm, bottom = LettaDimens.Space.sm)) {
+                    Box(
+                        modifier = Modifier.padding(
+                            start = LettaDimens.Space.xs,
+                            top = LettaDimens.Space.sm,
+                            bottom = LettaDimens.Space.sm,
+                        ),
+                    ) {
                         title()
                     }
                 }

@@ -23,7 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 
-fun createPath(points: List<Offset>) = Path().apply {
+private fun createPath(points: List<Offset>) = Path().apply {
     if (points.size > 1) {
         var oldPoint: Offset? = null
         moveTo(points[0].x, points[0].y)

@@ -16,7 +16,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import androidx.compose.runtime.CompositionLocalProvider
 
 @Composable
-fun FormItem(
+private fun FormItem(
     modifier: Modifier = Modifier,
     label: @Composable () -> Unit,
     description: @Composable (() -> Unit)? = null,

@@ -250,9 +250,9 @@ val MaterialTheme.chatTypography: ChatTypography
     @Composable @ReadOnlyComposable get() = LocalChatTypography.current
 
 @Suppress("UnusedReceiverParameter")
-val MaterialTheme.chatShapes: ChatShapes
+private val MaterialTheme.chatShapes: ChatShapes
     @Composable @ReadOnlyComposable get() = LocalChatShapes.current
 
 @Suppress("UnusedReceiverParameter")
-val MaterialTheme.chatDimens: ChatDimens
+private val MaterialTheme.chatDimens: ChatDimens
     @Composable @ReadOnlyComposable get() = LocalChatDimens.current

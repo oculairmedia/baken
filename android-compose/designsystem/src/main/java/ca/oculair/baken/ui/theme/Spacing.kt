@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
  * Prefer semantic names (SCREEN_HORIZONTAL, CARD_GAP) over raw scale
  * references where the intent is clear.
  */
-object LettaSpacing {
+internal object LettaSpacing {
     // Core scale
     val NONE: Dp = LettaSpacingTokens.NONE.dp
     val XXXS: Dp = LettaSpacingTokens.XXXS.dp
