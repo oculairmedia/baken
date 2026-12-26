@@ -297,21 +297,20 @@ internal fun decodeA2uiMessagesLenient(json: Json, raw: String): List<A2uiMessag
 
     substr = substr.replace(Regex("[,\\s]+$"), "")
 
-    var unescapedQuotes = 0
-    var i = 0
-    while (i < substr.length) {
-        if (substr[i] == '"') {
-            var escapes = 0
-            var j = i - 1
-            while (j >= 0 && substr[j] == '\\') {
-                escapes++
-                j--
-            }
-            if (escapes % 2 == 0) unescapedQuotes++
-        }
-        i++
+    substr = closeTruncatedJson(substr)
+
+    return try {
+        val element = json.parseToJsonElement(substr)
+        decodeA2uiMessages(json, element)
+    } catch (e: Exception) {
+        Telemetry.error("A2uiProtocol", "parseFallback.failed", e)
+        null
     }
-    if (unescapedQuotes % 2 != 0) {
+}
+
+private fun closeTruncatedJson(fragment: String): String {
+    var substr = fragment
+    if (hasUnclosedString(substr)) {
         substr += "\""
     }
 
@@ -328,14 +327,25 @@ internal fun decodeA2uiMessagesLenient(json: Json, raw: String): List<A2uiMessag
         substr += "}"
         closeBraces++
     }
+    return substr
+}
 
-    return try {
-        val element = json.parseToJsonElement(substr)
-        decodeA2uiMessages(json, element)
-    } catch (e: Exception) {
-        Telemetry.error("A2uiProtocol", "parseFallback.failed", e)
-        null
+private fun hasUnclosedString(substr: String): Boolean {
+    var unescapedQuotes = 0
+    var i = 0
+    while (i < substr.length) {
+        if (substr[i] == '"') {
+            var escapes = 0
+            var j = i - 1
+            while (j >= 0 && substr[j] == '\\') {
+                escapes++
+                j--
+            }
+            if (escapes % 2 == 0) unescapedQuotes++
+        }
+        i++
     }
+    return unescapedQuotes % 2 != 0
 }
 
 fun decodeA2uiMessages(json: Json, element: JsonElement): List<A2uiMessage> = when (element) {

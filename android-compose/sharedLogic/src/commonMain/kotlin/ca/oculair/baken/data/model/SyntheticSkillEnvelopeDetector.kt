@@ -94,17 +94,10 @@ internal data class SkillEnvelopeInfo(
  * ARGUMENTS line, and matching closing tag.
  */
 internal fun parseSkillEnvelope(content: String?): SkillEnvelopeInfo? {
-    val text = content?.trim() ?: return null
-    if (text.isEmpty()) return null
+    val text = content?.trim()
+    if (text.isNullOrEmpty()) return null
 
-    // Extract opening tag slug: <slug>
-    val openingMatch = Regex("""^<([a-z0-9-]+)>\s*$""", RegexOption.MULTILINE)
-        .find(text) ?: return null
-    val slug = openingMatch.groupValues[1]
-
-    // Verify matching closing tag exists: </slug>
-    val closingPattern = Regex("""</$slug>\s*$""", RegexOption.MULTILINE)
-    if (!closingPattern.containsMatchIn(text)) return null
+    val slug = matchingSkillSlug(text) ?: return null
 
     // Extract frontmatter fields
     val lines = text.lines()
@@ -143,4 +136,16 @@ internal fun parseSkillEnvelope(content: String?): SkillEnvelopeInfo? {
         args = args,
         rawContent = text,
     )
+}
+
+private fun matchingSkillSlug(text: String): String? {
+    // Extract opening tag slug: <slug>
+    val openingMatch = Regex("""^<([a-z0-9-]+)>\s*$""", RegexOption.MULTILINE)
+        .find(text) ?: return null
+    val slug = openingMatch.groupValues[1]
+
+    // Verify matching closing tag exists: </slug>
+    val closingPattern = Regex("""</$slug>\s*$""", RegexOption.MULTILINE)
+    if (!closingPattern.containsMatchIn(text)) return null
+    return slug
 }
