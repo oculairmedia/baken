@@ -19,7 +19,7 @@ import ca.oculair.baken.ui.host.purpose.PanePurpose
  * is navigated away from or the app goes to the background), so its window never outlives the page.
  */
 @Composable
-fun LettaPane(
+internal fun LettaPane(
     kind: LettaPaneKind,
     onDismiss: () -> Unit,
     title: String? = null,
@@ -56,7 +56,7 @@ fun LettaPane(
  * stopped page's paused frame clock would hold the exit animation, and the menu's window, open.
  */
 @Composable
-fun LettaMenu(
+internal fun LettaMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     anchor: PaneAnchor = PaneAnchor.BelowStart,

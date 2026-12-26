@@ -40,7 +40,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
  * Several open at once stack: the newest shows, and closing it shows the one under it.
  */
 @Composable
-fun InspectorPane(
+internal fun InspectorPane(
     title: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -74,7 +74,7 @@ fun InspectorPane(
  * the page. A frame owns its host unless one is passed: nested frames never draw one pane twice.
  */
 @Composable
-fun InspectorFrame(
+internal fun InspectorFrame(
     modifier: Modifier = Modifier,
     host: InspectorHost = rememberInspectorHost(),
     dockedMinWidth: Dp = InspectorDefaults.DockedMinWidth,
@@ -94,10 +94,10 @@ fun InspectorFrame(
 }
 
 /** How a frame shows its inspector at a given width. */
-enum class InspectorPresentation { Docked, Sheet }
+internal enum class InspectorPresentation { Docked, Sheet }
 
 /** The presentation an [InspectorFrame] of [frameWidth] uses. */
-fun inspectorPresentation(frameWidth: Dp, dockedMinWidth: Dp = InspectorDefaults.DockedMinWidth): InspectorPresentation =
+internal fun inspectorPresentation(frameWidth: Dp, dockedMinWidth: Dp = InspectorDefaults.DockedMinWidth): InspectorPresentation =
     if (frameWidth >= dockedMinWidth) InspectorPresentation.Docked else InspectorPresentation.Sheet
 
 /**
@@ -106,7 +106,7 @@ fun inspectorPresentation(frameWidth: Dp, dockedMinWidth: Dp = InspectorDefaults
  * sidebar opens its detail in the frame.
  */
 @Stable
-class InspectorHost {
+internal class InspectorHost {
     private val entries = mutableStateListOf<InspectorEntry>()
 
     /** The inspector on screen: the newest open one. */
@@ -126,19 +126,19 @@ class InspectorHost {
 }
 
 /** The inspector host in effect; [InspectorFrame] provides one. */
-val LocalInspectorHost = staticCompositionLocalOf<InspectorHost?> { null }
+private val LocalInspectorHost = staticCompositionLocalOf<InspectorHost?> { null }
 
 @Composable
-fun rememberInspectorHost(): InspectorHost = remember { InspectorHost() }
+internal fun rememberInspectorHost(): InspectorHost = remember { InspectorHost() }
 
 /** Makes [host] the inspector host for [content], beyond the frame that draws it. */
 @Composable
-fun ProvideInspectorHost(host: InspectorHost, content: @Composable () -> Unit) {
+internal fun ProvideInspectorHost(host: InspectorHost, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalInspectorHost provides host, content = content)
 }
 
 /** Defaults for [InspectorPane] and [InspectorFrame]. */
-object InspectorDefaults {
+private object InspectorDefaults {
     /** A docked inspector's starting width (resizable from its left edge). */
     val Width: Dp = LettaDimens.Pane.sidePanelWidth
 
@@ -147,7 +147,7 @@ object InspectorDefaults {
 }
 
 /** Tags the frame puts on the docked inspector. */
-object InspectorTags {
+internal object InspectorTags {
     const val DOCKED = "inspector-docked"
 }
 

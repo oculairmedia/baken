@@ -124,7 +124,7 @@ private fun MenuContainer(expanded: Boolean, spec: PaneSpec, content: @Composabl
  * Containers draw it inside their window; review renders draw it in place.
  */
 @Composable
-fun LettaDialogFrame(
+internal fun LettaDialogFrame(
     spec: PaneSpec,
     width: Dp = LettaDimens.Pane.modalWidth,
     tag: String = LettaPaneTags.DIALOG,
@@ -153,7 +153,7 @@ internal fun PaneSpec.keyDismiss(): (() -> Unit)? = onDismiss.takeIf { purpose.d
 
 /** A popover's visual frame: a compact raised card, sized by [PaneSpec.size] when given. */
 @Composable
-fun LettaPopoverFrame(spec: PaneSpec, content: @Composable ColumnScope.() -> Unit) {
+private fun LettaPopoverFrame(spec: PaneSpec, content: @Composable ColumnScope.() -> Unit) {
     val width = spec.size.width
     Surface(
         modifier = spec.modifier
