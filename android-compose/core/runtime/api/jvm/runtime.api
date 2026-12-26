@@ -316,13 +316,6 @@ public final class ca/oculair/baken/runtime/EpochMillis$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class ca/oculair/baken/runtime/InMemoryRuntimeEventOutbox : ca/oculair/baken/runtime/RuntimeEventOutbox {
-	public fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
-	public fun append (Lca/oculair/baken/runtime/RuntimeEventDraft;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun appendAll (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun events-6qgVink (J)Lkotlinx/coroutines/flow/Flow;
-}
-
 public final class ca/oculair/baken/runtime/MemFsCommit {
 	public static final field Companion Lca/oculair/baken/runtime/MemFsCommit$Companion;
 	public synthetic fun <init> (Ljava/lang/String;JLjava/lang/String;Lca/oculair/baken/runtime/MemFsOperation;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
