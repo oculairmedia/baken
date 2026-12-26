@@ -37,4 +37,4 @@ private val signInHttp = platformProviderOAuthHttp(Dispatchers.IO)
 
 private const val SIGN_IN_REQUEST_TIMEOUT_MS = 30_000L
 
-actual fun defaultProviderOAuthHttp(): ProviderOAuthHttp? = signInHttp
+internal actual fun defaultProviderOAuthHttp(): ProviderOAuthHttp? = signInHttp

@@ -63,7 +63,7 @@ fun ConnectableProvider.connectMethodOn(inAppSignIn: Boolean): ProviderConnectMe
 }
 
 /** A subscription account, whichever way it signs in. */
-val ConnectableProvider.isSubscription: Boolean
+private val ConnectableProvider.isSubscription: Boolean
     get() = connectMethod == ProviderConnectMethod.SIGN_IN || connectMethod == ProviderConnectMethod.TERMINAL_SIGN_IN
 
 /** The base URL a connected endpoint uses, when the host reports one. */
