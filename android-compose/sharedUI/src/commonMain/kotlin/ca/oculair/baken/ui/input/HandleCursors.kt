@@ -55,6 +55,3 @@ internal fun grabPointerIcon(): PointerIcon = platformHandleCursors.grab
 
 /** The cursor while something is being dragged; platforms without one return the default. */
 internal fun grabbingPointerIcon(): PointerIcon = platformHandleCursors.grabbing
-
-/** The cursor over a place that refuses the current drag; platforms without one return the default. */
-private fun notAllowedPointerIcon(): PointerIcon = platformHandleCursors.notAllowed
