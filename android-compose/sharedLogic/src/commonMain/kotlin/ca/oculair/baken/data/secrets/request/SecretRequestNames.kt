@@ -113,7 +113,7 @@ value class VaultFieldName(
  */
 @Serializable
 @JvmInline
-value class VerifiedEndpointId(
+internal value class VerifiedEndpointId(
     /** The endpoint id text. */
     val value: String,
 ) {
