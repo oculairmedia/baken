@@ -39,7 +39,7 @@ import kotlinx.serialization.json.put
  *    attach/detach have no meaning at all in a per-agent memory filesystem, and
  *    admin-shim 404s every one of these routes. They fail closed.
  */
-object ToolAdminHandlers {
+internal object ToolAdminHandlers {
     internal fun register(
         router: AdminRpcRouter,
         store: LocalBackendAdminStore?,

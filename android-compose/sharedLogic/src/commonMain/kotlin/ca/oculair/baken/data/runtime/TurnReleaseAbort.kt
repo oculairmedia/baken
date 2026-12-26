@@ -14,10 +14,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Any other cancellation of a lease that saw no server terminal (a user cancel, a host scope
  * closing) aborts the server turn, so the server and the client agree the turn is over.
  */
-open class TurnReleaseCancellation(message: String) : CancellationException(message)
+internal open class TurnReleaseCancellation(message: String) : CancellationException(message)
 
 /** A host stops observing a turn that keeps running under another owner: do not abort it. */
-class TurnHandoverCancellation(message: String = "turn handed over") : TurnReleaseCancellation(message)
+internal class TurnHandoverCancellation(message: String = "turn handed over") : TurnReleaseCancellation(message)
 
 /** The lease's connection generation is gone; the server cancels an unobserved turn on WS close. */
 internal class ConnectionSupersededCancellation(message: String) : TurnReleaseCancellation(message)

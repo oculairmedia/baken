@@ -58,7 +58,7 @@ data class NodeCoreBinding(
 }
 
 /** Strict Ed25519 (RFC 8032) verification: a platform port, since common code has no Ed25519. */
-fun interface Ed25519Verifier {
+internal fun interface Ed25519Verifier {
     /** Whether [signature] over [message] verifies strictly under the 32-byte [publicKey]. Never throws. */
     fun verify(publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean
 }
@@ -67,7 +67,7 @@ fun interface Ed25519Verifier {
  * Turns a node.info answer into the core id it proves for one session. The session's endpoint id must come from the
  * client's own transport (the endpoint it dialled and the handshake authenticated), never from a response.
  */
-class NodeCoreBindingVerifier(private val ed25519: Ed25519Verifier) {
+internal class NodeCoreBindingVerifier(private val ed25519: Ed25519Verifier) {
     /**
      * The core node id (lowercase hex, as a `CoreNodeId` and a refusal's `holder_node_id` spell it) that [info]'s
      * binding proves for the session whose carrier-authenticated endpoint is [session], or null: an old node without

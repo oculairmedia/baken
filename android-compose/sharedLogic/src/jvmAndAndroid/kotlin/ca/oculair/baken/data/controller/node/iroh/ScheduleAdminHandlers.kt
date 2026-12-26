@@ -32,7 +32,7 @@ import java.time.ZoneId
  * agent-scoped routes did. `cron_list` accepts an optional agent filter, so the
  * unscoped list is now genuinely served rather than 404'd.
  */
-object ScheduleAdminHandlers {
+internal object ScheduleAdminHandlers {
     fun register(router: AdminRpcRouter, nativeClient: AppServerClient?) {
         registerScheduleMethods(router, nativeClient)
         // Jobs are a vanilla-Letta entity the local backend does not model:

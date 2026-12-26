@@ -27,7 +27,7 @@ import kotlinx.atomicfu.atomic
  *
  * @see ChannelRestoreCoordinator
  */
-interface ChannelAccountCache {
+internal interface ChannelAccountCache {
     /**
      * Accounts observed `enabled` by the most recent completed enumeration, in
      * enumeration order. Empty on the first pass of a process — a boot restore
@@ -47,7 +47,7 @@ interface ChannelAccountCache {
  * Backed by an atomic reference over an immutable list, so a restore pass reading
  * the cache can never observe a torn write from a concurrent one.
  */
-class InMemoryChannelAccountCache : ChannelAccountCache {
+internal class InMemoryChannelAccountCache : ChannelAccountCache {
     private val accounts = atomic<List<ChannelAccountRef>>(emptyList())
 
     override fun lastKnownEnabled(): List<ChannelAccountRef> = accounts.value

@@ -24,7 +24,7 @@ import ca.oculair.baken.util.Telemetry
  * seen at the previous gate for the same key (a regression at a gate boundary =
  * the drop point).
  */
-object IrohFrameFlowDiagnostics {
+internal object IrohFrameFlowDiagnostics {
 
     private const val TAG = "FrameFlowDiag"
 

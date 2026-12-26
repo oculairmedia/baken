@@ -65,7 +65,7 @@ internal const val LOCAL_RUNTIME_NO_API_KEY_SENTINEL: String = "not-needed"
  * whatever was there — callers should leave the on-disk file untouched
  * when this is thrown.
  */
-class LocalRuntimeProviderAuthFileCorruptException(message: String) : IllegalStateException(message)
+internal class LocalRuntimeProviderAuthFileCorruptException(message: String) : IllegalStateException(message)
 
 /**
  * Operations on the local-provider auth storage JSON payload.

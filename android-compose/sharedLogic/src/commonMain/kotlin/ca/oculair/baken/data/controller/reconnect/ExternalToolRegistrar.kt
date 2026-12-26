@@ -31,7 +31,7 @@ interface ExternalToolRegistrar {
  * This is used when external tools are not enabled or when no external tools
  * have been registered.
  */
-class NoOpExternalToolRegistrar : ExternalToolRegistrar {
+internal class NoOpExternalToolRegistrar : ExternalToolRegistrar {
     override suspend fun reRegisterAll(runtime: AppServerRuntimeScope) {
         // No-op: external tools not enabled
     }

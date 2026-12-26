@@ -126,5 +126,5 @@ val AppServerTurnEngine.pendingApprovalDetails: StateFlow<Map<String, PendingApp
     get() = approvals.parkedDetails
 
 /** [pendingApprovalDetails] grouped by the runtime each request belongs to. */
-val AppServerTurnEngine.pendingApprovalsByRuntime: StateFlow<Map<TurnRuntimeKey, List<PendingApprovalDetails>>>
+internal val AppServerTurnEngine.pendingApprovalsByRuntime: StateFlow<Map<TurnRuntimeKey, List<PendingApprovalDetails>>>
     get() = approvals.parkedByRuntime

@@ -280,12 +280,12 @@ internal class AppServerRequestRegistry(
     }
 }
 
-class AppServerRequestTimeoutException(
+internal class AppServerRequestTimeoutException(
     val requestId: String,
     val timeoutMs: Long,
     cause: Throwable,
 ) : Exception("request $requestId timed out after ${timeoutMs}ms", cause)
 
-class AppServerRequestFailedException(
+internal class AppServerRequestFailedException(
     cause: Throwable,
 ) : Exception("request failed: ${cause.message}", cause)

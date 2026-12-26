@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
  * its send half to say it is listening), and every later one is a call lane. The link's peer is the connection's
  * verified remote endpoint id in hex. When [acceptor] returns, the link closes normally if it is still open.
  */
-suspend fun serveIrohNodePeer(connection: Connection, acceptor: NodePeerAcceptor): Unit = coroutineScope {
+internal suspend fun serveIrohNodePeer(connection: Connection, acceptor: NodePeerAcceptor): Unit = coroutineScope {
     val link = IrohNodePeerLink(connection, IrohLinkCore(connection, this, violationsEndTheLane = true))
     link.start()
     try {

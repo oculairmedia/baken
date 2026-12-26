@@ -22,21 +22,21 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-data class AdminProxyResponse(
+internal data class AdminProxyResponse(
     val statusCode: Int,
     val body: JsonElement,
 )
 
-data class AdminProxyTransportResponse(
+internal data class AdminProxyTransportResponse(
     val statusCode: Int,
     val bodyText: String,
 )
 
-fun interface AdminProxyTransport {
+internal fun interface AdminProxyTransport {
     fun execute(method: String, url: String, body: String?): AdminProxyTransportResponse
 }
 
-class AdminProxyRequest private constructor(
+internal class AdminProxyRequest private constructor(
     private val segments: List<String>,
     private val queryParams: List<Pair<String, String>>,
 ) {
@@ -68,7 +68,7 @@ class AdminProxyRequest private constructor(
     }
 }
 
-class AdminProxyClient(
+internal class AdminProxyClient(
     adminBaseUrl: String,
     private val transport: AdminProxyTransport = defaultTransportFactory(),
     private val json: Json = Json { ignoreUnknownKeys = true; isLenient = true },
@@ -119,7 +119,7 @@ class AdminProxyClient(
  * [IOException] instead of being buffered whole. The default is the largest admin_rpc response
  * the Iroh frame codec can carry back to a client.
  */
-class HttpUrlConnectionAdminProxyTransport(
+internal class HttpUrlConnectionAdminProxyTransport(
     private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 15_000,
     private val maxBodyBytes: Int = IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES,
@@ -187,5 +187,5 @@ class HttpUrlConnectionAdminProxyTransport(
 
 private const val MAX_ERROR_BODY_BYTES = 64 * 1024
 
-fun adminProxyRequest(vararg segments: String): AdminProxyRequest.Builder =
+internal fun adminProxyRequest(vararg segments: String): AdminProxyRequest.Builder =
     AdminProxyRequest.Builder().segments(*segments)

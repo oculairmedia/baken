@@ -349,7 +349,7 @@ data class CanonicalRuntime(
 /**
  * Exception thrown when App Server controller operations fail.
  */
-class AppServerControllerException(
+internal class AppServerControllerException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)

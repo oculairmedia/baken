@@ -8,7 +8,7 @@ data class AppServerCompatibilityRequirement(
     val requiredDisabledCapabilities: Set<String> = emptySet(),
 )
 
-fun AppServerInfoData.requireCompatibleWith(
+internal fun AppServerInfoData.requireCompatibleWith(
     requirement: AppServerCompatibilityRequirement,
 ): AppServerInfoData {
     check(!lettaCodeVersion.isNullOrBlank()) {

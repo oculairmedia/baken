@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.transport.appserver
 
 /** What a Letta `stop_reason` means for the turn it arrives on. */
-enum class AppServerTurnBoundary {
+internal enum class AppServerTurnBoundary {
     /** The turn ended normally, including by a step, token or tool-rule limit. */
     Completed,
     Cancelled,
@@ -24,7 +24,7 @@ enum class AppServerTurnBoundary {
  * provider reasons such as `tool_use` can arrive mid-turn, and `turn_finished` (0.32+) or the idle
  * timeout still closes a turn that really ended.
  */
-object AppServerStopReason {
+internal object AppServerStopReason {
     const val REQUIRES_APPROVAL: String = "requires_approval"
 
     private val COMPLETED: Set<String> = setOf(
