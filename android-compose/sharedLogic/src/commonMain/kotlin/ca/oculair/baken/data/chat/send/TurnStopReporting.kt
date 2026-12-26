@@ -8,7 +8,7 @@ import ca.oculair.baken.util.telemetryAttributes
  * Whether this Stop stopped the run, logging a [TurnStopOutcome.NotStopped] as the WARN event
  * `interrupt.abortNotConfirmed` under [tag] with [attributes], its reason and its error.
  */
-fun TurnStopOutcome.stoppedOrReport(tag: String, attributes: List<Pair<String, String?>>): Boolean {
+private fun TurnStopOutcome.stoppedOrReport(tag: String, attributes: List<Pair<String, String?>>): Boolean {
     if (this is TurnStopOutcome.NotStopped) {
         Telemetry.event(
             tag, "interrupt.abortNotConfirmed",
