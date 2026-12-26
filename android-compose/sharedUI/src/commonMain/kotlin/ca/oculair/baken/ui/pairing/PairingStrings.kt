@@ -236,7 +236,7 @@ object PairingStrings {
 }
 
 /** Test tags for the pairing surfaces. */
-object PairingTags {
+internal object PairingTags {
     const val STATUS = "pairing_status"
     const val ERROR = "pairing_error"
     const val SCAN_AGAIN = "pairing_scan_again"

@@ -9,7 +9,7 @@ import ca.oculair.baken.data.repository.modelcontrol.ReasoningTier
  * Kotlin like the rest of this package; keeping it here makes the move to
  * `Res.string` a one-file change.
  */
-object ModelControlStrings {
+internal object ModelControlStrings {
     // Picker (A)
     const val MODEL = "Model"
     const val SEARCH_MODELS = "Search models"

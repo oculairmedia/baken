@@ -60,7 +60,7 @@ import ca.oculair.baken.ui.components.foundation.LettaNavChevron
  * The model list the sheet shows, when the host can switch models. [onEffortApplied] sets the
  * selected model's reasoning effort (null = Default); null when the host has no effort switch.
  */
-data class AgentContextPicker(
+internal data class AgentContextPicker(
     val state: ModelPickerState,
     val actions: ModelPickerActions,
     val onEffortApplied: ((ModelPickerEntry, String?) -> Unit)? = null,
@@ -72,7 +72,7 @@ data class AgentContextPicker(
 )
 
 /** The agent settings sheet's levels: its rows, and the model list opened over them. */
-enum class AgentSettingsLevel { Root, Model }
+internal enum class AgentSettingsLevel { Root, Model }
 
 /**
  * The card's sheet. (built on the S8 picker,
@@ -84,7 +84,7 @@ enum class AgentSettingsLevel { Root, Model }
  * to go back before it closes.
  */
 @Composable
-fun ColumnScope.AgentContextSheetContent(
+internal fun ColumnScope.AgentContextSheetContent(
     model: AgentContextCardModel,
     picker: AgentContextPicker?,
     onCompact: () -> Unit,

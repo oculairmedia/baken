@@ -50,7 +50,7 @@ data class BackendSettingsActions(
  * mode (shared with every client through [BackendServerUrlCheck]); the form saves only without one.
  */
 @Immutable
-data class BackendSettingsForm(
+internal data class BackendSettingsForm(
     val serverUrl: String,
     val mode: LettaConfig.Mode,
     val tokenInput: String = "",
@@ -73,7 +73,7 @@ data class BackendSettingsForm(
     }
 }
 
-object BackendSettingsTags {
+internal object BackendSettingsTags {
     const val SECTION = "backend"
     const val CONNECT = "backend-connect"
     const val MODE = "backend-mode"
@@ -93,28 +93,28 @@ object BackendSettingsTags {
 }
 
 /** The mode's name as the Settings page shows it (Local runtime | Remote host). */
-val LettaConfig.Mode.settingsLabel: String
+internal val LettaConfig.Mode.settingsLabel: String
     get() = when (this) {
         LettaConfig.Mode.LOCAL -> "Local runtime"
         LettaConfig.Mode.SELF_HOSTED -> "Remote host"
     }
 
 /** What the mode means, under its name. */
-val LettaConfig.Mode.settingsDescription: String
+private val LettaConfig.Mode.settingsDescription: String
     get() = when (this) {
         LettaConfig.Mode.LOCAL -> "letta-code on this device; no address needed"
         LettaConfig.Mode.SELF_HOSTED -> "A letta-code host elsewhere, over Iroh or WebSocket"
     }
 
 /** What the address field suggests for a remote host. */
-const val REMOTE_HOST_PLACEHOLDER = "iroh://<endpoint id>@host:port, iroh://<ticket> or ws://host:port"
+private const val REMOTE_HOST_PLACEHOLDER = "iroh://<endpoint id>@host:port, iroh://<ticket> or ws://host:port"
 
 /**
  * The Backend form, the saved config it edits (a new, empty one while [saved] is adding), the live
  * connection and the connected node's version handshake ([node], null before one ran); [onFormChange]
  * keeps the form hoisted to the page.
  */
-class BackendFormState(
+internal class BackendFormState(
     val config: LettaConfig,
     val form: BackendSettingsForm,
     val connection: BackendConnectionStatus? = null,
@@ -126,7 +126,7 @@ class BackendFormState(
 }
 
 /** The connection as the Status row says it: words a person can act on, never colour alone. */
-fun BackendConnectionStatus.settingsStatus(): SettingsStatus = when (this) {
+internal fun BackendConnectionStatus.settingsStatus(): SettingsStatus = when (this) {
     BackendConnectionStatus.Unconfigured -> SettingsStatus("Not connected")
     BackendConnectionStatus.Connecting -> SettingsStatus("Connecting…", SettingsTone.Warning)
     is BackendConnectionStatus.Connected -> SettingsStatus("Connected", SettingsTone.Positive)
@@ -134,14 +134,14 @@ fun BackendConnectionStatus.settingsStatus(): SettingsStatus = when (this) {
 }
 
 /** The Status row's helper: the transport in use, or why the host can't be reached. */
-fun BackendConnectionStatus.settingsHelper(): String? = when (this) {
+internal fun BackendConnectionStatus.settingsHelper(): String? = when (this) {
     is BackendConnectionStatus.Connected -> "Over $transport"
     is BackendConnectionStatus.Failed -> message
     BackendConnectionStatus.Unconfigured, BackendConnectionStatus.Connecting -> null
 }
 
 /** Where a Test connection stands. */
-sealed interface ConnectionTest {
+internal sealed interface ConnectionTest {
     data object Idle : ConnectionTest
 
     data object Testing : ConnectionTest
@@ -167,7 +167,7 @@ sealed interface ConnectionTest {
  * The form is hoisted to the page so the sections that only apply to one mode follow the unsaved choice.
  */
 @Composable
-fun BackendSettingsSection(
+internal fun BackendSettingsSection(
     state: BackendFormState,
     actions: BackendSettingsActions,
     modifier: Modifier = Modifier,
@@ -248,7 +248,7 @@ private fun TestConnectionRow(test: ConnectionTest, enabled: Boolean, onTest: ()
  * resetting this device's identity, each in red and confirmed with its consequence first.
  */
 @Composable
-fun DangerZoneSection(state: BackendFormState, actions: BackendSettingsActions, modifier: Modifier = Modifier) {
+internal fun DangerZoneSection(state: BackendFormState, actions: BackendSettingsActions, modifier: Modifier = Modifier) {
     val hasToken = state.config.accessToken != null
     val reset = actions.onIrohIdentityReset
     if (!hasToken && reset == null) return

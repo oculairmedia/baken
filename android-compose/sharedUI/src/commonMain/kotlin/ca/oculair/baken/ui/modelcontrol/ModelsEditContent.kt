@@ -44,7 +44,7 @@ import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Callbacks of [ModelsEditContent]. */
-data class ModelsEditActions(
+internal data class ModelsEditActions(
     val onClose: () -> Unit,
     val onQueryChange: (String) -> Unit,
     val onExposedChange: (ExposureChange) -> Unit,
@@ -61,7 +61,7 @@ data class ModelsEditActions(
     }
 }
 
-object ModelsEditTags {
+internal object ModelsEditTags {
     const val SHEET = "models_edit"
     const val CLOSE = "models_edit_close"
     const val SEARCH = "models_edit_search"
@@ -80,7 +80,7 @@ private const val HIDDEN_ALPHA = 0.6f
  * card on desktop, a bottom sheet on Android ([ca.oculair.baken.ui.host.LettaPane] (LettaPaneKind.Modal)).
  */
 @Composable
-fun ColumnScope.ModelsEditContent(
+internal fun ColumnScope.ModelsEditContent(
     state: ProviderManagementState,
     actions: ModelsEditActions,
     modifier: Modifier = Modifier,

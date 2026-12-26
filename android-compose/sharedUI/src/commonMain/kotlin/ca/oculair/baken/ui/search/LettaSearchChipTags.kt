@@ -15,7 +15,7 @@ import ca.oculair.baken.ui.components.foundation.LettaChipTabRow
 import androidx.compose.ui.semantics.Role
 
 /** Test tags for the shared search's mode and role chips. */
-object LettaSearchChipTags {
+private object LettaSearchChipTags {
     fun chip(id: String): String = "letta-search-chip-$id"
 }
 
@@ -34,7 +34,7 @@ fun messageSearchChipRows(
 }
 
 @Composable
-fun LettaSearchChipRows(rows: List<LettaSearchChipRow>, modifier: Modifier = Modifier) {
+internal fun LettaSearchChipRows(rows: List<LettaSearchChipRow>, modifier: Modifier = Modifier) {
     if (rows.isEmpty()) return
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.sm),

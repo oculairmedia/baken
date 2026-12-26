@@ -33,7 +33,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
 
 /** What the Services page does: open and close a form, save, test, remove and read the list again. */
-data class ServiceCredentialActions(
+internal data class ServiceCredentialActions(
     val onEdit: (ServiceId) -> Unit,
     val onCloseEdit: () -> Unit,
     val onSave: (ServiceId, ServiceCredentialDraft) -> Unit,
@@ -55,9 +55,9 @@ data class ServiceCredentialActions(
 }
 
 /** The Services page's state and actions, as the Providers pane hosts it. */
-class ServiceCredentialsBinding(val state: ServiceCredentialsState, val actions: ServiceCredentialActions)
+internal class ServiceCredentialsBinding(val state: ServiceCredentialsState, val actions: ServiceCredentialActions)
 
-object ServiceCredentialTags {
+internal object ServiceCredentialTags {
     const val PAGE = "service_credentials"
     const val CARD_PREFIX = "service_card_"
     const val TEST_PREFIX = "service_test_"
@@ -76,7 +76,7 @@ private val pagePadding = PaddingValues(horizontal = LettaDimens.Space.lg, verti
  * form is built from the host's description of the service, so a new service needs no new screen.
  */
 @Composable
-fun ServicesPage(binding: ServiceCredentialsBinding, modifier: Modifier = Modifier) {
+internal fun ServicesPage(binding: ServiceCredentialsBinding, modifier: Modifier = Modifier) {
     val state = binding.state
     LazyColumn(
         modifier = modifier.testTag(ServiceCredentialTags.PAGE),

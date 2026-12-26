@@ -54,7 +54,7 @@ import ca.oculair.baken.ui.shell.scaffold.LettaPageScaffold
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test handles of the agent editor page. */
-object AgentEditorPageTags {
+internal object AgentEditorPageTags {
     const val PAGE = "agent-editor-page"
     const val SAVE = "agent-editor-save"
     const val LOADING = "agent-editor-loading"
@@ -100,7 +100,7 @@ internal enum class AgentEditorPane { Mascot, Model, Tools, Dreaming, Secrets }
  * through [LettaPageScaffold] (edge to edge on Android) and waits as the agent (MascotLoading).
  */
 @Composable
-fun AgentEditorPage(
+internal fun AgentEditorPage(
     state: AgentEditorState,
     actions: AgentEditorActions,
     options: AgentEditorPageOptions = AgentEditorPageOptions(),

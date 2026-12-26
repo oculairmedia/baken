@@ -45,7 +45,7 @@ import kotlinx.datetime.toLocalDateTime
  * [header] draws above the days (the phone's month grid).
  */
 @Composable
-fun ScheduleAgendaList(params: ScheduleCalendarParams, modifier: Modifier = Modifier, header: (LazyListScope.() -> Unit)? = null) {
+internal fun ScheduleAgendaList(params: ScheduleCalendarParams, modifier: Modifier = Modifier, header: (LazyListScope.() -> Unit)? = null) {
     val zone = params.clock.zone
     val local = params.clock.now.toLocalDateTime(zone)
     val nowMinute = local.hour * MINUTES + local.minute

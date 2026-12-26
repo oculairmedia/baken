@@ -127,7 +127,7 @@ class ApprovingScan(val state: PhoneApproveState, val actions: ApproveJoinAction
  * its frames are ignored, so one code never triggers two prompts.
  */
 @Composable
-fun PairingScanContent(
+internal fun PairingScanContent(
     scan: PairingScan,
     nowMs: Long,
     modifier: Modifier = Modifier,

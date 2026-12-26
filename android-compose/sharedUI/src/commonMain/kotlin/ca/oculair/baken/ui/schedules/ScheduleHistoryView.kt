@@ -31,7 +31,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextAccents
 
 /** Shows reliability and recorded wake reasons, with run times in [zone]. */
 @Composable
-fun HistoryView(summary: HistorySummary, zone: TimeZone = TimeZone.currentSystemDefault()) {
+internal fun HistoryView(summary: HistorySummary, zone: TimeZone = TimeZone.currentSystemDefault()) {
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = LettaDimens.Space.xxl),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
@@ -89,7 +89,7 @@ private fun ReliabilityRow(rel: ScheduleReliability, zone: TimeZone) {
 }
 
 @Composable
-fun StatsCard(summary: HistorySummary) {
+private fun StatsCard(summary: HistorySummary) {
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainer)
@@ -107,7 +107,7 @@ fun StatsCard(summary: HistorySummary) {
 }
 
 @Composable
-fun StatCell(value: String, label: String, valueColor: Color, modifier: Modifier) {
+internal fun StatCell(value: String, label: String, valueColor: Color, modifier: Modifier) {
     Column(modifier.padding(horizontal = LettaDimens.Space.lg)) {
         Text(
             value,
@@ -119,7 +119,7 @@ fun StatCell(value: String, label: String, valueColor: Color, modifier: Modifier
 }
 
 @Composable
-fun ReliabilityStrip(squares: List<Boolean?>, count: Int = 12) {
+internal fun ReliabilityStrip(squares: List<Boolean?>, count: Int = 12) {
     Row(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
         val padded = (squares.takeLast(count) + List(count) { null }).take(count)
         padded.forEach { ok ->

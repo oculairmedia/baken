@@ -22,13 +22,13 @@ class SavedBackends(
 )
 
 /** The saved backends as the Backend section shows them, and whether its form is adding a new one. */
-class SavedBackendsState(
+internal class SavedBackendsState(
     val saved: SavedBackends,
     val adding: Boolean,
     val onAddingChange: (Boolean) -> Unit,
 )
 
-object SavedBackendsTags {
+internal object SavedBackendsTags {
     const val SAVED = "backend-saved"
     const val ADD = "backend-add"
     const val CANCEL_ADD = "backend-cancel-add"

@@ -43,7 +43,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
  * as the new device, the access to give it (Everything by default), Not me and Approve. Then the outcome.
  */
 @Composable
-fun JoinRequestCardView(
+internal fun JoinRequestCardView(
     card: JoinRequestCard,
     agents: List<AgentChoice>,
     actions: JoinRequestActions,

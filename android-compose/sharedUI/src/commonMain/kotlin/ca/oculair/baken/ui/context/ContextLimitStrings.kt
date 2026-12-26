@@ -6,7 +6,7 @@ import ca.oculair.baken.data.context.limit.ContextLimitScope
 import ca.oculair.baken.data.context.limit.ContextLimitWarning
 
 /** The context-limit slider's text, beside [AgentContextStrings]. */
-object ContextLimitStrings {
+internal object ContextLimitStrings {
     const val LIMIT = "Limit"
     const val COMPACT = "Compact"
     const val UNSUPPORTED = "This host can't change the context limit: its letta-code has no /context-limit."

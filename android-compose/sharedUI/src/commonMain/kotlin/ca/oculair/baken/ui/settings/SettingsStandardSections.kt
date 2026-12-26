@@ -49,7 +49,7 @@ fun AppearanceSettingsSection(settings: AppearanceSettings, modifier: Modifier =
 
 /** OS reduced-motion fact and the high-contrast toggle that actually switches colour tokens. */
 @Composable
-fun AccessibilitySettingsSection(modifier: Modifier = Modifier) {
+internal fun AccessibilitySettingsSection(modifier: Modifier = Modifier) {
     val policy = LocalAccessibilityPolicy.current
     val setHighContrast = LocalHighContrastChoice.current
     SettingsSection(SettingsHeader("accessibility", "Accessibility", showTitle = false), modifier) {
@@ -91,7 +91,7 @@ internal fun LayoutSettingsSection(modifier: Modifier = Modifier) {
 
 /** Opening conversations on the canvas (opt-in) and the default permission mode. */
 @Composable
-fun ChatSettingsSection(settings: ChatSettings, modifier: Modifier = Modifier) {
+internal fun ChatSettingsSection(settings: ChatSettings, modifier: Modifier = Modifier) {
     if (settings.isEmpty) return
     SettingsSection(SettingsHeader("chat", "Chat", showTitle = false), modifier) {
         settings.openChatsOnCanvas?.let { ToggleSetting(it, SettingsCopy.CANVAS) }
@@ -101,7 +101,7 @@ fun ChatSettingsSection(settings: ChatSettings, modifier: Modifier = Modifier) {
 
 /** The app-wide approval notification switch. */
 @Composable
-fun NotificationSettingsSection(settings: NotificationSettings, modifier: Modifier = Modifier) {
+internal fun NotificationSettingsSection(settings: NotificationSettings, modifier: Modifier = Modifier) {
     val attention = settings.attention ?: return
     val prefs by attention.prefs.collectAsState()
     val label = SettingsCopy.APPROVALS
@@ -120,7 +120,7 @@ fun NotificationSettingsSection(settings: NotificationSettings, modifier: Modifi
 
 /** The way to the provider accounts, keys and models; it needs a connected host. */
 @Composable
-fun ProvidersSettingsSection(onOpenProviders: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ProvidersSettingsSection(onOpenProviders: () -> Unit, modifier: Modifier = Modifier) {
     val label = SettingsCopy.PROVIDERS
     SettingsSection(SettingsHeader("providers", "Providers", showTitle = false), modifier) {
         LinkRow(SettingsRow.Link(key = label.key, title = label.title, supporting = label.helper, onClick = onOpenProviders))

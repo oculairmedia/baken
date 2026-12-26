@@ -49,7 +49,7 @@ import ca.oculair.baken.ui.theme.LocalReducedMotion
  * through [MemoryPageOptions].
  */
 @Composable
-fun MemoryPage(
+internal fun MemoryPage(
     state: MemoryPageState,
     actions: MemoryPageActions,
     modifier: Modifier = Modifier,

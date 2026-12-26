@@ -16,7 +16,7 @@ import ca.oculair.baken.ui.theme.graph.GraphDimens
  * colour); a channel's live status rides on a small dot, not on the node's hue.
  */
 @Immutable
-data class MemoryGraphPalette(
+internal data class MemoryGraphPalette(
     val kinds: Map<MemoryGraphNodeKind, Color>,
     val statuses: Map<MemoryChannelStatus, Color>,
     val edge: Color,
@@ -35,7 +35,7 @@ data class MemoryGraphPalette(
 }
 
 @Composable
-fun rememberMemoryGraphPalette(): MemoryGraphPalette {
+internal fun rememberMemoryGraphPalette(): MemoryGraphPalette {
     val scheme = MaterialTheme.colorScheme
     val custom = MaterialTheme.customColors
     return MemoryGraphPalette(
@@ -65,7 +65,7 @@ fun rememberMemoryGraphPalette(): MemoryGraphPalette {
 
 private fun Color.orElse(fallback: Color): Color = if (this == Color.Unspecified) fallback else this
 
-fun memoryNodeKindLabel(kind: MemoryGraphNodeKind): String = when (kind) {
+internal fun memoryNodeKindLabel(kind: MemoryGraphNodeKind): String = when (kind) {
     MemoryGraphNodeKind.Agent -> "Agent"
     MemoryGraphNodeKind.Backend -> "Backend"
     MemoryGraphNodeKind.Skill -> "Skill"

@@ -47,7 +47,7 @@ internal fun DisconnectConfirmDialog(provider: ConnectableProvider, onConfirm: (
  * when the server advertises available toolsets.
  */
 @Composable
-fun ToolsetSelectorRow(
+internal fun ToolsetSelectorRow(
     toolsets: List<AppServerToolset>,
     selectedId: String?,
     onSelect: (String) -> Unit,
@@ -83,12 +83,12 @@ fun ToolsetSelectorRow(
 }
 
 /** Test tags of the connect dialog. */
-object ProviderPaneTags {
+internal object ProviderPaneTags {
     const val SUBMIT = "provider_connect_submit"
 }
 
 /** Test tags of [ProviderManagementPane]. Prefixes are followed by the provider key or model handle. */
-object ProviderManagementTags {
+internal object ProviderManagementTags {
     const val PANE = "provider_management_pane"
     const val SEARCH = "provider_management_search"
     const val REFRESH = "provider_management_refresh"

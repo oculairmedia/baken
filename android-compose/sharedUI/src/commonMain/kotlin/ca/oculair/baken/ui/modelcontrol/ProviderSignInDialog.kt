@@ -44,7 +44,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextAccents
 import kotlinx.coroutines.launch
 
 /** Callbacks of [ProviderSignInDialog]; [bind] wires them to the shared sign-in controller. */
-data class ProviderSignInActions(
+internal data class ProviderSignInActions(
     val onCodeChange: (String) -> Unit,
     val onSubmitCode: () -> Unit,
     val onRetry: () -> Unit,
@@ -65,7 +65,7 @@ data class ProviderSignInActions(
     }
 }
 
-object ProviderSignInTags {
+internal object ProviderSignInTags {
     const val SHEET = "provider_oauth_sheet"
     const val USER_CODE = "provider_oauth_user_code"
     const val COPY_CODE = "provider_oauth_copy_code"
@@ -87,7 +87,7 @@ object ProviderSignInTags {
  * a dialog window may provide its own.
  */
 @Composable
-fun ProviderSignInDialog(state: ProviderSignInState, actions: ProviderSignInActions) {
+internal fun ProviderSignInDialog(state: ProviderSignInState, actions: ProviderSignInActions) {
     val provider = state.provider ?: return
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboard.current
