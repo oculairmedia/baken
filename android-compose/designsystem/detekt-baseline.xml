@@ -14,7 +14,6 @@
     <ID>LongMethod:HapticEffects.kt$HapticEffects$@SuppressLint("NewApi") internal fun platformSpecFor(cue: LettaHapticCue): PlatformHapticSpec?</ID>
     <ID>LongMethod:HoldToDictateButton.kt$@Composable fun HoldToDictateButton( isRecognizing: Boolean, onStart: () -&gt; Unit, onStop: () -&gt; Unit, onCancel: () -&gt; Unit, enabled: Boolean = true, modifier: Modifier = Modifier, cancelThresholdDp: Int = 100, )</ID>
     <ID>LongMethod:MarkdownText.kt$@Composable private fun MarkdownTextRaw( text: String, modifier: Modifier = Modifier, textColor: Color = MaterialTheme.colorScheme.onSurface, )</ID>
-    <ID>LongMethod:MermaidDiagram.kt$@Composable fun MermaidDiagram( source: String, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:MermaidDiagram.kt$@Composable private fun MermaidFullscreenDialog( request: ImageRequest, onDismiss: () -&gt; Unit, onCopy: () -&gt; Unit, )</ID>
     <ID>LongMethod:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
     <ID>LongMethod:StreamingMarkdownParser.kt$internal fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock&gt;</ID>
