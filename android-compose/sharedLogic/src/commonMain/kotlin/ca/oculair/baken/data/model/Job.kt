@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 @Serializable
-data class Job(
+internal data class Job(
     val id: String,
     val status: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
@@ -25,7 +25,7 @@ data class Job(
 )
 
 @Serializable
-data class JobListParams(
+internal data class JobListParams(
     @SerialName("source_id") val sourceId: String? = null,
     val before: String? = null,
     val after: String? = null,

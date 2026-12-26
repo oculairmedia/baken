@@ -25,7 +25,7 @@ data class Identity(
 )
 
 @Serializable
-data class IdentityCreateParams(
+internal data class IdentityCreateParams(
     @SerialName("identifier_key") val identifierKey: String,
     val name: String,
     @SerialName("identity_type") val identityType: String,
@@ -36,7 +36,7 @@ data class IdentityCreateParams(
 )
 
 @Serializable
-data class IdentityUpsertParams(
+internal data class IdentityUpsertParams(
     @SerialName("identifier_key") val identifierKey: String,
     val name: String,
     @SerialName("identity_type") val identityType: String,
@@ -47,7 +47,7 @@ data class IdentityUpsertParams(
 )
 
 @Serializable
-data class IdentityUpdateParams(
+internal data class IdentityUpdateParams(
     @SerialName("identifier_key") val identifierKey: String? = null,
     val name: String? = null,
     @SerialName("identity_type") val identityType: String? = null,
@@ -57,7 +57,7 @@ data class IdentityUpdateParams(
 )
 
 /** Cursor pagination for identity-linked agents or blocks. */
-data class IdentityRelatedListParams(
+internal data class IdentityRelatedListParams(
     val identityId: String,
     val limit: Int? = null,
     val before: String? = null,

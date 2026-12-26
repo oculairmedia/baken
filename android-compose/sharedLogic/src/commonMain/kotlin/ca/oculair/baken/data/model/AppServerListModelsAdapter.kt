@@ -17,7 +17,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerProtocol
  * Not a canonical [LlmModel] — callers must adapt explicitly.
  */
 @Serializable
-data class AppServerListModelEntry(
+internal data class AppServerListModelEntry(
     val id: String = "",
     val handle: String? = null,
     val label: String? = null,
@@ -33,7 +33,7 @@ data class AppServerListModelEntry(
  * output limits, those values are preserved. Missing limits may still be filled
  * by [ModelCatalogNormalizer] for known models (Grok / MiniMax).
  */
-object AppServerListModelsAdapter {
+internal object AppServerListModelsAdapter {
     fun decodeEntries(entries: JsonArray): List<AppServerListModelEntry> =
         decodeEntriesWithRaw(entries).map { it.first }
 

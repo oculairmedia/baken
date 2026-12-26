@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 @Serializable
-data class Folder(
+internal data class Folder(
     val id: FolderId,
     val name: String,
     val description: String? = null,
@@ -24,7 +24,7 @@ data class Folder(
 )
 
 @Serializable
-data class FolderCreateParams(
+internal data class FolderCreateParams(
     val name: String,
     val description: String? = null,
     val instructions: String? = null,
@@ -35,7 +35,7 @@ data class FolderCreateParams(
 )
 
 @Serializable
-data class FolderUpdateParams(
+internal data class FolderUpdateParams(
     val name: String? = null,
     val description: String? = null,
     val instructions: String? = null,
@@ -44,7 +44,7 @@ data class FolderUpdateParams(
 )
 
 /** Cursor pagination for `GET /v1/folders/`. */
-data class FolderListParams(
+internal data class FolderListParams(
     val before: String? = null,
     val after: String? = null,
     val limit: Int? = null,
@@ -53,7 +53,7 @@ data class FolderListParams(
 )
 
 /** Cursor pagination for folder-scoped agent lists. */
-data class FolderAgentsListParams(
+internal data class FolderAgentsListParams(
     val folderId: FolderId,
     val limit: Int? = null,
     val before: String? = null,
@@ -62,7 +62,7 @@ data class FolderAgentsListParams(
 )
 
 /** Cursor pagination for folder-scoped passage lists. */
-data class FolderPassagesListParams(
+internal data class FolderPassagesListParams(
     val folderId: FolderId,
     val limit: Int? = null,
     val before: String? = null,
@@ -71,7 +71,7 @@ data class FolderPassagesListParams(
 )
 
 /** Cursor pagination for folder-scoped file lists. */
-data class FolderFilesListParams(
+internal data class FolderFilesListParams(
     val folderId: FolderId,
     val limit: Int? = null,
     val before: String? = null,
@@ -81,7 +81,7 @@ data class FolderFilesListParams(
 )
 
 /** Multipart upload payload for `POST /v1/folders/{folder_id}/upload`. */
-class FolderFileUploadParams(
+internal class FolderFileUploadParams(
     val folderId: FolderId,
     val fileName: String,
     val fileBytes: ByteArray,
@@ -91,7 +91,7 @@ class FolderFileUploadParams(
 )
 
 @Serializable
-data class FileMetadata(
+internal data class FileMetadata(
     val id: String,
     @SerialName("source_id") val sourceId: FolderId,
     @SerialName("file_name") val fileName: String? = null,
@@ -112,14 +112,14 @@ data class FileMetadata(
 )
 
 @Serializable
-data class FileStats(
+internal data class FileStats(
     @SerialName("file_id") val fileId: String,
     @SerialName("file_name") val fileName: String,
     @SerialName("file_size") val fileSize: Int? = null,
 )
 
 @Serializable
-data class SourceStats(
+internal data class SourceStats(
     @SerialName("source_id") val sourceId: FolderId,
     @SerialName("source_name") val sourceName: String,
     val fileCount: Int = 0,
@@ -128,7 +128,7 @@ data class SourceStats(
 )
 
 @Serializable
-data class OrganizationSourcesStats(
+internal data class OrganizationSourcesStats(
     @SerialName("total_sources") val totalSources: Int = 0,
     @SerialName("total_files") val totalFiles: Int = 0,
     @SerialName("total_size") val totalSize: Int = 0,

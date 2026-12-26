@@ -301,7 +301,7 @@ data class AgentUpdateParams(
  * Captures the essential model and behavior configuration without including
  * runtime state like message_ids or timestamps.
  */
-data class AgentConfigCheckpoint(
+internal data class AgentConfigCheckpoint(
     val model: String?,
     val embedding: String?,
     val modelSettings: ModelSettings?,

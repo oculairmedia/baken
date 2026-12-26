@@ -487,7 +487,7 @@ data class ApprovalResult(
 )
 
 @Serializable
-data class ApprovalSubmission(
+internal data class ApprovalSubmission(
     @SerialName("tool_call_id") val toolCallId: String,
     val approve: Boolean,
     val reason: String? = null,
@@ -592,7 +592,7 @@ data class MessageCreate(
 )
 
 @Serializable
-data class ApprovalCreate(
+internal data class ApprovalCreate(
     @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val type: String = "approval",
     val approvals: List<ApprovalSubmission>? = null,

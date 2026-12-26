@@ -48,7 +48,7 @@ data class RunMetrics(
 )
 
 @Serializable
-data class RunCancelParams(
+internal data class RunCancelParams(
     @SerialName("run_ids") val runIds: List<String>,
 )
 

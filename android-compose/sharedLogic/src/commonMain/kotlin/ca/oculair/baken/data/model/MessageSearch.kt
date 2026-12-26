@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 @Serializable
-data class CancelAgentRunRequest(
+internal data class CancelAgentRunRequest(
     @SerialName("run_ids") val runIds: List<String>? = null,
 )
 

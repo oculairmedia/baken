@@ -34,31 +34,31 @@ data class McpServer(
     @SerialName("updated_at") val updatedAt: String? = null,
 )
 
-fun McpServer.effectiveServerType(): String? =
+internal fun McpServer.effectiveServerType(): String? =
     type ?: serverType ?: mcpServerType ?: config.stringValue("type", "server_type", "mcp_server_type")
 
-fun McpServer.effectiveServerUrl(): String? =
+internal fun McpServer.effectiveServerUrl(): String? =
     serverUrl ?: config.stringValue("server_url")
 
-fun McpServer.effectiveCommand(): String? =
+internal fun McpServer.effectiveCommand(): String? =
     command ?: config.stringValue("command") ?: config.nestedObject("stdio_config")?.stringValue("command")
 
-fun McpServer.effectiveArgs(): List<String> =
+internal fun McpServer.effectiveArgs(): List<String> =
     args.takeIf { it.isNotEmpty() }
         ?: config.stringListValue("args")
         ?: config.nestedObject("stdio_config")?.stringListValue("args")
         ?: emptyList()
 
-fun McpServer.effectiveEnv(): Map<String, String>? =
+internal fun McpServer.effectiveEnv(): Map<String, String>? =
     env ?: config.stringMapValue("env") ?: config.nestedObject("stdio_config")?.stringMapValue("env")
 
-fun McpServer.effectiveAuthHeader(): String? =
+internal fun McpServer.effectiveAuthHeader(): String? =
     authHeader ?: config.stringValue("auth_header")
 
-fun McpServer.effectiveAuthToken(): String? =
+internal fun McpServer.effectiveAuthToken(): String? =
     authToken ?: token ?: config.stringValue("auth_token", "token")
 
-fun McpServer.effectiveCustomHeaders(): Map<String, String>? =
+internal fun McpServer.effectiveCustomHeaders(): Map<String, String>? =
     customHeaders ?: config.stringMapValue("custom_headers")
 
 private fun JsonObject?.nestedObject(key: String): JsonObject? = this?.get(key)?.jsonObject

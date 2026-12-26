@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 @Serializable
-data class Archive(
+internal data class Archive(
     val id: String,
     val name: String,
     val description: String? = null,
@@ -17,20 +17,20 @@ data class Archive(
 )
 
 @Serializable
-data class ArchiveCreateParams(
+internal data class ArchiveCreateParams(
     val name: String,
     @SerialName("embedding_config") val embeddingConfig: EmbeddingConfig,
     val description: String? = null,
 )
 
 @Serializable
-data class ArchiveUpdateParams(
+internal data class ArchiveUpdateParams(
     val name: String? = null,
     val description: String? = null,
 )
 
 /** Cursor + filter params for `GET /v1/archives`. */
-data class ArchiveListParams(
+internal data class ArchiveListParams(
     val before: String? = null,
     val after: String? = null,
     val limit: Int? = null,
@@ -40,7 +40,7 @@ data class ArchiveListParams(
 )
 
 /** Cursor pagination for `GET /v1/archives/{archive_id}/agents`. */
-data class ArchiveAgentsListParams(
+internal data class ArchiveAgentsListParams(
     val archiveId: String,
     val limit: Int? = null,
     val before: String? = null,

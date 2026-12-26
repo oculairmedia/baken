@@ -51,7 +51,7 @@ data class StepMetrics(
 )
 
 @Serializable
-data class ProviderTrace(
+internal data class ProviderTrace(
     val id: String,
     @SerialName("request_json") val requestJson: Map<String, JsonElement> = emptyMap(),
     @SerialName("response_json") val responseJson: Map<String, JsonElement> = emptyMap(),
