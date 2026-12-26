@@ -100,7 +100,7 @@ class AppServerRuntimeEventRouter(
     private val sessionLinkState = RuntimeSessionLinkState()
 
     /** Whether the session behind this router is carrying frames right now. */
-    val sessionLink: StateFlow<RuntimeSessionLink> = sessionLinkState.link
+    internal val sessionLink: StateFlow<RuntimeSessionLink> = sessionLinkState.link
 
     /**
      * The socket under a stable inbound pipe dropped and its owner is

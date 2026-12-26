@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.update
  * [Linked]; a host that rebuilds its engine per connection ends turns through
  * [AppServerRuntimeEventRouter.detach] instead.
  */
-sealed interface RuntimeSessionLink {
+internal sealed interface RuntimeSessionLink {
     /** Each restore after an interruption bumps [epoch]. */
     val epoch: Long
 

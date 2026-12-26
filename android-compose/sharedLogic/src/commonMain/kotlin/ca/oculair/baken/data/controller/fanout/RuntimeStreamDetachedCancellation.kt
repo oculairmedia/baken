@@ -8,7 +8,7 @@ import kotlinx.coroutines.CancellationException
  * redial, wrapper restart). A turn collector that sees it knows the session was lost, not that the
  * turn was cancelled, and ends the turn with a terminal of its own.
  */
-open class RuntimeStreamDetachedCancellation(
+internal open class RuntimeStreamDetachedCancellation(
     message: String = "AppServerRuntimeEventRouter detached",
 ) : CancellationException(message)
 
