@@ -49,12 +49,3 @@ data class StepMetrics(
     @SerialName("template_id") val templateId: String? = null,
     @SerialName("project_id") val projectId: String? = null,
 )
-
-@Serializable
-internal data class ProviderTrace(
-    val id: String,
-    @SerialName("request_json") val requestJson: Map<String, JsonElement> = emptyMap(),
-    @SerialName("response_json") val responseJson: Map<String, JsonElement> = emptyMap(),
-    @SerialName("step_id") val stepId: String? = null,
-    @SerialName("created_at") val createdAt: String? = null,
-)

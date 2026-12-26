@@ -48,11 +48,6 @@ data class RunMetrics(
 )
 
 @Serializable
-internal data class RunCancelParams(
-    @SerialName("run_ids") val runIds: List<String>,
-)
-
-@Serializable
 data class RunListParams(
     val active: Boolean? = null,
     val after: String? = null,

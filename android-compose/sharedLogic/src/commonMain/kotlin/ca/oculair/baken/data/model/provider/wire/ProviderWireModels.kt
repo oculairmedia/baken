@@ -79,15 +79,3 @@ internal data class ModelRoutesListResponseDto(
     @SerialName("host_id") val hostId: String,
     @SerialName("routes") val routes: List<ModelRouteDto> = emptyList(),
 )
-
-@Serializable
-internal data class CatalogRevisionDto(
-    @SerialName("host_id") val hostId: String,
-    @SerialName("revision") val revision: String,
-)
-
-@Serializable
-internal data class ProviderRevisionDto(
-    @SerialName("instance_id") val instanceId: String,
-    @SerialName("revision") val revision: String,
-)

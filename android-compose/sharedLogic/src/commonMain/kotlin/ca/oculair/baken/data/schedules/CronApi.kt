@@ -3,35 +3,6 @@ package ca.oculair.baken.data.schedules
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/**
- * The cron task operations a backend offers to the desktop cron panel. removed
- * the Letta REST implementation (`/v1/crons`); the App Server's `cron_*` commands are the
- * replacement (wired by the shared Schedules page, ckmub S14). Until then the panel shows as
- * unavailable unless an Iroh host relays schedules.
- */
-private interface CronApi : AutoCloseable {
-    suspend fun listCrons(): List<CronTask>
-
-    suspend fun deleteCron(id: String)
-
-    suspend fun pauseCron(id: String)
-
-    suspend fun resumeCron(id: String)
-
-    /** Create a recurring cron task for [agentId]. */
-    suspend fun createCron(
-        agentId: String,
-        name: String,
-        description: String,
-        prompt: String,
-        cron: String,
-        timezone: String,
-        recurring: Boolean = true,
-    )
-
-    override fun close() = Unit
-}
-
 @Serializable
 data class CronTask(
     val id: String,

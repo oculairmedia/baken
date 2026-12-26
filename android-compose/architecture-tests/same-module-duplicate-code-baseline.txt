@@ -32,7 +32,6 @@ android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Id
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/LettaConfig.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/repository/LettaConfigPersistence.kt 11
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/LlmConfig.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Model.kt 11
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Message.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Message.kt 1117
-android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Message.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/MessageBatch.kt 7
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Provider.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Provider.kt 6
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Step.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/Step.kt 6
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/provider/ProviderManagementDomain.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/provider/wire/ProviderMutationWireModels.kt 6

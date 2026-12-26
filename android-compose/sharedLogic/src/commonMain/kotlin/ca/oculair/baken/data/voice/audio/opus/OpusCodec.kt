@@ -37,9 +37,3 @@ interface OpusEncoder {
     /** Releases native resources. */
     fun close()
 }
-
-/** Explicit unavailable implementation for platforms without an Opus backend. */
-private object UnavailableOpusCodec : OpusCodec {
-    override fun newDecoder(sampleRateHz: Int): OpusDecoder = throw UnsupportedOperationException("Opus unavailable")
-    override fun newEncoder(sampleRateHz: Int, frameMs: Int): OpusEncoder = throw UnsupportedOperationException("Opus unavailable")
-}

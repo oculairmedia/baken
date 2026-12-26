@@ -114,5 +114,4 @@ interface TimelineImageBodyWriter : TimelineImageBodyReader {
  */
 internal interface ConfirmedTimelineImageBodies {
     suspend fun persistImage(scope: TimelineScope, base64: String): StoredImageBodyReference
-    suspend fun resolveImage(scope: TimelineScope, reference: StoredImageBodyReference): String?
 }

@@ -40,13 +40,6 @@ internal object RuntimeFrameTypes {
     val error: Set<String> = setOf("error_message", "loop_error")
 }
 
-/**
- * The frame's `message_type`, taken from the envelope field when the mapper set it and otherwise
- * from the frame body (the App Server nests the real type under `delta` on stream deltas).
- */
-private fun RuntimeEventPayload.RemoteStreamFrame.resolvedMessageType(): String? =
-    messageType ?: frameMessageType(body)
-
 /** True when either the envelope's or the body's `message_type` is in [types]. */
 internal fun RuntimeEventPayload.RemoteStreamFrame.matchesAnyType(types: Set<String>): Boolean =
     listOf(messageType, frameMessageType(body)).any(types::contains)
