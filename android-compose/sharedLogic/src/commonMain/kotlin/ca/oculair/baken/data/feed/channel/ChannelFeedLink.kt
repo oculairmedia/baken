@@ -32,7 +32,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /** The feed link over a session's channel transport: one `admin_rpc` per read, and the host's `feed_delta` pushes. */
-fun channelFeedLink(transport: IChannelTransport): FeedLink = ChannelFeedLink(transport)
+private fun channelFeedLink(transport: IChannelTransport): FeedLink = ChannelFeedLink(transport)
 
 /** Carries the backend session across presentations without retaining the underlying channel in the cache. */
 fun sessionFeedTransport(
@@ -78,7 +78,7 @@ private class ChannelFeedLink(
  * the path it had. [conversation] is the id the client views the conversation by. The conversation's running turns are reported
  * to [transport]'s turn owner, so a client attaching mid-turn shows the turn and can stop it.
  */
-fun channelFeedTimelineSource(
+private fun channelFeedTimelineSource(
     transport: IChannelTransport,
     agent: ca.oculair.baken.data.model.AgentId,
     conversation: ca.oculair.baken.data.model.ConversationId,
