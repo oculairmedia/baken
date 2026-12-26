@@ -61,7 +61,7 @@ value class MemFsCommitId(
 
 /** Optional presentation metadata accompanying a virtual-memory file. */
 @Serializable
-data class MemFsMetadata(
+private data class MemFsMetadata(
     /** Media type, or null when unknown. */
     val mimeType: String? = null,
     /** Optional human-readable explanation of the file. */
@@ -74,7 +74,7 @@ data class MemFsMetadata(
  * Text and metadata at a virtual path/revision; this value performs no I/O.
  */
 @Serializable
-data class MemFsFile(
+private data class MemFsFile(
     /** Absolute virtual-memory location of this file. */
     val path: MemFsPath,
     /** Revision associated with this memory file or commit. */
