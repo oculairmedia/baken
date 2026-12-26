@@ -251,7 +251,7 @@ class DefaultAppServerController(
      * Whether a change to the external tools is still being re-advertised; a change reaches an
      * agent from its next turn either way (letta-code snapshots the tools per turn).
      */
-    val toolAdvertisementState: StateFlow<ToolAdvertisementState> =
+    internal val toolAdvertisementState: StateFlow<ToolAdvertisementState> =
         toolReadvertiser?.state ?: MutableStateFlow(ToolAdvertisementState()).asStateFlow()
 
     init {
