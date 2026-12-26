@@ -84,7 +84,7 @@ data class PickerTags(
     val error: String = LettaPickerTags.ERROR,
 )
 
-object LettaPickerTags {
+internal object LettaPickerTags {
     const val ROOT = "letta-picker"
     const val SEARCH = "letta-picker-search"
     const val LIST = "letta-picker-list"
