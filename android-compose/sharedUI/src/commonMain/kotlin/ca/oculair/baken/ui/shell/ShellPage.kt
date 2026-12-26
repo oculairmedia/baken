@@ -141,7 +141,7 @@ internal object ShellPageTags {
 }
 
 /** A destination nobody can draw here: an empty page rather than a crash. */
-val EmptyShellPage = ShellPageContent<ShellDestination> { _, modifier ->
+internal val EmptyShellPage = ShellPageContent<ShellDestination> { _, modifier ->
     Box(modifier.fillMaxSize().testTag(ShellPageTags.EMPTY))
 }
 

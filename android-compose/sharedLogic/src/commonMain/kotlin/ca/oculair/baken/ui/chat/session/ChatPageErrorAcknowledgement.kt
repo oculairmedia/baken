@@ -7,7 +7,7 @@ package ca.oculair.baken.ui.chat.session
  */
 
 /** The page showed [error]: it is not shown again. */
-fun TimelineLocalState.acknowledge(error: String?): TimelineLocalState =
+internal fun TimelineLocalState.acknowledge(error: String?): TimelineLocalState =
     if (error == null) this else copy(acknowledgedError = error)
 
 /** [error] as the page shows it: hidden once acknowledged. */

@@ -22,7 +22,7 @@ import kotlinx.serialization.json.booleanOrNull
  * quote, two `meridian` invocations in one script, a help or schema command, a verb with no
  * native tool) is not a [MeridianCommandCall], and the call keeps its ordinary Bash row.
  */
-data class MeridianCommandCall(
+internal data class MeridianCommandCall(
     /** The native tool this call runs, e.g. `canvas_compose`. */
     val toolName: String,
     /**

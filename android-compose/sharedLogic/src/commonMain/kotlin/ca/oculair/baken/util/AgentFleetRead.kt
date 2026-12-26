@@ -28,7 +28,7 @@ data class AgentFleetRead<K, out T>(
  * [AgentConversationFleet] reads conversations: for pages (Schedules, Memory) whose host serves
  * the data only per agent and that show the whole fleet when no agent is focused.
  */
-object AgentFleetReads {
+internal object AgentFleetReads {
     /** Reads at once across the roster. */
     const val DEFAULT_PARALLELISM: Int = 4
 

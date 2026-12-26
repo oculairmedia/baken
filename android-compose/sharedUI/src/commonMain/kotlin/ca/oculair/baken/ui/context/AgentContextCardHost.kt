@@ -55,7 +55,7 @@ class AgentContextCardDeps(
 
 /** The conversation the card describes, and its model as the host resolves it. */
 @Immutable
-data class AgentContextFocus(
+internal data class AgentContextFocus(
     val agentId: String,
     val conversationId: String?,
     val modelLabel: String?,

@@ -45,7 +45,7 @@ fun interface SpeechTranscriber {
 }
 
 /** How a [VadVoiceEar] listens. */
-data class VadEarConfig(
+internal data class VadEarConfig(
     /** The rate and channel count the ear accepts (mono only); frame size is free, the ear re-blocks. */
     val format: AudioFrameFormat = AudioFrameFormat(),
     /** When turns start and end. */

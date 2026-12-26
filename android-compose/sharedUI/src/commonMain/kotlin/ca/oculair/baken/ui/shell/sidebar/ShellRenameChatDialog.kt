@@ -25,7 +25,7 @@ import ca.oculair.baken.ui.host.LettaPaneButtons
 import ca.oculair.baken.ui.shell.shortcuts.shortcutTextInput
 
 /** Test tags for the rename dialog. */
-object ShellRenameChatDialogTags {
+private object ShellRenameChatDialogTags {
     const val FIELD = "shell-rename-chat-field"
     const val SAVE = "shell-rename-chat-save"
 }

@@ -15,7 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * anyone keeping an example beside the schema. Every declared field is filled in, the first `enum`
  * value is taken, and numbers and lengths keep to their bounds.
  */
-object JsonSchemaExample {
+internal object JsonSchemaExample {
     fun of(schema: JsonObject): JsonElement {
         schema["enum"]?.jsonArray?.firstOrNull()?.let { return it }
         schema["anyOf"]?.jsonArray?.firstOrNull()?.let { return of(it.jsonObject) }

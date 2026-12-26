@@ -64,4 +64,4 @@ internal class KtorProviderOAuthHttp(private val client: HttpClient) : ProviderO
  * provider's authorization server (the browser build); OAuth rows then fall
  * back to the host terminal steps.
  */
-expect fun defaultProviderOAuthHttp(): ProviderOAuthHttp?
+internal expect fun defaultProviderOAuthHttp(): ProviderOAuthHttp?

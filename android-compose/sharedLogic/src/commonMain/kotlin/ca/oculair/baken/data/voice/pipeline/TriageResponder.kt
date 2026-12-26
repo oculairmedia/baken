@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.flow
  *
  * [respond] is called from one coroutine at a time (the loop's).
  */
-class TriageResponder(
+internal class TriageResponder(
     private val turns: HostTurns,
     private val context: TriageContext = TriageContext.Primary,
     private val ids: TurnIds = TurnIds.Random,

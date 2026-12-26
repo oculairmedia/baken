@@ -58,7 +58,7 @@ internal fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder
  * dispatch [call], found in [entries] by its tool call or task id; true when it opened one. A Letta
  * run, or a run [entries] have not resolved, opens nothing here, so a caller keeps its own route for it.
  */
-fun SubagentDualViewHolder.openExternalDispatch(
+internal fun SubagentDualViewHolder.openExternalDispatch(
     entries: List<SubagentEntry>,
     call: ToolCallId,
     childAgent: AgentId?,

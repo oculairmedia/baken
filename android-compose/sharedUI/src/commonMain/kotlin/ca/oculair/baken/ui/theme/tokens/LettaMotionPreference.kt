@@ -11,7 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * phone preview may still override it. It sits with the leaf tokens so the shared components in
  * ui.components.foundation and ui.components.disclosure can honour it without importing ui.theme.
  */
-val LocalLettaReducedMotion: ProvidableCompositionLocal<Boolean> = staticCompositionLocalOf { false }
+internal val LocalLettaReducedMotion: ProvidableCompositionLocal<Boolean> = staticCompositionLocalOf { false }
 
 /**
  * Timings of the border beam (lettaBorderBeam), in milliseconds. One lap and one sweep follow the

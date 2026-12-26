@@ -54,4 +54,4 @@ private class StaticToolSource(
  * every active runtime has been re-advertised; a settings screen shows it as "takes effect on the
  * next conversation turn".
  */
-data class ToolAdvertisementState(val pending: Boolean = false)
+internal data class ToolAdvertisementState(val pending: Boolean = false)

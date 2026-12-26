@@ -22,7 +22,7 @@ import kotlinx.serialization.json.intOrNull
  * The App Server request times out at 30 s; a compaction still summarizing then is
  * [CompactionOutcome.Pending], not a failure.
  */
-class AppServerCompactionRepository(
+internal class AppServerCompactionRepository(
     private val client: suspend () -> AppServerClient?,
     private val supportedCommands: suspend (CompactionRequest) -> List<String>? = { null },
     private val requestId: (String) -> String = { "compact-$it" },

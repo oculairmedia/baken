@@ -56,7 +56,7 @@ internal object UnavailableOpenWakeWordInferenceFactory : OpenWakeWordInferenceF
  * threshold by the widest margin (all armed phrases when none clears it). The hit carries the raw
  * score; the listener alone applies sensitivity and cooldown gates.
  */
-class OpenWakeWordEngine(
+internal class OpenWakeWordEngine(
     models: List<OpenWakeWordPhrase>,
     private val inferenceFactory: OpenWakeWordInferenceFactory,
 ) : WakeWordEngine {

@@ -10,7 +10,7 @@ internal fun <T> retainOpeningPresentation(current: T?, boundConversation: Strin
     current?.takeIf { boundConversation != null && boundConversation == openingConversation }
 
 /** Releases the previous viewport collector even when the replacement itself is cancelled. */
-suspend fun releaseOpeningPresentation(job: Job?) = withContext(NonCancellable) { job?.cancelAndJoin() }
+internal suspend fun releaseOpeningPresentation(job: Job?) = withContext(NonCancellable) { job?.cancelAndJoin() }
 
 /** Cancels obsolete opening work without retiring the collector still supplying visible content. */
 internal fun cancelSupersededOpening(previous: Job?, visible: Job?) {

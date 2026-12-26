@@ -295,7 +295,7 @@ The URLs and file paths in a tool's output, found so a step's inset can make the
 
 # Package ca.oculair.baken.data.chat.tools.shell
 
-A lenient reader of the shell scripts agents pass to their shell tools: quotes, separators, heredocs and `bash -lc` wrappers, never expanding or throwing. Tool presenters and the meridian recogniser read shell calls through it so they agree on what ran; read a call's script with [ShellTools](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools.shell/-shell-tools/index.html) and its commands as [ShellCommandLine](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools.shell/-shell-command-line/index.html).
+A lenient reader of the shell scripts agents pass to their shell tools: quotes, separators, heredocs and `bash -lc` wrappers, never expanding or throwing. Tool presenters and the meridian recogniser read shell calls through it so they agree on what ran; read a call's script with `ShellTools` and its commands as [ShellCommandLine](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools.shell/-shell-command-line/index.html).
 
 # Package ca.oculair.baken.data.chat.tools.steps
 
@@ -355,7 +355,7 @@ The app-tool relay: an Iroh host offers agents the tools that act on the app on 
 
 # Package ca.oculair.baken.data.controller.fanout
 
-Runtime-scoped event fanout, inbound control-request tracking and stream-integrity monitoring. Generation changes, sequence gaps and replayed approval decisions are handled before delivery to consumers. Keep transcript interpretation and durable storage outside frame fanout; attach runtime connections through [RuntimeSessionLink](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.fanout/-runtime-session-link/index.html) and route events through [AppServerRuntimeEventRouter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.fanout/-app-server-runtime-event-router/index.html).
+Runtime-scoped event fanout, inbound control-request tracking and stream-integrity monitoring. Generation changes, sequence gaps and replayed approval decisions are handled before delivery to consumers. Keep transcript interpretation and durable storage outside frame fanout; attach runtime connections through `RuntimeSessionLink` and route events through [AppServerRuntimeEventRouter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.fanout/-app-server-runtime-event-router/index.html).
 
 # Package ca.oculair.baken.data.controller.node
 
@@ -737,7 +737,7 @@ Parent Agent-tool dispatch/return correlation keyed by tool-call identity. The r
 
 # Package ca.oculair.baken.data.runs
 
-Run-monitor controller state and run/step formatting. Sources provide execution records; inspection does not transfer ownership of the execution engine. Keep platform detail widgets outside run monitoring; hosts drive [RunMonitorController](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-monitor-controller/index.html) and consume [RunSummary](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-summary/index.html), [RunDetail](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-detail/index.html) and [RunFilter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-filter/index.html) values.
+Run-monitor controller state and run/step formatting. Sources provide execution records; inspection does not transfer ownership of the execution engine. Keep platform detail widgets outside run monitoring; hosts drive [RunMonitorController](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-monitor-controller/index.html) and consume [RunSummary](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-summary/index.html), [RunDetail](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-detail/index.html) and `RunFilter` values.
 
 # Package ca.oculair.baken.data.runtime
 
@@ -745,7 +745,7 @@ App Server turn execution, scoped leases, approval dispatch, queued input and te
 
 # Package ca.oculair.baken.data.runtime.delivery
 
-Whether a user message reached the host, and what the person is told when it did not, kept apart from turn execution. The internal `InputAcceptance` is what the App Server said about one input (started, queued, refused, never acknowledged, or unconfirmed once the delivery gate closed); [DeliveryFailureNotices](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runtime.delivery/-delivery-failure-notices/index.html) holds the copy for a message that was unconfirmed, refused by the host's queue, or never left a device without a host link. It imports nothing from `data.runtime` or the transports, so the turn engine depends on it and never the reverse.
+Whether a user message reached the host, and what the person is told when it did not, kept apart from turn execution. The internal `InputAcceptance` is what the App Server said about one input (started, queued, refused, never acknowledged, or unconfirmed once the delivery gate closed); `DeliveryFailureNotices` holds the copy for a message that was unconfirmed, refused by the host's queue, or never left a device without a host link. It imports nothing from `data.runtime` or the transports, so the turn engine depends on it and never the reverse.
 
 # Package ca.oculair.baken.data.runtime.host
 
@@ -769,7 +769,7 @@ Cron construction, next-run projection, formatting and schedule-library state. B
 
 # Package ca.oculair.baken.data.schema
 
-Checks and example generation for supported JSON-schema features. Structured problems identify invalid input paths before callers dispatch malformed payloads. Keep backend mutation and unsupported full-schema assumptions outside schema helpers; supply optional integrations through [JsonSchemaHooks](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schema/-json-schema-hooks/index.html) and consume [JsonSchemaCheck](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schema/-json-schema-check/index.html) results.
+Checks and example generation for supported JSON-schema features. Structured problems identify invalid input paths before callers dispatch malformed payloads. Keep backend mutation and unsupported full-schema assumptions outside schema helpers; supply optional integrations through [JsonSchemaHooks](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schema/-json-schema-hooks/index.html) and consume `JsonSchemaCheck` results.
 
 # Package ca.oculair.baken.data.search
 
@@ -813,7 +813,7 @@ The internal session-readiness projection lets page data sources follow connecti
 
 # Package ca.oculair.baken.data.session.graph
 
-Shared host repository graph construction and session-client adapters. Explicit unserved repositories preserve unsupported-route behavior when a host cannot provide a backend capability. Keep unsupported sources explicit instead of fabricating host capabilities; bind clients through [HostAppServerClients](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.session.graph/-host-app-server-clients/index.html) and repository implementations through [HostRepositoryAdapters](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.session.graph/-host-repository-adapters/index.html).
+Shared host repository graph construction and session-client adapters. Explicit unserved repositories preserve unsupported-route behavior when a host cannot provide a backend capability. Keep unsupported sources explicit instead of fabricating host capabilities; bind clients through [HostAppServerClients](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.session.graph/-host-app-server-clients/index.html) and repository implementations through `HostRepositoryAdapters`.
 
 # Package ca.oculair.baken.data.settings
 
@@ -1021,7 +1021,7 @@ Where an Android device keeps the wake models the host provisions: a disposable 
 
 # Package ca.oculair.baken.data.voice.audio.desktop
 
-Desktop microphone and speaker on Java Sound behind the voice audio ports: [DesktopAudio](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.audio.desktop/-desktop-audio/index.html) opens `TargetDataLine` frame sources in exactly the engine format (or fails typed), plays WAVE and raw PCM clips on a `SourceDataLine`, resampling when the device refuses the clip's rate, and lists and polls mixers for device selection and change detection.
+Desktop microphone and speaker on Java Sound behind the voice audio ports: `DesktopAudio` opens `TargetDataLine` frame sources in exactly the engine format (or fails typed), plays WAVE and raw PCM clips on a `SourceDataLine`, resampling when the device refuses the clip's rate, and lists and polls mixers for device selection and change detection.
 
 # Package ca.oculair.baken.data.voice.audio.device
 
@@ -1121,7 +1121,7 @@ The client of the voice-endpoint v1 contract over the host connection. `IrohHost
 
 # Package ca.oculair.baken.data.voice.local
 
-Local listening for voice mode on every client: the [LocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.local/-local-speech-recognizer/index.html) port each platform implements over its own recogniser (no platform types in it), and the one [LocalVoiceEar](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.local/-local-voice-ear/index.html) over it that owns all the policy: words so far as partial transcripts, a final result as one utterance, restarting after silence, retrying a failing recogniser, pausing while the app speaks (unless the recogniser reports echo cancellation, when it keeps listening and speaking interrupts the reply) so the app's own speech is not transcribed, and handing over to the server ear when the recogniser is unavailable or cannot go on.
+Local listening for voice mode on every client: the [LocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.local/-local-speech-recognizer/index.html) port each platform implements over its own recogniser (no platform types in it), and the one `LocalVoiceEar` over it that owns all the policy: words so far as partial transcripts, a final result as one utterance, restarting after silence, retrying a failing recogniser, pausing while the app speaks (unless the recogniser reports echo cancellation, when it keeps listening and speaking interrupts the reply) so the app's own speech is not transcribed, and handing over to the server ear when the recogniser is unavailable or cannot go on.
 
 # Package ca.oculair.baken.data.voice.local.nucleus
 
@@ -1171,7 +1171,7 @@ Voice mode's diagnostics, as `VoiceMode` events timed from the session's start: 
 
 Conversational speaker-match decision: a verifier score maps to accept, uncertain or reject. The result only gates intake of a conversational reply and is not accepted by approval, purchase or send paths.
 
-Barge-in by the enrolled voice: on-device, text-independent speaker verification with the pinned CAM++ model (3D-Speaker, Apache-2.0) behind the [SpeakerVerifier](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.speaker/-speaker-verifier/index.html) port (Kaldi filterbank features in common code, the ONNX call per platform). [SpeakerEnrollment](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.speaker/-speaker-enrollment/index.html) turns three to five prompted utterances into one normalised mean embedding, wiping the audio at once; [SpeakerGate](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.speaker/-speaker-gate/index.html) admits a proposed barge-in only when it sounds like that embedding. Off until someone enrolls. An interruption preference, not authentication.
+Barge-in by the enrolled voice: on-device, text-independent speaker verification with the pinned CAM++ model (3D-Speaker, Apache-2.0) behind the [SpeakerVerifier](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.speaker/-speaker-verifier/index.html) port (Kaldi filterbank features in common code, the ONNX call per platform). [SpeakerEnrollment](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.speaker/-speaker-enrollment/index.html) turns three to five prompted utterances into one normalised mean embedding, wiping the audio at once; `SpeakerGate` admits a proposed barge-in only when it sounds like that embedding. Off until someone enrolls. An interruption preference, not authentication.
 
 # Package ca.oculair.baken.data.voice.speaker.clientstore
 

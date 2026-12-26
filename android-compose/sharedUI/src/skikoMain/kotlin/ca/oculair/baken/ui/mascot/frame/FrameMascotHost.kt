@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
  * and replayed onto the scene, so the identity written at creation is the first thing the scene
  * sees, before its first advance (a body drawn before it has a colour is black).
  */
-class FrameMascotEntry private constructor(
+internal class FrameMascotEntry private constructor(
     private val renderer: RiveFrameRenderer,
     identity: MascotIdentity,
     private val sink: DeferredSink,

@@ -20,7 +20,7 @@ import kotlinx.collections.immutable.toImmutableList
  */
 
 /** The timeline's visible [messages] a chat [query] shows: role chips keep them and its text matches. */
-fun chatSearchLocalResults(
+internal fun chatSearchLocalResults(
     agentId: AgentId,
     conversationId: ConversationId,
     query: String,

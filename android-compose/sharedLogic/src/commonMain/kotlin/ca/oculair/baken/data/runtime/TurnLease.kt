@@ -8,7 +8,7 @@ import kotlinx.coroutines.Job
  * holds [token] may release the lease, or a coordinator that first cancels and
  * joins [ownerJob] after marking [phase] [TurnLeasePhase.Retiring].
  */
-data class TurnLease(
+internal data class TurnLease(
     val token: Long,
     val runtimeId: String,
     val agentId: String?,

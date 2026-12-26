@@ -51,7 +51,7 @@ class EndpointTranscriber(
  * PCM while it streams in ([stream]), at an optional [SpeechSpeed]. Checks for a grant naming that endpoint for
  * [VoiceEndpointPayload.TEXT_FOR_SYNTHESIS] before every request.
  */
-class EndpointSpeechSynthesizer(
+internal class EndpointSpeechSynthesizer(
     private val client: SpeechEndpointClient,
     private val grants: VoiceEndpointGrantSource,
     private val settings: VoiceEndpointSettings,

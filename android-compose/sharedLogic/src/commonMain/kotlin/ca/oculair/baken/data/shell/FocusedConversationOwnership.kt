@@ -3,7 +3,7 @@ package ca.oculair.baken.data.shell
 import ca.oculair.baken.data.model.ConversationId
 
 /** Only a definitive miss can invalidate the captured target. A stale miss is silent. */
-fun ShellWorkspaceState?.conversationLookupError(request: CurrentFocusRequest?, missing: Boolean): String? {
+internal fun ShellWorkspaceState?.conversationLookupError(request: CurrentFocusRequest?, missing: Boolean): String? {
     if (!missing) return "Could not load this conversation. Try again."
     if (this != null) {
         if (request == null) return null

@@ -25,7 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   still in flight, so a turn admitted after [quiesce] returned idle stops the core from
  *   checkpointing a half-written turn.
  */
-class TrackedRuntimeTurnControl(
+internal class TrackedRuntimeTurnControl(
     private val ledger: AppServerTurnLedger,
     private val pollInterval: Duration = DEFAULT_POLL_INTERVAL,
 ) : RuntimeTurnControl {

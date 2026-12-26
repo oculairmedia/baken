@@ -148,7 +148,7 @@ fun ShellLongPressMenu(items: List<LettaMenuItem>, content: @Composable () -> Un
  * What a held row does: [onLongPress] when the hold registers; with a [hold] drag, a hold that then
  * travels drags through it, and one let go without moving calls [onHeldRelease].
  */
-data class ShellHold(
+private data class ShellHold(
     val onLongPress: () -> Unit,
     val hold: RowHoldDrag? = null,
     val onHeldRelease: () -> Unit = {},

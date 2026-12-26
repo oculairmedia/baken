@@ -96,7 +96,7 @@ data class CustomColors(
 )
 
 /** The [CustomColors] in scope; read it as `MaterialTheme.customColors`. Every Letta theme provides it. */
-val LocalLettaCustomColors = staticCompositionLocalOf { CustomColors() }
+internal val LocalLettaCustomColors = staticCompositionLocalOf { CustomColors() }
 
 /**
  * Fixed beam palettes (lettaBorderBeam). The tone-mapped beams read the theme instead; this is the

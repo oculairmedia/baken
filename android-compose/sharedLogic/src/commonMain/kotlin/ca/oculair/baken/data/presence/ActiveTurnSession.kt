@@ -116,7 +116,7 @@ class ActiveTurnSession(
      * report's server run is bound when the report (re)starts the turn, when the turn has none yet, or when the turn is
      * followed only through these reports; a live stream names its own runs. An ending report closes only that turn.
      */
-    fun onHostTurn(conversationId: ConversationId, agentId: AgentId, report: ActiveTurnHostReport) {
+    internal fun onHostTurn(conversationId: ConversationId, agentId: AgentId, report: ActiveTurnHostReport) {
         kotlinx.atomicfu.locks.synchronized(lock) {
             val (key, run) = report.keys() ?: return
             if (!acceptsScope(conversationId, agentId)) return
@@ -265,7 +265,7 @@ data class ActiveTurnRuntimeEvent(
  * @property ended Null while the host runs the turn, else how it ended; [ActiveTurnTerminalKind.Detached] when the host
  *   stopped watching it.
  */
-data class ActiveTurnHostReport(
+internal data class ActiveTurnHostReport(
     val logicalRunId: RunId,
     val serverRunId: RunId,
     val ended: ActiveTurnTerminalKind?,

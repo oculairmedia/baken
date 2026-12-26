@@ -405,7 +405,7 @@ private class PipeRun(private val source: String) {
  *
  * Returns an empty list for an empty prefix.
  */
-fun splitMarkdownBlocks(prefix: String): List<MarkdownBlock> =
+internal fun splitMarkdownBlocks(prefix: String): List<MarkdownBlock> =
     if (prefix.isEmpty()) emptyList() else CommittedBlocks(prefix).split()
 
 private class CommittedBlocks(private val source: String) {

@@ -13,7 +13,7 @@ import kotlinx.atomicfu.atomic
  * long-lived server after an app restart, and two factories never collide even with
  * the same prefix. The prefix stays first so logs remain greppable (`controller-req-`).
  */
-class AppServerRequestIdFactory(
+internal class AppServerRequestIdFactory(
     private val prefix: String,
     random: Random = Random.Default,
 ) : () -> String {

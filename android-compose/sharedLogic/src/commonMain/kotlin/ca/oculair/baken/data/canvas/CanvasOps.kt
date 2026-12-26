@@ -213,7 +213,7 @@ internal fun CanvasOp.withActor(actorId: CanvasActorId): CanvasOp = when (this) 
 }
 
 /** This op's [CanvasOp.opId], typed for the op log and the delivery queue. */
-val CanvasOp.canvasOpId: CanvasOpId get() = CanvasOpId(opId)
+internal val CanvasOp.canvasOpId: CanvasOpId get() = CanvasOpId(opId)
 
 /**
  * What this op writes to, as telemetry names it: the element or document it targets (a batch, its

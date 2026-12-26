@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
  * `model_settings.context_window_limit`), on any other conversation it sets that conversation's
  * own `context_window_limit`, which wins over the agent's.
  */
-object ContextLimitRpc {
+internal object ContextLimitRpc {
     const val METHOD: String = "conversation.context_limit"
     const val AGENT_ID: String = "agent_id"
     const val CONVERSATION_ID: String = "conversation_id"

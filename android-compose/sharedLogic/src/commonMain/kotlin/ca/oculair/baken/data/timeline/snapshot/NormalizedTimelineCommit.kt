@@ -93,7 +93,7 @@ internal fun normalizedTimelineCommitFailureFromStorage(value: String): Normaliz
     else -> null
 }
 
-object NormalizedTimelineCommitPlanner {
+internal object NormalizedTimelineCommitPlanner {
     private data class RowDiff(
         val previousCount: Int,
         val currentCount: Int,

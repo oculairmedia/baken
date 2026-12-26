@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
  * change, for the roles LettaTextStyles does not name. Use one of these instead of a `fontWeight`,
  * `fontFamily` or typography `.copy(` at a call site; for a role with no override use the role itself.
  */
-object LettaTextAccents {
+internal object LettaTextAccents {
     /** The selected one of a set of small labels (an active chip or tab), or a short value beside its label. `labelMedium` semibold. */
     val labelMediumSemibold: TextStyle
         @Composable

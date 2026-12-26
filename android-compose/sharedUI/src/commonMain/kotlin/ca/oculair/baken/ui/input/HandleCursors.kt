@@ -24,7 +24,7 @@ interface HandleCursors {
 }
 
 /** Every handle shows the default arrow: the fallback for platforms without native cursors. */
-object DefaultHandleCursors : HandleCursors {
+internal object DefaultHandleCursors : HandleCursors {
     override fun resize(direction: ResizeDirection): PointerIcon = PointerIcon.Default
     override val move: PointerIcon get() = PointerIcon.Default
     override val grab: PointerIcon get() = PointerIcon.Default
@@ -33,10 +33,10 @@ object DefaultHandleCursors : HandleCursors {
 }
 
 /** This platform's handle cursors. */
-expect val platformHandleCursors: HandleCursors
+internal expect val platformHandleCursors: HandleCursors
 
 /** The cursor shown over a horizontal resize handle; platforms without one return the default. */
-fun horizontalResizePointerIcon(): PointerIcon = platformHandleCursors.resize(ResizeDirection.Horizontal)
+internal fun horizontalResizePointerIcon(): PointerIcon = platformHandleCursors.resize(ResizeDirection.Horizontal)
 
 /** Which way a resize handle drags, for its cursor. */
 enum class ResizeDirection { Horizontal, Vertical, DiagonalDown, DiagonalUp }

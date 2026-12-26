@@ -76,7 +76,7 @@ private fun validatePhrase(phrase: OpenWakeWordPhrase) {
 }
 
 /** Hard-coded pins for the shared, model-independent inference stages. */
-object OpenWakeWordSharedModels {
+internal object OpenWakeWordSharedModels {
     /** Mel-spectrogram model. */
     val mel: WakeWordAsset = asset("melspectrogram.onnx", 1087958,
         "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f")

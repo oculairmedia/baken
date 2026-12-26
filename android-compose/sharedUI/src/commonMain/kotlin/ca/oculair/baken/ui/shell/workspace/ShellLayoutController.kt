@@ -48,7 +48,7 @@ internal fun shellLayoutStore(backend: LettaConfig?, preferences: SecureSettings
  * The port an agent's layout tool changes the on-screen shell through: the process-wide
  * [ShellLayoutAgentPort.Shared] unless a test provides its own.
  */
-val LocalShellLayoutAgentPort = staticCompositionLocalOf { ShellLayoutAgentPort.Shared }
+internal val LocalShellLayoutAgentPort = staticCompositionLocalOf { ShellLayoutAgentPort.Shared }
 
 /**
  * The [ShellLayoutController] for [backend] (null before one is configured), kept while the backend

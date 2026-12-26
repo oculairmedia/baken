@@ -16,7 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 
 /** One press of Stop for the run keyed [key] (a conversation, for every host so far). */
-class ChatStopRequest<K : Any>(
+internal class ChatStopRequest<K : Any>(
     val key: K,
     /** Telemetry label for the transport the abort goes over. */
     val transport: String,

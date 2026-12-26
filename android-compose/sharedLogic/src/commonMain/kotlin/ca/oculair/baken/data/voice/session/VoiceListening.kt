@@ -27,7 +27,7 @@ enum class ListeningRoute {
 }
 
 /** Resolves the [VoiceListening] setting against what the device offers. */
-object ListeningChoice {
+internal object ListeningChoice {
     /**
      * The route for [setting] on a device whose recogniser is [availability]: Automatic uses the
      * local recogniser when there is one and the server otherwise; Local only always picks the local

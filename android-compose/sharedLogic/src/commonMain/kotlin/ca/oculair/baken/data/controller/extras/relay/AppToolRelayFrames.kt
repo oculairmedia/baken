@@ -15,7 +15,7 @@ import kotlinx.serialization.json.put
  * [REQUEST_TYPE] only to a connection that advertised it, and the app answers on its control stream
  * with [RESPONSE_TYPE]. Each side relays only the tools on its own allow-list.
  */
-object AppToolRelay {
+internal object AppToolRelay {
     /** The capability both peers advertise in the auth exchange. */
     const val CAPABILITY: String = "app_tool_relay_v1"
 
@@ -86,7 +86,7 @@ data class AppToolCallResponse(val callId: AppToolCallId, val result: AppToolCal
  * The relay frames on the wire. Decoding ignores fields it does not know, so either side may add
  * fields later; a frame without a call id is not a relay frame and decodes to null.
  */
-object AppToolRelayFrames {
+internal object AppToolRelayFrames {
     private const val TYPE = "type"
     private const val CALL_ID = "call_id"
     private const val TOOL_NAME = "tool_name"

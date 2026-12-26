@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.model
 
-object SyntheticSkillEnvelopeDetector {
+internal object SyntheticSkillEnvelopeDetector {
     private const val MIN_ENVELOPE_CHARS = 200
     private const val FRONTMATTER_SCAN_LINES = 10
     private val openingSlugTag = Regex("""^<[a-z0-9-]+>\s*$""")

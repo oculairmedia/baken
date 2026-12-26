@@ -75,7 +75,7 @@ class MouthOptions(
  *
  * Call [speak], [flush] and [stop] from one coroutine at a time (the loop's).
  */
-class EndpointVoiceMouth(
+internal class EndpointVoiceMouth(
     private val synthesizer: StreamingSpeechSynthesizer,
     private val player: AudioPlayer,
     private val scope: CoroutineScope,

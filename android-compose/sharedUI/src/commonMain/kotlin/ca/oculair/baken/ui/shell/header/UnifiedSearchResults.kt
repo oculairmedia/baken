@@ -29,7 +29,7 @@ import kotlinx.coroutines.delay
  * keystroke) and its hits join the other sections. A search that fails leaves the message section empty.
  */
 @Composable
-fun rememberUnifiedSearchSections(query: UnifiedSearchQuery, sources: UnifiedSearchSources): List<LettaSearchSection> =
+internal fun rememberUnifiedSearchSections(query: UnifiedSearchQuery, sources: UnifiedSearchSources): List<LettaSearchSection> =
     rememberUnifiedSearch(query, sources).sections
 
 /** The unified search's [sections], and whether the message search is still running for the query. */

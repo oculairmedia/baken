@@ -132,7 +132,7 @@ fun BackgroundTasksSidePane(
 }
 
 /** What the toggle's tooltip (and its screen-reader label) says. */
-fun backgroundTasksLabel(runningCount: Int): String =
+internal fun backgroundTasksLabel(runningCount: Int): String =
     if (runningCount > 0) "$BACKGROUND_TASKS_TITLE · $runningCount running" else BACKGROUND_TASKS_TITLE
 
 /**

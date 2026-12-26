@@ -115,7 +115,7 @@ open class IrohAdminRpcProjectSource(
         ),
     )
 
-    suspend fun createProject(params: ProjectCreateRpcParams): ProjectSummary {
+    internal suspend fun createProject(params: ProjectCreateRpcParams): ProjectSummary {
         val body = json.encodeToString(
             ProjectCreateRequest.serializer(),
             ProjectCreateRequest(
@@ -142,7 +142,7 @@ open class IrohAdminRpcProjectSource(
         ),
     )
 
-    suspend fun updateProject(params: ProjectUpdateRpcParams): ProjectSummary {
+    internal suspend fun updateProject(params: ProjectUpdateRpcParams): ProjectSummary {
         val body = json.encodeToString(
             ProjectUpdateRequest.serializer(),
             ProjectUpdateRequest(
@@ -227,23 +227,23 @@ open class IrohAdminRpcProjectSource(
 }
 
 @JvmInline
-value class ProjectFilesystemPath(val value: String)
+internal value class ProjectFilesystemPath(val value: String)
 
 @JvmInline
-value class ProjectGitUrl(val value: String)
+internal value class ProjectGitUrl(val value: String)
 
 @JvmInline
-value class ProjectDisplayName(val value: String)
+internal value class ProjectDisplayName(val value: String)
 
 /** Param bag for project.create admin_rpc. */
-data class ProjectCreateRpcParams(
+internal data class ProjectCreateRpcParams(
     val name: ProjectDisplayName?,
     val filesystemPath: ProjectFilesystemPath,
     val gitUrl: ProjectGitUrl?,
 )
 
 /** Param bag for project.update admin_rpc. */
-data class ProjectUpdateRpcParams(
+internal data class ProjectUpdateRpcParams(
     val projectId: ProjectId,
     val filesystemPath: ProjectFilesystemPath?,
     val gitUrl: ProjectGitUrl?,
@@ -253,10 +253,10 @@ data class ProjectUpdateRpcParams(
 value class ProjectListLimit(val value: Int)
 
 @JvmInline
-value class AdminRpcJsonBody(val value: String)
+private value class AdminRpcJsonBody(val value: String)
 
 @JvmInline
-value class ProjectPathSuffix(val value: String) {
+private value class ProjectPathSuffix(val value: String) {
     companion object {
         val None = ProjectPathSuffix("")
     }

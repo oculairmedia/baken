@@ -13,7 +13,7 @@ import kotlinx.coroutines.Deferred
  * audio, or at once on [now]. [admits] judges a window at the speaker model's rate. Thread-safe: the
  * microphone feeds [heard] on its own thread while the call's events propose and judge.
  */
-class LiveSpeakerCheck(
+internal class LiveSpeakerCheck(
     private val gate: BargeInGate,
     private val sampleRateHz: Int,
     private val windowSamples: Int,

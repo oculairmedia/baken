@@ -18,7 +18,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /** The `shell_layout` tool's JSON input schema: strict at every level, as [ShellLayoutToolInput] reads it. */
-object ShellLayoutSchema {
+internal object ShellLayoutSchema {
     private fun strings(values: List<String>) = JsonArray(values.map(::JsonPrimitive))
 
     private fun stringProperty(description: String, values: List<String>? = null) = buildJsonObject {

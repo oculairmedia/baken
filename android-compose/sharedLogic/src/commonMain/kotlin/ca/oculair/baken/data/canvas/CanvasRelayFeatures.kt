@@ -14,7 +14,7 @@ package ca.oculair.baken.data.canvas
  *  - an app holds back its own ops the host did not say it reads: they stay queued, never refused,
  *    and go up once the host is redeployed with a build that reads them.
  */
-object CanvasRelayFeatures {
+internal object CanvasRelayFeatures {
     /** `set_plugin_element` / `remove_plugin_element`. */
     const val PLUGIN_ELEMENTS: String = "plugin_elements"
 

@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
  * Admin-RPC test double. Cron/subagent/chat stubs stay on [NoOpChannelTransport]
  * so this file only owns the admin_rpc recording surface.
  */
-class FakeIrohAdminTransport : NoOpChannelTransport() {
+internal class FakeIrohAdminTransport : NoOpChannelTransport() {
     /** Recorded admin_rpc invocations (typed [AdminRpcCall] bag). */
     val rpcCalls = mutableListOf<AdminRpcCall>()
     var rpcResponder: (AdminRpcCall) -> AppServerInboundFrame.AdminRpcResponse = { call ->

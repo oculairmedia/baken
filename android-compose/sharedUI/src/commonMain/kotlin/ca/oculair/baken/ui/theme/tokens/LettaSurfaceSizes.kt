@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
  * surface's own file carries no literal. Like LettaComponentDimens, each is a fact about that surface,
  * not a point on the spacing scale; a page that needs one of these sizes reads it from here.
  */
-object LettaSurfaceSizes {
+internal object LettaSurfaceSizes {
     /** The tallest an inline image or video in the timeline draws; it fits whole inside, letterboxed. */
     val inlineMediaMaxHeight: Dp = 400.dp
 

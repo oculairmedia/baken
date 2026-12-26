@@ -86,7 +86,7 @@ internal fun LettaRefreshIconButton(onRefresh: () -> Unit, modifier: Modifier = 
 internal fun isPointerHost(): Boolean = LocalLettaHost.current.input == LettaInput.Pointer
 
 /** Test tags of [LettaRefreshable]. */
-object LettaRefreshTags {
+internal object LettaRefreshTags {
     const val PULL = "letta_refresh_pull"
     const val INDICATOR = "letta_refresh_indicator"
 }

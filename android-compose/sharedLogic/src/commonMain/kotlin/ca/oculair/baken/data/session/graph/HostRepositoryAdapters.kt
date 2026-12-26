@@ -59,7 +59,7 @@ class HostSessionBinding(
  * absent-route form.
  */
 @Suppress("NoDetachedCoroutineLifecycle")
-class HostRepositoryAdapters(binding: HostSessionBinding) {
+internal class HostRepositoryAdapters(binding: HostSessionBinding) {
     private val channelTransport = binding.channelTransport
 
     // Mode is authoritative: LOCAL never binds a remote Iroh host even if serverUrl still carries a leftover

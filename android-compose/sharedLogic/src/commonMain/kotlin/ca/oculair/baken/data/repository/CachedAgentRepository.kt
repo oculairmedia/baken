@@ -42,7 +42,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 @Suppress("NoDetachedCoroutineLifecycle")
-fun defaultCachedAgentRepositoryScope(): CoroutineScope =
+private fun defaultCachedAgentRepositoryScope(): CoroutineScope =
     CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 // Phase 5a: platform-neutral cached agent repository. Android supplies Room via

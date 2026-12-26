@@ -45,7 +45,7 @@ sealed interface VoiceCallTurnRow {
  * Whatever cannot be read ([VoiceCallTurnRow.Undecoded]) or paired with its entry stays visible too: the rule hides only
  * what it can prove is a bare acknowledgement.
  */
-object VoiceCallAcknowledgement {
+internal object VoiceCallAcknowledgement {
     /** The longest reply text that still counts as a bare acknowledgement ("Noted.", "Noted, thanks."). */
     const val MAX_CHARS: Int = 40
 

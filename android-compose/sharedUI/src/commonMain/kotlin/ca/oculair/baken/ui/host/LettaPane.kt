@@ -84,7 +84,7 @@ private fun LettaPaneKind.anchorOrDefault(): PaneAnchor = when (this) {
 val LocalPaneWindowSemantics = staticCompositionLocalOf<Modifier> { Modifier }
 
 /** Tags the default containers put on their frames, and the confirmation's content. */
-object LettaPaneTags {
+internal object LettaPaneTags {
     const val SHEET = "letta-pane-sheet"
     const val POPOVER = "letta-pane-popover"
     const val DIALOG = "letta-pane-dialog"

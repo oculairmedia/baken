@@ -225,7 +225,7 @@ internal object StoredEnvelopeFingerprint {
 private fun MessageContentPart.Image.hasSnapshotContent(): Boolean =
     base64.isNotEmpty() || storedByteSize != null || unavailableReason != null || url != null
 
-fun TimelineEvent.Confirmed.toStoredTimelineEvent(): StoredTimelineEvent =
+internal fun TimelineEvent.Confirmed.toStoredTimelineEvent(): StoredTimelineEvent =
     StoredTimelineEvent(
         position = position,
         otid = otid,

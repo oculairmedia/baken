@@ -117,5 +117,5 @@ private fun requireNonBlank(value: String, optionName: String): String {
 
 const val DEFAULT_APP_SERVER_LISTEN = "ws://127.0.0.1:4500"
 const val DEFAULT_LETTA_COMMAND = "letta"
-const val APP_SERVER_AUTH_CAPABILITY_TOKEN = "capability-token"
-const val APP_SERVER_AUTH_SIGNED_BEARER_TOKEN = "signed-bearer-token"
+private const val APP_SERVER_AUTH_CAPABILITY_TOKEN = "capability-token"
+private const val APP_SERVER_AUTH_SIGNED_BEARER_TOKEN = "signed-bearer-token"

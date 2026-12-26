@@ -389,7 +389,7 @@ internal val MemoryParityItem.accentRole: MemoryAccentRole
         is MemoryParityItem.Channel -> status.accentRole
     }
 
-object MemoryParityMapper {
+internal object MemoryParityMapper {
     fun build(
         agents: List<Agent>,
         selectedAgentId: String?,
@@ -668,7 +668,7 @@ private fun ChannelDisplayItem.toMemoryStatus(): MemoryChannelStatus = when (sta
     ChannelDisplayStatus.Disconnected -> MemoryChannelStatus.Disconnected
 }
 
-object MemoryTextLinkParser {
+internal object MemoryTextLinkParser {
     fun parse(text: String): List<MemoryTextLink> =
         (urlLinks(text) + entityLinks(text) + mentionLinks(text)).validForText(text)
 

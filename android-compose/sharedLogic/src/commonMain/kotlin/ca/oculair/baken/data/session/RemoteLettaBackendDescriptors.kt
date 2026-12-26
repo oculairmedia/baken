@@ -8,13 +8,13 @@ import ca.oculair.baken.runtime.BackendKind
 import ca.oculair.baken.runtime.RuntimeId
 
 /** The label of a remote host with no address yet (no Letta Cloud default). */
-const val DEFAULT_REMOTE_BACKEND_LABEL = "Remote host"
+internal const val DEFAULT_REMOTE_BACKEND_LABEL = "Remote host"
 
 /**
  * The backend scope key used while no server config is active: one named
  * value for the descriptor id, the timeline's backend scope and the pending-row store.
  */
-const val UNCONFIGURED_BACKEND_KEY = "default"
+internal const val UNCONFIGURED_BACKEND_KEY = "default"
 
 /** Android remote descriptor id prefix (`remote-letta:<configId>`). */
 const val ANDROID_REMOTE_LETTA_ID_PREFIX = "remote-letta"

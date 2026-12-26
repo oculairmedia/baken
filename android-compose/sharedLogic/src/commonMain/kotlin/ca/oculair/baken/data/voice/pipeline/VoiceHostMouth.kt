@@ -47,7 +47,7 @@ private class HostTurnSpeech(private val turns: HostTurns) : StreamingSpeechSynt
  * ([MouthOptions.SEQUENTIAL]). The audio is the host's, already on its way: stopping a segment
  * only stops playing it, and the turn itself is stopped through the responder.
  */
-class VoiceHostMouth(
+internal class VoiceHostMouth(
     turns: HostTurns,
     player: AudioPlayer,
     scope: CoroutineScope,

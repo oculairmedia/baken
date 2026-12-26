@@ -31,7 +31,7 @@ internal data class ChatModelEfforts(
 )
 
 /** Everything [chatModelEfforts] reads, at one instant. */
-data class ChatModelEffortInputs(
+internal data class ChatModelEffortInputs(
     val models: List<LlmModel>,
     /** The host catalog's rows (`model.list`), which advertise each model's efforts. */
     val catalog: List<CatalogModel>,

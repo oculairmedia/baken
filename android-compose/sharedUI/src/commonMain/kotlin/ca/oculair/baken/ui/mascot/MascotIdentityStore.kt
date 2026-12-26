@@ -33,7 +33,7 @@ fun chosenMascotIdentity(agent: Agent?, localValue: String?): MascotIdentity? =
  * else the identity generated from the id itself, so every agent has a mascot and every client
  * draws the same one.
  */
-fun resolveMascotIdentity(agentId: String, agent: Agent?, localValue: String?): MascotIdentity =
+internal fun resolveMascotIdentity(agentId: String, agent: Agent?, localValue: String?): MascotIdentity =
     chosenMascotIdentity(agent, localValue) ?: MascotIdentity.seeded(agentId)
 
 /**

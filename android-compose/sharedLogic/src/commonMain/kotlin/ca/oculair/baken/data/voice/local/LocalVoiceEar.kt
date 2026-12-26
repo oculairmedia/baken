@@ -134,7 +134,7 @@ data class LocalEarConfig(
  * instead. A missing recording permission is never handed over (the server ear would need it too):
  * it is reported as PERMISSION_REQUIRED.
  */
-class LocalVoiceEar(
+internal class LocalVoiceEar(
     private val recognizer: LocalSpeechRecognizer,
     private val fallback: VoiceEarFallback? = null,
     private val config: LocalEarConfig = LocalEarConfig(),

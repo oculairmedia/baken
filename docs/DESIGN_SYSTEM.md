@@ -146,6 +146,9 @@ object initializers.
 
 ## Design system rules (from AGENTS.md)
 
+- For contextual actions, follow `TouchComposerActionSheet`: `LettaPane` with `LettaPaneKind.Sheet` hosts Material 3 `ListItem` rows. The default sheet container uses `ModalBottomSheet`.
+- For settings switches, follow `SettingsSection`: `SettingsRow.Toggle` renders `LettaToggleRow`, or `LettaControlRow` with a `Switch` for provider settings.
+
 1. **Stable chrome, expressive content** — app bars/drawers are stable structure; rich emphasis and shared transitions belong on content surfaces (cards, rows, detail headers).
 2. **Fix geometry before tuning motion** — don't paper over layout bugs with animation tweaks.
 3. **Material 3 systematically** — all new UI uses M3 components and tokens; avoid raw colors.

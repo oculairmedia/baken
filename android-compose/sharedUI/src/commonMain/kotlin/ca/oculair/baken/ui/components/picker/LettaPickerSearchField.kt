@@ -34,7 +34,7 @@ internal fun LettaPickerSearchField(
 }
 
 /** The picker's own words; a surface passes its own placeholder and empty text. */
-object LettaPickerStrings {
+internal object LettaPickerStrings {
     const val SEARCH = "Search"
     const val CLEAR_SEARCH = "Clear search"
     const val BACK = "Back"

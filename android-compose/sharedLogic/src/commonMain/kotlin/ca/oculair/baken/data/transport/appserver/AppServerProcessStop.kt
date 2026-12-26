@@ -37,7 +37,7 @@ internal fun isMonitorNotFound(error: String?): Boolean =
  * agent for throws, so the stop fails visibly instead of reaching a monitor route that cannot
  * stop it.
  */
-fun agentTaskSubagentOrNull(
+internal fun agentTaskSubagentOrNull(
     statuses: Map<AppServerRuntimeScope, AppServerReceivedFrame>,
     runtime: AppServerRuntimeScope,
     processId: ProcessId,

@@ -67,7 +67,7 @@ fun interface LiveVoiceCalls {
  * whether the turn-based loop [resumeLoop] comes back when it ends. [watchers] are the coroutines in
  * that scope that follow the driver's state.
  */
-class LiveVoiceCallHandle(
+internal class LiveVoiceCallHandle(
     /** The driver running the call. */
     val driver: LiveVoiceDriver,
     /** The job of the call's scope; cancelling it releases everything the call started. */

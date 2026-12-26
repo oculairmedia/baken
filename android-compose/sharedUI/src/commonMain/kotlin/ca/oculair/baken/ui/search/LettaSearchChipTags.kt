@@ -20,7 +20,7 @@ private object LettaSearchChipTags {
 }
 
 /** Mode chips when the host supports more than one; role chips whenever the host searches messages. */
-fun messageSearchChipRows(
+internal fun messageSearchChipRows(
     capabilities: MessageSearchCapabilities,
     selection: MessageSearchSelection,
     onChange: (MessageSearchSelection) -> Unit,

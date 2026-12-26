@@ -29,7 +29,7 @@ internal fun isRefusedByEndingTurn(reason: String): Boolean =
  * [ca.oculair.baken.data.runtime.TurnFailureNotices], which consults
  * it through [copyFor] and [kindForCopy].
  */
-object DeliveryFailureNotices {
+internal object DeliveryFailureNotices {
     /**
      * The host acknowledges inputs, yet none came for this message within the delivery gate. It
      * may still have arrived, so the copy asks for a refresh rather than a re-send.

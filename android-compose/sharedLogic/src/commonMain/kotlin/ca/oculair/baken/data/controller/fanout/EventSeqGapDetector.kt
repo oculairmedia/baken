@@ -74,7 +74,7 @@ internal class EventSeqGapDetector {
 }
 
 /** The frame's connection-wide `event_seq`, when it carries one. */
-val AppServerInboundFrame.eventSeqOrNull: Long?
+internal val AppServerInboundFrame.eventSeqOrNull: Long?
     get() = when (this) {
         is AppServerInboundFrame.StreamDelta -> eventSeq
         is AppServerInboundFrame.TurnFinished -> eventSeq

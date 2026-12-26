@@ -146,7 +146,7 @@ fun backfillMissingAssistantRunIds(messages: List<UiMessage>): List<UiMessage> {
  *
  * [messages] must be in chronological order. Returns [messages] itself when nothing chains.
  */
-fun chainToolRoundRunIds(messages: List<UiMessage>): List<UiMessage> {
+internal fun chainToolRoundRunIds(messages: List<UiMessage>): List<UiMessage> {
     val chain = ToolRoundChain()
     val chained = messages.map(chain::shown)
     return if (chained.indices.all { chained[it] === messages[it] }) messages else chained

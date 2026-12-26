@@ -133,7 +133,7 @@ internal fun AgentSphere(
  * tasks panel, schedule heartbeat, tool error). Each non-idle state radiates
  * concentric, breathing rings in a state color around the identity sphere.
  */
-enum class AgentActivity { Idle, Working, Firing, Error }
+internal enum class AgentActivity { Idle, Working, Firing, Error }
 
 /** State color for the radiating activity rings (per the desktop mockups). */
 @Composable

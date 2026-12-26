@@ -134,7 +134,7 @@ private val LettaLightScheme: ColorScheme = lightColorScheme(
  */
 
 /** The Letta [CustomColors] derived from a [lettaColorScheme] (fixed brand status/agent colours). */
-fun lettaCustomColors(scheme: ColorScheme): CustomColors =
+internal fun lettaCustomColors(scheme: ColorScheme): CustomColors =
     CustomColors(
         userBubbleBgColor = lettaUserBubble(scheme),
         agentBubbleBgColor = scheme.surfaceContainerLow,

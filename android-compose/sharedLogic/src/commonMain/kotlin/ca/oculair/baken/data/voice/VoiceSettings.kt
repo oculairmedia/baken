@@ -96,7 +96,7 @@ data class VoiceEndpointSettings(
 )
 
 /** The wake word. Off by default; detection always runs on the device. */
-data class VoiceWakeWordSettings(
+internal data class VoiceWakeWordSettings(
     /** Whether the wake word starts the loop. Assets are downloaded only after this is turned on. */
     val enabled: Boolean = false,
     /** The phrases that start it, at most [MAX_PHRASES]. */
