@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /** The lineage routes of a gateway to an Iroh host; null for a backend without a catalog (App Server, REST). */
-fun ChatGateway.catalogLineageLinkOrNull(): CatalogLineageLink? = (this as? IrohAdminRpcChatGateway)?.catalogLineageLink
+internal fun ChatGateway.catalogLineageLinkOrNull(): CatalogLineageLink? = (this as? IrohAdminRpcChatGateway)?.catalogLineageLink
 
 /** This transport's `catalog.lineage.*` routes (catalog-v1 §6.4), available when the host advertised them. */
 fun IChannelTransport.catalogLineageLink(): CatalogLineageLink = object : CatalogLineageLink {

@@ -78,7 +78,7 @@ internal value class IrohFailureDetail(val value: String) {
  * path (and optional JSON body) the server-side handler expects — the same
  * conventions the Android IrohAdminRpc*Source classes use.
  */
-data class AdminRpcCall(
+internal data class AdminRpcCall(
     val method: String,
     val path: String,
     val body: String? = null,
