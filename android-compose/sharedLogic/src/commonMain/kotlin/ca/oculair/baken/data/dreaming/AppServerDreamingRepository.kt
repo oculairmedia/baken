@@ -87,7 +87,7 @@ internal fun settingsOutcome(success: Boolean, settings: JsonObject?, error: Str
 }
 
 /** One `/dream` answer, shared by the client path and the host relay. */
-fun CommandAnswer.toDreamOutcome(): DreamOutcome<DreamRunStart> = when {
+internal fun CommandAnswer.toDreamOutcome(): DreamOutcome<DreamRunStart> = when {
     !success && output.orEmpty().startsWith(UNKNOWN_COMMAND) -> DreamOutcome.Unsupported(DreamUnsupportedReason.RuntimeTooOld)
     else -> DreamOutcome.Done(DreamRunStart.parse(success, output))
 }
