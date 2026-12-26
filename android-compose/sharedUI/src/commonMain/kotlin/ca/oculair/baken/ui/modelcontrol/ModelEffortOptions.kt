@@ -55,7 +55,7 @@ import ca.oculair.baken.ui.components.foundation.LettaIconStyle
 import ca.oculair.baken.ui.components.foundation.LettaIcon
 
 /** Test tags of a model's effort options. */
-object ModelEffortTags {
+internal object ModelEffortTags {
     /** The pointer's flyout beside a row. */
     const val FLYOUT = "model_effort_flyout"
 

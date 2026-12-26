@@ -37,7 +37,7 @@ import ca.oculair.baken.ui.components.foundation.LettaSectionLabel
 import ca.oculair.baken.ui.components.foundation.lettaSectionTitle
 
 /** Callbacks of [ProviderManagementPane]; [bind] wires them to the shared controller. */
-data class ProviderManagementActions(
+internal data class ProviderManagementActions(
     val onRefresh: () -> Unit,
     val onQueryChange: (String) -> Unit,
     val onFilterChange: (ModelVisibilityFilter) -> Unit,
@@ -88,7 +88,7 @@ data class ProviderManagementActions(
  * destination, which only supply a controller.
  */
 @Composable
-fun ProviderManagementPane(
+internal fun ProviderManagementPane(
     state: ProviderManagementState,
     actions: ProviderManagementActions,
     modifier: Modifier = Modifier,
