@@ -534,10 +534,6 @@ Attention preferences, event gating and notification copy. Shared policy identif
 
 JVM-side Kotzilla monitoring bootstrap via reflective generated initialization. Desktop integration stays out of portable source sets and does not require common code to import JVM SDK classes. Keep JVM monitoring SDK dependencies outside common code; the desktop host starts the JVM-only reflective integration through [startKotzillaMonitoring](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.observability/start-kotzilla-monitoring.html).
 
-# Package ca.oculair.baken.data.onboarding
-
-First-run agent setup tasks and onboarding models. These describe work offered to an agent, not a separate backend or agent identity. Keep agent creation and task execution outside onboarding suggestions; hosts interpret [OnboardingTask](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.onboarding/-onboarding-task/index.html) values produced by [AgentOnboarding](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.onboarding/-agent-onboarding/index.html).
-
 # Package ca.oculair.baken.data.objectverbs
 
 Accepted object-verbs v1 values for canonical references, descriptors, read-only facets,
