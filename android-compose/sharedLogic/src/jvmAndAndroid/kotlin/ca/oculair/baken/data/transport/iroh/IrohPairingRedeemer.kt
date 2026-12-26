@@ -55,7 +55,7 @@ class IrohPairingRedeemer(
  * Resolves the address to dial for an invite: the envelope's NodeId plus the
  * link's reachability hint, refusing any hint that names a different node.
  */
-object PairingDialAddress {
+internal object PairingDialAddress {
     private val HOST_PORTS = Regex("^[^\\s/@,]+:\\d{1,5}(,[^\\s/@,]+:\\d{1,5})*$")
 
     /** Null when the hint names another host (tampered or mismatched link). */
@@ -80,7 +80,7 @@ object PairingDialAddress {
 }
 
 /** Real Iroh dial + auth, torn down after the single exchange. */
-class LiveInviteAuthenticator : InviteAuthenticator {
+internal class LiveInviteAuthenticator : InviteAuthenticator {
     override suspend fun authenticate(
         secretKey: ByteArray,
         request: InviteAuthRequest,

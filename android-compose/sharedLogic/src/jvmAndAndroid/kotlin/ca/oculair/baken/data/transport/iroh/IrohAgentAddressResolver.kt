@@ -69,7 +69,7 @@ interface IrohAgentAddressStore {
  * swappable [IrohAgentAddressStore]; NEVER throws — an unknown/offline agent
  * returns [AddressResolution.Unavailable].
  */
-class IrohAgentAddressResolver(private val store: IrohAgentAddressStore) {
+internal class IrohAgentAddressResolver(private val store: IrohAgentAddressStore) {
     fun resolve(agentId: String): AddressResolution {
         if (agentId.isBlank()) return AddressResolution.Unavailable(agentId, "blank_agent_id")
         return runCatching { store.resolve(agentId) }

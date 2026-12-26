@@ -58,7 +58,7 @@ data class IrohRunPromotion(
     val runId: IrohRunId,
 )
 
-data class IrohTerminalPublication(
+internal data class IrohTerminalPublication(
     val turn: IrohActiveTurn,
     val status: IrohTerminalStatus,
     val source: IrohTerminalSource,

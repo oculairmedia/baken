@@ -24,7 +24,7 @@ import org.automerge.repo.Repo
 import org.automerge.repo.Transport
 
 /** Samod wire protocol on the host endpoint. Both sides must register this ALPN. */
-val AUTOMERGE_REPO_ALPN: ByteArray get() = "meridian/automerge-repo/1".encodeToByteArray()
+internal val AUTOMERGE_REPO_ALPN: ByteArray get() = "meridian/automerge-repo/1".encodeToByteArray()
 
 /**
  * Registers with IrohNodeEndpoint(protocolHandlers = listOf(handler)). The caller owns the
