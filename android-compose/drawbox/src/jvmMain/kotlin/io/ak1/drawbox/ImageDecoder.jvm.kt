@@ -4,11 +4,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import org.jetbrains.skia.Image
 
-actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? = runCatching {
+internal actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? = runCatching {
     Image.makeFromEncoded(bytes).toComposeImageBitmap()
 }.getOrNull()
 
-actual fun decodeImageBitmapDownsampled(
+internal actual fun decodeImageBitmapDownsampled(
     bytes: ByteArray,
     targetWidth: Int,
     targetHeight: Int,
