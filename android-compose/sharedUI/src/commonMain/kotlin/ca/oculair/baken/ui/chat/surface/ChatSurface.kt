@@ -71,6 +71,7 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import ca.oculair.baken.ui.chat.session.ReadOnlySubagentSessionPort
 import ca.oculair.baken.ui.chat.surface.composer.ChatComposerPanel
+import ca.oculair.baken.ui.chat.surface.status.LocalRunStatusConversation
 import ca.oculair.baken.ui.chat.surface.status.RunStatusLine
 import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
 import ca.oculair.baken.ui.chat.surface.composer.ComposerInputs
@@ -816,7 +817,10 @@ private fun Composer(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: M
 @Composable
 private fun LiveRunStatus(frame: ChatSurfaceFrame) {
     val status by frame.session.port.liveStatus.collectForChatSurface()
-    RunStatusLine(status, companionShowing = companionIndicatorShowing(frame.session.uiState))
+    val conversation = (frame.session.uiState.conversationState as? ConversationState.Ready)?.conversationId
+    CompositionLocalProvider(LocalRunStatusConversation provides conversation) {
+        RunStatusLine(status, companionShowing = companionIndicatorShowing(frame.session.uiState))
+    }
 }
 
 /** The A2UI surfaces above the docked composer, where no timeline shows them. */
