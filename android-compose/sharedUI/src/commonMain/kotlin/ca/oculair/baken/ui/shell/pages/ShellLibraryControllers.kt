@@ -72,7 +72,7 @@ class ShellLibraryControllers(
 }
 
 /** The controllers over one graph generation; each is built from the shared controller classes. */
-object ShellLibraryFactory {
+internal object ShellLibraryFactory {
     fun memory(provider: ShellGraphProvider, scope: CoroutineScope): MemoryPageController =
         MemoryPageController.forSession(provider, scope, ShellPageErrors::memory)
 
