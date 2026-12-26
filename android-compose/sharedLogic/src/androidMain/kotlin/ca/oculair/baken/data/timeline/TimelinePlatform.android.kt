@@ -11,9 +11,6 @@ internal actual fun timelineCurrentTimeMillis(): Long = Instant.now().toEpochMil
 
 actual fun parseTimelineInstant(value: String): TimelineInstant = Instant.parse(value)
 
-internal actual fun parseTimelineInstantOrNull(value: String): TimelineInstant? =
-    runCatching { Instant.parse(value) }.getOrNull()
-
 internal actual fun compareTimelineInstants(left: TimelineInstant, right: TimelineInstant): Int =
     left.compareTo(right)
 

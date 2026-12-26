@@ -8,7 +8,8 @@ internal expect fun timelineCurrentTimeMillis(): Long
 
 expect fun parseTimelineInstant(value: String): TimelineInstant
 
-internal expect fun parseTimelineInstantOrNull(value: String): TimelineInstant?
+internal fun parseTimelineInstantOrNull(value: String): TimelineInstant? =
+    runCatching { parseTimelineInstant(value) }.getOrNull()
 
 internal expect fun compareTimelineInstants(left: TimelineInstant, right: TimelineInstant): Int
 

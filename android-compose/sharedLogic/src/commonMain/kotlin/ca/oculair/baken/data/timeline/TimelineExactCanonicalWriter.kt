@@ -160,8 +160,7 @@ class TimelineExactCanonicalWriter(
             when (val decision = mergeOwnedTerminal(scope, owner, incoming, maxHistoricalBytes.toLong(),
                 TerminalHistoricalBodyReader { _, _, _ -> historical })) {
                 is TerminalEvidenceDecision.Changed -> decision.event
-                TerminalEvidenceDecision.Unchanged ->
-                    historical ?: throw TimelineMergeUnavailable(identity, "missing_terminal_body_for_index")
+                TerminalEvidenceDecision.Unchanged -> historical ?: missingTerminalBody(identity)
                 is TerminalEvidenceDecision.Unavailable -> throw TimelineMergeUnavailable(identity, decision.reason)
             }
         } else historical?.let {
@@ -320,6 +319,9 @@ class TimelineExactCanonicalWriter(
         ).toConfirmedTimelineEvent()
         return CanonicalResidentRow(identity, key, bytes, event)
     }
+
+    private fun missingTerminalBody(identity: TimelineMessageId): Nothing =
+        throw TimelineMergeUnavailable(identity, "missing_terminal_body_for_index")
 
     /** [value] as the stored JSON bytes of the snapshot codec. */
     private fun <T> encoded(serializer: KSerializer<T>, value: T): ByteArray =
