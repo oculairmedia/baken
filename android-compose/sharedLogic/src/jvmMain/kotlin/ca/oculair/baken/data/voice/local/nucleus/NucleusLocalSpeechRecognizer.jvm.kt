@@ -10,7 +10,7 @@ import dev.nucleusframework.speech.SpeechRecognition
  * speech server. Windows needs a speech recognition language installed and microphone access for
  * desktop apps; macOS needs the app bundle's microphone and speech recognition usage descriptions.
  */
-val desktopLocalSpeechRecognizer: LocalSpeechRecognizer by lazy {
+internal val desktopLocalSpeechRecognizer: LocalSpeechRecognizer by lazy {
     NucleusLocalSpeechRecognizer { SpeechRecognition.engineName == WINDOWS_SAPI }
 }
 
