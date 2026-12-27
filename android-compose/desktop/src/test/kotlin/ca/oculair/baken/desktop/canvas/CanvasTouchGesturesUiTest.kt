@@ -2,7 +2,11 @@
 
 package ca.oculair.baken.desktop.canvas
 
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -356,5 +360,60 @@ class CanvasTouchGesturesUiTest {
         }
         settle()
         assertTrue(controller.state.value.elements.single().bounds().width > area.width)
+    }
+
+    @Test
+    fun stylusKeepsStrokeWhenFingersLand() = runDesktopComposeUiTest(width = 1000, height = 800) {
+        mixedStroke(penFirst = true)
+    }
+
+    @Test
+    fun stylusTakesOverFromRestingFingers() = runDesktopComposeUiTest(width = 1000, height = 800) {
+        mixedStroke(penFirst = false)
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun DesktopComposeUiTest.mixedStroke(penFirst: Boolean) {
+        val controller = DrawBoxController(Reducer(UseCase()))
+        val origin = board(controller, true).fetchSemanticsNode().boundsInRoot.topLeft
+        controller.setMode(Mode.PEN)
+        waitForIdle()
+        val viewport = controller.state.value.viewport
+        val pointers = mutableMapOf<Long, ComposeScenePointer>()
+        var time = 1000L
+        fun send(id: Long, type: PointerEventType, point: Offset) {
+            val tool = if (id == 1L) PointerType.Stylus else PointerType.Touch
+            val down = type != PointerEventType.Release
+            pointers[id] = ComposeScenePointer(PointerId(id), origin + point, down, tool)
+            time += 16L
+            val buttons = PointerButtons(isPrimaryPressed = down || pointers.size > 1)
+            scene.sendPointerEvent(type, pointers.values.toList(), buttons, timeMillis = time)
+            if (!down) pointers.remove(id)
+        }
+        fun fingers() {
+            send(2, PointerEventType.Press, Offset(400f, 400f))
+            send(3, PointerEventType.Press, Offset(600f, 400f))
+        }
+        val start = Offset(200f, 200f)
+        val end = Offset(350f, 200f)
+        if (!penFirst) fingers()
+        send(1, PointerEventType.Press, start)
+        send(1, PointerEventType.Move, Offset(250f, 200f))
+        if (penFirst) fingers()
+        send(2, PointerEventType.Move, Offset(410f, 430f))
+        send(3, PointerEventType.Move, Offset(700f, 480f))
+        send(1, PointerEventType.Move, Offset(320f, 200f))
+        send(1, PointerEventType.Release, end)
+        send(2, PointerEventType.Move, Offset(450f, 450f))
+        send(2, PointerEventType.Release, Offset(450f, 450f))
+        send(3, PointerEventType.Release, Offset(700f, 480f))
+        settle()
+        val state = controller.state.value
+        assertEquals(viewport, state.viewport)
+        assertTrue(state.selectedIds.isEmpty())
+        val path = state.elements.single() as Element.Path
+        assertEquals(viewport.screenToWorld(start), path.samples.first().position)
+        assertEquals(viewport.screenToWorld(end), path.samples.last().position)
+        assertTrue(path.samples.all { it.position.y == viewport.screenToWorld(start).y })
     }
 }
