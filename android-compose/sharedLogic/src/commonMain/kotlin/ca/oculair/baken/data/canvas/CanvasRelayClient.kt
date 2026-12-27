@@ -642,10 +642,10 @@ class CanvasRelayClient(
         )
     } catch (cancelled: CancellationException) {
         throw cancelled
-    } catch (failure: Exception) {
+    } catch (expectedFailure: Exception) {
         // A decision that did not reach storage is a gap on this topic, not a broken connection.
-        if (decision == null) throw failure
-        ca.oculair.baken.util.Telemetry.error("CanvasRelayClient", "decision.failed", failure, "topic" attr topic)
+        if (decision == null) throw expectedFailure
+        ca.oculair.baken.util.Telemetry.error("CanvasRelayClient", "decision.failed", expectedFailure, "topic" attr topic)
         false
     }
 
