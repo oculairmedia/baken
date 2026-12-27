@@ -220,7 +220,7 @@ class CanvasTouchGesturesUiTest {
         var time = 1000L
         fun send(event: PointerEventType, at: Offset) {
             time += 16L
-            scene.sendPointerEvent(event, at, pointerType = type, timeMillis = time)
+            scene.sendPointerEvent(event, at, type = type, timeMillis = time)
         }
         fun drag() {
             val start = point()
