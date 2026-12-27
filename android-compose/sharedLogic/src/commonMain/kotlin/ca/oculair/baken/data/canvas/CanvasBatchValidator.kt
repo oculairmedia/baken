@@ -41,14 +41,8 @@ internal object CanvasBatchValidator {
             (check as? CanvasOpsCheck.Invalid)?.let { shapeViolations(index, ops[index], it) }.orEmpty()
         }
         if (shapeProblems.isNotEmpty()) return CanvasBatchCheck.Invalid(shapeProblems)
-        val normalised = shaped.flatMap { (index, check) ->
-            (check as CanvasOpsCheck.Valid).ops.map { checked ->
-                val input = ops[index]
-                if (input is CanvasOp.ReplaceSceneOp && checked is CanvasOp.ReplaceSceneOp) {
-                    checked.copy(sceneJson = replacementPolicy(sceneJson, input.sceneJson, checked.sceneJson))
-                } else checked
-            }
-        }
+        val checked = shaped.flatMap { (_, check) -> (check as CanvasOpsCheck.Valid).ops }
+        val normalised = resolveReplacementPolicies(sceneJson, ops, checked)
         val projection = CanvasBatchProjection(sceneJson, CanvasBatchSteps.of(normalised, CanvasOpProjector.maxLamport(sceneJson)))
         val violations = projection.violations()
         return if (violations.isEmpty()) CanvasBatchCheck.Valid(normalised, projection.result) else CanvasBatchCheck.Invalid(violations)

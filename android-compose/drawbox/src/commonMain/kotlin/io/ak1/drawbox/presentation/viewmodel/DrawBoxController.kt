@@ -482,11 +482,12 @@ class DrawBoxController(
      * hundred milliseconds or more, a dropped frame on the main thread. Cancelled before it is
      * done, nothing is emitted.
      */
-    suspend fun exportJsonInBackground() {
+    suspend fun exportJsonInBackground() = exportJsonOn(Dispatchers.Default)
+
+    internal suspend fun exportJsonOn(dispatcher: kotlinx.coroutines.CoroutineDispatcher) {
         val drawing = _state.value
-        val json = withContext(Dispatchers.Default) {
-            DrawingSerializer.serialize(PayLoad(bgColor = exportBackground ?: drawing.bgColor, elements = drawing.elements))
-        }
+        val snapshot = PayLoad(bgColor = exportBackground ?: drawing.bgColor, elements = drawing.elements)
+        val json = withContext(dispatcher) { DrawingSerializer.serialize(snapshot) }
         _events.tryEmit(Event.JsonExported(json))
     }
 

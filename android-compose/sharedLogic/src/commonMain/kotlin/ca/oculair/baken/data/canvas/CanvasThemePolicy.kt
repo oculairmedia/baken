@@ -59,3 +59,21 @@ internal fun replacementPolicy(current: String, submitted: String, checked: Stri
     val updated = if (follows && "bgColor" !in incoming) root + (THEME_KEY to JsonPrimitive(true)) else root - THEME_KEY
     return if (updated == root) checked else CanvasOpProjector.encodeScene(JsonObject(updated))
 }
+
+/** Walk the submitted and validated trees together: validation has already filled in omitted white. */
+internal fun resolveReplacementPolicies(scene: String, input: List<CanvasOp>, checked: List<CanvasOp>): List<CanvasOp> {
+    var current = scene
+    fun resolve(raw: CanvasOp, op: CanvasOp): CanvasOp = when {
+        raw is CanvasOp.BatchOp && op is CanvasOp.BatchOp -> op.copy(ops = raw.ops.zip(op.ops, ::resolve))
+        raw is CanvasOp.ReplaceSceneOp && op is CanvasOp.ReplaceSceneOp -> {
+            current = replacementPolicy(current, raw.sceneJson, op.sceneJson)
+            op.copy(sceneJson = current)
+        }
+        op is CanvasOp.SetBackgroundOp -> {
+            current = CanvasOpProjector.emptySceneJson().withCreationPolicy(op.followTheme)
+            op
+        }
+        else -> op
+    }
+    return input.zip(checked, ::resolve)
+}
