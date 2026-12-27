@@ -110,7 +110,7 @@ private suspend fun AwaitPointerEventScope.dragSelectionBox(down: PointerInputCh
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         event.changes.forEach { it.consume() }
-        val change = event.changes.firstOrNull { it.id == down.id }
+        val change = event.changes.contactFor(down)
         if (change == null || !change.pressed) break
         if (last != null || movedPastSlop(change, down)) {
             last = change.position
@@ -172,11 +172,13 @@ internal suspend fun AwaitPointerEventScope.awaitTapUp(down: PointerInputChange,
         val event = awaitPointerEvent(PointerEventPass.Initial)
         if (consume) event.changes.forEach { it.consume() }
         if (event.changes.interruptTap()) return null
-        val change = event.changes.firstOrNull { it.id == down.id } ?: return null
+        val change = event.changes.contactFor(down) ?: return null
         if (movedPastSlop(change, down)) return null
         if (!change.pressed) return change
     }
 }
+
+private fun List<PointerInputChange>.contactFor(down: PointerInputChange): PointerInputChange? = firstOrNull { it.id == down.id }
 
 private fun List<PointerInputChange>.interruptTap(): Boolean = any { it.isPenContact() } || count { it.pressed } > 1
 
@@ -190,11 +192,13 @@ private const val DOUBLE_TAP_REACH = 3f
 private suspend fun AwaitPointerEventScope.awaitHoldEnds(down: PointerInputChange): Boolean {
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
-        if (event.changes.size > 1 || event.changes.any { it.isConsumed }) return true
-        val change = event.changes.firstOrNull { it.id == down.id } ?: return true
+        if (event.changes.interruptHold()) return true
+        val change = event.changes.contactFor(down) ?: return true
         if (!change.pressed || movedPastSlop(change, down)) return true
     }
 }
+
+private fun List<PointerInputChange>.interruptHold(): Boolean = size > 1 || any { it.isConsumed }
 
 internal fun AwaitPointerEventScope.movedPastSlop(change: PointerInputChange, down: PointerInputChange): Boolean =
     (change.position - down.position).getDistance() > viewConfiguration.touchSlop

@@ -126,26 +126,29 @@ private fun consumeNavigationFrame(changes: List<PointerInputChange>, released: 
  * without panning was a tap: nothing is taken.
  */
 private suspend fun AwaitPointerEventScope.panWithOneFinger(down: PointerInputChange, fling: PanFling, pan: (Offset) -> Unit) {
-    var panning = false
+    val start = awaitPanStart(down) ?: return
+    fling.begin(start.uptimeMillis, start.position)
+    pan(start.position - down.position)
+    start.consume()
     while (true) {
-        val event = awaitPointerEvent(PointerEventPass.Initial)
-        if (event.changes.any { it.isPenContact() }) return
-        val change = event.changes.panPointer(panning, fling) ?: return
-        if (panning) {
-            pan(change.positionChange())
-            fling.track(change.uptimeMillis, change.position)
-        } else {
-            if (!movedPastSlop(change, down)) continue
-            fling.begin(change.uptimeMillis, change.position)
-            pan(change.position - down.position)
-            panning = true
-        }
+        val change = nextPanPointer(fling) ?: return
+        pan(change.positionChange())
+        fling.track(change.uptimeMillis, change.position)
         change.consume()
     }
 }
 
-private fun List<PointerInputChange>.panPointer(panning: Boolean, fling: PanFling): PointerInputChange? {
-    val pressed = filter { it.pressed }
-    if (panning && pressed.isEmpty()) consumeNavigationFrame(this, released = true, fling = fling)
+private suspend fun AwaitPointerEventScope.awaitPanStart(down: PointerInputChange): PointerInputChange? {
+    while (true) {
+        val change = nextPanPointer(null) ?: return null
+        if (movedPastSlop(change, down)) return change
+    }
+}
+
+private suspend fun AwaitPointerEventScope.nextPanPointer(fling: PanFling?): PointerInputChange? {
+    val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+    if (changes.any { it.isPenContact() }) return null
+    val pressed = changes.filter { it.pressed }
+    if (fling != null && pressed.isEmpty()) consumeNavigationFrame(changes, released = true, fling = fling)
     return pressed.singleOrNull()
 }
