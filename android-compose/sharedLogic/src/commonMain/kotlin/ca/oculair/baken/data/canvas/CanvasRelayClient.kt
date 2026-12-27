@@ -633,20 +633,22 @@ class CanvasRelayClient(
      * Every session of the canvases of [topic] in this app applies [op] (they skip ops they have),
      * or, with none open, the stored canvas does. False when nothing took it.
      */
-    private suspend fun applyLocally(topic: String, op: CanvasOp, vouchedActor: String?, decision: Boolean?): Boolean = try {
-        gate.apply(
-            { lock.withLock { canvasesOf(topic).map { CanvasRelayTarget(it.id, it.appliers.toList()) } } },
-            op,
-            vouchedActor,
-            decision,
-        )
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (expectedFailure: Exception) {
-        // A decision that did not reach storage is a gap on this topic, not a broken connection.
-        if (decision == null) throw expectedFailure
-        ca.oculair.baken.util.Telemetry.error("CanvasRelayClient", "decision.failed", expectedFailure, "topic" attr topic)
-        false
+    private suspend fun applyLocally(topic: String, op: CanvasOp, vouchedActor: String?, decision: Boolean?): Boolean {
+        return try {
+            gate.apply(
+                { lock.withLock { canvasesOf(topic).map { CanvasRelayTarget(it.id, it.appliers.toList()) } } },
+                op,
+                vouchedActor,
+                decision,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (expectedFailure: Exception) {
+            // A decision that did not reach storage is a gap on this topic, not a broken connection.
+            if (decision == null) throw expectedFailure
+            ca.oculair.baken.util.Telemetry.error("CanvasRelayClient", "decision.failed", expectedFailure, "topic" attr topic)
+            false
+        }
     }
 
     /**

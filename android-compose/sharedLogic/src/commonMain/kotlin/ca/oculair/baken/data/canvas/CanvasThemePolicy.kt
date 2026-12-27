@@ -31,8 +31,10 @@ internal fun CanvasDocument.pendingCreation(scene: String, creation: String?, de
 }
 
 /** In-process peers have no host to decide. Snapshot recovery is never a new edit. */
-internal fun CanvasDocument.receivedPolicy(op: CanvasOp, localPeer: Boolean): Boolean? =
-    if (localPeer && !op.opId.startsWith("seed-") && firstContent(listOf(op))) true else null
+internal fun CanvasDocument.receivedPolicy(op: CanvasOp, localPeer: Boolean): Boolean? {
+    if (!localPeer || op.opId.startsWith("seed-")) return null
+    return true.takeIf { firstContent(listOf(op)) }
+}
 
 /**
  * A blank document's first unsettled edit is already its creation intent. Read the journal
@@ -63,16 +65,6 @@ internal fun CanvasOp.definesBackground(): Boolean = when (this) {
     is CanvasOp.SetBackgroundOp, is CanvasOp.ReplaceSceneOp -> true
     is CanvasOp.BatchOp -> ops.any { it.definesBackground() }
     else -> false
-}
-
-/** Validation fills in white, so consult the submitted drawing before losing the omission. */
-internal fun replacementPolicy(current: String, submitted: String, checked: String): String {
-    val incoming = CanvasOpProjector.parseSceneOrNull(submitted) ?: return checked
-    val previous = CanvasOpProjector.parseSceneOrNull(current)
-    val follows = current.isBlank() || previous?.followsCanvasTheme() == true
-    val root = CanvasOpProjector.parseSceneOrNull(checked) ?: return checked
-    val updated = if (follows && "bgColor" !in incoming) root + (THEME_KEY to JsonPrimitive(true)) else root - THEME_KEY
-    return if (updated == root) checked else CanvasOpProjector.encodeScene(JsonObject(updated))
 }
 
 /** Walk the submitted and validated trees together: validation has already filled in omitted white. */
