@@ -9,6 +9,7 @@ import ca.oculair.baken.ui.host.OverlayAction
 import ca.oculair.baken.ui.host.OverlayResponse
 import ca.oculair.baken.ui.host.LocalOverlayHost
 
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -31,7 +32,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -417,13 +417,9 @@ private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost) {
             modifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
         )
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        val panelWidth = with(LocalDensity.current) {
-            LettaDimens.Pane.agentPanelWidth.roundToPx() + DividerDefaults.Thickness.roundToPx()
-        }
         SidebarPageLayout(
             visible = frame.agentPaneVisible(),
             reducedMotion = frame.state.layout.reducedMotion,
-            panelWidth = panelWidth,
             sidebarModifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
             sidebar = {
                 ShellAgentPanel(
@@ -490,10 +486,11 @@ internal fun ShellCollapsibleSidebar(
     visible: Boolean,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
+    motion: MutableTransitionState<Boolean> = rememberSidebarMotion(visible, reducedMotion),
     content: @Composable () -> Unit,
 ) {
     AnimatedVisibility(
-        visible = visible,
+        visibleState = motion,
         enter = if (reducedMotion) EnterTransition.None else expandHorizontally(),
         exit = if (reducedMotion) ExitTransition.None else shrinkHorizontally(),
         modifier = modifier,
