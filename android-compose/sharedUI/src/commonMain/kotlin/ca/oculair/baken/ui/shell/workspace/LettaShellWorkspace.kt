@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -416,21 +417,27 @@ private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost) {
             modifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
         )
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        ShellCollapsibleSidebar(
+        val panelWidth = with(LocalDensity.current) {
+            LettaDimens.Pane.agentPanelWidth.roundToPx() + DividerDefaults.Thickness.roundToPx()
+        }
+        SidebarPageLayout(
             visible = frame.agentPaneVisible(),
             reducedMotion = frame.state.layout.reducedMotion,
-            modifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
+            panelWidth = panelWidth,
+            sidebarModifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
+            sidebar = {
+                ShellAgentPanel(
+                    state = navigation.panel,
+                    actions = frame.host.actions.panel,
+                    modifier = Modifier.width(LettaDimens.Pane.agentPanelWidth).fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                    agentCard = frame.host.slots.agentCard,
+                )
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            },
         ) {
-            ShellAgentPanel(
-                state = navigation.panel,
-                actions = frame.host.actions.panel,
-                modifier = Modifier.width(LettaDimens.Pane.agentPanelWidth).fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest),
-                agentCard = frame.host.slots.agentCard,
-            )
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ShellWorkspaceLanes(frame.host, frame.state, inspectors, compact = false)
         }
-        ShellWorkspaceLanes(frame.host, frame.state, inspectors, compact = false)
     }
 }
 
