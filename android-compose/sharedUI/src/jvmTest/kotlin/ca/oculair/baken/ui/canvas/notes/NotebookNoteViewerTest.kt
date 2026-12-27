@@ -2,7 +2,14 @@
 
 package ca.oculair.baken.ui.canvas.notes
 
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
+import ca.oculair.baken.ui.canvas.LocalCanvasImeInsets
+import ca.oculair.baken.ui.host.LettaHost
+import ca.oculair.baken.ui.host.LocalLettaHost
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.MutableState
@@ -44,6 +51,45 @@ import kotlin.test.assertTrue
  * leaving it saves the draft first and stays put while the save cannot land.
  */
 class NotebookNoteViewerTest {
+    @Test
+    fun compactViewersReserveChromeAndKeyboard() = runComposeUiTest {
+        val keyboard = mutableStateOf(false)
+        mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), keyboard = keyboard)
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        onNodeWithTag(MARKDOWN).assertTextContains("original").performTextReplacement("kept")
+        for (open in listOf(false, true)) {
+            runOnIdle { keyboard.value = open }
+            val tabs = onNodeWithTag("canvas-viewer-toggle").getUnclippedBoundsInRoot()
+            val bar = onNodeWithTag("note-bar").getUnclippedBoundsInRoot()
+            val field = onNodeWithTag(MARKDOWN).getUnclippedBoundsInRoot()
+            assertTrue(tabs.top >= 88.dp && tabs.bottom <= bar.top)
+            assertTrue(bar.bottom <= field.top && field.height > 0.dp)
+            assertTrue(field.bottom <= (if (open) 400.dp else 640.dp))
+        }
+        onNodeWithTag("note-back").performClick()
+        onNodeWithTag(BOARD).assertExists()
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        onNodeWithTag(MARKDOWN).assertTextContains("kept")
+        onNodeWithTag(canvasViewerOptionTag(CanvasDocumentViewerId.TEXT)).performClick()
+        val text = onNodeWithTag("canvas-text-viewer-content").getUnclippedBoundsInRoot()
+        assertTrue(text.top >= onNodeWithTag("canvas-viewer-toggle").getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test
+    fun missingSnapshotRetriesIntoAnEditableEmptyNote() = runComposeUiTest {
+        val backend = ViewerTestBackend().apply { missing = true }
+        mount(backend, FixedIdentity(NOTEBOOK))
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        onNodeWithTag(NOTEBOOK_NOTE_FAILED_TAG).assertExists()
+        onNodeWithTag(MARKDOWN).assertDoesNotExist()
+        runOnIdle {
+            backend.missing = false
+            backend.source = backend.source.copy(markdown = "")
+        }
+        onNodeWithText("Retry").performClick()
+        onNodeWithTag(MARKDOWN).performTextReplacement("first").assertTextContains("first")
+    }
+
     @Test
     fun theNoteViewEditsTheCanvasNotebook() = runComposeUiTest {
         val backend = ViewerTestBackend()
@@ -189,6 +235,7 @@ class NotebookNoteViewerTest {
         backend: ViewerTestBackend,
         identity: CanvasNotebookIdentity,
         shown: MutableState<Boolean> = mutableStateOf(true),
+        keyboard: MutableState<Boolean> = mutableStateOf(false),
     ): CanvasDocumentViewerRegistry {
         val session = runBlocking {
             CanvasSession.create(
@@ -200,7 +247,14 @@ class NotebookNoteViewerTest {
         setContent {
             MaterialTheme {
                 ProvideCanvasDocumentViewerRegistry(registry) {
-                    if (shown.value) CanvasDocumentViewerHost(session, Modifier.fillMaxSize()) { Text("Board", it.testTag(BOARD)) }
+                    CompositionLocalProvider(
+                        LocalLettaHost provides LettaHost.Touch,
+                        LocalCanvasImeInsets provides WindowInsets(top = 28.dp, bottom = if (keyboard.value) 240.dp else 0.dp),
+                    ) {
+                        if (shown.value) CanvasDocumentViewerHost(session, Modifier.size(360.dp, 640.dp), chromeTopInset = 60.dp) {
+                            Text("Board", it.testTag(BOARD))
+                        }
+                    }
                 }
             }
         }
@@ -220,6 +274,7 @@ class NotebookNoteViewerTest {
     }
 
     private class ViewerTestBackend : NotebookNoteBackend {
+        var missing = false
         var source = NotebookNoteSnapshot(NOTEBOOK, "Plan", "original")
         val loaded = mutableListOf<NotebookDocumentId>()
         val saveEntered = CompletableDeferred<Unit>()
@@ -227,7 +282,7 @@ class NotebookNoteViewerTest {
 
         override suspend fun load(id: NotebookDocumentId): NotebookNoteLoad {
             loaded += id
-            return if (id == source.id) NotebookNoteLoad.Found(source) else NotebookNoteLoad.NotFound
+            return if (!missing && id == source.id) NotebookNoteLoad.Found(source) else NotebookNoteLoad.NotFound
         }
 
         override suspend fun save(id: NotebookDocumentId, expected: String, replacement: String): NotebookNoteSave {
