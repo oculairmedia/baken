@@ -23,6 +23,8 @@ class CanvasBaselineRaceTest {
         val board = mountDraft(session, controller)
         drawStroke(controller, "ink")
         runOnIdle {
+            // The board flushes a stroke before it takes a baseline, so the stroke is already a step.
+            board.recordPendingInk()
             runBlocking {
                 // Capture synchronously; the continuation must return to this event loop after Undo.
                 val baseline = async(start = CoroutineStart.UNDISPATCHED) { board.acceptDrawingBaseline() }
