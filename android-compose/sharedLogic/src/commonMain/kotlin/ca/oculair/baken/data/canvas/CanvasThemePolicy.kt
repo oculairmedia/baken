@@ -24,6 +24,16 @@ internal fun List<CanvasRelayEntry>.projectRelayScene(): String {
 internal fun CanvasDocument.firstContent(ops: List<CanvasOp>): Boolean =
     sceneJson.isBlank() && ops.isNotEmpty() && ops.none { it.definesBackground() }
 
+internal fun CanvasDocument.pendingCreation(scene: String, creation: String?, decision: Boolean?): String? = when {
+    decision != null -> null
+    creation != null -> creation
+    else -> themeCreation?.takeUnless { CanvasOpProjector.parseSceneOrNull(scene)?.containsKey("_bgLamport") == true }
+}
+
+/** In-process peers have no host to decide. Snapshot recovery is never a new edit. */
+internal fun CanvasDocument.receivedPolicy(op: CanvasOp, localPeer: Boolean, decision: Boolean?): Boolean? =
+    if (localPeer && !op.opId.startsWith("seed-") && firstContent(listOf(op))) true else decision
+
 internal fun CanvasOp.definesBackground(): Boolean = when (this) {
     is CanvasOp.SetBackgroundOp, is CanvasOp.ReplaceSceneOp -> true
     is CanvasOp.BatchOp -> ops.any { it.definesBackground() }

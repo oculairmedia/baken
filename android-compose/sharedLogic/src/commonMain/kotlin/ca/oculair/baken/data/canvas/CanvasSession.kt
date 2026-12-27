@@ -148,11 +148,7 @@ class CanvasSession(
     ): CanvasDocument {
         val current = currentDoc()
         val resolved = decision?.let { sceneJson.withCreationPolicy(it) } ?: sceneJson
-        val pending = when {
-            decision != null -> null
-            creation != null -> creation
-            else -> current.themeCreation?.takeUnless { CanvasOpProjector.parseSceneOrNull(sceneJson)?.containsKey("_bgLamport") == true }
-        }
+        val pending = current.pendingCreation(sceneJson, creation, decision)
         if (current.themeCreation == pending && sameSceneContent(current.sceneJson, resolved)) return keepProvenance(current, resolved)
         return commitUpdate(
             current.copy(
@@ -322,8 +318,7 @@ class CanvasSession(
         settlement.append(op)
         if (op.lamport > lamportClock) lamportClock = op.lamport
         val newScene = CanvasOpProjector.project(current.sceneJson, listOf(op))
-        val initial = localPeer && current.firstContent(listOf(op)) && !op.opId.startsWith("seed-")
-        val saved = commitScene(newScene, decision = if (initial) true else decision)
+        val saved = commitScene(newScene, decision = current.receivedPolicy(op, localPeer, decision))
         if (saved.revision == current.revision) reportContentNeutral(op)
         saved
     }
@@ -918,23 +913,6 @@ class CanvasSession(
             return session
         }
 
-        private fun newDocument(options: CanvasCreateOptions): CanvasDocument = CanvasDocument(
-            id = options.canvasId,
-            agentId = options.agentId,
-            conversationId = options.conversationId,
-            title = options.title,
-            revision = 1L,
-            sceneJson = options.initialSceneJson,
-            // A canvas is never created without an ACL: a null ACL reads as "unrestricted" to
-            // every mutation path, so an absent agent would otherwise leave the document open
-            // to any actor. The local user owns it; the creating agent, when known, may write.
-            acl = options.acl ?: CanvasAcl(
-                ownerUserId = LOCAL_USER_ACTOR_ID,
-                writerAgentIds = options.agentId?.let { setOf(it) }.orEmpty(),
-            ),
-            updatedAtEpochMs = options.clock(),
-        )
-
         /**
          * Opens a session over the stored canvas [canvasId], or returns null when no such canvas exists.
          */
@@ -989,6 +967,23 @@ class CanvasSession(
         }
     }
 }
+
+private fun newDocument(options: CanvasCreateOptions): CanvasDocument = CanvasDocument(
+    id = options.canvasId,
+    agentId = options.agentId,
+    conversationId = options.conversationId,
+    title = options.title,
+    revision = 1L,
+    sceneJson = options.initialSceneJson,
+    // A canvas is never created without an ACL: a null ACL reads as "unrestricted" to
+    // every mutation path, so an absent agent would otherwise leave the document open
+    // to any actor. The local user owns it; the creating agent, when known, may write.
+    acl = options.acl ?: CanvasAcl(
+        ownerUserId = CanvasSession.LOCAL_USER_ACTOR_ID,
+        writerAgentIds = options.agentId?.let { setOf(it) }.orEmpty(),
+    ),
+    updatedAtEpochMs = options.clock(),
+)
 
 /**
  * Metadata for tracking checkpoints and commits in [CanvasSession].

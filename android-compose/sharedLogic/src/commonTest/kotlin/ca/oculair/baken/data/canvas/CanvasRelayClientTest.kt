@@ -42,6 +42,8 @@ internal class TestConnection private constructor(override val hostId: HostId) :
     }
 
     /** Everything the host sent while [hold] was set, now readable. */
+    fun reply(message: CanvasRelayMessage) { inbox.trySend(message) }
+
     fun release() {
         hold = false
         held.forEach { inbox.trySend(it) }

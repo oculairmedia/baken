@@ -165,6 +165,39 @@ class CanvasThemePolicyTest {
         assertEquals("first", app.session.document.value?.themeCreation)
     }
 
+    @Test fun rejectedCreationSettles() = settle(CanvasRelayMessage.Rejected("conversation:reply", "edit", "rejected"))
+    @Test fun oldHostAckSettles() = settle(CanvasRelayMessage.Ack("conversation:reply", "edit", 1))
+    @Test fun laterAckSettles() = settle(CanvasRelayMessage.Ack("conversation:reply", "edit", 2))
+
+    private fun settle(reply: CanvasRelayMessage) = runTest {
+        val app = TestApp("writer", backgroundScope).open("reply")
+        val connection = app.connect(CanvasRelayHost(InMemoryCanvasRelayStore(), { "host" }))
+        runCurrent()
+        connection.hold = true
+        app.edit(stroke("edit"))
+        runCurrent()
+        assertEquals("edit", app.session.document.value?.themeCreation)
+        connection.reply(reply)
+        runCurrent()
+        assertEquals(null, app.session.document.value?.themeCreation)
+        assertFalse("_followTheme" in app.scene())
+    }
+
+    @Test
+    fun anotherWritersDecisionWinsOverLaterAck() = runTest {
+        val topic = "conversation:race"
+        val app = TestApp("writer", backgroundScope).open("race")
+        val connection = app.connect(CanvasRelayHost(InMemoryCanvasRelayStore(), { "host" }))
+        runCurrent()
+        connection.hold = true
+        app.edit(stroke("edit"))
+        connection.reply(CanvasRelayMessage.Op(topic, 1, "other", stroke("other"), true))
+        connection.reply(CanvasRelayMessage.Ack(topic, "edit", 2))
+        runCurrent()
+        assertEquals(null, app.session.document.value?.themeCreation)
+        assertTrue("_followTheme" in app.scene())
+    }
+
     @Test
     fun simultaneousFirstStrokesConvergeOnReplay() = runTest {
         val store = InMemoryCanvasRelayStore()
