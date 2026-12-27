@@ -180,7 +180,9 @@ class CanvasEmptyBackgroundTest {
         }
         waitUntil(timeoutMillis = 10_000) { board.ui.initialLoadDone }
         for ((scene, follows) in listOf(CanvasThemeScenes.FIXED to false, CanvasThemeScenes.FOLLOWS to true)) {
-            val restored = CanvasHistoryRestorer.RestoredSceneState(sceneJson = scene, cleanDrawing = scene, elements = emptyList(), message = "restored")
+            val restored = CanvasHistoryRestorer.RestoredSceneState(
+                sceneJson = scene, cleanDrawing = scene, elements = emptyList(), message = "restored",
+            )
             runOnIdle { board.keepRestoredScene(restored) }
             waitForIdle()
             assertEquals(follows, board.ui.followsTheme)
