@@ -38,7 +38,7 @@ class CanvasBackgroundSyncTest {
         val receiver = session("b")
         val dots = CanvasBackgroundPattern(CanvasBackgroundPattern.DOTS, spacing = 64f, colorHex = "#e5484d")
         sender.setBackgroundPattern(dots)
-        val op = relay.published.single { it is CanvasOp.SetBackgroundPatternOp }
+        val op = relay.published.single()
         receiver.applyRemote(overTheWire(op))
         assertEquals(dots, receiver.backgroundPattern())
     }

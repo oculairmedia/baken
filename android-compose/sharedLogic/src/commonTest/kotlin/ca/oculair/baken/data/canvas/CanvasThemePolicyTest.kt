@@ -16,12 +16,22 @@ class CanvasThemePolicyTest {
         val policy = Json.decodeFromString<CanvasOp>(CanvasThemeFixture.POLICY)
         val marked = CanvasOpProjector.project("", listOf(policy))
         assertTrue("_followTheme" in marked)
-        assertEquals(Json.parseToJsonElement(CanvasThemeFixture.LEGACY), CanvasOpProjector.stripMetadataForDrawBox(Json.parseToJsonElement(marked).jsonObject))
+        val legacy = CanvasOpProjector.stripMetadataForDrawBox(Json.parseToJsonElement(marked).jsonObject)
+        assertEquals(Json.parseToJsonElement(CanvasThemeFixture.LEGACY), legacy)
         val white = CanvasOp.SetBackgroundOp("white", "a", 2L, "#ffffffff")
         assertFalse("_followTheme" in CanvasOpProjector.project(marked, listOf(white)))
         for (legacy in listOf("", CanvasThemeFixture.LEGACY, CanvasThemeFixture.OMITTED)) {
             assertFalse("_followTheme" in CanvasOpProjector.project(legacy, listOf(stroke("old"))))
         }
+    }
+
+    @Test
+    fun replacementDistinguishesOmissionFromWhite() {
+        val current = CanvasThemeFixture.MARKED
+        val white = CanvasThemeFixture.LEGACY
+        assertTrue("_followTheme" in replacementPolicy(current, CanvasThemeFixture.OMITTED, white))
+        assertFalse("_followTheme" in replacementPolicy(current, white, white))
+        assertFalse("_followTheme" in replacementPolicy(white, CanvasThemeFixture.OMITTED, white))
     }
 
     @Test
