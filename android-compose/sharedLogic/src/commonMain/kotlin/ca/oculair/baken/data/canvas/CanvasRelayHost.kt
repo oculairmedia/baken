@@ -51,7 +51,11 @@ class CanvasRelayHost(
             waiting.remove(ref).orEmpty()
         }
         for ((asker, topic) in askers) {
-            if (asset != null && bytes != null) asker.sendAsset(topic, asset, bytes) else asker.deliver(CanvasRelayMessage.AssetMissing(topic, ref))
+            if (asset != null && bytes != null) {
+                asker.sendAsset(topic, asset, bytes)
+            } else {
+                asker.deliver(CanvasRelayMessage.AssetMissing(topic, ref))
+            }
         }
     }
 
@@ -121,7 +125,7 @@ class CanvasRelayHost(
                     val page = store.readAfter(message.topic, cursor)
                     if (page.isEmpty()) break
                     for (entry in page) {
-                        deliverOp(CanvasRelayMessage.Op(message.topic, entry.cursor, entry.origin, entry.op))
+                        deliverOp(CanvasRelayMessage.Op(message.topic, entry.cursor, entry.origin, entry.op, entry.followTheme))
                         cursor = entry.cursor
                     }
                 }
@@ -141,11 +145,13 @@ class CanvasRelayHost(
             if (op.opId.isBlank()) return deliver(CanvasRelayMessage.Rejected(message.topic, op.opId, "no op id"))
             val topic = topic(message.topic)
             topic.lock.withLock {
-                val appended = store.append(message.topic, op, origin)
+                val request = message.createWithTheme && !op.definesBackground()
+                val appended = store.append(message.topic, op, origin, request)
+                val follow = appended.cursor == 1L && store.readAfter(message.topic, 0L, 1).firstOrNull()?.followTheme == true
                 // Durable first, then acknowledged: an ack is a promise the op survives a host restart.
-                deliver(CanvasRelayMessage.Ack(message.topic, op.opId, appended.cursor, appended.duplicate))
+                deliver(CanvasRelayMessage.Ack(message.topic, op.opId, appended.cursor, appended.duplicate, follow))
                 if (!appended.duplicate) {
-                    val fanned = CanvasRelayMessage.Op(message.topic, appended.cursor, origin, op)
+                    val fanned = CanvasRelayMessage.Op(message.topic, appended.cursor, origin, op, follow)
                     topic.sessions.filter { it !== this }.forEach { it.deliverOp(fanned) }
                 }
             }

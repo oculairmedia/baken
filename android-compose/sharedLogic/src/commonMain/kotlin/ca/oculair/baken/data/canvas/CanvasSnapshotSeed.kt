@@ -52,11 +52,14 @@ internal object CanvasSnapshotOps {
             CanvasOpProjector.pluginElementsOf(sceneJson).map { pluginElement(it, stamp) }
 
     /** The elements and background, as the differ writes them from an empty scene. */
-    private fun drawing(sceneJson: String, stamp: SnapshotStamp): List<CanvasOp> =
-        CanvasOpDiffer.diff("", sceneJson, CanvasSession.LOCAL_USER_ACTOR) { stamp.lamport }.map { op ->
+    private fun drawing(sceneJson: String, stamp: SnapshotStamp): List<CanvasOp> {
+        val themed = CanvasOpProjector.parseSceneOrNull(sceneJson)?.followsCanvasTheme() == true
+        return CanvasOpDiffer.diff("", sceneJson, CanvasSession.LOCAL_USER_ACTOR) { stamp.lamport }.map { op ->
             val target = (op as? CanvasOp.AddElementOp)?.elementId ?: "background"
-            op.withStamp(CanvasOpId(stamp.opId("drawing", target)), stamp.lamport)
+            val value = if (op is CanvasOp.SetBackgroundOp && themed) op.copy(followTheme = true) else op
+            value.withStamp(CanvasOpId(stamp.opId("drawing", target)), stamp.lamport)
         }
+    }
 
     private fun document(document: CanvasSceneDocument, stamp: SnapshotStamp) = CanvasOp.SetDocumentOp(
         opId = stamp.opId("document", document.id),

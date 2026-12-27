@@ -27,7 +27,7 @@ interface CanvasRelayStore {
      * Appends [op] to [topic]'s log, received from [origin], and returns its cursor. Idempotent by
      * op id: an op already in the log keeps its cursor and is reported as a duplicate.
      */
-    suspend fun append(topic: String, op: CanvasOp, origin: String): CanvasRelayAppend
+    suspend fun append(topic: String, op: CanvasOp, origin: String, createWithTheme: Boolean = false): CanvasRelayAppend
 
     /** Up to [limit] entries of [topic] after [afterCursor], in cursor order. */
     suspend fun readAfter(topic: String, afterCursor: Long, limit: Int = DEFAULT_PAGE): List<CanvasRelayEntry>
@@ -43,4 +43,4 @@ interface CanvasRelayStore {
 data class CanvasRelayAppend(val cursor: Long, val duplicate: Boolean)
 
 /** One op in a topic's log: [cursor] counts from 1, [origin] is who the host received it from. */
-data class CanvasRelayEntry(val cursor: Long, val op: CanvasOp, val origin: String)
+data class CanvasRelayEntry(val cursor: Long, val op: CanvasOp, val origin: String, val followTheme: Boolean = false)

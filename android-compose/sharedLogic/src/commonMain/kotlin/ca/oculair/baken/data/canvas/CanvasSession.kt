@@ -82,8 +82,12 @@ class CanvasSession(
             // leaves it unsettled; queue it now. Remote ops among them are host duplicates (acked).
             syncTransport?.reserveDelivery(canvasId, pending.map { it.canvasOpId })
             val current = currentDoc()
-            val scene = CanvasOpProjector.project(current.sceneJson, pending)
-            if (scene == current.sceneJson) {
+            // A crash can leave a document-first relay write appended but not yet settled.
+            val replay = pending.filterNot { it.opId == current.appliedRelayOpId }
+            val scene = CanvasOpProjector.project(current.sceneJson, replay)
+            if (current.firstContent(replay)) {
+                commitLocalProjection(current, scene, replay)
+            } else if (scene == current.sceneJson) {
                 persistDocument(current)
             } else {
                 commitScene(scene, CanvasCommitMetadata(actorId = "system", description = "Recovered ${pending.size} unsaved edits"))
@@ -127,22 +131,35 @@ class CanvasSession(
         updated: CanvasDocument,
         metadata: CanvasCommitMetadata = CanvasCommitMetadata(),
     ): CanvasDocument {
-        persistDocument(updated)
-        _document.value = updated
-        recordCheckpoint(updated, metadata = metadata)
-        return updated
+        val saved = updated.clearLoggedRelay(opLog)
+        persistDocument(saved)
+        _document.value = saved
+        recordCheckpoint(saved, metadata = metadata)
+        return saved
+    }
+
+    private suspend fun commitLocalProjection(current: CanvasDocument, scene: String, ops: List<CanvasOp>): CanvasDocument {
+        if (!current.firstContent(ops)) return commitScene(scene)
+        val first = ops.first().canvasOpId
+        val projected = if (syncTransport is CanvasRelayClient) scene else scene.withCreationPolicy(true)
+        return commitScene(projected, creation = first)
     }
 
     private suspend fun commitScene(
         sceneJson: String,
         metadata: CanvasCommitMetadata = CanvasCommitMetadata(),
+        creation: CanvasOpId? = null,
+        decision: Boolean? = null,
     ): CanvasDocument {
         val current = currentDoc()
-        if (sameSceneContent(current.sceneJson, sceneJson)) return keepProvenance(current, sceneJson)
+        val resolved = decision?.let { sceneJson.withCreationPolicy(it) } ?: sceneJson
+        val pending = current.pendingCreation(sceneJson, creation?.value, decision)
+        if (current.themeCreation == pending && sameSceneContent(current.sceneJson, resolved)) return keepProvenance(current, resolved)
         return commitUpdate(
             current.copy(
                 revision = current.revision + 1L,
-                sceneJson = sceneJson,
+                sceneJson = resolved,
+                themeCreation = pending,
                 updatedAtEpochMs = clock(),
             ),
             metadata = metadata,
@@ -259,15 +276,16 @@ class CanvasSession(
     suspend fun applyLocal(op: CanvasOp): CanvasDocument = locked { applyLocalLocked(op) }
 
     /** [applyLocal]'s body, for callers that must test the scene and act on it under one lock. */
-    private suspend fun applyLocalLocked(op: CanvasOp): CanvasDocument {
+    private suspend fun applyLocalLocked(input: CanvasOp): CanvasDocument {
         val current = currentDoc()
+        val op = input
         if (current.acl != null && !current.acl.canWrite(op.actorId)) {
             throw UnauthorizedCanvasMutationException(CanvasActorId(op.actorId), canvasId)
         }
         appendLocal(listOf(op))
         if (op.lamport > lamportClock) lamportClock = op.lamport
         val newScene = CanvasOpProjector.project(current.sceneJson, listOf(op))
-        val updated = commitScene(newScene)
+        val updated = commitLocalProjection(current, newScene, listOf(op))
         syncTransport?.publish(canvasId, op)
         return updated
     }
@@ -278,22 +296,45 @@ class CanvasSession(
      */
     suspend fun applyRemote(op: CanvasOp, vouchedActor: String? = null): CanvasDocument? = locked {
         val current = currentDoc()
-        if (!mayApplyRemote(current.acl, op, vouchedActor)) {
-            ca.oculair.baken.util.Telemetry.event(
-                "CanvasSession", "remote.rejected",
-                "canvasId" attr canvasId.value, "opId" attr op.opId, "actorId" attr op.actorId,
-                level = ca.oculair.baken.util.Telemetry.Level.WARN,
-            )
+        if (!mayApplyRemote(current.acl, op, vouchedActor)) return rejectRemote(op)
+        receiveLogged(current, op, current.receivedPolicy(op, syncTransport !is CanvasRelayClient))
+    }
+
+    internal suspend fun applyRelay(op: CanvasOp, vouchedActor: String?, decision: Boolean?): CanvasDocument? = locked {
+        val current = currentDoc()
+        if (!mayApplyRemote(current.acl, op, vouchedActor)) return rejectRemote(op)
+        requireDurableWrite = current.sceneJson.isBlank() || decision != null
+        if (current.appliedRelayOpId == op.opId) {
+            if (!opLog.has(canvasId, op.canvasOpId)) settlement.logProjected(op)
             return null
         }
+        if (current.sceneJson.isNotBlank() || opLog.has(canvasId, op.canvasOpId)) return receiveLogged(current, op, decision)
+        val saved = commitUpdate(current.firstRelayEdit(op, decision, clock()))
+        updateLamport(op)
+        settlement.logProjected(op)
+        saved
+    }
+
+    private suspend fun receiveLogged(current: CanvasDocument, op: CanvasOp, decision: Boolean?): CanvasDocument? {
         if (opLog.has(canvasId, op.canvasOpId)) {
             adoptNewerStored()
+            if (decision != null) commitScene(currentDoc().sceneJson, decision = decision)
             return null
         }
-        settlement.append(op)
-        if (op.lamport > lamportClock) lamportClock = op.lamport
+        recordSingleOp(op)
         val newScene = CanvasOpProjector.project(current.sceneJson, listOf(op))
-        commitScene(newScene).also { if (it.revision == current.revision) reportContentNeutral(op) }
+        val saved = commitScene(newScene, decision = decision)
+        if (saved.revision == current.revision) reportContentNeutral(op)
+        return saved
+    }
+
+    private fun rejectRemote(op: CanvasOp): CanvasDocument? {
+        ca.oculair.baken.util.Telemetry.event(
+            "CanvasSession", "remote.rejected",
+            "canvasId" attr canvasId.value, "opId" attr op.opId, "actorId" attr op.actorId,
+            level = ca.oculair.baken.util.Telemetry.Level.WARN,
+        )
+        return null
     }
 
     /** A remote op that changed nothing on the board: kept for its provenance, no revision (see [keepProvenance]). */
@@ -410,7 +451,7 @@ class CanvasSession(
         if (!isRemote) reserveDelivery(opsToApply)
 
         val newScene = CanvasOpProjector.project(current.sceneJson, opsToApply)
-        val updated = commitScene(newScene)
+        val updated = if (isRemote) commitScene(newScene) else commitLocalProjection(current, newScene, opsToApply)
         if (!isRemote) {
             broadcastOps(opsToApply)
         }
@@ -745,11 +786,20 @@ class CanvasSession(
         actorId: CanvasActorId = LOCAL_USER_ACTOR,
     ): List<CanvasOp> = applyLocalSceneChecked(newJson, baseJson, actorId)
 
-    private suspend fun applyLocalSceneChecked(newJson: String, baseJson: String?, actorId: CanvasActorId): List<CanvasOp> {
+    /** Null leaves the policy untouched. A choice is an edit even if it matches the fallback colour. */
+    suspend fun applyDrawingDraft(newJson: String, baseJson: String, followThemeChange: Boolean?): List<CanvasOp> =
+        applyLocalSceneChecked(newJson, baseJson, LOCAL_USER_ACTOR, followThemeChange)
+
+    private suspend fun applyLocalSceneChecked(
+        newJson: String,
+        baseJson: String?,
+        actorId: CanvasActorId,
+        followThemeChange: Boolean? = null,
+    ): List<CanvasOp> {
         val refused = storageFaults.value.affecting(canvasId).firstOrNull { it.kind == CanvasStorageFault.Kind.READ_ONLY }
         check(refused == null) { requireNotNull(refused).message }
         return locked(durable = true) {
-            applyLocalSceneLocked(newJson, baseJson ?: sceneJsonOrEmpty(), actorId).also {
+            applyLocalSceneLocked(newJson, baseJson ?: sceneJsonOrEmpty(), actorId, followThemeChange).also {
                 check(documentDurable) {
                     "Canvas save did not reach durable storage"
                 }
@@ -757,21 +807,25 @@ class CanvasSession(
         }
     }
 
-    private suspend fun applyLocalSceneLocked(newJson: String, baseJson: String, actorId: CanvasActorId): List<CanvasOp> {
+    private suspend fun applyLocalSceneLocked(
+        newJson: String,
+        baseJson: String,
+        actorId: CanvasActorId,
+        followThemeChange: Boolean?,
+    ): List<CanvasOp> {
         val doc = currentDoc()
         if (doc.acl != null && !doc.acl.canWrite(actorId.value)) {
             throw UnauthorizedCanvasMutationException(actorId, canvasId)
         }
-        if (newJson == baseJson) {
+        if (newJson == baseJson && followThemeChange == null) {
             persistDocument(doc)
             return emptyList()
         }
 
-        val generatedOps = CanvasOpDiffer.diff(
+        val generatedOps = CanvasOpDiffer.diffDraft(
             oldSceneJson = baseJson,
             newSceneJson = newJson,
-            actorId = actorId,
-            lamportSupplier = { ++lamportClock },
+            target = CanvasOpDiffer.DiffTarget(actorId.value, { ++lamportClock }, followThemeChange),
         )
 
         if (generatedOps.isNotEmpty()) {
@@ -787,9 +841,7 @@ class CanvasSession(
      */
     fun startSync(scope: CoroutineScope): Job? {
         val transport = syncTransport ?: return null
-        return scope.launch {
-            transport.deliverVouchedTo(canvasId) { remoteOp, vouchedActor -> applyRemote(remoteOp, vouchedActor) }
-        }
+        return scope.launch { transport.deliverBoard(this@CanvasSession) }
     }
 
     /**
@@ -866,23 +918,6 @@ class CanvasSession(
             session.initialize(doc)
             return session
         }
-
-        private fun newDocument(options: CanvasCreateOptions): CanvasDocument = CanvasDocument(
-            id = options.canvasId,
-            agentId = options.agentId,
-            conversationId = options.conversationId,
-            title = options.title,
-            revision = 1L,
-            sceneJson = options.initialSceneJson,
-            // A canvas is never created without an ACL: a null ACL reads as "unrestricted" to
-            // every mutation path, so an absent agent would otherwise leave the document open
-            // to any actor. The local user owns it; the creating agent, when known, may write.
-            acl = options.acl ?: CanvasAcl(
-                ownerUserId = LOCAL_USER_ACTOR_ID,
-                writerAgentIds = options.agentId?.let { setOf(it) }.orEmpty(),
-            ),
-            updatedAtEpochMs = options.clock(),
-        )
 
         /**
          * Opens a session over the stored canvas [canvasId], or returns null when no such canvas exists.

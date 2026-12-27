@@ -33,6 +33,7 @@ import kotlin.time.ExperimentalTime
  * the person is the state they had.
  */
 internal suspend fun CanvasBoard.recordingDocuments(label: String, block: suspend () -> Unit) {
+    recordPendingInk()
     CanvasWorkspaceSupport.recordDocumentChange(work.recorder, DocumentChangeRequest(label = label), block)
 }
 
@@ -306,13 +307,14 @@ private fun CanvasBoard.addShapeAt(mode: Mode, world: Offset) {
 
 /** Undoes the board's last step: an unsaved stroke first, else the history's newest step. */
 internal fun CanvasBoard.undoBoard() {
-    val drawingUnsaved = ui.lastSavedElements?.let { !CanvasWorkspaceSupport.sameDrawing(it, state.elements) } == true
-    CanvasWorkspaceSupport.undoBoard(work.historyActions, drawingUnsaved, flows.canUndo.value)
+    recordPendingInk()
+    CanvasWorkspaceSupport.undoBoard(work.historyActions)
 }
 
 /** Redoes the board's last undone step. */
 internal fun CanvasBoard.redoBoard() {
-    CanvasWorkspaceSupport.redoBoard(work.historyActions, flows.canRedo.value)
+    recordPendingInk()
+    CanvasWorkspaceSupport.redoBoard(work.historyActions)
 }
 
 /**

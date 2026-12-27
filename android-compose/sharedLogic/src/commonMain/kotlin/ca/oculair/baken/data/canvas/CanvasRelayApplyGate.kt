@@ -5,7 +5,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** One session's way of taking a relayed op: the op, and the actor the host vouches for on it. */
-internal typealias CanvasRelayApplier = suspend (op: CanvasOp, vouchedActor: String?) -> Unit
+internal typealias CanvasRelayApplier = suspend (op: CanvasOp, vouchedActor: String?, decision: Boolean?) -> Unit
 
 /** A relay topic, as the gate tracks it. */
 internal data class CanvasRelayTopic(val name: String)
@@ -31,19 +31,19 @@ internal class CanvasRelayApplyGate(private val closedBoard: CanvasClosedBoardAp
     private val gaps = mutableMapOf<CanvasRelayTopic, Boolean>()
 
     /** [op] applied to [targets]; false when nothing here took it. */
-    suspend fun apply(targets: suspend () -> List<CanvasRelayTarget>, op: CanvasOp, vouchedActor: String?): Boolean =
+    suspend fun apply(targets: suspend () -> List<CanvasRelayTarget>, op: CanvasOp, vouchedActor: String?, decision: Boolean?): Boolean =
         mutex.withLock {
             val canvases = targets()
             val open = canvases.flatMap { it.appliers }
             if (open.isNotEmpty()) {
-                open.forEach { it(op, vouchedActor) }
+                open.forEach { it(op, vouchedActor, decision) }
                 return@withLock true
             }
-            canvases.count { applyClosed(it.canvasId, op, vouchedActor) } > 0
+            canvases.count { applyClosed(it.canvasId, op, vouchedActor, decision) } > 0
         }
 
-    private suspend fun applyClosed(canvasId: CanvasId, op: CanvasOp, vouchedActor: String?): Boolean {
-        val applied = closedBoard?.apply(canvasId, op, vouchedActor) == true
+    private suspend fun applyClosed(canvasId: CanvasId, op: CanvasOp, vouchedActor: String?, decision: Boolean?): Boolean {
+        val applied = closedBoard?.apply(canvasId, op, vouchedActor, decision) == true
         if (applied) appliedWhileClosed[canvasId] = op to vouchedActor
         return applied
     }
