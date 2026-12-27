@@ -388,8 +388,13 @@ fun DrawBox(
     // arriving (mobile/touch). The overlay collapses gracefully in that case.
     var eraserPointerWorld by remember { mutableStateOf<Offset?>(null) }
 
-    Box(
-        modifier = modifier
+    DrawingPressBoundary(
+        overlay = overlay,
+        stop = {
+            pinchFling.stop()
+            wheelFling.stop()
+        },
+        drawingModifier = modifier
             .pointerHoverIcon(cursor)
             // Keyboard: Space → SetTempPan(true/false). Routed before pointer
             // handlers so it always wins focus.
@@ -517,55 +522,15 @@ fun DrawBox(
             // Multi-touch: pinch-zoom (focal-preserving) + two-finger pan.
             .pointerInput(Unit) {
                 awaitPointerEventScope {
-                    var prevDistance = 0f
-                    var prevCentroid = Offset.Zero
-                    var multi = false
-                    // A pinch ended with a finger still down: the throw waits for that finger.
-                    var awaitingLastLift = false
+                    val pinch = DrawingPinch(pinchFling, ::stateNow) { latestOnIntent(it) }
+                    val stroke = MixedPenStroke(::stateNow) { latestOnIntent(it) }
+                    val penTouch = PenTouchGuard()
                     while (true) {
-                        val event = awaitPointerEvent()
-                        // Any new touch catches a coasting board.
-                        if (event.changes.any { it.pressed && !it.previousPressed }) {
-                            pinchFling.stop()
-                            wheelFling.stop()
-                        }
-                        val pressed = event.changes.filter { it.pressed }
-                        if (pressed.size >= 2) {
-                            val p1 = pressed[0].position
-                            val p2 = pressed[1].position
-                            val d = (p1 - p2).getDistance()
-                            val centroid = Offset((p1.x + p2.x) * 0.5f, (p1.y + p2.y) * 0.5f)
-                            if (!multi) {
-                                multi = true
-                                awaitingLastLift = false
-                                prevDistance = d
-                                prevCentroid = centroid
-                                pinchFling.begin(pressed[0].uptimeMillis, centroid)
-                                // Cancel any in-progress marquee on the other handler.
-                                if (stateNow().marqueeRect != null) {
-                                    latestOnIntent(Intent.SetMarqueeRect(null))
-                                }
-                            } else {
-                                if (prevDistance > 1f && d > 1f) {
-                                    latestOnIntent(Intent.ZoomBy(d / prevDistance, centroid))
-                                }
-                                latestOnIntent(Intent.PanBy(centroid - prevCentroid))
-                                pinchFling.track(pressed[0].uptimeMillis, centroid)
-                                prevDistance = d
-                                prevCentroid = centroid
-                            }
-                            event.changes.forEach { it.consume() }
-                        } else if (multi) {
-                            multi = false
-                            // The pinch ended. Fingers rarely lift together, and the board must not
-                            // coast out from under one still holding it: the throw waits for the
-                            // last lift, and is dropped if that finger held still meanwhile.
-                            if (pressed.isEmpty()) pinchFling.release(event.changes.first().uptimeMillis) else awaitingLastLift = true
-                            event.changes.forEach { it.consume() }
-                        } else if (awaitingLastLift && pressed.isEmpty()) {
-                            awaitingLastLift = false
-                            pinchFling.release(event.changes.first().uptimeMillis)
-                        }
+                        val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                        val restingHand = penTouch.consumeTouch(changes)
+                        val mixedStroke = stroke.follow(changes, press.down, dragInProgress)
+                        if (restingHand) pinch.cancel()
+                        else if (!mixedStroke) pinch.update(changes)
                     }
                 }
             }
@@ -634,16 +599,21 @@ fun DrawBox(
             // anchored a marquee short of where it was begun.
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    press.screen = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
+                    press.down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        press.liftMillis = event.changes.first().uptimeMillis
+                    } while (event.changes.any { it.pressed })
                 }
             }
             .pointerInput(Unit) {
                 var interaction: SelectionInteraction? = null
                 var lastWorld = Offset.Zero
+                var lastPan = Offset.Zero
 
                 detectDragGestures(
                     onDragStart = { slopScreenPos ->
-                        val screenPos = press.screen ?: slopScreenPos
+                        val screenPos = press.down?.position ?: slopScreenPos
                         val s = stateNow()
                         val world = s.viewport.screenToWorld(screenPos)
                         lastWorld = world
@@ -654,6 +624,7 @@ fun DrawBox(
                             }
                             Mode.SELECT -> {
                                 val classified = classifySelection(
+                                    finger = press.down?.type == PointerType.Touch,
                                     state = s,
                                     pointerWorld = world,
                                     handleHitWorld = handleHitPx / s.viewport.scale,
@@ -684,7 +655,11 @@ fun DrawBox(
                                         latestOnIntent(Intent.SetMarqueeRect(Rect(world, world)))
                                         classified
                                     }
-                                    SelectionInteraction.Pan -> classified
+                                    SelectionInteraction.Pan -> {
+                                        lastPan = screenPos
+                                        press.down?.let { pinchFling.begin(it.uptimeMillis, it.position) }
+                                        classified
+                                    }
                                 }
                             }
                             Mode.PEN -> {
@@ -709,6 +684,7 @@ fun DrawBox(
                     onDragEnd = {
                         val s = stateNow()
                         if (s.mode == Mode.SELECT) {
+                            if (interaction == SelectionInteraction.Pan && !panDragging) pinchFling.release(press.liftMillis)
                             val rect = s.marqueeRect
                             if (interaction is SelectionInteraction.Marquee && rect != null) {
                                 latestOnIntent(Intent.CommitMarquee(rect))
@@ -755,7 +731,10 @@ fun DrawBox(
                     val s = stateNow()
                     val world = s.viewport.screenToWorld(change.position)
                     when (s.effectiveMode) {
-                        Mode.PAN -> latestOnIntent(Intent.PanBy(dragAmount))
+                        Mode.PAN -> {
+                            latestOnIntent(Intent.PanBy(dragAmount))
+                            lastPan = change.position
+                        }
                         Mode.SELECT -> when (val i = interaction) {
                             is SelectionInteraction.Move -> {
                                 latestOnIntent(Intent.MoveSelected(world - lastWorld))
@@ -812,7 +791,11 @@ fun DrawBox(
                             is SelectionInteraction.Marquee -> {
                                 latestOnIntent(Intent.SetMarqueeRect(Rect(i.anchor, world)))
                             }
-                            SelectionInteraction.Pan -> latestOnIntent(Intent.PanBy(dragAmount))
+                            SelectionInteraction.Pan -> {
+                                pinchFling.track(change.uptimeMillis, change.position)
+                                latestOnIntent(Intent.PanBy(change.position - lastPan))
+                                lastPan = change.position
+                            }
                             else -> {}
                         }
                         Mode.PEN -> latestOnIntent(
@@ -975,6 +958,30 @@ fun DrawBox(
             }
             imageCache.trimToBudget()
         }
+    }
+}
+
+/** Stop inertia above both the drawing hit target and interactive overlay siblings. */
+@Composable
+private fun DrawingPressBoundary(
+    overlay: @Composable BoxScope.() -> Unit,
+    stop: () -> Unit,
+    drawingModifier: Modifier,
+    drawing: @Composable BoxScope.() -> Unit,
+) {
+    val latestStop = rememberUpdatedState(stop)
+    Box(
+        modifier = Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                    if (changes.any { it.pressed && !it.previousPressed }) latestStop.value()
+                }
+            }
+        },
+        propagateMinConstraints = true,
+    ) {
+        Box(drawingModifier, content = drawing)
         overlay()
     }
 }
@@ -1076,7 +1083,7 @@ private fun DrawScope.drawGrid(vp: Viewport, color: Color, spacingWorld: Float) 
  * barely-touching pen still produces a visible stroke instead of a
  * zero-width segment. `0.0` / `NaN` from a stylus is treated as no-signal.
  */
-private fun PointerInputChange.pressureMultiplier(): Float {
+internal fun PointerInputChange.pressureMultiplier(): Float {
     if (type != PointerType.Stylus && type != PointerType.Eraser) return 1f
     val p = pressure
     if (p == 0f || p.isNaN()) return 1f
@@ -1130,6 +1137,7 @@ private sealed class SelectionInteraction {
 private fun ShapeType.isLineLike(): Boolean = this == ShapeType.LINE || this == ShapeType.ARROW
 
 private fun classifySelection(
+    finger: Boolean,
     state: State,
     pointerWorld: Offset,
     handleHitWorld: Float,
@@ -1137,66 +1145,70 @@ private fun classifySelection(
     pickToleranceWorld: Float,
     paddingWorld: Float,
 ): SelectionInteraction {
-    // Single-selection: check shape-specific handles first.
-    if (state.selectedIds.size == 1) {
-        val element = state.elements.firstOrNull { it.id in state.selectedIds }
-        if (element != null) {
-            // LINE / ARROW use a 3-dot chrome: start, end, bend midpoint.
-            if (element is Element.Shape && element.shapeType.isLineLike() &&
-                element.points.size >= 2
-            ) {
-                val start = element.points[0]
-                val end = element.points.last()
-                if (distance(pointerWorld, start) <= handleHitWorld) {
-                    return SelectionInteraction.LineEndpoint(element.id, isStart = true)
-                }
-                if (distance(pointerWorld, end) <= handleHitWorld) {
-                    return SelectionInteraction.LineEndpoint(element.id, isStart = false)
-                }
-                if (distance(pointerWorld, element.bezierMidpoint()) <= handleHitWorld) {
-                    return SelectionInteraction.LineBend(element.id)
-                }
-                // Fall through: drag on the line body = move existing selection.
-            } else {
-                // Inflate by the chrome padding so the grab targets line up with
-                // the drawn box, which floats [paddingWorld] off the tight bounds.
-                val tight = element.bounds()
-                val b = Rect(
-                    left = tight.left - paddingWorld,
-                    top = tight.top - paddingWorld,
-                    right = tight.right + paddingWorld,
-                    bottom = tight.bottom + paddingWorld,
-                )
-                val rotHandle = rotationHandleWorld(b, element.rotation, rotationOffsetWorld)
-                if (distance(pointerWorld, rotHandle) <= handleHitWorld) {
-                    return SelectionInteraction.Rotate(
-                        elementId = element.id,
-                        center = b.center,
-                        initialAngle = angleFromCenter(b.center, pointerWorld),
-                        originalRotation = element.rotation,
-                    )
-                }
-                for ((h, p) in resizeHandlesWorld(b, element.rotation)) {
-                    if (distance(pointerWorld, p) <= handleHitWorld) {
-                        return SelectionInteraction.Resize(
-                            elementId = element.id,
-                            handle = h,
-                            originalElement = element,
-                        )
-                    }
-                }
-            }
-        }
+    val selected = state.selectedIds
+    if (selected.size == 1) {
+        val element = state.elements.firstOrNull { it.id in selected }
+        val handle = element?.handleAt(pointerWorld, handleHitWorld, rotationOffsetWorld, paddingWorld)
+        if (handle != null) return handle
     }
     // Drag inside already-selected → move existing selection.
     if (state.elements.any { it.id in state.selectedIds && it.hitTest(pointerWorld, pickToleranceWorld, state.selectInsideHollowShapes) }) {
         return SelectionInteraction.Move
     }
+    // Only a selection or its handles can own a finger drag.
+    if (finger) return SelectionInteraction.Pan
     // Drag on unselected element → select-then-move.
     val any = topmostHit(state.elements, pointerWorld, pickToleranceWorld, state.selectInsideHollowShapes)
     if (any != null) return SelectionInteraction.SelectAndMove
     // Empty space → marquee.
     return SelectionInteraction.Marquee(pointerWorld)
+}
+
+private fun Element.handleAt(
+    pointerWorld: Offset,
+    handleHitWorld: Float,
+    rotationOffsetWorld: Float,
+    paddingWorld: Float,
+): SelectionInteraction? {
+    if (this is Element.Shape && hasLineHandles()) return lineHandleAt(pointerWorld, handleHitWorld)
+    val element = this
+    // Inflate by the chrome padding so the grab targets line up with
+    // the drawn box, which floats [paddingWorld] off the tight bounds.
+    val tight = element.bounds()
+    val b = Rect(
+        left = tight.left - paddingWorld,
+        top = tight.top - paddingWorld,
+        right = tight.right + paddingWorld,
+        bottom = tight.bottom + paddingWorld,
+    )
+    val rotHandle = rotationHandleWorld(b, element.rotation, rotationOffsetWorld)
+    if (distance(pointerWorld, rotHandle) <= handleHitWorld) {
+        return SelectionInteraction.Rotate(
+            elementId = element.id,
+            center = b.center,
+            initialAngle = angleFromCenter(b.center, pointerWorld),
+            originalRotation = element.rotation,
+        )
+    }
+    for ((h, p) in resizeHandlesWorld(b, element.rotation)) {
+        if (distance(pointerWorld, p) <= handleHitWorld) {
+            return SelectionInteraction.Resize(
+                elementId = element.id,
+                handle = h,
+                originalElement = element,
+            )
+        }
+    }
+    return null
+}
+
+private fun Element.Shape.hasLineHandles(): Boolean = shapeType.isLineLike() && points.size >= 2
+
+private fun Element.Shape.lineHandleAt(pointer: Offset, reach: Float): SelectionInteraction? = when {
+    distance(pointer, points.first()) <= reach -> SelectionInteraction.LineEndpoint(id, isStart = true)
+    distance(pointer, points.last()) <= reach -> SelectionInteraction.LineEndpoint(id, isStart = false)
+    distance(pointer, bezierMidpoint()) <= reach -> SelectionInteraction.LineBend(id)
+    else -> null
 }
 
 /**
@@ -2296,5 +2308,6 @@ private fun DrawScope.drawArrowShape(shape: Element.Shape) {
 
 /** Where the current press went down, for drags that must start there. */
 private class PressOrigin {
-    var screen: Offset? = null
+    var down: PointerInputChange? = null
+    var liftMillis: Long? = null
 }

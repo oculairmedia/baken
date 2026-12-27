@@ -2,13 +2,9 @@ package ca.oculair.baken.ui.canvas
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import io.ak1.drawbox.presentation.PanFling
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -114,7 +110,7 @@ private suspend fun AwaitPointerEventScope.dragSelectionBox(down: PointerInputCh
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         event.changes.forEach { it.consume() }
-        val change = event.changes.firstOrNull { it.id == down.id }
+        val change = event.changes.contactFor(down)
         if (change == null || !change.pressed) break
         if (last != null || movedPastSlop(change, down)) {
             last = change.position
@@ -171,16 +167,20 @@ internal fun Modifier.touchDoubleTapZoom(
  * The lift of [down] when it was a tap: the only finger, lifted before it moved past the slop.
  * Null when it moved, a second finger joined, or it was cancelled. [consume] swallows it.
  */
-private suspend fun AwaitPointerEventScope.awaitTapUp(down: PointerInputChange, consume: Boolean): PointerInputChange? {
+internal suspend fun AwaitPointerEventScope.awaitTapUp(down: PointerInputChange, consume: Boolean): PointerInputChange? {
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         if (consume) event.changes.forEach { it.consume() }
-        if (event.changes.count { it.pressed } > 1) return null
-        val change = event.changes.firstOrNull { it.id == down.id } ?: return null
+        if (event.changes.interruptTap()) return null
+        val change = event.changes.contactFor(down) ?: return null
         if (movedPastSlop(change, down)) return null
         if (!change.pressed) return change
     }
 }
+
+private fun List<PointerInputChange>.contactFor(down: PointerInputChange): PointerInputChange? = firstOrNull { it.id == down.id }
+
+private fun List<PointerInputChange>.interruptTap(): Boolean = any { it.isPenContact() } || count { it.pressed } > 1
 
 /** How far apart, in touch slops, the two taps of a double tap may land. */
 private const val DOUBLE_TAP_REACH = 3f
@@ -192,13 +192,15 @@ private const val DOUBLE_TAP_REACH = 3f
 private suspend fun AwaitPointerEventScope.awaitHoldEnds(down: PointerInputChange): Boolean {
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
-        if (event.changes.size > 1) return true
-        val change = event.changes.firstOrNull { it.id == down.id } ?: return true
+        if (event.changes.interruptHold()) return true
+        val change = event.changes.contactFor(down) ?: return true
         if (!change.pressed || movedPastSlop(change, down)) return true
     }
 }
 
-private fun AwaitPointerEventScope.movedPastSlop(change: PointerInputChange, down: PointerInputChange): Boolean =
+private fun List<PointerInputChange>.interruptHold(): Boolean = size > 1 || any { it.isConsumed }
+
+internal fun AwaitPointerEventScope.movedPastSlop(change: PointerInputChange, down: PointerInputChange): Boolean =
     (change.position - down.position).getDistance() > viewConfiguration.touchSlop
 
 private suspend fun AwaitPointerEventScope.consumeUntilRelease() {
@@ -206,60 +208,4 @@ private suspend fun AwaitPointerEventScope.consumeUntilRelease() {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         event.changes.forEach { it.consume() }
     } while (event.changes.any { it.pressed })
-}
-
-/**
- * On a phone, one finger dragged from open board ([canPanFrom], in the board's own space) pans:
- * that is what a finger on a phone board means, and it spares the bar a pan tool. On an element
- * or a selection the drag is left to DrawBox, to move or resize. Two-finger pinch and pan are
- * DrawBox's own.
- *
- * Nothing is taken until the finger has moved past the slop: a tap and a long press still reach
- * DrawBox. Once it is panning it consumes the gesture in the Initial pass, so DrawBox sees a
- * cancelled drag rather than a marquee. A second finger ends it, for DrawBox's pinch.
- */
-@Composable
-internal fun Modifier.touchNavigation(
-    enabled: Boolean,
-    canPanFrom: (Offset) -> Boolean,
-    onPan: (Offset) -> Unit,
-): Modifier {
-    val on by rememberUpdatedState(enabled)
-    val canPan by rememberUpdatedState(canPanFrom)
-    val pan by rememberUpdatedState(onPan)
-    // A thrown board coasts on after the finger lifts; the next touch anywhere catches it.
-    val scope = rememberCoroutineScope()
-    val fling = remember(scope) { PanFling(scope) { delta -> pan(delta) } }
-    return pointerInput(Unit) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            fling.stop()
-            if (down.type == PointerType.Touch && on && canPan(down.position)) panWithOneFinger(down, fling) { pan(it) }
-        }
-    }
-}
-
-/**
- * Pans with the finger that went [down] once it moves past the slop, until it lifts (and throws the
- * board on at its speed) or a second finger joins for DrawBox's pinch (no throw). A finger lifted
- * without panning was a tap: nothing is taken.
- */
-private suspend fun AwaitPointerEventScope.panWithOneFinger(down: PointerInputChange, fling: PanFling, pan: (Offset) -> Unit) {
-    var panning = false
-    while (true) {
-        val event = awaitPointerEvent(PointerEventPass.Initial)
-        val pressed = event.changes.filter { it.pressed }
-        if (pressed.isEmpty() && panning) return fling.release(event.changes.first().uptimeMillis)
-        if (pressed.size != 1) return
-        val change = pressed.first()
-        if (panning) {
-            pan(change.positionChange())
-            fling.track(change.uptimeMillis, change.position)
-        } else if (movedPastSlop(change, down)) {
-            panning = true
-            fling.begin(change.uptimeMillis, change.position)
-            pan(change.position - down.position)
-        }
-        if (panning) change.consume()
-    }
 }
