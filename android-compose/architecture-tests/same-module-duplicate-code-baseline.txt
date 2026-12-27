@@ -20,7 +20,7 @@ android-compose/sharedLogic/src/androidMain/kotlin/ca/oculair/baken/data/timelin
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/a2ui/A2uiSurfaceManager.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/a2ui/A2uiSurfaceManager.kt 11
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/CanvasDocumentUndo.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/plugin/CanvasPluginElementUndo.kt 9
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/CanvasExternalTools.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/HostCanvasTools.kt 7
-android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/CanvasOpProjector.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/CanvasOpProjector.kt 15
+android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/CanvasOpProjector.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/CanvasOpProjector.kt 8
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/HostCanvasTools.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/plugin/PluginActionTools.kt 10
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/projection/TimelineEventToUiMessage.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/projection/TimelineEventToUiMessage.kt 7
 android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/controller/extras/ExtraTools.kt|android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/controller/extras/ExtraTools.kt 9

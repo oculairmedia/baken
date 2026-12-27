@@ -136,6 +136,16 @@ The `canvas.*` tools an agent sees are defined once in `CanvasToolContract` and 
 
 ### Theme background policy
 
-`bgColor` stays a concrete `#rrggbbaa`. Optional scene metadata `_followTheme: true` means a viewer uses its current theme background instead. Missing or false means fixed, including legacy scenes without a colour (white). A pristine session (no scene and no operations) previews theme mode without writing. Its first content write includes `set_background` with optional `followTheme: true` and fallback `colorHex: "#ffffffff"` in the same batch, or the marker on the first replacement. Replay never infers the marker. Readers ignoring it see white. The marker is not an undo step.
+`bgColor` is always concrete (`#rrggbbaa`). `CanvasWorkspaceState` resolves
+`_followTheme: true` to the device background for DrawBox and device exports.
+A missing or false flag means fixed colour. Legacy scenes missing `bgColor`
+use white. Headless exports and older readers use the concrete fallback.
 
-An explicit background, including white, clears theme mode. On agent replacement omitting `bgColor`, keep theme mode if already set or pristine. Device exports bake the displayed colour; headless exports use the fallback. See `CanvasThemeFixture`.
+A pristine board previews the theme without writing. Its first content edit
+batches `set_background` (`followTheme: true`, `colorHex: "#ffffffff"`) with
+that edit, or sets the marker on a first replacement. Replay does not infer
+policy. Initialisation is not an undo step.
+
+An explicit choice, even white, clears the marker. Agent replacements that
+omit `bgColor` retain theme mode on pristine or already marked boards.
+See `CanvasThemeFixture` for examples.
