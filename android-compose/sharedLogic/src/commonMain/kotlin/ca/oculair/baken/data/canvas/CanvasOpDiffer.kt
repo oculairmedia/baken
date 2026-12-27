@@ -69,7 +69,7 @@ internal object CanvasOpDiffer {
         }
     }
 
-    private data class DiffTarget(
+    internal data class DiffTarget(
         val actorId: String,
         val lamportSupplier: () -> Long,
         val followThemeChange: Boolean?,
@@ -92,23 +92,20 @@ internal object CanvasOpDiffer {
         actorId: CanvasActorId,
         lamportSupplier: () -> Long,
     ): List<CanvasOp> {
-        return diffDraft(oldSceneJson, newSceneJson, actorId, lamportSupplier, null)
+        return diffDraft(oldSceneJson, newSceneJson, DiffTarget(actorId.value, lamportSupplier, null))
     }
 
     internal fun diffDraft(
         oldSceneJson: String,
         newSceneJson: String,
-        actorId: CanvasActorId,
-        lamportSupplier: () -> Long,
-        followThemeChange: Boolean?,
+        target: DiffTarget,
     ): List<CanvasOp> {
-        if (oldSceneJson == newSceneJson && followThemeChange == null) return emptyList()
+        if (oldSceneJson == newSceneJson && target.followThemeChange == null) return emptyList()
 
         val oldParsed = cleanScene(parseScene(oldSceneJson))
         val newParsed = cleanScene(parseScene(newSceneJson))
 
         val ops = mutableListOf<CanvasOp>()
-        val target = DiffTarget(actorId.value, lamportSupplier, followThemeChange)
         diffBackground(oldParsed, newParsed, target)?.let { ops.add(it) }
         diffElements(oldParsed, newParsed, target, ops)
         return ops

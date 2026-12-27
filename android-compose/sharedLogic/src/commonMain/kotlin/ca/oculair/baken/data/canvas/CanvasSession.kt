@@ -802,11 +802,9 @@ class CanvasSession(
         }
 
         val generatedOps = CanvasOpDiffer.diffDraft(
-            followThemeChange = followThemeChange,
             oldSceneJson = baseJson,
             newSceneJson = newJson,
-            actorId = actorId,
-            lamportSupplier = { ++lamportClock },
+            target = CanvasOpDiffer.DiffTarget(actorId.value, { ++lamportClock }, followThemeChange),
         )
 
         if (generatedOps.isNotEmpty()) {
