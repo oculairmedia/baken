@@ -82,6 +82,7 @@ private suspend fun CanvasBoard.persistDrawingOrRetainDraft(drawing: DrawingKey,
 }
 
 private suspend fun CanvasBoard.persistDrawing(drawing: DrawingKey, baseline: DrawingBaseline) {
+    ui.pendingStepRecorded = false
     ui.pendingDrawingWrite = drawing
     try {
         writeDrawing(drawing, baseline)
@@ -105,13 +106,24 @@ private suspend fun CanvasBoard.writeDrawing(drawing: DrawingKey, baseline: Draw
     ui.lastExportedJson = json
     ui.lastDrawing = withContext(Dispatchers.Default) { CanvasWorkspaceSupport.drawingOf(json) }
     ui.importedDrawing = drawing.elements to drawing.bgColor
-    if (controller.state.value.elements === drawing.elements) recordDrawingStep(drawing.elements)
+    if (!ui.pendingStepRecorded) recordDrawingStep(drawing.elements)
 }
 
 private fun DrawingKey.serializeDrawing(): String = DrawingSerializer.serialize(PayLoad(bgColor = bgColor, elements = elements))
 
+/** Drain an older in-flight drawing before recording newer ink. Its eventual acknowledgement
+ * must neither add a second step nor move the history cursor back to the older elements. */
+internal fun CanvasBoard.orderInkBeforeChoice() {
+    val pending = ui.pendingDrawingWrite
+    if (pending != null && !ui.pendingStepRecorded) {
+        recordDrawingStep(pending.elements)
+        ui.pendingStepRecorded = true
+    }
+    recordDrawingStep(controller.state.value.elements)
+}
+
 /** A saved drawing change is one undo step, unless undo or redo made it. */
-internal fun CanvasBoard.recordDrawingStep(elementsNow: List<Element>) {
+private fun CanvasBoard.recordDrawingStep(elementsNow: List<Element>) {
     val shouldRecord = CanvasWorkspaceSupport.shouldRecordDrawingStep(ui.lastSavedElements, elementsNow, ui.applyingHistory)
     ui.lastSavedElements = elementsNow
     if (ui.applyingHistory) {

@@ -115,6 +115,7 @@ internal class CanvasBoardUi {
     // The drawing a write is in flight for, so a flush for the same one waits on that write rather
     // than queue a duplicate of it behind the save mutex.
     var pendingDrawingWrite: DrawingKey? = null
+    var pendingStepRecorded = false
 
     var lastExportedJson by mutableStateOf<String?>(null)
 
