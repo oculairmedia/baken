@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.test.assertIsFocused
+import ca.oculair.baken.ui.canvas.plugin.CanvasDocumentViewer
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -57,7 +60,7 @@ class NotebookNoteViewerTest {
     @Test
     fun compactViewersReserveChromeAndKeyboard() = runComposeUiTest {
         val keyboard = mutableStateOf(false)
-        mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), host = LettaHost.Touch, size = PHONE, keyboard = keyboard)
+        mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), layout = TestLayout(LettaHost.Touch, PHONE, keyboard))
         onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
         onNodeWithTag(MARKDOWN).assertTextContains("original").performTextReplacement("kept")
         for (open in listOf(false, true)) {
@@ -83,7 +86,7 @@ class NotebookNoteViewerTest {
         for ((host, size) in listOf(LettaHost.Touch to PHONE, LettaHost.Pointer to WIDE)) {
             runComposeUiTest {
                 val backend = ViewerTestBackend().apply { missing = true }
-                mount(backend, FixedIdentity(NOTEBOOK), host = host, size = size)
+                mount(backend, FixedIdentity(NOTEBOOK), layout = TestLayout(host, size))
                 onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
                 onNodeWithTag(NOTEBOOK_NOTE_FAILED_TAG).assertExists()
                 onNodeWithTag(MARKDOWN).assertDoesNotExist()
@@ -102,7 +105,7 @@ class NotebookNoteViewerTest {
     fun wideViewersKeepFloatingTabsAndLabeledEditor() {
         for (host in listOf(LettaHost.Pointer, LettaHost.Touch)) {
             runComposeUiTest {
-                mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), host = host, size = WIDE)
+                mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), layout = TestLayout(host))
                 onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
                 onNodeWithTag("note-bar").assertDoesNotExist()
                 val tabs = onNodeWithTag("canvas-viewer-toggle").getUnclippedBoundsInRoot()
@@ -256,13 +259,48 @@ class NotebookNoteViewerTest {
         runOnIdle { assertTrue(backend.loaded.size > loadsWhileShown) }
     }
 
+    @Test
+    fun resizingKeepsFocusedDraftAndViewerMounted() = runComposeUiTest {
+        val layout = TestLayout(LettaHost.Touch, PHONE)
+        mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), layout = layout)
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        onNodeWithTag(MARKDOWN).performClick().performTextReplacement("still editing").assertIsFocused()
+        for (size in listOf(WIDE, PHONE)) {
+            runOnIdle { layout.size.value = size }
+            val bar = onNodeWithTag("note-bar")
+            if (size == PHONE) bar.assertExists() else bar.assertDoesNotExist()
+            runOnIdle { assertEquals(0, layout.disposals) }
+            onNodeWithTag(MARKDOWN).assertIsFocused().assertTextContains("still editing")
+        }
+        onNodeWithTag("note-back").performClick()
+        onNodeWithTag(BOARD).assertExists()
+        runOnIdle { assertEquals(1, layout.disposals) }
+    }
+
+    private class TestLayout(
+        val host: LettaHost,
+        initialSize: DpSize = WIDE,
+        val keyboard: MutableState<Boolean> = mutableStateOf(false),
+    ) {
+        val size = mutableStateOf(initialSize)
+        var disposals = 0
+
+        fun probe(note: CanvasDocumentViewer) = CanvasDocumentViewer(
+            id = note.id,
+            label = note.label,
+            render = { context, modifier ->
+                DisposableEffect(Unit) { onDispose { disposals++ } }
+                note.render(context, modifier)
+            },
+            prepareClose = note.prepareClose,
+        )
+    }
+
     private fun ComposeUiTest.mount(
         backend: ViewerTestBackend,
         identity: CanvasNotebookIdentity,
         shown: MutableState<Boolean> = mutableStateOf(true),
-        host: LettaHost? = null,
-        size: DpSize = WIDE,
-        keyboard: MutableState<Boolean>? = null,
+        layout: TestLayout? = null,
     ): CanvasDocumentViewerRegistry {
         val session = runBlocking {
             CanvasSession.create(
@@ -270,16 +308,18 @@ class NotebookNoteViewerTest {
                 options = CanvasCreateOptions(agentId = "agent-1", canvasId = CANVAS, initialSceneJson = """{"elements":[]}"""),
             )
         }
-        val registry = CanvasDocumentViewerRegistry().also { it.register(notebookNoteViewer(identity, backend)) }
+        val note = notebookNoteViewer(identity, backend)
+        val registry = CanvasDocumentViewerRegistry().also { it.register(layout?.probe(note) ?: note) }
         setContent {
             MaterialTheme {
                 ProvideCanvasDocumentViewerRegistry(registry) {
-                    if (host == null) {
+                    if (layout == null) {
                         if (shown.value) CanvasDocumentViewerHost(session, Modifier.fillMaxSize()) { Text("Board", it.testTag(BOARD)) }
                     } else CompositionLocalProvider(
-                        LocalLettaHost provides host,
-                        LocalCanvasImeInsets provides WindowInsets(top = 28.dp, bottom = if (keyboard?.value == true) 240.dp else 0.dp),
+                        LocalLettaHost provides layout.host,
+                        LocalCanvasImeInsets provides WindowInsets(top = 28.dp, bottom = if (layout.keyboard.value) 240.dp else 0.dp),
                     ) {
+                        val size = layout.size.value
                         val header = if (size == PHONE) 60.dp else 0.dp
                         if (shown.value) CanvasDocumentViewerHost(session, Modifier.size(size), chromeTopInset = header) {
                             Text("Board", it.testTag(BOARD))
