@@ -209,7 +209,7 @@ class FeedTimelineSource(
     private suspend fun readUntilCaughtUp(session: CoroutineScope): Boolean {
         var more = true
         while (more && session.isActive) {
-            val page = readPublication(session) ?: return false
+            val page = readPublication(cursor, mutableRows.value.isNotEmpty()) { read(session, it) } ?: return false
             currentCoroutineContext().ensureActive()
             if (!session.isActive) return false
             opening.entries += page.entries.size
@@ -225,12 +225,6 @@ class FeedTimelineSource(
             flight.page(page)
         }
         return !more
-    }
-
-    private suspend fun readPublication(session: CoroutineScope): FeedPage? {
-        val first = read(session, cursor) ?: return null
-        if (mutableRows.value.isEmpty()) return first
-        return first.completeSnapshot { position -> read(session, position) }
     }
 
     private suspend fun read(session: CoroutineScope, position: FeedCursor?): FeedPage? {

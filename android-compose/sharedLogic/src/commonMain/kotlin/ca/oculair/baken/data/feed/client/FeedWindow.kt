@@ -6,7 +6,16 @@ import ca.oculair.baken.data.feed.wire.FeedCursor
 import ca.oculair.baken.data.feed.wire.FeedPage
 
 /** Leave the live cursor and reducer untouched until the whole replacement is available. */
-internal suspend fun FeedPage.completeSnapshot(read: suspend (FeedCursor) -> FeedPage?): FeedPage? {
+internal suspend fun readPublication(
+    cursor: FeedCursor?,
+    visible: Boolean,
+    read: suspend (FeedCursor?) -> FeedPage?,
+): FeedPage? {
+    val first = read(cursor) ?: return null
+    return if (visible) first.completeSnapshot(read) else first
+}
+
+private suspend fun FeedPage.completeSnapshot(read: suspend (FeedCursor) -> FeedPage?): FeedPage? {
     if (mode != ConversationFeedWire.MODE_SNAPSHOT || !hasMore) return this
     var snapshot = this
     var page = this
