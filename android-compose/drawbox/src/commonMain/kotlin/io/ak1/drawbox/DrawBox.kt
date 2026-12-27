@@ -515,76 +515,15 @@ fun DrawBox(
             // Multi-touch: pinch-zoom (focal-preserving) + two-finger pan.
             .pointerInput(Unit) {
                 awaitPointerEventScope {
-                    var prevDistance = 0f
-                    var prevCentroid = Offset.Zero
-                    var multi = false
-                    // A pinch ended with a finger still down: the throw waits for that finger.
-                    var awaitingLastLift = false
-                    var mixedStroke = false
+                    val pinch = DrawingPinch(pinchFling, ::stateNow) { latestOnIntent(it) }
+                    val stroke = MixedPenStroke(::stateNow) { latestOnIntent(it) }
                     while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        // Any new touch catches a coasting board.
-                        if (event.changes.any { it.pressed && !it.previousPressed }) {
+                        val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                        if (changes.any { it.pressed && !it.previousPressed }) {
                             pinchFling.stop()
                             wheelFling.stop()
                         }
-                        // Compose drag detectors follow the first pointer and hand off on up.
-                        // In mixed pen input neither is safe: follow the nib through its own up.
-                        val nib = event.changes.firstOrNull {
-                            it.type == PointerType.Stylus && (it.pressed || it.previousPressed)
-                        }
-                        if (nib != null && stateNow().effectiveMode == Mode.PEN &&
-                            (mixedStroke || event.changes.any { it.type == PointerType.Touch })
-                        ) {
-                            val viewport = stateNow().viewport
-                            val down = press.down?.takeIf { it.id == nib.id } ?: nib
-                            if (!mixedStroke && (!dragInProgress || !nib.previousPressed)) {
-                                latestOnIntent(Intent.InsertNewPath(viewport.screenToWorld(down.position)))
-                            }
-                            latestOnIntent(Intent.UpdateLatestPath(viewport.screenToWorld(nib.position), nib.pressureMultiplier()))
-                            mixedStroke = nib.pressed
-                            if (!mixedStroke) latestOnIntent(Intent.EndTransform)
-                            event.changes.forEach { it.consume() }
-                            continue
-                        }
-                        val pressed = event.changes.filter { it.pressed && it.type == PointerType.Touch }
-                        if (pressed.size >= 2) {
-                            if (pressed.all { it.isConsumed }) continue
-                            val p1 = pressed[0].position
-                            val p2 = pressed[1].position
-                            val d = (p1 - p2).getDistance()
-                            val centroid = Offset((p1.x + p2.x) * 0.5f, (p1.y + p2.y) * 0.5f)
-                            if (!multi) {
-                                multi = true
-                                awaitingLastLift = false
-                                prevDistance = d
-                                prevCentroid = centroid
-                                pinchFling.begin(pressed[0].uptimeMillis, centroid)
-                                // Cancel any in-progress marquee on the other handler.
-                                if (stateNow().marqueeRect != null) {
-                                    latestOnIntent(Intent.SetMarqueeRect(null))
-                                }
-                            } else {
-                                if (prevDistance > 1f && d > 1f) {
-                                    latestOnIntent(Intent.ZoomBy(d / prevDistance, centroid))
-                                }
-                                latestOnIntent(Intent.PanBy(centroid - prevCentroid))
-                                pinchFling.track(pressed[0].uptimeMillis, centroid)
-                                prevDistance = d
-                                prevCentroid = centroid
-                            }
-                            event.changes.forEach { it.consume() }
-                        } else if (multi) {
-                            multi = false
-                            // The pinch ended. Fingers rarely lift together, and the board must not
-                            // coast out from under one still holding it: the throw waits for the
-                            // last lift, and is dropped if that finger held still meanwhile.
-                            if (pressed.isEmpty()) pinchFling.release(event.changes.first().uptimeMillis) else awaitingLastLift = true
-                            event.changes.forEach { it.consume() }
-                        } else if (awaitingLastLift && pressed.isEmpty()) {
-                            awaitingLastLift = false
-                            pinchFling.release(event.changes.first().uptimeMillis)
-                        }
+                        if (!stroke.follow(changes, press.down, dragInProgress)) pinch.update(changes)
                     }
                 }
             }
@@ -1110,7 +1049,7 @@ private fun DrawScope.drawGrid(vp: Viewport, color: Color, spacingWorld: Float) 
  * barely-touching pen still produces a visible stroke instead of a
  * zero-width segment. `0.0` / `NaN` from a stylus is treated as no-signal.
  */
-private fun PointerInputChange.pressureMultiplier(): Float {
+internal fun PointerInputChange.pressureMultiplier(): Float {
     if (type != PointerType.Stylus && type != PointerType.Eraser) return 1f
     val p = pressure
     if (p == 0f || p.isNaN()) return 1f
