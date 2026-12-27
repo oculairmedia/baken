@@ -193,72 +193,103 @@ class CanvasTouchGesturesUiTest {
         val session = target.session()
         setContent { CanvasWorkspace(controller = controller, session = session, layout = CanvasLayout.EXPANDED) }
         settle()
-        val element = when (target) {
-            Target.SHAPE -> box("a", area)
-            Target.IMAGE -> Element.Image(
-                id = "a", bytes = byteArrayOf(), intrinsicSize = area.size, points = listOf(area.topLeft, area.bottomRight),
-            )
-            Target.TEXT -> Element.Text(
-                id = "a", text = "Test", fontSize = 24f, color = Color.Black, topLeft = area.topLeft,
-                wrapWidth = area.width, measuredHeight = area.height,
-            )
-            else -> null
-        }
-        if (element != null) controller.onIntent(Intent.AddElement(element))
+        dragElement(target)?.let { controller.onIntent(Intent.AddElement(it)) }
         controller.setMode(Mode.SELECT)
         controller.clearSelection()
         settle()
-        fun left() = when (target) {
-            Target.NOTE -> requireNotNull(session?.documents()?.single()?.frame).x
-            Target.PLUGIN -> requireNotNull(session?.pluginElements()?.single()?.frame).x
-            else -> controller.state.value.elements.single().bounds().left
-        }
-        val before = left()
         val origin = onNodeWithContentDescription("Canvas board").fetchSemanticsNode().boundsInRoot.topLeft
-        fun CanvasDocumentFrame.handle() = Offset(x + 80f, y + 14f)
-        val world = when (target) {
-            Target.NOTE -> requireNotNull(session?.documents()?.single()?.frame).handle()
-            Target.PLUGIN -> requireNotNull(session?.pluginElements()?.single()?.frame).handle()
-            else -> controller.state.value.elements.single().bounds().center
+        val world = target.dragPoint(controller, session)
+        val gesture = TargetDrag(this, type) { origin + controller.state.value.viewport.worldToScreen(world) }
+        val left = { target.left(controller, session) }
+        val before = left()
+        if (type == PointerType.Touch) verifyTouchPan(controller, gesture, left)
+        verifyTargetMove(controller, gesture, left, before)
+        if (type != PointerType.Touch) {
+            val moved = left()
+            gesture.drag()
+            settle()
+            assertTrue(left() > moved)
         }
-        fun point() = origin + controller.state.value.viewport.worldToScreen(world)
-        var time = 1000L
-        fun send(event: PointerEventType, at: Offset) {
+    }
+
+    private fun dragElement(target: Target): Element? = when (target) {
+        Target.SHAPE -> box("a", area)
+        Target.IMAGE -> Element.Image(
+            id = "a", bytes = byteArrayOf(), intrinsicSize = area.size, points = listOf(area.topLeft, area.bottomRight),
+        )
+        Target.TEXT -> Element.Text(
+            id = "a", text = "Test", fontSize = 24f, color = Color.Black, topLeft = area.topLeft,
+            wrapWidth = area.width, measuredHeight = area.height,
+        )
+        else -> null
+    }
+
+    private fun Target.left(controller: DrawBoxController, session: CanvasSession?): Float = when (this) {
+        Target.NOTE -> requireNotNull(session?.documents()?.single()?.frame).x
+        Target.PLUGIN -> requireNotNull(session?.pluginElements()?.single()?.frame).x
+        else -> controller.state.value.elements.single().bounds().left
+    }
+
+    private fun Target.dragPoint(controller: DrawBoxController, session: CanvasSession?): Offset = when (this) {
+        Target.NOTE -> requireNotNull(session?.documents()?.single()?.frame).handle()
+        Target.PLUGIN -> requireNotNull(session?.pluginElements()?.single()?.frame).handle()
+        else -> controller.state.value.elements.single().bounds().center
+    }
+
+    private fun CanvasDocumentFrame.handle() = Offset(x + 80f, y + 14f)
+
+    private class TargetDrag(
+        private val test: DesktopComposeUiTest,
+        private val type: PointerType,
+        private val point: () -> Offset,
+    ) {
+        private var time = 1000L
+
+        private fun send(event: PointerEventType, at: Offset) {
             time += 16L
-            scene.sendPointerEvent(event, at, type = type, timeMillis = time)
+            test.scene.sendPointerEvent(event, at, type = type, timeMillis = time)
         }
+
         fun drag() {
             val start = point()
             send(PointerEventType.Press, start)
             for (i in 1..5) send(PointerEventType.Move, start + Offset(i * 12f, 0f))
             send(PointerEventType.Release, start + Offset(60f, 0f))
         }
-        val viewport = controller.state.value.viewport
-        if (type == PointerType.Touch) {
-            drag()
-            val release = controller.state.value.viewport.offset.x
-            assertTrue(release > viewport.offset.x)
-            settle()
-            assertTrue(controller.state.value.viewport.offset.x > release)
-            assertEquals(before, left())
-            assertTrue(controller.state.value.selectedIds.isEmpty())
-            val tap = point()
-            send(PointerEventType.Press, tap)
-            send(PointerEventType.Move, tap + Offset(1f, 0f))
-            send(PointerEventType.Release, tap + Offset(1f, 0f))
-            settle()
+
+        fun tap() {
+            val start = point()
+            send(PointerEventType.Press, start)
+            send(PointerEventType.Move, start + Offset(1f, 0f))
+            send(PointerEventType.Release, start + Offset(1f, 0f))
         }
+    }
+
+    private fun DesktopComposeUiTest.verifyTouchPan(controller: DrawBoxController, gesture: TargetDrag, left: () -> Float) {
+        val before = left()
+        val viewport = controller.state.value.viewport
+        gesture.drag()
+        val release = controller.state.value.viewport.offset.x
+        assertTrue(release > viewport.offset.x)
+        settle()
+        assertTrue(controller.state.value.viewport.offset.x > release)
+        assertEquals(before, left())
+        assertTrue(controller.state.value.selectedIds.isEmpty())
+        gesture.tap()
+        settle()
+    }
+
+    private fun DesktopComposeUiTest.verifyTargetMove(
+        controller: DrawBoxController,
+        gesture: TargetDrag,
+        left: () -> Float,
+        before: Float,
+    ) {
         val selectedView = controller.state.value.viewport
-        drag()
+        gesture.drag()
         settle()
         assertTrue(left() > before)
         assertEquals(selectedView, controller.state.value.viewport)
-        if (type != PointerType.Touch) {
-            val moved = left()
-            drag()
-            settle()
-            assertTrue(left() > moved)
-        }
     }
 
     @Test
