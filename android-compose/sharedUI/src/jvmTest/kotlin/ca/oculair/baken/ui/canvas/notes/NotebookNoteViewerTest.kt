@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import ca.oculair.baken.ui.canvas.LocalCanvasImeInsets
 import ca.oculair.baken.ui.host.LettaHost
 import ca.oculair.baken.ui.host.LocalLettaHost
@@ -91,7 +92,8 @@ class NotebookNoteViewerTest {
                     backend.source = backend.source.copy(markdown = "")
                 }
                 onNodeWithText("Retry").performClick()
-                onNodeWithTag(MARKDOWN).performTextReplacement("first").assertTextContains("first")
+                onNodeWithTag(MARKDOWN).performTextReplacement("first")
+                onNodeWithTag(MARKDOWN).assertTextContains("first")
             }
         }
     }
