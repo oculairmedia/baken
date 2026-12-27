@@ -1,5 +1,6 @@
 package io.ak1.drawbox
 
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
 import io.ak1.drawbox.domain.model.Intent
@@ -15,20 +16,23 @@ internal class DrawingPinch(
 ) {
     private var distance = 0f
     private var center = Offset.Zero
-    private var multi = false
+    private var pair: Pair<PointerId, PointerId>? = null
     private var awaitingLift = false
 
     fun update(changes: List<PointerInputChange>) {
-        val fingers = changes.filter { it.pressed && it.type == PointerType.Touch }
+        val fingers = changes.filter { it.isPressedFinger() }
         if (fingers.size < 2) return finish(changes, fingers.isEmpty())
         if (fingers.all { it.isConsumed }) return
-        pinch(fingers[0], fingers[1])
+        val ordered = fingers.sortedBy { it.id.value }
+        pinch(ordered[0], ordered[1])
         changes.forEach { it.consume() }
     }
 
+    private fun PointerInputChange.isPressedFinger(): Boolean = pressed && type == PointerType.Touch
+
     private fun finish(changes: List<PointerInputChange>, released: Boolean) {
-        if (multi) {
-            multi = false
+        if (pair != null) {
+            pair = null
             awaitingLift = !released
             if (!awaitingLift) fling.release(changes.first().uptimeMillis)
             changes.forEach { it.consume() }
@@ -41,13 +45,14 @@ internal class DrawingPinch(
     private fun pinch(a: PointerInputChange, b: PointerInputChange) {
         val span = (a.position - b.position).getDistance()
         val midpoint = (a.position + b.position) / 2f
-        if (multi) move(a.uptimeMillis, midpoint, span) else begin(a.uptimeMillis, midpoint)
+        val current = a.id to b.id
+        if (pair == current) move(a.uptimeMillis, midpoint, span) else begin(a.uptimeMillis, midpoint)
+        pair = current
         distance = span
         center = midpoint
     }
 
     private fun begin(time: Long, midpoint: Offset) {
-        multi = true
         awaitingLift = false
         fling.begin(time, midpoint)
         if (state().marqueeRect != null) dispatch(Intent.SetMarqueeRect(null))

@@ -73,7 +73,7 @@ private suspend fun AwaitPointerEventScope.trackPinch(controller: DrawBoxControl
     do {
         val changes = awaitPointerEvent(PointerEventPass.Initial).changes
         if (penFirst || changes.any { it.isPressedPen() }) return ignoreHand(changes)
-        val fingers = changes.filter { it.isPressedFinger() }
+        val fingers = changes.filter { it.isPressedFinger() }.sortedBy { it.id.value }.take(2)
         if (fingers.size >= 2) {
             pinchStep(previous, fingers, controller, fling)
             multi = true
@@ -107,13 +107,16 @@ private fun pinchStep(
 ) {
     val midpoint = (fingers[0].position + fingers[1].position) / 2f
     val span = (fingers[0].position - fingers[1].position).getDistance()
-    val distance = if (previous.size < 2) 0f else (previous[0].position - previous[1].position).getDistance()
+    val distance = if (!previous.isSamePair(fingers)) 0f else (previous[0].position - previous[1].position).getDistance()
     if (distance == 0f || span == 0f) return fling.begin(fingers[0].uptimeMillis, midpoint)
     val center = (previous[0].position + previous[1].position) / 2f
     controller.zoomBy(span / distance, center)
     controller.panBy(midpoint - center)
     fling.track(fingers[0].uptimeMillis, midpoint)
 }
+
+private fun List<PointerInputChange>.isSamePair(fingers: List<PointerInputChange>): Boolean =
+    size == 2 && this[0].id == fingers[0].id && this[1].id == fingers[1].id
 
 private fun consumeNavigationFrame(changes: List<PointerInputChange>, released: Boolean, fling: PanFling) {
     changes.forEach { it.consume() }
