@@ -16,6 +16,7 @@ internal interface FeedBackend {
 }
 
 internal class FeedImage(agent: AgentId, journal: ConversationId) {
+    val window = FeedWindow()
     val follower = FeedFollower()
     val projector = FeedRowProjector(agent, journal)
     val turns = FeedOpenTurns(AppServerRuntimeScope(agent.value, journal.value))

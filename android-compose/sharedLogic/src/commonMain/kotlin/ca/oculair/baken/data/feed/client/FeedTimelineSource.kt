@@ -209,7 +209,7 @@ class FeedTimelineSource(
     private suspend fun readUntilCaughtUp(session: CoroutineScope): Boolean {
         var more = true
         while (more && session.isActive) {
-            val page = read(session) ?: return false
+            val page = readPublication(session) ?: return false
             currentCoroutineContext().ensureActive()
             if (!session.isActive) return false
             opening.entries += page.entries.size
@@ -219,7 +219,7 @@ class FeedTimelineSource(
                 openTurns.reset()
             }
             outcome.entries.forEach { apply(it) }
-            publish(replaced = outcome.replaced)
+            publish(replaced = outcome.replaced, compacted = page.baseSeq > 0)
             reportTurns(complete = !outcome.hasMore)
             more = outcome.hasMore
             flight.page(page)
@@ -227,9 +227,15 @@ class FeedTimelineSource(
         return !more
     }
 
-    private suspend fun read(session: CoroutineScope): FeedPage? {
+    private suspend fun readPublication(session: CoroutineScope): FeedPage? {
+        val first = read(session, cursor) ?: return null
+        if (mutableRows.value.isEmpty()) return first
+        return first.completeSnapshot { position -> read(session, position) }
+    }
+
+    private suspend fun read(session: CoroutineScope, position: FeedCursor?): FeedPage? {
         bump { it.copy(pagesRead = it.pagesRead + 1) }
-        val request = params()
+        val request = params(position)
         val reply = try {
             // Only the network request belongs to this connection. The owner serializes accepted page delivery.
             session.async {
@@ -256,10 +262,10 @@ class FeedTimelineSource(
         return LettaJson.wire.decodeFromJsonElement(FeedPage.serializer(), result)
     }
 
-    private fun params(): JsonObject = buildJsonObject {
+    private fun params(position: FeedCursor?): JsonObject = buildJsonObject {
         put(ConversationFeedWire.CONVERSATION_ID, viewedAs.value)
         put(ConversationFeedWire.AGENT_ID, agentId.value)
-        follower.cursor?.let { cursor ->
+        position?.let { cursor ->
             put(
                 ConversationFeedWire.FROM,
                 buildJsonObject {
@@ -286,14 +292,14 @@ class FeedTimelineSource(
     }
 
     /** Publishes the rows when they changed, keeping every unchanged row's instance. */
-    private fun publish(replaced: Boolean, revoked: Boolean = false) {
+    private fun publish(replaced: Boolean, revoked: Boolean = false, compacted: Boolean = false) {
         val previous = mutableRows.value
-        val next = projector.items()
+        val next = image.window.rows(previous, projector.items(), replaced, compacted)
         if (next == previous && !replaced) return
         val diff = FeedRowIdentity.reconcile(previous, next)
         image.rows = diff.rows
         mutableRows.value = diff.rows
-        if (!revoked) opening.update(mutablePresented, diff.rows, replaced)
+        if (!revoked) opening.update(mutablePresented, diff.rows, replaced && image.window.disconnected)
         bump {
             it.copy(
                 publications = it.publications + 1,
