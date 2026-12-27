@@ -521,7 +521,7 @@ fun DrawBox(
                     // A pinch ended with a finger still down: the throw waits for that finger.
                     var awaitingLastLift = false
                     while (true) {
-                        val event = awaitPointerEvent()
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
                         // Any new touch catches a coasting board.
                         if (event.changes.any { it.pressed && !it.previousPressed }) {
                             pinchFling.stop()
@@ -529,6 +529,7 @@ fun DrawBox(
                         }
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.size >= 2) {
+                            if (pressed.all { it.isConsumed }) continue
                             val p1 = pressed[0].position
                             val p2 = pressed[1].position
                             val d = (p1 - p2).getDistance()
@@ -632,16 +633,21 @@ fun DrawBox(
             // anchored a marquee short of where it was begun.
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    press.screen = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
+                    press.down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        press.liftMillis = event.changes.first().uptimeMillis
+                    } while (event.changes.any { it.pressed })
                 }
             }
             .pointerInput(Unit) {
                 var interaction: SelectionInteraction? = null
                 var lastWorld = Offset.Zero
+                var lastPan = Offset.Zero
 
                 detectDragGestures(
                     onDragStart = { slopScreenPos ->
-                        val screenPos = press.screen ?: slopScreenPos
+                        val screenPos = press.down?.position ?: slopScreenPos
                         val s = stateNow()
                         val world = s.viewport.screenToWorld(screenPos)
                         lastWorld = world
@@ -652,6 +658,7 @@ fun DrawBox(
                             }
                             Mode.SELECT -> {
                                 val classified = classifySelection(
+                                    finger = press.down?.type == PointerType.Touch,
                                     state = s,
                                     pointerWorld = world,
                                     handleHitWorld = handleHitPx / s.viewport.scale,
@@ -682,7 +689,11 @@ fun DrawBox(
                                         latestOnIntent(Intent.SetMarqueeRect(Rect(world, world)))
                                         classified
                                     }
-                                    SelectionInteraction.Pan -> classified
+                                    SelectionInteraction.Pan -> {
+                                        lastPan = screenPos
+                                        press.down?.let { pinchFling.begin(it.uptimeMillis, it.position) }
+                                        classified
+                                    }
                                 }
                             }
                             Mode.PEN -> {
@@ -707,6 +718,7 @@ fun DrawBox(
                     onDragEnd = {
                         val s = stateNow()
                         if (s.mode == Mode.SELECT) {
+                            if (interaction == SelectionInteraction.Pan && !panDragging) pinchFling.release(press.liftMillis)
                             val rect = s.marqueeRect
                             if (interaction is SelectionInteraction.Marquee && rect != null) {
                                 latestOnIntent(Intent.CommitMarquee(rect))
@@ -810,7 +822,11 @@ fun DrawBox(
                             is SelectionInteraction.Marquee -> {
                                 latestOnIntent(Intent.SetMarqueeRect(Rect(i.anchor, world)))
                             }
-                            SelectionInteraction.Pan -> latestOnIntent(Intent.PanBy(dragAmount))
+                            SelectionInteraction.Pan -> {
+                                pinchFling.track(change.uptimeMillis, change.position)
+                                latestOnIntent(Intent.PanBy(change.position - lastPan))
+                                lastPan = change.position
+                            }
                             else -> {}
                         }
                         Mode.PEN -> latestOnIntent(
@@ -1128,6 +1144,7 @@ private sealed class SelectionInteraction {
 private fun ShapeType.isLineLike(): Boolean = this == ShapeType.LINE || this == ShapeType.ARROW
 
 private fun classifySelection(
+    finger: Boolean,
     state: State,
     pointerWorld: Offset,
     handleHitWorld: Float,
@@ -1190,6 +1207,8 @@ private fun classifySelection(
     if (state.elements.any { it.id in state.selectedIds && it.hitTest(pointerWorld, pickToleranceWorld, state.selectInsideHollowShapes) }) {
         return SelectionInteraction.Move
     }
+    // Only a selection or its handles can own a finger drag.
+    if (finger) return SelectionInteraction.Pan
     // Drag on unselected element → select-then-move.
     val any = topmostHit(state.elements, pointerWorld, pickToleranceWorld, state.selectInsideHollowShapes)
     if (any != null) return SelectionInteraction.SelectAndMove
@@ -2294,5 +2313,6 @@ private fun DrawScope.drawArrowShape(shape: Element.Shape) {
 
 /** Where the current press went down, for drags that must start there. */
 private class PressOrigin {
-    var screen: Offset? = null
+    var down: PointerInputChange? = null
+    var liftMillis: Long? = null
 }

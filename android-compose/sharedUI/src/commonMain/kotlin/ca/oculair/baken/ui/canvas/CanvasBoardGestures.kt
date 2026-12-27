@@ -1,9 +1,13 @@
 package ca.oculair.baken.ui.canvas
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.isShiftPressed
+import io.ak1.drawbox.presentation.viewmodel.DrawBoxController
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import io.ak1.drawbox.presentation.PanFling
@@ -192,7 +196,7 @@ private const val DOUBLE_TAP_REACH = 3f
 private suspend fun AwaitPointerEventScope.awaitHoldEnds(down: PointerInputChange): Boolean {
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
-        if (event.changes.size > 1) return true
+        if (event.changes.size > 1 || event.changes.any { it.isConsumed }) return true
         val change = event.changes.firstOrNull { it.id == down.id } ?: return true
         if (!change.pressed || movedPastSlop(change, down)) return true
     }
@@ -208,35 +212,80 @@ private suspend fun AwaitPointerEventScope.consumeUntilRelease() {
     } while (event.changes.any { it.pressed })
 }
 
-/**
- * On a phone, one finger dragged from open board ([canPanFrom], in the board's own space) pans:
- * that is what a finger on a phone board means, and it spares the bar a pan tool. On an element
- * or a selection the drag is left to DrawBox, to move or resize. Two-finger pinch and pan are
- * DrawBox's own.
- *
- * Nothing is taken until the finger has moved past the slop: a tap and a long press still reach
- * DrawBox. Once it is panning it consumes the gesture in the Initial pass, so DrawBox sees a
- * cancelled drag rather than a marquee. A second finger ends it, for DrawBox's pinch.
- */
+/** The card under the initial down reports its selection before the board sees Main. */
+internal val LocalCardPress = androidx.compose.runtime.staticCompositionLocalOf<MutableState<Boolean>?> { null }
+
 @Composable
-internal fun Modifier.touchNavigation(
-    enabled: Boolean,
-    canPanFrom: (Offset) -> Boolean,
-    onPan: (Offset) -> Unit,
-): Modifier {
-    val on by rememberUpdatedState(enabled)
-    val canPan by rememberUpdatedState(canPanFrom)
-    val pan by rememberUpdatedState(onPan)
-    // A thrown board coasts on after the finger lifts; the next touch anywhere catches it.
+internal fun Modifier.cardPress(id: String, selected: Boolean, eraseMode: Boolean, onPress: (Boolean) -> Unit): Modifier {
+    val card = LocalCardPress.current
+    val active by rememberUpdatedState(selected)
+    val press by rememberUpdatedState(onPress)
+    return pointerInput(id, eraseMode, card) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val shift = currentEvent.keyboardModifiers.isShiftPressed
+            if (down.type != PointerType.Touch || eraseMode || card == null) {
+                press(shift)
+            } else if (!down.isConsumed) {
+                card.value = !active
+                val up = awaitTapUp(down, consume = false)
+                if (up != null && !up.isConsumed) press(shift)
+            }
+        }
+    }.pointerInput(id) { detectTapGestures(onTap = {}) }
+}
+
+/** Track cards in board pixels, outside their scaled, moving layers. */
+@Composable
+internal fun Modifier.touchNavigation(controller: DrawBoxController, card: MutableState<Boolean>): Modifier {
     val scope = rememberCoroutineScope()
-    val fling = remember(scope) { PanFling(scope) { delta -> pan(delta) } }
-    return pointerInput(Unit) {
+    val fling = remember(scope, controller) { PanFling(scope) { controller.panBy(it) } }
+    return pointerInput(controller, card) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             fling.stop()
-            if (down.type == PointerType.Touch && on && canPan(down.position)) panWithOneFinger(down, fling) { pan(it) }
+            card.value = false
+            if (down.type != PointerType.Touch) return@awaitEachGesture
+            awaitPointerEvent(PointerEventPass.Main)
+            if (card.value) panWithOneFinger(down, fling) { controller.panBy(it) }
+        }
+    }.pointerInput(controller) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (down.type == PointerType.Touch) trackPinch(controller, fling)
         }
     }
+}
+
+/** Siblings (drawing, notes and plugins) may each receive only one of the two fingers. */
+private suspend fun AwaitPointerEventScope.trackPinch(controller: DrawBoxController, fling: PanFling) {
+    var multi = false
+    var distance = 0f
+    var center = Offset.Zero
+    do {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        val fingers = event.changes.filter { it.pressed && it.type == PointerType.Touch }
+        if (fingers.size >= 2) {
+            val a = fingers[0]
+            val b = fingers[1]
+            val span = (a.position - b.position).getDistance()
+            val midpoint = (a.position + b.position) / 2f
+            if (distance > 0f && span > 0f) {
+                controller.zoomBy(span / distance, center)
+                controller.panBy(midpoint - center)
+                fling.track(a.uptimeMillis, midpoint)
+            } else {
+                fling.begin(a.uptimeMillis, midpoint)
+            }
+            multi = true
+            center = midpoint
+            distance = span
+        } else {
+            distance = 0f
+        }
+        if (multi) event.changes.forEach { it.consume() }
+        if (multi && fingers.isEmpty()) fling.release(event.changes.first().uptimeMillis)
+    } while (fingers.isNotEmpty())
 }
 
 /**
@@ -249,7 +298,10 @@ private suspend fun AwaitPointerEventScope.panWithOneFinger(down: PointerInputCh
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         val pressed = event.changes.filter { it.pressed }
-        if (pressed.isEmpty() && panning) return fling.release(event.changes.first().uptimeMillis)
+        if (pressed.isEmpty() && panning) {
+            event.changes.forEach { it.consume() }
+            return fling.release(event.changes.first().uptimeMillis)
+        }
         if (pressed.size != 1) return
         val change = pressed.first()
         if (panning) {
