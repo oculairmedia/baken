@@ -101,7 +101,6 @@ private suspend fun executeCreateCanvas(
         title = title,
         revision = 1L,
         sceneJson = "",
-        themeCreation = "",
         acl = CanvasAcl(
             ownerUserId = CanvasSession.LOCAL_USER_ACTOR_ID,
             writerAgentIds = setOf(callerAgentId.value),

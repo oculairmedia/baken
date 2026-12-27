@@ -1,7 +1,5 @@
 package ca.oculair.baken.data.canvas
 
-import ca.oculair.baken.data.canvas.names.RelayTheme
-
 import ca.oculair.baken.data.model.CanvasId
 import ca.oculair.baken.data.storage.AssetRef
 import ca.oculair.baken.data.storage.AssetRefs
@@ -148,7 +146,7 @@ class CanvasRelayHost(
             val topic = topic(message.topic)
             topic.lock.withLock {
                 val request = message.createWithTheme && !op.definesBackground()
-                val appended = kotlinx.coroutines.withContext(RelayTheme(request)) { store.append(message.topic, op, origin) }
+                val appended = store.append(message.topic, op, origin, request)
                 val follow = appended.cursor == 1L && store.readAfter(message.topic, 0L, 1).firstOrNull()?.followTheme == true
                 // Durable first, then acknowledged: an ack is a promise the op survives a host restart.
                 deliver(CanvasRelayMessage.Ack(message.topic, op.opId, appended.cursor, appended.duplicate, follow))

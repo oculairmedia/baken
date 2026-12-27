@@ -19,12 +19,12 @@ class InMemoryCanvasRelayStore : CanvasRelayStore {
     override suspend fun isBound(canvas: CanvasId, via: ConversationId?): Boolean =
         mutex.withLock { bindings[CanvasRelayProtocol.bindingTopic(canvas, via)] == canvas }
 
-    override suspend fun append(topic: String, op: CanvasOp, origin: String): CanvasRelayAppend = mutex.withLock {
+    override suspend fun append(topic: String, op: CanvasOp, origin: String, createWithTheme: Boolean): CanvasRelayAppend = mutex.withLock {
         val seen = cursorsByOp.getOrPut(topic) { mutableMapOf() }
         seen[op.opId]?.let { return@withLock CanvasRelayAppend(it, duplicate = true) }
         val log = logs.getOrPut(topic) { mutableListOf() }
         val cursor = log.size + 1L
-        log += CanvasRelayEntry(cursor, op, origin, acceptsThemeCreation(cursor))
+        log += CanvasRelayEntry(cursor, op, origin, createWithTheme && cursor == 1L)
         seen[op.opId] = cursor
         CanvasRelayAppend(cursor, duplicate = false)
     }

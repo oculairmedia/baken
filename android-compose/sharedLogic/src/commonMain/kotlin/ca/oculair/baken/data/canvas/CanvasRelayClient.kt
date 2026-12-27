@@ -1,7 +1,5 @@
 package ca.oculair.baken.data.canvas
 
-import ca.oculair.baken.data.canvas.names.RelayTheme
-
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.document.getOrCreate
 import ca.oculair.baken.data.model.CanvasId
@@ -136,6 +134,7 @@ class CanvasRelayClient(
 
     private inner class Canvas(val id: CanvasId, val topic: String) {
         val appliers = mutableListOf<CanvasRelayApplier>()
+        val pending = mutableListOf<() -> String?>()
         val health: MutableStateFlow<CanvasSyncHealth> = healthFlow(id)
 
         /**
@@ -217,12 +216,21 @@ class CanvasRelayClient(
     }
 
     override suspend fun deliverVouchedTo(canvasId: CanvasId, apply: suspend (op: CanvasOp, vouchedActor: String?) -> Unit) {
+        deliverSession(canvasId, { null }) { op, actor, _ -> apply(op, actor) }
+    }
+
+    internal suspend fun deliverSession(canvasId: CanvasId, pending: () -> String?, apply: CanvasRelayApplier) {
         val canvas = canvas(canvasId)
-        val missed = gate.attach(canvasId) { lock.withLock { canvas.appliers += apply } }
+        val missed = gate.attach(canvasId) {
+            lock.withLock {
+                canvas.appliers += apply
+                canvas.pending += pending
+            }
+        }
         try {
             coroutineScope {
-                launch { canvas.local.collect { apply(it, null) } }
-                missed?.let { (op, vouched) -> apply(op, vouched) }
+                launch { canvas.local.collect { apply(it, null, null) } }
+                missed?.let { (op, vouched) -> apply(op, vouched, null) }
                 val live = lock.withLock { current }
                 // A connection that fails here ends in [run]; this session keeps working locally.
                 if (live != null) runCatching { rejoin(live, canvas.topic) }.onFailure { if (it is CancellationException) throw it }
@@ -230,7 +238,10 @@ class CanvasRelayClient(
                 awaitCancellation()
             }
         } finally {
-            lock.withLock { canvas.appliers -= apply }
+            lock.withLock {
+                canvas.appliers -= apply
+                canvas.pending -= pending
+            }
         }
     }
 
@@ -441,11 +452,8 @@ class CanvasRelayClient(
     }
 
     private suspend fun op(live: Live, message: CanvasRelayMessage.Op) {
-        val applied = if (message.cursor == 1L) {
-            kotlinx.coroutines.withContext(RelayTheme(message.followTheme)) {
-                applyLocally(message.topic, message.op, vouchedActor(message))
-            }
-        } else applyLocally(message.topic, message.op, vouchedActor(message))
+        val decision = message.followTheme.takeIf { message.cursor == 1L }
+        val applied = applyLocally(message.topic, message.op, vouchedActor(message), decision)
         received(message, applied)
         if (!applied) unapplied(message)
         // Only after it was applied, and nothing before it is missing: a crash before this
@@ -492,10 +500,7 @@ class CanvasRelayClient(
         val opId = CanvasOpId(message.opId)
         val mine = lock.withLock { live.inFlight.remove(opId) }
         if (mine) {
-            val creation = lock.withLock { live.creations.remove(opId) }
-            if (creation != null && message.cursor == 1L) {
-                kotlinx.coroutines.withContext(RelayTheme(message.followTheme)) { applyLocally(message.topic, creation, null) }
-            }
+            finishCreation(live, message.topic, opId, message.cursor == 1L && message.followTheme)
             delivery.acknowledge(message.topic, opId)
             // The host acks in log order, after every earlier op it fanned out to this app, so the
             // log is applied here up to this op too - unless one of them was not.
@@ -510,6 +515,7 @@ class CanvasRelayClient(
     private suspend fun rejected(live: Live, message: CanvasRelayMessage.Rejected) {
         val opId = CanvasOpId(message.opId)
         lock.withLock { live.inFlight -= opId }
+        finishCreation(live, message.topic, opId, false)
         delivery.reject(message.topic, opId, message.reason)
         refresh(message.topic)
     }
@@ -546,10 +552,21 @@ class CanvasRelayClient(
         if (sendQueued(live, message.topic, localOps)) refresh(message.topic)
     }
 
+    private suspend fun isPending(topic: String, id: String): Boolean {
+        val local = lock.withLock { canvasesOf(topic).map { it.id to it.pending.toList() } }
+        return local.any { (canvas, open) ->
+            open.any { it() == id } || closedBoard?.pendingCreation(canvas) == id
+        }
+    }
+
+    private suspend fun finishCreation(live: Live, topic: String, id: CanvasOpId, decision: Boolean) {
+        val creation = lock.withLock { live.creations.remove(id) } ?: return
+        // A previous entry from another writer has already resolved this board. Never override it.
+        if (isPending(topic, creation.opId)) applyLocally(topic, creation, null, decision)
+    }
+
     private suspend fun sendOp(live: Live, topic: String, op: CanvasOp) {
-        val documents = (closedBoard as? StoreCanvasClosedBoardApplier)?.store
-        val local = lock.withLock { canvasesOf(topic).map { it.id } }
-        val requested = local.any { documents?.get(it)?.themeCreation == op.opId }
+        val requested = isPending(topic, op.opId)
         if (requested) lock.withLock { live.creations[op.canvasOpId] = op }
         live.connection.send(CanvasRelayMessage.Publish(topic, op, requested))
     }
@@ -614,11 +631,12 @@ class CanvasRelayClient(
      * Every session of the canvases of [topic] in this app applies [op] (they skip ops they have),
      * or, with none open, the stored canvas does. False when nothing took it.
      */
-    private suspend fun applyLocally(topic: String, op: CanvasOp, vouchedActor: String?): Boolean =
+    private suspend fun applyLocally(topic: String, op: CanvasOp, vouchedActor: String?, decision: Boolean?): Boolean =
         gate.apply(
             { lock.withLock { canvasesOf(topic).map { CanvasRelayTarget(it.id, it.appliers.toList()) } } },
             op,
             vouchedActor,
+            decision,
         )
 
     /**

@@ -142,8 +142,8 @@ A missing or false flag means fixed colour. Legacy scenes missing `bgColor`
 use white. Headless exports and older readers use the concrete fallback.
 
 A pristine board previews the theme without writing. `CanvasDocument.themeCreation`
-is absent on old documents, empty on a new blank document and then the id of
-its first content operation. A local-only board projects the policy locally.
+holds only the pending first content operation id. A blank stored scene
+is eligible regardless of when the document was created. A local-only board projects the policy locally.
 A client publishing that id can send `Publish.createWithTheme=true`. Replays
 and snapshot seeds never infer intent from an empty local scene.
 

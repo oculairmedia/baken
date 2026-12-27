@@ -1,7 +1,5 @@
 package ca.oculair.baken.data.canvas
 
-import ca.oculair.baken.data.canvas.names.RelayTheme
-
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.canvas.plugin.CanvasPluginElement
 import ca.oculair.baken.data.model.CanvasActorId
@@ -146,14 +144,14 @@ class CanvasSession(
         sceneJson: String,
         metadata: CanvasCommitMetadata = CanvasCommitMetadata(),
         creation: String? = null,
+        decision: Boolean? = null,
     ): CanvasDocument {
         val current = currentDoc()
-        val decision = kotlin.coroutines.coroutineContext[RelayTheme]
-        val resolved = decision?.let { sceneJson.withCreationPolicy(it.enabled) } ?: sceneJson
+        val resolved = decision?.let { sceneJson.withCreationPolicy(it) } ?: sceneJson
         val pending = when {
             decision != null -> null
             creation != null -> creation
-            else -> current.themeCreation?.takeIf { it.isNotBlank() && "\"_bgLamport\"" !in sceneJson }
+            else -> current.themeCreation?.takeUnless { CanvasOpProjector.parseSceneOrNull(sceneJson)?.containsKey("_bgLamport") == true }
         }
         if (current.themeCreation == pending && sameSceneContent(current.sceneJson, resolved)) return keepProvenance(current, resolved)
         return commitUpdate(
@@ -295,7 +293,18 @@ class CanvasSession(
      * Applies a remote [CanvasOp], ignoring if already present in [opLog] (deduplication),
      * appends to [opLog], projects state, and updates persistence.
      */
-    suspend fun applyRemote(op: CanvasOp, vouchedActor: String? = null): CanvasDocument? = locked {
+    suspend fun applyRemote(op: CanvasOp, vouchedActor: String? = null): CanvasDocument? =
+        applyReceived(op, vouchedActor, null, localPeer = syncTransport !is CanvasRelayClient)
+
+    internal suspend fun applyRelay(op: CanvasOp, vouchedActor: String?, decision: Boolean?): CanvasDocument? =
+        applyReceived(op, vouchedActor, decision, localPeer = false)
+
+    private suspend fun applyReceived(
+        op: CanvasOp,
+        vouchedActor: String?,
+        decision: Boolean?,
+        localPeer: Boolean,
+    ): CanvasDocument? = locked {
         val current = currentDoc()
         if (!mayApplyRemote(current.acl, op, vouchedActor)) {
             ca.oculair.baken.util.Telemetry.event(
@@ -307,13 +316,16 @@ class CanvasSession(
         }
         if (opLog.has(canvasId, op.canvasOpId)) {
             adoptNewerStored()
-            if (kotlin.coroutines.coroutineContext[RelayTheme] != null) commitScene(currentDoc().sceneJson)
+            if (decision != null) commitScene(currentDoc().sceneJson, decision = decision)
             return null
         }
         settlement.append(op)
         if (op.lamport > lamportClock) lamportClock = op.lamport
         val newScene = CanvasOpProjector.project(current.sceneJson, listOf(op))
-        commitScene(newScene).also { if (it.revision == current.revision) reportContentNeutral(op) }
+        val initial = localPeer && current.firstContent(listOf(op)) && !op.opId.startsWith("seed-")
+        val saved = commitScene(newScene, decision = if (initial) true else decision)
+        if (saved.revision == current.revision) reportContentNeutral(op)
+        saved
     }
 
     /** A remote op that changed nothing on the board: kept for its provenance, no revision (see [keepProvenance]). */
@@ -821,7 +833,13 @@ class CanvasSession(
     fun startSync(scope: CoroutineScope): Job? {
         val transport = syncTransport ?: return null
         return scope.launch {
-            transport.deliverVouchedTo(canvasId) { remoteOp, vouchedActor -> applyRemote(remoteOp, vouchedActor) }
+            if (transport is CanvasRelayClient) {
+                transport.deliverSession(canvasId, { document.value?.themeCreation }) { op, actor, decision ->
+                    applyRelay(op, actor, decision)
+                }
+            } else {
+                transport.deliverVouchedTo(canvasId) { remoteOp, vouchedActor -> applyRemote(remoteOp, vouchedActor) }
+            }
         }
     }
 
@@ -907,7 +925,6 @@ class CanvasSession(
             title = options.title,
             revision = 1L,
             sceneJson = options.initialSceneJson,
-            themeCreation = "".takeIf { options.initialSceneJson.isBlank() && options.acl == null },
             // A canvas is never created without an ACL: a null ACL reads as "unrestricted" to
             // every mutation path, so an absent agent would otherwise leave the document open
             // to any actor. The local user owns it; the creating agent, when known, may write.

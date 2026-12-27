@@ -54,13 +54,12 @@ class FileCanvasRelayStore(private val root: Path) : CanvasRelayStore {
         Files.isRegularFile(file) && Files.readString(file).trim() == canvas.value
     }
 
-    override suspend fun append(topic: String, op: CanvasOp, origin: String): CanvasRelayAppend {
-        val requested = acceptsThemeCreation(1L)
+    override suspend fun append(topic: String, op: CanvasOp, origin: String, createWithTheme: Boolean): CanvasRelayAppend {
         return io {
             val index = indexOf(topic)
             index.cursorsByOp[op.opId]?.let { return@io CanvasRelayAppend(it, duplicate = true) }
             val cursor = index.entries.size + 1L
-            val followTheme = requested && cursor == 1L
+            val followTheme = createWithTheme && cursor == 1L
             val line = json.encodeToString(Line.serializer(), Line(cursor, origin, op, followTheme)) + "\n"
             val file = dirOf(topic).resolve(OPS)
             Files.createDirectories(file.parent)

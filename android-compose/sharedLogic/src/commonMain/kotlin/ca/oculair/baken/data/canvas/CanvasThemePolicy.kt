@@ -1,7 +1,5 @@
 package ca.oculair.baken.data.canvas
 
-import ca.oculair.baken.data.canvas.names.RelayTheme
-
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -9,9 +7,6 @@ internal const val THEME_KEY = "_followTheme"
 
 /** Read the policy from the projected scene, before stripping sync metadata. */
 fun JsonObject.followsCanvasTheme(): Boolean = this[THEME_KEY] == JsonPrimitive(true)
-
-internal suspend fun acceptsThemeCreation(cursor: Long): Boolean =
-    cursor == 1L && kotlin.coroutines.coroutineContext[RelayTheme]?.enabled == true
 
 /** Policy initialisation has no Lamport stamp. A real colour register always takes precedence. */
 internal fun String.withCreationPolicy(follow: Boolean): String {
@@ -27,7 +22,7 @@ internal fun List<CanvasRelayEntry>.projectRelayScene(): String {
 }
 
 internal fun CanvasDocument.firstContent(ops: List<CanvasOp>): Boolean =
-    themeCreation == "" && sceneJson.isBlank() && ops.isNotEmpty() && ops.none { it.definesBackground() }
+    sceneJson.isBlank() && ops.isNotEmpty() && ops.none { it.definesBackground() }
 
 internal fun CanvasOp.definesBackground(): Boolean = when (this) {
     is CanvasOp.SetBackgroundOp, is CanvasOp.ReplaceSceneOp -> true
