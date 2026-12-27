@@ -166,6 +166,32 @@ class CanvasEmptyBackgroundTest {
         assertEquals(chosen, controller.exportColor())
     }
 
+    /** Restoring a version from before or after a background choice restores whether the board follows the theme. */
+    @Test
+    fun restoredVersionBringsBackItsThemePolicy() = runComposeUiTest {
+        val session = runBlocking { CanvasSession.create(store) }
+        lateinit var board: CanvasBoard
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                val current = rememberCanvasBoard(testHost(session))
+                CanvasBoardSessionEffects(current)
+                SideEffect { board = current }
+            }
+        }
+        waitUntil(timeoutMillis = 10_000) { board.ui.initialLoadDone }
+        for ((scene, follows) in listOf(CanvasThemeScenes.FIXED to false, CanvasThemeScenes.FOLLOWS to true)) {
+            val restored = CanvasHistoryRestorer.RestoredSceneState(sceneJson = scene, cleanDrawing = scene, elements = emptyList(), message = "restored")
+            runOnIdle { board.keepRestoredScene(restored) }
+            waitForIdle()
+            assertEquals(follows, board.ui.followsTheme)
+        }
+    }
+
+    private object CanvasThemeScenes {
+        const val FIXED = """{"bgColor":"#ffffffff","elements":[]}"""
+        const val FOLLOWS = """{"bgColor":"#ffffffff","_followTheme":true,"elements":[]}"""
+    }
+
     private fun testHost(session: CanvasSession) = CanvasWorkspaceHost(
         controller, session, null, null, null, null, null,
         CanvasWorkspaceCallbacks(null, null, null, null),

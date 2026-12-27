@@ -23,6 +23,7 @@ import ca.oculair.baken.data.canvas.CanvasSession
 import io.ak1.drawbox.domain.model.toHexString
 import ca.oculair.baken.data.canvas.CanvasOpProjector
 import ca.oculair.baken.data.canvas.CanvasSceneDocument
+import ca.oculair.baken.data.canvas.followsCanvasTheme
 import ca.oculair.baken.ui.theme.LettaDimens
 import io.ak1.drawbox.ui.controls.ControlsBarIntent
 import io.ak1.drawbox.ui.controls.ControlsBarState
@@ -293,9 +294,12 @@ private fun CanvasBoard.restorerContext(): CanvasHistoryRestorer.WorkspaceContex
     return CanvasHistoryRestorer.WorkspaceContext(session, host.assets, controller, kept.history)
 }
 
-private fun CanvasBoard.keepRestoredScene(restored: CanvasHistoryRestorer.RestoredSceneState) {
+internal fun CanvasBoard.keepRestoredScene(restored: CanvasHistoryRestorer.RestoredSceneState) {
     ui.lastExportedJson = restored.sceneJson
     ui.lastSyncedScene = restored.sceneJson
+    // The revision sync skips a scene the board already has, so the policy is read here.
+    val scene = CanvasOpProjector.parseSceneOrNull(restored.sceneJson)
+    ui.followsTheme = restored.sceneJson.isBlank() || scene?.followsCanvasTheme() == true
     ui.lastDrawing = CanvasOpProjector.parseSceneOrNull(restored.cleanDrawing)
     ui.lastSavedElements = restored.elements
     // The session wrote the restored scene itself, so the drawing on the board is already stored:
