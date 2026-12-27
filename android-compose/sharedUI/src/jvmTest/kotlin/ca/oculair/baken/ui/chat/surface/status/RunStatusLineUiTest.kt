@@ -78,7 +78,7 @@ class RunStatusLineUiTest {
         onNodeWithTag(RunStatusTestTags.SPINNER)
             .assertContentDescriptionEquals("This is the latest reported phase, not a live progress indicator.")
         mainClock.advanceTimeBy(HINT_AFTER_MILLIS + 100)
-        onNodeWithTag(RunStatusTestTags.HINT).assertTextEquals("The conversation may stay quiet until the tool returns.")
+        onNodeWithTag(RunStatusTestTags.HINT).assertDoesNotExist()
     }
 
     @Test
@@ -94,10 +94,12 @@ class RunStatusLineUiTest {
     }
 
     @Test
-    fun briefPhasesAndRetriesCarryNoHint() {
+    fun briefPhasesToolsCommandsAndRetriesCarryNoHint() {
         val retry = LiveRetry(attempt = 2, maxAttempts = 5, delayMs = 4_000L, atEpochMs = 0L)
         assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.SendingRequest)))
         assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.ProcessingResponse)))
+        assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.ExecutingClientTool)))
+        assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.ExecutingCommand)))
         assertNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.WaitingForResponse, retry = retry)))
         assertNull(phaseHint(RuntimeLiveStatus.Idle))
         assertNotNull(phaseHint(RuntimeLiveStatus(phase = LoopPhase.WaitingOnApproval)))

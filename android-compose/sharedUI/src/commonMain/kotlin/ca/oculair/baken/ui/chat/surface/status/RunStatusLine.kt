@@ -46,8 +46,6 @@ import ca.oculair.baken.sharedui.resources.run_status_compacted
 import ca.oculair.baken.sharedui.resources.run_status_compacted_counts
 import ca.oculair.baken.sharedui.resources.run_status_compacting
 import ca.oculair.baken.sharedui.resources.run_status_hint_approval
-import ca.oculair.baken.sharedui.resources.run_status_hint_command
-import ca.oculair.baken.sharedui.resources.run_status_hint_tool
 import ca.oculair.baken.sharedui.resources.run_status_hint_unreported
 import ca.oculair.baken.sharedui.resources.run_status_hint_waiting
 import ca.oculair.baken.sharedui.resources.run_status_latest_phase
@@ -192,16 +190,14 @@ internal fun phaseLabel(status: RuntimeLiveStatus): PhaseLabel? {
 
 /**
  * What the person should expect while the reported phase lasts ("There may be no new messages while it generates."),
- * for the phases where the transcript can go quiet or the run is paused on them; null for the brief ones and during a
- * retry, whose countdown already says what happens next. It stays even when the companion carries the phase label,
- * since the companion does not say it.
+ * for the phases where the transcript can go quiet or the run is paused on them; null for the brief ones, for a
+ * running tool or command, and during a retry, whose countdown already says what happens next. It stays even when the
+ * companion carries the phase label, since the companion does not say it.
  */
 internal fun phaseHint(status: RuntimeLiveStatus): StringResource? {
     if (status.retry != null) return null
     return when (status.phase) {
         LoopPhase.WaitingForResponse -> Res.string.run_status_hint_waiting
-        LoopPhase.ExecutingClientTool -> Res.string.run_status_hint_tool
-        LoopPhase.ExecutingCommand -> Res.string.run_status_hint_command
         LoopPhase.WaitingOnApproval -> Res.string.run_status_hint_approval
         LoopPhase.Unknown -> Res.string.run_status_hint_unreported
         else -> null
