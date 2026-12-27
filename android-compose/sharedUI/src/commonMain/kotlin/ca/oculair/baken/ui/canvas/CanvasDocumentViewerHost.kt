@@ -106,18 +106,19 @@ private fun ViewerFrame(
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = LocalLettaHost.current.input == LettaInput.Touch && CanvasLayout.AUTO.resolve(maxWidth) == CanvasLayout.COMPACT
-        if (compact && id != CanvasDocumentViewerId.CANVAS) {
+        val stacked = compact && id != CanvasDocumentViewerId.CANVAS
+        val frame = if (stacked) {
             val safe = WindowInsets.safeDrawing.union(LocalCanvasImeInsets.current ?: WindowInsets.ime)
                 .union(WindowInsets(bottom = LocalCanvasChromeBottomInset.current))
-            Column(
-                Modifier.fillMaxSize().windowInsetsPadding(safe).padding(top = chromeTopInset),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CanvasDocumentViewerToggle(id, select, compact = true)
-                CompositionLocalProvider(LocalViewerBack provides { select(CanvasDocumentViewerId.CANVAS) }) { content() }
-            }
-        } else {
-            content()
+            Modifier.windowInsetsPadding(safe).padding(top = chromeTopInset)
+        } else Modifier
+        // Keep the viewer and its effects mounted when a resize moves the tabs.
+        Column(Modifier.fillMaxSize().then(frame), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (stacked) CanvasDocumentViewerToggle(id, select, compact = true)
+            val back: (() -> Unit)? = if (stacked) ({ select(CanvasDocumentViewerId.CANVAS) }) else null
+            CompositionLocalProvider(LocalViewerBack provides back) { content() }
+        }
+        if (!stacked) {
             CanvasDocumentViewerToggle(
                 id, select,
                 Modifier.align(Alignment.TopCenter)

@@ -4,7 +4,8 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -112,19 +113,21 @@ private fun NoteBody(session: NotebookNoteSession, state: NotebookNoteState, mod
     Column(modifier.padding(LettaDimens.Space.md)) {
         NoteStatus(state)
         SpellcheckTextField(state.draft, session::edit, enabled = state.baseline != null) {
-            if (LocalViewerBack.current != null) {
-                TextField(
-                    value = state.draft,
-                    onValueChange = session::edit,
-                    placeholder = { Text(stringResource(Res.string.notebook_note_markdown)) },
-                    textStyle = LettaTextStyles.monoBody,
-                    modifier = Modifier.fillMaxSize().testTag("notebook-note-markdown"),
-                )
-            } else OutlinedTextField(
+            // A different field call site would drop the cursor and focus on resize.
+            val compact = LocalViewerBack.current != null
+            val hint: @Composable () -> Unit = { Text(stringResource(Res.string.notebook_note_markdown)) }
+            OutlinedTextField(
                 value = state.draft,
                 onValueChange = session::edit,
                 enabled = state.baseline != null,
-                label = { Text(stringResource(Res.string.notebook_note_markdown)) },
+                label = if (compact) null else hint,
+                placeholder = if (compact) hint else null,
+                colors = if (compact) OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                ) else OutlinedTextFieldDefaults.colors(),
                 textStyle = LettaTextStyles.monoBody,
                 modifier = Modifier.fillMaxSize().testTag("notebook-note-markdown"),
             )
