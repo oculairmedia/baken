@@ -348,6 +348,8 @@ class CanvasTouchGesturesUiTest {
             updatePointerTo(0, area.center + Offset(40f, 0f))
             updatePointerTo(1, area.centerRight + Offset(60f, 0f))
             move()
+            // Stop before lifting: a fling would carry the resize handle off screen.
+            advanceEventTime(100L)
             up(1)
             up(0)
         }
