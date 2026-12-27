@@ -34,9 +34,24 @@ internal fun CanvasDocument.pendingCreation(scene: String, creation: String?, de
 internal fun CanvasDocument.receivedPolicy(op: CanvasOp, localPeer: Boolean): Boolean? =
     if (localPeer && !op.opId.startsWith("seed-") && firstContent(listOf(op))) true else null
 
+/**
+ * A blank document's first unsettled edit is already its creation intent. Read the journal
+ * before rechecking the document: settlement can replace that evidence with the persisted id.
+ */
+internal suspend fun CanvasOpLog.creationFor(
+    id: ca.oculair.baken.data.model.CanvasId,
+    document: suspend () -> CanvasDocument?,
+): String? {
+    val before = document() ?: return null
+    if (before.sceneJson.isNotBlank()) return before.themeCreation
+    val writes = unsettled(id)
+    val current = document() ?: return null
+    return if (current.firstContent(writes)) writes.first().opId else current.themeCreation
+}
+
 internal suspend fun CanvasSyncTransport.deliverBoard(board: CanvasSession) {
     if (this is CanvasRelayClient) {
-        deliverSession(board.canvasId, { board.document.value?.themeCreation }) { op, actor, decision ->
+        deliverSession(board.canvasId, { board.opLog.creationFor(board.canvasId) { board.document.value } }) { op, actor, decision ->
             board.applyRelay(op, actor, decision)
         }
     } else {

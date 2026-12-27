@@ -134,7 +134,7 @@ class CanvasRelayClient(
 
     private inner class Canvas(val id: CanvasId, val topic: String) {
         val appliers = mutableListOf<CanvasRelayApplier>()
-        val pending = mutableListOf<() -> String?>()
+        val pending = mutableListOf<suspend () -> String?>()
         val health: MutableStateFlow<CanvasSyncHealth> = healthFlow(id)
 
         /**
@@ -219,7 +219,7 @@ class CanvasRelayClient(
         deliverSession(canvasId, { null }) { op, actor, _ -> apply(op, actor) }
     }
 
-    internal suspend fun deliverSession(canvasId: CanvasId, pending: () -> String?, apply: CanvasRelayApplier) {
+    internal suspend fun deliverSession(canvasId: CanvasId, pending: suspend () -> String?, apply: CanvasRelayApplier) {
         val canvas = canvas(canvasId)
         val missed = gate.attach(canvasId) {
             lock.withLock {
@@ -562,7 +562,7 @@ class CanvasRelayClient(
     private suspend fun finishCreation(live: Live, topic: String, id: CanvasOpId, decision: Boolean) {
         val creation = lock.withLock { live.creations.remove(id) } ?: return
         // A previous entry from another writer has already resolved this board. Never override it.
-        if (isPending(topic, creation.opId)) applyLocally(topic, creation, null, decision)
+        if (isPending(topic, creation.opId)) check(applyLocally(topic, creation, null, decision))
     }
 
     private suspend fun sendOp(live: Live, topic: String, op: CanvasOp) {

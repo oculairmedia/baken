@@ -83,7 +83,9 @@ class CanvasSession(
             syncTransport?.reserveDelivery(canvasId, pending.map { it.canvasOpId })
             val current = currentDoc()
             val scene = CanvasOpProjector.project(current.sceneJson, pending)
-            if (scene == current.sceneJson) {
+            if (current.firstContent(pending)) {
+                commitLocalProjection(current, scene, pending)
+            } else if (scene == current.sceneJson) {
                 persistDocument(current)
             } else {
                 commitScene(scene, CanvasCommitMetadata(actorId = "system", description = "Recovered ${pending.size} unsaved edits"))
@@ -303,6 +305,7 @@ class CanvasSession(
         val current = currentDoc()
         if (!mayApplyRemote(current.acl, op, vouchedActor)) return rejectRemote(op)
         val decision = policy(current)
+        if (decision != null) requireDurableWrite = true
         if (opLog.has(canvasId, op.canvasOpId)) {
             adoptNewerStored()
             if (decision != null) commitScene(currentDoc().sceneJson, decision = decision)

@@ -38,7 +38,7 @@ internal class StoreCanvasClosedBoardApplier(
         return true
     }
 
-    override suspend fun pendingCreation(canvasId: CanvasId): String? = store.get(canvasId)?.themeCreation
+    override suspend fun pendingCreation(canvasId: CanvasId): String? = opLog.creationFor(canvasId) { store.get(canvasId) }
 
     /** Every conversation's canvas this app has, the most recently used first, up to [MAX_KNOWN]. */
     override suspend fun known(): List<CanvasId> =
