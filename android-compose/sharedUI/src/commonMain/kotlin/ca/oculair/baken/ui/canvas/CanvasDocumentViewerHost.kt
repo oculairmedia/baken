@@ -107,16 +107,12 @@ private fun ViewerFrame(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = LocalLettaHost.current.input == LettaInput.Touch && CanvasLayout.AUTO.resolve(maxWidth) == CanvasLayout.COMPACT
         val stacked = compact && id != CanvasDocumentViewerId.CANVAS
-        val frame = if (stacked) {
-            val safe = WindowInsets.safeDrawing.union(LocalCanvasImeInsets.current ?: WindowInsets.ime)
-                .union(WindowInsets(bottom = LocalCanvasChromeBottomInset.current))
-            Modifier.windowInsetsPadding(safe).padding(top = chromeTopInset)
-        } else Modifier
+        val frame = if (stacked) Modifier.clearOfChrome(chromeTopInset) else Modifier
         // Keep the viewer and its effects mounted when a resize moves the tabs.
         Column(Modifier.fillMaxSize().then(frame), horizontalAlignment = Alignment.CenterHorizontally) {
             if (stacked) CanvasDocumentViewerToggle(id, select, compact = true)
-            val back: (() -> Unit)? = if (stacked) ({ select(CanvasDocumentViewerId.CANVAS) }) else null
-            CompositionLocalProvider(LocalViewerBack provides back) { content() }
+            val toCanvas = { select(CanvasDocumentViewerId.CANVAS) }
+            CompositionLocalProvider(LocalViewerBack provides toCanvas.takeIf { stacked }) { content() }
         }
         if (!stacked) {
             CanvasDocumentViewerToggle(
@@ -128,6 +124,14 @@ private fun ViewerFrame(
             )
         }
     }
+}
+
+/** Keeps a view out from under the system bars, the app header, the bottom chrome and the keyboard. */
+@Composable
+private fun Modifier.clearOfChrome(top: Dp): Modifier {
+    val keyboard = LocalCanvasImeInsets.current ?: WindowInsets.ime
+    val chrome = WindowInsets(bottom = LocalCanvasChromeBottomInset.current)
+    return windowInsetsPadding(WindowInsets.safeDrawing.union(keyboard).union(chrome)).padding(top = top)
 }
 
 @Composable
