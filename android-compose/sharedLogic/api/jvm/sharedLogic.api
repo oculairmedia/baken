@@ -5076,12 +5076,16 @@ public final class ca/oculair/baken/data/canvas/CanvasCheckpoint$Companion {
 }
 
 public abstract interface class ca/oculair/baken/data/canvas/CanvasClosedBoardApplier {
-	public abstract fun apply (Lca/oculair/baken/data/model/CanvasId;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun apply (Lca/oculair/baken/data/model/CanvasId;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun apply (Lca/oculair/baken/data/model/CanvasId;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun known (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun pendingCreation (Lca/oculair/baken/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/canvas/CanvasClosedBoardApplier$DefaultImpls {
+	public static fun apply (Lca/oculair/baken/data/canvas/CanvasClosedBoardApplier;Lca/oculair/baken/data/model/CanvasId;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun known (Lca/oculair/baken/data/canvas/CanvasClosedBoardApplier;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun pendingCreation (Lca/oculair/baken/data/canvas/CanvasClosedBoardApplier;Lca/oculair/baken/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/canvas/CanvasComposeGuideTool : ca/oculair/baken/data/canvas/BaseCanvasTool {
@@ -5300,8 +5304,8 @@ public abstract interface class ca/oculair/baken/data/canvas/CanvasDeliveryStore
 
 public final class ca/oculair/baken/data/canvas/CanvasDocument : ca/oculair/baken/data/document/DocumentSnapshot {
 	public static final field Companion Lca/oculair/baken/data/canvas/CanvasDocument$Companion;
-	public fun <init> (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;)V
-	public synthetic fun <init> (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lca/oculair/baken/data/model/CanvasId;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
@@ -5310,8 +5314,9 @@ public final class ca/oculair/baken/data/canvas/CanvasDocument : ca/oculair/bake
 	public final fun component6 ()Ljava/lang/String;
 	public final fun component7 ()J
 	public final fun component8 ()Lca/oculair/baken/data/document/PrincipalAcl;
-	public final fun copy (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;)Lca/oculair/baken/data/canvas/CanvasDocument;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasDocument;Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;ILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasDocument;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;)Lca/oculair/baken/data/canvas/CanvasDocument;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasDocument;Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasDocument;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAcl ()Lca/oculair/baken/data/document/PrincipalAcl;
 	public final fun getAgentId ()Ljava/lang/String;
@@ -5320,6 +5325,7 @@ public final class ca/oculair/baken/data/canvas/CanvasDocument : ca/oculair/bake
 	public synthetic fun getId ()Ljava/lang/Object;
 	public fun getRevision ()J
 	public final fun getSceneJson ()Ljava/lang/String;
+	public final fun getThemeCreation ()Ljava/lang/String;
 	public final fun getTitle ()Ljava/lang/String;
 	public fun getUpdatedAtEpochMs ()J
 	public fun hashCode ()I
@@ -6115,16 +6121,19 @@ public final class ca/oculair/baken/data/canvas/CanvasOp$SetArrowBindingOp$Compa
 
 public final class ca/oculair/baken/data/canvas/CanvasOp$SetBackgroundOp : ca/oculair/baken/data/canvas/CanvasOp {
 	public static final field Companion Lca/oculair/baken/data/canvas/CanvasOp$SetBackgroundOp$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()J
 	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;)Lca/oculair/baken/data/canvas/CanvasOp$SetBackgroundOp;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasOp$SetBackgroundOp;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasOp$SetBackgroundOp;
+	public final fun component5 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Z)Lca/oculair/baken/data/canvas/CanvasOp$SetBackgroundOp;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasOp$SetBackgroundOp;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;ZILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasOp$SetBackgroundOp;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getActorId ()Ljava/lang/String;
 	public final fun getColorHex ()Ljava/lang/String;
+	public final fun getFollowTheme ()Z
 	public fun getLamport ()J
 	public fun getOpId ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -6755,14 +6764,17 @@ public abstract interface class ca/oculair/baken/data/canvas/CanvasRelayDial {
 }
 
 public final class ca/oculair/baken/data/canvas/CanvasRelayEntry {
-	public fun <init> (JLca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;)V
+	public fun <init> (JLca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;Z)V
+	public synthetic fun <init> (JLca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()J
 	public final fun component2 ()Lca/oculair/baken/data/canvas/CanvasOp;
 	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (JLca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;)Lca/oculair/baken/data/canvas/CanvasRelayEntry;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasRelayEntry;JLca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasRelayEntry;
+	public final fun component4 ()Z
+	public final fun copy (JLca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;Z)Lca/oculair/baken/data/canvas/CanvasRelayEntry;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasRelayEntry;JLca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;ZILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasRelayEntry;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCursor ()J
+	public final fun getFollowTheme ()Z
 	public final fun getOp ()Lca/oculair/baken/data/canvas/CanvasOp;
 	public final fun getOrigin ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -6805,17 +6817,19 @@ public abstract interface class ca/oculair/baken/data/canvas/CanvasRelayMessage 
 
 public final class ca/oculair/baken/data/canvas/CanvasRelayMessage$Ack : ca/oculair/baken/data/canvas/CanvasRelayMessage {
 	public static final field Companion Lca/oculair/baken/data/canvas/CanvasRelayMessage$Ack$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;JZ)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;JZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;JZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;JZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()J
 	public final fun component4 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;JZ)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Ack;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasRelayMessage$Ack;Ljava/lang/String;Ljava/lang/String;JZILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Ack;
+	public final fun component5 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;JZZ)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Ack;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasRelayMessage$Ack;Ljava/lang/String;Ljava/lang/String;JZZILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Ack;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCursor ()J
 	public final fun getDuplicate ()Z
+	public final fun getFollowTheme ()Z
 	public final fun getOpId ()Ljava/lang/String;
 	public final fun getTopic ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -7157,15 +7171,18 @@ public final class ca/oculair/baken/data/canvas/CanvasRelayMessage$Leave$Compani
 
 public final class ca/oculair/baken/data/canvas/CanvasRelayMessage$Op : ca/oculair/baken/data/canvas/CanvasRelayMessage {
 	public static final field Companion Lca/oculair/baken/data/canvas/CanvasRelayMessage$Op$Companion;
-	public fun <init> (Ljava/lang/String;JLjava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;)V
+	public fun <init> (Ljava/lang/String;JLjava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Z)V
+	public synthetic fun <init> (Ljava/lang/String;JLjava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()J
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Lca/oculair/baken/data/canvas/CanvasOp;
-	public final fun copy (Ljava/lang/String;JLjava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Op;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasRelayMessage$Op;Ljava/lang/String;JLjava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;ILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Op;
+	public final fun component5 ()Z
+	public final fun copy (Ljava/lang/String;JLjava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Z)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Op;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasRelayMessage$Op;Ljava/lang/String;JLjava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;ZILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Op;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCursor ()J
+	public final fun getFollowTheme ()Z
 	public final fun getOp ()Lca/oculair/baken/data/canvas/CanvasOp;
 	public final fun getOrigin ()Ljava/lang/String;
 	public final fun getTopic ()Ljava/lang/String;
@@ -7277,12 +7294,15 @@ public final class ca/oculair/baken/data/canvas/CanvasRelayMessage$PresenceRelay
 
 public final class ca/oculair/baken/data/canvas/CanvasRelayMessage$Publish : ca/oculair/baken/data/canvas/CanvasRelayMessage {
 	public static final field Companion Lca/oculair/baken/data/canvas/CanvasRelayMessage$Publish$Companion;
-	public fun <init> (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;)V
+	public fun <init> (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lca/oculair/baken/data/canvas/CanvasOp;
-	public final fun copy (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Publish;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasRelayMessage$Publish;Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;ILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Publish;
+	public final fun component3 ()Z
+	public final fun copy (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Z)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Publish;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasRelayMessage$Publish;Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;ZILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasRelayMessage$Publish;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCreateWithTheme ()Z
 	public final fun getOp ()Lca/oculair/baken/data/canvas/CanvasOp;
 	public final fun getTopic ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -7377,7 +7397,8 @@ public final class ca/oculair/baken/data/canvas/CanvasRelayProtocol {
 public abstract interface class ca/oculair/baken/data/canvas/CanvasRelayStore {
 	public static final field Companion Lca/oculair/baken/data/canvas/CanvasRelayStore$Companion;
 	public static final field DEFAULT_PAGE I
-	public abstract fun append (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun append (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun append$default (Lca/oculair/baken/data/canvas/CanvasRelayStore;Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun bind (Ljava/lang/String;Lca/oculair/baken/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun head (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun isBound-buwUaFs (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -7391,6 +7412,7 @@ public final class ca/oculair/baken/data/canvas/CanvasRelayStore$Companion {
 }
 
 public final class ca/oculair/baken/data/canvas/CanvasRelayStore$DefaultImpls {
+	public static synthetic fun append$default (Lca/oculair/baken/data/canvas/CanvasRelayStore;Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun isBound-buwUaFs$default (Lca/oculair/baken/data/canvas/CanvasRelayStore;Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun readAfter$default (Lca/oculair/baken/data/canvas/CanvasRelayStore;Ljava/lang/String;JILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
@@ -7548,6 +7570,7 @@ public final class ca/oculair/baken/data/canvas/CanvasSession {
 	public final fun applyAgentOps-YQCFi_E (Ljava/util/List;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun applyAgentReplace-QjuEjl4 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun applyAgentReplace-QjuEjl4$default (Lca/oculair/baken/data/canvas/CanvasSession;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun applyDrawingDraft (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun applyLocal (Lca/oculair/baken/data/canvas/CanvasOp;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun applyLocalScene-YQCFi_E (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun applyLocalScene-YQCFi_E$default (Lca/oculair/baken/data/canvas/CanvasSession;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -7896,6 +7919,10 @@ public final class ca/oculair/baken/data/canvas/CanvasTextStyle$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class ca/oculair/baken/data/canvas/CanvasThemePolicyKt {
+	public static final fun followsCanvasTheme (Lkotlinx/serialization/json/JsonObject;)Z
+}
+
 public final class ca/oculair/baken/data/canvas/CanvasToolContract {
 	public static final field APPLY_OPS Ljava/lang/String;
 	public static final field CANVAS_ID_DESCRIPTION Ljava/lang/String;
@@ -7970,7 +7997,7 @@ public final class ca/oculair/baken/data/canvas/FileCanvasOpLog$Companion {
 
 public final class ca/oculair/baken/data/canvas/FileCanvasRelayStore : ca/oculair/baken/data/canvas/CanvasRelayStore {
 	public fun <init> (Ljava/nio/file/Path;)V
-	public fun append (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun append (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun bind (Ljava/lang/String;Lca/oculair/baken/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun head (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun isBound-buwUaFs (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -8212,7 +8239,7 @@ public final class ca/oculair/baken/data/canvas/InMemoryCanvasPresenceTransport 
 
 public final class ca/oculair/baken/data/canvas/InMemoryCanvasRelayStore : ca/oculair/baken/data/canvas/CanvasRelayStore {
 	public fun <init> ()V
-	public fun append (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun append (Ljava/lang/String;Lca/oculair/baken/data/canvas/CanvasOp;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun bind (Ljava/lang/String;Lca/oculair/baken/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun head (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun isBound-buwUaFs (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
