@@ -2,6 +2,22 @@ package ca.oculair.baken.ui.canvas.notes
 
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
+import ca.oculair.baken.sharedui.resources.canvas_viewer_canvas
+import ca.oculair.baken.sharedui.resources.shell_sidebar_more
+import ca.oculair.baken.ui.canvas.LocalViewerBack
+import ca.oculair.baken.ui.components.foundation.LettaButtonIcon
+import ca.oculair.baken.ui.components.foundation.LettaIconButton
+import ca.oculair.baken.ui.host.LettaMenu
+import ca.oculair.baken.ui.icons.LettaIcons
+import ca.oculair.baken.ui.theme.tokens.LettaControlTokens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -96,7 +112,15 @@ private fun NoteBody(session: NotebookNoteSession, state: NotebookNoteState, mod
     Column(modifier.padding(LettaDimens.Space.md)) {
         NoteStatus(state)
         SpellcheckTextField(state.draft, session::edit, enabled = state.baseline != null) {
-            OutlinedTextField(
+            if (LocalViewerBack.current != null) {
+                TextField(
+                    value = state.draft,
+                    onValueChange = session::edit,
+                    placeholder = { Text(stringResource(Res.string.notebook_note_markdown)) },
+                    textStyle = LettaTextStyles.monoBody,
+                    modifier = Modifier.fillMaxSize().testTag("notebook-note-markdown"),
+                )
+            } else OutlinedTextField(
                 value = state.draft,
                 onValueChange = session::edit,
                 enabled = state.baseline != null,
@@ -111,6 +135,11 @@ private fun NoteBody(session: NotebookNoteSession, state: NotebookNoteState, mod
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NoteToolbar(session: NotebookNoteSession, state: NotebookNoteState, scope: CoroutineScope) {
+    val back = LocalViewerBack.current
+    if (back != null) {
+        CompactNoteBar(session, state, scope, back)
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(LettaDimens.Space.sm)) {
         Text(state.baseline?.title ?: stringResource(Res.string.notebook_note_title), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
@@ -150,7 +179,7 @@ private fun NotePersistenceAction(session: NotebookNoteSession, state: NotebookN
 
 @Composable
 private fun NoteStatus(state: NotebookNoteState) {
-    if (state.loading || state.saving) LettaBusyBar()
+    if (LocalViewerBack.current == null && (state.loading || state.saving)) LettaBusyBar()
     val status = when {
         state.saving -> Res.string.notebook_note_saving
         state.loading -> Res.string.notebook_note_loading
@@ -165,4 +194,30 @@ private fun NoteStatus(state: NotebookNoteState) {
     }
     if (state.notFound) Text(stringResource(Res.string.notebook_note_not_found), color = MaterialTheme.colorScheme.error)
     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+}
+
+@Composable
+private fun CompactNoteBar(session: NotebookNoteSession, state: NotebookNoteState, scope: CoroutineScope, back: () -> Unit) {
+    val target = LettaControlTokens.minTouchTarget
+    Row(Modifier.fillMaxWidth().testTag("note-bar"), verticalAlignment = Alignment.CenterVertically) {
+        val canvas = stringResource(Res.string.canvas_viewer_canvas)
+        LettaIconButton(LettaButtonIcon(LettaIcons.ArrowBack, canvas, target), back, Modifier.testTag("note-back"))
+        Text(
+            state.baseline?.title ?: stringResource(Res.string.notebook_note_title),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (state.dirty && !state.saving) NoteSaveAction(session, state, scope)
+        Box {
+            var open by remember { mutableStateOf(false) }
+            val more = stringResource(Res.string.shell_sidebar_more)
+            LettaIconButton(LettaButtonIcon(LettaIcons.EllipsisVertical, more, target), { open = true })
+            LettaMenu(expanded = open, onDismiss = { open = false }) {
+                NoteReloadActions(session, state, scope)
+                NotePersistenceAction(session, state, scope)
+            }
+        }
+    }
 }

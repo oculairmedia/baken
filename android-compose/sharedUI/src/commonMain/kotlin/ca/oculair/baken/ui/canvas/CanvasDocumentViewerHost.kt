@@ -1,6 +1,14 @@
 package ca.oculair.baken.ui.canvas
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.union
+import androidx.compose.runtime.compositionLocalOf
+import ca.oculair.baken.ui.host.LettaInput
+import ca.oculair.baken.ui.host.LocalLettaHost
+import ca.oculair.baken.ui.theme.tokens.LettaControlTokens
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,35 +73,63 @@ internal fun CanvasDocumentViewerHost(
         sceneJson = document?.sceneJson,
     )
 
-    Box(modifier = modifier.fillMaxSize()) {
-        CompositionLocalProvider(
-            LocalCanvasDocumentCanvasContent provides { _, canvasModifier -> canvasContent(canvasModifier) },
-            LocalCanvasViewerLeaveChecks provides leaveChecks,
-        ) {
+    val select: (CanvasDocumentViewerId) -> Unit = { id ->
+        if (!switching && id != selectedViewer.id) {
+            switching = true
+            scope.launch {
+                try {
+                    if (beforeViewerChange() && leaveChecks.allowLeave()) selectedViewerId = id
+                } finally {
+                    switching = false
+                }
+            }
+        }
+    }
+    CompositionLocalProvider(
+        LocalCanvasDocumentCanvasContent provides { _, canvasModifier -> canvasContent(canvasModifier) },
+        LocalCanvasViewerLeaveChecks provides leaveChecks,
+    ) {
+        ViewerFrame(viewers, selectedViewer.id, select, chromeTopInset, modifier) {
             key(selectedViewer) {
                 selectedViewer.render(context, Modifier.fillMaxSize())
             }
         }
-        CanvasDocumentViewerToggle(
-            viewers = viewers,
-            selectedId = selectedViewer.id,
-            onSelect = { id ->
-                if (!switching && id != selectedViewer.id) {
-                    switching = true
-                    scope.launch {
-                        try {
-                            if (beforeViewerChange() && leaveChecks.allowLeave()) selectedViewerId = id
-                        } finally {
-                            switching = false
-                        }
-                    }
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                .padding(top = chromeTopInset + VIEWER_TOGGLE_TOP_OFFSET),
-        )
+    }
+}
+
+internal val LocalViewerBack = compositionLocalOf<(() -> Unit)?> { null }
+
+@Composable
+private fun ViewerFrame(
+    viewers: CanvasDocumentViewers,
+    id: CanvasDocumentViewerId,
+    select: (CanvasDocumentViewerId) -> Unit,
+    chromeTopInset: Dp,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val compact = LocalLettaHost.current.input == LettaInput.Touch && CanvasLayout.AUTO.resolve(maxWidth) == CanvasLayout.COMPACT
+        if (compact && id != CanvasDocumentViewerId.CANVAS) {
+            val safe = WindowInsets.safeDrawing.union(LocalCanvasImeInsets.current ?: WindowInsets.ime)
+                .union(WindowInsets(bottom = LocalCanvasChromeBottomInset.current))
+            Column(
+                Modifier.fillMaxSize().windowInsetsPadding(safe).padding(top = chromeTopInset),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CanvasDocumentViewerToggle(viewers, id, select, compact = true)
+                CompositionLocalProvider(LocalViewerBack provides { select(CanvasDocumentViewerId.CANVAS) }) { content() }
+            }
+        } else {
+            content()
+            CanvasDocumentViewerToggle(
+                viewers, id, select,
+                Modifier.align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                    .padding(top = chromeTopInset + VIEWER_TOGGLE_TOP_OFFSET),
+                compact,
+            )
+        }
     }
 }
 
@@ -103,14 +139,16 @@ private fun CanvasDocumentViewerToggle(
     selectedId: CanvasDocumentViewerId,
     onSelect: (CanvasDocumentViewerId) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
+    val target = if (compact) LettaControlTokens.minTouchTarget else Dp.Unspecified
     LettaChipTabRow(modifier = modifier.testTag(CANVAS_VIEWER_TOGGLE_TAG)) {
         viewers.all.forEach { viewer ->
             LettaChipTab(
                 text = viewer.label(),
                 active = selectedId == viewer.id,
                 onClick = { onSelect(viewer.id) },
-                modifier = Modifier.testTag(canvasViewerOptionTag(viewer.id)),
+                modifier = Modifier.sizeIn(minWidth = target, minHeight = target).testTag(canvasViewerOptionTag(viewer.id)),
             )
         }
     }
