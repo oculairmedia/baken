@@ -17,11 +17,11 @@ class CanvasThemePolicyTest {
         val marked = CanvasOpProjector.project("", listOf(policy))
         assertTrue("_followTheme" in marked)
         val legacy = CanvasOpProjector.stripMetadataForDrawBox(Json.parseToJsonElement(marked).jsonObject)
-        assertEquals(Json.parseToJsonElement(CanvasThemeFixture.LEGACY), legacy)
+        assertEquals(Json.parseToJsonElement(CanvasThemeFixture.LEGACY).jsonObject, legacy)
         val white = CanvasOp.SetBackgroundOp("white", "a", 2L, "#ffffffff")
         assertFalse("_followTheme" in CanvasOpProjector.project(marked, listOf(white)))
-        for (legacy in listOf("", CanvasThemeFixture.LEGACY, CanvasThemeFixture.OMITTED)) {
-            assertFalse("_followTheme" in CanvasOpProjector.project(legacy, listOf(stroke("old"))))
+        for (saved in listOf("", CanvasThemeFixture.LEGACY, CanvasThemeFixture.OMITTED)) {
+            assertFalse("_followTheme" in CanvasOpProjector.project(saved, listOf(stroke("old"))))
         }
     }
 
