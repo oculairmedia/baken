@@ -358,6 +358,30 @@ class CanvasTouchGesturesUiTest {
     }
 
     @Test
+    fun replacingPinchFingerDoesNotMoveBoard() = runComposeUiTest {
+        val controller = DrawBoxController(Reducer(UseCase()))
+        val node = board(controller, true)
+        node.performTouchInput {
+            down(0, Offset(150f, 160f))
+            down(1, Offset(250f, 160f))
+            down(2, Offset(400f, 260f))
+        }
+        val before = controller.state.value.viewport
+        node.performTouchInput { up(0) }
+        assertEquals(before, controller.state.value.viewport)
+        node.performTouchInput {
+            updatePointerTo(1, Offset(270f, 160f))
+            updatePointerTo(2, Offset(420f, 260f))
+            move()
+        }
+        assertEquals(before.offset + Offset(20f, 0f), controller.state.value.viewport.offset)
+        node.performTouchInput {
+            up(1)
+            up(2)
+        }
+    }
+
+    @Test
     fun twoFingersNavigateOverSelectedShapeThenOneCanResize() = runComposeUiTest {
         val controller = DrawBoxController(Reducer(UseCase()))
         val node = board(controller, true, box("a", area))
