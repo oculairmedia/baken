@@ -21,7 +21,10 @@ class CanvasBackgroundSyncTest {
     }
 
     private suspend fun session(id: String, transport: CanvasSyncTransport? = null) =
-        CanvasSession.create(InMemoryCanvasDocumentStore(), CanvasCreateOptions(title = "t", canvasId = CanvasId(id), syncTransport = transport))
+        CanvasSession.create(
+            InMemoryCanvasDocumentStore(),
+            CanvasCreateOptions(title = "t", canvasId = CanvasId(id), syncTransport = transport),
+        )
 
     /** What the relay does to an op between two apps: encode it on one side, decode it on the other. */
     private fun overTheWire(op: CanvasOp): CanvasOp {

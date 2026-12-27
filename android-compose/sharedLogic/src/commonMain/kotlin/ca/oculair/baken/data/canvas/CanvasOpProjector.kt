@@ -258,7 +258,8 @@ object CanvasOpProjector {
         val atLamport = runCatching { existing?.get(LAMPORT)?.jsonPrimitive?.long }.getOrNull()
         val atActor = runCatching { existing?.get(ACTOR)?.jsonPrimitive?.content }.getOrNull().orEmpty()
         val atOpId = runCatching { existing?.get(OP_ID)?.jsonPrimitive?.content }.getOrNull().orEmpty()
-        if (!wins(WriterProvenance(op.lamport, op.actorId, op.opId), atLamport?.let { WriterProvenance(it, atActor, atOpId) })) return sceneJson
+        val priorWriter = atLamport?.let { WriterProvenance(it, atActor, atOpId) }
+        if (!wins(WriterProvenance(op.lamport, op.actorId, op.opId), priorWriter)) return sceneJson
         val entry = buildJsonObject {
             put(BINDING_VALUE, json.encodeToJsonElement(CanvasArrowBinding.serializer(), op.binding))
             put(LAMPORT, JsonPrimitive(op.lamport))
@@ -301,7 +302,8 @@ object CanvasOpProjector {
         val atLamport = runCatching { existing?.get(LAMPORT)?.jsonPrimitive?.long }.getOrNull()
         val atActor = runCatching { existing?.get(ACTOR)?.jsonPrimitive?.content }.getOrNull().orEmpty()
         val atOpId = runCatching { existing?.get(OP_ID)?.jsonPrimitive?.content }.getOrNull().orEmpty()
-        if (!wins(WriterProvenance(op.lamport, op.actorId, op.opId), atLamport?.let { WriterProvenance(it, atActor, atOpId) })) return sceneJson
+        val priorWriter = atLamport?.let { WriterProvenance(it, atActor, atOpId) }
+        if (!wins(WriterProvenance(op.lamport, op.actorId, op.opId), priorWriter)) return sceneJson
         val entry = buildJsonObject {
             put(BINDING_VALUE, JsonPrimitive(op.shapeId.orEmpty()))
             put(LAMPORT, JsonPrimitive(op.lamport))
