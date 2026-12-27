@@ -36,9 +36,10 @@ internal fun CanvasBoardUi.acknowledgeDrawing(elements: List<Element>, backgroun
 /** Records the drawing actually imported, including DrawBox's defaults and normalization. */
 internal suspend fun CanvasBoard.acceptDrawingBaseline() {
     val drawing = draft()
+    // Undo can move the history cursor while serialization runs. Only storage tracks the captured draft.
+    ui.historyElements = drawing.elements
     ui.drawingBaseline = withContext(Dispatchers.Default) { DrawingBaseline(drawing.serializeDrawing(), drawing.followsTheme) }
     ui.importedDrawing = drawing.elements to drawing.bgColor
-    ui.historyElements = drawing.elements
     // Opening shows a scene the session already holds, so there is nothing of the drawing to save.
     ui.acknowledgedDrawing = drawing
 }
