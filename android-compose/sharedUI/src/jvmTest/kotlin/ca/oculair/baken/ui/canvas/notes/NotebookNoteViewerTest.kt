@@ -3,7 +3,9 @@
 package ca.oculair.baken.ui.canvas.notes
 
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.dp
@@ -54,7 +56,7 @@ class NotebookNoteViewerTest {
     @Test
     fun compactViewersReserveChromeAndKeyboard() = runComposeUiTest {
         val keyboard = mutableStateOf(false)
-        mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), keyboard = keyboard)
+        mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), host = LettaHost.Touch, size = PHONE, keyboard = keyboard)
         onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
         onNodeWithTag(MARKDOWN).assertTextContains("original").performTextReplacement("kept")
         for (open in listOf(false, true)) {
@@ -76,18 +78,39 @@ class NotebookNoteViewerTest {
     }
 
     @Test
-    fun missingSnapshotRetriesIntoAnEditableEmptyNote() = runComposeUiTest {
-        val backend = ViewerTestBackend().apply { missing = true }
-        mount(backend, FixedIdentity(NOTEBOOK))
-        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
-        onNodeWithTag(NOTEBOOK_NOTE_FAILED_TAG).assertExists()
-        onNodeWithTag(MARKDOWN).assertDoesNotExist()
-        runOnIdle {
-            backend.missing = false
-            backend.source = backend.source.copy(markdown = "")
+    fun missingSnapshotRetriesIntoAnEditableEmptyNote() {
+        for ((host, size) in listOf(LettaHost.Touch to PHONE, LettaHost.Pointer to WIDE)) {
+            runComposeUiTest {
+                val backend = ViewerTestBackend().apply { missing = true }
+                mount(backend, FixedIdentity(NOTEBOOK), host = host, size = size)
+                onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+                onNodeWithTag(NOTEBOOK_NOTE_FAILED_TAG).assertExists()
+                onNodeWithTag(MARKDOWN).assertDoesNotExist()
+                runOnIdle {
+                    backend.missing = false
+                    backend.source = backend.source.copy(markdown = "")
+                }
+                onNodeWithText("Retry").performClick()
+                onNodeWithTag(MARKDOWN).performTextReplacement("first").assertTextContains("first")
+            }
         }
-        onNodeWithText("Retry").performClick()
-        onNodeWithTag(MARKDOWN).performTextReplacement("first").assertTextContains("first")
+    }
+
+    @Test
+    fun wideViewersKeepFloatingTabsAndLabeledEditor() {
+        for (host in listOf(LettaHost.Pointer, LettaHost.Touch)) {
+            runComposeUiTest {
+                mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), host = host, size = WIDE)
+                onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+                onNodeWithTag("note-bar").assertDoesNotExist()
+                val tabs = onNodeWithTag("canvas-viewer-toggle").getUnclippedBoundsInRoot()
+                val title = onNodeWithText("Plan").getUnclippedBoundsInRoot()
+                val label = onNodeWithText("Markdown", useUnmergedTree = true).getUnclippedBoundsInRoot()
+                val field = onNodeWithTag(MARKDOWN).assertTextContains("original").getUnclippedBoundsInRoot()
+                assertTrue(title.bottom <= tabs.top && tabs.bottom < field.bottom)
+                assertTrue(title.bottom <= label.top && field.top <= label.bottom && label.bottom < field.bottom)
+            }
+        }
     }
 
     @Test
@@ -235,7 +258,9 @@ class NotebookNoteViewerTest {
         backend: ViewerTestBackend,
         identity: CanvasNotebookIdentity,
         shown: MutableState<Boolean> = mutableStateOf(true),
-        keyboard: MutableState<Boolean> = mutableStateOf(false),
+        host: LettaHost? = null,
+        size: DpSize = WIDE,
+        keyboard: MutableState<Boolean>? = null,
     ): CanvasDocumentViewerRegistry {
         val session = runBlocking {
             CanvasSession.create(
@@ -247,11 +272,14 @@ class NotebookNoteViewerTest {
         setContent {
             MaterialTheme {
                 ProvideCanvasDocumentViewerRegistry(registry) {
-                    CompositionLocalProvider(
-                        LocalLettaHost provides LettaHost.Touch,
-                        LocalCanvasImeInsets provides WindowInsets(top = 28.dp, bottom = if (keyboard.value) 240.dp else 0.dp),
+                    if (host == null) {
+                        if (shown.value) CanvasDocumentViewerHost(session, Modifier.fillMaxSize()) { Text("Board", it.testTag(BOARD)) }
+                    } else CompositionLocalProvider(
+                        LocalLettaHost provides host,
+                        LocalCanvasImeInsets provides WindowInsets(top = 28.dp, bottom = if (keyboard?.value == true) 240.dp else 0.dp),
                     ) {
-                        if (shown.value) CanvasDocumentViewerHost(session, Modifier.size(360.dp, 640.dp), chromeTopInset = 60.dp) {
+                        val header = if (size == PHONE) 60.dp else 0.dp
+                        if (shown.value) CanvasDocumentViewerHost(session, Modifier.size(size), chromeTopInset = header) {
                             Text("Board", it.testTag(BOARD))
                         }
                     }
@@ -297,6 +325,8 @@ class NotebookNoteViewerTest {
     }
 
     private companion object {
+        val PHONE = DpSize(360.dp, 640.dp)
+        val WIDE = DpSize(1000.dp, 700.dp)
         val CANVAS = CanvasId("canvas-note-viewer-test")
         val NOTEBOOK = NotebookDocumentId("00112233445566778899aabbccddeeff")
         const val MARKDOWN = "notebook-note-markdown"
