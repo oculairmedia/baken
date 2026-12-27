@@ -141,11 +141,15 @@ The `canvas.*` tools an agent sees are defined once in `CanvasToolContract` and 
 A missing or false flag means fixed colour. Legacy scenes missing `bgColor`
 use white. Headless exports and older readers use the concrete fallback.
 
-A pristine board previews the theme without writing. Its first content edit
-batches `set_background` (`followTheme: true`, `colorHex: "#ffffffff"`) with
-that edit, or sets the marker on a first replacement. Replay does not infer
-policy. Initialisation is not an undo step.
+A pristine board previews the theme without writing. `CanvasDocument.themeCreation`
+is absent on old documents, empty on a new blank document and then the id of
+its first content operation. A local-only board projects the policy locally.
+A client publishing that id can send `Publish.createWithTheme=true`. Replays
+and snapshot seeds never infer intent from an empty local scene.
 
-An explicit choice, even white, clears the marker. Agent replacements that
-omit `bgColor` retain theme mode on pristine or already marked boards.
-See `CanvasThemeFixture` for examples.
+The host accepts intent only on an empty log. `followTheme=true` goes on
+that first entry, its `Op` and `Ack`, not the operation itself. Absence means
+false. The operation, id, stamp and cursor count do not change. A peer that
+ignores the metadata draws the concrete colour. An explicit background wins
+regardless of arrival order. A replacement omitting the colour keeps the
+existing policy. See `CanvasThemeFixture` for examples.
