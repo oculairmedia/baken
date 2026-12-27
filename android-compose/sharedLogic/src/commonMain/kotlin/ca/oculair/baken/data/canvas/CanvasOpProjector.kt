@@ -250,16 +250,20 @@ object CanvasOpProjector {
         }.toMap()
     }
 
+    private fun winsEntry(op: CanvasOp, existing: JsonObject?): Boolean {
+        val atLamport = runCatching { existing?.get(LAMPORT)?.jsonPrimitive?.long }.getOrNull()
+        val atActor = runCatching { existing?.get(ACTOR)?.jsonPrimitive?.content }.getOrNull().orEmpty()
+        val atOpId = runCatching { existing?.get(OP_ID)?.jsonPrimitive?.content }.getOrNull().orEmpty()
+        val priorWriter = atLamport?.let { WriterProvenance(it, atActor, atOpId) }
+        return wins(WriterProvenance(op.lamport, op.actorId, op.opId), priorWriter)
+    }
+
     /** LWW per connector, keyed by element id; an entry with both ends null is kept as the unbinding. */
     private fun setArrowBinding(sceneJson: String, op: CanvasOp.SetArrowBindingOp): String {
         val parsed = parseScene(sceneJson)
         val table = runCatching { parsed[ARROW_BINDINGS]?.jsonObject }.getOrNull().orEmpty()
         val existing = table[op.elementId]?.let { runCatching { it.jsonObject }.getOrNull() }
-        val atLamport = runCatching { existing?.get(LAMPORT)?.jsonPrimitive?.long }.getOrNull()
-        val atActor = runCatching { existing?.get(ACTOR)?.jsonPrimitive?.content }.getOrNull().orEmpty()
-        val atOpId = runCatching { existing?.get(OP_ID)?.jsonPrimitive?.content }.getOrNull().orEmpty()
-        val priorWriter = atLamport?.let { WriterProvenance(it, atActor, atOpId) }
-        if (!wins(WriterProvenance(op.lamport, op.actorId, op.opId), priorWriter)) return sceneJson
+        if (!winsEntry(op, existing)) return sceneJson
         val entry = buildJsonObject {
             put(BINDING_VALUE, json.encodeToJsonElement(CanvasArrowBinding.serializer(), op.binding))
             put(LAMPORT, JsonPrimitive(op.lamport))
@@ -299,11 +303,7 @@ object CanvasOpProjector {
         val parsed = parseScene(sceneJson)
         val table = runCatching { parsed[LABEL_OWNERS]?.jsonObject }.getOrNull().orEmpty()
         val existing = table[op.documentId]?.let { runCatching { it.jsonObject }.getOrNull() }
-        val atLamport = runCatching { existing?.get(LAMPORT)?.jsonPrimitive?.long }.getOrNull()
-        val atActor = runCatching { existing?.get(ACTOR)?.jsonPrimitive?.content }.getOrNull().orEmpty()
-        val atOpId = runCatching { existing?.get(OP_ID)?.jsonPrimitive?.content }.getOrNull().orEmpty()
-        val priorWriter = atLamport?.let { WriterProvenance(it, atActor, atOpId) }
-        if (!wins(WriterProvenance(op.lamport, op.actorId, op.opId), priorWriter)) return sceneJson
+        if (!winsEntry(op, existing)) return sceneJson
         val entry = buildJsonObject {
             put(BINDING_VALUE, JsonPrimitive(op.shapeId.orEmpty()))
             put(LAMPORT, JsonPrimitive(op.lamport))
