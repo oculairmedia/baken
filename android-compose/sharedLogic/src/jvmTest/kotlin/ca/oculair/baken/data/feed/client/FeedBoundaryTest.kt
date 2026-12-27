@@ -58,12 +58,16 @@ class FeedBoundaryTest {
     )
 
     @Test
-    fun disjointSnapshotChangesArchiveExactlyOnce() = runTest { recover(shared = false) }
+    fun disjointSnapshotChangesArchiveExactlyOnce() = runTest {
+        assertEquals((19 downTo 1).toList(), recover(shared = false))
+    }
 
     @Test
-    fun oneSharedKeyDoesNotResurrectRewrittenHistory() = runTest { recover(shared = true) }
+    fun oneSharedKeyDoesNotResurrectRewrittenHistory() = runTest {
+        assertEquals(listOf(21, 20, 3), recover(shared = true))
+    }
 
-    private suspend fun TestScope.recover(shared: Boolean) {
+    private suspend fun TestScope.recover(shared: Boolean): List<Int> {
         val host = RouterFeedHost(backgroundScope, retention = FeedRetention(maxEntriesPerConversation = 24))
         val phone = host.device("phone")
         val link = object : FeedLink by phone {
@@ -102,17 +106,14 @@ class FeedBoundaryTest {
         assertEquals(before + 1, source.metrics.value.publications)
         val frame = checkNotNull(frames.single())
         assertTrue(frame.settled !== old.settled)
-        if (shared) {
-            assertEquals(listOf(21, 20, 3), frame.live.numbers())
-        } else {
-            val live = frame.live.numbers()
-            assertTrue(live.size > 1 && live.last() > 3)
-            val presenter = RecordingPresenter<CanonicalTimelinePresentation.Row>(backgroundScope.coroutineContext)
-            backgroundScope.launch { frame.settled.collectLatest(presenter::collectFrom) }
-            runCurrent()
-            assertEquals(frame.live.last().messagesInOrder().first().id, archive.before)
-            assertEquals((19 downTo 1).toList(), live + presenter.snapshot().items.map { it.item }.numbers())
-        }
+        val live = frame.live.numbers()
+        if (shared) return live
+        assertTrue(live.size > 1 && live.last() > 3)
+        val presenter = RecordingPresenter<CanonicalTimelinePresentation.Row>(backgroundScope.coroutineContext)
+        backgroundScope.launch { frame.settled.collectLatest(presenter::collectFrom) }
+        runCurrent()
+        assertEquals(frame.live.last().messagesInOrder().first().id, archive.before)
+        return live + presenter.snapshot().items.map { it.item }.numbers()
     }
 
     private class History : TimelineTransport by unexpectedTimelineTransport() {
