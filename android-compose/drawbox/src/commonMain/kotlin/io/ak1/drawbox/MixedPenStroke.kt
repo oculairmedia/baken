@@ -16,7 +16,7 @@ internal class MixedPenStroke(private val state: () -> State, private val dispat
         if (!following && changes.none { it.type == PointerType.Touch }) return false
         val drawing = state()
         if (drawing.effectiveMode != Mode.PEN) {
-            if (following && !nib.pressed) finishSample(nib)
+            finishIfLifted(nib)
             return false
         }
         val viewport = drawing.viewport
@@ -28,6 +28,10 @@ internal class MixedPenStroke(private val state: () -> State, private val dispat
         finishSample(nib)
         changes.forEach { it.consume() }
         return true
+    }
+
+    private fun finishIfLifted(nib: PointerInputChange) {
+        if (following && !nib.pressed) finishSample(nib)
     }
 
     private fun finishSample(nib: PointerInputChange) {
