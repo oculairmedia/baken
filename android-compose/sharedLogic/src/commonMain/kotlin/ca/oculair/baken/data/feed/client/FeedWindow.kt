@@ -43,6 +43,7 @@ internal class FeedWindow {
         replaced: Boolean,
         compacted: Boolean,
     ): List<ChatRenderItem> {
+        disconnected = false
         if (replaced) {
             older = if (compacted) prefix(previous, projected) else emptyList()
             disconnected = (older.lastOrNull() ?: projected.lastOrNull())?.key != previous.lastOrNull()?.key

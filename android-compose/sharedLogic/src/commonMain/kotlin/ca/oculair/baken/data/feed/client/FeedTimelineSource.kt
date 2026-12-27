@@ -293,7 +293,7 @@ class FeedTimelineSource(
         val diff = FeedRowIdentity.reconcile(previous, next)
         image.rows = diff.rows
         mutableRows.value = diff.rows
-        if (!revoked) opening.update(mutablePresented, diff.rows, replaced && image.window.disconnected)
+        if (!revoked) opening.update(mutablePresented, diff.rows, image.window.disconnected)
         bump {
             it.copy(
                 publications = it.publications + 1,
