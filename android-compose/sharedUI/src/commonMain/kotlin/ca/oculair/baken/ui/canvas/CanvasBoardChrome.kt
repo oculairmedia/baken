@@ -186,6 +186,8 @@ private fun CanvasBoard.chooseBackground(color: androidx.compose.ui.graphics.Col
     )
     val choice = previous.copy(colorHex = color.toHexString(), followTheme = false)
     if (previous == choice) return
+    // Order pending ink before this choice without acknowledging it or forcing a write.
+    recordDrawingStep(controller.state.value.elements)
     ui.followsTheme = false
     controller.setBgColor(color)
     recordStep(ca.oculair.baken.data.canvas.CanvasHistory.Step.Documents(listOf(previous), listOf(choice), "background changed"))

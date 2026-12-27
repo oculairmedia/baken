@@ -105,13 +105,13 @@ private suspend fun CanvasBoard.writeDrawing(drawing: DrawingKey, baseline: Draw
     ui.lastExportedJson = json
     ui.lastDrawing = withContext(Dispatchers.Default) { CanvasWorkspaceSupport.drawingOf(json) }
     ui.importedDrawing = drawing.elements to drawing.bgColor
-    recordDrawingStep(drawing.elements)
+    if (controller.state.value.elements === drawing.elements) recordDrawingStep(drawing.elements)
 }
 
 private fun DrawingKey.serializeDrawing(): String = DrawingSerializer.serialize(PayLoad(bgColor = bgColor, elements = elements))
 
 /** A saved drawing change is one undo step, unless undo or redo made it. */
-private fun CanvasBoard.recordDrawingStep(elementsNow: List<Element>) {
+internal fun CanvasBoard.recordDrawingStep(elementsNow: List<Element>) {
     val shouldRecord = CanvasWorkspaceSupport.shouldRecordDrawingStep(ui.lastSavedElements, elementsNow, ui.applyingHistory)
     ui.lastSavedElements = elementsNow
     if (ui.applyingHistory) {

@@ -257,8 +257,11 @@ private suspend fun CanvasBoard.syncExternalRevision(doc: CanvasDocument?, lastI
         if (doc == null || doc.revision <= lastImportedRev) lastImportedRev else importLatestRevision(lastImportedRev)
     }
 
-private suspend fun CanvasBoard.updateBackgroundPolicy(result: ExternalSyncResult, latest: CanvasDocument?) {
-    val follows = latest?.themeCreation != null || (result.scene?.followsCanvasTheme() ?: return)
+internal suspend fun CanvasBoard.updateBackgroundPolicy(result: ExternalSyncResult, latest: CanvasDocument?) {
+    if (latest == null) return
+    // An acknowledgement can settle the preview without changing a byte of the drawing.
+    val follows = latest.themeCreation != null || latest.sceneJson.isBlank() ||
+        (result.scene ?: CanvasOpProjector.parseSceneOrNull(latest.sceneJson))?.followsCanvasTheme() == true
     if (follows == ui.followsTheme) return
     ui.followsTheme = follows
     // A policy-only revision (white to white) skips import, but still changes the baseline.
