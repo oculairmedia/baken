@@ -29,6 +29,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SidebarPageMeasureTest {
+    /** Widths of the fixture in dp. */
+    private class Widths(val viewport: Int = 300, val panel: Int = 100)
+
     @Test
     fun pageMeasuresOncePerSidebarToggle() = runComposeUiTest {
         val visible = mutableStateOf(false)
@@ -56,12 +59,12 @@ class SidebarPageMeasureTest {
     }
 
     @Composable
-    private fun Fixture(visible: Boolean, reduced: Boolean, probe: Modifier = Modifier, width: Int = 300, panel: Int = 100) {
-        Box(Modifier.size(width.dp, 300.dp).testTag("viewport")) {
+    private fun Fixture(visible: Boolean, reduced: Boolean, probe: Modifier = Modifier, widths: Widths = Widths()) {
+        Box(Modifier.size(widths.viewport.dp, 300.dp).testTag("viewport")) {
             SidebarPageLayout(
                 visible = visible,
                 reducedMotion = reduced,
-                sidebar = { Box(Modifier.size(panel.dp, 100.dp).testTag("panel")) },
+                sidebar = { Box(Modifier.size(widths.panel.dp, 100.dp).testTag("panel")) },
             ) {
                 Box(Modifier.weight(1f).then(probe).fillMaxSize().testTag("page"))
             }
@@ -161,7 +164,7 @@ class SidebarPageMeasureTest {
                 val probe = recordWidths(widths)
                 setContent {
                     CompositionLocalProvider(LocalDensity provides Density(scale)) {
-                        Fixture(visible.value, false, probe, width.value, panel = 101)
+                        Fixture(visible.value, false, probe, Widths(width.value, panel = 101))
                     }
                 }
                 checkPixelEdges()
