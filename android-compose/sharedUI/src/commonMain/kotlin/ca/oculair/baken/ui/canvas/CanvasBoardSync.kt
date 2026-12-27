@@ -193,7 +193,11 @@ private suspend fun CanvasBoard.openSession(s: CanvasSession) {
     // change to the drawing and reload the board.
     ui.lastDrawing = opened.drawing
     ui.lastSyncedScene = sessionJson
-    if (sessionJson.isNotBlank()) {
+    if (sessionJson.isBlank() && opened.parsed != null) {
+        // Start from the projector's empty drawing, not DrawBox defaults. Otherwise the first
+        // stroke projects onto a different background and its own echo clears undo history.
+        controller.importExternal(opened.parsed)
+    } else {
         importOpenedScene(opened, s, openStarted)
     }
     ui.importedRevision = lastImportedRev
@@ -219,7 +223,6 @@ private class OpenedScene(val json: String, val drawing: JsonObject?, val parsed
 private fun CanvasBoard.parseOpenedScene(sessionJson: String): OpenedScene {
     val root = CanvasOpProjector.parseSceneOrNull(sessionJson)
     val parsed = when {
-        sessionJson.isBlank() -> null
         root != null -> CanvasImageAssets.parse(kept.sceneGuard.drawable(root, sessionJson.length), host.assets)
         else -> CanvasImageAssets.parse(kept.sceneGuard.drawable(sessionJson), host.assets)
     }
