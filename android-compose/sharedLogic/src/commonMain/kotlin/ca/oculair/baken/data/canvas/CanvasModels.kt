@@ -18,6 +18,8 @@ data class CanvasDocument(
     val acl: CanvasAcl? = null,
     /** The first content op awaiting a host decision; absent otherwise. */
     val themeCreation: String? = null,
+    /** First relay edit already in this document. Replay may complete its log append, never project it twice. */
+    val appliedRelayOpId: String? = null,
 ) : DocumentSnapshot<CanvasId>
 
 /**
@@ -132,4 +134,21 @@ data class CanvasDocumentFrame(
     val y: Float,
     val width: Float,
     val height: Float,
+)
+
+internal fun newDocument(options: CanvasCreateOptions): CanvasDocument = CanvasDocument(
+    id = options.canvasId,
+    agentId = options.agentId,
+    conversationId = options.conversationId,
+    title = options.title,
+    revision = 1L,
+    sceneJson = options.initialSceneJson,
+    // A canvas is never created without an ACL: a null ACL reads as "unrestricted" to
+    // every mutation path, so an absent agent would otherwise leave the document open
+    // to any actor. The local user owns it; the creating agent, when known, may write.
+    acl = options.acl ?: CanvasAcl(
+        ownerUserId = CanvasSession.LOCAL_USER_ACTOR_ID,
+        writerAgentIds = options.agentId?.let { setOf(it) }.orEmpty(),
+    ),
+    updatedAtEpochMs = options.clock(),
 )
