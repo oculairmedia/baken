@@ -66,7 +66,7 @@ internal fun CanvasBoardSessionEffects(board: CanvasBoard) {
     LaunchedEffect(session, board.host.initialJson) { board.loadBoard() }
     // Autosave and viewer handoff use the same acknowledged drawing save. Both elements and
     // background colour are drawing edits; a tool or camera change is not.
-    LaunchedEffect(state.elements, state.bgColor, ui.initialLoadDone, session) { board.autosave() }
+    LaunchedEffect(state.elements, state.bgColor, ui.followsTheme, ui.initialLoadDone, session) { board.autosave() }
     // Images placed on this board, and those of boards made before it kept images as assets, are
     // moved into the asset store: their bytes stored once under their hash.
     LaunchedEffect(state.elements, board.host.assets, ui.initialLoadDone) { board.adoptImages() }
@@ -257,20 +257,29 @@ private suspend fun CanvasBoard.syncExternalRevision(doc: CanvasDocument?, lastI
         if (doc == null || doc.revision <= lastImportedRev) lastImportedRev else importLatestRevision(lastImportedRev)
     }
 
+private suspend fun CanvasBoard.updateBackgroundPolicy(result: ExternalSyncResult) {
+    val follows = result.scene?.followsCanvasTheme() ?: return
+    if (follows == ui.followsTheme) return
+    ui.followsTheme = follows
+    // A policy-only revision (white to white) skips import, but still changes the baseline.
+    if (!result.shouldImport) acceptDrawingBaseline()
+}
+
 private suspend fun CanvasBoard.importLatestRevision(lastImportedRev: Long): Long {
     // Preserve pending local edits before importing a remote drawing. While parsing off the
     // UI thread, another edit can arrive; retry with that edit saved before replacing state.
     while (true) {
         if (!flushDrawingLocked()) return lastImportedRev
         val drawing = controller.state.value
+        val follows = ui.followsTheme
         val latest = session?.document?.value
         val params = ExternalSyncParams(latest, lastImportedRev, ui.lastExportedJson, ui.lastDrawing, ui.lastSyncedScene)
         val evaluated = withContext(Dispatchers.Default) { evaluateExternal(params) } ?: return lastImportedRev
-        if (!drawing.matchesDrawing(controller.state.value)) continue
+        if (follows != ui.followsTheme || !drawing.matchesDrawing(controller.state.value)) continue
         val (result, parsedExternal) = evaluated
         ui.importedRevision = result.newImportedRev
         ui.lastSyncedScene = latest?.sceneJson
-        result.scene?.let { ui.followsTheme = it.followsCanvasTheme() }
+        updateBackgroundPolicy(result)
         if (result.shouldImport) {
             importExternalScene(ExternalScene(latest, result, parsedExternal), TimeSource.Monotonic.markNow())
             acceptDrawingBaseline()

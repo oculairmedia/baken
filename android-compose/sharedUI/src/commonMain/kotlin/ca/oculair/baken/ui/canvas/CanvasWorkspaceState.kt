@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.canvas
 
+import ca.oculair.baken.ui.canvas.lifetime.DrawingBaseline
+import ca.oculair.baken.ui.canvas.lifetime.DrawingKey
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
@@ -108,11 +110,11 @@ internal class CanvasBoardUi {
 
     // The drawing storage has taken: the very elements list that was saved and the background it
     // was saved with. A handoff or autosave has nothing to write while the controller holds these.
-    var acknowledgedDrawing: Pair<List<Element>, Color>? = null
+    var acknowledgedDrawing: DrawingKey? = null
 
     // The drawing a write is in flight for, so a flush for the same one waits on that write rather
     // than queue a duplicate of it behind the save mutex.
-    var pendingDrawingWrite: Pair<List<Element>, Color>? = null
+    var pendingDrawingWrite: DrawingKey? = null
 
     var lastExportedJson by mutableStateOf<String?>(null)
 
@@ -142,7 +144,7 @@ internal class CanvasBoardUi {
     // Serializes autosave, viewer handoff and remote imports. The baseline is the actual
     // DrawBox snapshot, so unrendered remote content can never become a local deletion.
     val drawingSaveMutex = Mutex()
-    var drawingBaseline: String? = null
+    var drawingBaseline: DrawingBaseline? = null
 
     // Connector snapping: Alt held (from the last pointer event) turns it off; while a line or
     // arrow is being drawn the nearest anchor to the pointer shows as a ring.
@@ -438,6 +440,7 @@ private fun rememberBoardWork(host: CanvasWorkspaceHost, ui: CanvasBoardUi, hist
             history = history,
             scope = scope,
             onApplyingHistory = { ui.applyingHistory = it },
+            onBackgroundPolicy = { ui.followsTheme = it },
             onStatusMessage = { ui.statusMessage = it },
         )
     }

@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.canvas
 
+import ca.oculair.baken.ui.canvas.lifetime.DrawingBaseline
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -172,28 +173,23 @@ internal fun CanvasBoard.backgroundActions(): CanvasBackgroundActions {
     return CanvasBackgroundActions(
         color = displayState.bgColor,
         onColor = { color ->
-            if (session == null) controller.setBgColor(color) else scope.launch { chooseBackground(color) }
+            if (session == null) controller.setBgColor(color) else chooseBackground(color)
         },
         pattern = docs.backgroundPattern,
         onPattern = { pattern -> chooseBackgroundPattern(pattern) },
     )
 }
 
-private suspend fun CanvasBoard.chooseBackground(color: androidx.compose.ui.graphics.Color) {
-    val active = session ?: return
-    if (!flushDrawing()) return
+private fun CanvasBoard.chooseBackground(color: androidx.compose.ui.graphics.Color) {
     val previous = CanvasOp.SetBackgroundOp(
         "", CanvasSession.LOCAL_USER_ACTOR_ID, 0L, controller.state.value.bgColor.toHexString(), ui.followsTheme,
     )
     val choice = previous.copy(colorHex = color.toHexString(), followTheme = false)
     if (previous == choice) return
-    val applied = runCatching { active.applyLocalStamped(listOf(choice)) }
-    if (applied.isSuccess) {
-        recordStep(ca.oculair.baken.data.canvas.CanvasHistory.Step.Documents(listOf(previous), listOf(choice), "background changed"))
-        ui.statusMessage = "Background changed"
-    } else {
-        ui.statusMessage = "Could not change background"
-    }
+    ui.followsTheme = false
+    controller.setBgColor(color)
+    recordStep(ca.oculair.baken.data.canvas.CanvasHistory.Step.Documents(listOf(previous), listOf(choice), "background changed"))
+    ui.statusMessage = "Background changed"
 }
 
 private fun CanvasBoard.chooseBackgroundPattern(pattern: CanvasBackgroundPattern) {
@@ -304,6 +300,7 @@ internal fun CanvasBoard.keepRestoredScene(restored: CanvasHistoryRestorer.Resto
     ui.lastSavedElements = restored.elements
     // The session wrote the restored scene itself, so the drawing on the board is already stored:
     // an autosave (or a handoff) would otherwise write it back over the peer as a new edit.
+    ui.drawingBaseline = DrawingBaseline(restored.cleanDrawing, ui.followsTheme)
     ui.acknowledgeDrawing(restored.elements, controller.state.value.bgColor)
 }
 

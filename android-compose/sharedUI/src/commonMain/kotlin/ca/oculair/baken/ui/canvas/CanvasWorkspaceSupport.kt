@@ -64,6 +64,7 @@ internal data class HistoryActionContext(
     val history: CanvasHistory,
     val scope: CoroutineScope,
     val onApplyingHistory: (Boolean) -> Unit,
+    val onBackgroundPolicy: (Boolean) -> Unit = {},
     val onStatusMessage: (String) -> Unit,
 )
 
@@ -337,6 +338,13 @@ internal object CanvasWorkspaceSupport {
     ) {
         val session = context.session ?: return
         val ops = if (direction.isRedo) step.redo else step.undo
+        // A background step changes the draft only. It must not bypass durable viewer handoff.
+        val background = ops.singleOrNull() as? ca.oculair.baken.data.canvas.CanvasOp.SetBackgroundOp
+        if (background != null) {
+            context.onBackgroundPolicy(background.followTheme)
+            context.controller.setBgColor(checkNotNull(parseHexColor(background.colorHex)))
+            return
+        }
         context.scope.launch {
             context.onApplyingHistory(true)
             val applied = runCatching { session.applyLocalStamped(ops) }
