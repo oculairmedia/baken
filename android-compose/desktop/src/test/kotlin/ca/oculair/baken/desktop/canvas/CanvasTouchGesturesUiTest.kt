@@ -368,6 +368,43 @@ class CanvasTouchGesturesUiTest {
     }
 
     @Test
+    fun pressingNoteStopsShapeFling() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        verifyCardStopsShapeFling(Target.NOTE)
+    }
+
+    @Test
+    fun pressingPluginStopsShapeFling() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        verifyCardStopsShapeFling(Target.PLUGIN)
+    }
+
+    private fun DesktopComposeUiTest.verifyCardStopsShapeFling(target: Target) {
+        val controller = DrawBoxController(Reducer(UseCase()))
+        val session = target.session()
+        setContent { CanvasWorkspace(controller = controller, session = session, layout = CanvasLayout.EXPANDED) }
+        settle()
+        val shapeArea = Rect(500f, 200f, 640f, 380f)
+        controller.onIntent(Intent.AddElement(box("flick", shapeArea)))
+        controller.setMode(Mode.SELECT)
+        controller.clearSelection()
+        settle()
+        val origin = onNodeWithContentDescription("Canvas board").fetchSemanticsNode().boundsInRoot.topLeft
+        mainClock.autoAdvance = false
+        TargetDrag(this, PointerType.Touch) {
+            origin + controller.state.value.viewport.worldToScreen(shapeArea.center)
+        }.drag()
+        val released = controller.state.value.viewport.offset.x
+        mainClock.advanceTimeBy(64L)
+        assertTrue(controller.state.value.viewport.offset.x > released)
+
+        val beforePress = controller.state.value.viewport
+        val card = origin + beforePress.worldToScreen(target.dragPoint(controller, session))
+        scene.sendPointerEvent(PointerEventType.Press, card, type = PointerType.Touch, timeMillis = 1200L)
+        mainClock.advanceTimeBy(96L)
+        assertEquals(beforePress, controller.state.value.viewport)
+        scene.sendPointerEvent(PointerEventType.Release, card, type = PointerType.Touch, timeMillis = 1296L)
+    }
+
+    @Test
     fun releasingTemporaryPanDoesNotJump() = runDesktopComposeUiTest(width = 1000, height = 800) {
         val controller = DrawBoxController(Reducer(UseCase()))
         val origin = board(controller, true).fetchSemanticsNode().boundsInRoot.topLeft
