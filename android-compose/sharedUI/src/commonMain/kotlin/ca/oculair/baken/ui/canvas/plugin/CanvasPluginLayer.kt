@@ -120,7 +120,11 @@ fun CanvasPluginLayer(
                     element = element,
                     board = board,
                     viewport = viewportOf,
-                    state = PluginHostState(selected = element.id == selection.selectedId, eraseMode = selection.eraseMode, onSelect = select.select),
+                    state = PluginHostState(
+                        selected = element.id == selection.selectedId,
+                        eraseMode = selection.eraseMode,
+                        onSelect = select.select,
+                    ),
                 )
             }
         }

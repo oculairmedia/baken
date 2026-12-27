@@ -520,6 +520,7 @@ fun DrawBox(
                     var multi = false
                     // A pinch ended with a finger still down: the throw waits for that finger.
                     var awaitingLastLift = false
+                    var mixedStroke = false
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         // Any new touch catches a coasting board.
@@ -527,7 +528,26 @@ fun DrawBox(
                             pinchFling.stop()
                             wheelFling.stop()
                         }
-                        val pressed = event.changes.filter { it.pressed }
+                        // Compose drag detectors follow the first pointer and hand off on up.
+                        // In mixed pen input neither is safe: follow the nib through its own up.
+                        val nib = event.changes.firstOrNull {
+                            it.type == PointerType.Stylus && (it.pressed || it.previousPressed)
+                        }
+                        if (nib != null && stateNow().effectiveMode == Mode.PEN &&
+                            (mixedStroke || event.changes.any { it.type == PointerType.Touch })
+                        ) {
+                            val viewport = stateNow().viewport
+                            val down = press.down?.takeIf { it.id == nib.id } ?: nib
+                            if (!mixedStroke && (!dragInProgress || !nib.previousPressed)) {
+                                latestOnIntent(Intent.InsertNewPath(viewport.screenToWorld(down.position)))
+                            }
+                            latestOnIntent(Intent.UpdateLatestPath(viewport.screenToWorld(nib.position), nib.pressureMultiplier()))
+                            mixedStroke = nib.pressed
+                            if (!mixedStroke) latestOnIntent(Intent.EndTransform)
+                            event.changes.forEach { it.consume() }
+                            continue
+                        }
+                        val pressed = event.changes.filter { it.pressed && it.type == PointerType.Touch }
                         if (pressed.size >= 2) {
                             if (pressed.all { it.isConsumed }) continue
                             val p1 = pressed[0].position

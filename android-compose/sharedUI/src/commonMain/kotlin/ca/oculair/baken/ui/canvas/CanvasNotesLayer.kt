@@ -423,7 +423,9 @@ private fun CanvasNoteCard(
                         // while active and everything else in the bar at the top of the board.
                         val groupDrag = selection.onGroupDrag
                         val groupDragEnd = selection.onGroupDragEnd
-                        val onMove: (Offset) -> Unit = if (groupDrag != null) groupDrag else { delta -> frame = frame.copy(x = frame.x + delta.x, y = frame.y + delta.y) }
+                        val onMove: (Offset) -> Unit = if (groupDrag != null) groupDrag else { delta ->
+                            frame = frame.copy(x = frame.x + delta.x, y = frame.y + delta.y)
+                        }
                         val onMoveEnd: () -> Unit = if (groupDragEnd != null) groupDragEnd else ::commit
                         if (!plain) NoteHandleBar(
                             title = document.title,

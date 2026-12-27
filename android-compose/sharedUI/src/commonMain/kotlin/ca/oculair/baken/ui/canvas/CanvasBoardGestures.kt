@@ -179,7 +179,7 @@ private suspend fun AwaitPointerEventScope.awaitTapUp(down: PointerInputChange, 
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         if (consume) event.changes.forEach { it.consume() }
-        if (event.changes.count { it.pressed } > 1) return null
+        if (event.changes.any { it.type == PointerType.Stylus } || event.changes.count { it.pressed } > 1) return null
         val change = event.changes.firstOrNull { it.id == down.id } ?: return null
         if (movedPastSlop(change, down)) return null
         if (!change.pressed) return change
@@ -252,18 +252,25 @@ internal fun Modifier.touchNavigation(controller: DrawBoxController, card: Mutab
     }.pointerInput(controller) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (down.type == PointerType.Touch) trackPinch(controller, fling)
+            trackPinch(controller, fling, down.type == PointerType.Stylus)
         }
     }
 }
 
 /** Siblings (drawing, notes and plugins) may each receive only one of the two fingers. */
-private suspend fun AwaitPointerEventScope.trackPinch(controller: DrawBoxController, fling: PanFling) {
+private suspend fun AwaitPointerEventScope.trackPinch(controller: DrawBoxController, fling: PanFling, penFirst: Boolean) {
+    var pen = penFirst
     var multi = false
     var distance = 0f
     var center = Offset.Zero
     do {
         val event = awaitPointerEvent(PointerEventPass.Initial)
+        if (pen || event.changes.any { it.type == PointerType.Stylus && it.pressed }) {
+            pen = true
+            event.changes.forEach { if (it.type == PointerType.Touch) it.consume() }
+            if (event.changes.none { it.pressed }) return
+            continue
+        }
         val fingers = event.changes.filter { it.pressed && it.type == PointerType.Touch }
         if (fingers.size >= 2) {
             val a = fingers[0]
@@ -285,7 +292,7 @@ private suspend fun AwaitPointerEventScope.trackPinch(controller: DrawBoxControl
         }
         if (multi) event.changes.forEach { it.consume() }
         if (multi && fingers.isEmpty()) fling.release(event.changes.first().uptimeMillis)
-    } while (fingers.isNotEmpty())
+    } while (event.changes.any { it.pressed })
 }
 
 /**
@@ -297,6 +304,7 @@ private suspend fun AwaitPointerEventScope.panWithOneFinger(down: PointerInputCh
     var panning = false
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
+        if (event.changes.any { it.type == PointerType.Stylus }) return
         val pressed = event.changes.filter { it.pressed }
         if (pressed.isEmpty() && panning) {
             event.changes.forEach { it.consume() }
