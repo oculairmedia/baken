@@ -337,6 +337,27 @@ class CanvasTouchGesturesUiTest {
     }
 
     @Test
+    fun releasingTemporaryPanDoesNotJump() = runDesktopComposeUiTest(width = 1000, height = 800) {
+        val controller = DrawBoxController(Reducer(UseCase()))
+        val origin = board(controller, true).fetchSemanticsNode().boundsInRoot.topLeft
+        fun send(event: PointerEventType, x: Float, time: Long) {
+            scene.sendPointerEvent(event, origin + Offset(x, 200f), type = PointerType.Mouse, timeMillis = time)
+        }
+        controller.onIntent(Intent.SetTempPan(true))
+        waitForIdle()
+        send(PointerEventType.Press, 200f, 1000L)
+        send(PointerEventType.Move, 250f, 1016L)
+        send(PointerEventType.Move, 270f, 1032L)
+        val before = controller.state.value.viewport.offset
+        assertTrue(before.x > 0f)
+        controller.onIntent(Intent.SetTempPan(false))
+        waitForIdle()
+        send(PointerEventType.Move, 282f, 1048L)
+        assertEquals(before + Offset(12f, 0f), controller.state.value.viewport.offset)
+        send(PointerEventType.Release, 282f, 1064L)
+    }
+
+    @Test
     fun twoFingersNavigateOverSelectedShapeThenOneCanResize() = runComposeUiTest {
         val controller = DrawBoxController(Reducer(UseCase()))
         val node = board(controller, true, box("a", area))
