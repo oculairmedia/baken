@@ -74,7 +74,7 @@ import androidx.compose.ui.semantics.Role
  * Lower [rank] is nearer rest; a mascot whose requested seat goes away settles into its
  * lowest-ranked seat.
  */
-enum class MascotStage(internal val rank: Int) {
+internal enum class MascotStage(internal val rank: Int) {
     /** A fresh conversation's greeting: the agent at hero size, the page itself. Rest while it shows. */
     WELCOME_HERO(0),
     COMPOSER_COMPANION(1),
@@ -304,7 +304,7 @@ class MascotTransport(
      * (0..1, how fast it came in). The hook the mascot director calls its
      * landing reaction from; null tells no one.
      */
-    var motionListener: MascotMotionListener? = null
+    internal var motionListener: MascotMotionListener? = null
 
     /**
      * True once the mascot director writes the body's motion to a rig that animates it itself
@@ -324,7 +324,7 @@ class MascotTransport(
     fun bodyOf(agent: AgentId): MascotBody? = flights.values.firstOrNull { it.shownAgent == agent.value }?.body
 
     /** Sends [agentId]'s mascot to [stage]. It goes as soon as that stage has a seat and comes back to rest when the seat leaves. */
-    fun transportTo(agentId: String, stage: MascotStage) {
+    internal fun transportTo(agentId: String, stage: MascotStage) {
         requested[agentId] = stage
     }
 
@@ -343,7 +343,7 @@ class MascotTransport(
     }
 
     /** Where [agentId] stands right now, or null when it has no seat anywhere. */
-    fun activeStage(agentId: String): MascotStage? {
+    internal fun activeStage(agentId: String): MascotStage? {
         val seated = seats.keys.filter { it.agentId == agentId }.map { it.stage }.toSet()
         return activeStage(seated = seated, requested = requested[agentId])
     }
@@ -368,7 +368,7 @@ class MascotTransport(
 
     companion object {
         /** The rule, on its own so it can be tested: the requested stage while it is seated, else rest (the lowest rank present). */
-        fun activeStage(seated: Set<MascotStage>, requested: MascotStage?): MascotStage? {
+        internal fun activeStage(seated: Set<MascotStage>, requested: MascotStage?): MascotStage? {
             return requested?.takeIf { it in seated } ?: seated.minByOrNull { it.rank }
         }
     }
@@ -694,7 +694,7 @@ private fun MascotEditBadge(onEdit: () -> Unit, modifier: Modifier) {
 private val EDIT_BADGE_SIZE = LettaDimens.Space.xl
 
 /** Hears the transport's motion events; the mascot director's hook. */
-fun interface MascotMotionListener {
+internal fun interface MascotMotionListener {
     /** [agent]'s character landed at a seat, with [impact] 0..1 (how fast it came in). */
     fun onLanded(agent: AgentId, impact: Float)
 }

@@ -25,13 +25,13 @@ fun chatModelOptions(availableModels: List<LlmModel>): List<Pair<String, String>
  * efforts by selection value (empty where the backend cannot send an effort, so no effort chip
  * shows); [current] is the selected conversation's effort, this session's pick else the host's.
  */
-data class ChatModelEfforts(
+internal data class ChatModelEfforts(
     val byValue: Map<String, List<String>> = emptyMap(),
     val current: String? = null,
 )
 
 /** Everything [chatModelEfforts] reads, at one instant. */
-data class ChatModelEffortInputs(
+internal data class ChatModelEffortInputs(
     val models: List<LlmModel>,
     /** The host catalog's rows (`model.list`), which advertise each model's efforts. */
     val catalog: List<CatalogModel>,
@@ -42,7 +42,7 @@ data class ChatModelEffortInputs(
 )
 
 /** Each option's efforts (by selection value) and the conversation's effort. */
-fun chatModelEfforts(inputs: ChatModelEffortInputs): ChatModelEfforts {
+internal fun chatModelEfforts(inputs: ChatModelEffortInputs): ChatModelEfforts {
     if (!inputs.supported) return ChatModelEfforts()
     val byValue = inputs.models.mapNotNull { model ->
         reasoningEffortsOf(inputs.catalog, model).takeIf { it.isNotEmpty() }
@@ -55,7 +55,7 @@ fun chatModelEfforts(inputs: ChatModelEffortInputs): ChatModelEfforts {
  * The composer model chip. The chip's label is either a display label or (after a switch) the
  * selection value, so the current option is matched on either.
  */
-fun chatModelUiState(
+internal fun chatModelUiState(
     label: String,
     modelOptions: List<Pair<String, String>>,
     efforts: ChatModelEfforts = ChatModelEfforts(),

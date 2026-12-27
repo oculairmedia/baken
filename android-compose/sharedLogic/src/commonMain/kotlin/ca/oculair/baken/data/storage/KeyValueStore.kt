@@ -22,7 +22,7 @@ interface KeyValueStore {
 }
 
 /** A [KeyValueStore] in memory, for tests and hosts without storage. */
-class InMemoryKeyValueStore : KeyValueStore {
+internal class InMemoryKeyValueStore : KeyValueStore {
     private val mutex = Mutex()
     private val values = mutableMapOf<String, String>()
 

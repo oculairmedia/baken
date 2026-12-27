@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * lines it added and removed on the line (its [ToolStepLine.changes]), opening to the change: the result's unified diff when the
  * tool returned one, else the patch it applied, else what was replaced and what replaced it.
  */
-object EditToolPresenter : ToolPresenter {
+internal object EditToolPresenter : ToolPresenter {
     override val id: String = "edit"
 
     override val matcher: ToolMatcher =

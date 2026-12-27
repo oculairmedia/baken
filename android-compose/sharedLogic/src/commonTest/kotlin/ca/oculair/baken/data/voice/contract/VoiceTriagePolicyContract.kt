@@ -17,7 +17,7 @@ import io.kotest.property.checkAll
  * answer degrades to a plain answer; a call is never proposed while live calls are unavailable; a decision always exists for
  * any probabilities; and every outcome that the loop can act on maps to a loop decision.
  */
-abstract class VoiceTriagePolicyContract(newPolicy: () -> VoiceTriagePolicy, scoreIds: List<String>) : FunSpec({
+internal abstract class VoiceTriagePolicyContract(newPolicy: () -> VoiceTriagePolicy, scoreIds: List<String>) : FunSpec({
     val probability = Arb.int(0..PROBABILITY_STEPS).map { VoiceProbability(it.toDouble() / PROBABILITY_STEPS) }
 
     fun answered(values: List<VoiceProbability>) = VoiceJudgement.Answered(scoreIds.zip(values).toMap())

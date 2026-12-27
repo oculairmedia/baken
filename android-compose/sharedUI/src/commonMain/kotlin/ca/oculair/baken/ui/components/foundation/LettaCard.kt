@@ -66,7 +66,7 @@ fun LettaCard(
  * with no border, on the panel corner ([LettaShapes.panel]) so it nests inside the card's larger one.
  */
 @Composable
-fun LettaNestedCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun LettaNestedCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
         modifier = modifier,
         shape = LettaShapes.panel,

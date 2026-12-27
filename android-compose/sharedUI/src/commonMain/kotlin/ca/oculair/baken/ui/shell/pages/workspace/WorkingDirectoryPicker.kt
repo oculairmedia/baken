@@ -109,7 +109,7 @@ data class WorkingDirectoryPickerHost(
 )
 
 /** Test tags of the working-directory picker. */
-object WorkingDirectoryPickerTags {
+internal object WorkingDirectoryPickerTags {
     const val ROOT = "cwd-picker"
     const val CLOSE = "cwd-picker-close"
     const val PATH = "cwd-picker-path"
@@ -151,9 +151,11 @@ fun WorkingDirectoryPicker(
 }
 
 @Composable
-private fun ColumnScope.PickerContent(state: WorkingDirectoryPickerState, actions: WorkingDirectoryPickerActions, host: WorkingDirectoryPickerHost) {
+private fun ColumnScope.PickerContent(state: WorkingDirectoryPickerState,
+    actions: WorkingDirectoryPickerActions, host: WorkingDirectoryPickerHost) {
     Column(
-        modifier = Modifier.weight(1f, fill = false).fillMaxWidth().padding(bottom = LettaDimens.Space.lg).testTag(WorkingDirectoryPickerTags.ROOT),
+        modifier = Modifier.weight(1f, fill = false).fillMaxWidth()
+            .padding(bottom = LettaDimens.Space.lg).testTag(WorkingDirectoryPickerTags.ROOT),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {
         PickerHeader(onClose = actions::dismiss)
@@ -276,7 +278,8 @@ private fun NewFolderDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
     val valid = FolderName(name).isValid
     val buttons = LettaPaneButtons(
-        confirm = LettaPaneButton(stringResource(Res.string.cwd_picker_create), { onCreate(name) }, enabled = valid, testTag = WorkingDirectoryPickerTags.CREATE),
+        confirm = LettaPaneButton(stringResource(Res.string.cwd_picker_create),
+            { onCreate(name) }, enabled = valid, testTag = WorkingDirectoryPickerTags.CREATE),
         dismiss = LettaPaneButton(stringResource(Res.string.cwd_picker_cancel), onDismiss),
     )
     LettaAlertPane(LettaAlertSpec(stringResource(Res.string.cwd_picker_new_folder), buttons), onDismiss) {

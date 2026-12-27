@@ -34,31 +34,31 @@ import kotlin.math.max
  */
 
 /** Whether this shape is a connector, an arrow or a line, whose text is a label on its curve. */
-val Element.Shape.isConnector: Boolean
+internal val Element.Shape.isConnector: Boolean
     get() = shapeType == ShapeType.ARROW || shapeType == ShapeType.LINE
 
 /** Side of the arrowhead drawn at an arrow's end, in world units. Grows with the stroke. */
-fun Element.Shape.arrowHeadSize(): Float = max(MIN_ARROW_HEAD, strokeWidth * ARROW_HEAD_PER_STROKE)
+internal fun Element.Shape.arrowHeadSize(): Float = max(MIN_ARROW_HEAD, strokeWidth * ARROW_HEAD_PER_STROKE)
 
 /** How far the arrowhead reaches back along the shaft from the tip; 0 for a line, which has none. */
-fun Element.Shape.arrowHeadDepth(): Float =
+internal fun Element.Shape.arrowHeadDepth(): Float =
     if (shapeType == ShapeType.ARROW) arrowHeadSize() * COS_30 else 0f
 
 /** Widest a connector label is laid out before it wraps, in world units: [LABEL_MAX_EMS] em. */
-fun Element.Shape.connectorLabelMaxWidth(): Float = fontSize * LABEL_MAX_EMS
+internal fun Element.Shape.connectorLabelMaxWidth(): Float = fontSize * LABEL_MAX_EMS
 
 /**
  * Whether a [width] by [height] label sits on this connector's shaft, on a chip, rather than
  * beside it. See the rule at the top of this file.
  */
-fun Element.Shape.connectorLabelOnChip(width: Float, height: Float): Boolean =
+internal fun Element.Shape.connectorLabelOnChip(width: Float, height: Float): Boolean =
     points.size >= 2 && fitsOnShaft(linePath(), width, height)
 
 /**
  * The centre of a [width] by [height] label on this connector: [bezierMidpoint] when it sits on
  * the shaft, otherwise beside the shaft. See the rule at the top of this file.
  */
-fun Element.Shape.connectorLabelCentre(width: Float, height: Float): Offset {
+internal fun Element.Shape.connectorLabelCentre(width: Float, height: Float): Offset {
     if (points.size < 2) return points.firstOrNull() ?: Offset.Zero
     val path = linePath()
     val mid = path.pointAt(MID)
@@ -116,7 +116,7 @@ private fun unitOr(v: Offset, fallback: Offset): Offset {
 }
 
 /** Padding of a connector label's chip around its text, in world units. */
-const val CONNECTOR_CHIP_PAD: Float = 3f
+internal const val CONNECTOR_CHIP_PAD: Float = 3f
 
 private const val MID = 0.5f
 private const val MIN_ARROW_HEAD = 30f

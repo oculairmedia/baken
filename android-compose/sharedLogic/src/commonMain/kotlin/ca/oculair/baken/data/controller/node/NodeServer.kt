@@ -22,7 +22,7 @@ import ca.oculair.baken.data.controller.CanonicalRuntime
  * (WebSocket listener, Iroh QUIC endpoint, etc.) and routes inbound frames
  * to the controller's transport layer.
  */
-interface NodeServer {
+internal interface NodeServer {
     /**
      * Returns this node's advertised identity.
      *
@@ -69,7 +69,7 @@ interface NodeServer {
  * @param identity The identity this node advertises
  * @param controller The controller that manages this node's local runtimes
  */
-class DefaultNodeServer(
+internal class DefaultNodeServer(
     private val identity: NodeIdentity,
     private val controller: AppServerController,
 ) : NodeServer {

@@ -78,7 +78,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** What a conversation row can do besides open (the roster's selection opens it); a null rename or pin is one the host does not offer. */
-data class ShellConversationRowActions(
+internal data class ShellConversationRowActions(
     val onArchiveToggle: () -> Unit,
     val onDelete: () -> Unit,
     val onRename: ((String) -> Unit)? = null,
@@ -123,7 +123,7 @@ internal object ShellDeleteConversationCopy {
  * menu, the fork naming. One per list, so a row's menu (built by the roster) can open them.
  */
 @Stable
-class ShellConversationListUi {
+internal class ShellConversationListUi {
     var confirmDeleteId by mutableStateOf<String?>(null)
     var markerId by mutableStateOf<String?>(null)
     var forkId by mutableStateOf<String?>(null)
@@ -136,7 +136,7 @@ class ShellConversationListUi {
  * opened by the roster (desktop: right-click, touch: long-press).
  */
 @Composable
-fun ShellConversationRow(
+internal fun ShellConversationRow(
     model: ShellConversationRowModel,
     actions: ShellConversationRowActions,
     row: RosterRowState,
@@ -360,7 +360,7 @@ private fun ArchiveToggleIcon(archived: Boolean, noun: String, onToggle: () -> U
 }
 
 /** What a canvas row offers: archive or restore (null: the host keeps no archive), and the mounted row's way back. */
-class ShellCanvasRowActions(
+internal class ShellCanvasRowActions(
     val onArchiveToggle: (() -> Unit)? = null,
     /** "Use this conversation's own canvas"; only on the canvas mounted for the conversation on screen, else null. */
     val onUseOwn: (() -> Unit)? = null,
@@ -375,7 +375,7 @@ class ShellCanvasRowActions(
  * back; a mount held on this device only says so there, and that the agent keeps its own canvas.
  */
 @Composable
-fun ShellCanvasRow(model: ShellCanvasRowModel, row: RosterRowState, actions: ShellCanvasRowActions = ShellCanvasRowActions()) {
+internal fun ShellCanvasRow(model: ShellCanvasRowModel, row: RosterRowState, actions: ShellCanvasRowActions = ShellCanvasRowActions()) {
     var focused by remember { mutableStateOf(false) }
     val onArchiveToggle = actions.onArchiveToggle
     val words = mountedWords(model)

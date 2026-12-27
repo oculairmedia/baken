@@ -27,7 +27,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.components.disclosure.DisclosureChevron
 
 @Composable
-fun Accordions(
+internal fun Accordions(
     title: String,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,

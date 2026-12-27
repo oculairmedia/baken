@@ -51,7 +51,7 @@ import ca.oculair.baken.ui.shell.header.rememberUnifiedSearch
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** Test tags of the command palette and the quick-query bar. */
-object CommandPaletteTags {
+internal object CommandPaletteTags {
     const val PANE = "command-palette"
     const val SEARCH = "command-palette-search"
     const val ROW_PREFIX = "command-palette-row-"
@@ -95,10 +95,14 @@ internal fun rememberPaletteResults(
 }
 
 /** [sections] as picker sections; with [recent] the first agents also head the list while nothing is typed. */
-internal fun paletteSections(sections: List<LettaSearchSection>, recent: PaletteRecent?, sources: UnifiedSearchSources): List<PickerSection<LettaSearchRow>> {
-    val groups = sections.map { section -> PickerSection(section.title, section.title, section.rows.map { it.toPickerItem(section.title) }) }
+internal fun paletteSections(sections: List<LettaSearchSection>, recent: PaletteRecent?,
+    sources: UnifiedSearchSources): List<PickerSection<LettaSearchRow>> {
+    val groups = sections.map { section ->
+        PickerSection(section.title, section.title, section.rows.map { it.toPickerItem(section.title) })
+    }
     recent ?: return groups
-    val agents = UnifiedShellSearch.sections(UnifiedSearchQuery("", surface = UnifiedSearchSurface.Palette, scopeId = UnifiedSearchKind.Agents.id), sources)
+    val agents = UnifiedShellSearch.sections(UnifiedSearchQuery("",
+        surface = UnifiedSearchSurface.Palette, scopeId = UnifiedSearchKind.Agents.id), sources)
         .flatMap { it.rows }
         .take(recent.limit)
     if (agents.isEmpty()) return groups
@@ -106,7 +110,7 @@ internal fun paletteSections(sections: List<LettaSearchSection>, recent: Palette
 }
 
 /** A recent section of up to [limit] agents titled [title]. */
-data class PaletteRecent(val title: String, val limit: Int)
+internal data class PaletteRecent(val title: String, val limit: Int)
 
 private fun LettaSearchRow.toPickerItem(prefix: String): PickerItem<LettaSearchRow> =
     PickerItem(key = "$prefix-$id", value = this, title = label, trailing = sublabel ?: meta)
@@ -129,7 +133,7 @@ internal fun PaletteRowLeading(row: LettaSearchRow) = LettaSearchRowLeading(row.
  * foot names the keys it answers to.
  */
 @Composable
-fun CommandPalettePane(sources: UnifiedSearchSources, onOpen: (UnifiedSearchHit) -> Unit, onDismiss: () -> Unit) {
+internal fun CommandPalettePane(sources: UnifiedSearchSources, onOpen: (UnifiedSearchHit) -> Unit, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var message by remember { mutableStateOf(MessageSearchSelection()) }
     val results = rememberPaletteResults(sources, query, message = message)

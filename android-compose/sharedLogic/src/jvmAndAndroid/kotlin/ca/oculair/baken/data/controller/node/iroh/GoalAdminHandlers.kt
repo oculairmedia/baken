@@ -16,7 +16,7 @@ import kotlinx.serialization.json.put
  *   renders as no goal banner — instead of the `admin_rest` denial that logged a failure per open.
  * - `goal.command` is a user action, so it stays a typed permanent denial the composer shows.
  */
-object GoalAdminHandlers {
+internal object GoalAdminHandlers {
     fun register(router: AdminRpcRouter) {
         router.register(GET) { params ->
             val agent = params.requireParam(AdminParamKey("agent_id"))

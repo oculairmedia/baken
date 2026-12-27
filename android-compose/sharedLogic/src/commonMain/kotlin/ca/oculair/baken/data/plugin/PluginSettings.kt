@@ -13,7 +13,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** The outcome of holding a plugin's settings to its manifest. */
-sealed interface PluginSettingsResult {
+internal sealed interface PluginSettingsResult {
     /** [settings] are the values with every unset field's default filled in. */
     data class Valid(val settings: JsonObject) : PluginSettingsResult
 
@@ -41,7 +41,7 @@ data class PluginSettingsSummary(val configured: Set<String> = emptySet(), val m
  * pointer the same way a manifest is; unknown fields are refused, required fields without a
  * default must be set.
  */
-object PluginSettings {
+internal object PluginSettings {
     /** Matches what `format: uri` admits: a scheme, `://`, and no whitespace. */
     const val URI_PATTERN: String = "^[a-zA-Z][a-zA-Z0-9+.-]*://[^\\s]+$"
 

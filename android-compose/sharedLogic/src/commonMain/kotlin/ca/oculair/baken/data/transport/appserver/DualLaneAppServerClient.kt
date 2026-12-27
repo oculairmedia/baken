@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
  * Requests never fail over between lanes: request correlation and socket-bound
  * ownership remain local to the client that sent the command.
  */
-class DualLaneAppServerClient(
+internal class DualLaneAppServerClient(
     private val runtime: AppServerClient,
     private val admin: AppServerClient,
 ) : AppServerClient {

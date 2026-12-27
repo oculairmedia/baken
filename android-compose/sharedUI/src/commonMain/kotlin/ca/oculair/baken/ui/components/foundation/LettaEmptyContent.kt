@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * [title] and an optional [icon].
  */
 @Immutable
-data class LettaEmptyContent(
+internal data class LettaEmptyContent(
     val text: String,
     val title: String? = null,
     val icon: ImageVector? = null,

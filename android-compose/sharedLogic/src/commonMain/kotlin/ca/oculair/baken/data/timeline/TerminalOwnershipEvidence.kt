@@ -29,14 +29,14 @@ fun interface TerminalHistoricalBodyReader {
     suspend fun read(scope: TimelineScope, owner: TerminalOwnershipEvidence, maxBytes: Long): TimelineEvent.Confirmed?
 }
 
-sealed interface TerminalEvidenceDecision {
+internal sealed interface TerminalEvidenceDecision {
     data class Changed(val event: TimelineEvent.Confirmed) : TerminalEvidenceDecision
     data object Unchanged : TerminalEvidenceDecision
     data class Unavailable(val reason: String) : TerminalEvidenceDecision
 }
 
 /** Called inside the engine's scoped transaction. Exceptions, including cancellation, propagate. */
-suspend fun mergeOwnedTerminal(
+internal suspend fun mergeOwnedTerminal(
     scope: TimelineScope,
     owner: TerminalOwnershipEvidence,
     incoming: TimelineEvent.Confirmed,
@@ -48,6 +48,15 @@ suspend fun mergeOwnedTerminal(
     if (!owner.owns(incoming)) return TerminalEvidenceDecision.Unavailable("ownership_unproven")
     val body = reader.read(scope, owner, maxBytes)
         ?: return TerminalEvidenceDecision.Unavailable("body_unavailable")
+    return settleLoadedBody(scope, owner, body, incoming)
+}
+
+private fun settleLoadedBody(
+    scope: TimelineScope,
+    owner: TerminalOwnershipEvidence,
+    body: TimelineEvent.Confirmed,
+    incoming: TimelineEvent.Confirmed,
+): TerminalEvidenceDecision {
     if (body.messageType != TimelineMessageType.ASSISTANT ||
         body.otid != owner.otid || body.serverId != owner.serverId ||
         body.runId != owner.runId || body.seqId != owner.seqId

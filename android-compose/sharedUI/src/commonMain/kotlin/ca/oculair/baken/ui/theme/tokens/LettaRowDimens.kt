@@ -4,7 +4,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Leaf scale values shared by list rows and the broader Letta dimension facade. */
-object LettaRowDimens {
+internal object LettaRowDimens {
     /** Compact content padding and gap, also exposed as LettaDimens.Space.sm. */
     val spacing: Dp = 8.dp
 

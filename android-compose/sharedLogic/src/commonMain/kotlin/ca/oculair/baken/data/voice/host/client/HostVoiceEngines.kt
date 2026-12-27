@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.catch
  * transcriber's do. Each request's purpose goes to the host, which turns it into the speech server's
  * cleanup hint.
  */
-class HostSpeechTranscriber(
+internal class HostSpeechTranscriber(
     private val endpoint: HostVoiceEndpoint,
     private val language: SpeechLanguage? = null,
     private val acknowledged: () -> Boolean,
@@ -47,7 +47,7 @@ class HostSpeechTranscriber(
  * [SpeechEndpointException]s carrying the voice loop's code. There is nothing to warm: the request
  * rides the host connection that is already open.
  */
-class HostSpeechSynthesizer(
+internal class HostSpeechSynthesizer(
     private val endpoint: HostVoiceEndpoint,
     /**
      * The agent answering the reply being spoken, as its session captured it when the reply started

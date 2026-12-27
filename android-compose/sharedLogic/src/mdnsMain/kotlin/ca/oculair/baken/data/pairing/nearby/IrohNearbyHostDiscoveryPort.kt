@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
  * Optional native mDNS adapter. It only exposes bounded discovery hints; it
  * never dials, trusts, pairs, persists, or otherwise activates a candidate.
  */
-class IrohNearbyHostDiscoveryPort(
+internal class IrohNearbyHostDiscoveryPort(
     private val endpoint: Endpoint,
 ) : NearbyHostDiscoveryPort {
     override suspend fun startSearch(durationMs: Int): NearbyHostDiscoverySubscription {

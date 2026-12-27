@@ -24,7 +24,7 @@ fun interface CanvasClosedBoardApplier {
  * deduplicated by op id, checked against the canvas's ACL or the host's vouch, projected
  * last-writer-wins and persisted.
  */
-class StoreCanvasClosedBoardApplier(
+internal class StoreCanvasClosedBoardApplier(
     private val store: CanvasDocumentStore,
     private val opLog: CanvasOpLog,
 ) : CanvasClosedBoardApplier {

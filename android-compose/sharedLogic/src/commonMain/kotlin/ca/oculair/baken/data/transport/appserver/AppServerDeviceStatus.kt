@@ -114,7 +114,7 @@ data class AppServerDeviceStatusSnapshot(
     val isOnline: Boolean? = null,
 )
 
-val AppServerInboundFrame.UpdateDeviceStatus.snapshot: AppServerDeviceStatusSnapshot
+internal val AppServerInboundFrame.UpdateDeviceStatus.snapshot: AppServerDeviceStatusSnapshot
     get() = deviceStatus.toDeviceStatusSnapshot()
 
 internal fun JsonObject.toDeviceStatusSnapshot(): AppServerDeviceStatusSnapshot =

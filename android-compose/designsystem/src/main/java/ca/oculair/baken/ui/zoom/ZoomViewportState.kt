@@ -9,7 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 
 @Stable
-class ZoomViewportState(
+internal class ZoomViewportState(
     private val minScale: Float = 1f,
     private val maxScale: Float = 4f,
     initialScale: Float = minScale,

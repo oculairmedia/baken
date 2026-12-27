@@ -28,7 +28,7 @@ import java.io.File
  * `turnIdentity.filesPruned`; those conversations fall back to the identities in their rows. A
  * line that is not a version 1 entry is skipped and reported as `turnIdentity.storeCorruptLine` under the file's name.
  */
-class FileTurnIdentityStore(
+internal class FileTurnIdentityStore(
     private val directory: File,
     private val maxEntries: Int = DEFAULT_MAX_ENTRIES,
     private val maxFileBytes: Long = DEFAULT_MAX_FILE_BYTES,

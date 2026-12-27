@@ -96,7 +96,7 @@ val LocalCanvasDocumentViewers = staticCompositionLocalOf { CanvasDocumentViewer
  * lambda.
  */
 @Composable
-fun ProvideCanvasDocumentViewers(
+internal fun ProvideCanvasDocumentViewers(
     registrations: CanvasDocumentViewers.() -> CanvasDocumentViewers,
     content: @Composable () -> Unit,
 ) {

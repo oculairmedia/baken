@@ -60,7 +60,7 @@ class PairingScanActions(
  * Status is always carried by text (and an icon), never colour alone.
  */
 @Composable
-fun PairingStatusCard(
+internal fun PairingStatusCard(
     state: PairingState,
     actions: PairingScanActions,
     nowMs: Long,
@@ -192,7 +192,7 @@ private fun FailedContent(state: PairingState.Failed, actions: PairingScanAction
  * state until submitted.
  */
 @Composable
-fun PairCodeEntry(onSubmit: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun PairCodeEntry(onSubmit: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     var value by remember { mutableStateOf("") }
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -264,6 +264,6 @@ internal fun PairLinkField(enabled: Boolean, onSubmit: (String) -> Unit, onPaste
  * expired code) so it can no longer be scanned by accident.
  */
 @Composable
-fun QrModulesImage(modules: QrModules, modifier: Modifier = Modifier, dimmed: Boolean = false) {
+internal fun QrModulesImage(modules: QrModules, modifier: Modifier = Modifier, dimmed: Boolean = false) {
     LettaQrCode(LettaQrModules(modules.size, modules::isDark), modifier, dimmed)
 }

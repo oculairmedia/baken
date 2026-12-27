@@ -7,7 +7,7 @@ import androidx.compose.ui.semantics.Role
  * What a [LettaListRow] shows: title, optional leading icon, optional trailing label (a time, a
  * count) and an optional second line under the title (a path, a description).
  */
-data class LettaListRowSpec(
+internal data class LettaListRowSpec(
     val title: String,
     val icon: ImageVector? = null,
     val trailing: String? = null,
@@ -36,7 +36,7 @@ data class LettaListRowSpec(
 )
 
 /** Test hooks for [LettaListRow]. */
-object LettaListRowDefaults {
+internal object LettaListRowDefaults {
     /** On every row title block, so a test can tell a row is built on [LettaListRow]. */
     const val TitleTestTag: String = "letta_list_row_title"
 }

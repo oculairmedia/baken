@@ -30,7 +30,7 @@ import ca.oculair.baken.ui.theme.customColors
 
 /** One cell of a [CalendarMonthGrid]. [inMonth] false dims a leading or trailing day of a neighbour month. */
 @Immutable
-data class CalendarMonthDay(
+internal data class CalendarMonthDay(
     val column: CalendarColumn,
     val inMonth: Boolean,
     val selected: Boolean,
@@ -39,7 +39,7 @@ data class CalendarMonthDay(
 
 /** What a [CalendarMonthGrid] draws: whole weeks of [days], [weekdays] over them, cells [cellHeight] tall. */
 @Immutable
-class CalendarMonthSpec(
+internal class CalendarMonthSpec(
     val days: List<CalendarMonthDay>,
     val weekdays: List<String>,
     val cellHeight: Dp,
@@ -50,7 +50,7 @@ class CalendarMonthSpec(
  * and [cellContent] (event lines on a wide page, dots on a phone). Tapping a cell selects its day.
  */
 @Composable
-fun CalendarMonthGrid(
+internal fun CalendarMonthGrid(
     spec: CalendarMonthSpec,
     onSelect: (CalendarMonthDay) -> Unit,
     modifier: Modifier = Modifier,

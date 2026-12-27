@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ReleaseIssueRequest schema. */
 @Serializable
-data class ReleaseIssueRequest(
+internal data class ReleaseIssueRequest(
     val actor: String,
     @SerialName("expected_assignee")
     val expectedAssignee: String? = null,

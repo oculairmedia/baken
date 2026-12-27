@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /** The side menu's view of the window's [picker]: its state and picks in the menu's own terms. */
-class PickerShellCanvasMounts(private val picker: ConversationCanvasPicker) : ShellCanvasMounts {
+internal class PickerShellCanvasMounts(private val picker: ConversationCanvasPicker) : ShellCanvasMounts {
     override val state: Flow<ShellCanvasMountState> = picker.state.map(::menuStateOf)
 
     override fun pickPlan(): ShellCanvasPickPlan = when {

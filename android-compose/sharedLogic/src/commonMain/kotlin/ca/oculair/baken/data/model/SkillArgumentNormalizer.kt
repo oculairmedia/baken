@@ -14,7 +14,7 @@ import kotlinx.serialization.json.contentOrNull
  *   the original arguments were not a skill wrapper, this is the original
  *   string unchanged.
  */
-data class NormalizedSkillInvocation(
+internal data class NormalizedSkillInvocation(
     val skillName: String,
     val normalizedArguments: String,
 )
@@ -36,7 +36,7 @@ data class NormalizedSkillInvocation(
  *
  * Platform-neutral: lives in commonMain, uses only kotlinx.serialization.
  */
-object SkillArgumentNormalizer {
+internal object SkillArgumentNormalizer {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**

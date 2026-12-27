@@ -39,7 +39,7 @@ enum class MeridianCallerBindingMode(val wire: String) {
 }
 
 /** Turns a request's tool token (or, in [MeridianCallerBindingMode.ENV_SCOPED], its claimed scope) into a caller. */
-class MeridianCallerBinder(
+internal class MeridianCallerBinder(
     private val mode: MeridianCallerBindingMode,
     private val liveCalls: MeridianLiveCalls,
 ) {

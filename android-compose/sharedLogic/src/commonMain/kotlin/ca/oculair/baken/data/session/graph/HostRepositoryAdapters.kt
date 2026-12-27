@@ -59,7 +59,7 @@ class HostSessionBinding(
  * absent-route form.
  */
 @Suppress("NoDetachedCoroutineLifecycle")
-class HostRepositoryAdapters(binding: HostSessionBinding) {
+internal class HostRepositoryAdapters(binding: HostSessionBinding) {
     private val channelTransport = binding.channelTransport
 
     // Mode is authoritative: LOCAL never binds a remote Iroh host even if serverUrl still carries a leftover
@@ -154,7 +154,7 @@ class HostRepositoryAdapters(binding: HostSessionBinding) {
 }
 
 /** The backend kind a host session serves; a remote host with no address is no backend at all. */
-fun hostServedKind(config: LettaConfig?): BackendKind? =
+internal fun hostServedKind(config: LettaConfig?): BackendKind? =
     config.routedBackendKind().takeUnless { config == null || it == BackendKind.DIRECT_WS && config.serverUrl.isBlank() }
 
 /**

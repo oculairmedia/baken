@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.Role
  * they all agree - the shape, the fallback and the size rule live here, not at each site.
  */
 @Composable
-fun AgentAvatar(
+internal fun AgentAvatar(
     agentId: String?,
     name: String,
     size: Dp,
@@ -48,11 +48,11 @@ fun AgentAvatar(
 }
 
 /** Every [AgentAvatar] carries this tag, so a test can tell an agent's picture from a generic icon. */
-const val AgentAvatarTestTag: String = "agent-avatar"
+internal const val AgentAvatarTestTag: String = "agent-avatar"
 
 /** The letter tile an agent without a mascot gets: its initial on the secondary container. */
 @Composable
-fun AgentInitialTile(
+internal fun AgentInitialTile(
     name: String,
     size: Dp,
     cornerRadius: Dp = size / 2,

@@ -51,7 +51,7 @@ class HeapPressurePoller(
 }
 
 /** Every heap pool's usage after the last collection, or null when this runtime does not track it. */
-fun sampleCollectionUsage(): CollectionSample? {
+internal fun sampleCollectionUsage(): CollectionSample? {
     val usages = ManagementFactory.getMemoryPoolMXBeans().filter { it.type == MemoryType.HEAP }.mapNotNull { it.collectionUsage }
     if (usages.isEmpty()) return null
     val collections = ManagementFactory.getGarbageCollectorMXBeans().sumOf { it.collectionCount.coerceAtLeast(0L) }

@@ -21,7 +21,7 @@ package ca.oculair.baken.data.model
  * covers (name, description, id, model) plus tags, which the local surfaces
  * already offered.
  */
-object AgentSearchMatcher {
+internal object AgentSearchMatcher {
 
     /**
      * True when [query] is blank (no filtering) or every whitespace-separated

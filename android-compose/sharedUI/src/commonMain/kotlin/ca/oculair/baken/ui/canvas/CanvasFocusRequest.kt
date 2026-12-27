@@ -18,4 +18,4 @@ class CanvasFocusRequest {
 }
 
 /** The board's focus request, for editors composed inside it; null outside a board. */
-val LocalCanvasFocusRequest = compositionLocalOf<CanvasFocusRequest?> { null }
+internal val LocalCanvasFocusRequest = compositionLocalOf<CanvasFocusRequest?> { null }

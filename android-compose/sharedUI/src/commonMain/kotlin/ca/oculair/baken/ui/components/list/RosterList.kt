@@ -64,7 +64,7 @@ import ca.oculair.baken.ui.theme.LocalReducedMotion
  * Alt+Up / Alt+Down reorder, Escape leaves the cursor.
  */
 @Composable
-fun <T> RosterList(
+internal fun <T> RosterList(
     spec: RosterSpec<T>,
     modifier: Modifier = Modifier,
     state: RosterListState = rememberRosterListState(),
@@ -157,7 +157,7 @@ private fun <T> RosterCells(
 
 /** A row's placement motion: displaced rows glide to their new places. Off under reduced motion. */
 @Composable
-fun LazyItemScope.rosterRowMotion(): Modifier {
+private fun LazyItemScope.rosterRowMotion(): Modifier {
     if (LocalReducedMotion.current) return Modifier
     return Modifier.animateItem()
 }

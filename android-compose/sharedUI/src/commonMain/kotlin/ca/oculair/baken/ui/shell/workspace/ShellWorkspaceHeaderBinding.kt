@@ -63,7 +63,7 @@ fun rememberShellWorkspaceHeader(binding: ShellWorkspaceHeaderBinding): ShellWor
 }
 
 /** The collapsed sidebar's overflow over the shared navigator: a new chat, the agent's sections, Settings. */
-fun ShellWorkspaceNavigator.sidebarOverflow(): ShellSidebarOverflow = ShellSidebarOverflow(
+private fun ShellWorkspaceNavigator.sidebarOverflow(): ShellSidebarOverflow = ShellSidebarOverflow(
     mode = state.workPlayMode,
     onNewChat = { openNewChat(state.focusedAgentId) },
     onDestination = { section -> navigate(section.toShellDestination(state.focusedAgentId?.value)) },

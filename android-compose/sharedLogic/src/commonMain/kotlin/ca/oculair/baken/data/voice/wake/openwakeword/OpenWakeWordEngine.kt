@@ -42,7 +42,7 @@ fun interface OpenWakeWordInferenceFactory {
 }
 
 /** Inference factory for platforms without an ONNX Runtime adapter. */
-object UnavailableOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
+internal object UnavailableOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
     override fun open(mel: ByteArray, embedding: ByteArray, classifiers: List<ByteArray>): OpenWakeWordInference =
         throw UnsupportedOperationException("openWakeWord unavailable")
 }
@@ -56,7 +56,7 @@ object UnavailableOpenWakeWordInferenceFactory : OpenWakeWordInferenceFactory {
  * threshold by the widest margin (all armed phrases when none clears it). The hit carries the raw
  * score; the listener alone applies sensitivity and cooldown gates.
  */
-class OpenWakeWordEngine(
+internal class OpenWakeWordEngine(
     models: List<OpenWakeWordPhrase>,
     private val inferenceFactory: OpenWakeWordInferenceFactory,
 ) : WakeWordEngine {

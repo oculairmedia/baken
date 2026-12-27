@@ -9,7 +9,7 @@ interface PushTransportRegistrar {
 }
 
 /** Chooses an available preference, then a system/external distributor, then embedded FCM. */
-fun selectPushDistributor(
+internal fun selectPushDistributor(
     available: List<PushDistributorInfo>,
     preferred: String?,
     systemDefault: String?,

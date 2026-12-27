@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
  * Granular capability grants for the provider_management_v1 RPC protocol.
  */
 @Serializable
-sealed interface ProviderManagementCapability {
+internal sealed interface ProviderManagementCapability {
     val wireName: String
 
     data object Read : ProviderManagementCapability {
@@ -36,7 +36,7 @@ sealed interface ProviderManagementCapability {
 /**
  * Authentication and capability context for an inbound Admin RPC request.
  */
-data class ProviderRpcAuthContext(
+internal data class ProviderRpcAuthContext(
     val activeHostId: HostId,
     val peerId: String? = null,
     val grantedCapabilities: Set<ProviderManagementCapability> = emptySet(),

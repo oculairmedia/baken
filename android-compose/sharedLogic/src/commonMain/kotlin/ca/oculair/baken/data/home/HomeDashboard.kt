@@ -76,7 +76,7 @@ data class PinnedAgentNames(
  * host cannot open them); an agent [names] cannot name is an orphan from another backend and is
  * hidden too (its key stays stored, so switching back restores it).
  */
-fun resolvePinnedItems(
+internal fun resolvePinnedItems(
     keys: List<String>,
     names: PinnedAgentNames,
     availableShortcuts: Set<HomeShortcut> = HomeShortcut.entries.toSet(),
@@ -102,7 +102,7 @@ data class HomeUsageSummary(
 )
 
 /** Folds run steps into a [HomeUsageSummary]; steps without a token count are skipped. */
-object HomeUsageCalculator {
+internal object HomeUsageCalculator {
     private const val FALLBACK_MODEL_NAME = "Unknown model"
     private const val PERCENT = 100.0
 
@@ -175,7 +175,7 @@ data class HomeSearchState(
 }
 
 /** The local (instant) part of Home search over [catalog]. */
-fun searchHomeCatalog(catalog: HomeSearchCatalog, query: String): HomeSearchState {
+internal fun searchHomeCatalog(catalog: HomeSearchCatalog, query: String): HomeSearchState {
     if (query.isBlank()) return HomeSearchState(query = query)
     val needle = query.trim().lowercase()
     fun String?.hit(): Boolean = this?.lowercase()?.contains(needle) == true
@@ -244,7 +244,7 @@ private fun usageCaption(usage: HomeUsageSummary): String {
 }
 
 /** "12,345" - thousands grouped with commas, platform-neutral. */
-fun formatGroupedNumber(value: Int): String {
+internal fun formatGroupedNumber(value: Int): String {
     val digits = kotlin.math.abs(value.toLong()).toString()
     val grouped = digits.reversed().chunked(DIGIT_GROUP).joinToString(",").reversed()
     return if (value < 0) "-$grouped" else grouped

@@ -27,7 +27,7 @@ package ca.oculair.baken.data.controller.capability
  * }
  * ```
  */
-class CapabilityNegotiator(
+internal class CapabilityNegotiator(
     private val advertiser: CapabilityAdvertiser,
 ) {
     /**

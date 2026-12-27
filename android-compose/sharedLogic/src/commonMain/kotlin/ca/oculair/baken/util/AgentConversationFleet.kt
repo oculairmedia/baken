@@ -20,10 +20,10 @@ import kotlinx.coroutines.sync.withPermit
 const val AGENT_CONVERSATION_PAGE_SIZE: Int = 50
 
 /** How many pages a list with no "load more" reads per agent, reading each agent through. */
-const val READ_THROUGH_PAGES: Int = 10
+internal const val READ_THROUGH_PAGES: Int = 10
 
 /** Reads one page of [agent]'s own conversations, newest first: [limit] rows after the [after] cursor (none: the newest). */
-fun interface AgentConversationReader {
+internal fun interface AgentConversationReader {
     suspend fun read(agent: AgentId, after: ConversationId?, limit: Int): List<Conversation>
 }
 
@@ -45,7 +45,7 @@ data class AgentConversationFleetPaging(
  * its own cursor; one agent's failed read leaves the others listed, and only when every read
  * fails does the refresh fail.
  */
-class AgentConversationFleet(
+internal class AgentConversationFleet(
     private val reader: AgentConversationReader,
     private val paging: AgentConversationFleetPaging = AgentConversationFleetPaging(),
     /** Hears each agent's failed read (its last rows stay listed). */

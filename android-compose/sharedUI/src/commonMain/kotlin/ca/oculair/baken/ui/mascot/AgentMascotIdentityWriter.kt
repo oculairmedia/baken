@@ -17,7 +17,7 @@ import kotlinx.serialization.json.JsonElement
  * picks can never land out of order and leave the agent on an older one than the device cache. Each
  * write merges into the metadata the previous successful write sent, else [loadedMetadata].
  */
-class AgentMascotIdentityWriter(
+internal class AgentMascotIdentityWriter(
     private val agentId: String,
     private val settings: SecureSettingsStore,
     scope: CoroutineScope,

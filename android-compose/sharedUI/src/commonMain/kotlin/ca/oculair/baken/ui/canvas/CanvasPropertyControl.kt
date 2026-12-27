@@ -71,7 +71,7 @@ import ca.oculair.baken.ui.components.foundation.LettaChipTab
  * (for the phone's bottom tool bar).
  */
 @Composable
-fun CanvasPropertyControl(
+internal fun CanvasPropertyControl(
     state: ControlsBarState,
     properties: CanvasProperties,
     dispatch: (ControlsBarIntent) -> Unit,
@@ -135,7 +135,7 @@ fun CanvasPropertyControl(
 }
 
 /** Where [CanvasPropertyControl] opens its panel relative to the opener. */
-enum class PropertyPopoverPlacement { BELOW, BESIDE, ABOVE }
+internal enum class PropertyPopoverPlacement { BELOW, BESIDE, ABOVE }
 
 /** Which colour of the target the embedded picker edits. */
 private enum class ColorTarget(val label: String, val glyph: ImageVector) {
@@ -239,7 +239,8 @@ private fun CanvasPropertyPanel(
                     when (target) {
                         ColorTarget.STROKE -> dispatch(ControlsBarIntent.SetStrokeColor(color))
                         ColorTarget.FILL -> dispatch(ControlsBarIntent.SetFillColor(color))
-                        ColorTarget.TEXT -> if (shapeText != null) shapeText.onColor(color) else textOwner?.onStyle(style.copy(textColor = color.toHex()))
+                        ColorTarget.TEXT ->
+                            if (shapeText != null) shapeText.onColor(color) else textOwner?.onStyle(style.copy(textColor = color.toHex()))
                         ColorTarget.CARD -> note?.onColor(color)
                     }
                     if (done) recent.remember(color)
@@ -352,7 +353,7 @@ private fun DrawingProperties(properties: CanvasProperties, dispatchProperty: (C
 }
 
 /** What the Text target of a selected shape shows and sets: the shape's own text settings. */
-class ShapeTextActions(
+internal class ShapeTextActions(
     val color: Color,
     val onColor: (Color) -> Unit,
     val fontSize: Float,

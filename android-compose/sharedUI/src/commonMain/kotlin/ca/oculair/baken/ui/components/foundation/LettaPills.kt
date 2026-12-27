@@ -41,7 +41,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaStrokeTokens
 
 /** A small tinted pill (tags, kinds, type labels): [color] tints its fill, hairline and words. */
 @Composable
-fun LettaPill(text: String, color: Color, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+internal fun LettaPill(text: String, color: Color, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     PillSurface(
         container = color.copy(alpha = PILL_FILL_ALPHA),
         content = color,
@@ -52,13 +52,13 @@ fun LettaPill(text: String, color: Color, modifier: Modifier = Modifier, icon: I
 
 /** A pill on a container role pair: a status ("Active" on tertiaryContainer), a badge, a worktree name. */
 @Composable
-fun LettaTonalPill(text: String, colors: LettaPillColors, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+internal fun LettaTonalPill(text: String, colors: LettaPillColors, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     PillSurface(colors.container, colors.content, modifier, border = null) { PillContent(text, icon) }
 }
 
 /** A neutral read-only pill outlined in outlineVariant, for a scope or a property spelled out in words. */
 @Composable
-fun LettaOutlinedPill(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+internal fun LettaOutlinedPill(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     PillSurface(
         container = Color.Transparent,
         content = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -82,7 +82,7 @@ fun LettaOutlinedPill(text: String, modifier: Modifier = Modifier, icon: ImageVe
  * bounds to the minimum. Only the target's minimum applies: the ripple keeps the chip's shape.
  */
 @Composable
-fun LettaChip(
+internal fun LettaChip(
     text: String,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,

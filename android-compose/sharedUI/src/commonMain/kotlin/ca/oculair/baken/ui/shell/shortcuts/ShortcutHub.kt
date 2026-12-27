@@ -85,10 +85,10 @@ class ShortcutHub {
     }
 }
 
-val LocalShortcutHub = staticCompositionLocalOf { ShortcutHub() }
+internal val LocalShortcutHub = staticCompositionLocalOf { ShortcutHub() }
 
 @Composable
-fun ProvideShortcutHub(content: @Composable () -> Unit) {
+internal fun ProvideShortcutHub(content: @Composable () -> Unit) {
     val hub = remember { ShortcutHub() }
     val textInput = remember { Modifier.shortcutTextInput() }
     CompositionLocalProvider(
@@ -100,7 +100,7 @@ fun ProvideShortcutHub(content: @Composable () -> Unit) {
 }
 
 /** Counts this field as a text input the shell chords must not steal from. */
-fun Modifier.shortcutTextInput(): Modifier = composed {
+internal fun Modifier.shortcutTextInput(): Modifier = composed {
     val hub = LocalShortcutHub.current
     var held by remember { mutableStateOf(false) }
     DisposableEffect(hub) {

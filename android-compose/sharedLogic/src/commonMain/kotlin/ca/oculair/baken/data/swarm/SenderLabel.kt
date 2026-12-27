@@ -30,9 +30,9 @@ value class SenderLabel private constructor(val value: String) {
 }
 
 /** The text the agent receives: a one-line sender header (when [from] is set), a blank line, then the message. */
-fun String.withSenderLine(from: SenderLabel?): String =
+internal fun String.withSenderLine(from: SenderLabel?): String =
     if (from == null) this else "$SENDER_PREFIX${from.value}$SENDER_SUFFIX\n\n$this"
 
 /** Prefix of the header line; the suffix says the label is self-declared. */
-const val SENDER_PREFIX: String = "[from: "
-const val SENDER_SUFFIX: String = " (self-declared, via meridian cli)]"
+private const val SENDER_PREFIX: String = "[from: "
+private const val SENDER_SUFFIX: String = " (self-declared, via meridian cli)]"

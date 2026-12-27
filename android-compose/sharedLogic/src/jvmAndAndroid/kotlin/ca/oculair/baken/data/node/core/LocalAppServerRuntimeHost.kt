@@ -57,7 +57,7 @@ interface RuntimeTurnControl {
  * is not the directory the App Server runs on ([launchBackendDir]), since the core would then export
  * a tree the runtime does not write (runtime-host-v1 RH-1).
  */
-class LocalAppServerRuntimeHost(
+internal class LocalAppServerRuntimeHost(
     private val appServer: LocalAppServerHost,
     private val runtimeInfo: () -> RuntimeInfo,
     private val launchBackendDir: () -> File,

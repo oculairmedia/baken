@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.onStart
  * the node. The core evaluates each op; one it does not apply (this node is no admin, the last
  * admin's revoke) changes nothing, and the call fails `CoreException.Refused`.
  */
-class CoreConstellationMembership(
+internal class CoreConstellationMembership(
     private val node: CoreNodeHandle,
     private val keys: IrohSecretKeyStore,
     private val nowMs: () -> Long = System::currentTimeMillis,

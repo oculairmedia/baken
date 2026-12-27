@@ -6,7 +6,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
 /** Serialized legacy decision fields, with no mutable collection retained at the boundary. */
-data class AbandonedFragmentEvidence private constructor(
+internal data class AbandonedFragmentEvidence private constructor(
     val scope: TimelineScope,
     val serializedDecisions: String,
 ) {

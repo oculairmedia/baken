@@ -4,7 +4,7 @@ package ca.oculair.baken.data.document
  * A document's live history: the ops applied since [base], weighed against a [HistoryBudget].
  * Not thread-safe; the owning [SharedDocument] holds it under its lock.
  */
-class BoundedHistory<Op : DocumentOp, Snapshot>(
+internal class BoundedHistory<Op : DocumentOp, Snapshot>(
     base: Snapshot,
     private val budget: HistoryBudget,
     private val sizeOf: (Op) -> Long,

@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.flowOf
  * Used by desktop to drive Iroh admin_rpc sources that gate on
  * [activeBackendUsesChannel] without Room/Hilt settings storage.
  */
-class ActiveConfigSettingsRepository(
+internal class ActiveConfigSettingsRepository(
     initialActiveConfig: LettaConfig?,
 ) : ISettingsRepository {
     private val activeConfigState = MutableStateFlow(initialActiveConfig)

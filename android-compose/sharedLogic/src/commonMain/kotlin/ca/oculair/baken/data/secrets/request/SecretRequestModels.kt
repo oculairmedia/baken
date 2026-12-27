@@ -25,7 +25,7 @@ value class SecretPurpose(
  * It carries no value; the agent never sees one.
  */
 @Serializable
-data class AgentSecretRequest(
+internal data class AgentSecretRequest(
     /** Agent-authored plain text explaining the request. */
     val purpose: SecretPurpose,
     /** The item that will receive the secret. */
@@ -183,7 +183,7 @@ data class SecretRequestReceipt(
 
 /** What the agent gets back when its request is accepted. */
 @Serializable
-data class SecretRequestCreated(
+internal data class SecretRequestCreated(
     /** The new request's id; the agent uses it to wait for the receipt. */
     val requestId: SecretRequestId,
     /** Always [SecretRequestState.PENDING]. */

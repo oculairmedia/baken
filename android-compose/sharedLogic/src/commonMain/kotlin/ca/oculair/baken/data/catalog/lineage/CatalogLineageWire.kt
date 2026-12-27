@@ -90,7 +90,7 @@ data class LineageRecordParams(
 
 /** `catalog.lineage.record` result: false when the tree already held that exact branch. */
 @Serializable
-data class LineageRecordResult(val recorded: Boolean)
+internal data class LineageRecordResult(val recorded: Boolean)
 
 /** `catalog.lineage.get` params: the agent whose tree to read. */
 @Serializable
@@ -101,7 +101,7 @@ data class LineageTreeParams(@SerialName("agent_id") val agentId: String)
  * also carries its [divergence] provenance (absent from a host that predates it).
  */
 @Serializable
-data class LineageEdge(
+internal data class LineageEdge(
     @SerialName("conversation_id") val conversationId: String,
     @SerialName("parent_id") val parentId: String,
     val kind: String,
@@ -135,7 +135,7 @@ data class ConversationParent(
 
 /** `catalog.lineage.get` result: the agent's branches, or none while its tree has not reached the host. */
 @Serializable
-data class LineageTreeResult(
+internal data class LineageTreeResult(
     @SerialName("agent_id") val agentId: String,
     /** False while the host's node has no copy of the agent's tree. */
     val available: Boolean,
@@ -148,7 +148,7 @@ data class LineageTreeResult(
  * with a parent, by conversation id. Roots have none. A divergence carries its provenance, the
  * stranded holder named from [nodeNames] (node id hex to display name) when it has one.
  */
-fun lineageEdgesOfAgentView(viewJson: String, nodeNames: Map<String, String> = emptyMap()): List<LineageEdge> {
+internal fun lineageEdgesOfAgentView(viewJson: String, nodeNames: Map<String, String> = emptyMap()): List<LineageEdge> {
     val conversations = Json.parseToJsonElement(viewJson).jsonObject["conversations"] as? JsonObject ?: return emptyList()
     return conversations.mapNotNull { (id, node) ->
         val fields = node as? JsonObject ?: return@mapNotNull null

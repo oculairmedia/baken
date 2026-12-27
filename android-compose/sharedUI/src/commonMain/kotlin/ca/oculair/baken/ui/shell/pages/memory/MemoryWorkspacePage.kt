@@ -32,15 +32,15 @@ import ca.oculair.baken.ui.shell.pages.memfs.MemfsPage
 import ca.oculair.baken.ui.shell.pages.memfs.MemfsPageOptions
 
 /** The Memory destination's two views of the same agent. */
-enum class MemoryWorkspaceView(val label: String) { Blocks("Graph"), Files("List") }
+internal enum class MemoryWorkspaceView(val label: String) { Blocks("Graph"), Files("List") }
 
 /** The view a Memory destination shows; saved across configuration changes. */
 @Composable
-fun rememberMemoryWorkspaceView(): MutableState<MemoryWorkspaceView> =
+internal fun rememberMemoryWorkspaceView(): MutableState<MemoryWorkspaceView> =
     rememberSaveable { mutableStateOf(MemoryWorkspaceView.Blocks) }
 
 /** The memory graph and the agent's MemFS files, and the agent the files follow. */
-class MemoryWorkspaceBinding(
+internal class MemoryWorkspaceBinding(
     val memory: MemoryPageState,
     val memoryActions: MemoryPageActions,
     val files: MemfsPageState,
@@ -53,7 +53,7 @@ class MemoryWorkspaceBinding(
     val filesOptions: MemfsPageOptions = MemfsPageOptions(),
 )
 
-object MemoryWorkspaceTags {
+internal object MemoryWorkspaceTags {
     const val PAGE = "memory_workspace_page"
     fun view(view: MemoryWorkspaceView) = "memory_workspace_view_${view.name.lowercase()}"
 }
@@ -68,7 +68,7 @@ object MemoryWorkspaceTags {
  * picker of its own and its header's first row under the title is the Blocks | Files switch.
  */
 @Composable
-fun MemoryWorkspacePage(binding: MemoryWorkspaceBinding, modifier: Modifier = Modifier) {
+internal fun MemoryWorkspacePage(binding: MemoryWorkspaceBinding, modifier: Modifier = Modifier) {
     val agentId = binding.memory.parity.memory.selectedAgentId
     LaunchedEffect(agentId) { binding.onFilesAgentChange() }
     // Both views draw the same page header with this switch on its controls row, so the title, the

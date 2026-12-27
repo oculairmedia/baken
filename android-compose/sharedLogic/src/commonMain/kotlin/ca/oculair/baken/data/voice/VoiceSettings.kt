@@ -3,7 +3,7 @@ package ca.oculair.baken.data.voice
 import kotlin.jvm.JvmInline
 
 /** Which engine hears the person. */
-enum class VoiceEarKind {
+internal enum class VoiceEarKind {
     /** The platform's own speech recogniser. */
     PLATFORM_RECOGNIZER,
 
@@ -15,7 +15,7 @@ enum class VoiceEarKind {
 }
 
 /** Which engine speaks replies. */
-enum class VoiceMouthKind {
+internal enum class VoiceMouthKind {
     /** The platform's own text-to-speech. */
     PLATFORM_TTS,
 
@@ -24,7 +24,7 @@ enum class VoiceMouthKind {
 }
 
 /** Who answers an utterance. */
-enum class VoiceResponderKind {
+internal enum class VoiceResponderKind {
     /** The conversation's agent answers directly. */
     CHAT_AGENT,
 
@@ -96,7 +96,7 @@ data class VoiceEndpointSettings(
 )
 
 /** The wake word. Off by default; detection always runs on the device. */
-data class VoiceWakeWordSettings(
+internal data class VoiceWakeWordSettings(
     /** Whether the wake word starts the loop. Assets are downloaded only after this is turned on. */
     val enabled: Boolean = false,
     /** The phrases that start it, at most [MAX_PHRASES]. */
@@ -116,7 +116,7 @@ data class VoiceWakeWordSettings(
 }
 
 /** The person's voice choices. Types only; the Settings page binds them later. */
-data class VoiceSettings(
+internal data class VoiceSettings(
     /** Which engine hears. */
     val ear: VoiceEarKind = VoiceEarKind.PLATFORM_RECOGNIZER,
     /** Which engine speaks. */

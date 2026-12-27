@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * such elements (written before the host validated agent writes), so each is dropped here with a
  * WARN naming the canvas, the element and why, and the rest of the board still draws.
  */
-object CanvasSceneRenderGuard {
+internal object CanvasSceneRenderGuard {
     private val json = Json { prettyPrint = false }
 
     /** [sceneJson] with only the elements DrawBox can draw; unchanged when all of them can. */

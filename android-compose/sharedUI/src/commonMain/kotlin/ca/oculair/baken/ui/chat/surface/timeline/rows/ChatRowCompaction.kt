@@ -41,7 +41,7 @@ internal object ChatCompactionTestTags {
  * recomposition and configuration change.
  */
 @Composable
-fun CompactionDividerRow(summary: String, modifier: Modifier = Modifier) {
+internal fun CompactionDividerRow(summary: String, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val reducedMotion = LocalReducedMotion.current
     Column(

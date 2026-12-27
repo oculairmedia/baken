@@ -46,7 +46,7 @@ class OAuthHttpResponse(val status: Int, val body: String) {
 }
 
 /** [ProviderOAuthHttp] over a Ktor client the host built for this purpose. */
-class KtorProviderOAuthHttp(private val client: HttpClient) : ProviderOAuthHttp {
+internal class KtorProviderOAuthHttp(private val client: HttpClient) : ProviderOAuthHttp {
     override suspend fun post(url: String, body: OAuthRequestBody): OAuthHttpResponse {
         val response = client.post(url) {
             accept(ContentType.Application.Json)
@@ -64,4 +64,4 @@ class KtorProviderOAuthHttp(private val client: HttpClient) : ProviderOAuthHttp 
  * provider's authorization server (the browser build); OAuth rows then fall
  * back to the host terminal steps.
  */
-expect fun defaultProviderOAuthHttp(): ProviderOAuthHttp?
+internal expect fun defaultProviderOAuthHttp(): ProviderOAuthHttp?

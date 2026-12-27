@@ -73,7 +73,7 @@ data class ScheduleLibraryState(
             crons.filter { it.agentId == null || it.agentId == agentId }
         } ?: crons
 
-    val displayItems: List<ScheduleLibraryItem>
+    internal val displayItems: List<ScheduleLibraryItem>
         get() = schedules.map { it.toScheduleLibraryItem() }
 
     val emptyMessage: String
@@ -88,19 +88,19 @@ data class ScheduleLibraryState(
 }
 
 @Immutable
-data class ScheduleLibraryItem(
+internal data class ScheduleLibraryItem(
     val schedule: ScheduledMessage,
     val messagePreview: String,
     val timing: ScheduleTiming,
 )
 
 @Immutable
-sealed interface ScheduleTiming {
+internal sealed interface ScheduleTiming {
     data class Recurring(val cronExpression: String) : ScheduleTiming
     data class OneTime(val displayTime: String) : ScheduleTiming
 }
 
-fun ScheduledMessage.toScheduleLibraryItem(): ScheduleLibraryItem =
+internal fun ScheduledMessage.toScheduleLibraryItem(): ScheduleLibraryItem =
     ScheduleLibraryItem(
         schedule = this,
         messagePreview = message.messages.firstOrNull()?.content.orEmpty(),
@@ -448,7 +448,7 @@ class ScheduleLibraryController(
 
 }
 
-const val SCHEDULE_ADMIN_UNAVAILABLE_MESSAGE = "Schedule admin isn't available on this Letta server."
+internal const val SCHEDULE_ADMIN_UNAVAILABLE_MESSAGE = "Schedule admin isn't available on this Letta server."
 
 /** A loaded state: these schedules, admin available, no error. */
 private fun ScheduleLibraryState.withSchedules(schedules: List<ScheduledMessage>): ScheduleLibraryState =

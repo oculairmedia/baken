@@ -1,10 +1,10 @@
 package ca.oculair.baken.data.node.carrier
 
 /** A carrier or session operation that could not complete; [failure] says why in a form callers can branch on. */
-class NodeCarrierException(val failure: NodeCarrierFailure) : Exception(failure.toString())
+internal class NodeCarrierException(val failure: NodeCarrierFailure) : Exception(failure.toString())
 
 /** Why a carrier or session operation failed. Callers map an unknown case to a generic error, never a crash. */
-sealed interface NodeCarrierFailure {
+internal sealed interface NodeCarrierFailure {
     /** The node could not be reached, or the address is not one this carrier dials. [detail] is diagnostic text only. */
     data class Unreachable(val detail: String) : NodeCarrierFailure
 

@@ -17,7 +17,7 @@ import kotlinx.serialization.json.put
  * message per text, at most [LcpWire.MAX_MESSAGE_BYTES] of UTF-8, batches refused, params always
  * an object. Encoding is compact, so an encoded message never holds a raw line break.
  */
-object JsonRpcCodec {
+internal object JsonRpcCodec {
     private val EMPTY = JsonObject(emptyMap())
 
     fun encode(message: JsonRpcMessage): String = LcpWire.json.encodeToString(JsonObject.serializer(), toJson(message))
@@ -53,7 +53,10 @@ object JsonRpcCodec {
 
     /** [text] as a message, or why it is refused (with the answer to send, when one is due). */
     fun decode(text: String): JsonRpcDecoding {
-        if (utf8Size(text) > LcpWire.MAX_MESSAGE_BYTES) return malformed(LcpErrorCode.MESSAGE_TOO_LARGE, "a message is at most ${LcpWire.MAX_MESSAGE_BYTES} bytes")
+        if (utf8Size(text) > LcpWire.MAX_MESSAGE_BYTES) return malformed(
+            LcpErrorCode.MESSAGE_TOO_LARGE,
+            "a message is at most ${LcpWire.MAX_MESSAGE_BYTES} bytes"
+        )
         val element = try {
             LcpWire.json.parseToJsonElement(text)
         } catch (_: SerializationException) {
@@ -91,7 +94,8 @@ object JsonRpcCodec {
         return when {
             result != null && error != null -> unanswerable("a response has a result or an error, not both")
             result != null && id != null -> JsonRpcDecoding.Decoded(JsonRpcMessage.Success(id, result))
-            error != null -> errorOf(error)?.let { JsonRpcDecoding.Decoded(JsonRpcMessage.Failure(id, it)) } ?: unanswerable("error must hold a code and a message")
+            error != null -> errorOf(error)?.let { JsonRpcDecoding.Decoded(JsonRpcMessage.Failure(id, it)) } ?:
+                unanswerable("error must hold a code and a message")
             else -> unanswerable("a result needs a string or number id")
         }
     }
@@ -120,7 +124,8 @@ object JsonRpcCodec {
     private fun malformed(code: Int, message: String, id: JsonPrimitive? = null, answerable: Boolean = true): JsonRpcDecoding.Malformed =
         JsonRpcDecoding.Malformed(JsonRpcError(code, message), id, answerable)
 
-    private fun unanswerable(message: String): JsonRpcDecoding.Malformed = malformed(LcpErrorCode.INVALID_REQUEST, message, answerable = false)
+    private fun unanswerable(message: String): JsonRpcDecoding.Malformed =
+        malformed(LcpErrorCode.INVALID_REQUEST, message, answerable = false)
 
     /** The UTF-8 length of [text] without encoding it. */
     fun utf8Size(text: String): Int {

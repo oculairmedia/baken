@@ -38,7 +38,7 @@ import kotlinx.coroutines.sync.withLock
 // Intentional process-lifetime scope: this is the injectable default the session graph binds and
 // tests replace with a TestScope; the repository itself never creates scopes ad hoc.
 @Suppress("NoDetachedCoroutineLifecycle")
-fun defaultCronScope(): CoroutineScope =
+private fun defaultCronScope(): CoroutineScope =
     CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 private data class CronTaskStateUpdate(

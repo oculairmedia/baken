@@ -24,7 +24,7 @@ fun repairIncompleteMarkdownForStreaming(text: String): String {
 }
 
 /** True when [text] still has an unclosed fenced code block (streaming tail). */
-fun hasOpenMarkdownCodeFence(text: String): Boolean {
+internal fun hasOpenMarkdownCodeFence(text: String): Boolean {
     var start = 0
     var open = false
     while (start < text.length) {

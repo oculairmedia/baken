@@ -16,7 +16,7 @@ import kotlin.time.Duration.Companion.days
  * host start and every charge or refund rewrites the file atomically, so a host restart does not
  * reset the day's budget. Without one the usage lives in memory only.
  */
-class PluginAssetQuota(
+internal class PluginAssetQuota(
     val limit: PluginRateLimit = PluginRateLimit(DEFAULT_BYTES_PER_DAY, 1.days),
     nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val file: PluginAssetQuotaFile? = null,

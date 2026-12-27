@@ -27,7 +27,7 @@ import ca.oculair.baken.ui.modelcontrol.StepSliderSpec
 import ca.oculair.baken.ui.theme.AgentContextDimens
 import ca.oculair.baken.ui.theme.LettaDimens
 
-object ContextLimitTags {
+internal object ContextLimitTags {
     const val SLIDER = "context_limit_slider"
     const val VALUE = "context_limit_slider_value"
     const val STATUS = "context_limit_status"
@@ -38,7 +38,7 @@ object ContextLimitTags {
 
 /** The slider's stops, the limit in force, what the conversation holds, and where a change lands. */
 @Immutable
-data class ContextLimitSetting(
+internal data class ContextLimitSetting(
     val stops: ContextLimitStops,
     /** The limit in force now; null when unknown (the thumb starts at the model's maximum). */
     val current: Int?,
@@ -50,7 +50,7 @@ data class ContextLimitSetting(
 )
 
 /** The sheet's context-limit control: a slider, or the reason there is none. */
-sealed interface ContextLimitControl {
+internal sealed interface ContextLimitControl {
     class Adjustable(val setting: ContextLimitSetting, val onApply: (tokens: Int) -> Unit) : ContextLimitControl
 
     data object Unsupported : ContextLimitControl
@@ -65,7 +65,7 @@ sealed interface ContextLimitControl {
  * says, so dragging never moves the sheet.
  */
 @Composable
-fun ContextLimitSlider(
+internal fun ContextLimitSlider(
     setting: ContextLimitSetting,
     onApply: (tokens: Int) -> Unit,
     onCompact: (() -> Unit)?,

@@ -309,7 +309,7 @@ data class AppServerMessagePage(
 
 private val MESSAGE_LIST = AppServerAdminMethod("message.list")
 
-const val APP_SERVER_TIMELINE_BACKEND_ID: String = "app-server"
+private const val APP_SERVER_TIMELINE_BACKEND_ID: String = "app-server"
 
 /** Idle-stream heartbeat, matching the Iroh admin gateway's, so the loop's silence timeout never fires on a quiet agent. */
-const val APP_SERVER_STREAM_HEARTBEAT_MS: Long = 15_000L
+private const val APP_SERVER_STREAM_HEARTBEAT_MS: Long = 15_000L

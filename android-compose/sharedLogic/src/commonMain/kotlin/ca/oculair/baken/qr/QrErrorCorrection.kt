@@ -4,7 +4,7 @@ package ca.oculair.baken.qr
  * QR error-correction level: the share of codewords that may be damaged and still recovered.
  * Higher levels survive more damage at the cost of capacity.
  */
-enum class QrErrorCorrection(internal val formatBits: Int) {
+internal enum class QrErrorCorrection(internal val formatBits: Int) {
     /** About 7% of codewords recoverable. */
     L(1),
 

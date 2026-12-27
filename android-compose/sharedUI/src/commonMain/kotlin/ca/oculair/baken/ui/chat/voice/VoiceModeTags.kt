@@ -1,7 +1,7 @@
 package ca.oculair.baken.ui.chat.voice
 
 /** Test tags of the voice mode controls. */
-object VoiceModeTags {
+internal object VoiceModeTags {
     /** The chat bar's voice mode button. */
     const val BUTTON: String = "voice-mode-button"
 

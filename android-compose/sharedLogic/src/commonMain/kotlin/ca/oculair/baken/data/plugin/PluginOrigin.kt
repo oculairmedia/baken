@@ -39,7 +39,7 @@ data class PluginOrigin(val scheme: String, val host: String, val port: Int?) {
  * the package): relative, `/`-separated, with no `..`, no `.`, no empty segment, no backslash, no
  * drive or scheme, no control character.
  */
-object PluginPackagePaths {
+internal object PluginPackagePaths {
     /** The manifest's place in every package. */
     const val MANIFEST: String = "letta-plugin.json"
 

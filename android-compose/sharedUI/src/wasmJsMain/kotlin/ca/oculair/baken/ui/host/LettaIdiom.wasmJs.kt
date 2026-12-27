@@ -13,7 +13,7 @@ private const val COARSE_POINTER_QUERY = "(pointer: coarse)"
 
 /** The browser's `(pointer: coarse)` media query, followed through its `change` events. */
 @Composable
-actual fun rememberPrimaryPointer(): LettaInput {
+internal actual fun rememberPrimaryPointer(): LettaInput {
     val query = remember { window.matchMedia(COARSE_POINTER_QUERY) }
     var coarse by remember { mutableStateOf(query.matches) }
     DisposableEffect(query) {

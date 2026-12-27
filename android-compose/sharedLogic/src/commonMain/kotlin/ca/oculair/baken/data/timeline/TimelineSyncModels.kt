@@ -7,6 +7,7 @@ import ca.oculair.baken.data.model.EventMessage
 import ca.oculair.baken.data.model.SummaryMessage
 import ca.oculair.baken.data.model.HiddenReasoningMessage
 import ca.oculair.baken.data.model.LettaMessage
+import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.PingMessage
 import ca.oculair.baken.data.model.ReasoningMessage
 import ca.oculair.baken.data.model.StopReason
@@ -26,7 +27,12 @@ sealed class TimelineSyncEvent {
     data class StreamError(val type: String, val message: String) : TimelineSyncEvent()
     /** A LettaMessage was ingested via the resume-stream subscriber. */
     data class StreamEventIngested(val serverId: String, val messageType: String?) : TimelineSyncEvent()
-    data class OrphanAssistantFragmentsCleaned(val runId: String, val turnId: String?, val count: Int, val reason: String) : TimelineSyncEvent()
+    data class OrphanAssistantFragmentsCleaned(
+        val runId: String,
+        val turnId: String?,
+        val count: Int,
+        val reason: String
+    ) : TimelineSyncEvent()
     /** Stream subscriber successfully opened a stream; resets backoff. */
     object StreamSubscriberOpened : TimelineSyncEvent()
     /** Stream subscriber closed cleanly (run finished). */
@@ -40,34 +46,9 @@ sealed class TimelineSyncEvent {
  *
  * Returns null for message types we don't display (pings, stop reasons, etc.).
  */
-fun LettaMessage.toTimelineEvent(position: Double, agentId: String? = null): TimelineEvent.Confirmed? {
-    val (type, text) = when (this) {
-        is UserMessage -> TimelineMessageType.USER to content
-        is AssistantMessage -> TimelineMessageType.ASSISTANT to content
-        is ReasoningMessage -> TimelineMessageType.REASONING to reasoning
-        is ToolCallMessage -> TimelineMessageType.TOOL_CALL to renderToolCallContent(effectiveToolCalls)
-        is ApprovalRequestMessage -> TimelineMessageType.TOOL_CALL to renderToolCallContent(effectiveToolCalls)
-        is ToolReturnMessage -> TimelineMessageType.TOOL_RETURN to (toolReturn.funcResponse ?: "")
-        is SystemMessage -> TimelineMessageType.SYSTEM to content
-        // letta-mobile-5s1n: server-emitted error frames render as a
-        // dedicated ERROR bubble so the user gets visible feedback when a
-        // run aborts mid-flight (previously absorbed into UnknownMessage
-        // and silently dropped).
-        is ca.oculair.baken.data.model.ErrorMessage -> TimelineMessageType.ERROR to text
-        // letta-mobile-kr39h: a compaction summary is a divider in the conversation.
-        is SummaryMessage -> if (hasServerId) TimelineMessageType.COMPACTION to summary.orEmpty() else return null
-        else -> return null
-    }
-    val attachments = when (this) {
-        is UserMessage -> this.attachments
-        is AssistantMessage -> this.attachments
-        is SystemMessage -> this.attachments
-        is ToolReturnMessage -> this.attachments
-        is ReasoningMessage, is ToolCallMessage, is ApprovalRequestMessage,
-        is ApprovalResponseMessage, is HiddenReasoningMessage, is EventMessage, is SummaryMessage,
-        is PingMessage, is UnknownMessage, is StopReason, is UsageStatistics,
-        is ca.oculair.baken.data.model.ErrorMessage -> emptyList()
-    }
+internal fun LettaMessage.toTimelineEvent(position: Double, agentId: String? = null): TimelineEvent.Confirmed? {
+    val (type, text) = timelineContent() ?: return null
+    val attachments = timelineAttachments()
     val identity = rowIdentity(type)
     val date = date?.let(::parseTimelineInstantOrNull) ?: timelineNow()
     val toolCallsList = when (this) {
@@ -98,6 +79,42 @@ fun LettaMessage.toTimelineEvent(position: Double, agentId: String? = null): Tim
         textSeq = identity.textSeq,
     )
 }
+
+private fun LettaMessage.timelineContent(): Pair<TimelineMessageType, String>? =
+    when (this) {
+        is UserMessage -> TimelineMessageType.USER to content
+        is AssistantMessage -> TimelineMessageType.ASSISTANT to content
+        is ReasoningMessage -> TimelineMessageType.REASONING to reasoning
+        is ToolCallMessage -> TimelineMessageType.TOOL_CALL to renderToolCallContent(effectiveToolCalls)
+        is ApprovalRequestMessage -> TimelineMessageType.TOOL_CALL to renderToolCallContent(effectiveToolCalls)
+        is ToolReturnMessage -> TimelineMessageType.TOOL_RETURN to (toolReturn.funcResponse ?: "")
+        else -> otherTimelineContent()
+    }
+
+private fun LettaMessage.otherTimelineContent(): Pair<TimelineMessageType, String>? =
+    when (this) {
+        is SystemMessage -> TimelineMessageType.SYSTEM to content
+        // letta-mobile-5s1n: server-emitted error frames render as a
+        // dedicated ERROR bubble so the user gets visible feedback when a
+        // run aborts mid-flight (previously absorbed into UnknownMessage
+        // and silently dropped).
+        is ca.oculair.baken.data.model.ErrorMessage -> TimelineMessageType.ERROR to text
+        // letta-mobile-kr39h: a compaction summary is a divider in the conversation.
+        is SummaryMessage -> if (hasServerId) TimelineMessageType.COMPACTION to summary.orEmpty() else null
+        else -> null
+    }
+
+private fun LettaMessage.timelineAttachments(): List<MessageContentPart.Image> =
+    when (this) {
+        is UserMessage -> this.attachments
+        is AssistantMessage -> this.attachments
+        is SystemMessage -> this.attachments
+        is ToolReturnMessage -> this.attachments
+        is ReasoningMessage, is ToolCallMessage, is ApprovalRequestMessage,
+        is ApprovalResponseMessage, is HiddenReasoningMessage, is EventMessage, is SummaryMessage,
+        is PingMessage, is UnknownMessage, is StopReason, is UsageStatistics,
+        is ca.oculair.baken.data.model.ErrorMessage -> emptyList()
+    }
 
 /** What names a timeline row, all read from the wire; nothing is derived from run ids. */
 private data class RowIdentity(val logicalId: String, val otid: String, val turnId: String?, val textSeq: Int)
@@ -135,7 +152,7 @@ internal fun renderToolCallContent(calls: List<ca.oculair.baken.data.model.ToolC
     }
 }
 
-fun normalizeHydratedMessageOrder(messages: List<LettaMessage>): List<LettaMessage> {
+internal fun normalizeHydratedMessageOrder(messages: List<LettaMessage>): List<LettaMessage> {
     if (messages.size < 2) return messages
     val indexed = messages.withIndex()
     return indexed.sortedWith { left, right ->
@@ -209,13 +226,13 @@ private fun String.isContainedSnapshotOf(existing: String): Boolean =
         this == existing ||
         (existing.length >= length && (existing.startsWith(this) || existing.endsWith(this)))
 
-fun latestSeqId(left: Int?, right: Int?): Int? = when {
+internal fun latestSeqId(left: Int?, right: Int?): Int? = when {
     left == null -> right
     right == null -> left
     else -> maxOf(left, right)
 }
 
-fun hydratedMessageTypePriority(message: LettaMessage): Int = when (message) {
+private fun hydratedMessageTypePriority(message: LettaMessage): Int = when (message) {
     is UserMessage -> 0
     is ReasoningMessage, is HiddenReasoningMessage -> 1
     is ToolCallMessage, is ApprovalRequestMessage -> 2

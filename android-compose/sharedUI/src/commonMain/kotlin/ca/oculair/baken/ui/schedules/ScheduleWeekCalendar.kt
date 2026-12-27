@@ -25,7 +25,7 @@ import kotlinx.datetime.toLocalDateTime
 
 /** What a schedule calendar view asks its page to do. */
 @Immutable
-class ScheduleCalendarActions(
+internal class ScheduleCalendarActions(
     val onRunClick: (ScheduleRun) -> Unit,
     val onScheduleClick: (String) -> Unit,
     /** Picks a day within the shown range (the phone's week strip, a month cell on a phone). */
@@ -40,7 +40,7 @@ class ScheduleCalendarActions(
 
 /** A calendar view's input: the projected [days], the day in focus and the recurrence of each schedule. */
 @Immutable
-class ScheduleCalendarParams(
+internal class ScheduleCalendarParams(
     val days: List<CalendarDay>,
     val today: LocalDate,
     val selected: LocalDate,
@@ -57,7 +57,7 @@ class ScheduleCalendarParams(
  * schedules sit in a "Frequent" lane above the grid, one band per day with its run count.
  */
 @Composable
-fun ScheduleWeekCalendar(params: ScheduleCalendarParams, modifier: Modifier = Modifier) {
+internal fun ScheduleWeekCalendar(params: ScheduleCalendarParams, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth >= CalendarDimens.weekGridMinWidth) {
             WeekGrid(params, params.days, showHeaders = true)

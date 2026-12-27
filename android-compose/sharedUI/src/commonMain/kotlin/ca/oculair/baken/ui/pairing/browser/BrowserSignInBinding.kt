@@ -68,7 +68,7 @@ fun BrowserSignInGate(
 
 /** Sign in by QR, or leave for the workspace to use a pairing link. */
 @Composable
-fun BrowserSignInPage(hosts: PairedHostStore, binding: BrowserSignInBinding, onUseLink: () -> Unit) {
+private fun BrowserSignInPage(hosts: PairedHostStore, binding: BrowserSignInBinding, onUseLink: () -> Unit) {
     val scope = rememberCoroutineScope()
     var attempt by remember { mutableIntStateOf(0) }
     val join = remember(hosts, binding, attempt) {

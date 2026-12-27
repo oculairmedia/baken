@@ -18,7 +18,7 @@ import ca.oculair.baken.ui.pairing.PairingScan
 import ca.oculair.baken.ui.pairing.PairingScanContent
 
 /** What the first-open screens hand back: the person's choices, and the two that do work. */
-class FirstOpenActions(
+internal class FirstOpenActions(
     val send: (FirstOpenEvent) -> Unit,
     /** "The codes are different" while comparing: stops the request. */
     val onCodesDiffer: () -> Unit,
@@ -33,10 +33,10 @@ class FirstOpenActions(
 )
 
 /** What the model step can do with one model. */
-class ModelActions(val onDownload: (SetUpModel) -> Unit = {}, val onUse: (SetUpModel) -> Unit = {})
+internal class ModelActions(val onDownload: (SetUpModel) -> Unit = {}, val onUse: (SetUpModel) -> Unit = {})
 
 /** What the join card can do. */
-class JoinRequestActions(
+internal class JoinRequestActions(
     val onApprove: (JoinAccessChoice, Set<String>) -> Unit,
     val onNotMe: () -> Unit,
     /** Closes a finished card. */
@@ -48,7 +48,7 @@ class JoinRequestActions(
 )
 
 /** What a first-open screen draws from besides its step. */
-class FirstOpenInputs(
+internal class FirstOpenInputs(
     /** The scan screen (camera, paste, trust prompt) for the two fallbacks: the shared scanner. */
     val scan: PairingScan,
     val nowMs: Long,
@@ -62,7 +62,7 @@ class FirstOpenInputs(
 
 /** The screen for [step]: every screen of journey 1, as the prototype draws it. */
 @Composable
-fun FirstOpenStepScreen(step: FirstOpenStep, inputs: FirstOpenInputs, actions: FirstOpenActions, modifier: Modifier = Modifier) {
+internal fun FirstOpenStepScreen(step: FirstOpenStep, inputs: FirstOpenInputs, actions: FirstOpenActions, modifier: Modifier = Modifier) {
     FirstOpenPage(modifier) {
         when (step) {
             FirstOpenStep.Welcome -> Welcome(actions)

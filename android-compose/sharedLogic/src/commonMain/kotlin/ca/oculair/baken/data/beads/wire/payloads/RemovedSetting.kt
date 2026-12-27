@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve RemovedSetting schema. */
 @Serializable
-data class RemovedSetting(
+internal data class RemovedSetting(
     val key: String,
 )

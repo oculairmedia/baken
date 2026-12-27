@@ -9,7 +9,7 @@ import kotlinx.serialization.json.put
  * host's handler reads it. Params: `conversation_id` (also carried by the path), and the
  * optional `agent_id` and `message_id` (fork through it, inclusive).
  */
-object IrohConversationForkRpc {
+internal object IrohConversationForkRpc {
     const val METHOD = "conversation.fork"
     const val CONVERSATION_ID = "conversation_id"
     const val AGENT_ID = "agent_id"

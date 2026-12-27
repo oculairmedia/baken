@@ -98,6 +98,6 @@ private fun ComposerWorktreeBadge(name: String) {
 }
 
 /** Test tags of the working-directory row's worktree badge. */
-object ComposerWorktreeTags {
+internal object ComposerWorktreeTags {
     const val BADGE = "composer-worktree-badge"
 }

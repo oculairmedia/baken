@@ -24,7 +24,7 @@ import kotlinx.serialization.encoding.Encoder
  * string. Unknown availability statuses are preserved in [Unknown].
  */
 @Serializable(with = ModelAvailabilitySerializer::class)
-sealed interface ModelAvailability {
+internal sealed interface ModelAvailability {
     val wireValue: String
 
     data object Available : ModelAvailability {
@@ -58,7 +58,7 @@ sealed interface ModelAvailability {
     }
 }
 
-object ModelAvailabilitySerializer : KSerializer<ModelAvailability> {
+private object ModelAvailabilitySerializer : KSerializer<ModelAvailability> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("ModelAvailability", PrimitiveKind.STRING)
 
@@ -79,7 +79,7 @@ object ModelAvailabilitySerializer : KSerializer<ModelAvailability> {
  * re-encodes to the canonical string (e.g. "auto"). Unknown policies are preserved in [Unknown].
  */
 @Serializable(with = VisibilityPolicySerializer::class)
-sealed interface VisibilityPolicy {
+internal sealed interface VisibilityPolicy {
     val wireValue: String
 
     data object Visible : VisibilityPolicy {
@@ -108,7 +108,7 @@ sealed interface VisibilityPolicy {
     }
 }
 
-object VisibilityPolicySerializer : KSerializer<VisibilityPolicy> {
+private object VisibilityPolicySerializer : KSerializer<VisibilityPolicy> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("VisibilityPolicy", PrimitiveKind.STRING)
 
@@ -126,7 +126,7 @@ object VisibilityPolicySerializer : KSerializer<VisibilityPolicy> {
  * on a specific provider instance.
  */
 @Serializable
-data class CanonicalModelRoute(
+internal data class CanonicalModelRoute(
     val id: ModelRouteId,
     @SerialName("host_id") val hostId: HostId,
     @SerialName("provider_instance_id") val providerInstanceId: ProviderInstanceId,

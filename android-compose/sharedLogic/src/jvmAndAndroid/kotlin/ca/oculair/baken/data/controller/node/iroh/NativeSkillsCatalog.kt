@@ -60,7 +60,7 @@ enum class SkillCatalogOrigin(val wireName: String) {
  * Without a host enumeration, a populated device status still hydrates the catalog
  * (everything read-only); a hard-coded empty one never does.
  */
-class NativeSkillsCatalog(
+internal class NativeSkillsCatalog(
     /** Re-reads the host's global skill root; null when the host cannot enumerate. */
     private val hostEnumeration: (() -> JsonArray?)? = null,
 ) {

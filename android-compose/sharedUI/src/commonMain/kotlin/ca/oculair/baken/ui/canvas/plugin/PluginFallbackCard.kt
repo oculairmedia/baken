@@ -110,7 +110,7 @@ internal fun pluginIcon(name: String?): ImageVector = when (name?.trim()?.lowerc
 }
 
 /** The badges a card wears, in the order it wears them. */
-enum class PluginCardBadge { NOT_INSTALLED, NEWER_VERSION, OFFLINE, FAULT }
+internal enum class PluginCardBadge { NOT_INSTALLED, NEWER_VERSION, OFFLINE, FAULT }
 
 /** Which badges [view] wears. */
 internal fun badgesOf(view: PluginElementView): List<PluginCardBadge> = buildList {
@@ -209,7 +209,8 @@ private fun PluginCardFooter(view: PluginElementView, open: (() -> Unit)?, touch
                 Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
                     badges.forEach { badge -> PluginBadge(badge, Modifier.testTag(CanvasPluginTestTags.badge(view.element.id, badge))) }
                 }
-                if (open != null) PluginOpenButton(open = open, touch = touch, modifier = Modifier.testTag(CanvasPluginTestTags.open(view.element.id)))
+                if (open != null) PluginOpenButton(open = open, touch = touch,
+                    modifier = Modifier.testTag(CanvasPluginTestTags.open(view.element.id)))
             }
         }
     }

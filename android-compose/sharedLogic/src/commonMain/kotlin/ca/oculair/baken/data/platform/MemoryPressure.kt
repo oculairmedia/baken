@@ -18,7 +18,7 @@ enum class MemoryPressureLevel {
  * One signal, many owners. Hosts only [emit]; every cache that can shrink
  * collects [levels] on the thread that owns it, so a host thread never reaches into UI-thread state.
  */
-class MemoryPressureHub {
+internal class MemoryPressureHub {
     private val signals = MutableSharedFlow<MemoryPressureLevel>(
         extraBufferCapacity = SIGNAL_BUFFER,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,

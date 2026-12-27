@@ -27,11 +27,11 @@ enum class PaneWindowClass {
  * Pins the window class panes resolve against; null measures the window. A frame that draws a
  * device inside a larger window (a phone preview, a test) provides the device's class.
  */
-val LocalPaneWindowClass = staticCompositionLocalOf<PaneWindowClass?> { null }
+internal val LocalPaneWindowClass = staticCompositionLocalOf<PaneWindowClass?> { null }
 
 /** The window class in effect: [LocalPaneWindowClass] when pinned, else the window's measured width. */
 @Composable
-fun currentPaneWindowClass(): PaneWindowClass {
+internal fun currentPaneWindowClass(): PaneWindowClass {
     LocalPaneWindowClass.current?.let { return it }
     val widthPx = LocalWindowInfo.current.containerSize.width
     if (widthPx <= 0) return PaneWindowClass.Compact

@@ -25,5 +25,5 @@ enum class DeviceIntent {
  * What a start by this activation may do about the host's active voice device. A person's start (the button, a key,
  * push-to-talk) is the choice of this device and takes it over; the wake phrase is background standby and never steals it.
  */
-fun VoiceActivationKind.deviceIntent(): DeviceIntent =
+internal fun VoiceActivationKind.deviceIntent(): DeviceIntent =
     if (this == VoiceActivationKind.WAKE_WORD) DeviceIntent.NONE else DeviceIntent.TAKE_OVER

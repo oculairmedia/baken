@@ -11,11 +11,11 @@ import org.jetbrains.skia.Image
  * works on both. Keeping a single actual here avoids the maintenance cost
  * of two identical files and the risk of one drifting from the other.
  */
-actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? = runCatching {
+internal actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap? = runCatching {
     Image.makeFromEncoded(bytes).toComposeImageBitmap()
 }.getOrNull()
 
-actual fun decodeImageBitmapDownsampled(
+internal actual fun decodeImageBitmapDownsampled(
     bytes: ByteArray,
     targetWidth: Int,
     targetHeight: Int,

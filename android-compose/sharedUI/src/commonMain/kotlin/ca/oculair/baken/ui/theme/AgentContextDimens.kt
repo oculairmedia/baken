@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.dp
  * The drawer context card's few layout facts that are not on the [LettaDimens]
  * scale; spacing still comes from [LettaDimens.Space].
  */
-object AgentContextDimens {
+internal object AgentContextDimens {
     /** The card's slim meter. */
     val cardBarHeight: Dp = 4.dp
 

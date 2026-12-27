@@ -5,6 +5,6 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ClaimNextResponse schema. */
 @Serializable
-data class ClaimNextResponse(
+internal data class ClaimNextResponse(
     val claimed: IssueWithCounts? = null,
 )

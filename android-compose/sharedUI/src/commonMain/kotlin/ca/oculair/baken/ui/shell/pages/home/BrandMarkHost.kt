@@ -15,7 +15,7 @@ import ca.oculair.baken.ui.theme.shellBrandMark
  * state machine) provides its own through [LocalBrandMarkHost], every other host has the still
  * [PlaceholderBrandMark], which the greeting leaves out.
  */
-interface BrandMarkHost {
+internal interface BrandMarkHost {
     /** Whether this host draws the animated mark; while false the greeting leaves the mark out entirely. */
     val available: Boolean get() = true
 
@@ -29,7 +29,7 @@ interface BrandMarkHost {
  * the mark out; should a surface draw it anyway, it is the brand kit's flat mark in the theme's
  * colours ([shellBrandMark]), dimmed while connecting or loading. Never shapes of its own.
  */
-object PlaceholderBrandMark : BrandMarkHost {
+private object PlaceholderBrandMark : BrandMarkHost {
     override val available: Boolean = false
 
     @Composable
@@ -40,4 +40,4 @@ object PlaceholderBrandMark : BrandMarkHost {
 }
 
 /** The host's mark; the placeholder unless the host provides the animated one. */
-val LocalBrandMarkHost = staticCompositionLocalOf<BrandMarkHost> { PlaceholderBrandMark }
+internal val LocalBrandMarkHost = staticCompositionLocalOf<BrandMarkHost> { PlaceholderBrandMark }

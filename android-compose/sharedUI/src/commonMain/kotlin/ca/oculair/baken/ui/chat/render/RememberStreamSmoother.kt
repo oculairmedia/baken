@@ -34,7 +34,7 @@ import kotlin.time.TimeSource
  * wasted frames at rest.
  */
 @Composable
-fun rememberSmoothedStreamingText(
+internal fun rememberSmoothedStreamingText(
     rawText: String,
     isStreaming: Boolean,
     seedText: String = "",

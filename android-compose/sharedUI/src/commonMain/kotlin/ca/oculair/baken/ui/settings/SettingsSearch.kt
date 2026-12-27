@@ -24,10 +24,10 @@ import ca.oculair.baken.ui.shell.header.UnifiedSettingsOption
  */
 
 /** One searchable row: where it sits, the section name shown under a hit, its label and helper. */
-data class SettingsSearchEntry(val group: SettingsGroup, val section: String, val title: String, val helper: String? = null)
+internal data class SettingsSearchEntry(val group: SettingsGroup, val section: String, val title: String, val helper: String? = null)
 
 /** The entries whose label or helper contains [query], ignoring case; nothing for a blank query. */
-fun List<SettingsSearchEntry>.matching(query: String): List<SettingsSearchEntry> {
+internal fun List<SettingsSearchEntry>.matching(query: String): List<SettingsSearchEntry> {
     val needle = query.trim()
     if (needle.isEmpty()) return emptyList()
     return filter { it.title.contains(needle, ignoreCase = true) || it.helper?.contains(needle, ignoreCase = true) == true }

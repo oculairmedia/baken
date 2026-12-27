@@ -15,7 +15,7 @@ import ca.oculair.baken.data.voice.host.v2.turn.TurnSummary
 import kotlinx.coroutines.flow.Flow
 
 /** One thing a streamed turn produced: a frame, then at the end the summary. */
-sealed interface TurnStreamItem {
+internal sealed interface TurnStreamItem {
     /** A frame, in `seq` order. */
     data class Frame(
         /** The frame. */
@@ -34,7 +34,7 @@ sealed interface TurnStreamItem {
  * `HostVoiceLink` (control and turn methods) and the call ALPN (audio); tests use a fake. Failures are `HostVoiceException`
  * (v1 codes) or [HostVoiceV2Exception] (v2 codes). Stopping a collection of a streamed call cancels the request.
  */
-interface HostVoiceV2Endpoint {
+internal interface HostVoiceV2Endpoint {
     /** True when the connected host advertises [HostVoiceV2Wire.CAPABILITY]. */
     val isAvailable: Boolean
 
@@ -85,7 +85,7 @@ interface HostVoiceV2Endpoint {
 }
 
 /** A v2-only failure. The message names the code only. */
-class HostVoiceV2Exception(
+internal class HostVoiceV2Exception(
     /** Why the request failed. */
     val code: HostVoiceV2ErrorCode,
 ) : Exception("Host voice v2 request failed: ${code.wire}")

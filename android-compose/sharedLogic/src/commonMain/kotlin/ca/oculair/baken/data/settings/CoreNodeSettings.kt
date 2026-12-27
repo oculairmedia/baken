@@ -24,4 +24,4 @@ fun coreNodeOptInSection(enabled: Boolean, onChange: (Boolean) -> Unit): Setting
     ),
 )
 
-const val CORE_NODE_OPT_IN_SECTION_KEY = "core-node-opt-in"
+internal const val CORE_NODE_OPT_IN_SECTION_KEY = "core-node-opt-in"

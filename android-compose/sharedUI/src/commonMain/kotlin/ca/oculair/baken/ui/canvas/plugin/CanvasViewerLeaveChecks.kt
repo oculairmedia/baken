@@ -11,7 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * draft and refuses while a conflict or a failed write remains. The host asks each check in turn
  * and keeps the viewer when any says no, so switching views never drops unsaved work.
  */
-class CanvasViewerLeaveChecks {
+internal class CanvasViewerLeaveChecks {
     private val checks = mutableListOf<State<suspend () -> Boolean>>()
 
     internal fun add(check: State<suspend () -> Boolean>): () -> Unit {
@@ -22,11 +22,11 @@ class CanvasViewerLeaveChecks {
     suspend fun allowLeave(): Boolean = checks.toList().all { it.value() }
 }
 
-val LocalCanvasViewerLeaveChecks = staticCompositionLocalOf<CanvasViewerLeaveChecks?> { null }
+internal val LocalCanvasViewerLeaveChecks = staticCompositionLocalOf<CanvasViewerLeaveChecks?> { null }
 
 /** Asks [check] before the person leaves the viewer this composition is in; true lets them leave. */
 @Composable
-fun CanvasViewerLeaveCheck(check: suspend () -> Boolean) {
+internal fun CanvasViewerLeaveCheck(check: suspend () -> Boolean) {
     val checks = LocalCanvasViewerLeaveChecks.current ?: return
     val current = rememberUpdatedState(check)
     DisposableEffect(checks) {

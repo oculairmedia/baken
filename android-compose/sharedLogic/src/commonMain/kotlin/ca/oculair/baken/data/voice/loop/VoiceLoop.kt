@@ -89,7 +89,7 @@ import kotlin.time.Clock
  * Every public method only enqueues; one coroutine on [VoiceLoopRuntime.dispatcher] applies inputs
  * in order.
  */
-class VoiceLoop(
+internal class VoiceLoop(
     engines: VoiceEngines,
     config: VoiceLoopConfig,
     private val runtime: VoiceLoopRuntime,

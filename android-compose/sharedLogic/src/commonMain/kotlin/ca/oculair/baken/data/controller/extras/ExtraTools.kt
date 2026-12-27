@@ -13,7 +13,7 @@ import kotlinx.serialization.json.put
  * Advertised when RemoteCapabilities.imageHydration is enabled.
  * Allows the App Server to request hydrated image data for messages.
  */
-class ImageHydrationTool : ExternalTool {
+internal class ImageHydrationTool : ExternalTool {
     override val name: String = "image_hydration"
     override val description: String = "Hydrate image data in messages"
     override val capability: Capability = Capability.ImageHydration
@@ -42,7 +42,7 @@ class ImageHydrationTool : ExternalTool {
  * Advertised when RemoteCapabilities.goals is enabled.
  * Allows the App Server to manage and track goals.
  */
-class GoalsTool : ExternalTool {
+internal class GoalsTool : ExternalTool {
     override val name: String = "goals"
     override val description: String = "Manage and track agent goals"
     override val capability: Capability = Capability.Goals
@@ -78,7 +78,7 @@ class GoalsTool : ExternalTool {
  * Advertised when RemoteCapabilities.schedules is enabled.
  * Allows the App Server to manage scheduled tasks.
  */
-class SchedulesTool : ExternalTool {
+internal class SchedulesTool : ExternalTool {
     override val name: String = "schedules"
     override val description: String = "Manage scheduled tasks and reminders"
     override val capability: Capability = Capability.Schedules
@@ -118,7 +118,7 @@ class SchedulesTool : ExternalTool {
  * Advertised when RemoteCapabilities.slashCommands is enabled.
  * Allows the App Server to execute slash commands.
  */
-class SlashCommandsTool : ExternalTool {
+internal class SlashCommandsTool : ExternalTool {
     override val name: String = "slash_commands"
     override val description: String = "Execute slash commands"
     override val capability: Capability = Capability.SlashCommands
@@ -152,7 +152,7 @@ class SlashCommandsTool : ExternalTool {
  * Advertised when RemoteCapabilities.subagentChips is enabled.
  * Allows the App Server to emit subagent state updates and chips.
  */
-class SubagentChipsTool : ExternalTool {
+internal class SubagentChipsTool : ExternalTool {
     override val name: String = "subagent_chips"
     override val description: String = "Emit subagent state updates and chips"
     override val capability: Capability = Capability.SubagentChips
@@ -187,7 +187,7 @@ class SubagentChipsTool : ExternalTool {
  * Advertised when RemoteCapabilities.reflection is enabled.
  * Allows the App Server to perform reflection and introspection.
  */
-class ReflectionTool : ExternalTool {
+internal class ReflectionTool : ExternalTool {
     override val name: String = "reflection"
     override val description: String = "Perform reflection and introspection"
     override val capability: Capability = Capability.Reflection
@@ -218,7 +218,7 @@ class ReflectionTool : ExternalTool {
  * Advertised when RemoteCapabilities.slimAgents is enabled.
  * Allows the App Server to project slim agent views for multi-agent scenarios.
  */
-class SlimAgentsTool : ExternalTool {
+internal class SlimAgentsTool : ExternalTool {
     override val name: String = "slim_agents"
     override val description: String = "Project slim agent views for multi-agent scenarios"
     override val capability: Capability = Capability.SlimAgents

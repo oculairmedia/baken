@@ -52,7 +52,7 @@ private val SYSTEM_REMINDER_ORPHAN_TAG = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-fun scrubUserEnvelope(content: String): String {
+private fun scrubUserEnvelope(content: String): String {
     if (content.isEmpty()) return content
     if (!content.contains("<system-reminder", ignoreCase = true) &&
         !content.contains("</system-reminder", ignoreCase = true)) return content

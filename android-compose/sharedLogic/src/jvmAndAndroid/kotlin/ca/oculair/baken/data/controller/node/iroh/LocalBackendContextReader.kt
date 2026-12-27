@@ -19,7 +19,7 @@ import java.nio.file.attribute.BasicFileAttributes
 internal const val MAX_CACHED_AGENT_CONTEXTS = 64
 
 /** One `agent.context` request. */
-data class AgentContextQuery(
+internal data class AgentContextQuery(
     val agentId: String,
     val conversationId: String?,
     /** The client's latest streamed `context_tokens`, to match the sections to. */

@@ -6,7 +6,7 @@ import ca.oculair.baken.data.context.limit.ContextLimitScope
 import ca.oculair.baken.data.context.limit.ContextLimitWarning
 
 /** The context-limit slider's text, beside [AgentContextStrings]. */
-object ContextLimitStrings {
+internal object ContextLimitStrings {
     const val LIMIT = "Limit"
     const val COMPACT = "Compact"
     const val UNSUPPORTED = "This host can't change the context limit: its letta-code has no /context-limit."
@@ -33,7 +33,7 @@ object ContextLimitStrings {
         return when (advice.warning) {
             ContextLimitWarning.ExceedsModel -> "Above this model's window: letta-code refuses it and the provider would overflow"
             ContextLimitWarning.BelowUsage ->
-                "Below the ${usedTokens?.let(::formatContextTokens).orEmpty()} already in context: compact first, or the next turn compacts to fit"
+        "Below the ${usedTokens?.let(::formatContextTokens).orEmpty()} already in context: compact first, or the next turn compacts to fit"
             ContextLimitWarning.CompactsNextTurn -> "Past the auto-compact point ($threshold): the next turn compacts"
             ContextLimitWarning.None -> buildString {
                 append("Auto-compacts at ${threshold.orEmpty()}")

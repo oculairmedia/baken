@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** Phase 5l: platform-neutral cached MCP server repository. */
-open class CachedMcpServerRepository(
+internal open class CachedMcpServerRepository(
     private val remote: RemoteRoute<McpServerRemoteSource>,
     private val irohMcpSource: McpServerIrohSource? = null,
 ) : IMcpServerRepository {

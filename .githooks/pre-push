@@ -12,9 +12,8 @@
 #      changes .kt files: KDoc hygiene, JVM-only-API leaks in commonMain/commonTest,
 #      API package overview coverage, and the package headroom / import-cycle contract
 #      of the changed packages (only when the push merges from origin/main and the
-#      tree carries the structure baseline). API-dump mirror freshness still runs when
-#      the push changes *.api files. Each has turned full 30-minute CI runs red in
-#      seconds, so they run here first, in parallel; CI still owns the full gate set.
+#      tree carries the structure baseline). Run these checks locally in parallel;
+#      CI still owns the full gate set.
 #   7. Generated documentation and parity checks when their inputs change.
 #
 # Why the compile is opt-in (2026-08-05):
@@ -36,7 +35,6 @@ has_content_push=0
 # range changes guardrail inputs. `unknown_change_base` marks a range whose diff
 # base cannot be resolved locally; the guardrails then run unconditionally.
 kt_changed=0
-api_changed=0
 parity_changed=0
 docs_index_changed=0
 protocol_reference_changed=0
@@ -87,7 +85,6 @@ EOF
     fi
     if push_changes="$(git diff --name-only "$base" "$local_sha" 2>/dev/null)"; then
       grep -qE '\.kt$' <<<"$push_changes" && kt_changed=1 || true
-      grep -qE '\.api$' <<<"$push_changes" && api_changed=1 || true
       # Match the production modules read by kotlin_source_scan.py and its baselines.
       grep -qE '^(android-compose/(app|feature-[^/]+|desktop|web|sharedLogic|sharedUI|core/(data|ids|runtime|schemas)|plugin-api|plugin-view|avatar/(core|renderer-rive)|drawbox)/src/[^/]+/.*\.kt|scripts/ci/(parity/|parity_gates\.py$|kotlin_source_scan\.py$))' <<<"$push_changes" && parity_changed=1 || true
       grep -qE '^(docs/|scripts/docs/documentation-index\.py$)' <<<"$push_changes" && docs_index_changed=1 || true
@@ -189,16 +186,6 @@ else
   printf '%s\n' "[pre-push] skipping scripts/ci/check-kmp-common-leaks.py (no .kt files in this push)." >&2
   printf '%s\n' "[pre-push] skipping scripts/ci/check-api-package-coverage.py (no .kt files in this push)." >&2
   printf '%s\n' "[pre-push] skipping scripts/ci/package_headroom.py --changed (no .kt files in this push)." >&2
-fi
-
-if [ "$api_changed" -eq 1 ] || [ "$unknown_change_base" -eq 1 ]; then
-  bash "$repo_root/scripts/ci/api-dump-mirror-check.sh" || {
-    printf '%s\n' "✗ API dump mirror check failed: after apiDump, copy each api/linux_x64 dump over its api/mingw_x64 twin (keep the klib '// Targets:' lines)." >&2
-    exit 1
-  }
-  printf '%s\n' "[pre-push] scripts/ci/api-dump-mirror-check.sh: clean." >&2
-else
-  printf '%s\n' "[pre-push] skipping scripts/ci/api-dump-mirror-check.sh (no *.api files in this push)." >&2
 fi
 
 # The earlier Kotlin guard may have allocated its own temporary directory.

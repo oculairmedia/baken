@@ -45,7 +45,7 @@ fun interface SpeechTranscriber {
 }
 
 /** How a [VadVoiceEar] listens. */
-data class VadEarConfig(
+internal data class VadEarConfig(
     /** The rate and channel count the ear accepts (mono only); frame size is free, the ear re-blocks. */
     val format: AudioFrameFormat = AudioFrameFormat(),
     /** When turns start and end. */
@@ -148,7 +148,7 @@ data class VadEarConfig(
  * its code (UNSUPPORTED_FORMAT when the source's rate or channels differ from [VadEarConfig.format])
  * and then holds until cancelled. All timing comes from sample positions, never a clock.
  */
-class VadVoiceEar(
+internal class VadVoiceEar(
     private val source: AudioFrameSource,
     private val transcriber: SpeechTranscriber,
     private val config: VadEarConfig = VadEarConfig(),

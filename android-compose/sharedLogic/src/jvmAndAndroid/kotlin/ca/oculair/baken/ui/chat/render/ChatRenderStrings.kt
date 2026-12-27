@@ -1,6 +1,6 @@
 package ca.oculair.baken.ui.chat.render
 
-object ChatRenderStrings {
+internal object ChatRenderStrings {
     fun charsOmitted(count: Int): String = "$count more characters not shown"
 
     fun diffFile(): String = "file"

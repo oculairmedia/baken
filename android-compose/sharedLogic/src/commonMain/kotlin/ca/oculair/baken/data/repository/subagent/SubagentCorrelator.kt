@@ -37,7 +37,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * already has in scope at the ingesting call site. It is never inferred from
  * the display name and never invented: absent context stays null.
  */
-class SubagentCorrelator {
+internal class SubagentCorrelator {
 
     private val entries: MutableMap<String, SubagentEntry> = mutableMapOf()
 
@@ -182,7 +182,7 @@ class SubagentCorrelator {
  * context rather than inferred. [runId] is nullable because it is derivable
  * only when the parent run's frame carries it.
  */
-data class ParentContext(
+internal data class ParentContext(
     val agentId: String?,
     val conversationId: String?,
     val runId: String?,

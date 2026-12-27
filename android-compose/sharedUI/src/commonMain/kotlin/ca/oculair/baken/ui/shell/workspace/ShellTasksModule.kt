@@ -37,7 +37,7 @@ val LocalShellTaskRegistry = staticCompositionLocalOf<ISubagentRepository?> { nu
 
 /** Lets every tasks module inside [content] list and dismiss background tasks through [registry]. */
 @Composable
-fun ProvideShellTaskRegistry(registry: ISubagentRepository?, content: @Composable () -> Unit) {
+internal fun ProvideShellTaskRegistry(registry: ISubagentRepository?, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalShellTaskRegistry provides registry, content = content)
 }
 

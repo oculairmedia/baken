@@ -31,7 +31,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 internal val LocalA2uiRenderBudget = compositionLocalOf<A2uiRenderBudget?> { null }
 
 /** How `openUrl` buttons treat a parsed link; hosts may provide a policy, the default asks every time. */
-val LocalA2uiLinkPolicy = compositionLocalOf { A2uiLinkPolicy.ConfirmAll }
+internal val LocalA2uiLinkPolicy = compositionLocalOf { A2uiLinkPolicy.ConfirmAll }
 
 /**
  * The slot this component instance holds in the surface's [A2uiRenderBudget]. Claimed once per

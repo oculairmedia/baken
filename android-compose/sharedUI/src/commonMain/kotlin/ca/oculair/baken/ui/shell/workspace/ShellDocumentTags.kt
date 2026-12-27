@@ -3,7 +3,7 @@ package ca.oculair.baken.ui.shell.workspace
 import ca.oculair.baken.data.canvas.workspace.SharedNote
 
 /** Test tags of the shell's shared-notes view. */
-object ShellDocumentTags {
+internal object ShellDocumentTags {
     /** The view, listing or showing an open note. */
     const val MODULE = "shell-document-module"
 

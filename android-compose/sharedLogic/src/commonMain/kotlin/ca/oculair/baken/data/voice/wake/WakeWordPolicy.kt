@@ -8,7 +8,7 @@ import kotlin.time.Duration.Companion.seconds
  * A second-stage check on a hit that passed every gate, for example a stronger model or a
  * speaker check. Returning false drops the hit.
  */
-fun interface WakeHitConfirmer {
+internal fun interface WakeHitConfirmer {
     /** Whether [hit] is real. */
     suspend fun confirm(hit: WakeWordHit): Boolean
 
@@ -20,7 +20,7 @@ fun interface WakeHitConfirmer {
 }
 
 /** How the listener gates raw hits. All times are audio time, measured from the capture's samples. */
-data class WakeWordPolicy(
+internal data class WakeWordPolicy(
     /** After a hit the confirmer accepted, further hits are ignored for this long. */
     val cooldown: Duration = 2.seconds,
     /** After the app stops speaking, hits are still ignored for this long (echo tail). */

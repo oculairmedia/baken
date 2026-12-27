@@ -220,10 +220,10 @@ open class LocalBackendAdminStore(
         agentContextProjected(AgentContextQuery(agentId, conversationId))
 
     /** As above, matched to the client's streamed total when it sends one. */
-    fun agentContextProjected(query: AgentContextQuery): JsonObject? = contextReader.agentContextProjected(query)
+    internal fun agentContextProjected(query: AgentContextQuery): JsonObject? = contextReader.agentContextProjected(query)
 
     /** See [LocalBackendContextReader.transcriptTokens]. */
-    fun transcriptTokens(query: AgentContextQuery): Long? = contextReader.transcriptTokens(query)
+    internal fun transcriptTokens(query: AgentContextQuery): Long? = contextReader.transcriptTokens(query)
 
     companion object {
         const val DEFAULT_MODEL_ENDPOINT = "https://api.openai.com/v1"

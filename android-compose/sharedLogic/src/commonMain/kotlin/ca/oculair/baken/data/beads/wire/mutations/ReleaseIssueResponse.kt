@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve ReleaseIssueResponse schema. */
 @Serializable
-data class ReleaseIssueResponse(
+internal data class ReleaseIssueResponse(
     val issue: Issue,
     val changed: Boolean,
     val revision: String,

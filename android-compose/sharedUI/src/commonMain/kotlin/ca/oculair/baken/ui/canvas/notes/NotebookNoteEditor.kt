@@ -51,7 +51,7 @@ import org.jetbrains.compose.resources.stringResource
  * component when it returns false. This component supplies no host navigation or remote authority.
  */
 @Composable
-fun NotebookNoteEditor(session: NotebookNoteSession, modifier: Modifier = Modifier) {
+internal fun NotebookNoteEditor(session: NotebookNoteSession, modifier: Modifier = Modifier) {
     NoteEditor(session, modifier, framed = true, operationScope = null)
 }
 
@@ -60,7 +60,7 @@ fun NotebookNoteEditor(session: NotebookNoteSession, modifier: Modifier = Modifi
  * presentation can hide the editor; its save must live until the owner's close acknowledgement.
  */
 @Composable
-fun NotebookNoteEditorContent(
+internal fun NotebookNoteEditorContent(
     session: NotebookNoteSession,
     modifier: Modifier = Modifier,
     operationScope: CoroutineScope? = null,

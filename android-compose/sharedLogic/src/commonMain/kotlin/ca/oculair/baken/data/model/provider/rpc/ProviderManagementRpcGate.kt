@@ -3,7 +3,7 @@ package ca.oculair.baken.data.model.provider.rpc
 import ca.oculair.baken.data.model.HostId
 
 /** Reasons why an inbound RPC request was rejected before handler execution. */
-sealed interface RpcDenialReason {
+internal sealed interface RpcDenialReason {
     data object Unauthenticated : RpcDenialReason
     data class HostMismatch(val expectedHostId: HostId, val actualHostId: HostId) : RpcDenialReason
     data class MissingCapability(val required: ProviderManagementCapability) : RpcDenialReason
@@ -12,13 +12,13 @@ sealed interface RpcDenialReason {
     data class CapabilityUnavailable(val method: String) : RpcDenialReason
 }
 
-sealed interface RpcGateDecision {
+internal sealed interface RpcGateDecision {
     data class Denied(val reason: RpcDenialReason) : RpcGateDecision
     data class Allowed(val method: String, val contractVersion: Int) : RpcGateDecision
 }
 
 /** Pure authorization, version, capability, and handler-availability gate. */
-object ProviderManagementRpcGate {
+internal object ProviderManagementRpcGate {
 
     fun evaluate(
         request: ProviderRpcGateRequest,
@@ -61,7 +61,7 @@ object ProviderManagementRpcGate {
 }
 
 /** Secret-free gate metadata parsed before any request body is decoded or handled. */
-data class ProviderRpcGateRequest(
+internal data class ProviderRpcGateRequest(
     val method: String,
     val contractVersion: Int,
     val targetHostId: HostId,

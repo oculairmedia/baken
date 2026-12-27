@@ -5,47 +5,20 @@
     <ID>ComplexCondition:AndroidNetworkBridge.kt$BridgeEgressGuard$java.lang.Boolean.getBoolean(ALLOW_LOOPBACK_FETCH_FOR_TESTS_PROPERTY) &amp;&amp; (normalized == "localhost" || normalized == "127.0.0.1" || normalized == "[::1]" || normalized == "::1")</ID>
     <ID>CyclomaticComplexMethod:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$private fun handleSocket(socket: Socket)</ID>
     <ID>CyclomaticComplexMethod:AndroidProviderReadTool.kt$AndroidProviderReadTool$private fun readContacts(input: JsonObject): ProviderReadResult</ID>
-    <ID>CyclomaticComplexMethod:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readLines(file: File, maxInlineValueChars: Int = DEFAULT_MAX_INLINE_VALUE_CHARS): List&lt;BoundedLine&gt;</ID>
     <ID>CyclomaticComplexMethod:DeviceActionCommandRunner.kt$DeviceActionCommandRunner$fun run(commandJson: String): DeviceActionCommandResult</ID>
     <ID>CyclomaticComplexMethod:OnDeviceOpenAiBridge.kt$LocalOpenAiOnDeviceBridge.BridgeServerSession$private fun handleSocket(socket: Socket)</ID>
-    <ID>DestructuringDeclarationWithTooManyEntries:HomeScreen.kt$val (navigation, routes, backend, title) = spec</ID>
     <ID>LargeClass:ConfigViewModelTest.kt$ConfigViewModelTest</ID>
-    <ID>LongMethod:AdminGraph.kt$fun NavGraphBuilder.adminGraph( navController: NavHostController, activeBackendLabel: String?, openBackendSwitcher: () -&gt; Unit, clearAllData: () -&gt; Unit, )</ID>
     <ID>LongMethod:AndroidDeviceSensorSampler.kt$AndroidDeviceSensorSampler$override fun sample( descriptor: SensorDescriptor, sampleCount: Int, timeoutMs: Long, ): SensorSampleResponse</ID>
-    <ID>LongMethod:AndroidEmbeddedLettaCodeLaunchSpecTest.kt$AndroidEmbeddedLettaCodeLaunchSpecTest$@Test fun `shared launch spec preserves Android env bridge preload and stream-json fallback parity`()</ID>
     <ID>LongMethod:AndroidProviderReadTool.kt$AndroidProviderReadTool$private fun readCalendar(input: JsonObject): ProviderReadResult</ID>
     <ID>LongMethod:AndroidProviderReadTool.kt$AndroidProviderReadTool$private fun readContacts(input: JsonObject): ProviderReadResult</ID>
-    <ID>LongMethod:BackendSwitcherSheet.kt$@OptIn(ExperimentalFoundationApi::class) @Composable private fun BackendSwitcherRow( config: ServerConfig, onSelect: () -&gt; Unit, onEdit: () -&gt; Unit, onLongPress: () -&gt; Unit, )</ID>
-    <ID>LongMethod:BackendSwitcherSheet.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class) @Composable fun BackendSwitcherSheet( onDismiss: () -&gt; Unit, onNavigateToAddNewServer: () -&gt; Unit, onNavigateToEditServer: () -&gt; Unit, viewModel: ConfigListViewModel = hiltViewModel(), )</ID>
-    <ID>LongMethod:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readLines(file: File, maxInlineValueChars: Int = DEFAULT_MAX_INLINE_VALUE_CHARS): List&lt;BoundedLine&gt;</ID>
     <ID>LongMethod:ChannelNotificationPublisher.kt$ChannelNotificationPublisher$override fun publish(notification: ChannelNotification): Boolean</ID>
-    <ID>LongMethod:ChatPushService.kt$ChatPushService$private fun warmupSubscribers()</ID>
-    <ID>LongMethod:ConfigListScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun ConfigCard( config: ServerConfig, onSetActive: () -&gt; Unit, onDelete: () -&gt; Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:DeviceSensorReadTool.kt$DeviceSensorReadTool$fun handle(input: JsonObject, nowMillis: Long = System.currentTimeMillis()): ReadSensorsToolResponse</ID>
     <ID>LongMethod:MobileActionRegistry.kt$AndroidMobileActionCapabilityProvider$override fun capabilities(): List&lt;MobileActionCapability&gt;</ID>
     <ID>LongMethod:MobileIntentActionTool.kt$MobileIntentActionTool$private fun handleIntent( toolName: String, dryRun: Boolean, userActionRequired: Boolean, buildIntent: () -&gt; Intent, ): MobileIntentActionResponse</ID>
     <ID>LongMethod:OnDeviceOpenAiBridge.kt$LocalOpenAiOnDeviceBridge.BridgeServerSession$private fun handleSocket(socket: Socket)</ID>
-    <ID>LongMethod:TelemetryScreen.kt$@Composable private fun TelemetryEventRow(ev: Telemetry.Event)</ID>
-    <ID>MatchingDeclarationName:AgentEditorScreen.kt$AgentEditorNavigation</ID>
-    <ID>MatchingDeclarationName:AppStartDestination.kt$AppStartInputs</ID>
-    <ID>MatchingDeclarationName:CanvasScreen.kt$CanvasViewModel : ViewModel</ID>
-    <ID>MatchingDeclarationName:HomeScreenDrawer.kt$HomeScreenDrawerParams</ID>
-    <ID>MatchingDeclarationName:ProjectHomeScreen.kt$ProjectHomeNavigation</ID>
-    <ID>MaxLineLength:AboutScreen.kt$modifier = Modifier.padding(start = LettaDimens.Space.xl, end = LettaDimens.Space.xl, top = LettaDimens.Space.sm, bottom = LettaDimens.Space.md)</ID>
-    <ID>MaxLineLength:AgentEditorScreen.kt$ShellPageDeps(agentEditor = shellAgentEditorPage(AgentEditorBinding(controller = { viewModel.controller }, options = { _, _ -&gt; options(viewModel, navigation) })))</ID>
-    <ID>MaxLineLength:AgentEditorViewModel.kt$AgentEditorViewModel$dreamingSources.subagents.activeSubagentsFlow(SubagentParentScope(agent.value, ConversationCompactRpc.DEFAULT_CONVERSATION))</ID>
-    <ID>MaxLineLength:AgentListScreen.kt$FloatingActionButton</ID>
-    <ID>MaxLineLength:AgentListViewModelTest.kt$AgentListViewModelTest$metadata = mapOf(LocalAgentRuntimeMetadata.RUNTIME_KEY to JsonPrimitive(LocalAgentRuntimeMetadata.LOCAL_LETTA_CODE_RUNTIME))</ID>
-    <ID>MaxLineLength:AgentListViewModelTest.kt$AgentListViewModelTest$viewModel = viewModelWith(Agent(id = AgentId("a1"), name = "Agent1", tags = persistentListOf("alpha")), Agent(id = AgentId("a2"), name = "Agent2"))</ID>
-    <ID>MaxLineLength:AndroidAgentCreatorTest.kt$AndroidAgentCreatorTest$assertEquals("MiniMax-M3", captured.captured.metadata?.get(LocalAgentRuntimeMetadata.LOCAL_MODEL_HANDLE_KEY)?.jsonPrimitive?.contentOrNull)</ID>
     <ID>MaxLineLength:AndroidAgentCreatorTest.kt$AndroidAgentCreatorTest$private fun remoteConfig(): LettaConfig</ID>
     <ID>MaxLineLength:AndroidAgentCreatorTest.kt$AndroidAgentCreatorTest$val params = AgentCreateParams(name = "Remote", model = "openai/gpt-4o", toolIds = persistentListOf(ToolId("t1")), includeBaseTools = true)</ID>
-    <ID>MaxLineLength:AndroidCanonicalTimelineRuntime.kt$AndroidCanonicalTimelineRuntime$check(!retired &amp;&amp; graphScope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true &amp;&amp; scope.backendId == backendId) { "Stale canonical backend generation" }</ID>
-    <ID>MaxLineLength:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$json.encodeToString(ca.oculair.baken.runtime.actions.MobileActionToolResponse.serializer(), mobileActionRegistry.handle(toolName, input, actionId))</ID>
     <ID>MaxLineLength:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$socket.outputStream.writeJsonResponse(401, errorBody("unauthorized", "Android bridge authorization token is missing or invalid."))</ID>
-    <ID>MaxLineLength:AndroidNetworkBridgeStreamingTest.kt$AndroidNetworkBridgeStreamingTest.&lt;no name provided&gt;$HardwareControlResponse("set_flashlight", HardwareControlStatus.UnsupportedHardware, false, "test", flashlight = caps.flashlight)</ID>
-    <ID>MaxLineLength:AndroidNetworkBridgeStreamingTest.kt$AndroidNetworkBridgeStreamingTest.&lt;no name provided&gt;$audio = AudioStatus(HardwareControlStatus.Available, currentMusicVolume = 1, maxMusicVolume = 10, ringerMode = "normal", fixedVolume = false, reason = "test")</ID>
-    <ID>MaxLineLength:AndroidSettingsBindings.kt$SettingsContribution(SettingsGroup.Notifications, backgroundDeliverySection(inputs.battery.exempt, inputs.battery.requestExemption))</ID>
     <ID>MaxLineLength:AndroidSettingsBindings.kt$is UiState.Error -&gt; return listOf(SettingsContribution(SettingsGroup.Backend, loadFailedSection(state.message, inputs.viewModel::loadConfig)))</ID>
     <ID>MaxLineLength:AndroidSettingsSections.kt$(download as? EmbeddedModelDownloadState.Failed)?.let { add(SettingsRow.Note("$key-failed", SettingsStatus(it.message, SettingsTone.Error))) }</ID>
     <ID>MaxLineLength:AndroidSettingsSections.kt$)</ID>
@@ -62,10 +35,8 @@
     <ID>MaxLineLength:AndroidSettingsSections.kt$listOf(SettingsAction("model-import", if (state.isImportingLocalModel) "Importing…" else "Import a .litertlm file", enabled = !state.isImportingLocalModel) { actions.onImportModel() })</ID>
     <ID>MaxLineLength:AndroidSettingsSections.kt$rows += SettingsRow.Note("$key-token", SettingsStatus("Needs a Hugging Face token: add one above to download it.", SettingsTone.Warning))</ID>
     <ID>MaxLineLength:AndroidSettingsSections.kt$rows += SettingsRow.Note("$key-unsupported", SettingsStatus(entry.unsupportedReason ?: "Not supported on this device.", SettingsTone.Warning))</ID>
-    <ID>MaxLineLength:AndroidSettingsSections.kt$rows = listOf(SettingsRow.Actions("saved-backends", listOf(SettingsAction("saved-backends-open", "Manage saved backends") { onOpen() })))</ID>
     <ID>MaxLineLength:AndroidSettingsSections.kt$val size = "${FormatHelpers.formatByteSize(entry.sizeInBytes)} · ${FormatHelpers.formatByteSize(entry.estimatedPeakMemoryInBytes)} peak memory"</ID>
     <ID>MaxLineLength:AppDisclosureChevronContractTest.kt$AppDisclosureChevronContractTest.Companion$"""Icon\s*\(.*?(LettaIcons\.(ExpandMore|ExpandLess|ChevronDown|ChevronUp)|Lucide\.(ChevronDown|ChevronUp)|Icons\.[A-Za-z0-9_]+\.Expand)"""</ID>
-    <ID>MaxLineLength:AppRefreshButtonGuardTest.kt$AppRefreshButtonGuardTest.Companion$"ConversationAdminDialog.kt" to "the conversation inspector's \"Recompile\" item: a rebuild of the agent's context, not a reload"</ID>
     <ID>MaxLineLength:CanvasNoteAutoFitAndroidRenderTest.kt$CanvasNoteAutoFitAndroidRenderTest$"shopping checklist" to document(B("todo", "Milk", checked = false), B("todo", "Eggs", checked = true), B("todo", "Bread", checked = false))</ID>
     <ID>MaxLineLength:CanvasNoteAutoFitAndroidRenderTest.kt$CanvasNoteAutoFitAndroidRenderTest$CanvasSession.create(store = InMemoryCanvasDocumentStore(), options = CanvasCreateOptions(title = "Gate", initialSceneJson = ""))</ID>
     <ID>MaxLineLength:CanvasNoteAutoFitAndroidRenderTest.kt$CanvasNoteAutoFitAndroidRenderTest$println(report.joinToString("\n") { (name, size, reserve) -&gt; "android-reserve-gate@xxhdpi $name: rendered=${size.height} reserve=$reserve" })</ID>
@@ -75,7 +46,6 @@
     <ID>MaxLineLength:CanvasPluginFallbackAndroidRenderTest.kt$CanvasPluginFallbackAndroidRenderTest$CanvasSession.create(store = InMemoryCanvasDocumentStore(), options = CanvasCreateOptions(title = "Plugins", initialSceneJson = ""))</ID>
     <ID>MaxLineLength:ChannelHeartbeatSyncTest.kt$ChannelHeartbeatSyncTest$ConversationInspectorMessage(id = "assistant-1", messageType = "assistant_message", date = null, runId = null, stepId = null, otid = null, summary = "Earlier")</ID>
     <ID>MaxLineLength:ChannelHeartbeatSyncTest.kt$ChannelHeartbeatSyncTest$ConversationInspectorMessage(id = "assistant-2", messageType = "assistant_message", date = null, runId = null, stepId = null, otid = null, summary = "A proactive ping")</ID>
-    <ID>MaxLineLength:ChannelHeartbeatSyncTest.kt$ChannelHeartbeatSyncTest$ConversationInspectorMessage(id = "assistant-2", messageType = "assistant_message", date = null, runId = null, stepId = null, otid = null, summary = "Already delivered")</ID>
     <ID>MaxLineLength:ChannelHeartbeatSyncTest.kt$ChannelHeartbeatSyncTest$ConversationInspectorMessage(id = "user-2", messageType = "user_message", date = null, runId = null, stepId = null, otid = null, summary = "Hey there")</ID>
     <ID>MaxLineLength:ChannelHeartbeatSyncTest.kt$ChannelHeartbeatSyncTest$add(ConversationInspectorMessage(id = "assistant-buried", messageType = "assistant_message", date = null, runId = null, stepId = null, otid = null, summary = "Buried ping"))</ID>
     <ID>MaxLineLength:ChannelHeartbeatSyncTest.kt$ChannelHeartbeatSyncTest$add(ConversationInspectorMessage(id = "assistant-deep", messageType = "assistant_message", date = null, runId = null, stepId = null, otid = null, summary = "Deep ping"))</ID>
@@ -85,17 +55,7 @@
     <ID>MaxLineLength:ChannelHeartbeatSyncTest.kt$ChannelHeartbeatSyncTest$add(ConversationInspectorMessage(id = "tool-$index", messageType = "tool_call_message", date = null, runId = null, stepId = null, otid = null, summary = "tool $index"))</ID>
     <ID>MaxLineLength:ChannelHeartbeatSyncTest.kt$ChannelHeartbeatSyncTest$add(ConversationInspectorMessage(id = "user-$index", messageType = "user_message", date = null, runId = null, stepId = null, otid = null, summary = "chatter $index"))</ID>
     <ID>MaxLineLength:ConfigViewModel.kt$ConfigViewModel$.</ID>
-    <ID>MaxLineLength:ConfigViewModel.kt$ConfigViewModel$dynamicColor = if (Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.S) setting(false, { it.dynamicColor }, ::updateDynamicColor) else null</ID>
     <ID>MaxLineLength:ConfigViewModelTest.kt$ConfigViewModelTest$state = EmbeddedModelDownloadState.Downloaded("/data/user/0/com.letta.mobile/files/embedded-lettacode/models/gemma-test.litertlm")</ID>
-    <ID>MaxLineLength:ConversationsAgentsShellTest.kt$ConversationsAgentsShellTest$AgentListRouteContent(AgentsPageState(agents = AGENTS, sharePreview = share.sharedText), ShellAgentRailActions(), AgentListChrome())</ID>
-    <ID>MaxLineLength:ConversationsAgentsShellTest.kt$ConversationsAgentsShellTest$composable&lt;AgentListRoute&gt; { AgentListRouteContent(AgentsPageState(agents = AGENTS), ShellAgentRailActions(), AgentListChrome()) }</ID>
-    <ID>MaxLineLength:ConversationsScreen.kt$ConversationsBinding$conversations = uiState.conversations.map { it.conversation.toChatConversationSummary(mapOf(it.conversation.agentId.value to it.agentName)) }</ID>
-    <ID>MaxLineLength:ConversationsScreen.kt$ConversationsBinding$onRenameConversation = { id, title -&gt; display(id)?.let { viewModel.renameConversation(it.conversation.id, it.conversation.agentId, title) } }</ID>
-    <ID>MaxLineLength:ConversationsScreen.kt$agents.map { agent -&gt; PickerItem(key = agent.id.value, value = agent, title = agent.name.ifBlank { agent.id.value }, subtitle = agent.model) }</ID>
-    <ID>MaxLineLength:ConversationsViewModel.kt$ConversationsViewModel$selectedConversation = if (_uiState.value.selectedConversation?.conversation?.id == conversationId) null else _uiState.value.selectedConversation</ID>
-    <ID>MaxLineLength:ConversationsViewModelTest.kt$ConversationsViewModelTest$assertEquals("Download or import a model in Settings before creating a local agent.", viewModel.uiState.value.localLettaCodeReadiness.setupMessage)</ID>
-    <ID>MaxLineLength:DashboardViewModelTest.kt$DashboardViewModelTest$private fun sampleStep(id: String, model: String, totalTokens: Int)</ID>
-    <ID>MaxLineLength:DatabaseModule.kt$DatabaseModule$fun</ID>
     <ID>MaxLineLength:DeviceActionCommandCatalog.kt$DeviceActionCommandCatalog$example = "{\"command\":\"intent.execute\",\"input\":{\"tool\":\"compose_email\",\"to\":\"ada@example.com\",\"subject\":\"Hello\"}}"</ID>
     <ID>MaxLineLength:DeviceActionCommandCatalog.kt$DeviceActionCommandCatalog$input = "required: {tool: open_wifi_settings|show_location_on_map|compose_email|insert_contact|insert_calendar_event, ...toolFields}"</ID>
     <ID>MaxLineLength:DeviceActionCommandCatalog.kt$DeviceActionCommandCatalog$input = "required: {tool: open_wifi_settings|show_location_on_map|compose_email|insert_contact|insert_calendar_event, ...toolFields}; returns opened UI awaiting user confirmation"</ID>
@@ -120,7 +80,6 @@
     <ID>MaxLineLength:LiteRtLmOnDeviceChatCompletionEngine.kt$LiteRtLmOnDeviceChatCompletionEngine$"path=${modelFile.absolutePath} exists=${modelFile.exists()} isFile=${modelFile.isFile} size=${modelFile.takeIf { it.exists() }?.length() ?: -1L}"</ID>
     <ID>MaxLineLength:LiteRtLmOnDeviceChatCompletionEngine.kt$LiteRtLmOnDeviceChatCompletionEngine$logLiteRtInfo("engine_initialize_success", "modelPath=${modelFile.absolutePath} backend=${backend.javaClass.simpleName} vision=$visionEnabled")</ID>
     <ID>MaxLineLength:MainActivity.kt$MainActivity$ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED</ID>
-    <ID>MaxLineLength:MainActivity.kt$MainActivity$val dynamicColorState = settingsRepository.getDynamicColor().collectAsStateWithLifecycle(initialValue = Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.S)</ID>
     <ID>MaxLineLength:MobileActionRegistryTest.kt$MobileActionRegistryTest$assertEquals("android.settings.APPLICATION_DETAILS_SETTINGS", capability["requiredSettings"]!!.jsonArray.single().jsonPrimitive.content)</ID>
     <ID>MaxLineLength:MobileIntentActionTool.kt$MobileIntentActionTool.COMPOSE_EMAIL -&gt; "Opened Android email composer. The user must review and tap send; the app did not send the email."</ID>
     <ID>MaxLineLength:MobileIntentActionTool.kt$MobileIntentActionTool.INSERT_CALENDAR_EVENT -&gt; "Opened Android calendar event editor. The user must confirm save; the app did not save the event."</ID>
@@ -130,7 +89,6 @@
     <ID>MaxLineLength:OnDeviceOpenAiBridge.kt$LocalOpenAiOnDeviceBridge.BridgeServerSession$errorBody("on_device_degenerate_output", "On-device model produced degenerate repeated output; try a shorter prompt or reset the conversation.")</ID>
     <ID>MaxLineLength:OnDeviceOpenAiBridge.kt$LocalOpenAiOnDeviceBridge.BridgeServerSession$logLiteRtInfo("bridge_repetition_guard", "handle=${modelSelection.modelHandle} rawChars=${raw.length} preview=${raw.take(80).lineSafe()}")</ID>
     <ID>MaxLineLength:OnDeviceOpenAiBridgeTest.kt$OnDeviceOpenAiBridgeTest$private</ID>
-    <ID>MaxLineLength:OnDeviceToolCallProtocol.kt$OnDeviceToolCallProtocol$"You are a concise assistant. Answer the user's latest message in natural language. Do not repeat a single character, syllable, or word. If unsure, say so briefly."</ID>
     <ID>MaxLineLength:PanePopupLeakTest.kt$PanePopupLeakTest$private fun describe()</ID>
     <ID>MaxLineLength:ProductionSelectedChatRuntimeProvider.kt$SelectedRuntimeWriter$override suspend</ID>
     <ID>MaxLineLength:ProductionSelectedChatRuntimeProvider.kt$SelectedRuntimeWriter$override suspend fun cleanupAbandonedAssistantFragments(agentId: String?, conversationId: String, runId: String?, turnId: String?, reason: String, candidateRunIds: Set&lt;String&gt;)</ID>
@@ -146,30 +104,22 @@
     <ID>MaxLineLength:ProductionSelectedChatRuntimeProvider.kt$SelectedRuntimeWriter$override suspend fun reconcileRecentMessages(agentId: String?, conversationId: String, reason: String, forceRefresh: Boolean, connectionGeneration: Long)</ID>
     <ID>MaxLineLength:ProductionSelectedChatRuntimeProvider.kt$SelectedRuntimeWriter$override suspend fun turnEnded(agentId: String?, conversationId: String, clean: Boolean)</ID>
     <ID>MaxLineLength:ProductionSelectedChatRuntimeProvider.kt$SelectedRuntimeWriter$override suspend fun turnStarted(agentId: String?, conversationId: String, runId: String?, turnId: String?)</ID>
-    <ID>MaxLineLength:QrScanScreen.kt$.</ID>
-    <ID>MaxLineLength:ScheduleListViewModelTest.kt$ScheduleListViewModelTest.FakeAgentRepo$override suspend fun updateAgent(id: String, params: ca.oculair.baken.data.model.AgentUpdateParams): Agent</ID>
     <ID>MaxLineLength:ScreenCaptureTool.kt$ScreenCaptureTool$description = "Captures only the Letta app's current window hierarchy as a base64 PNG with width, height, and mimeType; full-screen or other-app capture requires future privileged MediaProjection/Shizuku escalation."</ID>
     <ID>MaxLineLength:ScreenCaptureTool.kt$ScreenCaptureTool$reason = "Own-window capture reads the app's visible view hierarchy without Android screen-capture permission; arbitrary system or other-app screen capture is intentionally out of scope for this slice."</ID>
     <ID>MaxLineLength:SettingsScreen.kt$onSuccess = { fileName -&gt; snackbar.dispatch(context.getString(R.string.screen_config_local_model_import_success, fileName)) }</ID>
     <ID>MaxLineLength:ShellHeaderPageLayoutTest.kt$ShellHeaderPageLayoutTest$search = rememberShellSearchSlot(home = NoopHome, context = ShellSearchContext(onHome = true), sources = UnifiedSearchSources(), onOpen = {})</ID>
     <ID>NestedBlockDepth:AndroidProviderReadTool.kt$AndroidProviderReadTool$private fun readCalendar(input: JsonObject): ProviderReadResult</ID>
     <ID>NestedBlockDepth:AndroidProviderReadTool.kt$AndroidProviderReadTool$private fun readContacts(input: JsonObject): ProviderReadResult</ID>
-    <ID>NestedBlockDepth:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readLines(file: File, maxInlineValueChars: Int = DEFAULT_MAX_INLINE_VALUE_CHARS): List&lt;BoundedLine&gt;</ID>
-    <ID>NestedBlockDepth:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readSingleLineFull(file: File, targetLineIndex: Int): String?</ID>
     <ID>NestedBlockDepth:EmbeddedModelRepository.kt$AssetEmbeddedModelRepository$private suspend fun streamDownloadToFile( url: String, target: File, expectedTotalBytes: Long?, state: MutableStateFlow&lt;EmbeddedModelDownloadState&gt;, )</ID>
-    <ID>NewLineAtEndOfFile:ConversationsGraph.kt$ca.oculair.baken.ui.navigation.ConversationsGraph.kt</ID>
     <ID>ReturnCount:AndroidNetworkBridge.kt$BridgeEgressGuard$fun isBlockedHost( host: String, resolve: (String) -&gt; List&lt;InetAddress&gt; = { InetAddress.getAllByName(it).toList() }, ): Boolean</ID>
     <ID>ReturnCount:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$private fun handleFetch(output: OutputStream, body: String)</ID>
     <ID>ReturnCount:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$private fun handleSocket(socket: Socket)</ID>
     <ID>ReturnCount:NotificationDeliveryCoordinator.kt$NotificationDeliveryCoordinator$override fun submit(candidate: NotificationDeliveryCandidate): NotificationDeliveryDecision</ID>
     <ID>ReturnCount:OnDeviceOpenAiBridge.kt$LocalOpenAiOnDeviceBridge.BridgeServerSession$private fun handleSocket(socket: Socket)</ID>
-    <ID>ReturnCount:OnDeviceToolCallProtocol.kt$OnDeviceToolCallProtocol$private fun parseToolCallObject(candidate: String): ModelTurn.ToolCall?</ID>
     <ID>SpreadOperator:NotificationDeliveryCoordinator.kt$NotificationDeliveryCoordinator$( "NotificationDelivery", "deferred", *telemetryAttrs(notificationId), "reason" to reason.name, )</ID>
     <ID>SpreadOperator:NotificationDeliveryCoordinator.kt$NotificationDeliveryCoordinator$( "NotificationDelivery", "published", *telemetryAttrs(notificationId), )</ID>
     <ID>SpreadOperator:NotificationDeliveryCoordinator.kt$NotificationDeliveryCoordinator$( "NotificationDelivery", "suppressed", *telemetryAttrs(notificationId), "reason" to reason.name, )</ID>
-    <ID>SwallowedException:ConversationsViewModel.kt$ConversationsViewModel$e: Exception</ID>
     <ID>ThrowsCount:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$private fun fetchViaHttpUrlConnection( output: OutputStream, url: String, method: String, headers: List&lt;Pair&lt;String, String&gt;&gt;, bodyText: String?, )</ID>
-    <ID>TooGenericExceptionCaught:AgentListViewModel.kt$AgentListViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$error: Throwable</ID>
     <ID>TooGenericExceptionCaught:AndroidProviderReadTool.kt$AndroidProviderReadTool$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ChannelNotificationPublisher.kt$ChannelNotificationPublisher$t: Throwable</ID>
@@ -177,67 +127,33 @@
     <ID>TooGenericExceptionCaught:ChatPushAlarmScheduler.kt$ChatPushAlarmScheduler$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:ChatPushService.kt$ChatPushService$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:ChatPushService.kt$ChatPushService.Companion$t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:ConfigListViewModel.kt$ConfigListViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ConfigViewModel.kt$ConfigViewModel$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:ConversationsViewModel.kt$ConversationsViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:CrashReporter.kt$CrashReporter$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:EmbeddedModelRepository.kt$AssetEmbeddedModelRepository$e: Exception</ID>
     <ID>TooGenericExceptionCaught:LiteRtLmOnDeviceChatCompletionEngine.kt$LiteRtLmOnDeviceChatCompletionEngine$error: Throwable</ID>
     <ID>TooGenericExceptionCaught:LocalLettaCodeService.kt$LocalLettaCodeService$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:LocalLettaCodeService.kt$LocalLettaCodeService.Companion$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:MobileIntentActionTool.kt$MobileIntentActionTool$error: Exception</ID>
-    <ID>TooManyFunctions:AgentListViewModel.kt$AgentListViewModel : ViewModel</ID>
     <ID>TooManyFunctions:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge$BridgeServerSession</ID>
     <ID>TooManyFunctions:AppModule.kt$AppModule</ID>
     <ID>TooManyFunctions:AppModule.kt$AppModule$Companion</ID>
     <ID>TooManyFunctions:ConfigViewModel.kt$ConfigViewModel : ViewModel</ID>
-    <ID>TooManyFunctions:ConversationsViewModel.kt$ConversationsViewModel : ViewModel</ID>
     <ID>TooManyFunctions:DatabaseModule.kt$DatabaseModule</ID>
     <ID>TooManyFunctions:OnDeviceOpenAiBridge.kt$LocalOpenAiOnDeviceBridge$BridgeServerSession</ID>
-    <ID>TooManyFunctions:OnDeviceToolCallProtocol.kt$OnDeviceToolCallProtocol</ID>
     <ID>TooManyFunctions:ProductionSelectedChatRuntimeProvider.kt$SelectedRuntimeWriter : TimelineExternalTransportWriter</ID>
     <ID>TooManyFunctions:RuntimeModule.kt$RuntimeModule</ID>
     <ID>TooManyFunctions:SystemAccessDashboardScreen.kt$ca.oculair.baken.ui.screens.systemaccess.SystemAccessDashboardScreen.kt</ID>
-    <ID>UnusedImports:AboutScreen.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:AndroidMascotHost.kt$import ca.oculair.baken.ui.mascot.MascotStillStore</ID>
     <ID>UnusedImports:AndroidMascotHost.kt$import ca.oculair.baken.ui.mascot.MascotStills</ID>
-    <ID>UnusedImports:BackendSwitcherSheet.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:ChatPushAlarmSchedulerTest.kt$import android.content.Intent</ID>
-    <ID>UnusedImports:ChatPushService.kt$import ca.oculair.baken.data.channel.CurrentConversationTracker</ID>
-    <ID>UnusedImports:ChatPushService.kt$import ca.oculair.baken.data.repository.api.IAgentRepository</ID>
-    <ID>UnusedImports:ChatPushService.kt$import ca.oculair.baken.data.transport.appserver.BackgroundStreamBudget</ID>
-    <ID>UnusedImports:ChatPushService.kt$import kotlinx.coroutines.CoroutineScope</ID>
-    <ID>UnusedImports:ChatPushService.kt$import kotlinx.coroutines.SupervisorJob</ID>
-    <ID>UnusedImports:ConfigListScreen.kt$import androidx.compose.ui.unit.dp</ID>
-    <ID>UnusedImports:RouteSerializationTest.kt$import org.junit.Assert.assertNotNull</ID>
-    <ID>UnusedImports:RouteSerializationTest.kt$import org.junit.Assert.assertTrue</ID>
-    <ID>UnusedImports:ScheduleListViewModelTest.kt$import ca.oculair.baken.data.local.AgentDao</ID>
-    <ID>UnusedImports:TelemetryScreen.kt$import androidx.compose.ui.unit.dp</ID>
-    <ID>UnusedImports:TelemetryScreen.kt$import androidx.compose.ui.unit.sp</ID>
-    <ID>UnusedPrivateMember:AboutScreen.kt$@PreviewLightDark @Composable private fun AboutHeaderPreview()</ID>
-    <ID>UnusedPrivateMember:BackendSwitcherSheet.kt$@PreviewLightDark @Composable private fun BackendSwitcherRowPreview()</ID>
-    <ID>UnusedPrivateMember:BackendSwitcherSheet.kt$@PreviewLightDark @Composable private fun EmbeddedRuntimeConnectActionPreview()</ID>
-    <ID>UnusedPrivateMember:ConfigListScreen.kt$@PreviewLightDark @Composable private fun ConfigCardPreview()</ID>
-    <ID>UnusedPrivateMember:ConfigListScreen.kt$@PreviewLightDark @Composable private fun ConfigListContentPreview()</ID>
-    <ID>UnusedPrivateMember:ConfigListScreen.kt$@PreviewLightDark @Composable private fun EmbeddedRuntimeConnectCardPreview()</ID>
-    <ID>UnusedPrivateMember:ConversationAdminDialog.kt$@PreviewLightDark @Composable private fun ConversationAdminInspectorPreview()</ID>
-    <ID>UnusedPrivateMember:ConversationAdminDialog.kt$@PreviewLightDark @Composable private fun ConversationAdminSectionsPreview()</ID>
-    <ID>UnusedPrivateMember:HealthIndicator.kt$@PreviewLightDark @Composable private fun HealthDotPreview()</ID>
-    <ID>UnusedPrivateMember:HealthIndicator.kt$@PreviewLightDark @Composable private fun HealthRowShellPreview()</ID>
     <ID>UnusedPrivateMember:SystemAccessDashboardScreen.kt$@PreviewLightDark @Composable private fun CapabilityDetailsPreview()</ID>
     <ID>UnusedPrivateMember:SystemAccessDashboardScreen.kt$@PreviewLightDark @Composable private fun CapabilityHeadlinePreview()</ID>
     <ID>UnusedPrivateMember:SystemAccessDashboardScreen.kt$@PreviewLightDark @Composable private fun DetailLinePreview()</ID>
     <ID>UnusedPrivateMember:SystemAccessDashboardScreen.kt$@PreviewLightDark @Composable private fun MetadataChipPreview()</ID>
-    <ID>UnusedPrivateMember:TelemetryScreen.kt$@PreviewLightDark @Composable private fun TelemetryEventListEmptyPreview()</ID>
-    <ID>UnusedPrivateMember:TelemetryScreen.kt$@PreviewLightDark @Composable private fun TelemetryEventListPopulatedPreview()</ID>
-    <ID>UnusedPrivateMember:TelemetryScreen.kt$@PreviewLightDark @Composable private fun TelemetryEventRowErrorPreview()</ID>
-    <ID>UnusedPrivateMember:TelemetryScreen.kt$@PreviewLightDark @Composable private fun TelemetryEventRowInfoPreview()</ID>
-    <ID>UnusedPrivateProperty:ConversationAdminDialog.kt$i</ID>
     <ID>UseCheckOrError:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$throw IllegalStateException("Redirect response missing Location header.")</ID>
     <ID>UseCheckOrError:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$throw IllegalStateException("Redirect to unsupported target: $location")</ID>
     <ID>UseCheckOrError:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$throw IllegalStateException("Response body exceeds $limit bytes.")</ID>
     <ID>UseCheckOrError:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$throw IllegalStateException("Too many redirects.")</ID>
-    <ID>UseCheckOrError:ConversationsViewModelTest.kt$ConversationsViewModelTest.FakeMessageRepository$throw IllegalStateException("Inspector failed")</ID>
     <ID>UseCheckOrError:EmbeddedLettaCodeAssetExtractor.kt$EmbeddedLettaCodeAssetExtractor$throw IllegalStateException("Embedded LettaCode entrypoint was not found at ${entrypoint.absolutePath}.")</ID>
     <ID>UseCheckOrError:EmbeddedModelRepository.kt$AssetEmbeddedModelRepository$throw IllegalStateException("Downloaded checksum did not match the catalog metadata.")</ID>
     <ID>UseCheckOrError:EmbeddedModelRepository.kt$AssetEmbeddedModelRepository$throw IllegalStateException("Downloaded model file is empty.")</ID>
@@ -246,7 +162,6 @@
     <ID>UseCheckOrError:OnDeviceModelImporter.kt$SafOnDeviceModelImporter$throw IllegalStateException("Could not open the selected model file.")</ID>
     <ID>UseCheckOrError:OnDeviceModelImporter.kt$SafOnDeviceModelImporter$throw IllegalStateException("The selected model file is empty.")</ID>
     <ID>UseRequire:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$throw IllegalArgumentException("Request body too large.")</ID>
-    <ID>WildcardImport:ConfigListScreen.kt$import androidx.compose.runtime.*</ID>
     <ID>WildcardImport:SelectedRuntimeBindingTest.kt$import org.junit.Assert.*</ID>
   </CurrentIssues>
 </SmellBaseline>

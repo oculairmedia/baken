@@ -17,7 +17,7 @@ import kotlinx.serialization.json.contentOrNull
  * runs `skill_sources: []` and their inputs `client_tool_allowlist: CompactAgentProfile.CLIENT_TOOLS`:
  * no skills catalog in the system prompt, a few tool schemas instead of twenty.
  */
-class CompactProfileRuntimePolicy {
+internal class CompactProfileRuntimePolicy {
     private val lock = SynchronizedObject()
     private val compactAgents = mutableSetOf<AgentId>()
 

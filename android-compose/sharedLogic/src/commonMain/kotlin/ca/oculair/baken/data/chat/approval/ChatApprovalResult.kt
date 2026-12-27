@@ -11,11 +11,11 @@ sealed interface ChatApprovalResult {
 }
 
 /** The answer went out, or waits in the offline outbox: either way it stays in flight. */
-val ChatApprovalResult.accepted: Boolean
+internal val ChatApprovalResult.accepted: Boolean
     get() = this == ChatApprovalResult.Submitted || this == ChatApprovalResult.Queued
 
 /** What the person is told when [this] was not accepted; null for an accepted answer. */
-val ChatApprovalResult.errorMessage: String?
+internal val ChatApprovalResult.errorMessage: String?
     get() = when (this) {
         ChatApprovalResult.Submitted, ChatApprovalResult.Queued -> null
         ChatApprovalResult.MissingActiveAgent -> "No active agent available for approval"

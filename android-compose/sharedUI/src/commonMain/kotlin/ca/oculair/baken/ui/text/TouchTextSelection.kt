@@ -57,7 +57,7 @@ val LocalSelectionHandleScale = staticCompositionLocalOf { 1f }
  * and the same text and menu. Handles only appear for touch, so a mouse sees no difference.
  */
 @Composable
-fun LettaSelectionContainer(
+internal fun LettaSelectionContainer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -168,7 +168,7 @@ val LocalQuoteSink = staticCompositionLocalOf<QuoteSink?> { null }
  * [prompt] with [quoted] added as a Markdown quote, each line marked, with the caret's room below
  * it. What is already in the prompt stays ahead of the quote.
  */
-fun quoteIntoPrompt(prompt: String, quoted: String): String {
+internal fun quoteIntoPrompt(prompt: String, quoted: String): String {
     val text = quoted.trim()
     if (text.isEmpty()) return prompt
     val quote = text.lines().joinToString("\n") { line -> if (line.isBlank()) ">" else "> $line" }

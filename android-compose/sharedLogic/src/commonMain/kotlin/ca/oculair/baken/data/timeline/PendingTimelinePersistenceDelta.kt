@@ -4,7 +4,7 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
 /** Bounded mutation accumulator shared by processor publication and snapshot persistence. */
-class PendingTimelinePersistenceDelta : SynchronizedObject() {
+internal class PendingTimelinePersistenceDelta : SynchronizedObject() {
     private val changed = linkedSetOf<String>()
     private val deleted = linkedSetOf<String>()
     private var metadataChanged = false

@@ -80,7 +80,7 @@ sealed interface PhoneApproveEvent {
  * Approve is only possible after the host is pending (so a code is on screen), the host's answers only
  * count in the state that asked for them, and final states never change.
  */
-object PhoneApproveMachine {
+internal object PhoneApproveMachine {
     fun start(scanned: String, nowSec: Long): PhoneApproveState {
         val parsed = JoinRequestCodec.parse(scanned)
         if (parsed !is ParsedJoin.Valid) return PhoneApproveState.Failed(ApproveFailure.NOT_A_JOIN_CODE)

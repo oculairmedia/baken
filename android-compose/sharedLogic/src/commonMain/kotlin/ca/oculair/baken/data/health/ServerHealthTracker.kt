@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** What the tracker reports after each probe (Android logs it to telemetry). */
-fun interface ServerHealthListener {
+internal fun interface ServerHealthListener {
     fun onProbed(config: LettaConfig, health: ServerHealthState)
 }
 
@@ -32,7 +32,7 @@ fun interface ServerHealthListener {
  *
  * The config observer runs in [scope] on [context] for the tracker's whole life.
  */
-class ServerHealthTracker(
+internal class ServerHealthTracker(
     private val configs: StateFlow<List<LettaConfig>>,
     private val probe: ServerHealthProbe,
     scope: CoroutineScope,
