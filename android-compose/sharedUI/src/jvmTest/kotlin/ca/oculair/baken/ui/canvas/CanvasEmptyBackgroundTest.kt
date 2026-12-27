@@ -43,11 +43,22 @@ class CanvasEmptyBackgroundTest {
         expected = Color.Green,
     )
 
-    private fun strokeHistory(dark: Boolean, scene: String = "", expected: Color = Color.White) = runComposeUiTest {
+    @Test
+    fun savedWhiteStaysWhite() = strokeHistory(true, """{"bgColor":"#ffffffff","elements":[]}""", Color.White)
+
+    @Test
+    fun savedWithoutColourStaysWhite() = strokeHistory(true, """{"elements":[]}""", Color.White)
+
+    private fun strokeHistory(dark: Boolean, scene: String = "", expected: Color? = null) = runComposeUiTest {
+        val night = mutableStateOf(dark)
+        val active = mutableStateOf(controller)
+        val scheme = if (dark) darkColorScheme() else lightColorScheme()
+        val start = expected ?: scheme.background
         val session = runBlocking { CanvasSession.create(store, CanvasCreateOptions(initialSceneJson = scene)) }
+        val opened = mutableStateOf(session)
         setContent {
-            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
-                CanvasWorkspace(session = session, controller = controller)
+            MaterialTheme(colorScheme = if (night.value) darkColorScheme() else lightColorScheme()) {
+                key(opened.value) { CanvasWorkspace(session = opened.value, controller = active.value) }
             }
         }
         awaitBoard()
@@ -59,22 +70,38 @@ class CanvasEmptyBackgroundTest {
         runOnIdle { controller.onIntent(Intent.AddElement(stroke)) }
         waitUntil(timeoutMillis = 10_000) { session.sceneJsonOrEmpty().contains(stroke.id) }
         waitForIdle()
-        assertEquals(expected, initial.bgColor)
+        assertEquals(start, initial.bgColor)
         assertEquals(initial.bgColor, controller.state.value.bgColor)
         assertEquals(stroke, controller.state.value.elements.single())
         val revision = checkNotNull(session.document.value).revision
+        runOnIdle { night.value = !dark }
+        waitForIdle()
+        val switched = expected ?: if (dark) lightColorScheme().background else darkColorScheme().background
+        assertEquals(switched, controller.state.value.bgColor)
+        assertEquals(revision, session.document.value?.revision)
         onNodeWithContentDescription("Undo").performClick()
         waitUntil(timeoutMillis = 10_000) { checkNotNull(session.document.value).revision > revision }
         assertTrue(controller.state.value.elements.isEmpty())
-        assertEquals(expected, controller.state.value.bgColor)
+        assertEquals(switched, controller.state.value.bgColor)
         onNodeWithContentDescription("Redo").performClick()
         waitForIdle()
         assertEquals(stroke, controller.state.value.elements.single())
-        assertEquals(expected, controller.state.value.bgColor)
+        assertEquals(switched, controller.state.value.bgColor)
+        waitUntil(timeoutMillis = 10_000) { checkNotNull(session.document.value).revision >= revision + 2 }
+        assertEquals(scene.isBlank(), "_followTheme" in session.sceneJsonOrEmpty())
+        val reopened = runBlocking { checkNotNull(CanvasSession.open(store, session.canvasId)) }
+        runOnIdle {
+            active.value = DrawBoxController(Reducer(UseCase()))
+            opened.value = reopened
+            night.value = dark
+        }
+        waitUntil(timeoutMillis = 10_000) { active.value.state.value.elements.size == 1 }
+        waitForIdle()
+        assertEquals(start, active.value.state.value.bgColor)
     }
 
     @Test
-    fun independentClientsAgreeWithoutWritingTheBoard() = runComposeUiTest {
+    fun independentClientsFollowTheirOwnThemeWithoutWritingTheBoard() = runComposeUiTest {
         val first = runBlocking { CanvasSession.create(store) }
         val second = runBlocking { checkNotNull(CanvasSession.open(store, first.canvasId)) }
         val peer = DrawBoxController(Reducer(UseCase()))
@@ -92,8 +119,8 @@ class CanvasEmptyBackgroundTest {
         runOnIdle { switched.value = true }
         waitForIdle()
         awaitBoard()
-        assertEquals(Color.White, controller.state.value.bgColor)
-        assertEquals(controller.state.value.bgColor, peer.state.value.bgColor)
+        assertEquals(lightColorScheme().background, controller.state.value.bgColor)
+        assertEquals(darkColorScheme().background, peer.state.value.bgColor)
         assertTrue(first.sceneJsonOrEmpty().isBlank() && second.sceneJsonOrEmpty().isBlank())
     }
 
