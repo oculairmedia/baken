@@ -31343,12 +31343,14 @@ final class ca.oculair.baken.data.canvas/CanvasDeliveryState { // ca.oculair.bak
 }
 
 final class ca.oculair.baken.data.canvas/CanvasDocument : ca.oculair.baken.data.document/DocumentSnapshot<ca.oculair.baken.data.model/CanvasId> { // ca.oculair.baken.data.canvas/CanvasDocument|null[0]
-    constructor <init>(ca.oculair.baken.data.model/CanvasId, kotlin/String? = ..., kotlin/String? = ..., kotlin/String, kotlin/Long = ..., kotlin/String = ..., kotlin/Long = ..., ca.oculair.baken.data.document/PrincipalAcl? = ..., kotlin/String? = ...) // ca.oculair.baken.data.canvas/CanvasDocument.<init>|<init>(ca.oculair.baken.data.model.CanvasId;kotlin.String?;kotlin.String?;kotlin.String;kotlin.Long;kotlin.String;kotlin.Long;ca.oculair.baken.data.document.PrincipalAcl?;kotlin.String?){}[0]
+    constructor <init>(ca.oculair.baken.data.model/CanvasId, kotlin/String? = ..., kotlin/String? = ..., kotlin/String, kotlin/Long = ..., kotlin/String = ..., kotlin/Long = ..., ca.oculair.baken.data.document/PrincipalAcl? = ..., kotlin/String? = ..., kotlin/String? = ...) // ca.oculair.baken.data.canvas/CanvasDocument.<init>|<init>(ca.oculair.baken.data.model.CanvasId;kotlin.String?;kotlin.String?;kotlin.String;kotlin.Long;kotlin.String;kotlin.Long;ca.oculair.baken.data.document.PrincipalAcl?;kotlin.String?;kotlin.String?){}[0]
 
     final val acl // ca.oculair.baken.data.canvas/CanvasDocument.acl|{}acl[0]
         final fun <get-acl>(): ca.oculair.baken.data.document/PrincipalAcl? // ca.oculair.baken.data.canvas/CanvasDocument.acl.<get-acl>|<get-acl>(){}[0]
     final val agentId // ca.oculair.baken.data.canvas/CanvasDocument.agentId|{}agentId[0]
         final fun <get-agentId>(): kotlin/String? // ca.oculair.baken.data.canvas/CanvasDocument.agentId.<get-agentId>|<get-agentId>(){}[0]
+    final val appliedRelayOpId // ca.oculair.baken.data.canvas/CanvasDocument.appliedRelayOpId|{}appliedRelayOpId[0]
+        final fun <get-appliedRelayOpId>(): kotlin/String? // ca.oculair.baken.data.canvas/CanvasDocument.appliedRelayOpId.<get-appliedRelayOpId>|<get-appliedRelayOpId>(){}[0]
     final val conversationId // ca.oculair.baken.data.canvas/CanvasDocument.conversationId|{}conversationId[0]
         final fun <get-conversationId>(): kotlin/String? // ca.oculair.baken.data.canvas/CanvasDocument.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
     final val id // ca.oculair.baken.data.canvas/CanvasDocument.id|{}id[0]
@@ -31365,6 +31367,7 @@ final class ca.oculair.baken.data.canvas/CanvasDocument : ca.oculair.baken.data.
         final fun <get-updatedAtEpochMs>(): kotlin/Long // ca.oculair.baken.data.canvas/CanvasDocument.updatedAtEpochMs.<get-updatedAtEpochMs>|<get-updatedAtEpochMs>(){}[0]
 
     final fun component1(): ca.oculair.baken.data.model/CanvasId // ca.oculair.baken.data.canvas/CanvasDocument.component1|component1(){}[0]
+    final fun component10(): kotlin/String? // ca.oculair.baken.data.canvas/CanvasDocument.component10|component10(){}[0]
     final fun component2(): kotlin/String? // ca.oculair.baken.data.canvas/CanvasDocument.component2|component2(){}[0]
     final fun component3(): kotlin/String? // ca.oculair.baken.data.canvas/CanvasDocument.component3|component3(){}[0]
     final fun component4(): kotlin/String // ca.oculair.baken.data.canvas/CanvasDocument.component4|component4(){}[0]
@@ -31373,7 +31376,7 @@ final class ca.oculair.baken.data.canvas/CanvasDocument : ca.oculair.baken.data.
     final fun component7(): kotlin/Long // ca.oculair.baken.data.canvas/CanvasDocument.component7|component7(){}[0]
     final fun component8(): ca.oculair.baken.data.document/PrincipalAcl? // ca.oculair.baken.data.canvas/CanvasDocument.component8|component8(){}[0]
     final fun component9(): kotlin/String? // ca.oculair.baken.data.canvas/CanvasDocument.component9|component9(){}[0]
-    final fun copy(ca.oculair.baken.data.model/CanvasId = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/Long = ..., ca.oculair.baken.data.document/PrincipalAcl? = ..., kotlin/String? = ...): ca.oculair.baken.data.canvas/CanvasDocument // ca.oculair.baken.data.canvas/CanvasDocument.copy|copy(ca.oculair.baken.data.model.CanvasId;kotlin.String?;kotlin.String?;kotlin.String;kotlin.Long;kotlin.String;kotlin.Long;ca.oculair.baken.data.document.PrincipalAcl?;kotlin.String?){}[0]
+    final fun copy(ca.oculair.baken.data.model/CanvasId = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/Long = ..., ca.oculair.baken.data.document/PrincipalAcl? = ..., kotlin/String? = ..., kotlin/String? = ...): ca.oculair.baken.data.canvas/CanvasDocument // ca.oculair.baken.data.canvas/CanvasDocument.copy|copy(ca.oculair.baken.data.model.CanvasId;kotlin.String?;kotlin.String?;kotlin.String;kotlin.Long;kotlin.String;kotlin.Long;ca.oculair.baken.data.document.PrincipalAcl?;kotlin.String?;kotlin.String?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.canvas/CanvasDocument.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.canvas/CanvasDocument.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.canvas/CanvasDocument.toString|toString(){}[0]

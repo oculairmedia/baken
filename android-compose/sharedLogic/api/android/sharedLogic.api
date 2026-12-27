@@ -5244,9 +5244,10 @@ public abstract interface class ca/oculair/baken/data/canvas/CanvasDeliveryStore
 
 public final class ca/oculair/baken/data/canvas/CanvasDocument : ca/oculair/baken/data/document/DocumentSnapshot {
 	public static final field Companion Lca/oculair/baken/data/canvas/CanvasDocument$Companion;
-	public fun <init> (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;)V
-	public synthetic fun <init> (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lca/oculair/baken/data/model/CanvasId;
+	public final fun component10 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -5255,11 +5256,12 @@ public final class ca/oculair/baken/data/canvas/CanvasDocument : ca/oculair/bake
 	public final fun component7 ()J
 	public final fun component8 ()Lca/oculair/baken/data/document/PrincipalAcl;
 	public final fun component9 ()Ljava/lang/String;
-	public final fun copy (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;)Lca/oculair/baken/data/canvas/CanvasDocument;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasDocument;Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasDocument;
+	public final fun copy (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/canvas/CanvasDocument;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/canvas/CanvasDocument;Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLca/oculair/baken/data/document/PrincipalAcl;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/canvas/CanvasDocument;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAcl ()Lca/oculair/baken/data/document/PrincipalAcl;
 	public final fun getAgentId ()Ljava/lang/String;
+	public final fun getAppliedRelayOpId ()Ljava/lang/String;
 	public final fun getConversationId ()Ljava/lang/String;
 	public fun getId ()Lca/oculair/baken/data/model/CanvasId;
 	public synthetic fun getId ()Ljava/lang/Object;
