@@ -249,7 +249,7 @@ class CanvasEmptyBackgroundTest {
 
     @Test
     fun undoBeforeAutosaveThenMergeRemoteEdit() = runComposeUiTest {
-        val session = runBlocking { CanvasSession.create(store) }
+        val session = runBlocking { CanvasSession.create(store, CanvasCreateOptions(agentId = "peer")) }
         val board = mountDraft(session)
         runOnIdle {
             board.backgroundActions().onColor(Color.White)
@@ -263,7 +263,9 @@ class CanvasEmptyBackgroundTest {
         runBlocking { session.applyRemote(CanvasOp.SetBackgroundPatternOp("remote", "peer", 1L, dots)) }
         waitUntil(timeoutMillis = 10_000) {
             mainClock.advanceTimeByFrame()
-            board.ui.importedRevision == session.document.value?.revision && checkNotNull(session.document.value).revision >= before + 2
+            val saved = checkNotNull(session.document.value)
+            // White over the theme's white changes no drawing, so the choice shows as its own background write.
+            saved.revision > before && board.ui.importedRevision == saved.revision && "_bgOpId" in saved.sceneJson
         }
         assertEquals(dots, session.backgroundPattern())
         assertEquals(false, board.ui.followsTheme)
