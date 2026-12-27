@@ -51,7 +51,7 @@ internal class HeldFeeds(scope: kotlinx.coroutines.CoroutineScope) : Synchronize
     }
 
     fun release(lease: Lease, image: FeedImage) {
-        image.bytes = image.projector.estimatedBytes()
+        image.bytes = image.projector.estimatedBytes() + image.window.estimatedBytes()
         synchronized(this) { store(lease, image) }
     }
 

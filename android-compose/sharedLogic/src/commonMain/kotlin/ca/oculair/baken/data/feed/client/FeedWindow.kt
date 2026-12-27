@@ -33,6 +33,11 @@ private suspend fun FeedPage.completeSnapshot(read: suspend (FeedCursor) -> Feed
 
 /** Newest first. The archive pager starts strictly before the oldest row in its original window. */
 internal class FeedWindow {
+    private companion object {
+        const val MAX_CARRIED_ROWS = 256
+        const val MIN_OVERLAP = 2
+    }
+
     private var older = emptyList<ChatRenderItem>()
     var disconnected = false
         private set
@@ -54,11 +59,20 @@ internal class FeedWindow {
         return projected + older
     }
 
+    fun estimatedBytes(): Long = older.sumOf { row ->
+        4096L + row.messagesInOrder().sumOf { 2L * it.toString().length }
+    }
+
     private fun prefix(previous: List<ChatRenderItem>, projected: List<ChatRenderItem>): List<ChatRenderItem> {
-        val seam = projected.lastOrNull()?.key ?: return emptyList()
-        val index = previous.indexOfFirst { it.key == seam }
-        if (index < 0) return emptyList()
+        // A positive base can also mean eviction. A single reused key cannot establish continuity.
+        val index = previous.indexOfFirst { it.key == projected.lastOrNull()?.key }
+        val overlap = index + 1
+        if (overlap < MIN_OVERLAP || previous.take(overlap).map { it.key } != projected.takeLast(overlap).map { it.key }) {
+            return emptyList()
+        }
         // An evicted approval is no longer evidence of a pending decision.
-        return previous.drop(index + 1).filterNot { row -> row.messagesInOrder().any { it.approvalRequest != null } }
+        return previous.drop(overlap).take(MAX_CARRIED_ROWS).takeWhile { row ->
+            row.messagesInOrder().none { it.approvalRequest != null }
+        }
     }
 }
