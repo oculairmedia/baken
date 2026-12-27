@@ -215,7 +215,12 @@ class CanvasTouchGesturesUiTest {
         }
         val before = left()
         val origin = onNodeWithContentDescription("Canvas board").fetchSemanticsNode().boundsInRoot.topLeft
-        val world = if (session == null) area.center else area.topLeft + Offset(80f, 14f)
+        fun CanvasDocumentFrame.handle() = Offset(x + 80f, y + 14f)
+        val world = when (target) {
+            Target.NOTE -> requireNotNull(session?.documents()?.single()?.frame).handle()
+            Target.PLUGIN -> requireNotNull(session?.pluginElements()?.single()?.frame).handle()
+            else -> controller.state.value.elements.single().bounds().center
+        }
         fun point() = origin + controller.state.value.viewport.worldToScreen(world)
         var time = 1000L
         fun send(event: PointerEventType, at: Offset) {
