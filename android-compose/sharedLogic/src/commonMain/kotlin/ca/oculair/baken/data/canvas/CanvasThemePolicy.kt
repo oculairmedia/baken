@@ -12,8 +12,8 @@ fun JsonObject.followsCanvasTheme(): Boolean = this[THEME_KEY] == JsonPrimitive(
 internal fun String.withCreationPolicy(follow: Boolean): String {
     val scene = CanvasOpProjector.parseSceneOrNull(this) ?: return this
     if ("_bgLamport" in scene || scene.followsCanvasTheme() == follow) return this
-    val updated = if (follow) scene + (THEME_KEY to JsonPrimitive(true)) else scene - THEME_KEY
-    return CanvasOpProjector.encodeScene(JsonObject(updated))
+    // Canonical: devices compare scenes as text, and they learn the policy before or after an edit.
+    return CanvasOpProjector.canonicalScene(if (follow) scene + (THEME_KEY to JsonPrimitive(true)) else scene - THEME_KEY)
 }
 
 internal fun List<CanvasRelayEntry>.projectRelayScene(): String {

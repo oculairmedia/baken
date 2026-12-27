@@ -158,6 +158,14 @@ class CanvasThemePolicyTest {
     }
 
     @Test
+    fun policyLearnedBeforeOrAfterAnEditWritesTheSameScene() {
+        val before = CanvasOpProjector.project("".withCreationPolicy(true), listOf(stroke("a")))
+        val after = CanvasOpProjector.project("", listOf(stroke("a"))).withCreationPolicy(true)
+        assertEquals(before, after)
+        assertEquals(CanvasOpProjector.project("", listOf(stroke("a"))), after.withCreationPolicy(false))
+    }
+
+    @Test
     fun noteTextIsNotBackgroundProvenance() = runTest {
         val app = TestApp("writer", backgroundScope).open("words")
         app.edit(stroke("first"))

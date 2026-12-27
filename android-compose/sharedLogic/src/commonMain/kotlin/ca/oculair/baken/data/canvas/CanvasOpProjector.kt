@@ -86,7 +86,7 @@ object CanvasOpProjector {
      * orders would otherwise hold equal scenes written in different key and element orders, and
      * every one of those comparisons would report a change that is not there.
      */
-    private fun canonicalScene(root: Map<String, kotlinx.serialization.json.JsonElement>): String {
+    internal fun canonicalScene(root: Map<String, kotlinx.serialization.json.JsonElement>): String {
         val elements = runCatching { root["elements"]?.jsonArray }.getOrNull().orEmpty()
             .sortedWith(
                 compareBy<kotlinx.serialization.json.JsonElement>({ zIndexOf(it) }, { idOf(it).orEmpty() }),
