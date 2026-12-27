@@ -388,8 +388,13 @@ fun DrawBox(
     // arriving (mobile/touch). The overlay collapses gracefully in that case.
     var eraserPointerWorld by remember { mutableStateOf<Offset?>(null) }
 
-    Box(
-        modifier = modifier
+    DrawingPressBoundary(
+        overlay = overlay,
+        stop = {
+            pinchFling.stop()
+            wheelFling.stop()
+        },
+        drawingModifier = modifier
             .pointerHoverIcon(cursor)
             // Keyboard: Space → SetTempPan(true/false). Routed before pointer
             // handlers so it always wins focus.
@@ -521,10 +526,6 @@ fun DrawBox(
                     val stroke = MixedPenStroke(::stateNow) { latestOnIntent(it) }
                     while (true) {
                         val changes = awaitPointerEvent(PointerEventPass.Initial).changes
-                        if (changes.any { it.pressed && !it.previousPressed }) {
-                            pinchFling.stop()
-                            wheelFling.stop()
-                        }
                         if (!stroke.follow(changes, press.down, dragInProgress)) pinch.update(changes)
                     }
                 }
@@ -953,6 +954,30 @@ fun DrawBox(
             }
             imageCache.trimToBudget()
         }
+    }
+}
+
+/** Stop inertia above both the drawing hit target and interactive overlay siblings. */
+@Composable
+private fun DrawingPressBoundary(
+    overlay: @Composable BoxScope.() -> Unit,
+    stop: () -> Unit,
+    drawingModifier: Modifier,
+    drawing: @Composable BoxScope.() -> Unit,
+) {
+    val latestStop = rememberUpdatedState(stop)
+    Box(
+        modifier = Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                    if (changes.any { it.pressed && !it.previousPressed }) latestStop.value()
+                }
+            }
+        },
+        propagateMinConstraints = true,
+    ) {
+        Box(drawingModifier, content = drawing)
         overlay()
     }
 }

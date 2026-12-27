@@ -117,15 +117,14 @@ internal fun BoxScope.CanvasBoardLayers(board: CanvasBoard) {
     val card = remember { androidx.compose.runtime.mutableStateOf(false) }
     CompositionLocalProvider(LocalCardPress provides card) {
         Box(Modifier.fillMaxSize().touchNavigation(board.controller, card)) {
-            CanvasInteractiveLayers(board)
+            CanvasDrawingLayer(board)
         }
     }
     CanvasPresence(board)
 }
 
 @Composable
-private fun BoxScope.CanvasInteractiveLayers(board: CanvasBoard) {
-    CanvasDrawingLayer(board)
+private fun BoxScope.CanvasDrawingOverlay(board: CanvasBoard) {
     CanvasTextEditingLayer(board)
     // The stroke under the nib, until DrawBox owns it.
     CanvasPenPreview(
@@ -165,6 +164,7 @@ private fun CanvasDrawingLayer(board: CanvasBoard) {
     val pattern = board.docs.backgroundPattern
     DrawBox(
         state = board.displayState,
+        overlay = { CanvasDrawingOverlay(board) },
         onIntent = board.controller::onIntent,
         // Shapes and notes share one selection look; see CanvasSelectionChrome.
         selectionStyle = canvasSelectionStyle(),
