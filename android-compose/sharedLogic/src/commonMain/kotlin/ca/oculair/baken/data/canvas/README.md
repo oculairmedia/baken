@@ -133,3 +133,9 @@ The `canvas.*` tools an agent sees are defined once in `CanvasToolContract` and 
    - The recipient key is the chat screen instance the canvas was opened from (`AdminChatViewModel.canvasShareRecipient`, carried on `CanvasRoute.shareRecipient`), never a conversation id: the queue is process-wide and consuming is destructive, so a retained back-stack screen or one whose conversation has not resolved yet must not be able to take another chat's image.
    - On Android and Desktop, staged attachments are delivered directly into the owning conversation's `ChatComposerController` pending attachments bar.
 
+
+### Theme background policy
+
+`bgColor` stays a concrete `#rrggbbaa`. Optional scene metadata `_followTheme: true` means a viewer uses its current theme background instead. Missing or false means fixed, including legacy scenes without a colour (white). A pristine session (no scene and no operations) previews theme mode without writing. Its first content write includes `set_background` with optional `followTheme: true` and fallback `colorHex: "#ffffffff"` in the same batch, or the marker on the first replacement. Replay never infers the marker. Readers ignoring it see white. The marker is not an undo step.
+
+An explicit background, including white, clears theme mode. On agent replacement omitting `bgColor`, keep theme mode if already set or pristine. Device exports bake the displayed colour; headless exports use the fallback. See `CanvasThemeFixture`.
