@@ -34,23 +34,23 @@ import kotlin.math.roundToInt
 @Composable
 internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, folded: Boolean = false, layers: @Composable () -> Unit) {
     val anchors = remember { ComposerAnchors<MinimisedBarLayout>() }
-    Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalAnchors provides anchors, content = layers)
-        val page = frame.mode == ChatSurfaceMode.FullScreen
-        val keyboard = LocalChatKeyboardLift.current
-        val foot: (() -> Dp)? = if (page || morph.morphing) ({ keyboard.value }) else null
-        val panel = if (touchStyle()) null else frame.dock
-        CompositionLocalProvider(
-            LocalChatKeyboardLift provides rememberUpdatedState(0.dp),
-            LocalMinimisedBarLayout provides if (page && !morph.morphing) null else anchors.mini,
-            // The dock owns its badge even on the return leg. Only the page owns the prompt seat.
-            LocalCompanionLayer provides CompanionLayer.Page,
-            LocalComposerCompanion provides ((page || morph.morphing) && LocalComposerCompanion.current),
-            LocalBarTravel provides morph.fraction,
-        ) {
-            ComposerOverlay(anchors, morph, foot, folded, panel?.let { panelEndpoint(it, keyboard, morph) }) {
-                ComposerPanel(frame, frame.mode, Modifier.fillMaxWidth())
-            }
+    // Keep these layers direct siblings of the canvas. The noninteractive companion shares
+    // hits with siblings, but a wrapping Box would end the hit test before the canvas.
+    CompositionLocalProvider(LocalAnchors provides anchors, content = layers)
+    val page = frame.mode == ChatSurfaceMode.FullScreen
+    val keyboard = LocalChatKeyboardLift.current
+    val foot: (() -> Dp)? = if (page || morph.morphing) ({ keyboard.value }) else null
+    val panel = if (touchStyle()) null else frame.dock
+    CompositionLocalProvider(
+        LocalChatKeyboardLift provides rememberUpdatedState(0.dp),
+        LocalMinimisedBarLayout provides if (page && !morph.morphing) null else anchors.mini,
+        // The dock owns its badge even on the return leg. Only the page owns the prompt seat.
+        LocalCompanionLayer provides CompanionLayer.Page,
+        LocalComposerCompanion provides ((page || morph.morphing) && LocalComposerCompanion.current),
+        LocalBarTravel provides morph.fraction,
+    ) {
+        ComposerOverlay(anchors, morph, foot, folded, panel?.let { panelEndpoint(it, keyboard, morph) }) {
+            ComposerPanel(frame, frame.mode, Modifier.fillMaxWidth())
         }
     }
 }
