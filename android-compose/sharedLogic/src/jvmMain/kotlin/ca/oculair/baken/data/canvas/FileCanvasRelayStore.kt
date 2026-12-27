@@ -56,25 +56,23 @@ class FileCanvasRelayStore(private val root: Path) : CanvasRelayStore {
 
     override suspend fun append(topic: String, op: CanvasOp, origin: String): CanvasRelayAppend {
         val requested = acceptsThemeCreation(1L)
-        return appendEntry(topic, op, origin, requested)
-    }
-
-    private suspend fun appendEntry(topic: String, op: CanvasOp, origin: String, requested: Boolean): CanvasRelayAppend = io {
-        val index = indexOf(topic)
-        index.cursorsByOp[op.opId]?.let { return@io CanvasRelayAppend(it, duplicate = true) }
-        val cursor = index.entries.size + 1L
-        val followTheme = requested && cursor == 1L
-        val line = json.encodeToString(Line.serializer(), Line(cursor, origin, op, followTheme)) + "\n"
-        val file = dirOf(topic).resolve(OPS)
-        Files.createDirectories(file.parent)
-        FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND).use { channel ->
-            val bytes = ByteBuffer.wrap(line.toByteArray(Charsets.UTF_8))
-            while (bytes.hasRemaining()) channel.write(bytes)
-            channel.force(true)
+        return io {
+            val index = indexOf(topic)
+            index.cursorsByOp[op.opId]?.let { return@io CanvasRelayAppend(it, duplicate = true) }
+            val cursor = index.entries.size + 1L
+            val followTheme = requested && cursor == 1L
+            val line = json.encodeToString(Line.serializer(), Line(cursor, origin, op, followTheme)) + "\n"
+            val file = dirOf(topic).resolve(OPS)
+            Files.createDirectories(file.parent)
+            FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND).use { channel ->
+                val bytes = ByteBuffer.wrap(line.toByteArray(Charsets.UTF_8))
+                while (bytes.hasRemaining()) channel.write(bytes)
+                channel.force(true)
+            }
+            index.entries += CanvasRelayEntry(cursor, op, origin, followTheme)
+            index.cursorsByOp[op.opId] = cursor
+            CanvasRelayAppend(cursor, duplicate = false)
         }
-        index.entries += CanvasRelayEntry(cursor, op, origin, followTheme)
-        index.cursorsByOp[op.opId] = cursor
-        CanvasRelayAppend(cursor, duplicate = false)
     }
 
     override suspend fun readAfter(topic: String, afterCursor: Long, limit: Int): List<CanvasRelayEntry> = io {

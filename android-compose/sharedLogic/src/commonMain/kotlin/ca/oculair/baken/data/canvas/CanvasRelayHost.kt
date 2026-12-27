@@ -53,7 +53,11 @@ class CanvasRelayHost(
             waiting.remove(ref).orEmpty()
         }
         for ((asker, topic) in askers) {
-            if (asset != null && bytes != null) asker.sendAsset(topic, asset, bytes) else asker.deliver(CanvasRelayMessage.AssetMissing(topic, ref))
+            if (asset != null && bytes != null) {
+                asker.sendAsset(topic, asset, bytes)
+            } else {
+                asker.deliver(CanvasRelayMessage.AssetMissing(topic, ref))
+            }
         }
     }
 

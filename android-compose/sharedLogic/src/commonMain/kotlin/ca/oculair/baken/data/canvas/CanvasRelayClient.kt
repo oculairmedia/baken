@@ -450,7 +450,9 @@ class CanvasRelayClient(
         if (!applied) unapplied(message)
         // Only after it was applied, and nothing before it is missing: a crash before this
         // replays it, and an op nothing took is replayed by the next join, never skipped.
-        if (applied && gate.mayAdvance(CanvasRelayTopic(message.topic))) delivery.advanceCursor(live.connection.hostId, message.topic, message.cursor)
+        if (applied && gate.mayAdvance(CanvasRelayTopic(message.topic))) {
+            delivery.advanceCursor(live.connection.hostId, message.topic, message.cursor)
+        }
         raiseHostCursor(message.topic, message.cursor)
     }
 
@@ -497,7 +499,9 @@ class CanvasRelayClient(
             delivery.acknowledge(message.topic, opId)
             // The host acks in log order, after every earlier op it fanned out to this app, so the
             // log is applied here up to this op too - unless one of them was not.
-            if (gate.mayAdvance(CanvasRelayTopic(message.topic))) delivery.advanceCursor(live.connection.hostId, message.topic, message.cursor)
+            if (gate.mayAdvance(CanvasRelayTopic(message.topic))) {
+                delivery.advanceCursor(live.connection.hostId, message.topic, message.cursor)
+            }
             raiseHostCursor(message.topic, message.cursor)
         }
         refresh(message.topic)
