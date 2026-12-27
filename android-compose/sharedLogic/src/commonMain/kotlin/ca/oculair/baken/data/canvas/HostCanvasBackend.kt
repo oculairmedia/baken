@@ -211,13 +211,14 @@ class HostCanvasBackend(
             link.receive(
                 CanvasRelayMessage.Join(entry.topic, entry.canvasId, store.head(entry.topic), CanvasRelayFeatures.SUPPORTED),
             )
-            val lamport = scene(entry).lamport
+            val current = scene(entry)
+            val lamport = current.lamport
             val stamped = if (atomic) {
                 listOf(CanvasStampedBatch.of(ops, caller.actor, lamport, newOpId))
             } else {
                 CanvasStampedBatch.separately(ops, caller.actor, lamport, newOpId)
             }
-            stamped.forEach { link.receive(CanvasRelayMessage.Publish(entry.topic, it)) }
+            firstCanvasWrite(current.sceneJson, stamped).forEach { link.receive(CanvasRelayMessage.Publish(entry.topic, it)) }
             return HostCanvasAcks(stamped).await(replies, ackTimeout)
         } finally {
             link.close()

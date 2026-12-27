@@ -259,8 +259,9 @@ class CanvasSession(
     suspend fun applyLocal(op: CanvasOp): CanvasDocument = locked { applyLocalLocked(op) }
 
     /** [applyLocal]'s body, for callers that must test the scene and act on it under one lock. */
-    private suspend fun applyLocalLocked(op: CanvasOp): CanvasDocument {
+    private suspend fun applyLocalLocked(input: CanvasOp): CanvasDocument {
         val current = currentDoc()
+        val op = firstCanvasWrite(current.sceneJson, listOf(input)).single()
         if (current.acl != null && !current.acl.canWrite(op.actorId)) {
             throw UnauthorizedCanvasMutationException(CanvasActorId(op.actorId), canvasId)
         }
@@ -405,7 +406,8 @@ class CanvasSession(
 
     private suspend fun applyOpsLocked(ops: List<CanvasOp>, isRemote: Boolean): CanvasDocument {
         val current = currentDoc()
-        val opsToApply = filterAndRecordOps(ops, isRemote, current.acl)
+        val writes = if (isRemote) ops else firstCanvasWrite(current.sceneJson, ops)
+        val opsToApply = filterAndRecordOps(writes, isRemote, current.acl)
         if (opsToApply.isEmpty()) return current
         if (!isRemote) reserveDelivery(opsToApply)
 
@@ -775,7 +777,9 @@ class CanvasSession(
         )
 
         if (generatedOps.isNotEmpty()) {
-            applyOpsLocked(generatedOps, isRemote = false)
+            val writes = firstCanvasWrite(doc.sceneJson, generatedOps)
+            applyOpsLocked(writes, isRemote = false)
+            return writes
         } else {
             persistDocument(doc)
         }
