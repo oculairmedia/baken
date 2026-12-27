@@ -91,15 +91,25 @@ internal object CanvasOpDiffer {
         actorId: CanvasActorId,
         lamportSupplier: () -> Long,
     ): List<CanvasOp> {
-        if (oldSceneJson == newSceneJson) return emptyList()
+        return diffDraft(oldSceneJson, newSceneJson, actorId, lamportSupplier, null)
+    }
+
+    internal fun diffDraft(
+        oldSceneJson: String,
+        newSceneJson: String,
+        actorId: CanvasActorId,
+        lamportSupplier: () -> Long,
+        followThemeChange: Boolean?,
+    ): List<CanvasOp> {
+        if (oldSceneJson == newSceneJson && followThemeChange == null) return emptyList()
 
         val oldParsed = cleanScene(parseScene(oldSceneJson))
         val newParsed = cleanScene(parseScene(newSceneJson))
-        if (oldParsed == newParsed) return emptyList()
+        if (oldParsed == newParsed && followThemeChange == null) return emptyList()
 
         val ops = mutableListOf<CanvasOp>()
         val target = DiffTarget(actorId.value, lamportSupplier)
-        diffBackground(oldParsed, newParsed, target)?.let { ops.add(it) }
+        diffBackground(oldParsed, newParsed, target, followThemeChange)?.let { ops.add(it) }
         diffElements(oldParsed, newParsed, target, ops)
         return ops
     }
@@ -108,15 +118,17 @@ internal object CanvasOpDiffer {
         oldParsed: JsonObject,
         newParsed: JsonObject,
         target: DiffTarget,
+        followThemeChange: Boolean?,
     ): CanvasOp.SetBackgroundOp? {
         val oldBg = runCatching { oldParsed["bgColor"]?.jsonPrimitive?.content }.getOrNull()
         val newBg = runCatching { newParsed["bgColor"]?.jsonPrimitive?.content }.getOrNull()
-        if (newBg == null || newBg == oldBg) return null
+        if (newBg == null || (newBg == oldBg && followThemeChange == null)) return null
         return CanvasOp.SetBackgroundOp(
             opId = generateOpId(),
             actorId = target.actorId,
             lamport = target.lamportSupplier(),
             colorHex = newBg,
+            followTheme = followThemeChange == true,
         )
     }
 

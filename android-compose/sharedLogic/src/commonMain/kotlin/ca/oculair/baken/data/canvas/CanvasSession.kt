@@ -747,11 +747,20 @@ class CanvasSession(
         actorId: CanvasActorId = LOCAL_USER_ACTOR,
     ): List<CanvasOp> = applyLocalSceneChecked(newJson, baseJson, actorId)
 
-    private suspend fun applyLocalSceneChecked(newJson: String, baseJson: String?, actorId: CanvasActorId): List<CanvasOp> {
+    /** Null leaves the policy untouched. A choice is an edit even if it matches the fallback colour. */
+    suspend fun applyDrawingDraft(newJson: String, baseJson: String, followThemeChange: Boolean?): List<CanvasOp> =
+        applyLocalSceneChecked(newJson, baseJson, LOCAL_USER_ACTOR, followThemeChange)
+
+    private suspend fun applyLocalSceneChecked(
+        newJson: String,
+        baseJson: String?,
+        actorId: CanvasActorId,
+        followThemeChange: Boolean? = null,
+    ): List<CanvasOp> {
         val refused = storageFaults.value.affecting(canvasId).firstOrNull { it.kind == CanvasStorageFault.Kind.READ_ONLY }
         check(refused == null) { requireNotNull(refused).message }
         return locked(durable = true) {
-            applyLocalSceneLocked(newJson, baseJson ?: sceneJsonOrEmpty(), actorId).also {
+            applyLocalSceneLocked(newJson, baseJson ?: sceneJsonOrEmpty(), actorId, followThemeChange).also {
                 check(documentDurable) {
                     "Canvas save did not reach durable storage"
                 }
@@ -759,17 +768,23 @@ class CanvasSession(
         }
     }
 
-    private suspend fun applyLocalSceneLocked(newJson: String, baseJson: String, actorId: CanvasActorId): List<CanvasOp> {
+    private suspend fun applyLocalSceneLocked(
+        newJson: String,
+        baseJson: String,
+        actorId: CanvasActorId,
+        followThemeChange: Boolean?,
+    ): List<CanvasOp> {
         val doc = currentDoc()
         if (doc.acl != null && !doc.acl.canWrite(actorId.value)) {
             throw UnauthorizedCanvasMutationException(actorId, canvasId)
         }
-        if (newJson == baseJson) {
+        if (newJson == baseJson && followThemeChange == null) {
             persistDocument(doc)
             return emptyList()
         }
 
-        val generatedOps = CanvasOpDiffer.diff(
+        val generatedOps = CanvasOpDiffer.diffDraft(
+            followThemeChange = followThemeChange,
             oldSceneJson = baseJson,
             newSceneJson = newJson,
             actorId = actorId,
