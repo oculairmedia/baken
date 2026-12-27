@@ -10,8 +10,9 @@ fun JsonObject.followsCanvasTheme(): Boolean = this[THEME_KEY] == JsonPrimitive(
 
 /** Only writers initialise the policy. Replaying an old log must never opt it in. */
 internal fun firstCanvasWrite(scene: String, ops: List<CanvasOp>): List<CanvasOp> {
-    if (scene.isNotBlank() || ops.isEmpty() || ops.any { it.definesBackground() }) return ops
-    val first = ops.first()
+    val first = ops.firstOrNull() ?: return ops
+    if (scene.isNotBlank()) return ops
+    if (ops.any { it.definesBackground() }) return ops
     val policy = CanvasOp.SetBackgroundOp(
         opId = "theme:${first.opId}",
         actorId = first.actorId,
