@@ -164,12 +164,16 @@ class CanvasTouchGesturesUiTest {
 
     private fun Target.session(): CanvasSession? = runBlocking {
         if (this@session != Target.NOTE && this@session != Target.PLUGIN) return@runBlocking null
-        val session = CanvasSession.create(store = InMemoryCanvasDocumentStore(), options = CanvasCreateOptions(title = "Test", initialSceneJson = ""))
+        val session = CanvasSession.create(
+            store = InMemoryCanvasDocumentStore(), options = CanvasCreateOptions(title = "Test", initialSceneJson = ""),
+        )
         val frame = CanvasDocumentFrame(area.left, area.top, area.width, area.height)
         if (this@session == Target.NOTE) {
             session.setDocument(CanvasNoteId("note"), "{}", frame = frame)
         } else {
-            val card = CanvasPluginElement(id = "widget", type = "ext:letta.example/widget", frame = frame, fallback = CanvasPluginFallback("Test"))
+            val card = CanvasPluginElement(
+                id = "widget", type = "ext:letta.example/widget", frame = frame, fallback = CanvasPluginFallback("Test"),
+            )
             val place = CanvasOp.SetPluginElementOp(
                 opId = "", actorId = CanvasSession.LOCAL_USER_ACTOR_ID, lamport = 0L,
                 elementId = card.id, elementType = card.type, frame = frame, v = card.v,
@@ -187,7 +191,9 @@ class CanvasTouchGesturesUiTest {
         settle()
         val element = when (target) {
             Target.SHAPE -> box("a", area)
-            Target.IMAGE -> Element.Image(id = "a", bytes = byteArrayOf(), intrinsicSize = area.size, points = listOf(area.topLeft, area.bottomRight))
+            Target.IMAGE -> Element.Image(
+                id = "a", bytes = byteArrayOf(), intrinsicSize = area.size, points = listOf(area.topLeft, area.bottomRight),
+            )
             Target.TEXT -> Element.Text(
                 id = "a", text = "Test", fontSize = 24f, color = Color.Black, topLeft = area.topLeft,
                 wrapWidth = area.width, measuredHeight = area.height,
@@ -238,6 +244,12 @@ class CanvasTouchGesturesUiTest {
         settle()
         assertTrue(left() > before)
         assertEquals(selectedView, controller.state.value.viewport)
+        if (type != PointerType.Touch) {
+            val moved = left()
+            drag()
+            settle()
+            assertTrue(left() > moved)
+        }
     }
 
     @Test
