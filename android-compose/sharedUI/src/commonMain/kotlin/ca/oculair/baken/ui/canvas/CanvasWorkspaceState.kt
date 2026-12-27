@@ -99,14 +99,11 @@ internal class CanvasBoardUi {
     // label reconciler would see every label's shape as missing and delete it.
     var importedRevision by mutableStateOf(0L)
 
-    // True while undo or redo is being applied, so the work it causes is not recorded as a new
-    // step: without it, undoing a stroke saves a drawing change that goes straight back on the
-    // stack and the button never reaches anything older.
+    // Document history writes do not record themselves as new document edits.
     var applyingHistory by mutableStateOf(false)
 
-    // The elements as they were when the drawing was last saved, so a save that changed nothing
-    // about them records no step.
-    var lastSavedElements by mutableStateOf<List<Element>?>(null)
+    // Drawing position in board history, independent of the last durable acknowledgement.
+    var historyElements by mutableStateOf<List<Element>?>(null)
 
     // The drawing storage has taken: the very elements list that was saved and the background it
     // was saved with. A handoff or autosave has nothing to write while the controller holds these.
@@ -441,6 +438,7 @@ private fun rememberBoardWork(host: CanvasWorkspaceHost, ui: CanvasBoardUi, hist
             history = history,
             scope = scope,
             onApplyingHistory = { ui.applyingHistory = it },
+            onDrawingMoved = { ui.historyElements = it },
             onBackgroundPolicy = { ui.followsTheme = it },
             onStatusMessage = { ui.statusMessage = it },
         )

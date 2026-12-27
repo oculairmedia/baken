@@ -187,7 +187,7 @@ private fun CanvasBoard.chooseBackground(color: androidx.compose.ui.graphics.Col
     val choice = previous.copy(colorHex = color.toHexString(), followTheme = false)
     if (previous == choice) return
     // Order pending ink before this choice without acknowledging it or forcing a write.
-    orderInkBeforeChoice()
+    recordPendingInk()
     ui.followsTheme = false
     controller.setBgColor(color)
     recordStep(ca.oculair.baken.data.canvas.CanvasHistory.Step.Documents(listOf(previous), listOf(choice), "background changed"))
@@ -299,7 +299,7 @@ internal fun CanvasBoard.keepRestoredScene(restored: CanvasHistoryRestorer.Resto
     val scene = CanvasOpProjector.parseSceneOrNull(restored.sceneJson)
     ui.followsTheme = restored.sceneJson.isBlank() || scene?.followsCanvasTheme() == true
     ui.lastDrawing = CanvasOpProjector.parseSceneOrNull(restored.cleanDrawing)
-    ui.lastSavedElements = restored.elements
+    ui.historyElements = restored.elements
     // The session wrote the restored scene itself, so the drawing on the board is already stored:
     // an autosave (or a handoff) would otherwise write it back over the peer as a new edit.
     ui.drawingBaseline = DrawingBaseline(restored.cleanDrawing, ui.followsTheme)

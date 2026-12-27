@@ -64,6 +64,10 @@ internal fun CanvasBoardSessionEffects(board: CanvasBoard) {
     LaunchedEffect(pattern) { board.applyBackgroundPattern(pattern) }
     // Load the initial JSON diagram or the session document and observe external session updates.
     LaunchedEffect(session, board.host.initialJson) { board.loadBoard() }
+    // A new edit after undo abandons the redo branch immediately, even before autosave.
+    LaunchedEffect(state.elements, session) {
+        if (ui.initialLoadDone && board.kept.history.canRedo.value && board.controller.canUndo.value) board.recordPendingInk()
+    }
     // Autosave and viewer handoff use the same acknowledged drawing save. Both elements and
     // background colour are drawing edits; a tool or camera change is not.
     LaunchedEffect(state.elements, state.bgColor, ui.followsTheme, ui.initialLoadDone, session) { board.autosave() }
@@ -177,7 +181,7 @@ private suspend fun CanvasBoard.loadPreview() {
         ui.statusMessage = "Loaded diagram (${state.elements.size} elements)"
     }
     delay(LOAD_SETTLE_MS)
-    ui.lastSavedElements = controller.state.value.elements
+    ui.historyElements = controller.state.value.elements
     ui.initialLoadDone = true
 }
 

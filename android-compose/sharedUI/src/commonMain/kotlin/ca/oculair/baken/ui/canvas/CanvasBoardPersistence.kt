@@ -38,7 +38,7 @@ internal suspend fun CanvasBoard.acceptDrawingBaseline() {
     val drawing = draft()
     ui.drawingBaseline = withContext(Dispatchers.Default) { DrawingBaseline(drawing.serializeDrawing(), drawing.followsTheme) }
     ui.importedDrawing = drawing.elements to drawing.bgColor
-    ui.lastSavedElements = drawing.elements
+    ui.historyElements = drawing.elements
     // Opening shows a scene the session already holds, so there is nothing of the drawing to save.
     ui.acknowledgedDrawing = drawing
 }
@@ -113,7 +113,7 @@ private fun DrawingKey.serializeDrawing(): String = DrawingSerializer.serialize(
 
 /** Drain an older in-flight drawing before recording newer ink. Its eventual acknowledgement
  * must neither add a second step nor move the history cursor back to the older elements. */
-internal fun CanvasBoard.orderInkBeforeChoice() {
+internal fun CanvasBoard.recordPendingInk() {
     val pending = ui.pendingDrawingWrite
     if (pending != null && !ui.pendingStepRecorded) {
         recordDrawingStep(pending.elements)
@@ -124,11 +124,9 @@ internal fun CanvasBoard.orderInkBeforeChoice() {
 
 /** A saved drawing change is one undo step, unless undo or redo made it. */
 private fun CanvasBoard.recordDrawingStep(elementsNow: List<Element>) {
-    val shouldRecord = CanvasWorkspaceSupport.shouldRecordDrawingStep(ui.lastSavedElements, elementsNow, ui.applyingHistory)
-    ui.lastSavedElements = elementsNow
-    if (ui.applyingHistory) {
-        ui.applyingHistory = false
-    } else if (shouldRecord) {
+    val shouldRecord = CanvasWorkspaceSupport.shouldRecordDrawingStep(ui.historyElements, elementsNow, isApplyingHistory = false)
+    ui.historyElements = elementsNow
+    if (shouldRecord) {
         kept.history.record(CanvasHistory.Step.Drawing())
     }
 }

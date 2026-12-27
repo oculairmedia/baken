@@ -64,6 +64,7 @@ internal data class HistoryActionContext(
     val history: CanvasHistory,
     val scope: CoroutineScope,
     val onApplyingHistory: (Boolean) -> Unit,
+    val onDrawingMoved: (List<Element>) -> Unit,
     val onBackgroundPolicy: (Boolean) -> Unit = {},
     val onStatusMessage: (String) -> Unit,
 )
@@ -316,13 +317,17 @@ internal object CanvasWorkspaceSupport {
                 world.x <= f.x + f.width && world.y <= f.y + f.height
         }
 
+    private fun moveDrawing(context: HistoryActionContext, direction: HistoryDirection) {
+        if (direction.isRedo) context.controller.redo() else context.controller.undo()
+        context.onDrawingMoved(context.controller.state.value.elements)
+    }
+
     fun applyDrawingStep(
         context: HistoryActionContext,
         step: CanvasHistory.Step.Drawing,
         direction: HistoryDirection,
     ) {
-        context.onApplyingHistory(true)
-        if (direction.isRedo) context.controller.redo() else context.controller.undo()
+        moveDrawing(context, direction)
         val documents = step.documents ?: return
         val session = context.session ?: return
         val ops = if (direction.isRedo) documents.redo else documents.undo
@@ -378,35 +383,21 @@ internal object CanvasWorkspaceSupport {
         }
     }
 
-    fun undoBoard(
-        context: HistoryActionContext,
-        drawingUnsaved: Boolean,
-        canUndo: Boolean,
-    ) {
-        if (drawingUnsaved && canUndo) {
-            context.onApplyingHistory(true)
-            context.controller.undo()
-            return
-        }
+    fun undoBoard(context: HistoryActionContext) {
         val step = context.history.undo()
         if (step != null) {
             applyHistory(context, step, HistoryDirection.Undo)
-        } else if (canUndo) {
-            context.onApplyingHistory(true)
-            context.controller.undo()
+        } else if (context.controller.canUndo.value) {
+            moveDrawing(context, HistoryDirection.Undo)
         }
     }
 
-    fun redoBoard(
-        context: HistoryActionContext,
-        canRedo: Boolean,
-    ) {
+    fun redoBoard(context: HistoryActionContext) {
         val step = context.history.redo()
         if (step != null) {
             applyHistory(context, step, HistoryDirection.Redo)
-        } else if (canRedo) {
-            context.onApplyingHistory(true)
-            context.controller.redo()
+        } else if (context.controller.canRedo.value) {
+            moveDrawing(context, HistoryDirection.Redo)
         }
     }
 
