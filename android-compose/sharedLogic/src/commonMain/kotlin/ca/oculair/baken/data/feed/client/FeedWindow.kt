@@ -4,6 +4,9 @@ import ca.oculair.baken.data.chat.projection.ChatRenderItem
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.feed.wire.FeedCursor
 import ca.oculair.baken.data.feed.wire.FeedPage
+import ca.oculair.baken.data.model.ToolReturnMessage
+import ca.oculair.baken.data.model.UiMessage
+import ca.oculair.baken.data.timeline.keyedByOwnRecords
 
 /** Leave the live cursor and reducer untouched until the whole replacement is available. */
 internal suspend fun readPublication(
@@ -38,16 +41,20 @@ internal class FeedWindow {
         const val MIN_OVERLAP = 2
     }
 
+    private var split: ChatRenderItem.RunBlock? = null
     private var older = emptyList<ChatRenderItem>()
     var disconnected = false
         private set
 
     fun rows(
         previous: List<ChatRenderItem>,
-        projected: List<ChatRenderItem>,
+        fresh: List<ChatRenderItem>,
         replaced: Boolean,
         compacted: Boolean,
+        returns: Map<String, ToolReturnMessage> = emptyMap(),
     ): List<ChatRenderItem> {
+        if (replaced) split = if (compacted) splitRun(previous, fresh.lastOrNull()) else null
+        val projected = completeRun(fresh, returns)
         disconnected = false
         if (replaced) {
             older = if (compacted) prefix(previous, projected) else emptyList()
@@ -59,7 +66,29 @@ internal class FeedWindow {
         return projected + older
     }
 
-    fun estimatedBytes(): Long = older.sumOf { row ->
+    private fun completeRun(
+        fresh: List<ChatRenderItem>,
+        returns: Map<String, ToolReturnMessage>,
+    ): List<ChatRenderItem> {
+        val block = split ?: return fresh
+        val tail = fresh.lastOrNull() ?: return fresh
+        val messages = tail.messagesInOrder()
+        if (messages.first().runId != block.runId) return fresh
+        val updates = messages.associateBy { it.id }
+        val retained = block.messages.mapNotNull { (old, position) ->
+            val current = updates[old.id] ?: old.takeUnless { it.approvalRequest != null }
+            current?.let { it.withReturns(returns) to position }
+        }
+        val ids = retained.mapTo(HashSet()) { it.first.id }
+        val appended = when (tail) {
+            is ChatRenderItem.RunBlock -> tail.messages
+            is ChatRenderItem.Single -> listOf(tail.message to tail.groupPosition)
+        }.filterNot { it.first.id in ids }
+        val completed = block.copy(messages = retained + appended).keyedByOwnRecords()
+        return fresh.dropLast(1) + completed
+    }
+
+    fun estimatedBytes(): Long = (older + listOfNotNull(split)).sumOf { row ->
         4096L + row.messagesInOrder().sumOf { 2L * it.toString().length }
     }
 
@@ -75,4 +104,20 @@ internal class FeedWindow {
             row.messagesInOrder().none { it.approvalRequest != null }
         }
     }
+}
+
+/** The run key itself includes the oldest message ID, so it changes when retention cuts a run. */
+private fun splitRun(previous: List<ChatRenderItem>, tail: ChatRenderItem?): ChatRenderItem.RunBlock? {
+    val first = tail?.messagesInOrder()?.firstOrNull() ?: return null
+    return previous.filterIsInstance<ChatRenderItem.RunBlock>().firstOrNull { block ->
+        block.runId == first.runId && block.messages.drop(1).any { it.first.id == first.id }
+    }
+}
+
+private fun UiMessage.withReturns(returns: Map<String, ToolReturnMessage>): UiMessage {
+    val calls = toolCalls ?: return this
+    return copy(toolCalls = calls.map { call ->
+        val receipt = returns[call.toolCallId]
+        if (receipt == null) call else call.copy(result = receipt.toolReturn.funcResponse, status = receipt.status)
+    })
 }

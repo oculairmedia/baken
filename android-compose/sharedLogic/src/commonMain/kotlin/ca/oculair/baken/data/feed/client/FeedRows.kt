@@ -156,6 +156,8 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
     fun estimatedBytes(): Long = reduction.timeline.events.sumOf { 4096L + 2L * it.toString().length } +
         reduction.pendingToolReturnsByCallId.entries.sumOf { (id, result) -> 512L + 2L * (id.length + result.toString().length) }
 
+    val pendingReturns get() = reduction.pendingToolReturnsByCallId
+
     fun items(): List<ChatRenderItem> {
         val events = reduction.timeline.events.filterIsInstance<TimelineEvent.Confirmed>()
         val receipts = CanvasArtifactReceipts.attach(events)
