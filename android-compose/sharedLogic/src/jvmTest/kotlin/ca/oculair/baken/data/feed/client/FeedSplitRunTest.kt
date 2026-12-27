@@ -1,0 +1,140 @@
+package ca.oculair.baken.data.feed.client
+
+import androidx.paging.PagingSource
+import ca.oculair.baken.data.chat.projection.ChatRenderItem
+import ca.oculair.baken.data.controller.node.iroh.feed.Conv
+import ca.oculair.baken.data.controller.node.iroh.feed.Delta
+import ca.oculair.baken.data.controller.node.iroh.feed.Ending
+import ca.oculair.baken.data.controller.node.iroh.feed.FeedRetention
+import ca.oculair.baken.data.controller.node.iroh.feed.RouterFeedHost
+import ca.oculair.baken.data.controller.node.iroh.feed.TurnName
+import ca.oculair.baken.data.controller.node.iroh.feed.TurnScript
+import ca.oculair.baken.data.controller.node.iroh.feed.append
+import ca.oculair.baken.data.controller.node.iroh.feed.pageOf
+import ca.oculair.baken.data.controller.node.iroh.feed.writerFor
+import ca.oculair.baken.data.model.AssistantMessage
+import ca.oculair.baken.data.timeline.TimelineContinuation
+import ca.oculair.baken.data.timeline.TimelineEngineSelection
+import ca.oculair.baken.data.timeline.TimelinePageBudget
+import ca.oculair.baken.data.timeline.TimelinePageProgress
+import ca.oculair.baken.data.timeline.TimelineRemotePageAdapter
+import ca.oculair.baken.data.timeline.TimelineRemotePageRequest
+import ca.oculair.baken.data.timeline.TimelineRemotePageResult
+import ca.oculair.baken.data.timeline.TimelineSelectionGeneration
+import ca.oculair.baken.data.timeline.TimelineTransport
+import ca.oculair.baken.data.timeline.feedArchiveSource
+import ca.oculair.baken.data.timeline.presentation.RoutedFeedRows
+import ca.oculair.baken.data.timeline.snapshot.TimelineScope
+import ca.oculair.baken.data.timeline.unexpectedTimelineTransport
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FeedSplitRunTest {
+    private val conv = Conv.default
+
+    @Test
+    fun onlyVisibleRun() = runTest {
+        assertEquals(1, recover(another = false))
+    }
+
+    @Test
+    fun oldestVisibleRun() = runTest {
+        assertEquals(2, recover(another = true))
+    }
+
+    private suspend fun TestScope.recover(another: Boolean): Int {
+        val retention = FeedRetention(maxEntriesPerConversation = if (another) 13 else 10)
+        val host = RouterFeedHost(backgroundScope, retention = retention)
+        val phone = host.device("phone")
+        val run = host.journal.writerFor(conv, TurnName("cm-main"))
+        run.append(event("reasoning_message", "think") { put("reasoning", "plan") })
+        repeat(2) { index ->
+            run.append(event("tool_call_message", "call-$index") {
+                put("tool_call", buildJsonObject {
+                    put("tool_call_id", "probe-$index")
+                    put("name", "Count")
+                    put("arguments", "{}")
+                })
+            })
+            run.append(event("tool_return_message", "result-$index") {
+                put("tool_call_id", "probe-$index")
+                put("status", "success")
+                put("tool_return", "receipt-$index")
+            })
+        }
+        run.append(event("assistant_message", "one") { put("content", "first") })
+        run.append(event("assistant_message", "two") { put("content", "second") })
+        if (another) host.reply("next")
+        val source = FeedTimelineSource(phone, conv.agent, conv.conversation, backgroundScope)
+        source.start()
+        advanceTimeBy(100)
+        val before = source.rows.value
+        val messages = before.last().messagesInOrder()
+        assertTrue(messages.any { it.isReasoning })
+        assertEquals(listOf("receipt-0", "receipt-1"), messages.flatMap { it.toolCalls.orEmpty() }.map { it.result })
+        val generation = (source.presented.value as RoutedFeedRows<*>).generation
+        phone.cut()
+        runCurrent()
+        host.reply("late")
+        run.close(true)
+        host.restart()
+        val snapshot = host.journal.pageOf(conv, source.cursor)
+        assertTrue(snapshot.baseSeq > 0 && snapshot.entries.first().turn == "cm-main")
+        phone.restore()
+        advanceTimeBy(100)
+        val after = source.rows.value
+        assertEquals(before.size + 1, after.size)
+        assertEquals(messages, after.last().messagesInOrder())
+        before.forEachIndexed { index, row -> assertSame(row, after[index + 1]) }
+        assertSame(generation, (source.presented.value as RoutedFeedRows<*>).generation)
+        checkArchive(after)
+        return before.size
+    }
+
+    private suspend fun checkArchive(rows: List<ChatRenderItem>) {
+        val selection = TimelineEngineSelection(
+            TimelineScope("backend", conv.conversation.value, conv.agent.value), TimelineSelectionGeneration(1L), null,
+        )
+        val transport = object : TimelineTransport by unexpectedTimelineTransport() {
+            override suspend fun listConversationMessagePage(
+                request: TimelineRemotePageRequest,
+                progress: TimelinePageProgress?,
+            ): TimelineRemotePageResult {
+                val before = request.continuation as TimelineContinuation.Before
+                assertEquals(rows.last().messagesInOrder().first().id.removeSuffix(":REASONING"), before.messageId.value)
+                val older = AssistantMessage("older", JsonPrimitive("past"))
+                return TimelineRemotePageAdapter.fromMessages(request, listOf(older), false)
+            }
+        }
+        val archive = feedArchiveSource(selection, transport, TimelinePageBudget(8, 65536), rows)
+        val page = archive.load(PagingSource.LoadParams.Refresh(null, 8, false)) as PagingSource.LoadResult.Page
+        assertEquals("past", page.data.single().item.messagesInOrder().single().content)
+    }
+
+    private fun RouterFeedHost.reply(name: String) {
+        val delta = event("assistant_message", name, name) { put("content", name) }
+        write(conv, TurnScript(TurnName("cm-$name"), listOf(delta), Ending.Terminal))
+    }
+
+    private fun event(type: String, id: String, run: String = "main", fields: JsonObjectBuilder.() -> Unit) =
+        Delta(buildJsonObject {
+            put("message_type", type)
+            put("id", "srv-$id")
+            put("logical_message_id", "lm-$id")
+            put("turn_id", "cm-$run")
+            put("run_id", "run-$run")
+            fields()
+        }.toString())
+}
