@@ -524,9 +524,13 @@ fun DrawBox(
                 awaitPointerEventScope {
                     val pinch = DrawingPinch(pinchFling, ::stateNow) { latestOnIntent(it) }
                     val stroke = MixedPenStroke(::stateNow) { latestOnIntent(it) }
+                    val penTouch = PenTouchGuard()
                     while (true) {
                         val changes = awaitPointerEvent(PointerEventPass.Initial).changes
-                        if (!stroke.follow(changes, press.down, dragInProgress)) pinch.update(changes)
+                        val restingHand = penTouch.consumeTouch(changes)
+                        val mixedStroke = stroke.follow(changes, press.down, dragInProgress)
+                        if (restingHand) pinch.cancel()
+                        else if (!mixedStroke) pinch.update(changes)
                     }
                 }
             }

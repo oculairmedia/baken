@@ -19,6 +19,11 @@ internal class DrawingPinch(
     private var pair: Pair<PointerId, PointerId>? = null
     private var awaitingLift = false
 
+    fun cancel() {
+        pair = null
+        awaitingLift = false
+    }
+
     fun update(changes: List<PointerInputChange>) {
         val fingers = changes.filter { it.isPressedFinger() }
         if (fingers.size < 2) return finish(changes, fingers.isEmpty())

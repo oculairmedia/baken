@@ -49,3 +49,18 @@ internal class MixedPenStroke(private val state: () -> State, private val dispat
         return pressed || previousPressed
     }
 }
+
+/** Leave the nib/eraser unconsumed and do not hand off to fingers still down when it lifts. */
+internal class PenTouchGuard {
+    private var blocking = false
+
+    fun consumeTouch(changes: List<PointerInputChange>): Boolean {
+        val penDown = changes.any { it.pressed && it.isPenEnd() }
+        if (!blocking && !penDown) return false
+        changes.forEach { if (it.type == PointerType.Touch) it.consume() }
+        blocking = changes.any { it.pressed }
+        return true
+    }
+
+    private fun PointerInputChange.isPenEnd(): Boolean = type == PointerType.Stylus || type == PointerType.Eraser
+}
