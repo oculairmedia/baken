@@ -264,7 +264,8 @@ class NotebookNoteViewerTest {
         val layout = TestLayout(LettaHost.Touch, PHONE)
         mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), layout = layout)
         onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
-        onNodeWithTag(MARKDOWN).performClick().performTextReplacement("still editing").assertIsFocused()
+        onNodeWithTag(MARKDOWN).performClick().performTextReplacement("still editing")
+        onNodeWithTag(MARKDOWN).assertIsFocused()
         for (size in listOf(WIDE, PHONE)) {
             runOnIdle { layout.size.value = size }
             val bar = onNodeWithTag("note-bar")
