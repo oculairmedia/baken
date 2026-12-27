@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.canvas
 
+import ca.oculair.baken.data.canvas.names.RelayTheme
+
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -8,27 +10,26 @@ internal const val THEME_KEY = "_followTheme"
 /** Read the policy from the projected scene, before stripping sync metadata. */
 fun JsonObject.followsCanvasTheme(): Boolean = this[THEME_KEY] == JsonPrimitive(true)
 
-/** Only writers initialise the policy. Replaying an old log must never opt it in. */
-internal fun firstCanvasWrite(scene: String, ops: List<CanvasOp>): List<CanvasOp> {
-    val first = ops.firstOrNull() ?: return ops
-    if (scene.isNotBlank()) return ops
-    if (ops.any { it.definesBackground() }) return ops
-    val policy = CanvasOp.SetBackgroundOp(
-        opId = "theme:${first.opId}",
-        actorId = first.actorId,
-        lamport = first.lamport,
-        colorHex = CanvasSceneSchema.DEFAULT_BG_COLOR,
-        followTheme = true,
-    )
-    // One log entry and acknowledgement, including when canvas_compose already made a batch.
-    val batch = when (first) {
-        is CanvasOp.BatchOp -> first.copy(ops = listOf(policy) + first.ops)
-        else -> CanvasOp.BatchOp(first.opId, first.actorId, first.lamport, listOf(policy, first))
-    }
-    return listOf(batch) + ops.drop(1)
+internal suspend fun acceptsThemeCreation(cursor: Long): Boolean =
+    cursor == 1L && kotlin.coroutines.coroutineContext[RelayTheme]?.enabled == true
+
+/** Policy initialisation has no Lamport stamp. A real colour register always takes precedence. */
+internal fun String.withCreationPolicy(follow: Boolean): String {
+    val scene = CanvasOpProjector.parseSceneOrNull(this) ?: return this
+    if ("_bgLamport" in scene || scene.followsCanvasTheme() == follow) return this
+    val updated = if (follow) scene + (THEME_KEY to JsonPrimitive(true)) else scene - THEME_KEY
+    return CanvasOpProjector.encodeScene(JsonObject(updated))
 }
 
-private fun CanvasOp.definesBackground(): Boolean = when (this) {
+internal fun List<CanvasRelayEntry>.projectRelayScene(): String {
+    val base = if (firstOrNull()?.followTheme == true) "".withCreationPolicy(true) else ""
+    return CanvasOpProjector.project(base, map { it.op })
+}
+
+internal fun CanvasDocument.firstContent(ops: List<CanvasOp>): Boolean =
+    themeCreation == "" && sceneJson.isBlank() && ops.isNotEmpty() && ops.none { it.definesBackground() }
+
+internal fun CanvasOp.definesBackground(): Boolean = when (this) {
     is CanvasOp.SetBackgroundOp, is CanvasOp.ReplaceSceneOp -> true
     is CanvasOp.BatchOp -> ops.any { it.definesBackground() }
     else -> false

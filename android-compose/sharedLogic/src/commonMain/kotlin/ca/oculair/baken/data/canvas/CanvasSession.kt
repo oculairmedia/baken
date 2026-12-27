@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.canvas
 
+import ca.oculair.baken.data.canvas.names.RelayTheme
+
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.canvas.plugin.CanvasPluginElement
 import ca.oculair.baken.data.model.CanvasActorId
@@ -133,16 +135,32 @@ class CanvasSession(
         return updated
     }
 
+    private suspend fun commitLocalProjection(current: CanvasDocument, scene: String, ops: List<CanvasOp>): CanvasDocument {
+        if (!current.firstContent(ops)) return commitScene(scene)
+        val first = ops.first().opId
+        val projected = if (syncTransport is CanvasRelayClient) scene else scene.withCreationPolicy(true)
+        return commitScene(projected, creation = first)
+    }
+
     private suspend fun commitScene(
         sceneJson: String,
         metadata: CanvasCommitMetadata = CanvasCommitMetadata(),
+        creation: String? = null,
     ): CanvasDocument {
         val current = currentDoc()
-        if (sameSceneContent(current.sceneJson, sceneJson)) return keepProvenance(current, sceneJson)
+        val decision = kotlin.coroutines.coroutineContext[RelayTheme]
+        val resolved = decision?.let { sceneJson.withCreationPolicy(it.enabled) } ?: sceneJson
+        val pending = when {
+            decision != null -> null
+            creation != null -> creation
+            else -> current.themeCreation?.takeIf { it.isNotBlank() && "\"_bgLamport\"" !in sceneJson }
+        }
+        if (current.themeCreation == pending && sameSceneContent(current.sceneJson, resolved)) return keepProvenance(current, resolved)
         return commitUpdate(
             current.copy(
                 revision = current.revision + 1L,
-                sceneJson = sceneJson,
+                sceneJson = resolved,
+                themeCreation = pending,
                 updatedAtEpochMs = clock(),
             ),
             metadata = metadata,
@@ -261,14 +279,14 @@ class CanvasSession(
     /** [applyLocal]'s body, for callers that must test the scene and act on it under one lock. */
     private suspend fun applyLocalLocked(input: CanvasOp): CanvasDocument {
         val current = currentDoc()
-        val op = firstCanvasWrite(current.sceneJson, listOf(input)).single()
+        val op = input
         if (current.acl != null && !current.acl.canWrite(op.actorId)) {
             throw UnauthorizedCanvasMutationException(CanvasActorId(op.actorId), canvasId)
         }
         appendLocal(listOf(op))
         if (op.lamport > lamportClock) lamportClock = op.lamport
         val newScene = CanvasOpProjector.project(current.sceneJson, listOf(op))
-        val updated = commitScene(newScene)
+        val updated = commitLocalProjection(current, newScene, listOf(op))
         syncTransport?.publish(canvasId, op)
         return updated
     }
@@ -289,6 +307,7 @@ class CanvasSession(
         }
         if (opLog.has(canvasId, op.canvasOpId)) {
             adoptNewerStored()
+            if (kotlin.coroutines.coroutineContext[RelayTheme] != null) commitScene(currentDoc().sceneJson)
             return null
         }
         settlement.append(op)
@@ -406,13 +425,12 @@ class CanvasSession(
 
     private suspend fun applyOpsLocked(ops: List<CanvasOp>, isRemote: Boolean): CanvasDocument {
         val current = currentDoc()
-        val writes = if (isRemote) ops else firstCanvasWrite(current.sceneJson, ops)
-        val opsToApply = filterAndRecordOps(writes, isRemote, current.acl)
+        val opsToApply = filterAndRecordOps(ops, isRemote, current.acl)
         if (opsToApply.isEmpty()) return current
         if (!isRemote) reserveDelivery(opsToApply)
 
         val newScene = CanvasOpProjector.project(current.sceneJson, opsToApply)
-        val updated = commitScene(newScene)
+        val updated = if (isRemote) commitScene(newScene) else commitLocalProjection(current, newScene, opsToApply)
         if (!isRemote) {
             broadcastOps(opsToApply)
         }
@@ -792,9 +810,7 @@ class CanvasSession(
         )
 
         if (generatedOps.isNotEmpty()) {
-            val writes = firstCanvasWrite(doc.sceneJson, generatedOps)
-            applyOpsLocked(writes, isRemote = false)
-            return writes
+            applyOpsLocked(generatedOps, isRemote = false)
         } else {
             persistDocument(doc)
         }
@@ -893,6 +909,7 @@ class CanvasSession(
             title = options.title,
             revision = 1L,
             sceneJson = options.initialSceneJson,
+            themeCreation = "".takeIf { options.initialSceneJson.isBlank() && options.acl == null },
             // A canvas is never created without an ACL: a null ACL reads as "unrestricted" to
             // every mutation path, so an absent agent would otherwise leave the document open
             // to any actor. The local user owns it; the creating agent, when known, may write.

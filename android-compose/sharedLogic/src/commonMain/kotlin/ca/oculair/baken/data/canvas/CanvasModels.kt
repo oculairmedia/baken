@@ -16,6 +16,8 @@ data class CanvasDocument(
     val sceneJson: String = "",
     override val updatedAtEpochMs: Long = 0L,
     val acl: CanvasAcl? = null,
+    /** Empty for a new board, then its first op id until confirmed. Absent on legacy boards. */
+    val themeCreation: String? = null,
 ) : DocumentSnapshot<CanvasId>
 
 /**

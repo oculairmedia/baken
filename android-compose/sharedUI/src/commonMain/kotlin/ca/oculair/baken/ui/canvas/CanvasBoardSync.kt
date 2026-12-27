@@ -192,7 +192,7 @@ private suspend fun CanvasBoard.openSession(s: CanvasSession) {
     beforeSessionImport(s)
     // Known even for an empty canvas, or the first note placed on it would read as an external
     // change to the drawing and reload the board.
-    ui.followsTheme = opened.followsTheme
+    ui.followsTheme = opened.followsTheme || s.document.value?.themeCreation != null
     ui.lastDrawing = opened.drawing
     ui.lastSyncedScene = sessionJson
     if (sessionJson.isBlank() && opened.parsed != null) {
@@ -257,8 +257,8 @@ private suspend fun CanvasBoard.syncExternalRevision(doc: CanvasDocument?, lastI
         if (doc == null || doc.revision <= lastImportedRev) lastImportedRev else importLatestRevision(lastImportedRev)
     }
 
-private suspend fun CanvasBoard.updateBackgroundPolicy(result: ExternalSyncResult) {
-    val follows = result.scene?.followsCanvasTheme() ?: return
+private suspend fun CanvasBoard.updateBackgroundPolicy(result: ExternalSyncResult, latest: CanvasDocument?) {
+    val follows = latest?.themeCreation != null || (result.scene?.followsCanvasTheme() ?: return)
     if (follows == ui.followsTheme) return
     ui.followsTheme = follows
     // A policy-only revision (white to white) skips import, but still changes the baseline.
@@ -279,7 +279,7 @@ private suspend fun CanvasBoard.importLatestRevision(lastImportedRev: Long): Lon
         val (result, parsedExternal) = evaluated
         ui.importedRevision = result.newImportedRev
         ui.lastSyncedScene = latest?.sceneJson
-        updateBackgroundPolicy(result)
+        updateBackgroundPolicy(result, latest)
         if (result.shouldImport) {
             importExternalScene(ExternalScene(latest, result, parsedExternal), TimeSource.Monotonic.markNow())
             acceptDrawingBaseline()

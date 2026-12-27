@@ -37,7 +37,7 @@ class FileCanvasRelayStore(private val root: Path) : CanvasRelayStore {
     private class TopicIndex(val entries: MutableList<CanvasRelayEntry>, val cursorsByOp: MutableMap<String, Long>)
 
     @Serializable
-    private data class Line(val cursor: Long, val origin: String, val op: CanvasOp)
+    private data class Line(val cursor: Long, val origin: String, val op: CanvasOp, val followTheme: Boolean = false)
 
     override suspend fun bind(topic: String, proposed: CanvasId): CanvasId = io {
         val file = dirOf(topic).resolve(BINDING)
@@ -54,11 +54,17 @@ class FileCanvasRelayStore(private val root: Path) : CanvasRelayStore {
         Files.isRegularFile(file) && Files.readString(file).trim() == canvas.value
     }
 
-    override suspend fun append(topic: String, op: CanvasOp, origin: String): CanvasRelayAppend = io {
+    override suspend fun append(topic: String, op: CanvasOp, origin: String): CanvasRelayAppend {
+        val requested = acceptsThemeCreation(1L)
+        return appendEntry(topic, op, origin, requested)
+    }
+
+    private suspend fun appendEntry(topic: String, op: CanvasOp, origin: String, requested: Boolean): CanvasRelayAppend = io {
         val index = indexOf(topic)
         index.cursorsByOp[op.opId]?.let { return@io CanvasRelayAppend(it, duplicate = true) }
         val cursor = index.entries.size + 1L
-        val line = json.encodeToString(Line.serializer(), Line(cursor, origin, op)) + "\n"
+        val followTheme = requested && cursor == 1L
+        val line = json.encodeToString(Line.serializer(), Line(cursor, origin, op, followTheme)) + "\n"
         val file = dirOf(topic).resolve(OPS)
         Files.createDirectories(file.parent)
         FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND).use { channel ->
@@ -66,7 +72,7 @@ class FileCanvasRelayStore(private val root: Path) : CanvasRelayStore {
             while (bytes.hasRemaining()) channel.write(bytes)
             channel.force(true)
         }
-        index.entries += CanvasRelayEntry(cursor, op, origin)
+        index.entries += CanvasRelayEntry(cursor, op, origin, followTheme)
         index.cursorsByOp[op.opId] = cursor
         CanvasRelayAppend(cursor, duplicate = false)
     }
@@ -88,7 +94,7 @@ class FileCanvasRelayStore(private val root: Path) : CanvasRelayStore {
                 val line = runCatching { json.decodeFromString(Line.serializer(), raw) }.getOrNull() ?: continue
                 // Cursors are positions; a line out of sequence is damage, and so is all after it.
                 if (line.cursor != entries.size + 1L) break
-                entries += CanvasRelayEntry(line.cursor, line.op, line.origin)
+                entries += CanvasRelayEntry(line.cursor, line.op, line.origin, line.followTheme)
             }
         }
         TopicIndex(entries, entries.associateTo(mutableMapOf()) { it.op.opId to it.cursor })

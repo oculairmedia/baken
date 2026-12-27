@@ -24,7 +24,7 @@ class InMemoryCanvasRelayStore : CanvasRelayStore {
         seen[op.opId]?.let { return@withLock CanvasRelayAppend(it, duplicate = true) }
         val log = logs.getOrPut(topic) { mutableListOf() }
         val cursor = log.size + 1L
-        log += CanvasRelayEntry(cursor, op, origin)
+        log += CanvasRelayEntry(cursor, op, origin, acceptsThemeCreation(cursor))
         seen[op.opId] = cursor
         CanvasRelayAppend(cursor, duplicate = false)
     }

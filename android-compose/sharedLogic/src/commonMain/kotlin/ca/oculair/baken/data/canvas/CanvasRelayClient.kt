@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.canvas
 
+import ca.oculair.baken.data.canvas.names.RelayTheme
+
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.document.getOrCreate
 import ca.oculair.baken.data.model.CanvasId
@@ -150,6 +152,7 @@ class CanvasRelayClient(
         val joinSent = mutableSetOf<String>()
         val caughtUp = mutableSetOf<String>()
         val inFlight = mutableSetOf<CanvasOpId>()
+        val creations = mutableMapOf<CanvasOpId, CanvasOp>()
 
         /** Assets sent to (or already held by) the host on this connection. */
         val assetsUp = mutableSetOf<String>()
@@ -188,7 +191,7 @@ class CanvasRelayClient(
         if (live != null) {
             try {
                 sendAssetsFor(live, canvas.topic, op)
-                live.connection.send(CanvasRelayMessage.Publish(canvas.topic, op))
+                sendOp(live, canvas.topic, op)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -438,7 +441,11 @@ class CanvasRelayClient(
     }
 
     private suspend fun op(live: Live, message: CanvasRelayMessage.Op) {
-        val applied = applyLocally(message.topic, message.op, vouchedActor(message))
+        val applied = if (message.cursor == 1L) {
+            kotlinx.coroutines.withContext(RelayTheme(message.followTheme)) {
+                applyLocally(message.topic, message.op, vouchedActor(message))
+            }
+        } else applyLocally(message.topic, message.op, vouchedActor(message))
         received(message, applied)
         if (!applied) unapplied(message)
         // Only after it was applied, and nothing before it is missing: a crash before this
@@ -483,6 +490,10 @@ class CanvasRelayClient(
         val opId = CanvasOpId(message.opId)
         val mine = lock.withLock { live.inFlight.remove(opId) }
         if (mine) {
+            val creation = lock.withLock { live.creations.remove(opId) }
+            if (creation != null && message.cursor == 1L) {
+                kotlinx.coroutines.withContext(RelayTheme(message.followTheme)) { applyLocally(message.topic, creation, null) }
+            }
             delivery.acknowledge(message.topic, opId)
             // The host acks in log order, after every earlier op it fanned out to this app, so the
             // log is applied here up to this op too - unless one of them was not.
@@ -531,6 +542,14 @@ class CanvasRelayClient(
         if (sendQueued(live, message.topic, localOps)) refresh(message.topic)
     }
 
+    private suspend fun sendOp(live: Live, topic: String, op: CanvasOp) {
+        val documents = (closedBoard as? StoreCanvasClosedBoardApplier)?.store
+        val local = lock.withLock { canvasesOf(topic).map { it.id } }
+        val requested = local.any { documents?.get(it)?.themeCreation == op.opId }
+        if (requested) lock.withLock { live.creations[op.canvasOpId] = op }
+        live.connection.send(CanvasRelayMessage.Publish(topic, op, requested))
+    }
+
     private suspend fun seedOps(canvasId: CanvasId): List<CanvasOp> = snapshotSeed?.seed(canvasId).orEmpty()
 
     /** Every op still queued for [topic], each after its assets; false if [live] was superseded meanwhile. */
@@ -547,7 +566,7 @@ class CanvasRelayClient(
                 SendClaim.HELD -> held(topic, op)
                 SendClaim.SEND -> {
                     sendAssetsFor(live, topic, op)
-                    live.connection.send(CanvasRelayMessage.Publish(topic, op))
+                    sendOp(live, topic, op)
                 }
             }
         }

@@ -25,7 +25,7 @@ fun interface CanvasClosedBoardApplier {
  * last-writer-wins and persisted.
  */
 internal class StoreCanvasClosedBoardApplier(
-    private val store: CanvasDocumentStore,
+    internal val store: CanvasDocumentStore,
     private val opLog: CanvasOpLog,
 ) : CanvasClosedBoardApplier {
     override suspend fun apply(canvasId: CanvasId, op: CanvasOp, vouchedActor: String?): Boolean {

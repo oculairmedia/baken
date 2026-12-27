@@ -101,6 +101,7 @@ private suspend fun executeCreateCanvas(
         title = title,
         revision = 1L,
         sceneJson = "",
+        themeCreation = "",
         acl = CanvasAcl(
             ownerUserId = CanvasSession.LOCAL_USER_ACTOR_ID,
             writerAgentIds = setOf(callerAgentId.value),
@@ -207,7 +208,13 @@ private suspend fun commitOpsUpdate(
     val stamped = CanvasStampedBatch.separately(ops, callerId, CanvasOpProjector.maxLamport(doc.sceneJson)) {
         CanvasOpDiffer.newOpId("agent")
     }
-    return persistWithoutSession(context.store, doc, CanvasOpProjector.project(doc.sceneJson, firstCanvasWrite(doc.sceneJson, stamped)))
+    return persistDetachedOps(context.store, doc, stamped)
+}
+
+private suspend fun persistDetachedOps(store: CanvasDocumentStore, doc: CanvasDocument, ops: List<CanvasOp>): Long? {
+    val projected = CanvasOpProjector.project(doc.sceneJson, ops)
+    val scene = if (doc.firstContent(ops)) projected.withCreationPolicy(true) else projected
+    return persistWithoutSession(store, doc, scene)
 }
 
 private suspend fun executeApplyOps(
@@ -343,8 +350,7 @@ private suspend fun publishComposed(
         }
     }
     val batch = CanvasStampedBatch.of(ops, callerId, CanvasOpProjector.maxLamport(doc.sceneJson)) { CanvasOpDiffer.newOpId("agent") }
-    val writes = firstCanvasWrite(doc.sceneJson, listOf(batch))
-    return persistWithoutSession(context.store, doc, CanvasOpProjector.project(doc.sceneJson, writes))
+    return persistDetachedOps(context.store, doc, listOf(batch))
         ?: throw ComposePublishException(
             ComposeErrorCode.BOARD_REFUSED,
             "Conflict: canvas '${doc.id.value}' changed since revision ${doc.revision} was read; retry the same call",

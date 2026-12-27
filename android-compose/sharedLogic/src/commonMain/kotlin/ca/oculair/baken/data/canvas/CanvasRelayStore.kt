@@ -43,4 +43,4 @@ interface CanvasRelayStore {
 data class CanvasRelayAppend(val cursor: Long, val duplicate: Boolean)
 
 /** One op in a topic's log: [cursor] counts from 1, [origin] is who the host received it from. */
-data class CanvasRelayEntry(val cursor: Long, val op: CanvasOp, val origin: String)
+data class CanvasRelayEntry(val cursor: Long, val op: CanvasOp, val origin: String, val followTheme: Boolean = false)

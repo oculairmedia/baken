@@ -148,18 +148,18 @@ class HostCanvasBackend(
 
     /** [entry]'s scene, projected from its whole log. */
     suspend fun scene(entry: HostCanvasEntry): HostCanvasScene {
-        val ops = mutableListOf<CanvasOp>()
+        val entries = mutableListOf<CanvasRelayEntry>()
         var cursor = 0L
         while (true) {
             val page = store.readAfter(entry.topic, cursor)
             if (page.isEmpty()) break
-            page.forEach { ops += it.op }
+            entries.addAll(page)
             cursor = page.last().cursor
         }
         return HostCanvasScene(
-            sceneJson = CanvasOpProjector.project("", ops),
+            sceneJson = entries.projectRelayScene(),
             revision = cursor,
-            lamport = ops.maxOfOrNull { it.lamport } ?: 0L,
+            lamport = entries.maxOfOrNull { it.op.lamport } ?: 0L,
         )
     }
 
@@ -220,7 +220,10 @@ class HostCanvasBackend(
             } else {
                 CanvasStampedBatch.separately(ops, caller.actor, lamport, newOpId)
             }
-            firstCanvasWrite(current.sceneJson, stamped).forEach { link.receive(CanvasRelayMessage.Publish(entry.topic, it)) }
+            val wantsTheme = current.revision == 0L && stamped.none { it.definesBackground() }
+            stamped.forEachIndexed { index, op ->
+                link.receive(CanvasRelayMessage.Publish(entry.topic, op, wantsTheme && index == 0))
+            }
             return HostCanvasAcks(stamped).await(replies, ackTimeout)
         } finally {
             link.close()
