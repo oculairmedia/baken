@@ -500,7 +500,7 @@ class CanvasRelayClient(
         val opId = CanvasOpId(message.opId)
         val mine = lock.withLock { live.inFlight.remove(opId) }
         if (mine) {
-            finishCreation(live, message.topic, opId, message.cursor == 1L && message.followTheme)
+            if (!finishCreation(live, message.topic, opId, message.cursor == 1L && message.followTheme)) return
             delivery.acknowledge(message.topic, opId)
             // The host acks in log order, after every earlier op it fanned out to this app, so the
             // log is applied here up to this op too - unless one of them was not.
@@ -515,7 +515,7 @@ class CanvasRelayClient(
     private suspend fun rejected(live: Live, message: CanvasRelayMessage.Rejected) {
         val opId = CanvasOpId(message.opId)
         lock.withLock { live.inFlight -= opId }
-        finishCreation(live, message.topic, opId, false)
+        if (!finishCreation(live, message.topic, opId, false)) return
         delivery.reject(message.topic, opId, message.reason)
         refresh(message.topic)
     }
@@ -559,10 +559,12 @@ class CanvasRelayClient(
         }
     }
 
-    private suspend fun finishCreation(live: Live, topic: String, id: CanvasOpId, decision: Boolean) {
-        val creation = lock.withLock { live.creations.remove(id) } ?: return
+    private suspend fun finishCreation(live: Live, topic: String, id: CanvasOpId, decision: Boolean): Boolean {
+        val creation = lock.withLock { live.creations.remove(id) } ?: return true
         // A previous entry from another writer has already resolved this board. Never override it.
-        if (isPending(topic, creation.opId)) check(applyLocally(topic, creation, null, decision))
+        if (!isPending(topic, creation.opId) || applyLocally(topic, creation, null, decision)) return true
+        gate.markGap(CanvasRelayTopic(topic))
+        return false
     }
 
     private suspend fun sendOp(live: Live, topic: String, op: CanvasOp) {
@@ -631,13 +633,21 @@ class CanvasRelayClient(
      * Every session of the canvases of [topic] in this app applies [op] (they skip ops they have),
      * or, with none open, the stored canvas does. False when nothing took it.
      */
-    private suspend fun applyLocally(topic: String, op: CanvasOp, vouchedActor: String?, decision: Boolean?): Boolean =
+    private suspend fun applyLocally(topic: String, op: CanvasOp, vouchedActor: String?, decision: Boolean?): Boolean = try {
         gate.apply(
             { lock.withLock { canvasesOf(topic).map { CanvasRelayTarget(it.id, it.appliers.toList()) } } },
             op,
             vouchedActor,
             decision,
         )
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        // A decision that did not reach storage is a gap on this topic, not a broken connection.
+        if (decision == null) throw failure
+        ca.oculair.baken.util.Telemetry.error("CanvasRelayClient", "decision.failed", failure, "topic" attr topic)
+        false
+    }
 
     /**
      * The actor the host vouches for on [message]: an agent's op that the host's own canvas tools

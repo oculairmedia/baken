@@ -295,17 +295,17 @@ class CanvasSession(
         applyReceived(op, vouchedActor) { it.receivedPolicy(op, syncTransport !is CanvasRelayClient) }
 
     internal suspend fun applyRelay(op: CanvasOp, vouchedActor: String?, decision: Boolean?): CanvasDocument? =
-        applyReceived(op, vouchedActor) { decision }
+        applyReceived(op, vouchedActor, durable = decision != null) { decision }
 
     private suspend fun applyReceived(
         op: CanvasOp,
         vouchedActor: String?,
+        durable: Boolean = false,
         policy: (CanvasDocument) -> Boolean?,
-    ): CanvasDocument? = locked {
+    ): CanvasDocument? = locked(durable = durable) {
         val current = currentDoc()
         if (!mayApplyRemote(current.acl, op, vouchedActor)) return rejectRemote(op)
         val decision = policy(current)
-        if (decision != null) requireDurableWrite = true
         if (opLog.has(canvasId, op.canvasOpId)) {
             adoptNewerStored()
             if (decision != null) commitScene(currentDoc().sceneJson, decision = decision)
