@@ -2,7 +2,7 @@ package ca.oculair.baken.ui.canvas.viewer
 
 import ca.oculair.baken.ui.theme.tokens.LettaSpaceTokens
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
-import ca.oculair.baken.ui.canvas.LocalViewerBack
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -52,3 +52,5 @@ internal fun CanvasTextViewer(
 }
 
 internal const val CANVAS_TEXT_VIEWER_CONTENT_TAG = "canvas-text-viewer-content"
+
+internal val LocalViewerBack = compositionLocalOf<(() -> Unit)?> { null }

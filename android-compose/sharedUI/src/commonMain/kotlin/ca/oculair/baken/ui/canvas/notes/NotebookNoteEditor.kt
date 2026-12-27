@@ -12,7 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import ca.oculair.baken.sharedui.resources.canvas_viewer_canvas
 import ca.oculair.baken.sharedui.resources.shell_sidebar_more
-import ca.oculair.baken.ui.canvas.LocalViewerBack
+import ca.oculair.baken.ui.canvas.viewer.LocalViewerBack
 import ca.oculair.baken.ui.components.foundation.LettaButtonIcon
 import ca.oculair.baken.ui.components.foundation.LettaIconButton
 import ca.oculair.baken.ui.host.LettaMenu
@@ -158,12 +158,12 @@ private fun NoteSaveAction(session: NotebookNoteSession, state: NotebookNoteStat
 }
 
 @Composable
-private fun NoteReloadActions(session: NotebookNoteSession, state: NotebookNoteState, scope: CoroutineScope) {
-    TextButton(onClick = { scope.launch { session.refresh() } }, enabled = !state.loading && !state.saving) {
+private fun NoteReloadActions(session: NotebookNoteSession, state: NotebookNoteState, scope: CoroutineScope, dismiss: () -> Unit = {}) {
+    TextButton(onClick = { dismiss(); scope.launch { session.refresh() } }, enabled = !state.loading && !state.saving) {
         Text(stringResource(Res.string.notebook_note_refresh))
     }
     TextButton(
-        onClick = { scope.launch { session.discardAndReload() } },
+        onClick = { dismiss(); scope.launch { session.discardAndReload() } },
         enabled = state.baseline != null && !state.loading && !state.saving,
     ) { Text(stringResource(Res.string.notebook_note_discard_reload)) }
 }
@@ -179,7 +179,8 @@ private fun NotePersistenceAction(session: NotebookNoteSession, state: NotebookN
 
 @Composable
 private fun NoteStatus(state: NotebookNoteState) {
-    if (LocalViewerBack.current == null && (state.loading || state.saving)) LettaBusyBar()
+    val busy = state.loading || state.saving
+    if (LocalViewerBack.current == null && busy) LettaBusyBar()
     val status = when {
         state.saving -> Res.string.notebook_note_saving
         state.loading -> Res.string.notebook_note_loading
@@ -215,7 +216,7 @@ private fun CompactNoteBar(session: NotebookNoteSession, state: NotebookNoteStat
             val more = stringResource(Res.string.shell_sidebar_more)
             LettaIconButton(LettaButtonIcon(LettaIcons.EllipsisVertical, more, target), { open = true })
             LettaMenu(expanded = open, onDismiss = { open = false }) {
-                NoteReloadActions(session, state, scope)
+                NoteReloadActions(session, state, scope) { open = false }
                 NotePersistenceAction(session, state, scope)
             }
         }
