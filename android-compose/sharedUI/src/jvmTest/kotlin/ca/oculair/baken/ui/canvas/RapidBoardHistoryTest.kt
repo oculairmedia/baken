@@ -2,17 +2,11 @@
 
 package ca.oculair.baken.ui.canvas
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.geometry.Offset
 import ca.oculair.baken.data.model.CanvasNoteId
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.runComposeUiTest
 import ca.oculair.baken.data.canvas.CanvasSession
 import ca.oculair.baken.data.canvas.InMemoryCanvasDocumentStore
-import io.ak1.drawbox.domain.model.Intent
 import io.ak1.drawbox.domain.usecase.UseCase
 import io.ak1.drawbox.presentation.reducer.Reducer
 import io.ak1.drawbox.presentation.viewmodel.DrawBoxController
@@ -29,34 +23,6 @@ class RapidBoardHistoryTest {
     private val store = InMemoryCanvasDocumentStore()
     private val controller = DrawBoxController(Reducer(UseCase()))
 
-    private fun ComposeUiTest.mountDraft(session: CanvasSession): CanvasBoard {
-        lateinit var board: CanvasBoard
-        setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                val current = rememberCanvasBoard(testHost(session))
-                CanvasBoardSessionEffects(current)
-                SideEffect { board = current }
-            }
-        }
-        waitUntil(timeoutMillis = 10_000) { board.ui.initialLoadDone }
-        mainClock.autoAdvance = false
-        return board
-    }
-
-    private fun testHost(session: CanvasSession) = CanvasWorkspaceHost(
-        controller, session, null, null, null, null, null,
-        CanvasWorkspaceCallbacks(null, null, null, null),
-        CanvasWorkspaceChromeOptions(false, null, CanvasLayout.AUTO, false, 0.dp, null),
-    )
-
-    private fun ComposeUiTest.stroke(id: String) {
-        val pen = controller.state.value.beginPenStroke()
-        pen.add(Offset.Zero, null)
-        pen.add(Offset(20f, 30f), null)
-        runOnIdle { controller.onIntent(Intent.AddElement(checkNotNull(pen.finish(id)))) }
-        mainClock.advanceTimeByFrame()
-    }
-
     private fun ComposeUiTest.until(condition: () -> Boolean) {
         waitUntil(timeoutMillis = 10_000) { mainClock.advanceTimeByFrame(); condition() }
     }
@@ -66,15 +32,15 @@ class RapidBoardHistoryTest {
     @Test
     fun noteBetweenStrokes() = runComposeUiTest {
         val session = runBlocking { CanvasSession.create(store) }
-        val board = mountDraft(session)
-        stroke("first")
+        val board = mountDraft(session, controller)
+        drawStroke(controller, "first")
         val saved = board.scope.async { board.flushDrawing() }
         until { saved.isCompleted }
         val note = board.scope.async {
             board.recordingDocuments("added note") { session.setDocument(CanvasNoteId("note"), "") }
         }
         until { note.isCompleted && session.documents().size == 1 }
-        stroke("second")
+        drawStroke(controller, "second")
         val last = board.scope.async { board.flushDrawing() }
         until { last.isCompleted }
         runOnIdle { board.undoBoard() }
@@ -90,11 +56,11 @@ class RapidBoardHistoryTest {
 
     @Test
     fun newStrokeBranchesFromUnsavedUndo() = runComposeUiTest {
-        val board = mountDraft(runBlocking { CanvasSession.create(store) })
-        stroke("old")
+        val board = mountDraft(runBlocking { CanvasSession.create(store) }, controller)
+        drawStroke(controller, "old")
         runOnIdle { board.undoBoard() }
         assertTrue(ids().isEmpty())
-        stroke("new")
+        drawStroke(controller, "new")
         assertTrue(!board.kept.history.canRedo.value)
         runOnIdle { board.undoBoard() }
         assertTrue(ids().isEmpty())
@@ -115,11 +81,11 @@ class RapidBoardHistoryTest {
                 store.upsert(doc)
             }
         }
-        val board = mountDraft(runBlocking { CanvasSession.create(controlled) })
-        stroke("first")
+        val board = mountDraft(runBlocking { CanvasSession.create(controlled) }, controller)
+        drawStroke(controller, "first")
         val first = board.scope.async { board.flushDrawing() }
         until { first.isCompleted }
-        stroke("second")
+        drawStroke(controller, "second")
         val saving = board.scope.async { board.flushDrawing() }
         until { started.isCompleted }
         runOnIdle { board.undoBoard() }

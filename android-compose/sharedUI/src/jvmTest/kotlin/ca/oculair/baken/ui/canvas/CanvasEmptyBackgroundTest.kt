@@ -7,7 +7,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -151,7 +150,7 @@ class CanvasEmptyBackgroundTest {
         setContent {
             MaterialTheme(colorScheme = if (night.value) darkColorScheme() else lightColorScheme()) {
                 key(opened.value) {
-                    val current = rememberCanvasBoard(testHost(opened.value))
+                    val current = rememberCanvasBoard(testHost(opened.value, controller))
                     CanvasBoardSessionEffects(current)
                     SideEffect { board = current }
                 }
@@ -182,7 +181,7 @@ class CanvasEmptyBackgroundTest {
         lateinit var board: CanvasBoard
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                val current = rememberCanvasBoard(testHost(session))
+                val current = rememberCanvasBoard(testHost(session, controller))
                 CanvasBoardSessionEffects(current)
                 SideEffect { board = current }
             }
@@ -225,7 +224,7 @@ class CanvasEmptyBackgroundTest {
     private fun retry(chosen: Color, readOnly: Boolean) = runComposeUiTest {
         val controlled = ControlledStore()
         val session = runBlocking { CanvasSession.create(controlled) }
-        val board = mountDraft(session)
+        val board = mountDraft(session, controller)
         val before = controlled.writes
         if (readOnly) {
             controlled.storageFaults.value = listOf(
@@ -250,7 +249,7 @@ class CanvasEmptyBackgroundTest {
     @Test
     fun undoBeforeAutosaveThenMergeRemoteEdit() = runComposeUiTest {
         val session = runBlocking { CanvasSession.create(store, CanvasCreateOptions(agentId = "peer")) }
-        val board = mountDraft(session)
+        val board = mountDraft(session, controller)
         runOnIdle {
             board.backgroundActions().onColor(Color.White)
             board.undoBoard()
@@ -271,26 +270,6 @@ class CanvasEmptyBackgroundTest {
         assertEquals(false, board.ui.followsTheme)
     }
 
-    private fun ComposeUiTest.mountDraft(session: CanvasSession): CanvasBoard {
-        lateinit var board: CanvasBoard
-        setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                val current = rememberCanvasBoard(testHost(session))
-                CanvasBoardSessionEffects(current)
-                SideEffect { board = current }
-            }
-        }
-        waitUntil(timeoutMillis = 10_000) { board.ui.initialLoadDone }
-        mainClock.autoAdvance = false
-        return board
-    }
-
-    private fun testHost(session: CanvasSession) = CanvasWorkspaceHost(
-        controller, session, null, null, null, null, null,
-        CanvasWorkspaceCallbacks(null, null, null, null),
-        CanvasWorkspaceChromeOptions(false, null, CanvasLayout.AUTO, false, 0.dp, null),
-    )
-
     @Test
     fun noWhiteFrameDuringOpenStrokeOrImport() = runComposeUiTest {
         val session = runBlocking { CanvasSession.create(store) }
@@ -298,7 +277,7 @@ class CanvasEmptyBackgroundTest {
         mainClock.autoAdvance = false
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                val board = rememberCanvasBoard(testHost(session))
+                val board = rememberCanvasBoard(testHost(session, controller))
                 CanvasBoardSessionEffects(board)
                 if (board.ui.initialLoadDone) {
                     val painted = board.displayState.bgColor
@@ -307,10 +286,7 @@ class CanvasEmptyBackgroundTest {
             }
         }
         waitUntil(timeoutMillis = 10_000) { mainClock.advanceTimeByFrame(); frames.isNotEmpty() }
-        val pen = controller.state.value.beginPenStroke()
-        pen.add(Offset.Zero, null)
-        pen.add(Offset(20f, 30f), null)
-        runOnIdle { controller.onIntent(Intent.AddElement(checkNotNull(pen.finish("first")))) }
+        stroke(controller, "first")
         waitUntil(timeoutMillis = 10_000) { mainClock.advanceTimeByFrame(); session.sceneJsonOrEmpty().contains("first") }
         runBlocking { session.saveScene(session.sceneJsonOrEmpty().replace("first", "second")) }
         waitUntil(timeoutMillis = 10_000) {
