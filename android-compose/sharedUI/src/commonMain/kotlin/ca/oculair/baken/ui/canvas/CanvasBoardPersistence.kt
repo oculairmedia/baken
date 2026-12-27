@@ -111,6 +111,11 @@ private suspend fun CanvasBoard.writeDrawing(drawing: DrawingKey, baseline: Draw
 
 private fun DrawingKey.serializeDrawing(): String = DrawingSerializer.serialize(PayLoad(bgColor = bgColor, elements = elements))
 
+internal fun CanvasBoard.recordHistoryBranch() {
+    if (!ui.initialLoadDone || !kept.history.canRedo.value) return
+    if (controller.canUndo.value) recordPendingInk()
+}
+
 /** Drain an older in-flight drawing before recording newer ink. Its eventual acknowledgement
  * must neither add a second step nor move the history cursor back to the older elements. */
 internal fun CanvasBoard.recordPendingInk() {
