@@ -16,6 +16,14 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import ca.oculair.baken.data.canvas.CanvasBackgroundPattern
+import ca.oculair.baken.data.canvas.CanvasDocument
+import ca.oculair.baken.data.canvas.CanvasDocumentStore
+import ca.oculair.baken.data.canvas.CanvasOp
+import ca.oculair.baken.data.canvas.CanvasStorageHealth
+import ca.oculair.baken.data.canvas.CanvasStorageFault
+import ca.oculair.baken.data.model.CanvasId
+import kotlinx.coroutines.flow.MutableStateFlow
 import ca.oculair.baken.data.canvas.CanvasCreateOptions
 import ca.oculair.baken.data.canvas.CanvasSession
 import ca.oculair.baken.data.canvas.InMemoryCanvasDocumentStore
@@ -160,6 +168,7 @@ class CanvasEmptyBackgroundTest {
         runOnIdle { board.redoBoard() }
         waitUntil(timeoutMillis = 10_000) { !board.ui.followsTheme }
         mainClock.advanceTimeBy(1_000L)
+        waitUntil(timeoutMillis = 10_000) { session.sceneJsonOrEmpty().isNotBlank() }
         val reopened = runBlocking { checkNotNull(CanvasSession.open(store, session.canvasId)) }
         runOnIdle { opened.value = reopened }
         waitUntil(timeoutMillis = 10_000) { board.session === reopened && board.ui.initialLoadDone }
@@ -192,6 +201,86 @@ class CanvasEmptyBackgroundTest {
     private object CanvasThemeScenes {
         const val FIXED = """{"bgColor":"#ffffffff","elements":[]}"""
         const val FOLLOWS = """{"bgColor":"#ffffffff","_followTheme":true,"elements":[]}"""
+    }
+
+    // The handoff fixture is private. Keep its two storage controls here with a resettable read-only gate.
+    private class ControlledStore(private val backing: CanvasDocumentStore = InMemoryCanvasDocumentStore()) :
+        CanvasDocumentStore by backing, CanvasStorageHealth {
+        override val storageFaults = MutableStateFlow<List<CanvasStorageFault>>(emptyList())
+        override fun saveFailureGeneration(canvasId: CanvasId) = 0L
+        var failWrites = false
+        var writes = 0
+        override suspend fun upsert(doc: CanvasDocument) {
+            writes++
+            check(!failWrites)
+            backing.upsert(doc)
+        }
+    }
+
+    @Test fun whiteDraftFails() = retry(Color.White, false)
+    @Test fun whiteDraftReadOnly() = retry(Color.White, true)
+    @Test fun sameColourDraftFails() = retry(darkColorScheme().background, false)
+    @Test fun sameColourDraftReadOnly() = retry(darkColorScheme().background, true)
+
+    private fun retry(chosen: Color, readOnly: Boolean) = runComposeUiTest {
+        val controlled = ControlledStore()
+        val session = runBlocking { CanvasSession.create(controlled) }
+        val board = mountDraft(session)
+        val before = controlled.writes
+        if (readOnly) {
+            controlled.storageFaults.value = listOf(
+                CanvasStorageFault(CanvasStorageFault.Kind.READ_ONLY, null, session.canvasId, null, "read only", 1),
+            )
+        } else controlled.failWrites = true
+        runOnIdle { board.backgroundActions().onColor(chosen) }
+        assertEquals(before, controlled.writes)
+        assertEquals(false, runBlocking { board.flushDrawing() })
+        assertTrue(board.ui.statusMessage.contains("Could not save drawing"))
+        assertEquals(false, board.ui.followsTheme)
+        assertEquals(chosen, controller.state.value.bgColor)
+        if (readOnly) assertEquals(before, controlled.writes)
+        controlled.storageFaults.value = emptyList()
+        controlled.failWrites = false
+        assertTrue(runBlocking { board.flushDrawing() })
+        val reopened = runBlocking { checkNotNull(CanvasSession.open(controlled, session.canvasId)) }
+        assertEquals(chosen, DrawingSerializer.deserialize(reopened.sceneJsonOrEmpty()).bgColor)
+        assertTrue("_followTheme" !in reopened.sceneJsonOrEmpty())
+    }
+
+    @Test
+    fun undoBeforeAutosaveThenMergeRemoteEdit() = runComposeUiTest {
+        val session = runBlocking { CanvasSession.create(store) }
+        val board = mountDraft(session)
+        runOnIdle {
+            board.backgroundActions().onColor(Color.White)
+            board.undoBoard()
+            assertTrue(board.ui.followsTheme)
+            board.redoBoard()
+        }
+        assertTrue(session.sceneJsonOrEmpty().isBlank())
+        val dots = CanvasBackgroundPattern(CanvasBackgroundPattern.DOTS)
+        val before = checkNotNull(session.document.value).revision
+        runBlocking { session.applyRemote(CanvasOp.SetBackgroundPatternOp("remote", "peer", 1L, dots)) }
+        waitUntil(timeoutMillis = 10_000) {
+            mainClock.advanceTimeByFrame()
+            board.ui.importedRevision == session.document.value?.revision && checkNotNull(session.document.value).revision >= before + 2
+        }
+        assertEquals(dots, session.backgroundPattern())
+        assertEquals(false, board.ui.followsTheme)
+    }
+
+    private fun ComposeUiTest.mountDraft(session: CanvasSession): CanvasBoard {
+        lateinit var board: CanvasBoard
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                val current = rememberCanvasBoard(testHost(session))
+                CanvasBoardSessionEffects(current)
+                SideEffect { board = current }
+            }
+        }
+        waitUntil(timeoutMillis = 10_000) { board.ui.initialLoadDone }
+        mainClock.autoAdvance = false
+        return board
     }
 
     private fun testHost(session: CanvasSession) = CanvasWorkspaceHost(
