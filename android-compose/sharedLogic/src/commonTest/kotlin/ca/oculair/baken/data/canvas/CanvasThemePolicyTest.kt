@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.canvas
 
+import ca.oculair.baken.data.model.CanvasId
+import ca.oculair.baken.data.model.ConversationId
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.serialization.json.Json
@@ -63,7 +65,7 @@ class CanvasThemePolicyTest {
         val store = InMemoryCanvasRelayStore()
         val topic = "conversation:old"
         store.append(topic, stroke("old"), "legacy")
-        val app = TestApp("new", backgroundScope, closedBoard = true).open("old")
+        val app = TestApp("new", backgroundScope, documents = blank("old"), closedBoard = true).open("old")
         val link = app.connect(CanvasRelayHost(store, { "host" }))
         link.hold = true
         runCurrent()
@@ -76,6 +78,7 @@ class CanvasThemePolicyTest {
         assertEquals(2, entries.size)
         assertFalse(entries.any { it.followTheme })
         assertEquals(entries.projectRelayScene(), app.scene())
+        assertEquals(null, app.session.document.value?.themeCreation)
     }
 
     @Test
@@ -105,6 +108,61 @@ class CanvasThemePolicyTest {
         val first = store.readAfter(CanvasThemeFixture.TOPIC, 0).single()
         assertFalse(first.followTheme)
         assertTrue("#ffffffff" in listOf(first).projectRelayScene())
+    }
+
+    private suspend fun blank(name: String): CanvasDocumentStore = InMemoryCanvasDocumentStore().also {
+        val id = CanvasId.forConversation(ConversationId(name))
+        it.upsert(CanvasDocument(id, conversationId = name, title = name))
+    }
+
+    @Test
+    fun legacyBlankDocumentIsEligibleWithoutRelay() = runTest {
+        val docs = blank("local")
+        val session = checkNotNull(CanvasSession.open(docs, CanvasId.forConversation(ConversationId("local"))))
+        session.applyLocal(stroke("ink"))
+        assertTrue("_followTheme" in session.sceneJsonOrEmpty())
+    }
+
+    @Test
+    fun legacyBlankDocumentAndNoClosedApplier() = runTest {
+        val store = InMemoryCanvasRelayStore()
+        val app = TestApp("client", backgroundScope, documents = blank("new")).open("new")
+        app.connect(CanvasRelayHost(store, { "host" }))
+        runCurrent()
+        app.edit(stroke("ink"))
+        runCurrent()
+        assertTrue(store.readAfter("conversation:new", 0).single().followTheme)
+        assertEquals(null, app.session.document.value?.themeCreation)
+        assertTrue("_followTheme" in app.scene())
+    }
+
+    @Test
+    fun droppedAckReplaysFirstDecisionOnRestart() = runTest {
+        val store = InMemoryCanvasRelayStore()
+        val host = CanvasRelayHost(store, { "host" })
+        val app = TestApp("first", backgroundScope).open("restart")
+        val link = app.connect(host)
+        runCurrent()
+        link.hold = true
+        app.edit(stroke("first"))
+        runCurrent()
+        assertEquals("first", app.session.document.value?.themeCreation)
+        app.disconnect()
+        app.close()
+        val next = TestApp("again", backgroundScope, app.opLog, app.delivery, app.documents).open("restart")
+        next.connect(host)
+        runCurrent()
+        assertEquals(null, next.session.document.value?.themeCreation)
+        assertTrue("_followTheme" in next.scene())
+        assertEquals(1L, store.head("conversation:restart"))
+    }
+
+    @Test
+    fun noteTextIsNotBackgroundProvenance() = runTest {
+        val app = TestApp("writer", backgroundScope).open("words")
+        app.edit(stroke("first"))
+        app.edit(stroke("words").copy(elementJson = """{"id":"words","text":"_bgLamport"}"""))
+        assertEquals("first", app.session.document.value?.themeCreation)
     }
 
     @Test
