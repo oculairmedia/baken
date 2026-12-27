@@ -72,6 +72,7 @@ internal object CanvasOpDiffer {
     private data class DiffTarget(
         val actorId: String,
         val lamportSupplier: () -> Long,
+        val followThemeChange: Boolean?,
     )
 
     /**
@@ -105,30 +106,29 @@ internal object CanvasOpDiffer {
 
         val oldParsed = cleanScene(parseScene(oldSceneJson))
         val newParsed = cleanScene(parseScene(newSceneJson))
-        if (oldParsed == newParsed && followThemeChange == null) return emptyList()
 
         val ops = mutableListOf<CanvasOp>()
-        val target = DiffTarget(actorId.value, lamportSupplier)
-        diffBackground(oldParsed, newParsed, target, followThemeChange)?.let { ops.add(it) }
+        val target = DiffTarget(actorId.value, lamportSupplier, followThemeChange)
+        diffBackground(oldParsed, newParsed, target)?.let { ops.add(it) }
         diffElements(oldParsed, newParsed, target, ops)
         return ops
     }
+
+    private fun JsonObject.backgroundColor(): String? = runCatching { get("bgColor")?.jsonPrimitive?.content }.getOrNull()
 
     private fun diffBackground(
         oldParsed: JsonObject,
         newParsed: JsonObject,
         target: DiffTarget,
-        followThemeChange: Boolean?,
     ): CanvasOp.SetBackgroundOp? {
-        val oldBg = runCatching { oldParsed["bgColor"]?.jsonPrimitive?.content }.getOrNull()
-        val newBg = runCatching { newParsed["bgColor"]?.jsonPrimitive?.content }.getOrNull()
-        if (newBg == null || (newBg == oldBg && followThemeChange == null)) return null
+        val newBg = newParsed.backgroundColor() ?: return null
+        if (target.followThemeChange == null && newBg == oldParsed.backgroundColor()) return null
         return CanvasOp.SetBackgroundOp(
             opId = generateOpId(),
             actorId = target.actorId,
             lamport = target.lamportSupplier(),
             colorHex = newBg,
-            followTheme = followThemeChange == true,
+            followTheme = target.followThemeChange == true,
         )
     }
 

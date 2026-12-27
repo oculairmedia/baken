@@ -331,6 +331,14 @@ internal object CanvasWorkspaceSupport {
         }
     }
 
+    /** A background step changes the draft only. It must not bypass durable viewer handoff. */
+    private fun applyBackgroundStep(context: HistoryActionContext, op: ca.oculair.baken.data.canvas.CanvasOp?): Boolean {
+        if (op !is ca.oculair.baken.data.canvas.CanvasOp.SetBackgroundOp) return false
+        context.onBackgroundPolicy(op.followTheme)
+        context.controller.setBgColor(checkNotNull(parseHexColor(op.colorHex)))
+        return true
+    }
+
     fun applyDocumentsStep(
         context: HistoryActionContext,
         step: CanvasHistory.Step.Documents,
@@ -338,13 +346,7 @@ internal object CanvasWorkspaceSupport {
     ) {
         val session = context.session ?: return
         val ops = if (direction.isRedo) step.redo else step.undo
-        // A background step changes the draft only. It must not bypass durable viewer handoff.
-        val background = ops.singleOrNull() as? ca.oculair.baken.data.canvas.CanvasOp.SetBackgroundOp
-        if (background != null) {
-            context.onBackgroundPolicy(background.followTheme)
-            context.controller.setBgColor(checkNotNull(parseHexColor(background.colorHex)))
-            return
-        }
+        if (applyBackgroundStep(context, ops.singleOrNull())) return
         context.scope.launch {
             context.onApplyingHistory(true)
             val applied = runCatching { session.applyLocalStamped(ops) }
