@@ -301,14 +301,7 @@ class CanvasSession(
         policy: (CanvasDocument) -> Boolean?,
     ): CanvasDocument? = locked {
         val current = currentDoc()
-        if (!mayApplyRemote(current.acl, op, vouchedActor)) {
-            ca.oculair.baken.util.Telemetry.event(
-                "CanvasSession", "remote.rejected",
-                "canvasId" attr canvasId.value, "opId" attr op.opId, "actorId" attr op.actorId,
-                level = ca.oculair.baken.util.Telemetry.Level.WARN,
-            )
-            return null
-        }
+        if (!mayApplyRemote(current.acl, op, vouchedActor)) return rejectRemote(op)
         val decision = policy(current)
         if (opLog.has(canvasId, op.canvasOpId)) {
             adoptNewerStored()
@@ -316,11 +309,20 @@ class CanvasSession(
             return null
         }
         settlement.append(op)
-        if (op.lamport > lamportClock) lamportClock = op.lamport
+        updateLamport(op)
         val newScene = CanvasOpProjector.project(current.sceneJson, listOf(op))
         val saved = commitScene(newScene, decision = decision)
         if (saved.revision == current.revision) reportContentNeutral(op)
         saved
+    }
+
+    private fun rejectRemote(op: CanvasOp): CanvasDocument? {
+        ca.oculair.baken.util.Telemetry.event(
+            "CanvasSession", "remote.rejected",
+            "canvasId" attr canvasId.value, "opId" attr op.opId, "actorId" attr op.actorId,
+            level = ca.oculair.baken.util.Telemetry.Level.WARN,
+        )
+        return null
     }
 
     /** A remote op that changed nothing on the board: kept for its provenance, no revision (see [keepProvenance]). */
