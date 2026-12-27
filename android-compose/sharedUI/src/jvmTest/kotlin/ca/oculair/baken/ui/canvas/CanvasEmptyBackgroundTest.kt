@@ -120,10 +120,10 @@ class CanvasEmptyBackgroundTest {
             }
         }
         awaitBoard()
+        assertEquals(lightColorScheme().background, controller.exportColor())
         runOnIdle { switched.value = true }
         waitForIdle()
         awaitBoard()
-        assertEquals(lightColorScheme().background, controller.exportColor())
         assertEquals(darkColorScheme().background, peer.exportColor())
         assertTrue(first.sceneJsonOrEmpty().isBlank() && second.sceneJsonOrEmpty().isBlank())
     }

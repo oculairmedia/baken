@@ -90,7 +90,6 @@ internal class CanvasBoardUi {
     var statusMessage by mutableStateOf("Ready")
     var initialLoadDone by mutableStateOf(false)
     var followsTheme by mutableStateOf(false)
-    var displayedBackground by mutableStateOf<Color?>(null)
 
     // The session revision the controller's elements were built from. Documents are derived
     // from the session document and so are current the instant a revision lands, while the
@@ -301,6 +300,7 @@ internal class CanvasBoard(
     val docs: CanvasBoardDocuments,
     val view: CanvasBoardView,
     val work: CanvasBoardWork,
+    val displayState: DrawBoxState,
 ) {
     val controller: DrawBoxController = host.controller
     val session: CanvasSession? = host.session
@@ -328,7 +328,14 @@ internal fun rememberCanvasBoard(host: CanvasWorkspaceHost): CanvasBoard {
     val docs = rememberBoardDocuments(session, flows.sessionDoc.value, ui)
     val work = rememberBoardWork(host, ui, kept.history)
     val view = boardView(host.chrome, ui, flows.state.value.selectedIds.isNotEmpty())
-    return CanvasBoard(host, ui, kept, beforeSessionImport, flows, docs, view, work)
+    val background = androidx.compose.material3.MaterialTheme.colorScheme.background.takeIf { ui.followsTheme }
+    val stored = flows.state.value
+    val display = remember(stored, background) { if (background == null) stored else stored.copy(bgColor = background) }
+    androidx.compose.runtime.SideEffect { host.controller.exportBackground = background }
+    androidx.compose.runtime.DisposableEffect(host.controller) {
+        onDispose { host.controller.exportBackground = null }
+    }
+    return CanvasBoard(host, ui, kept, beforeSessionImport, flows, docs, view, work, display)
 }
 
 @Composable

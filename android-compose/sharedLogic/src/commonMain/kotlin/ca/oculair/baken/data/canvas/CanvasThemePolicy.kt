@@ -5,6 +5,9 @@ import kotlinx.serialization.json.JsonPrimitive
 
 internal const val THEME_KEY = "_followTheme"
 
+/** Read the policy from the projected scene, before stripping sync metadata. */
+fun JsonObject.followsCanvasTheme(): Boolean = this[THEME_KEY] == JsonPrimitive(true)
+
 /** Only writers initialise the policy. Replaying an old log must never opt it in. */
 internal fun firstCanvasWrite(scene: String, ops: List<CanvasOp>): List<CanvasOp> {
     if (scene.isNotBlank() || ops.isEmpty() || ops.any { it.definesBackground() }) return ops
@@ -34,7 +37,7 @@ private fun CanvasOp.definesBackground(): Boolean = when (this) {
 internal fun replacementPolicy(current: String, submitted: String, checked: String): String {
     val incoming = CanvasOpProjector.parseSceneOrNull(submitted) ?: return checked
     val previous = CanvasOpProjector.parseSceneOrNull(current)
-    val follows = current.isBlank() || previous?.get(THEME_KEY) == JsonPrimitive(true)
+    val follows = current.isBlank() || previous?.followsCanvasTheme() == true
     val root = CanvasOpProjector.parseSceneOrNull(checked) ?: return checked
     val updated = if (follows && "bgColor" !in incoming) root + (THEME_KEY to JsonPrimitive(true)) else root - THEME_KEY
     return if (updated == root) checked else CanvasOpProjector.encodeScene(JsonObject(updated))

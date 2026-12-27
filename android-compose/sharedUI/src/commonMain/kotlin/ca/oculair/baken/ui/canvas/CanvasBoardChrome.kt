@@ -167,23 +167,32 @@ private fun CanvasBoard.exportJsonToHost() {
     }
 }
 
-private fun CanvasBoard.backgroundActions(): CanvasBackgroundActions {
+internal fun CanvasBoard.backgroundActions(): CanvasBackgroundActions {
     return CanvasBackgroundActions(
-        color = state.bgColor,
+        color = displayState.bgColor,
         onColor = { color ->
-            val active = session
-            if (active != null && ui.followsTheme) {
-                // Even white is a choice, although it equals the fallback in the drawing diff.
-                val choice = CanvasOp.SetBackgroundOp("", CanvasSession.LOCAL_USER_ACTOR_ID, 0L, color.toHexString())
-                scope.launch { active.applyLocalStamped(listOf(choice)) }
-            } else {
-                controller.setBgColor(color)
-            }
-            ui.statusMessage = "Background changed"
+            if (session == null) controller.setBgColor(color) else scope.launch { chooseBackground(color) }
         },
         pattern = docs.backgroundPattern,
         onPattern = { pattern -> chooseBackgroundPattern(pattern) },
     )
+}
+
+private suspend fun CanvasBoard.chooseBackground(color: androidx.compose.ui.graphics.Color) {
+    val active = session ?: return
+    if (!flushDrawing()) return
+    val previous = CanvasOp.SetBackgroundOp(
+        "", CanvasSession.LOCAL_USER_ACTOR_ID, 0L, controller.state.value.bgColor.toHexString(), ui.followsTheme,
+    )
+    val choice = previous.copy(colorHex = color.toHexString(), followTheme = false)
+    if (previous == choice) return
+    val applied = runCatching { active.applyLocalStamped(listOf(choice)) }
+    if (applied.isSuccess) {
+        recordStep(ca.oculair.baken.data.canvas.CanvasHistory.Step.Documents(listOf(previous), listOf(choice), "background changed"))
+        ui.statusMessage = "Background changed"
+    } else {
+        ui.statusMessage = "Could not change background"
+    }
 }
 
 private fun CanvasBoard.chooseBackgroundPattern(pattern: CanvasBackgroundPattern) {
