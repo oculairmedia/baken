@@ -31,8 +31,18 @@ internal fun CanvasDocument.pendingCreation(scene: String, creation: String?, de
 }
 
 /** In-process peers have no host to decide. Snapshot recovery is never a new edit. */
-internal fun CanvasDocument.receivedPolicy(op: CanvasOp, localPeer: Boolean, decision: Boolean?): Boolean? =
-    if (localPeer && !op.opId.startsWith("seed-") && firstContent(listOf(op))) true else decision
+internal fun CanvasDocument.receivedPolicy(op: CanvasOp, localPeer: Boolean): Boolean? =
+    if (localPeer && !op.opId.startsWith("seed-") && firstContent(listOf(op))) true else null
+
+internal suspend fun CanvasSyncTransport.deliverBoard(board: CanvasSession) {
+    if (this is CanvasRelayClient) {
+        deliverSession(board.canvasId, { board.document.value?.themeCreation }) { op, actor, decision ->
+            board.applyRelay(op, actor, decision)
+        }
+    } else {
+        deliverVouchedTo(board.canvasId) { op, actor -> board.applyRemote(op, actor) }
+    }
+}
 
 internal fun CanvasOp.definesBackground(): Boolean = when (this) {
     is CanvasOp.SetBackgroundOp, is CanvasOp.ReplaceSceneOp -> true

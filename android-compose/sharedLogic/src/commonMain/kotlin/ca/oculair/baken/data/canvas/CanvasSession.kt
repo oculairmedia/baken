@@ -290,16 +290,15 @@ class CanvasSession(
      * appends to [opLog], projects state, and updates persistence.
      */
     suspend fun applyRemote(op: CanvasOp, vouchedActor: String? = null): CanvasDocument? =
-        applyReceived(op, vouchedActor, null, localPeer = syncTransport !is CanvasRelayClient)
+        applyReceived(op, vouchedActor) { it.receivedPolicy(op, syncTransport !is CanvasRelayClient) }
 
     internal suspend fun applyRelay(op: CanvasOp, vouchedActor: String?, decision: Boolean?): CanvasDocument? =
-        applyReceived(op, vouchedActor, decision, localPeer = false)
+        applyReceived(op, vouchedActor) { decision }
 
     private suspend fun applyReceived(
         op: CanvasOp,
         vouchedActor: String?,
-        decision: Boolean?,
-        localPeer: Boolean,
+        policy: (CanvasDocument) -> Boolean?,
     ): CanvasDocument? = locked {
         val current = currentDoc()
         if (!mayApplyRemote(current.acl, op, vouchedActor)) {
@@ -310,6 +309,7 @@ class CanvasSession(
             )
             return null
         }
+        val decision = policy(current)
         if (opLog.has(canvasId, op.canvasOpId)) {
             adoptNewerStored()
             if (decision != null) commitScene(currentDoc().sceneJson, decision = decision)
@@ -318,7 +318,7 @@ class CanvasSession(
         settlement.append(op)
         if (op.lamport > lamportClock) lamportClock = op.lamport
         val newScene = CanvasOpProjector.project(current.sceneJson, listOf(op))
-        val saved = commitScene(newScene, decision = current.receivedPolicy(op, localPeer, decision))
+        val saved = commitScene(newScene, decision = decision)
         if (saved.revision == current.revision) reportContentNeutral(op)
         saved
     }
@@ -827,15 +827,7 @@ class CanvasSession(
      */
     fun startSync(scope: CoroutineScope): Job? {
         val transport = syncTransport ?: return null
-        return scope.launch {
-            if (transport is CanvasRelayClient) {
-                transport.deliverSession(canvasId, { document.value?.themeCreation }) { op, actor, decision ->
-                    applyRelay(op, actor, decision)
-                }
-            } else {
-                transport.deliverVouchedTo(canvasId) { remoteOp, vouchedActor -> applyRemote(remoteOp, vouchedActor) }
-            }
-        }
+        return scope.launch { transport.deliverBoard(this@CanvasSession) }
     }
 
     /**

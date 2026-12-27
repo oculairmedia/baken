@@ -136,12 +136,14 @@ class CanvasOfflineQueueTest {
 
         phone.edit(note("op-offline", 5))
         runCurrent()
-        assertEquals(listOf(CanvasOpId("op-offline")), phone.delivery.queued(CanvasRelayProtocol.conversationTopic(ConversationId("conv-1"))))
+        val topic = CanvasRelayProtocol.conversationTopic(ConversationId("conv-1"))
+        assertEquals(listOf(CanvasOpId("op-offline")), phone.delivery.queued(topic))
         assertTrue("op-offline" in phone.opIds(), "the edit is in the local log before anything else")
 
         // The app restarts: a new client over the same durable stores still has it queued...
         phone.disconnect()
-        val restarted = TestApp("phone", backgroundScope, phone.opLog, InMemoryCanvasDeliveryStore(phone.delivery.snapshot), phone.documents)
+        val delivery = InMemoryCanvasDeliveryStore(phone.delivery.snapshot)
+        val restarted = TestApp("phone", backgroundScope, phone.opLog, delivery, phone.documents)
             .open("conv-1")
         runCurrent()
         assertEquals(CanvasSyncHealth.LocalOnly("Not connected to an Iroh host; this canvas stays on this device"), restarted.health())
@@ -209,7 +211,9 @@ class CanvasRelayConvergenceTest {
                 launch {
                     delay(delayMs)
                     app.edit(
-                        CanvasOp.UpdateElementOp(opId, CanvasSession.LOCAL_USER_ACTOR_ID, i.toLong(), element, """{"id":"$element","text":"$opId"}"""),
+                        CanvasOp.UpdateElementOp(
+                            opId, CanvasSession.LOCAL_USER_ACTOR_ID, i.toLong(), element, """{"id":"$element","text":"$opId"}""",
+                        ),
                     )
                 }
             }
