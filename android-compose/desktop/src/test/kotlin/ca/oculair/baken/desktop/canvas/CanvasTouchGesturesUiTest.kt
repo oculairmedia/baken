@@ -416,4 +416,31 @@ class CanvasTouchGesturesUiTest {
         assertEquals(viewport.screenToWorld(end), path.samples.last().position)
         assertTrue(path.samples.all { it.position.y == viewport.screenToWorld(start).y })
     }
+
+    @Test
+    @OptIn(ExperimentalComposeUiApi::class)
+    fun eraserWithRestingHandDoesNotNavigateOrPick() = runDesktopComposeUiTest(width = 1000, height = 800) {
+        val controller = DrawBoxController(Reducer(UseCase()))
+        val node = board(controller, true, box("a", area))
+        val origin = node.fetchSemanticsNode().boundsInRoot.topLeft
+        val viewport = controller.state.value.viewport
+        val nib = ComposeScenePointer(PointerId(1), origin + Offset(170f, 150f), true, PointerType.Eraser)
+        val hand = ComposeScenePointer(PointerId(2), origin + area.center, true, PointerType.Touch)
+        val finger = ComposeScenePointer(PointerId(3), origin + Offset(600f, 300f), true, PointerType.Touch)
+        val moved = ComposeScenePointer(PointerId(3), origin + Offset(700f, 400f), true, PointerType.Touch)
+        val buttons = PointerButtons(isPrimaryPressed = true)
+        scene.sendPointerEvent(PointerEventType.Press, listOf(nib), buttons)
+        scene.sendPointerEvent(PointerEventType.Press, listOf(nib, hand), buttons)
+        scene.sendPointerEvent(PointerEventType.Press, listOf(nib, hand, finger), buttons)
+        scene.sendPointerEvent(PointerEventType.Move, listOf(nib, hand, moved), buttons)
+        val lifted = listOf(
+            ComposeScenePointer(PointerId(1), origin + Offset(170f, 150f), false, PointerType.Eraser),
+            ComposeScenePointer(PointerId(2), origin + area.center, false, PointerType.Touch),
+            ComposeScenePointer(PointerId(3), origin + Offset(700f, 400f), false, PointerType.Touch),
+        )
+        scene.sendPointerEvent(PointerEventType.Release, lifted, PointerButtons(isPrimaryPressed = false))
+        settle()
+        assertEquals(viewport, controller.state.value.viewport)
+        assertTrue(controller.state.value.selectedIds.isEmpty())
+    }
 }
