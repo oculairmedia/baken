@@ -86,7 +86,7 @@ object CanvasOpProjector {
      * orders would otherwise hold equal scenes written in different key and element orders, and
      * every one of those comparisons would report a change that is not there.
      */
-    private fun canonicalScene(root: Map<String, kotlinx.serialization.json.JsonElement>): String {
+    internal fun canonicalScene(root: Map<String, kotlinx.serialization.json.JsonElement>): String {
         val elements = runCatching { root["elements"]?.jsonArray }.getOrNull().orEmpty()
             .sortedWith(
                 compareBy<kotlinx.serialization.json.JsonElement>({ zIndexOf(it) }, { idOf(it).orEmpty() }),
@@ -95,6 +95,7 @@ object CanvasOpProjector {
         return json.encodeToString(
             JsonObject.serializer(),
             buildJsonObject {
+                if ("bgColor" !in root) put("bgColor", JsonPrimitive(DEFAULT_BG_COLOR))
                 root.keys.filter { it != "elements" }.sorted().forEach { key -> put(key, root.getValue(key)) }
                 put("elements", JsonArray(elements))
             },
@@ -114,7 +115,7 @@ object CanvasOpProjector {
 
     private data class WriterProvenance(val lamport: Long, val actorId: String, val opId: String = "")
 
-    private val bgPropertyKeys = setOf("bgColor", BG_LAMPORT, BG_ACTOR, BG_OP_ID)
+    private val bgPropertyKeys = setOf("bgColor", THEME_KEY, BG_LAMPORT, BG_ACTOR, BG_OP_ID)
     private val bgPatternKeys = setOf(BG_PATTERN, BG_PATTERN_LAMPORT, BG_PATTERN_ACTOR, BG_PATTERN_OP_ID)
     private val metadataPropertyKeys = setOf("id", LAMPORT, ACTOR, OP_ID)
 
@@ -229,6 +230,7 @@ object CanvasOpProjector {
                     if (key !in bgPropertyKeys) put(key, value)
                 }
                 put("bgColor", JsonPrimitive(op.colorHex))
+                if (op.followTheme) put(THEME_KEY, JsonPrimitive(true))
                 put(BG_LAMPORT, JsonPrimitive(op.lamport))
                 put(BG_ACTOR, JsonPrimitive(op.actorId))
                 put(BG_OP_ID, JsonPrimitive(op.opId))
@@ -248,15 +250,20 @@ object CanvasOpProjector {
         }.toMap()
     }
 
+    private fun winsEntry(op: CanvasOp, existing: JsonObject?): Boolean {
+        val atLamport = runCatching { existing?.get(LAMPORT)?.jsonPrimitive?.long }.getOrNull()
+        val atActor = runCatching { existing?.get(ACTOR)?.jsonPrimitive?.content }.getOrNull().orEmpty()
+        val atOpId = runCatching { existing?.get(OP_ID)?.jsonPrimitive?.content }.getOrNull().orEmpty()
+        val priorWriter = atLamport?.let { WriterProvenance(it, atActor, atOpId) }
+        return wins(WriterProvenance(op.lamport, op.actorId, op.opId), priorWriter)
+    }
+
     /** LWW per connector, keyed by element id; an entry with both ends null is kept as the unbinding. */
     private fun setArrowBinding(sceneJson: String, op: CanvasOp.SetArrowBindingOp): String {
         val parsed = parseScene(sceneJson)
         val table = runCatching { parsed[ARROW_BINDINGS]?.jsonObject }.getOrNull().orEmpty()
         val existing = table[op.elementId]?.let { runCatching { it.jsonObject }.getOrNull() }
-        val atLamport = runCatching { existing?.get(LAMPORT)?.jsonPrimitive?.long }.getOrNull()
-        val atActor = runCatching { existing?.get(ACTOR)?.jsonPrimitive?.content }.getOrNull().orEmpty()
-        val atOpId = runCatching { existing?.get(OP_ID)?.jsonPrimitive?.content }.getOrNull().orEmpty()
-        if (!wins(WriterProvenance(op.lamport, op.actorId, op.opId), atLamport?.let { WriterProvenance(it, atActor, atOpId) })) return sceneJson
+        if (!winsEntry(op, existing)) return sceneJson
         val entry = buildJsonObject {
             put(BINDING_VALUE, json.encodeToJsonElement(CanvasArrowBinding.serializer(), op.binding))
             put(LAMPORT, JsonPrimitive(op.lamport))
@@ -296,10 +303,7 @@ object CanvasOpProjector {
         val parsed = parseScene(sceneJson)
         val table = runCatching { parsed[LABEL_OWNERS]?.jsonObject }.getOrNull().orEmpty()
         val existing = table[op.documentId]?.let { runCatching { it.jsonObject }.getOrNull() }
-        val atLamport = runCatching { existing?.get(LAMPORT)?.jsonPrimitive?.long }.getOrNull()
-        val atActor = runCatching { existing?.get(ACTOR)?.jsonPrimitive?.content }.getOrNull().orEmpty()
-        val atOpId = runCatching { existing?.get(OP_ID)?.jsonPrimitive?.content }.getOrNull().orEmpty()
-        if (!wins(WriterProvenance(op.lamport, op.actorId, op.opId), atLamport?.let { WriterProvenance(it, atActor, atOpId) })) return sceneJson
+        if (!winsEntry(op, existing)) return sceneJson
         val entry = buildJsonObject {
             put(BINDING_VALUE, JsonPrimitive(op.shapeId.orEmpty()))
             put(LAMPORT, JsonPrimitive(op.lamport))

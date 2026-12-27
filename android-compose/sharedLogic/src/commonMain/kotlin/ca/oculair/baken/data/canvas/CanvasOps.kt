@@ -67,6 +67,7 @@ sealed interface CanvasOp : DocumentOp {
         override val actorId: String,
         override val lamport: Long,
         val colorHex: String,
+        val followTheme: Boolean = false,
     ) : CanvasOp
 
     /**

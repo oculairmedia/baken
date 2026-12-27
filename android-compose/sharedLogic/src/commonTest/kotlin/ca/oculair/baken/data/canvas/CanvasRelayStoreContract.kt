@@ -24,6 +24,20 @@ abstract class CanvasRelayStoreContract {
         CanvasOp.SetBackgroundOp(opId = id, actorId = "user", lamport = lamport, colorHex = "#000000")
 
     @Test
+    fun firstEntryOwnsPolicyThroughRestart() = runTest {
+        val store = newStore()
+        val op = CanvasThemeFixture.first
+        val topic = CanvasThemeFixture.TOPIC
+        val host = CanvasRelayHost(store, { "host" })
+        val session = host.connect("writer") { }
+        session.receive(CanvasRelayMessage.Join(topic, "new"))
+        session.receive(CanvasRelayMessage.Publish(topic, op, createWithTheme = true))
+        val logged = (reopen(store) ?: store).readAfter(topic, 0).single()
+        assertEquals(op, logged.op)
+        assertTrue(logged.followTheme)
+    }
+
+    @Test
     fun theFirstBindingWinsAndIsKept() = runTest {
         val store = newStore()
         assertEquals(CanvasId("a"), store.bind("conversation:1", CanvasId("a")))

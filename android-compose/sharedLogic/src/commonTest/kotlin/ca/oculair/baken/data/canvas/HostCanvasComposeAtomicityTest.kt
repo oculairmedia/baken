@@ -32,10 +32,10 @@ class HostCanvasComposeAtomicityTest {
         /** Append durably, then fail as if the connection dropped before the ack went out. */
         var loseTheAck = false
 
-        override suspend fun append(topic: String, op: CanvasOp, origin: String): CanvasRelayAppend {
+        override suspend fun append(topic: String, op: CanvasOp, origin: String, createWithTheme: Boolean): CanvasRelayAppend {
             allowedAppends?.let { if (appends >= it) throw IllegalStateException("relay store failed") }
             appends++
-            val appended = inner.append(topic, op, origin)
+            val appended = inner.append(topic, op, origin, createWithTheme)
             if (loseTheAck) throw IllegalStateException("relay connection lost before the ack")
             return appended
         }

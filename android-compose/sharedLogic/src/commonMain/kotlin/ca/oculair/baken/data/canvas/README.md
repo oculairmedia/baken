@@ -133,3 +133,23 @@ The `canvas.*` tools an agent sees are defined once in `CanvasToolContract` and 
    - The recipient key is the chat screen instance the canvas was opened from (`AdminChatViewModel.canvasShareRecipient`, carried on `CanvasRoute.shareRecipient`), never a conversation id: the queue is process-wide and consuming is destructive, so a retained back-stack screen or one whose conversation has not resolved yet must not be able to take another chat's image.
    - On Android and Desktop, staged attachments are delivered directly into the owning conversation's `ChatComposerController` pending attachments bar.
 
+
+### Theme background policy
+
+`bgColor` is always concrete (`#rrggbbaa`). `CanvasWorkspaceState` resolves
+`_followTheme: true` to the device background for DrawBox and device exports.
+A missing or false flag means fixed colour. Legacy scenes missing `bgColor`
+use white. Headless exports and older readers use the concrete fallback.
+
+A pristine board previews the theme without writing. `CanvasDocument.themeCreation`
+holds only the pending first content operation id. A blank stored scene
+is eligible regardless of when the document was created. A local-only board projects the policy locally.
+A client publishing that id can send `Publish.createWithTheme=true`. Replays
+and snapshot seeds never infer intent from an empty local scene.
+
+The host accepts intent only on an empty log. `followTheme=true` goes on
+that first entry, its `Op` and `Ack`, not the operation itself. Absence means
+false. The operation, id, stamp and cursor count do not change. A peer that
+ignores the metadata draws the concrete colour. An explicit background wins
+regardless of arrival order. A replacement omitting the colour keeps the
+existing policy. See `CanvasThemeFixture` for examples.

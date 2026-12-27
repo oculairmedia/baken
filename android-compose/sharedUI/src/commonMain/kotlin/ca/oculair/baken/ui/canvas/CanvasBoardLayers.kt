@@ -147,7 +147,7 @@ private fun CanvasDrawingLayer(board: CanvasBoard) {
     val ui = board.ui
     val pattern = board.docs.backgroundPattern
     DrawBox(
-        state = state,
+        state = board.displayState,
         onIntent = board.controller::onIntent,
         // Shapes and notes share one selection look; see CanvasSelectionChrome.
         selectionStyle = canvasSelectionStyle(),

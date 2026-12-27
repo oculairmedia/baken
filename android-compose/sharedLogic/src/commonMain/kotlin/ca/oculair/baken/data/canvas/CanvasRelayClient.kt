@@ -134,6 +134,7 @@ class CanvasRelayClient(
 
     private inner class Canvas(val id: CanvasId, val topic: String) {
         val appliers = mutableListOf<CanvasRelayApplier>()
+        val pending = mutableListOf<suspend () -> String?>()
         val health: MutableStateFlow<CanvasSyncHealth> = healthFlow(id)
 
         /**
@@ -150,6 +151,7 @@ class CanvasRelayClient(
         val joinSent = mutableSetOf<String>()
         val caughtUp = mutableSetOf<String>()
         val inFlight = mutableSetOf<CanvasOpId>()
+        val creations = mutableMapOf<CanvasOpId, CanvasOp>()
 
         /** Assets sent to (or already held by) the host on this connection. */
         val assetsUp = mutableSetOf<String>()
@@ -188,7 +190,7 @@ class CanvasRelayClient(
         if (live != null) {
             try {
                 sendAssetsFor(live, canvas.topic, op)
-                live.connection.send(CanvasRelayMessage.Publish(canvas.topic, op))
+                sendOp(live, canvas.topic, op)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -214,12 +216,21 @@ class CanvasRelayClient(
     }
 
     override suspend fun deliverVouchedTo(canvasId: CanvasId, apply: suspend (op: CanvasOp, vouchedActor: String?) -> Unit) {
+        deliverSession(canvasId, { null }) { op, actor, _ -> apply(op, actor) }
+    }
+
+    internal suspend fun deliverSession(canvasId: CanvasId, pending: suspend () -> String?, apply: CanvasRelayApplier) {
         val canvas = canvas(canvasId)
-        val missed = gate.attach(canvasId) { lock.withLock { canvas.appliers += apply } }
+        val missed = gate.attach(canvasId) {
+            lock.withLock {
+                canvas.appliers += apply
+                canvas.pending += pending
+            }
+        }
         try {
             coroutineScope {
-                launch { canvas.local.collect { apply(it, null) } }
-                missed?.let { (op, vouched) -> apply(op, vouched) }
+                launch { canvas.local.collect { apply(it, null, null) } }
+                missed?.let { (op, vouched) -> apply(op, vouched, null) }
                 val live = lock.withLock { current }
                 // A connection that fails here ends in [run]; this session keeps working locally.
                 if (live != null) runCatching { rejoin(live, canvas.topic) }.onFailure { if (it is CancellationException) throw it }
@@ -227,7 +238,10 @@ class CanvasRelayClient(
                 awaitCancellation()
             }
         } finally {
-            lock.withLock { canvas.appliers -= apply }
+            lock.withLock {
+                canvas.appliers -= apply
+                canvas.pending -= pending
+            }
         }
     }
 
@@ -438,12 +452,15 @@ class CanvasRelayClient(
     }
 
     private suspend fun op(live: Live, message: CanvasRelayMessage.Op) {
-        val applied = applyLocally(message.topic, message.op, vouchedActor(message))
+        val decision = message.followTheme.takeIf { message.cursor == 1L }
+        val applied = applyLocally(message.topic, message.op, vouchedActor(message), decision)
         received(message, applied)
         if (!applied) unapplied(message)
         // Only after it was applied, and nothing before it is missing: a crash before this
         // replays it, and an op nothing took is replayed by the next join, never skipped.
-        if (applied && gate.mayAdvance(CanvasRelayTopic(message.topic))) delivery.advanceCursor(live.connection.hostId, message.topic, message.cursor)
+        if (applied && gate.mayAdvance(CanvasRelayTopic(message.topic))) {
+            delivery.advanceCursor(live.connection.hostId, message.topic, message.cursor)
+        }
         raiseHostCursor(message.topic, message.cursor)
     }
 
@@ -483,10 +500,13 @@ class CanvasRelayClient(
         val opId = CanvasOpId(message.opId)
         val mine = lock.withLock { live.inFlight.remove(opId) }
         if (mine) {
+            if (!finishCreation(live, message.topic, opId, message.cursor == 1L && message.followTheme)) return
             delivery.acknowledge(message.topic, opId)
             // The host acks in log order, after every earlier op it fanned out to this app, so the
             // log is applied here up to this op too - unless one of them was not.
-            if (gate.mayAdvance(CanvasRelayTopic(message.topic))) delivery.advanceCursor(live.connection.hostId, message.topic, message.cursor)
+            if (gate.mayAdvance(CanvasRelayTopic(message.topic))) {
+                delivery.advanceCursor(live.connection.hostId, message.topic, message.cursor)
+            }
             raiseHostCursor(message.topic, message.cursor)
         }
         refresh(message.topic)
@@ -495,6 +515,7 @@ class CanvasRelayClient(
     private suspend fun rejected(live: Live, message: CanvasRelayMessage.Rejected) {
         val opId = CanvasOpId(message.opId)
         lock.withLock { live.inFlight -= opId }
+        if (!finishCreation(live, message.topic, opId, false)) return
         delivery.reject(message.topic, opId, message.reason)
         refresh(message.topic)
     }
@@ -531,6 +552,27 @@ class CanvasRelayClient(
         if (sendQueued(live, message.topic, localOps)) refresh(message.topic)
     }
 
+    private suspend fun isPending(topic: String, id: String): Boolean {
+        val local = lock.withLock { canvasesOf(topic).map { it.id to it.pending.toList() } }
+        return local.any { (canvas, open) ->
+            open.any { it() == id } || closedBoard?.pendingCreation(canvas) == id
+        }
+    }
+
+    private suspend fun finishCreation(live: Live, topic: String, id: CanvasOpId, decision: Boolean): Boolean {
+        val creation = lock.withLock { live.creations.remove(id) } ?: return true
+        // A previous entry from another writer has already resolved this board. Never override it.
+        if (!isPending(topic, creation.opId) || applyLocally(topic, creation, null, decision)) return true
+        gate.markGap(CanvasRelayTopic(topic))
+        return false
+    }
+
+    private suspend fun sendOp(live: Live, topic: String, op: CanvasOp) {
+        val requested = isPending(topic, op.opId)
+        if (requested) lock.withLock { live.creations[op.canvasOpId] = op }
+        live.connection.send(CanvasRelayMessage.Publish(topic, op, requested))
+    }
+
     private suspend fun seedOps(canvasId: CanvasId): List<CanvasOp> = snapshotSeed?.seed(canvasId).orEmpty()
 
     /** Every op still queued for [topic], each after its assets; false if [live] was superseded meanwhile. */
@@ -547,7 +589,7 @@ class CanvasRelayClient(
                 SendClaim.HELD -> held(topic, op)
                 SendClaim.SEND -> {
                     sendAssetsFor(live, topic, op)
-                    live.connection.send(CanvasRelayMessage.Publish(topic, op))
+                    sendOp(live, topic, op)
                 }
             }
         }
@@ -591,12 +633,22 @@ class CanvasRelayClient(
      * Every session of the canvases of [topic] in this app applies [op] (they skip ops they have),
      * or, with none open, the stored canvas does. False when nothing took it.
      */
-    private suspend fun applyLocally(topic: String, op: CanvasOp, vouchedActor: String?): Boolean =
-        gate.apply(
-            { lock.withLock { canvasesOf(topic).map { CanvasRelayTarget(it.id, it.appliers.toList()) } } },
-            op,
-            vouchedActor,
-        )
+    private suspend fun applyLocally(topic: String, op: CanvasOp, vouchedActor: String?, decision: Boolean?): Boolean {
+        return try {
+            gate.apply(
+                { lock.withLock { canvasesOf(topic).map { CanvasRelayTarget(it.id, it.appliers.toList()) } } },
+                op,
+                vouchedActor,
+                decision,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (expectedFailure: Exception) {
+            // Any cursor can be the first write here, including one following a gap on this topic.
+            ca.oculair.baken.util.Telemetry.error("CanvasRelayClient", "apply.failed", expectedFailure, "topic" attr topic)
+            false
+        }
+    }
 
     /**
      * The actor the host vouches for on [message]: an agent's op that the host's own canvas tools

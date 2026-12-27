@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.canvas
 
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import ca.oculair.baken.data.canvas.plugin.PluginBoardKinds
 import ca.oculair.baken.data.canvas.plugin.PluginKindCatalog
 
@@ -41,7 +43,8 @@ internal object CanvasBatchValidator {
             (check as? CanvasOpsCheck.Invalid)?.let { shapeViolations(index, ops[index], it) }.orEmpty()
         }
         if (shapeProblems.isNotEmpty()) return CanvasBatchCheck.Invalid(shapeProblems)
-        val normalised = shaped.flatMap { (_, check) -> (check as CanvasOpsCheck.Valid).ops }
+        val checked = shaped.flatMap { (_, check) -> (check as CanvasOpsCheck.Valid).ops }
+        val normalised = resolveReplacementPolicies(sceneJson, ops, checked)
         val projection = CanvasBatchProjection(sceneJson, CanvasBatchSteps.of(normalised, CanvasOpProjector.maxLamport(sceneJson)))
         val violations = projection.violations()
         return if (violations.isEmpty()) CanvasBatchCheck.Valid(normalised, projection.result) else CanvasBatchCheck.Invalid(violations)
@@ -78,4 +81,14 @@ internal object CanvasBatchValidator {
 
     private fun violation(index: Int, op: CanvasOp, violation: CanvasStateViolation) =
         CanvasBatchViolation(index.toString(), CanvasBatchSteps.describe(op), violation)
+}
+
+/** Validation fills in white, so consult the submitted drawing before losing the omission. */
+internal fun replacementPolicy(current: String, submitted: String, checked: String): String {
+    val incoming = CanvasOpProjector.parseSceneOrNull(submitted) ?: return checked
+    val previous = CanvasOpProjector.parseSceneOrNull(current)
+    val follows = current.isBlank() || previous?.followsCanvasTheme() == true
+    val root = CanvasOpProjector.parseSceneOrNull(checked) ?: return checked
+    val updated = if (follows && "bgColor" !in incoming) root + (THEME_KEY to JsonPrimitive(true)) else root - THEME_KEY
+    return if (updated == root) checked else CanvasOpProjector.encodeScene(JsonObject(updated))
 }

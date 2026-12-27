@@ -58,7 +58,8 @@ sealed interface HostCanvasAccess {
  * - A call that names no canvas acts on the canvas [mounts] says the caller's own conversation is mounted on,
  *   else that conversation's own canvas.
  * - Owner decision D5: the canvas the caller's own conversation is mounted on NOW may also be read and written by
- *   the caller, whatever its ACL says and even when only the relay holds it ([mountedHere], [relayOnlyEntry]). The grant is derived from the live mount at each check and never stored. A plugin's
+ *   the caller, whatever its ACL says and even when only the relay holds it ([mountedHere], [relayOnlyEntry]).
+ *   The grant is derived from the live mount at each check and never stored. A plugin's
  *   placement resolves its board through [open] and [ownConversation] as the call it is attributed to, so it
  *   inherits this grant too, background and late emits of that call included
  *   (the plugin host's `CallerBoard`).
@@ -147,18 +148,18 @@ class HostCanvasBackend(
 
     /** [entry]'s scene, projected from its whole log. */
     suspend fun scene(entry: HostCanvasEntry): HostCanvasScene {
-        val ops = mutableListOf<CanvasOp>()
+        val entries = mutableListOf<CanvasRelayEntry>()
         var cursor = 0L
         while (true) {
             val page = store.readAfter(entry.topic, cursor)
             if (page.isEmpty()) break
-            page.forEach { ops += it.op }
+            entries.addAll(page)
             cursor = page.last().cursor
         }
         return HostCanvasScene(
-            sceneJson = CanvasOpProjector.project("", ops),
+            sceneJson = entries.projectRelayScene(),
             revision = cursor,
-            lamport = ops.maxOfOrNull { it.lamport } ?: 0L,
+            lamport = entries.maxOfOrNull { it.op.lamport } ?: 0L,
         )
     }
 
@@ -201,7 +202,8 @@ class HostCanvasBackend(
             return HostCanvasCheck.Denied("Unauthorized: actor '${caller.agentId}' cannot write to canvas '${entry.canvasId}'")
         }
         val scene = scene(entry)
-        return HostCanvasCheck.Checked(scene.revision, CanvasBatchValidator.check(scene.sceneJson, ops.map { it.withActor(caller.actor) }, kinds))
+        val checked = CanvasBatchValidator.check(scene.sceneJson, ops.map { it.withActor(caller.actor) }, kinds)
+        return HostCanvasCheck.Checked(scene.revision, checked)
     }
 
     private suspend fun send(caller: HostCanvasCaller, entry: HostCanvasEntry, ops: List<CanvasOp>, atomic: Boolean): HostCanvasPublish {
@@ -211,13 +213,17 @@ class HostCanvasBackend(
             link.receive(
                 CanvasRelayMessage.Join(entry.topic, entry.canvasId, store.head(entry.topic), CanvasRelayFeatures.SUPPORTED),
             )
-            val lamport = scene(entry).lamport
+            val current = scene(entry)
+            val lamport = current.lamport
             val stamped = if (atomic) {
                 listOf(CanvasStampedBatch.of(ops, caller.actor, lamport, newOpId))
             } else {
                 CanvasStampedBatch.separately(ops, caller.actor, lamport, newOpId)
             }
-            stamped.forEach { link.receive(CanvasRelayMessage.Publish(entry.topic, it)) }
+            val wantsTheme = current.revision == 0L && stamped.none { it.definesBackground() }
+            stamped.forEachIndexed { index, op ->
+                link.receive(CanvasRelayMessage.Publish(entry.topic, op, wantsTheme && index == 0))
+            }
             return HostCanvasAcks(stamped).await(replies, ackTimeout)
         } finally {
             link.close()

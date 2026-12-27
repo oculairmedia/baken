@@ -309,7 +309,9 @@ fun DrawBox(
     var capturePending by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.hashCode()) {
-        state.invokeBitmap = {
+        // A host may paint a themed copy; bitmap requests still originate on the live controller.
+        val owner = liveState?.invoke() ?: state
+        owner.invokeBitmap = {
             // invokeBitmap may be called off-main; bounce through scope so the
             // State write happens on the Compose-friendly dispatcher.
             scope.launch { capturePending = true }

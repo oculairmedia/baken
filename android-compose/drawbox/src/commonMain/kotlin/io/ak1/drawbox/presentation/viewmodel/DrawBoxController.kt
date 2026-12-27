@@ -74,6 +74,9 @@ class DrawBoxController(
      */
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** Device-local display override for exports, never part of the drawing or its undo stack. */
+    var exportBackground: Color? = null
+
     private val _intents = MutableSharedFlow<Intent>(extraBufferCapacity = 64)
     /**
      * Reactive stream of intents that have been processed by this controller.
@@ -434,7 +437,7 @@ class DrawBoxController(
      */
     internal fun exportPath(): String {
         val payLoad = PayLoad(
-            bgColor = _state.value.bgColor,
+            bgColor = exportBackground ?: _state.value.bgColor,
             elements = _state.value.elements
         )
         return DrawingSerializer.serialize(payLoad)
@@ -446,7 +449,7 @@ class DrawBoxController(
      * saves go through [exportJson], which leaves them to the store.
      */
     fun exportStandaloneJson(): String = DrawingSerializer.serialize(
-        PayLoad(bgColor = _state.value.bgColor, elements = _state.value.elements),
+        PayLoad(bgColor = exportBackground ?: _state.value.bgColor, elements = _state.value.elements),
         inlineImageBytes = true,
     )
 
@@ -459,7 +462,7 @@ class DrawBoxController(
     fun exportSvg() {
         val svgContent = SvgExporter.exportToSvg(
             elements = _state.value.elements,
-            bgColor = _state.value.bgColor,
+            bgColor = exportBackground ?: _state.value.bgColor,
         )
         _events.tryEmit(Event.SvgExported(svgContent))
     }
@@ -479,11 +482,12 @@ class DrawBoxController(
      * hundred milliseconds or more, a dropped frame on the main thread. Cancelled before it is
      * done, nothing is emitted.
      */
-    suspend fun exportJsonInBackground() {
+    suspend fun exportJsonInBackground() = exportJsonOn(Dispatchers.Default)
+
+    internal suspend fun exportJsonOn(dispatcher: kotlinx.coroutines.CoroutineDispatcher) {
         val drawing = _state.value
-        val json = withContext(Dispatchers.Default) {
-            DrawingSerializer.serialize(PayLoad(bgColor = drawing.bgColor, elements = drawing.elements))
-        }
+        val snapshot = PayLoad(bgColor = exportBackground ?: drawing.bgColor, elements = drawing.elements)
+        val json = withContext(dispatcher) { DrawingSerializer.serialize(snapshot) }
         _events.tryEmit(Event.JsonExported(json))
     }
 

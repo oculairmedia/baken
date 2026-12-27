@@ -43,9 +43,9 @@ internal object CanvasHistoryRestorer {
         }
         val clean = CanvasOpProjector.stripMetadataForDrawBox(restored.sceneJson)
         val parsed = withContext(Dispatchers.Default) { CanvasImageAssets.parse(clean, context.assets) }
+        val remainingDeleted = session.deletedElements()
         if (parsed != null) context.controller.importExternal(parsed) else context.controller.importExternal(clean)
         context.history.clear()
-        val remainingDeleted = session.deletedElements()
         onSuccess(
             RestoredSceneState(
                 sceneJson = restored.sceneJson,
