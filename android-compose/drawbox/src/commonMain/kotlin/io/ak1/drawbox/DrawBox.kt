@@ -726,7 +726,10 @@ fun DrawBox(
                     val s = stateNow()
                     val world = s.viewport.screenToWorld(change.position)
                     when (s.effectiveMode) {
-                        Mode.PAN -> latestOnIntent(Intent.PanBy(dragAmount))
+                        Mode.PAN -> {
+                            latestOnIntent(Intent.PanBy(dragAmount))
+                            lastPan = change.position
+                        }
                         Mode.SELECT -> when (val i = interaction) {
                             is SelectionInteraction.Move -> {
                                 latestOnIntent(Intent.MoveSelected(world - lastWorld))
