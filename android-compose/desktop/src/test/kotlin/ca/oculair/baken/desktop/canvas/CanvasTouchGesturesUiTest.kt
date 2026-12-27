@@ -1,23 +1,36 @@
-@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+@file:OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.test.ExperimentalTestApi::class)
 
 package ca.oculair.baken.desktop.canvas
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import ca.oculair.baken.data.canvas.CanvasCreateOptions
+import ca.oculair.baken.data.canvas.CanvasDocumentFrame
+import ca.oculair.baken.data.canvas.CanvasOp
+import ca.oculair.baken.data.canvas.CanvasSession
+import ca.oculair.baken.data.canvas.InMemoryCanvasDocumentStore
+import ca.oculair.baken.data.canvas.plugin.CanvasPluginElement
+import ca.oculair.baken.data.canvas.plugin.CanvasPluginFallback
+import ca.oculair.baken.data.model.CanvasNoteId
 import ca.oculair.baken.ui.canvas.CanvasLayout
 import ca.oculair.baken.ui.canvas.CanvasWorkspace
 import io.ak1.drawbox.domain.model.Element
 import io.ak1.drawbox.domain.model.Intent
 import io.ak1.drawbox.domain.model.Mode
 import io.ak1.drawbox.domain.model.ShapeType
+import io.ak1.drawbox.domain.model.bounds
 import io.ak1.drawbox.domain.usecase.UseCase
 import io.ak1.drawbox.presentation.reducer.Reducer
 import io.ak1.drawbox.presentation.viewmodel.DrawBoxController
@@ -25,6 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /**
  * Finger gestures on the board, driven as real touch the way the desktop now delivers fingers.
@@ -142,5 +156,193 @@ class CanvasTouchGesturesUiTest {
         }
         settle()
         assertTrue(controller.state.value.selectedIds.isEmpty(), "the phone's long press opens its menu instead")
+    }
+
+    private enum class Target { SHAPE, IMAGE, TEXT, NOTE, PLUGIN }
+
+    private val area = Rect(200f, 200f, 440f, 380f)
+
+    private fun Target.session(): CanvasSession? = runBlocking {
+        if (this@session != Target.NOTE && this@session != Target.PLUGIN) return@runBlocking null
+        val session = CanvasSession.create(store = InMemoryCanvasDocumentStore(), options = CanvasCreateOptions(title = "Test", initialSceneJson = ""))
+        val frame = CanvasDocumentFrame(area.left, area.top, area.width, area.height)
+        if (this@session == Target.NOTE) {
+            session.setDocument(CanvasNoteId("note"), "{}", frame = frame)
+        } else {
+            val card = CanvasPluginElement(id = "widget", type = "ext:letta.example/widget", frame = frame, fallback = CanvasPluginFallback("Test"))
+            val place = CanvasOp.SetPluginElementOp(
+                opId = "", actorId = CanvasSession.LOCAL_USER_ACTOR_ID, lamport = 0L,
+                elementId = card.id, elementType = card.type, frame = frame, v = card.v,
+                props = card.props, fallback = card.fallback, owner = card.owner,
+            )
+            session.applyLocalStamped(listOf(place))
+        }
+        session
+    }
+
+    private fun DesktopComposeUiTest.dragTarget(target: Target, type: PointerType) {
+        val controller = DrawBoxController(Reducer(UseCase()))
+        val session = target.session()
+        setContent { CanvasWorkspace(controller = controller, session = session, layout = CanvasLayout.EXPANDED) }
+        settle()
+        val element = when (target) {
+            Target.SHAPE -> box("a", area)
+            Target.IMAGE -> Element.Image(id = "a", bytes = byteArrayOf(), intrinsicSize = area.size, points = listOf(area.topLeft, area.bottomRight))
+            Target.TEXT -> Element.Text(
+                id = "a", text = "Test", fontSize = 24f, color = Color.Black, topLeft = area.topLeft,
+                wrapWidth = area.width, measuredHeight = area.height,
+            )
+            else -> null
+        }
+        if (element != null) controller.onIntent(Intent.AddElement(element))
+        controller.setMode(Mode.SELECT)
+        controller.clearSelection()
+        settle()
+        fun left() = when (target) {
+            Target.NOTE -> requireNotNull(session?.documents()?.single()?.frame).x
+            Target.PLUGIN -> requireNotNull(session?.pluginElements()?.single()?.frame).x
+            else -> controller.state.value.elements.single().bounds().left
+        }
+        val before = left()
+        val origin = onNodeWithContentDescription("Canvas board").fetchSemanticsNode().boundsInRoot.topLeft
+        val world = if (session == null) area.center else area.topLeft + Offset(80f, 14f)
+        fun point() = origin + controller.state.value.viewport.worldToScreen(world)
+        var time = 1000L
+        fun send(event: PointerEventType, at: Offset) {
+            time += 16L
+            scene.sendPointerEvent(event, at, pointerType = type, timeMillis = time)
+        }
+        fun drag() {
+            val start = point()
+            send(PointerEventType.Press, start)
+            for (i in 1..5) send(PointerEventType.Move, start + Offset(i * 12f, 0f))
+            send(PointerEventType.Release, start + Offset(60f, 0f))
+        }
+        val viewport = controller.state.value.viewport
+        if (type == PointerType.Touch) {
+            drag()
+            val release = controller.state.value.viewport.offset.x
+            assertTrue(release > viewport.offset.x)
+            settle()
+            assertTrue(controller.state.value.viewport.offset.x > release)
+            assertEquals(before, left())
+            assertTrue(controller.state.value.selectedIds.isEmpty())
+            val tap = point()
+            send(PointerEventType.Press, tap)
+            send(PointerEventType.Move, tap + Offset(1f, 0f))
+            send(PointerEventType.Release, tap + Offset(1f, 0f))
+            settle()
+        }
+        val selectedView = controller.state.value.viewport
+        drag()
+        settle()
+        assertTrue(left() > before)
+        assertEquals(selectedView, controller.state.value.viewport)
+    }
+
+    @Test
+    fun dragShapeWithTouch() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.SHAPE, PointerType.Touch)
+    }
+
+    @Test
+    fun dragShapeWithMouse() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.SHAPE, PointerType.Mouse)
+    }
+
+    @Test
+    fun dragShapeWithStylus() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.SHAPE, PointerType.Stylus)
+    }
+
+    @Test
+    fun dragImageWithTouch() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.IMAGE, PointerType.Touch)
+    }
+
+    @Test
+    fun dragImageWithMouse() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.IMAGE, PointerType.Mouse)
+    }
+
+    @Test
+    fun dragImageWithStylus() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.IMAGE, PointerType.Stylus)
+    }
+
+    @Test
+    fun dragTextWithTouch() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.TEXT, PointerType.Touch)
+    }
+
+    @Test
+    fun dragTextWithMouse() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.TEXT, PointerType.Mouse)
+    }
+
+    @Test
+    fun dragTextWithStylus() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.TEXT, PointerType.Stylus)
+    }
+
+    @Test
+    fun dragNoteWithTouch() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.NOTE, PointerType.Touch)
+    }
+
+    @Test
+    fun dragNoteWithMouse() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.NOTE, PointerType.Mouse)
+    }
+
+    @Test
+    fun dragNoteWithStylus() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.NOTE, PointerType.Stylus)
+    }
+
+    @Test
+    fun dragPluginWithTouch() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.PLUGIN, PointerType.Touch)
+    }
+
+    @Test
+    fun dragPluginWithMouse() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.PLUGIN, PointerType.Mouse)
+    }
+
+    @Test
+    fun dragPluginWithStylus() = runDesktopComposeUiTest(width = 1400, height = 800) {
+        dragTarget(Target.PLUGIN, PointerType.Stylus)
+    }
+
+    @Test
+    fun twoFingersNavigateOverSelectedShapeThenOneCanResize() = runComposeUiTest {
+        val controller = DrawBoxController(Reducer(UseCase()))
+        val node = board(controller, true, box("a", area))
+        controller.selectIds(setOf("a"))
+        waitForIdle()
+        node.performTouchInput {
+            down(0, area.center)
+            down(1, area.centerRight)
+            updatePointerTo(0, area.center + Offset(40f, 0f))
+            updatePointerTo(1, area.centerRight + Offset(60f, 0f))
+            move()
+            up(1)
+            up(0)
+        }
+        settle()
+        assertEquals(area, controller.state.value.elements.single().bounds())
+        assertEquals(setOf("a"), controller.state.value.selectedIds)
+        val viewport = controller.state.value.viewport
+        assertTrue(viewport.scale > 1f)
+        node.performTouchInput {
+            val corner = viewport.worldToScreen(area.bottomRight)
+            down(corner)
+            moveTo(corner + Offset(40f, 40f))
+            moveTo(corner + Offset(60f, 60f))
+            up()
+        }
+        settle()
+        assertTrue(controller.state.value.elements.single().bounds().width > area.width)
     }
 }
