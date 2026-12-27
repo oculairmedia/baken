@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.canvas
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
@@ -55,6 +56,55 @@ class CanvasThemePolicyTest {
         writer.receive(CanvasRelayMessage.Join(topic, "new"))
         writer.receive(CanvasRelayMessage.Publish(topic, CanvasThemeFixture.first, true))
         assertFalse(store.readAfter(topic, 0).any { it.followTheme })
+    }
+
+    @Test
+    fun pendingClientCannotChangeAnOldHostBeforeCaughtUp() = runTest {
+        val store = InMemoryCanvasRelayStore()
+        val topic = "conversation:old"
+        store.append(topic, stroke("old"), "legacy")
+        val app = TestApp("new", backgroundScope, closedBoard = true).open("old")
+        val link = app.connect(CanvasRelayHost(store, { "host" }))
+        link.hold = true
+        runCurrent()
+        app.edit(stroke("early"))
+        runCurrent()
+        assertFalse("_followTheme" in app.scene())
+        link.release()
+        runCurrent()
+        val entries = store.readAfter(topic, 0)
+        assertEquals(2, entries.size)
+        assertFalse(entries.any { it.followTheme })
+        assertEquals(entries.projectRelayScene(), app.scene())
+    }
+
+    @Test
+    fun offlineIntentConfirmedAndCompactedSnapshotKeepsTheme() = runTest {
+        val store = InMemoryCanvasRelayStore()
+        val app = TestApp("writer", backgroundScope, closedBoard = true).open("created")
+        runCurrent()
+        app.edit(stroke("offline"))
+        assertFalse("_followTheme" in app.scene())
+        app.connect(CanvasRelayHost(store, { "host" }))
+        runCurrent()
+        val entry = store.readAfter("conversation:created", 0).single()
+        assertTrue(entry.followTheme)
+        assertTrue("_followTheme" in app.scene())
+        val seed = CanvasSnapshotOps.of(app.scene(), SnapshotStamp(1L))
+        assertTrue("_followTheme" in CanvasOpProjector.project("", seed))
+        val legacy = CanvasSnapshotOps.of(CanvasThemeFixture.LEGACY, SnapshotStamp(1L))
+        assertFalse("_followTheme" in CanvasOpProjector.project("", legacy))
+    }
+
+    @Test
+    fun legacyPublisherGetsConcreteWhite() = runTest {
+        val store = InMemoryCanvasRelayStore()
+        val client = CanvasRelayHost(store, { "host" }).connect("legacy") { }
+        client.receive(CanvasRelayMessage.Join(CanvasThemeFixture.TOPIC, "board"))
+        client.receive(CanvasRelayMessage.Publish(CanvasThemeFixture.TOPIC, stroke("old")))
+        val first = store.readAfter(CanvasThemeFixture.TOPIC, 0).single()
+        assertFalse(first.followTheme)
+        assertTrue("#ffffffff" in listOf(first).projectRelayScene())
     }
 
     @Test
