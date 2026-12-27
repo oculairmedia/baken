@@ -1111,56 +1111,11 @@ private fun classifySelection(
     pickToleranceWorld: Float,
     paddingWorld: Float,
 ): SelectionInteraction {
-    // Single-selection: check shape-specific handles first.
-    if (state.selectedIds.size == 1) {
-        val element = state.elements.firstOrNull { it.id in state.selectedIds }
-        if (element != null) {
-            // LINE / ARROW use a 3-dot chrome: start, end, bend midpoint.
-            if (element is Element.Shape && element.shapeType.isLineLike() &&
-                element.points.size >= 2
-            ) {
-                val start = element.points[0]
-                val end = element.points.last()
-                if (distance(pointerWorld, start) <= handleHitWorld) {
-                    return SelectionInteraction.LineEndpoint(element.id, isStart = true)
-                }
-                if (distance(pointerWorld, end) <= handleHitWorld) {
-                    return SelectionInteraction.LineEndpoint(element.id, isStart = false)
-                }
-                if (distance(pointerWorld, element.bezierMidpoint()) <= handleHitWorld) {
-                    return SelectionInteraction.LineBend(element.id)
-                }
-                // Fall through: drag on the line body = move existing selection.
-            } else {
-                // Inflate by the chrome padding so the grab targets line up with
-                // the drawn box, which floats [paddingWorld] off the tight bounds.
-                val tight = element.bounds()
-                val b = Rect(
-                    left = tight.left - paddingWorld,
-                    top = tight.top - paddingWorld,
-                    right = tight.right + paddingWorld,
-                    bottom = tight.bottom + paddingWorld,
-                )
-                val rotHandle = rotationHandleWorld(b, element.rotation, rotationOffsetWorld)
-                if (distance(pointerWorld, rotHandle) <= handleHitWorld) {
-                    return SelectionInteraction.Rotate(
-                        elementId = element.id,
-                        center = b.center,
-                        initialAngle = angleFromCenter(b.center, pointerWorld),
-                        originalRotation = element.rotation,
-                    )
-                }
-                for ((h, p) in resizeHandlesWorld(b, element.rotation)) {
-                    if (distance(pointerWorld, p) <= handleHitWorld) {
-                        return SelectionInteraction.Resize(
-                            elementId = element.id,
-                            handle = h,
-                            originalElement = element,
-                        )
-                    }
-                }
-            }
-        }
+    val selected = state.selectedIds
+    if (selected.size == 1) {
+        val element = state.elements.firstOrNull { it.id in selected }
+        val handle = element?.handleAt(pointerWorld, handleHitWorld, rotationOffsetWorld, paddingWorld)
+        if (handle != null) return handle
     }
     // Drag inside already-selected → move existing selection.
     if (state.elements.any { it.id in state.selectedIds && it.hitTest(pointerWorld, pickToleranceWorld, state.selectInsideHollowShapes) }) {
@@ -1173,6 +1128,53 @@ private fun classifySelection(
     if (any != null) return SelectionInteraction.SelectAndMove
     // Empty space → marquee.
     return SelectionInteraction.Marquee(pointerWorld)
+}
+
+private fun Element.handleAt(
+    pointerWorld: Offset,
+    handleHitWorld: Float,
+    rotationOffsetWorld: Float,
+    paddingWorld: Float,
+): SelectionInteraction? {
+    if (this is Element.Shape && hasLineHandles()) return lineHandleAt(pointerWorld, handleHitWorld)
+    val element = this
+    // Inflate by the chrome padding so the grab targets line up with
+    // the drawn box, which floats [paddingWorld] off the tight bounds.
+    val tight = element.bounds()
+    val b = Rect(
+        left = tight.left - paddingWorld,
+        top = tight.top - paddingWorld,
+        right = tight.right + paddingWorld,
+        bottom = tight.bottom + paddingWorld,
+    )
+    val rotHandle = rotationHandleWorld(b, element.rotation, rotationOffsetWorld)
+    if (distance(pointerWorld, rotHandle) <= handleHitWorld) {
+        return SelectionInteraction.Rotate(
+            elementId = element.id,
+            center = b.center,
+            initialAngle = angleFromCenter(b.center, pointerWorld),
+            originalRotation = element.rotation,
+        )
+    }
+    for ((h, p) in resizeHandlesWorld(b, element.rotation)) {
+        if (distance(pointerWorld, p) <= handleHitWorld) {
+            return SelectionInteraction.Resize(
+                elementId = element.id,
+                handle = h,
+                originalElement = element,
+            )
+        }
+    }
+    return null
+}
+
+private fun Element.Shape.hasLineHandles(): Boolean = shapeType.isLineLike() && points.size >= 2
+
+private fun Element.Shape.lineHandleAt(pointer: Offset, reach: Float): SelectionInteraction? = when {
+    distance(pointer, points.first()) <= reach -> SelectionInteraction.LineEndpoint(id, isStart = true)
+    distance(pointer, points.last()) <= reach -> SelectionInteraction.LineEndpoint(id, isStart = false)
+    distance(pointer, bezierMidpoint()) <= reach -> SelectionInteraction.LineBend(id)
+    else -> null
 }
 
 /**

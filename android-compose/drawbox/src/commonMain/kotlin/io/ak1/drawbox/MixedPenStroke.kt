@@ -12,19 +12,33 @@ internal class MixedPenStroke(private val state: () -> State, private val dispat
     private var following = false
 
     fun follow(changes: List<PointerInputChange>, down: PointerInputChange?, dragging: Boolean): Boolean {
-        val nib = changes.firstOrNull { it.type == PointerType.Stylus && (it.pressed || it.previousPressed) } ?: return false
+        val nib = changes.firstOrNull { it.isNib() } ?: return false
         if (!following && changes.none { it.type == PointerType.Touch }) return false
         val drawing = state()
         if (drawing.effectiveMode != Mode.PEN) return false
         val viewport = drawing.viewport
-        if (!following && (!dragging || !nib.previousPressed)) {
+        if (needsPath(dragging, nib)) {
             val start = down?.takeIf { it.id == nib.id } ?: nib
             dispatch(Intent.InsertNewPath(viewport.screenToWorld(start.position)))
         }
         dispatch(Intent.UpdateLatestPath(viewport.screenToWorld(nib.position), nib.pressureMultiplier()))
-        following = nib.pressed
-        if (!following) dispatch(Intent.EndTransform)
+        finishSample(nib)
         changes.forEach { it.consume() }
         return true
+    }
+
+    private fun finishSample(nib: PointerInputChange) {
+        following = nib.pressed
+        if (!following) dispatch(Intent.EndTransform)
+    }
+
+    private fun needsPath(dragging: Boolean, nib: PointerInputChange): Boolean {
+        if (following) return false
+        return !dragging || !nib.previousPressed
+    }
+
+    private fun PointerInputChange.isNib(): Boolean {
+        if (type != PointerType.Stylus) return false
+        return pressed || previousPressed
     }
 }
