@@ -171,12 +171,14 @@ internal suspend fun AwaitPointerEventScope.awaitTapUp(down: PointerInputChange,
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         if (consume) event.changes.forEach { it.consume() }
-        if (event.changes.any { it.isPenContact() } || event.changes.count { it.pressed } > 1) return null
+        if (event.changes.interruptTap()) return null
         val change = event.changes.firstOrNull { it.id == down.id } ?: return null
         if (movedPastSlop(change, down)) return null
         if (!change.pressed) return change
     }
 }
+
+private fun List<PointerInputChange>.interruptTap(): Boolean = any { it.isPenContact() } || count { it.pressed } > 1
 
 /** How far apart, in touch slops, the two taps of a double tap may land. */
 private const val DOUBLE_TAP_REACH = 3f

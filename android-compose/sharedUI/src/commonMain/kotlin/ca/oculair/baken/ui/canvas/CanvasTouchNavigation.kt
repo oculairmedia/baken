@@ -33,12 +33,12 @@ internal fun Modifier.cardPress(id: String, selected: Boolean, eraseMode: Boolea
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val shift = currentEvent.keyboardModifiers.isShiftPressed
-            if (down.type != PointerType.Touch || eraseMode || card == null) {
+            val defer = down.type == PointerType.Touch && !eraseMode
+            if (!defer || card == null) {
                 press(shift)
             } else if (!down.isConsumed) {
                 card.value = !active
-                val up = awaitTapUp(down, consume = false)
-                if (up != null && !up.isConsumed) press(shift)
+                if (awaitTapUp(down, consume = false)?.isConsumed == false) press(shift)
             }
         }
     }.pointerInput(id) { detectTapGestures(onTap = {}) }
@@ -72,18 +72,22 @@ private suspend fun AwaitPointerEventScope.trackPinch(controller: DrawBoxControl
     var previous: List<PointerInputChange> = emptyList()
     do {
         val changes = awaitPointerEvent(PointerEventPass.Initial).changes
-        if (penFirst || changes.any { it.isPenContact() && it.pressed }) return ignoreHand(changes)
-        val fingers = changes.filter { it.pressed && it.type == PointerType.Touch }
+        if (penFirst || changes.any { it.isPressedPen() }) return ignoreHand(changes)
+        val fingers = changes.filter { it.isPressedFinger() }
         if (fingers.size >= 2) {
             pinchStep(previous, fingers, controller, fling)
             multi = true
         }
-        if (multi) finishPinchFrame(changes, fingers.isEmpty(), fling)
+        if (multi) consumeNavigationFrame(changes, fingers.isEmpty(), fling)
         previous = fingers
     } while (changes.any { it.pressed })
 }
 
 internal fun PointerInputChange.isPenContact(): Boolean = type == PointerType.Stylus || type == PointerType.Eraser
+
+private fun PointerInputChange.isPressedPen(): Boolean = pressed && isPenContact()
+
+private fun PointerInputChange.isPressedFinger(): Boolean = pressed && type == PointerType.Touch
 
 /** Do not hand navigation back to a resting finger when the pen lifts. */
 private suspend fun AwaitPointerEventScope.ignoreHand(first: List<PointerInputChange>) {
@@ -111,7 +115,7 @@ private fun pinchStep(
     fling.track(fingers[0].uptimeMillis, midpoint)
 }
 
-private fun finishPinchFrame(changes: List<PointerInputChange>, released: Boolean, fling: PanFling) {
+private fun consumeNavigationFrame(changes: List<PointerInputChange>, released: Boolean, fling: PanFling) {
     changes.forEach { it.consume() }
     if (released) fling.release(changes.first().uptimeMillis)
 }
@@ -126,21 +130,22 @@ private suspend fun AwaitPointerEventScope.panWithOneFinger(down: PointerInputCh
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         if (event.changes.any { it.isPenContact() }) return
-        val pressed = event.changes.filter { it.pressed }
-        if (pressed.isEmpty() && panning) {
-            event.changes.forEach { it.consume() }
-            return fling.release(event.changes.first().uptimeMillis)
-        }
-        if (pressed.size != 1) return
-        val change = pressed.first()
+        val change = event.changes.panPointer(panning, fling) ?: return
         if (panning) {
             pan(change.positionChange())
             fling.track(change.uptimeMillis, change.position)
-        } else if (movedPastSlop(change, down)) {
-            panning = true
+        } else {
+            if (!movedPastSlop(change, down)) continue
             fling.begin(change.uptimeMillis, change.position)
             pan(change.position - down.position)
+            panning = true
         }
-        if (panning) change.consume()
+        change.consume()
     }
+}
+
+private fun List<PointerInputChange>.panPointer(panning: Boolean, fling: PanFling): PointerInputChange? {
+    val pressed = filter { it.pressed }
+    if (panning && pressed.isEmpty()) consumeNavigationFrame(this, released = true, fling = fling)
+    return pressed.singleOrNull()
 }
