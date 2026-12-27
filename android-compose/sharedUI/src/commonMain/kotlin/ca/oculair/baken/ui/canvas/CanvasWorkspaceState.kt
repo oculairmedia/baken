@@ -89,6 +89,8 @@ internal class CanvasWorkspaceChromeOptions(
 internal class CanvasBoardUi {
     var statusMessage by mutableStateOf("Ready")
     var initialLoadDone by mutableStateOf(false)
+    var followsTheme by mutableStateOf(false)
+    var displayedBackground by mutableStateOf<Color?>(null)
 
     // The session revision the controller's elements were built from. Documents are derived
     // from the session document and so are current the instant a revision lands, while the

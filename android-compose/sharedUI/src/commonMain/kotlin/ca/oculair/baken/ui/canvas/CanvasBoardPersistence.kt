@@ -20,6 +20,12 @@ internal fun State.matchesDrawing(other: State): Boolean = elements === other.el
 /** The drawing exactly as it is stored: the elements list itself, and the background. */
 private typealias DrawingKey = Pair<List<Element>, Color>
 
+/** Display colours belong to this device, never the drawing diff or its acknowledgement. */
+internal fun CanvasBoard.storedDrawing(): State {
+    val drawing = controller.state.value
+    return if (drawing.bgColor == ui.displayedBackground) drawing.copy(bgColor = Color.White) else drawing
+}
+
 private fun State.drawingKey(): DrawingKey = elements to bgColor
 
 /**
@@ -36,7 +42,7 @@ internal fun CanvasBoardUi.acknowledgeDrawing(elements: List<Element>, backgroun
 
 /** Records the drawing actually imported, including DrawBox's defaults and normalization. */
 internal suspend fun CanvasBoard.acceptDrawingBaseline() {
-    val drawing = controller.state.value
+    val drawing = storedDrawing()
     ui.drawingBaseline = withContext(Dispatchers.Default) { drawing.serializeDrawing() }
     ui.importedDrawing = drawing.elements to drawing.bgColor
     ui.lastSavedElements = drawing.elements
@@ -51,7 +57,7 @@ internal suspend fun CanvasBoard.flushDrawing(): Boolean = ui.drawingSaveMutex.w
 internal suspend fun CanvasBoard.flushDrawingLocked(): Boolean {
     if (hasNothingToFlush()) return true
     while (true) {
-        val drawing = controller.state.value
+        val drawing = storedDrawing()
         if (ui.acknowledgedDrawing == drawing.drawingKey()) return true
         val baseline = ui.drawingBaseline ?: return false
         if (!persistDrawingOrRetainDraft(drawing, baseline)) return false
@@ -66,7 +72,7 @@ internal suspend fun CanvasBoard.flushDrawingLocked(): Boolean {
  */
 private fun CanvasBoard.hasNothingToFlush(): Boolean {
     if (!ui.initialLoadDone || session == null) return true
-    val key = controller.state.value.drawingKey()
+    val key = storedDrawing().drawingKey()
     return ui.acknowledgedDrawing == key || ui.pendingDrawingWrite == key
 }
 

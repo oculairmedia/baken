@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.canvas
 
 import ca.oculair.baken.util.attr
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,7 +66,14 @@ internal fun CanvasBoardSessionEffects(board: CanvasBoard) {
     LaunchedEffect(session, board.host.initialJson) { board.loadBoard() }
     // Autosave and viewer handoff use the same acknowledged drawing save. Both elements and
     // background colour are drawing edits; a tool or camera change is not.
-    LaunchedEffect(state.elements, state.bgColor, ui.initialLoadDone, session) { board.autosave() }
+    val background = MaterialTheme.colorScheme.background
+    LaunchedEffect(ui.followsTheme, background, ui.initialLoadDone, session) {
+        if (ui.initialLoadDone && ui.followsTheme) {
+            ui.displayedBackground = background
+            board.controller.setBgColor(background)
+        }
+    }
+    LaunchedEffect(state.elements, board.storedDrawing().bgColor, ui.initialLoadDone, session) { board.autosave() }
     // Images placed on this board, and those of boards made before it kept images as assets, are
     // moved into the asset store: their bytes stored once under their hash.
     LaunchedEffect(state.elements, board.host.assets, ui.initialLoadDone) { board.adoptImages() }
@@ -191,6 +199,7 @@ private suspend fun CanvasBoard.openSession(s: CanvasSession) {
     beforeSessionImport(s)
     // Known even for an empty canvas, or the first note placed on it would read as an external
     // change to the drawing and reload the board.
+    ui.followsTheme = opened.followsTheme
     ui.lastDrawing = opened.drawing
     ui.lastSyncedScene = sessionJson
     if (sessionJson.isBlank() && opened.parsed != null) {
@@ -212,7 +221,9 @@ private suspend fun CanvasBoard.openSession(s: CanvasSession) {
 }
 
 /** The scene a session opened with: as stored, stripped for DrawBox (kept parsed), and decoded. */
-private class OpenedScene(val json: String, val drawing: JsonObject?, val parsed: PayLoad?)
+private class OpenedScene(val json: String, val drawing: JsonObject?, val parsed: PayLoad?, val followsTheme: Boolean)
+
+private fun JsonObject?.themePolicy() = this?.get("_followTheme") == kotlinx.serialization.json.JsonPrimitive(true)
 
 /**
  * Elements DrawBox cannot read are dropped (and reported) first: one of them would otherwise fail
@@ -226,7 +237,8 @@ private fun CanvasBoard.parseOpenedScene(sessionJson: String): OpenedScene {
         root != null -> CanvasImageAssets.parse(kept.sceneGuard.drawable(root, sessionJson.length), host.assets)
         else -> CanvasImageAssets.parse(kept.sceneGuard.drawable(sessionJson), host.assets)
     }
-    return OpenedScene(sessionJson, root?.let(CanvasOpProjector::stripMetadataForDrawBox), parsed)
+    val follows = sessionJson.isBlank() || root.themePolicy()
+    return OpenedScene(sessionJson, root?.let(CanvasOpProjector::stripMetadataForDrawBox), parsed, follows)
 }
 
 private fun CanvasBoard.importOpenedScene(
@@ -254,6 +266,19 @@ private suspend fun CanvasBoard.syncExternalRevision(doc: CanvasDocument?, lastI
         if (doc == null || doc.revision <= lastImportedRev) lastImportedRev else importLatestRevision(lastImportedRev)
     }
 
+private fun CanvasBoard.applyThemePolicy(result: ExternalSyncResult) {
+    val follows = result.scene?.themePolicy() ?: return
+    if (!follows && ui.followsTheme) {
+        ui.displayedBackground = null
+        if (!result.shouldImport) controller.setBgColor(androidx.compose.ui.graphics.Color.White)
+    }
+    ui.followsTheme = follows
+}
+
+private fun CanvasBoard.restoreThemeBackground() {
+    if (ui.followsTheme) ui.displayedBackground?.let { controller.setBgColor(it) }
+}
+
 private suspend fun CanvasBoard.importLatestRevision(lastImportedRev: Long): Long {
     // Preserve pending local edits before importing a remote drawing. While parsing off the
     // UI thread, another edit can arrive; retry with that edit saved before replacing state.
@@ -267,8 +292,10 @@ private suspend fun CanvasBoard.importLatestRevision(lastImportedRev: Long): Lon
         val (result, parsedExternal) = evaluated
         ui.importedRevision = result.newImportedRev
         ui.lastSyncedScene = latest?.sceneJson
+        applyThemePolicy(result)
         if (result.shouldImport) {
             importExternalScene(ExternalScene(latest, result, parsedExternal), TimeSource.Monotonic.markNow())
+            restoreThemeBackground()
             acceptDrawingBaseline()
             result.statusMessage?.let { ui.statusMessage = it }
         }

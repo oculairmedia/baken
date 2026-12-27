@@ -18,6 +18,9 @@ import androidx.compose.ui.platform.testTag
 import ca.oculair.baken.data.canvas.CanvasBackgroundPattern
 import ca.oculair.baken.data.canvas.CanvasCheckpoint
 import ca.oculair.baken.data.canvas.CanvasDeletedElement
+import ca.oculair.baken.data.canvas.CanvasOp
+import ca.oculair.baken.data.canvas.CanvasSession
+import io.ak1.drawbox.domain.model.toHexString
 import ca.oculair.baken.data.canvas.CanvasOpProjector
 import ca.oculair.baken.data.canvas.CanvasSceneDocument
 import ca.oculair.baken.ui.theme.LettaDimens
@@ -168,7 +171,14 @@ private fun CanvasBoard.backgroundActions(): CanvasBackgroundActions {
     return CanvasBackgroundActions(
         color = state.bgColor,
         onColor = { color ->
-            controller.setBgColor(color)
+            val active = session
+            if (active != null && ui.followsTheme) {
+                // Even white is a choice, although it equals the fallback in the drawing diff.
+                val choice = CanvasOp.SetBackgroundOp("", CanvasSession.LOCAL_USER_ACTOR_ID, 0L, color.toHexString())
+                scope.launch { active.applyLocalStamped(listOf(choice)) }
+            } else {
+                controller.setBgColor(color)
+            }
             ui.statusMessage = "Background changed"
         },
         pattern = docs.backgroundPattern,
