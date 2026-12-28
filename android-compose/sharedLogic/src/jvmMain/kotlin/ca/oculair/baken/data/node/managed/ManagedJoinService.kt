@@ -10,6 +10,8 @@ import ca.oculair.baken.data.node.core.device.snapshot
 import ca.oculair.baken.data.node.devicejoin.DEVICE_JOIN
 import ca.oculair.baken.data.node.devicejoin.DEVICE_RESUME
 import ca.oculair.baken.data.node.devicejoin.serveDeviceJoin
+import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -20,6 +22,8 @@ internal class ManagedJoinService(scope: CoroutineScope) {
     private val lifetime = SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
     private val sessions = CoroutineScope(scope.coroutineContext + lifetime)
     @Volatile private var host: GenerationHost? = null
+
+    private val joinLinks = ConcurrentHashMap<String, DeviceJoinChannel>()
 
     val holderTurns = HolderTurns()
     val handlers = listOf(handler(DEVICE_JOIN), handler(DEVICE_RESUME),
@@ -37,12 +41,21 @@ internal class ManagedJoinService(scope: CoroutineScope) {
 
     suspend fun shutdown() = lifetime.cancelAndJoin()
 
+    fun devicePath(shell: String): String {
+        holderTurns.selectedPath(shell)?.let { return "path=$it (messages)" }
+        joinLinks[shell]?.selectedPath()?.let { return "path=$it (join)" }
+        return "path=unknown"
+    }
+
     private fun handler(protocol: String) = irohDeviceJoinHandler(
         protocol, opensStream = protocol == DEVICE_JOIN, authorized = { authorizedHost(protocol, it) != null },
     ) { wire ->
         exchange(protocol, wire.peer) { active ->
             val generation = if (protocol == DEVICE_JOIN) active.snapshot().generation else null
-            serveDeviceJoin(wire, wire.peer, generation, deviceRights, active)
+            serveDeviceJoin(wire, wire.peer, generation, deviceRights, active,
+                onActive = { joinLinks[wire.peer] = wire },
+                onClose = { joinLinks.remove(wire.peer, wire) },
+            )
         }
     }
 

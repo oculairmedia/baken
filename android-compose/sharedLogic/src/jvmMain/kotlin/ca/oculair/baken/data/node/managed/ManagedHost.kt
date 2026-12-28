@@ -77,7 +77,8 @@ public suspend fun runManagedHost(
                 busy = { runtime.turns.inFlight(it).isNotEmpty() || runtime.turns.serverBusy(it) })
             val jobs = ManagedTurnJobs(this)
             val commands = ManagedDeviceControl(
-                generation, handle, profileControl = profiles, holderTurns = join.holderTurns, jobs = jobs, connection = {
+                generation, handle, profileControl = profiles, holderTurns = join.holderTurns, jobs = jobs,
+                devicePath = join::devicePath, connection = {
                 val addresses = awaitManagedIdentity(relay, ticket) {
                     running.peerText()?.takeIf { !relay || parsePeerAddress(it).relay != null }
                 } ?: throw JoinDenied("no relay yet")

@@ -22,6 +22,11 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
 
     private val channels = mutableMapOf<String, Channel>()
 
+    fun selectedPath(peer: String): String? {
+        val link = synchronized(channels) { channels[peer]?.link }
+        return link?.selectedPath()
+    }
+
     suspend fun serve(link: HolderLink) {
         val channel = Channel(link)
         synchronized(channels) { channels.put(link.peer, channel) }?.link?.close()

@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.managed
 
 import ca.oculair.baken.core.ffi.GenesisRequest
+import ca.oculair.baken.core.ffi.LocalPlacement
 import ca.oculair.baken.core.ffi.PlacementStatus
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.core.ffi.signGenesisOp
@@ -56,6 +57,12 @@ internal class HolderLinkLoopbackTest {
             host.commit(generation)
             assertFalse(handler.authorize(TransportPeerId(owner.shell)))
             assertTrue(handler.authorize(peer))
+            val core = object : CoreNodeHandle by unusedCore() {
+                override suspend fun localPlacements() = emptyList<LocalPlacement>()
+            }
+            val control = ManagedDeviceControl(host, core, { emptyList() }, devicePath = service::devicePath)
+            val deviceLabel = "device=${device.pins.core.take(8)}"
+            assertEquals(listOf("$deviceLabel path=unknown", "ok"), control.answer("status").lines().drop(1))
             withTimeout(15_000) {
                 withHolderLoopback(handler, shell, device.shellKey(), peer, serve = { link ->
                     serveJoinedHolder(link) { request, emit ->
@@ -73,6 +80,8 @@ internal class HolderLinkLoopbackTest {
                         result = service.holderTurns.ask(peer.value, request)
                     }
                     assertEquals(HolderTurnResult.Answer("hello world"), result)
+                    assertEquals(listOf("$deviceLabel path=direct (messages)", "ok"),
+                        control.answer("status").lines().drop(1))
                 }
             }
         } finally {

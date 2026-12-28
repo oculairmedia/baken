@@ -205,6 +205,10 @@ internal class IrohNodeLink private constructor(
     }
 }
 
+private fun Connection.selectedDevicePath(): String? = runCatching {
+    IrohDiagnostics.summarizePaths(paths()).selectedKind.takeIf { it == "direct" || it == "relay" }
+}.getOrNull()
+
 internal fun Connection.authenticatedShell(): String = remoteId().use(IrohDiagnostics::endpointIdHex)
 
 /** Bind the persisted Desktop shell identity, with no listening ALPNs. */
@@ -297,6 +301,7 @@ internal class IrohDeviceJoinChannel(
     private val opensStream: Boolean,
 ) : DeviceJoinChannel {
     override val peer = connection.authenticatedShell()
+    override fun selectedPath() = connection.selectedDevicePath()
     private var stream: BiStream? = null
     private var recv: RecvStream? = null
     private var send: SendStream? = null
@@ -413,6 +418,7 @@ private suspend fun useHolderLink(connection: Connection, opensStream: Boolean, 
 
 private class IrohHolderLink(private val connection: Connection, private val opensStream: Boolean) : HolderLink {
     override val peer = connection.authenticatedShell()
+    override fun selectedPath() = connection.selectedDevicePath()
 
     override suspend fun <T> turn(exchange: suspend (DeviceJoinChannel) -> T): T {
         val stream = IrohDeviceJoinChannel(connection, HOLDER_TURNS, opensStream)

@@ -23,6 +23,7 @@ internal class ManagedDeviceControl(
     private val profileControl: ManagedProfileControl? = null,
     holderTurns: HolderTurns? = null,
     jobs: ManagedTurnJobs? = null,
+    private val devicePath: ((String) -> String)? = null,
 ) {
     private val turns = ManagedTurnControl(host, core, holderTurns, jobs)
     private var pending: DevicePins? = null
@@ -82,7 +83,9 @@ internal class ManagedDeviceControl(
         }
         val summary = "phase=${journal.phase} secondsLeft=$seconds held=${held.size} (as known here) " +
             held.mapNotNull { it.agentId?.take(8) }.joinToString(",") + " next=$next"
-        val paths = managedPathLines(core.presenceViews().first())
+        val paths = if (devicePath == null) managedPathLines(core.presenceViews().first()) else {
+            journal.peer?.let { listOf("device=${it.core.take(8)} ${devicePath.invoke(it.shell)}") }.orEmpty()
+        }
         return ok((listOf(summary) + paths).joinToString("\n"))
     }
 
@@ -148,6 +151,5 @@ internal class ManagedDeviceControl(
     }
 }
 
-// Presence v1 does not expose the selected transport path; advertised addresses do not prove it.
 internal fun managedPathLines(peers: List<PeerPresence>): List<String> = peers.filter { it.online }
     .map { "device=${it.nodeId.take(8)} path=unknown" }
