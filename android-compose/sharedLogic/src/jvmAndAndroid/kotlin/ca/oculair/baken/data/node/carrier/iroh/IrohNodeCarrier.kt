@@ -211,24 +211,6 @@ internal class IrohNodeLink private constructor(
     }
 }
 
-import ca.oculair.baken.data.controller.node.iroh.IrohNodeProtocolHandler
-import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
-import ca.oculair.baken.data.node.carrier.DeviceJoinWireFailure
-import ca.oculair.baken.data.node.carrier.withinDeviceJoinAttempt
-import ca.oculair.baken.data.transport.identity.TransportPeerId
-import ca.oculair.baken.data.transport.iroh.IrohAppServerTransportAdapter
-import ca.oculair.baken.data.transport.iroh.IrohChannelTransport
-import ca.oculair.baken.data.transport.iroh.IrohDiagnostics
-import ca.oculair.baken.data.transport.iroh.IrohFrameCodec
-import computer.iroh.BiStream
-import computer.iroh.Connection
-import computer.iroh.Endpoint
-import computer.iroh.EndpointAddr
-import computer.iroh.EndpointOptions
-import computer.iroh.IrohException
-import computer.iroh.RecvStream
-import computer.iroh.RelayMode
-import computer.iroh.SendStream
 
 private fun Connection.selectedDevicePath(): String? = runCatching {
     IrohDiagnostics.summarizePaths(paths()).selectedKind.takeIf { it == "direct" || it == "relay" }
