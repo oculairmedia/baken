@@ -42,7 +42,7 @@ use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN
 
 mod local_placements;
 mod recovery;
-mod request_move;
+pub(crate) mod request_move;
 mod startup;
 
 pub use local_placements::{LocalPlacement, LocalPlacementSubscription};

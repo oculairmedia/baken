@@ -1,4 +1,5 @@
 use super::{Arc, Duration, LogId, Node, NodeError, NodeId, PlaceMessage, Store, wire};
+use core_membership::{Capability, MembershipView};
 use core_placement::pipeline::{PREPARE_TIMEOUT_MS, check_move, check_request};
 use tokio::time::{Instant, sleep_until, timeout_at};
 
@@ -85,4 +86,12 @@ impl<S: Store + 'static> super::Inner<S> {
             sleep_until(deadline.min(now + OBSERVATION_INTERVAL)).await;
         }
     }
+}
+
+/// Placement-v1 P-30: only the active target itself may request, with execution and storage rights.
+pub(crate) fn authorized(view: &MembershipView, from: NodeId, target: NodeId) -> bool {
+    from == target
+        && view.is_member(&from)
+        && view.has_capability(&from, Capability::NODE_EXECUTE)
+        && view.has_capability(&from, Capability::STORE)
 }

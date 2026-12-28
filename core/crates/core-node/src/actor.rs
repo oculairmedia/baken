@@ -452,11 +452,7 @@ impl<S: Store + 'static> Actor<S> {
     // ----- place messages -----
 
     async fn on_move_request(&mut self, from: core_proto::NodeId, target: core_proto::NodeId) {
-        let view = self.inner.membership.view();
-        if from != target
-            || !view.is_member(&from)
-            || !view.has_capability(&from, Capability::NODE_EXECUTE)
-        {
+        if !crate::node::request_move::authorized(&self.inner.membership.view(), from, target) {
             return;
         }
         let options = MoveOptions {
