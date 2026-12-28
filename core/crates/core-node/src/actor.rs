@@ -462,9 +462,7 @@ impl<S: Store + 'static> Actor<S> {
 
     async fn on_place(&mut self, from: core_proto::NodeId, message: PlaceMessage) {
         match message {
-            PlaceMessage::MoveRequest { target, .. } => {
-                self.on_move_request(target).await;
-            }
+            PlaceMessage::MoveRequest { target, .. } => self.on_move_request(target).await,
             PlaceMessage::Prepare {
                 log_id,
                 from: from_epoch,
@@ -482,7 +480,7 @@ impl<S: Store + 'static> Actor<S> {
                 self.on_prepare(from, prepare);
             }
             PlaceMessage::Prepared { complete } => {
-                self.drive_source(SourceEvent::Prepared { complete }).await;
+                self.drive_source(SourceEvent::Prepared { complete }).await
             }
             PlaceMessage::Refused { reason, detail } => {
                 if let Some(source) = &mut self.source
