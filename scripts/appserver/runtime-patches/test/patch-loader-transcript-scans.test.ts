@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -49,16 +50,43 @@ function readSync4(...args) { const n = readSyncRaw(...args); bytes += n; reads+
   const measure = async (label: string, action: () => unknown) => {
     mod.reset();
     await new Promise<void>((resolve) => setImmediate(resolve));
-    const start = performance.now();
-    const tick = new Promise<number>((resolve) => setImmediate(() => resolve(performance.now() - start)));
-    const result = await action();
-    t.diagnostic(`${label}: ${mod.bytes}/${fileBytes} bytes, ${mod.reads} reads, ${(await tick).toFixed(1)} ms first tick`);
+    let last = performance.now(), longest = 0;
+    const sample = () => { const now = performance.now(); longest = Math.max(longest, now - last); last = now; };
+    const timer = setInterval(sample, 1);
+    const result = await Promise.resolve().then(action).finally(() => { sample(); clearInterval(timer); });
+    t.diagnostic(`${label}: ${mod.bytes}/${fileBytes} bytes, ${mod.reads} reads, ${longest.toFixed(1)} ms max tick gap`);
     return { result, bytes: mod.bytes };
   };
   await measure("A first", () => mod.validateUnreadTranscriptHead(path, fileBytes, storageDir, folder, []));
   const again = await measure("A repeat", () => mod.validateUnreadTranscriptHead(path, fileBytes, storageDir, folder, []));
   assert.ok(again.bytes <= 8192);
   const store = new mod.LocalStore(agent_id, { storageDir, seedDefaultAgent: false });
+  const memory = join(dir, "memory");
+  fs.mkdirSync(memory);
+  const git = (...args: string[]) => execFileSync("git", ["-C", memory, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", ...args]);
+  git("init", "-q");
+  const commit = (text: string) => {
+    fs.writeFileSync(join(memory, "notes.md"), text);
+    git("add", "notes.md");
+    git("commit", "-qm", text);
+  };
+  commit("before");
+  const record = join(folder, "conversation.json");
+  const saved = JSON.parse(fs.readFileSync(record, "utf8"));
+  fs.writeFileSync(record, JSON.stringify({ ...saved, in_context_message_ids: [`message-${peak - 1}`] }));
+  const promptBackend = Object.assign(Object.create(mod.LocalBackend.prototype), {
+    store, isMemfsEnabledForAgent: () => true, memoryDirForAgent: () => memory, ensureLocalMemoryRepo: async () => {},
+  });
+  const turn = () => promptBackend.getOrCompileSystemPrompt(id, agent_id);
+  const firstPrompt = await measure("turn cold", turn);
+  assert.ok(firstPrompt.result.content.includes(`${peak - 1} previous messages`));
+  assert.equal((await measure("turn before commit", turn)).bytes, 0);
+  commit("after");
+  const afterCommit = await measure("turn after commit", turn);
+  assert.ok(afterCommit.result.midConversationSystemPrompt);
+  assert.equal(afterCommit.bytes, fileBytes);
+  assert.equal((await measure("turn following", turn)).bytes, 0);
+  fs.writeFileSync(record, JSON.stringify(saved));
   const backend = Object.create(mod.LocalBackend.prototype);
   backend.listConversationMessages = (id: string, query: object) => store.listConversationMessages(id, query);
   const unknown = await measure("B unknown", () => mod.listConversationMessagePage(backend, id, { agent_id, order: "desc", limit: 10, before: "absent" }));
