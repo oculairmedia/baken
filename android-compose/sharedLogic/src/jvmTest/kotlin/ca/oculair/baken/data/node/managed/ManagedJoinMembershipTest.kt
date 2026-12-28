@@ -1,0 +1,112 @@
+package ca.oculair.baken.data.node.managed
+
+import ca.oculair.baken.core.ffi.GenesisRequest
+import ca.oculair.baken.core.ffi.SignedMembershipOp
+import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
+import ca.oculair.baken.core.ffi.signGenesisOp
+import ca.oculair.baken.data.node.core.device.DevicePins
+import ca.oculair.baken.data.node.core.device.JoinDenied
+import ca.oculair.baken.data.node.core.device.JoiningDevice
+import ca.oculair.baken.data.node.core.device.deviceRights
+import ca.oculair.baken.data.node.core.device.snapshot
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+
+internal class ManagedJoinMembershipTest {
+    @Test
+    fun differingAndMultipleHeadsRefuse(): Unit = trial {
+        val host = open()
+        val pins = desktop().pins
+        for (heads in listOf(listOf("other"), listOf(genesis.opId, "other"))) {
+            core.current = heads
+            assertEquals("CONFLICT", assertFailsWith<JoinDenied> { host.offer(pins, true, deviceRights) }.outcome)
+            assertTrue(core.published.isEmpty())
+        }
+    }
+
+    @Test
+    fun journalReplayUsesIdenticalOperation(): Unit = trial {
+        val desktop = desktop()
+        val host = open()
+        val shell = desktop.pins.shell
+        val generation = host.offer(desktop.pins, true, deviceRights)
+        host.redeem(generation, shell, host.secret(generation, shell))
+        host.pin(generation, shell, desktop.binding(owner.shell), deviceRights)
+        host.ensureAdd(generation)
+        val saved = host.snapshot()
+        assertTrue(core.published.isEmpty())
+        now++
+        val reopened = open()
+        reopened.ensureAdd(generation)
+        assertEquals(saved.chain, reopened.commit(generation))
+        assertEquals(saved.head, core.published.single().opId)
+        core.members += desktop.pins.core
+        assertEquals(ManagedSlotInventory.Known, inventory())
+        assertEquals("SLOT_OCCUPIED", assertFailsWith<JoinDenied> {
+            reopened.offer(desktop("third").pins, true, deviceRights)
+        }.outcome)
+    }
+
+    @Test
+    fun unclearMemberIsRefused(): Unit = trial {
+        assertEquals(ManagedSlotInventory.Empty, inventory())
+        core.members += desktop().pins.core
+        val refused = assertIs<ManagedSlotInventory.Refused>(inventory())
+        assertTrue(refused.reason.contains("legacy receipt"))
+    }
+
+    @Test
+    fun callbackThreadDoesNotRunBlockingCoreReads(): Unit = trial {
+        val thread = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "core-callback").apply { isDaemon = true } }
+        try {
+            thread.submit {
+                core.callback = Thread.currentThread()
+                open().offer(desktop().pins, true, deviceRights)
+            }.get(5, TimeUnit.SECONDS)
+        } finally {
+            thread.shutdownNow()
+        }
+    }
+
+    private fun trial(test: Trial.() -> Unit) {
+        val root = Files.createTempDirectory("managed-join").toFile()
+        try { Trial(root).test() } finally { root.deleteRecursively() }
+    }
+
+    private class Trial(val root: File) {
+        private val key = ByteArray(32) { 7 }
+        val genesis = signGenesisOp(key, GenesisRequest(null, null, ByteArray(16), 0uL))
+        val owner = DevicePins("ab".repeat(32), nodeIdOfSecretKey(key))
+        var now = 0L
+        val core = FakeCore(genesis, owner.core)
+        fun open() = ManagedJoinMembership(core, owner, genesis.opId, { key.copyOf() }, { now }).openGenerationHost(root)
+        fun desktop(dir: String = "desktop") = JoiningDevice.create(root.resolve(dir).apply { mkdir() }, owner, genesis.opId)
+        fun inventory() = runBlocking { inspectManagedSlot(core, open(), root) }
+    }
+
+    private class FakeCore(val genesis: SignedMembershipOp, owner: String) : ManagedJoinCore {
+        var current = listOf(genesis.opId)
+        var members = setOf(owner)
+        var callback: Thread? = null
+        val published = mutableListOf<SignedMembershipOp>()
+        override suspend fun heads(): List<String> {
+            check(Thread.currentThread() != callback)
+            return current
+        }
+        override suspend fun ops() = listOf(genesis) + published
+        override suspend fun activeMembers() = members
+        override suspend fun publishIfHead(expected: String, op: SignedMembershipOp) {
+            if (current.singleOrNull() != expected) return
+            published += op
+            current = listOf(op.opId)
+        }
+    }
+}
