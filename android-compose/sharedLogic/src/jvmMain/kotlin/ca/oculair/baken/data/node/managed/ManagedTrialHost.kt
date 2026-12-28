@@ -79,7 +79,7 @@ internal suspend fun runManagedNode(
     join: ManagedJoinService? = null,
     bind: ManagedHostBind? = null,
     relay: Boolean = false,
-    control: (suspend (AlwaysOnCore, () -> String) -> Unit)? = null,
+    control: (suspend (AlwaysOnCore, () -> String?) -> Unit)? = null,
     openGeneration: ((AlwaysOnCore) -> ca.oculair.baken.data.node.core.device.GenerationHost)? = null,
 ) {
     val writer = runtime.writer
@@ -98,7 +98,7 @@ internal suspend fun runManagedNode(
         protocolHandlers = join?.handlers.orEmpty()))
     var lease: LocalAppServerLease? = null
     try {
-        endpoint.create()
+        endpoint.createWithRelayWait(bounded = false, waitForRelay = !relay)
         val acquired = runtime.appServer.acquire().also { lease = it }
         val connection = node.connect(acquired, ExternalToolRegistry.factoryDefault())
         core.start(connection.controller)
@@ -106,7 +106,7 @@ internal suspend fun runManagedNode(
         if (join != null) join.start(checkNotNull(openGeneration)(core))
         node.installAdminRpc(endpoint, connection, NodeAdminExtras(pairing))
         node.start(endpoint, connection)
-        if (control == null) awaitStop() else control(core, endpoint::ticketString)
+        if (control == null) awaitStop() else control(core, if (relay) endpoint::relayTicketString else endpoint::ticketString)
         check(runtime.child?.isAlive == true) { "Managed child exited" }
     } finally {
         withContext(NonCancellable) {
