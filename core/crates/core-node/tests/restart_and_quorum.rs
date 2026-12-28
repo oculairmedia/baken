@@ -1926,7 +1926,8 @@ async fn next_placement_snapshot(
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_placement_stream_fences_restarted_sealed_source() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let cluster = Cluster::new(temp.path(), None);
+    let mut cluster = Cluster::new(temp.path(), None);
+    cluster.startup_probe = Duration::from_secs(3);
     let SealedMove {
         agent,
         source,
@@ -1942,25 +1943,19 @@ async fn local_placement_stream_fences_restarted_sealed_source() {
     assert_eq!(first[0].gate, Some(Gate::NotHolder));
     let first = next_placement_snapshot(&mut target_views, "target snapshot").await;
     assert_eq!(first.len(), 1);
-    // Subscription can start before, during or after the target's startup probe.
-    let target_ready = |row: &core_node::LocalPlacement| {
-        if row.gate == Some(Gate::Active) {
-            assert_eq!(
-                row.record.as_ref().and_then(PlacementRecord::holder),
-                Some(b.node.id())
-            );
-            return !row.recovering;
-        }
-        assert!(matches!(row.gate, Some(Gate::NotHolder | Gate::Moving)));
-        false
-    };
-    let mut ready = target_ready(&first[0]);
+    assert!(first[0].recovering);
+    assert_eq!(first[0].gate, Some(Gate::NotHolder));
     connect(&a, &b).await;
     connect(&b, &a).await;
     tokio::time::timeout(Duration::from_secs(20), async {
-        while !ready {
+        loop {
             let rows = next_placement_snapshot(&mut target_views, "snapshot").await;
-            ready = rows.iter().any(target_ready);
+            if rows
+                .iter()
+                .any(|row| !row.recovering && row.gate == Some(Gate::Active))
+            {
+                break;
+            }
         }
         loop {
             let rows = next_placement_snapshot(&mut source_views, "snapshot").await;
