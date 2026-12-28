@@ -86,6 +86,59 @@ class JoinedOwnerTest {
         rig.restart()
     }
 
+    @Test
+    fun unreachableDialKeepsJoinProtocol(): Unit = fixture { rig ->
+        rig.unreachable = true
+        rig.join(this)
+        assertEquals(listOf(DEVICE_JOIN, DEVICE_JOIN), rig.protocols)
+    }
+
+    @Test
+    fun lostRedemptionDoesNotAutomaticallyRejoin(): Unit = fixture { rig ->
+        rig.lostRedemption = true
+        rig.offer()
+        rig.connect(this)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(DEVICE_JOIN, DEVICE_RESUME), rig.protocols)
+        assertEquals("CONFLICT", rig.owner.outcome)
+        assertEquals(0, rig.adds)
+    }
+
+    @Test
+    fun expiredOfferAllowsExplicitRestart(): Unit = fixture { rig ->
+        val pins = rig.owner.fingerprints
+        rig.owner.startWith(this, rig.runtime, JoinedDial { _, _ -> "EXPIRED" })
+        testScheduler.advanceUntilIdle()
+        assertEquals("EXPIRED", rig.owner.outcome)
+        rig.offer()
+        rig.connect(this, newOffer = true)
+        rig.runtime.active.await()
+        assertEquals(pins, rig.owner.fingerprints)
+        assertEquals(1, rig.adds)
+    }
+
+    @Test
+    fun runtimeFailureIsRedactedAndRetryable(): Unit = fixture { rig ->
+        rig.runtime.failStart = true
+        rig.offer()
+        rig.connect(this)
+        testScheduler.advanceUntilIdle()
+        assertEquals("Core failed to start (IllegalStateException)", rig.owner.outcome)
+        rig.connect(this)
+        rig.runtime.active.await()
+        assertEquals(listOf(DEVICE_JOIN, DEVICE_RESUME), rig.protocols)
+    }
+
+    @Test
+    fun failedCloseKeepsLockUntilRetry(): Unit = fixture { rig ->
+        rig.runtime.failClose = true
+        rig.owner.startWith(this, rig.runtime, JoinedDial { _, _ -> awaitCancellation() })
+        assertFailsWith<IllegalStateException> { rig.owner.close() }
+        assertFailsWith<IllegalStateException> { rig.open() }
+        rig.owner.close()
+        rig.open().close()
+    }
+
     private fun fixture(block: suspend TestScope.(Rig) -> Unit): Unit = runTest {
         assumeTrue(System.getProperty("bakenCore.libraryDir") != null)
         val dir = Files.createTempDirectory("joined-owner").toFile()
@@ -112,6 +165,8 @@ private class Rig(dir: java.io.File) {
     }
     val protocols = mutableListOf<String>()
     var cut = false
+    var unreachable = false
+    var lostRedemption = false
     var runtime = FakeRuntime()
         private set
     var owner = open()
@@ -123,16 +178,29 @@ private class Rig(dir: java.io.File) {
     }
 
     suspend fun join(scope: CoroutineScope) {
-        host.offer(owner.fingerprints, true, deviceRights)
+        offer()
         connect(scope)
         runtime.active.await()
     }
 
-    suspend fun connect(scope: CoroutineScope) {
+    fun offer() { host.offer(owner.fingerprints, true, deviceRights) }
+
+    suspend fun connect(scope: CoroutineScope, newOffer: Boolean = false) {
         owner.startWith(scope, runtime, JoinedDial { protocol, exchange ->
             protocols += protocol
-            exchange(HostWire(host, owner.fingerprints.shell, pins.shell, protocol, cut && protocol == DEVICE_JOIN))
-        })
+            when {
+                unreachable -> "PENDING".also { unreachable = false }
+                protocol == DEVICE_RESUME && lostRedemption -> "CONFLICT"
+                else -> exchange(HostWire(host, owner.fingerprints.shell, pins.shell, protocol, fault(protocol)))
+            }
+        }, newOffer = newOffer)
+    }
+
+    private fun fault(protocol: String) = when {
+        protocol != DEVICE_JOIN -> null
+        lostRedemption -> "redemption"
+        cut -> "committed"
+        else -> null
     }
 
     suspend fun restart() {
@@ -145,13 +213,28 @@ private class Rig(dir: java.io.File) {
 private class FakeRuntime : JoinedOwnerRuntime {
     val active = CompletableDeferred<Unit>()
     val events = mutableListOf<String>()
-    override suspend fun start(scope: CoroutineScope, device: JoiningDevice): Unit { events += "started" }
+    var failStart = false
+    var failClose = false
+    override suspend fun start(scope: CoroutineScope, device: JoiningDevice): Unit {
+        if (failStart) {
+            failStart = false
+            error("private runtime detail")
+        }
+        events += "started"
+    }
     override fun active(): Unit {
-        assertEquals(listOf("started"), events)
+        assertEquals("started", events.last())
         active.complete(Unit)
     }
     override fun disconnected(): Unit { events += "disconnected" }
-    override suspend fun close(): Unit { events += "runtime closed" }
+    override suspend fun close(): Unit {
+        if (failClose) {
+            failClose = false
+            error("private close detail")
+        }
+        events.remove("started")
+        events += "runtime closed"
+    }
 }
 
 private class HostWire(
@@ -159,7 +242,7 @@ private class HostWire(
     private val shell: String,
     override val peer: String,
     override val protocol: String,
-    private val cut: Boolean,
+    private val fault: String?,
 ) : DeviceJoinChannel {
     private val generation = if (protocol == DEVICE_JOIN) 1L else host.resumeGeneration(shell)
     private val closed = CompletableDeferred<Unit>()
@@ -167,15 +250,18 @@ private class HostWire(
         if (protocol == DEVICE_JOIN) add(host.secret(generation, shell))
     }
 
-    override suspend fun readFrame(limit: Int): String? = incoming.removeFirstOrNull()
+    override suspend fun readFrame(limit: Int): String? {
+        if (fault == "committed" && incoming.firstOrNull() == "committed") throw DeviceJoinWireFailure()
+        return incoming.removeFirstOrNull()
+    }
 
     override suspend fun writeFrame(text: String, limit: Int): Unit {
         if (text != "received") {
+            if (fault == "redemption") throw DeviceJoinWireFailure()
             sendBootstrap(text)
             return
         }
         host.received(generation, shell, deviceRights)
-        if (cut) throw DeviceJoinWireFailure()
     }
 
     private fun sendBootstrap(text: String) {
