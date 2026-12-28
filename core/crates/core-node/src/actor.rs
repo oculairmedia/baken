@@ -141,6 +141,7 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
         awaiting_install_blob: false,
         claim: None,
         pending_install: false,
+        install_retry: restart::InstallRetry::default(),
         late_retry_ms: None,
         late_delay_ms: 5_000,
         subagents: Vec::new(),
@@ -194,6 +195,7 @@ struct Actor<S: Store + 'static> {
     /// A takeover whose open is written but whose install failed. No other node retries the
     /// epoch, so this node reinstalls from a fresh projection on later ticks.
     pending_install: bool,
+    install_retry: restart::InstallRetry,
     late_retry_ms: Option<u64>,
     late_delay_ms: u64,
     subagents: Vec<AgentId>,
@@ -647,7 +649,7 @@ impl<S: Store + 'static> Actor<S> {
             self.advance_probe().await;
         } else if self.holder.is_none() && self.target.is_none() {
             if self.pending_install {
-                if self.late_retry_ms.is_none() {
+                if self.late_retry_ms.is_none() && self.install_retry.ready(self.now()) {
                     self.retry_install().await;
                 }
             } else {

@@ -45,6 +45,22 @@ struct StartRetry {
     remaining: &'static [u64],
 }
 
+#[derive(Default)]
+pub(super) struct InstallRetry {
+    due: u64,
+    delay: u64,
+}
+
+impl InstallRetry {
+    pub(super) fn ready(&self, now: u64) -> bool {
+        now >= self.due
+    }
+    fn failed(&mut self, now: u64) {
+        self.delay = (self.delay * 2).clamp(5_000, 300_000);
+        self.due = now.saturating_add(self.delay);
+    }
+}
+
 impl<S: Store + 'static> Actor<S> {
     pub(super) fn require_start_authority(
         &self,
@@ -72,6 +88,10 @@ impl<S: Store + 'static> Actor<S> {
         prepared: Option<Materialized>,
         probe: Option<&Probe>,
     ) -> Result<(), NodeError> {
+        if !self.install_retry.ready(self.now()) {
+            self.pending_install = true;
+            return Err(NodeError::Refused("backend install retry pending".into()));
+        }
         // A live move can reach installation without a restart probe. Capture any
         // inventory that arrives during the install, attach or failed detach.
         self.inner.watch_recovery(self.log_id, self.now());
@@ -100,6 +120,16 @@ impl<S: Store + 'static> Actor<S> {
                 "awaiting_blob": self.awaiting_install_blob,
             })
         );
+        if result.is_err()
+            && !self.awaiting_install_blob
+            && self.late_retry_ms.is_none()
+            && install_intent::pending(self.inner.store.as_ref(), self.log_id).unwrap_or(true)
+        {
+            self.pending_install = true;
+            self.install_retry.failed(self.now());
+        } else if result.is_ok() {
+            self.install_retry = InstallRetry::default();
+        }
         self.end_watch_unless_retrying();
         result
     }
@@ -476,5 +506,23 @@ mod probe_tests {
         assert_eq!(retry.epoch, epoch);
         assert_eq!(retry.due_ms, 30);
         assert_eq!(retry.remaining, &[1000]);
+    }
+}
+
+#[cfg(test)]
+mod install_retry_tests {
+    use super::InstallRetry;
+    #[test]
+    fn failed_publications_back_off() {
+        let mut retry = InstallRetry::default();
+        let mut now = 0;
+        for delay in [
+            5_000, 10_000, 20_000, 40_000, 80_000, 160_000, 300_000, 300_000,
+        ] {
+            assert!(retry.ready(now));
+            retry.failed(now);
+            now += delay;
+            assert!(!retry.ready(now - 1));
+        }
     }
 }
