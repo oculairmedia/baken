@@ -157,6 +157,8 @@ class AlwaysOnCore internal constructor(
         activate()
     }
 
+    internal fun startedHandle() = checkNotNull(activation.node.value)
+
     internal suspend fun startJoined(): ca.oculair.baken.data.node.core.CoreNodeHandle {
         check(network?.joined != null && ledger == null)
         activate()
