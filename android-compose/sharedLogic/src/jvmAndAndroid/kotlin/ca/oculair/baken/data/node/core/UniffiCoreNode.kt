@@ -225,6 +225,8 @@ private class UniffiAgentControl(private val node: CoreNode, private val blockin
 
     override suspend fun moveAgent(agent: AgentId, target: CoreNodeId) = node.moveAgent(agent.value, target.hex)
 
+    override suspend fun requestMove(agent: AgentId, target: CoreNodeId) = node.requestMove(agent.value, target.hex)
+
     override suspend fun moveCheck(agent: AgentId, targets: List<CoreNodeId>) =
         node.moveCheck(agent.value, targets.map { it.hex })
 

@@ -164,6 +164,15 @@ interface CoreNodeAgentControl {
     suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong
 
     /**
+     * Asks the member that holds [agent] to move it here; only [target] itself may ask, so [target] is this node.
+     * Returns the number of the epoch this node opened. A running turn is not interrupted. Fails
+     * `CoreException.HolderNotReachable` when nothing was sent, and `CoreException.MoveRequestTimedOut` when the
+     * request may have arrived: the move can still happen, so read [placement] before asking again.
+     */
+    suspend fun requestMove(agent: AgentId, target: CoreNodeId): ULong =
+        error("Move requests are not supported by this node")
+
+    /**
      * The read-only move check of [agent] against each of [targets] (placement-v1 A2), in order: whether each would
      * accept a prepare now, and its P-31 refusal code when not. Only the holder asks, and only members it sees online;
      * the rest read unanswered. Returns within about 2 s and changes nothing. Fails `CoreException.Refused`
