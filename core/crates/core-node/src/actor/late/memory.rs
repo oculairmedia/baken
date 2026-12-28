@@ -20,8 +20,7 @@ impl<S: Store + 'static> History<'_, S> {
     // Release each store transaction and object batch before writing the next.
     fn visit(
         &self,
-        name: &str,
-        mut visit: impl FnMut(Vec<GitObject>) -> io::Result<()>,
+        mut visit: impl FnMut(&str, Vec<GitObject>) -> io::Result<()>,
     ) -> io::Result<()> {
         for hash in &self.batches {
             #[cfg(feature = "testing")]
@@ -34,12 +33,10 @@ impl<S: Store + 'static> History<'_, S> {
                     payload(txn, &item)?.ok_or(Failure::Invalid)
                 })
                 .map_err(io::Error::other)?;
-            if let Payload::GitObjects { repo, objects, .. } = batch
-                && repo == name
-            {
+            if let Payload::GitObjects { repo, objects, .. } = batch {
                 self.loaded
                     .fetch_add(objects.len(), std::sync::atomic::Ordering::Relaxed);
-                visit(objects)?;
+                visit(&repo, objects)?;
             }
         }
         Ok(())
@@ -143,33 +140,55 @@ impl Repositories {
                 repos.entry(name).or_default();
             }
         }
-        for (name, repo) in repos {
-            if !present.contains(&name) {
+        let mut changed = BTreeMap::new();
+        let mut missing = BTreeMap::new();
+        for (name, repo) in &repos {
+            if !present.contains(name) {
                 changes.insert(
-                    name,
+                    name.clone(),
                     json!({"sealed_refs":describe(&repo.refs), "refs":null}),
                 );
                 continue;
             }
-            let path = layout::to_native(backend, &name);
+            let path = layout::to_native(backend, name);
             let refs = Gitoxide.refs(&path).map_err(io::Error::other)?;
             if refs != repo.refs {
-                let mut known = BTreeSet::new();
-                history.visit(&name, |objects| {
-                    known.extend(objects.into_iter().map(|o| o.oid));
-                    Ok(())
-                })?;
-                let delta = repo.delta(&path, &refs, bodies, &known)?;
-                changes.insert(name.clone(), delta);
+                changed.insert(name.clone(), (refs.clone(), BTreeSet::new()));
             }
-            repo.checkout(&name, &path, history, expected)?;
-            visit(&path, &name, &mut |file, _| {
+            if let Some(tmp) = repo.checkout(name, &path, history, expected)? {
+                missing.insert(name.clone(), tmp);
+            }
+            visit(&path, name, &mut |file, _| {
                 live.insert(file);
                 Ok(())
             })?;
             if Gitoxide.refs(&path).map_err(io::Error::other)? != refs {
                 return Err(io::Error::other("memory refs changed during recovery"));
             }
+        }
+        if !changed.is_empty() || !missing.is_empty() {
+            history.visit(|name, objects| {
+                if let Some(tmp) = missing.get(name) {
+                    Gitoxide
+                        .write_objects(tmp.path(), &objects)
+                        .map_err(io::Error::other)?;
+                }
+                if let Some((_, known)) = changed.get_mut(name) {
+                    known.extend(objects.into_iter().map(|o| o.oid));
+                }
+                Ok(())
+            })?;
+        }
+        for (name, tmp) in missing {
+            repos[&name].finish_checkout(&name, tmp.path(), expected)?;
+        }
+        for (name, (refs, known)) in changed {
+            let path = layout::to_native(backend, &name);
+            let delta = repos[&name].delta(&path, &refs, bodies, &known)?;
+            if Gitoxide.refs(&path).map_err(io::Error::other)? != refs {
+                return Err(io::Error::other("memory refs changed during recovery"));
+            }
+            changes.insert(name, delta);
         }
         Ok(())
     }
@@ -221,9 +240,9 @@ impl Repository {
         path: &Path,
         history: &History<'_, impl Store + 'static>,
         expected: &mut BTreeMap<String, [u8; 32]>,
-    ) -> io::Result<()> {
+    ) -> io::Result<Option<tempfile::TempDir>> {
         let tip = self.tip();
-        let Some(tip) = tip else { return Ok(()) };
+        let Some(tip) = tip else { return Ok(None) };
         if let Some(files) = Gitoxide
             .memory_hashes(path, tip)
             .map_err(io::Error::other)?
@@ -233,7 +252,7 @@ impl Repository {
                     .into_iter()
                     .map(|(file, hash)| (format!("{name}/{file}"), hash)),
             );
-            return Ok(());
+            return Ok(None);
         }
         #[cfg(feature = "testing")]
         history.inner.late_counts[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -242,11 +261,14 @@ impl Repository {
         Gitoxide
             .init(dir, &NodeGitConfig::default())
             .map_err(io::Error::other)?;
-        history.visit(name, |objects| {
-            Gitoxide
-                .write_objects(dir, &objects)
-                .map_err(io::Error::other)
-        })?;
+        Ok(Some(tmp))
+    }
+    fn finish_checkout(
+        &self,
+        name: &str,
+        dir: &Path,
+        expected: &mut BTreeMap<String, [u8; 32]>,
+    ) -> io::Result<()> {
         Gitoxide
             .set_refs(dir, &self.refs.refs, self.refs.head.as_ref())
             .map_err(io::Error::other)?;
