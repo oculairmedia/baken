@@ -3,7 +3,6 @@ package ca.oculair.baken.data.node.managed
 import ca.oculair.baken.core.ffi.SignedMembershipOp
 import ca.oculair.baken.data.node.core.device.DevicePins
 import ca.oculair.baken.data.node.core.device.GenerationHost
-import ca.oculair.baken.data.node.core.device.JournalPhase
 import ca.oculair.baken.data.node.core.device.snapshot
 import ca.oculair.baken.data.node.core.enrollment.DesktopAuthority
 import java.nio.file.Files
@@ -35,7 +34,7 @@ internal class ManagedHostAdmission(
     }
 
     /** Called only after acquiring the root's exclusive OS lock. */
-    fun verifyLocked(spec: ManagedRootSpec): JournalPhase {
+    fun verifyLocked(spec: ManagedRootSpec) {
         check(spec == bound)
         spec.membership.bufferedReader().use { file ->
             check(file.readLine() == genesisId && file.readLine() == genesis.envelope.toHexString()) {
@@ -49,6 +48,6 @@ internal class ManagedHostAdmission(
         }
         if (spec.mode == ManagedRootMode.PROVISION) host.initial.save(host.file)
         check(Files.isRegularFile(host.file.toPath(), NOFOLLOW_LINKS)) { "Managed host journal is missing" }
-        return host.snapshot().phase
+        host.snapshot()
     }
 }

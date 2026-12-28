@@ -4,6 +4,9 @@ import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.core.ffi.signGenesisOp
 import ca.oculair.baken.data.node.core.device.DevicePins
+import ca.oculair.baken.data.node.core.device.GenerationHost
+import ca.oculair.baken.data.node.core.device.JournalPhase
+import ca.oculair.baken.data.node.core.device.snapshot
 import java.io.File
 import java.net.URLClassLoader
 import java.util.concurrent.CompletableFuture
@@ -103,6 +106,17 @@ internal class ManagedHostRecoveryTest {
         }
     }
 
+    @Test fun reopensEveryPersistedJournalPhase() {
+        for (phase in JournalPhase.entries) {
+            val home = directory.resolve(phase.name).apply { check(mkdir()) }
+            val fixture = RecoveryFixture(home)
+            withPeer("phase:${phase.name}", home) {}
+            fixture.open(false).use {
+                assertEquals(phase, fixture.journal().snapshot().phase)
+            }
+        }
+    }
+
     @Test fun rejectsReplacedStore() {
         val fixture = RecoveryFixture(directory)
         withPeer("stopping") {}
@@ -118,7 +132,7 @@ internal class ManagedHostRecoveryTest {
         }.message)
     }
 
-    private fun withPeer(stage: String, action: (String) -> Unit) {
+    private fun withPeer(stage: String, home: File = directory, action: (String) -> Unit) {
         val java = File(System.getProperty("java.home"), "bin/java")
         val native = listOf("bakenCore.libraryDir", "java.library.path", "jna.library.path").mapNotNull { key ->
             System.getProperty(key)?.let { "-D$key=$it" }
@@ -128,7 +142,7 @@ internal class ManagedHostRecoveryTest {
             .flatMap { it.urLs.asSequence() }.filter { it.protocol == "file" }.map { File(it.toURI()).absolutePath }
         val classpath = (urls + System.getProperty("java.class.path").split(File.pathSeparator).asSequence())
             .distinct().joinToString(File.pathSeparator)
-        val command = listOf(java.path) + native + listOf("-cp", classpath, cls.name, directory.canonicalPath, stage)
+        val command = listOf(java.path) + native + listOf("-cp", classpath, cls.name, home.canonicalPath, stage)
         val peer = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start()
         try {
             val line = CompletableFuture.supplyAsync { peer.inputReader().readLine() }
@@ -152,6 +166,10 @@ internal object ManagedHostRecoveryPeer {
         }
         opened.getOrThrow().use { owner ->
             owner.handoff()
+            if (stage.startsWith("phase:")) {
+                val journal = fixture.journal()
+                journal.snapshot().copy(phase = JournalPhase.valueOf(stage.substringAfter(':'))).save(journal.file)
+            }
             val result = when (stage) {
                 "child", "stopping" -> spawn(fixture, owner, stage == "stopping")
                 else -> "locked"
@@ -189,6 +207,10 @@ private class RecoveryFixture(directory: File) {
     }
     val root = directory.resolve("managed")
     val storage = root.resolve("core/${owner.core}")
+
+    fun journal() = GenerationHost(root, owner, genesis, { key.copyOf() }, { 0L }, { null }) { _, _ ->
+        error("Recovery status must not publish membership")
+    }
 
     fun open(provision: Boolean): ManagedWriterRoot {
         val mode = if (provision) ManagedRootMode.PROVISION else ManagedRootMode.REOPEN

@@ -2,7 +2,6 @@ package ca.oculair.baken.data.node.managed
 
 import ca.oculair.baken.data.node.core.MANAGED_WRITER_RESERVATION
 import ca.oculair.baken.data.node.core.ScratchWriter
-import ca.oculair.baken.data.node.core.device.JournalPhase
 
 import java.io.File
 import java.nio.channels.FileChannel
@@ -129,11 +128,11 @@ internal class ManagedWriterRoot private constructor(
             try {
                 val lock = checkNotNull(channel.tryLock()) { "Managed root already has an owner" }
                 val rootKey = files.rootIdentity()
-                val phase = if (admission is ManagedHostAdmission) {
+                if (admission is ManagedHostAdmission) {
                     if (files.spec.mode == ManagedRootMode.REOPEN) files.requireReservation(record)
                     admission.verifyLocked(files.spec)
-                } else null
-                val recovered = files.begin(record, phase)
+                }
+                val recovered = files.begin(record)
                 return ManagedWriterRoot(files, lock, record, admission, rootKey, recovered).also { opened = true }
             } finally {
                 if (!opened) channel.close()
@@ -196,7 +195,7 @@ private class ManagedRootFiles(val spec: ManagedRootSpec, private val hostGenesi
     private val recoveryStore = root.resolve("recovery-store-v1")
     private val recoveryChild = root.resolve("recovery-child-v1")
 
-    fun begin(record: String, phase: JournalPhase?): Boolean {
+    fun begin(record: String): Boolean {
         when (spec.mode) {
             ManagedRootMode.PROVISION -> {
                 Files.createDirectory(backend, PosixFilePermissions.asFileAttribute(PRIVATE))
@@ -205,7 +204,7 @@ private class ManagedRootFiles(val spec: ManagedRootSpec, private val hostGenesi
             }
             ManagedRootMode.REOPEN -> {
                 requireReservation(record)
-                if (!Files.notExists(dirty, NOFOLLOW_LINKS)) return recover(phase)
+                if (!Files.notExists(dirty, NOFOLLOW_LINKS)) return recover()
                 check(read(clean, MAX_RECORD).decodeToString() == storeIdentity()) { "Managed store was replaced" }
             }
         }
@@ -222,8 +221,8 @@ private class ManagedRootFiles(val spec: ManagedRootSpec, private val hostGenesi
         return false
     }
 
-    private fun recover(phase: JournalPhase?): Boolean {
-        check(phase == JournalPhase.EMPTY || phase == JournalPhase.COMMITTED || phase == JournalPhase.RETIRED) {
+    private fun recover(): Boolean {
+        check(hostGenesis != null) {
             "Previous managed generation did not stop cleanly"
         }
         recoveryChildIdentity()?.verifyScope()
