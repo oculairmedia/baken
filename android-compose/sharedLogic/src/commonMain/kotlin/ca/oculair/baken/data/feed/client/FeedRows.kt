@@ -18,6 +18,7 @@ import ca.oculair.baken.data.timeline.Timeline
 import ca.oculair.baken.data.timeline.TimelineMutation
 import ca.oculair.baken.data.timeline.TimelineReducerState
 import ca.oculair.baken.data.timeline.TimelineEvent
+import ca.oculair.baken.data.timeline.TimelineInstant
 import ca.oculair.baken.data.timeline.feedItemsFromMessages
 import ca.oculair.baken.data.timeline.reduceLive
 import ca.oculair.baken.data.timeline.reduceProductionMutation
@@ -59,7 +60,12 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
     var pointerEntries: Int = 0
         private set
 
-    fun reset() {
+    private var previousDates = emptyMap<String, TimelineInstant>()
+
+    fun reset(replaying: Boolean = false) {
+        previousDates = if (replaying) {
+            reduction.timeline.events.filterIsInstance<TimelineEvent.Confirmed>().associate { it.logicalId to it.date }
+        } else emptyMap()
         reduction = empty
         projectedEvents = mutableMapOf()
         pointerEntries = 0
@@ -79,7 +85,7 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         if (!admitsParentStreamDelta(payload, AppServerRuntimeScope(agent.value, conversationId))) return emptyList()
         return messagesOf(entry, payload).also { messages ->
             messages.forEach { message ->
-                reduction = reduction.reduceLive(message, agent.value)
+                reduction = reduction.reduceLive(message, agent.value, previousDates)
                 rememberToolCalls(entry.turn, message)
             }
         }
@@ -159,6 +165,7 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
     val pendingReturns get() = reduction.pendingToolReturnsByCallId
 
     fun items(): List<ChatRenderItem> {
+        previousDates = emptyMap()
         val events = reduction.timeline.events.filterIsInstance<TimelineEvent.Confirmed>()
         val receipts = CanvasArtifactReceipts.attach(events)
         val messages = events.mapNotNull { event -> projectedMessage(event, receipts.forEvent(event)) }

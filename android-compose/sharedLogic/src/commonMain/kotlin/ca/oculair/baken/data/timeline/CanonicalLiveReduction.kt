@@ -4,8 +4,12 @@ import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.ToolReturnMessage
 
 /** One streamed frame folded into a live turn's resident reduction. */
-internal fun TimelineReducerState.reduceLive(message: LettaMessage, agentId: String?): TimelineReducerState {
-    val output = reduceLiveFrame(TimelineReducerInput(timeline, message, pendingToolReturnsByCallId, agentId = agentId))
+internal fun TimelineReducerState.reduceLive(
+    message: LettaMessage,
+    agentId: String?,
+    previousDates: Map<String, TimelineInstant> = emptyMap(),
+): TimelineReducerState {
+    val output = reduceLiveFrame(TimelineReducerInput(timeline, message, pendingToolReturnsByCallId, agentId = agentId), previousDates)
     return copy(timeline = output.next, pendingToolReturnsByCallId = output.updatedPendingToolReturnsByCallId)
 }
 

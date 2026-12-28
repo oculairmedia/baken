@@ -215,7 +215,7 @@ class FeedTimelineSource(
             opening.entries += page.entries.size
             val outcome = follower.onPage(page)
             if (outcome.replaced) {
-                projector.reset()
+                projector.reset(replaying = true)
                 openTurns.reset()
             }
             outcome.entries.forEach { apply(it) }
