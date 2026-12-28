@@ -2,12 +2,31 @@
 
 package ca.oculair.baken.ui.canvas.notes
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.test.assertIsFocused
+import ca.oculair.baken.ui.canvas.plugin.CanvasDocumentViewer
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import ca.oculair.baken.ui.canvas.LocalCanvasImeInsets
+import ca.oculair.baken.ui.host.LettaHost
+import ca.oculair.baken.ui.host.LocalLettaHost
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertTextContains
@@ -44,6 +63,118 @@ import kotlin.test.assertTrue
  * leaving it saves the draft first and stays put while the save cannot land.
  */
 class NotebookNoteViewerTest {
+    @Test
+    fun undoAndRedoSaveTheVisibleDraft() {
+        for (redo in listOf(false, true)) runComposeUiTest {
+            val backend = ViewerTestBackend()
+            val field = undoLastEdit(backend)
+            if (redo) field.performKeyInput {
+                withKeyDown(Key.CtrlLeft) { withKeyDown(Key.ShiftLeft) { pressKey(Key.Z) } }
+            }
+            val expected = if (redo) "first!" else "first"
+            field.assertTextContains(expected)
+            onNodeWithText("Save").performClick()
+            runOnIdle { assertEquals(expected, backend.source.markdown) }
+        }
+    }
+
+    @Test
+    fun switchingImmediatelyAfterUndoKeepsTheVisibleDraft() = runComposeUiTest {
+        val backend = ViewerTestBackend()
+        undoLastEdit(backend)
+        onNodeWithTag(canvasViewerOptionTag(CanvasDocumentViewerId.CANVAS)).performClick()
+        onNodeWithTag(BOARD).assertExists()
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        onNodeWithTag(MARKDOWN).assertTextContains("first")
+        runOnIdle { assertEquals("first", backend.source.markdown) }
+    }
+
+    @Test
+    fun discardClearsUndoHistory() = runComposeUiTest {
+        val backend = ViewerTestBackend()
+        val field = undoLastEdit(backend)
+        onNodeWithText("Discard draft and reload").performClick()
+        field.performClick().undoEdit()
+        field.assertTextContains("original")
+        onNodeWithText("No unsaved changes").assertExists()
+    }
+
+    private fun ComposeUiTest.undoLastEdit(backend: ViewerTestBackend): SemanticsNodeInteraction {
+        mount(backend, FixedIdentity(NOTEBOOK), layout = TestLayout(LettaHost.Pointer))
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        val field = onNodeWithTag(MARKDOWN)
+        field.performClick()
+        field.performTextReplacement("first")
+        field.performTextInput("!")
+        field.assertTextContains("first!").undoEdit()
+        return field
+    }
+
+    private fun SemanticsNodeInteraction.undoEdit() = performKeyInput {
+        withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) }
+    }
+
+    @Test
+    fun compactViewersReserveChromeAndKeyboard() = runComposeUiTest {
+        val keyboard = mutableStateOf(false)
+        mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), layout = TestLayout(LettaHost.Touch, PHONE, keyboard))
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        onNodeWithTag(MARKDOWN).assertTextContains("original").performTextReplacement("kept")
+        for (open in listOf(false, true)) {
+            runOnIdle { keyboard.value = open }
+            val tabs = onNodeWithTag("canvas-viewer-toggle").getUnclippedBoundsInRoot()
+            val bar = onNodeWithTag("note-bar").getUnclippedBoundsInRoot()
+            val field = onNodeWithTag(MARKDOWN).getUnclippedBoundsInRoot()
+            assertTrue(tabs.top >= 88.dp && tabs.bottom <= bar.top)
+            assertTrue(bar.bottom <= field.top && field.height > 0.dp)
+            assertTrue(field.bottom <= (if (open) 400.dp else 640.dp))
+        }
+        onNodeWithTag("note-back").performClick()
+        onNodeWithTag(BOARD).assertExists()
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        onNodeWithTag(MARKDOWN).assertTextContains("kept")
+        onNodeWithTag(canvasViewerOptionTag(CanvasDocumentViewerId.TEXT)).performClick()
+        val text = onNodeWithTag("canvas-text-viewer-content").getUnclippedBoundsInRoot()
+        assertTrue(text.top >= onNodeWithTag("canvas-viewer-toggle").getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test
+    fun missingSnapshotRetriesIntoAnEditableEmptyNote() {
+        for ((host, size) in listOf(LettaHost.Touch to PHONE, LettaHost.Pointer to WIDE)) {
+            runComposeUiTest {
+                val backend = ViewerTestBackend().apply { missing = true }
+                mount(backend, FixedIdentity(NOTEBOOK), layout = TestLayout(host, size))
+                onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+                onNodeWithTag(NOTEBOOK_NOTE_FAILED_TAG).assertExists()
+                onNodeWithTag(MARKDOWN).assertDoesNotExist()
+                runOnIdle {
+                    backend.missing = false
+                    backend.source = backend.source.copy(markdown = "")
+                }
+                onNodeWithText("Retry").performClick()
+                onNodeWithTag(MARKDOWN).performTextReplacement("first")
+                onNodeWithTag(MARKDOWN).assertTextContains("first")
+            }
+        }
+    }
+
+    @Test
+    fun wideViewersKeepFloatingTabsAndLabeledEditor() {
+        for (host in listOf(LettaHost.Pointer, LettaHost.Touch)) {
+            runComposeUiTest {
+                mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), layout = TestLayout(host))
+                onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+                onNodeWithTag("note-bar").assertDoesNotExist()
+                val tabs = onNodeWithTag("canvas-viewer-toggle").getUnclippedBoundsInRoot()
+                val title = onNodeWithText("Plan").getUnclippedBoundsInRoot()
+                val label = onNodeWithText("Markdown", useUnmergedTree = true).getUnclippedBoundsInRoot()
+                val field = onNodeWithTag(MARKDOWN).assertTextContains("original").getUnclippedBoundsInRoot()
+                assertTrue(title.bottom <= tabs.top && tabs.bottom < field.bottom)
+                assertTrue(title.bottom <= label.top && field.top <= label.bottom && label.bottom < field.bottom)
+            }
+        }
+    }
+
     @Test
     fun theNoteViewEditsTheCanvasNotebook() = runComposeUiTest {
         val backend = ViewerTestBackend()
@@ -185,10 +316,49 @@ class NotebookNoteViewerTest {
         runOnIdle { assertTrue(backend.loaded.size > loadsWhileShown) }
     }
 
+    @Test
+    fun resizingKeepsFocusedDraftAndViewerMounted() = runComposeUiTest {
+        val layout = TestLayout(LettaHost.Touch, PHONE)
+        mount(ViewerTestBackend(), FixedIdentity(NOTEBOOK), layout = layout)
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        onNodeWithTag(MARKDOWN).performClick().performTextReplacement("still editing")
+        onNodeWithTag(MARKDOWN).assertIsFocused()
+        for (size in listOf(WIDE, PHONE)) {
+            runOnIdle { layout.size.value = size }
+            val bar = onNodeWithTag("note-bar")
+            if (size == PHONE) bar.assertExists() else bar.assertDoesNotExist()
+            runOnIdle { assertEquals(0, layout.disposals) }
+            onNodeWithTag(MARKDOWN).assertIsFocused().assertTextContains("still editing")
+        }
+        onNodeWithTag("note-back").performClick()
+        onNodeWithTag(BOARD).assertExists()
+        runOnIdle { assertEquals(1, layout.disposals) }
+    }
+
+    private class TestLayout(
+        val host: LettaHost,
+        initialSize: DpSize = WIDE,
+        val keyboard: MutableState<Boolean> = mutableStateOf(false),
+    ) {
+        val size = mutableStateOf(initialSize)
+        var disposals = 0
+
+        fun probe(note: CanvasDocumentViewer) = CanvasDocumentViewer(
+            id = note.id,
+            label = note.label,
+            render = { context, modifier ->
+                DisposableEffect(Unit) { onDispose { disposals++ } }
+                note.render(context, modifier)
+            },
+            prepareClose = note.prepareClose,
+        )
+    }
+
     private fun ComposeUiTest.mount(
         backend: ViewerTestBackend,
         identity: CanvasNotebookIdentity,
         shown: MutableState<Boolean> = mutableStateOf(true),
+        layout: TestLayout? = null,
     ): CanvasDocumentViewerRegistry {
         val session = runBlocking {
             CanvasSession.create(
@@ -196,11 +366,23 @@ class NotebookNoteViewerTest {
                 options = CanvasCreateOptions(agentId = "agent-1", canvasId = CANVAS, initialSceneJson = """{"elements":[]}"""),
             )
         }
-        val registry = CanvasDocumentViewerRegistry().also { it.register(notebookNoteViewer(identity, backend)) }
+        val note = notebookNoteViewer(identity, backend)
+        val registry = CanvasDocumentViewerRegistry().also { it.register(layout?.probe(note) ?: note) }
         setContent {
             MaterialTheme {
                 ProvideCanvasDocumentViewerRegistry(registry) {
-                    if (shown.value) CanvasDocumentViewerHost(session, Modifier.fillMaxSize()) { Text("Board", it.testTag(BOARD)) }
+                    if (layout == null) {
+                        if (shown.value) CanvasDocumentViewerHost(session, Modifier.fillMaxSize()) { Text("Board", it.testTag(BOARD)) }
+                    } else CompositionLocalProvider(
+                        LocalLettaHost provides layout.host,
+                        LocalCanvasImeInsets provides WindowInsets(top = 28.dp, bottom = if (layout.keyboard.value) 240.dp else 0.dp),
+                    ) {
+                        val size = layout.size.value
+                        val header = if (size == PHONE) 60.dp else 0.dp
+                        if (shown.value) CanvasDocumentViewerHost(session, Modifier.size(size), chromeTopInset = header) {
+                            Text("Board", it.testTag(BOARD))
+                        }
+                    }
                 }
             }
         }
@@ -220,6 +402,7 @@ class NotebookNoteViewerTest {
     }
 
     private class ViewerTestBackend : NotebookNoteBackend {
+        var missing = false
         var source = NotebookNoteSnapshot(NOTEBOOK, "Plan", "original")
         val loaded = mutableListOf<NotebookDocumentId>()
         val saveEntered = CompletableDeferred<Unit>()
@@ -227,7 +410,7 @@ class NotebookNoteViewerTest {
 
         override suspend fun load(id: NotebookDocumentId): NotebookNoteLoad {
             loaded += id
-            return if (id == source.id) NotebookNoteLoad.Found(source) else NotebookNoteLoad.NotFound
+            return if (!missing && id == source.id) NotebookNoteLoad.Found(source) else NotebookNoteLoad.NotFound
         }
 
         override suspend fun save(id: NotebookDocumentId, expected: String, replacement: String): NotebookNoteSave {
@@ -242,6 +425,8 @@ class NotebookNoteViewerTest {
     }
 
     private companion object {
+        val PHONE = DpSize(360.dp, 640.dp)
+        val WIDE = DpSize(1000.dp, 700.dp)
         val CANVAS = CanvasId("canvas-note-viewer-test")
         val NOTEBOOK = NotebookDocumentId("00112233445566778899aabbccddeeff")
         const val MARKDOWN = "notebook-note-markdown"
