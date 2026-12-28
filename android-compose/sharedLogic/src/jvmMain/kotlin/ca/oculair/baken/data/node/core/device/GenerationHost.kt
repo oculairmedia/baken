@@ -31,6 +31,7 @@ internal class GenerationHost(
     private val id = genesis.opId
     internal val initial = DeviceJournal(owner, "$id\n${genesis.envelope.toHexString()}", id)
     private var invite: String? = null
+    private val retirement = Retirement()
 
     /** Only caller-verified PE-4 inventory supplies the old shell: membership signs its core, not shell. */
     @Synchronized
@@ -170,50 +171,57 @@ internal class GenerationHost(
         if (!confirmed) return "CONSENT_REQUIRED"
         val state = snapshot()
         demand(state.generation == generation)
-        return leaveStep(state, clear) ?: leave(generation, confirmed, clear)
+        return retirement.step(state, clear) ?: leave(generation, confirmed, clear)
     }
 
-    private fun leaveStep(state: DeviceJournal, clear: () -> Boolean): String? {
-        when (state.phase) {
+    private inner class Retirement {
+        fun step(state: DeviceJournal, clear: () -> Boolean): String? = when (state.phase) {
             JournalPhase.EMPTY -> throw JoinDenied("CONFLICT")
-            JournalPhase.RETIRED -> return "RETIRED"
-            JournalPhase.DRAINING -> return finishDrain(state, clear)
-            JournalPhase.OFFERED, JournalPhase.PAIRED, JournalPhase.PINNED ->
+            JournalPhase.RETIRED -> "RETIRED"
+            JournalPhase.DRAINING -> finishDrain(state, clear)
+            JournalPhase.OFFERED, JournalPhase.PAIRED, JournalPhase.PINNED -> {
                 change(state, state.tombstone(JournalPhase.RETIRED))
-            JournalPhase.ADDED -> change(state, state.tombstone(JournalPhase.CANCEL_ADD))
-            JournalPhase.LEGACY, JournalPhase.COMMITTED -> beginDrain(state)
-            JournalPhase.CANCEL_ADD -> return finishCanceledAdd(state)
-            JournalPhase.RETIRING -> return prepareRevoke(state)
-            JournalPhase.REVOKE -> return publishRevoke(state)
+                null
+            }
+            JournalPhase.ADDED -> {
+                change(state, state.tombstone(JournalPhase.CANCEL_ADD))
+                null
+            }
+            JournalPhase.LEGACY, JournalPhase.COMMITTED -> {
+                beginDrain(state)
+                null
+            }
+            JournalPhase.CANCEL_ADD -> finishCanceledAdd(state)
+            JournalPhase.RETIRING -> prepareRevoke(state)
+            JournalPhase.REVOKE -> publishRevoke(state)
         }
-        return null
-    }
 
-    private fun finishCanceledAdd(state: DeviceJournal): String? {
-        if (!state.publishOnce(false)) return "REVOKE_PENDING"
-        beginDrain(state)
-        return null
-    }
+        private fun finishCanceledAdd(state: DeviceJournal): String? {
+            if (!state.publishOnce(false)) return "REVOKE_PENDING"
+            beginDrain(state)
+            return null
+        }
 
-    private fun beginDrain(state: DeviceJournal) = change(state, state.copy(phase = JournalPhase.DRAINING))
+        private fun beginDrain(state: DeviceJournal) = change(state, state.copy(phase = JournalPhase.DRAINING))
 
-    private fun finishDrain(state: DeviceJournal, clear: () -> Boolean): String? {
-        if (!clear()) return "DRAIN_REQUIRED"
-        change(state, state.tombstone(JournalPhase.RETIRING))
-        return null
-    }
+        private fun finishDrain(state: DeviceJournal, clear: () -> Boolean): String? {
+            if (!clear()) return "DRAIN_REQUIRED"
+            change(state, state.tombstone(JournalPhase.RETIRING))
+            return null
+        }
 
-    private fun prepareRevoke(state: DeviceJournal): String? {
-        val key = signer()?.takeIf { nodeIdOfSecretKey(it) == owner.core } ?: return "REVOKE_PENDING"
-        val request = RevokeRequest(id, listOf(state.head), checkNotNull(state.peer).core, null, clock().toULong())
-        state.append(signRevoke(key, request), true)
-        return null
-    }
+        private fun prepareRevoke(state: DeviceJournal): String? {
+            val key = signer()?.takeIf { nodeIdOfSecretKey(it) == owner.core } ?: return "REVOKE_PENDING"
+            val request = RevokeRequest(id, listOf(state.head), checkNotNull(state.peer).core, null, clock().toULong())
+            state.append(signRevoke(key, request), true)
+            return null
+        }
 
-    private fun publishRevoke(state: DeviceJournal): String? {
-        if (!state.publishOnce(true)) return "REVOKE_PENDING"
-        change(state, state.copy(phase = JournalPhase.RETIRED))
-        return null
+        private fun publishRevoke(state: DeviceJournal): String? {
+            if (!state.publishOnce(true)) return "REVOKE_PENDING"
+            change(state, state.copy(phase = JournalPhase.RETIRED))
+            return null
+        }
     }
 }
 
