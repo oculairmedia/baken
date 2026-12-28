@@ -1,4 +1,4 @@
-use super::{GitError, Gitoxide, Kind, op, open};
+use super::{GitError, Gitoxide, Kind, oid, op, open};
 use std::{collections::BTreeSet, path::Path};
 
 impl Gitoxide {
