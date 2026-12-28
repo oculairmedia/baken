@@ -598,7 +598,7 @@ async fn observe_restart([a, b]: [&TestNode; 2], agent: &AgentId, winner: u8, pr
                 let record = row.record.as_ref().expect("placement");
                 ready[i] = !row.recovering && row.gate == Some(Gate::Active)
                     && record.holder() == Some(local);
-                assert!(!ready[i] || local == winner_id, "unexpected local admission: {row:?}");
+                assert!(row.gate != Some(Gate::Active) || local == winner_id, "unexpected local admission: {row:?}");
                 converged &= !row.recovering && record.holder() == Some(winner_id)
                     && record.epoch.n == u64::from(winner);
             }

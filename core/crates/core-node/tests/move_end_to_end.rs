@@ -1109,6 +1109,9 @@ async fn a_takeover_whose_install_fails_after_the_open_is_retried() {
         !b.host.calls().iter().any(|call| call.starts_with("start")),
         "the failed install must not start the runtime"
     );
+    let rows = b.node.local_placements().expect("placements during retry");
+    assert!(rows[0].recovering);
+    assert_eq!(rows[0].gate, Some(Gate::Moving));
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("unlock");
     eventually("B to retry the install and start its runtime", || {
         b.host.calls().iter().any(|call| call.starts_with("start"))

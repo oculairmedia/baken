@@ -332,12 +332,14 @@ impl<S: Store + 'static> Actor<S> {
         };
         if !owes_install(&record, &self.me()) {
             self.pending_install = false;
+            self.inner.set_install_wait(self.log_id, false);
             return;
         }
         match install_intent::pending(self.inner.store.as_ref(), self.log_id) {
             Ok(true) => {}
             Ok(false) => {
                 self.pending_install = false;
+                self.inner.set_install_wait(self.log_id, false);
                 return;
             }
             Err(_) => return,

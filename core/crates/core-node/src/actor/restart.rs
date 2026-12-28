@@ -89,7 +89,7 @@ impl<S: Store + 'static> Actor<S> {
         probe: Option<&Probe>,
     ) -> Result<(), NodeError> {
         if !self.install_retry.ready(self.now()) {
-            self.pending_install = true;
+            self.defer_install();
             return Err(NodeError::Refused("backend install retry pending".into()));
         }
         // A live move can reach installation without a restart probe. Capture any
@@ -121,13 +121,19 @@ impl<S: Store + 'static> Actor<S> {
             })
         );
         if result.is_err() && self.install_retry_needed() {
-            self.pending_install = true;
+            self.defer_install();
             self.install_retry.failed(self.now());
         } else if result.is_ok() {
             self.install_retry = InstallRetry::default();
         }
         self.end_watch_unless_retrying();
         result
+    }
+
+    fn defer_install(&mut self) {
+        self.pending_install = true;
+        // Preserve the public recovery fence without arming blob-wait resumption.
+        self.inner.set_install_wait(self.log_id, true);
     }
 
     fn install_retry_needed(&self) -> bool {
@@ -154,13 +160,13 @@ impl<S: Store + 'static> Actor<S> {
         if self.inner.replication.late_failure(log_id)
             && self.late_retry_ms.is_some_and(|due| self.now() < due)
         {
-            self.pending_install = true;
+            self.defer_install();
             return Err(NodeError::Refused(
                 "late-write recovery retry pending".into(),
             ));
         }
         if let Err(error) = self.keep_late_writes().await {
-            self.pending_install = true;
+            self.defer_install();
             return Err(error);
         }
         let subagents = self.subagents.clone();

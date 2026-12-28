@@ -1942,19 +1942,25 @@ async fn local_placement_stream_fences_restarted_sealed_source() {
     assert_eq!(first[0].gate, Some(Gate::NotHolder));
     let first = next_placement_snapshot(&mut target_views, "target snapshot").await;
     assert_eq!(first.len(), 1);
-    assert!(first[0].recovering);
-    assert_eq!(first[0].gate, Some(Gate::NotHolder));
+    // Subscription can start before, during or after the target's startup probe.
+    let target_ready = |row: &core_node::LocalPlacement| {
+        if row.gate == Some(Gate::Active) {
+            assert_eq!(
+                row.record.as_ref().and_then(PlacementRecord::holder),
+                Some(b.node.id())
+            );
+            return !row.recovering;
+        }
+        assert!(matches!(row.gate, Some(Gate::NotHolder | Gate::Moving)));
+        false
+    };
+    let mut ready = target_ready(&first[0]);
     connect(&a, &b).await;
     connect(&b, &a).await;
     tokio::time::timeout(Duration::from_secs(20), async {
-        loop {
+        while !ready {
             let rows = next_placement_snapshot(&mut target_views, "snapshot").await;
-            if rows
-                .iter()
-                .any(|row| !row.recovering && row.gate == Some(Gate::Active))
-            {
-                break;
-            }
+            ready = rows.iter().any(target_ready);
         }
         loop {
             let rows = next_placement_snapshot(&mut source_views, "snapshot").await;
