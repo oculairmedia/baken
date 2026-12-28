@@ -87,6 +87,21 @@ internal class ManagedHostRecoveryTest {
         }.message)
     }
 
+    @Test fun detachedDescendantBlocksRecoveryUntilItDies() {
+        var survivor: ProcessHandle? = null
+        try {
+            withPeer("detached") { survivor = ProcessHandle.of(it.toLong()).orElseThrow() }
+            assertEquals(MANAGED_SCOPE_REQUIRED, assertFailsWith<IllegalStateException> { withRecoveryProbe() }.message)
+        } finally {
+            val child = checkNotNull(survivor)
+            val identity = ManagedChildIdentity.capture(child.pid())
+            child.destroyForcibly()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (!identity.isGone() && System.nanoTime() < deadline) Thread.sleep(10)
+        }
+        withRecoveryProbe()
+    }
+
     @Test fun detachedUnrelatedProcessBlocksRecovery() {
         val detached = ProcessBuilder("/usr/bin/setsid", "/bin/sleep", "60").start()
         try {
@@ -171,7 +186,7 @@ internal object ManagedHostRecoveryPeer {
                 journal.snapshot().copy(phase = JournalPhase.valueOf(stage.substringAfter(':'))).save(journal.file)
             }
             val result = when (stage) {
-                "child", "stopping" -> spawn(fixture, owner, stage == "stopping")
+                "child", "stopping", "detached" -> spawn(fixture, owner, stage)
                 else -> "locked"
             }
             println(result)
@@ -180,21 +195,25 @@ internal object ManagedHostRecoveryPeer {
         }
     }
 
-    private fun spawn(fixture: RecoveryFixture, owner: ManagedWriterRoot, stop: Boolean): String {
+    private fun spawn(fixture: RecoveryFixture, owner: ManagedWriterRoot, stage: String): String {
         check(fixture.storage.mkdirs())
         fixture.storage.resolve("node.sqlite").writeText("test store")
         fixture.storage.resolve("genesis-v1.txt").writeText("test genesis")
         owner.checkpointStore()
-        val child = ProcessBuilder(managedChildCommand(listOf("/bin/sleep", "60"))).start()
+        val command = if (stage == "detached") {
+            listOf("/bin/sh", "-c", "'/usr/bin/setsid' /bin/sleep 60 & printf '%s\\n' \"\$!\"; wait")
+        } else listOf("/bin/sleep", "60")
+        val child = ProcessBuilder(managedChildCommand(command)).start()
         owner.recordChild(child)
         child.outputStream.write("start\n".encodeToByteArray())
         child.outputStream.flush()
-        if (stop) {
+        val pid = if (stage == "detached") checkNotNull(child.inputReader().readLine()) else child.pid().toString()
+        if (stage != "child") {
             owner.admitWork()
             child.destroyForcibly()
             check(child.waitFor(10, TimeUnit.SECONDS))
         }
-        return child.pid().toString()
+        return pid
     }
 }
 

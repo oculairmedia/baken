@@ -15,7 +15,11 @@ internal const val MANAGED_SCOPE_REQUIRED = "Managed host recovery requires a de
 internal const val MANAGED_NAMESPACE_REQUIRED = "Managed host recovery requires the original PID namespace"
 
 /** Moving outside the recorded cgroup requires privileges the child normally has only when running as root. */
-internal data class ManagedChildIdentity(val pid: Long, val start: Long, val boot: UUID, val cgroup: String,
+internal data class ManagedChildIdentity(
+    val pid: Long,
+    val start: Long,
+    val boot: UUID,
+    val cgroup: String,
     val namespace: String,
 ) {
     init {
@@ -72,7 +76,7 @@ private fun stat(process: Path): ProcStat? {
 }
 
 private fun scopeIsClear(scope: String): Boolean {
-    if (!scope.startsWith('/') || scope == "/") return false
+    if (!scope.startsWith('/') || scope == "/" || scope.split('/').any { it == ".." }) return false
     val current = ProcessHandle.current()
     val ancestors = generateSequence(current) { it.parent().orElse(null) }.map { it.pid() }.toSet()
     val family = current.descendants().use { it.toList() }.mapTo(ancestors.toMutableSet()) { it.pid() }
