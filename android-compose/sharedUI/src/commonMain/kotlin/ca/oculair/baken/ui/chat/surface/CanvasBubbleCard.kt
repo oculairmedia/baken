@@ -112,6 +112,16 @@ internal class BubbleAnchor(val lane: HeadLane, val headOnRight: Boolean, val he
     /** High on the screen the card opens downward from the head; elsewhere upward from it, as the popup does. */
     fun opensBelow(): Boolean = head().y + lane.size / 2f < lane.heightDp / 2f
 
+    /**
+     * How tall the card may get in an area [height] px high (above the keyboard): its share of it, and opening upward
+     * never so tall that it covers the head, which folds the card and opens it again.
+     */
+    fun cardMaxHeight(below: Boolean, height: Int, density: Density): Int = with(density) {
+        val share = height * ChatHeadDimens.cardMaxHeightFraction
+        val overHead = (head().y.dp - ChatHeadDimens.popupGap).toPx()
+        (if (below) share else minOf(share, overHead)).roundToInt().coerceAtLeast(0)
+    }
+
     /** Where a [card] of this size goes in the [area] (above the keyboard) it is laid out in, in px. */
     fun cardOffset(below: Boolean, card: IntSize, area: IntSize, density: Density): IntOffset = with(density) {
         val at = head()
@@ -182,7 +192,7 @@ private fun cardLayout(anchor: BubbleAnchor, below: Boolean): Modifier {
     return Modifier.layout { measurable, constraints ->
         val area = IntSize(constraints.maxWidth, constraints.maxHeight)
         val maxWidth = bubbleWidth(area.width)
-        val maxHeight = (area.height * ChatHeadDimens.cardMaxHeightFraction).roundToInt().coerceAtLeast(0)
+        val maxHeight = anchor.cardMaxHeight(below, area.height, this)
         val placeable = measurable.measure(Constraints(minWidth = maxWidth, maxWidth = maxWidth, maxHeight = maxHeight))
         layout(area.width, area.height) {
             val size = IntSize(placeable.width, placeable.height)
