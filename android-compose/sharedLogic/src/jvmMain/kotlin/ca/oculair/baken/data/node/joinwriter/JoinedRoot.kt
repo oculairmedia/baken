@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnJournal
 import ca.oculair.baken.core.ffi.ModelProfileBinding
 import ca.oculair.baken.data.controller.node.iroh.replaceAtomically
 import ca.oculair.baken.data.controller.node.iroh.servicecredentials.permitsJoinedGateway

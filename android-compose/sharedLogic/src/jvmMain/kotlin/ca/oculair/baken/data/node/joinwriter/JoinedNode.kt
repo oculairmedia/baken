@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnConnection
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.core.TurnLedgerRegistry
 import java.io.File

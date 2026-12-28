@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnJournal
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.MILLISECONDS

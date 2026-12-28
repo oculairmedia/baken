@@ -16,7 +16,7 @@ import ca.oculair.baken.data.node.core.device.DevicePins
 import ca.oculair.baken.data.node.core.device.GenerationHost
 import ca.oculair.baken.data.node.core.device.JoiningDevice
 import ca.oculair.baken.data.node.core.device.deviceRights
-import ca.oculair.baken.data.node.joinwriter.serveJoinedHolder
+import ca.oculair.baken.data.node.joinwriter.turn.serveJoinedHolder
 import ca.oculair.baken.data.node.scratch.unusedCore
 import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.transport.iroh.bindLoopbackEndpoint

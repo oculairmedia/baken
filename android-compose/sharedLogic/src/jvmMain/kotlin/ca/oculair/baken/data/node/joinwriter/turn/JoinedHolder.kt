@@ -1,5 +1,6 @@
-package ca.oculair.baken.data.node.joinwriter
+package ca.oculair.baken.data.node.joinwriter.turn
 
+import ca.oculair.baken.data.node.joinwriter.JoinedDial
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.carrier.iroh.HolderLink
 import ca.oculair.baken.data.node.carrier.iroh.dialIrohHolderLink
@@ -35,7 +36,9 @@ internal class JoinedProtocols<E, C>(
     ): String = bind { endpoint -> join(endpoint, protocol) { exchange(it) { holder(endpoint) } } }
 }
 
-internal fun joinedIrohDial(device: JoiningDevice, ticket: String, shell: String, executor: HolderExecutor, active: () -> Boolean): JoinedDial =
+internal fun joinedIrohDial(
+    device: JoiningDevice, ticket: String, shell: String, executor: HolderExecutor, active: () -> Boolean,
+): JoinedDial =
     object : JoinedDial {
         override suspend fun connect(protocol: String, exchange: suspend (DeviceJoinChannel) -> String): String =
             connectWithHolder(protocol) { wire, _ -> exchange(wire) }
@@ -46,8 +49,10 @@ internal fun joinedIrohDial(device: JoiningDevice, ticket: String, shell: String
             val key = device.shellKey()
             try {
                 return withDeviceEndpoint(key, ticket) { endpoint, remote ->
-                    val protocols = JoinedProtocols<Endpoint, DeviceJoinChannel>(join = { bound, alpn, use -> dialIrohDeviceJoin(bound, remote, alpn, use) },
-                        holder = { bound -> runJoinedHolder(shell, executor, active) { dialIrohHolderLink(bound, remote, it) } })
+                    val protocols = JoinedProtocols<Endpoint, DeviceJoinChannel>(
+                        join = { bound, alpn, use -> dialIrohDeviceJoin(bound, remote, alpn, use) },
+                        holder = { bound -> runJoinedHolder(shell, executor, active) { dialIrohHolderLink(bound, remote, it) } },
+                    )
                     protocols.connect(protocol, { use -> use(endpoint) }, exchange)
                 }
             } finally {
