@@ -13,7 +13,9 @@ import ca.oculair.baken.data.node.devicejoin.DEVICE_RESUME
 import ca.oculair.baken.data.node.devicejoin.connectDeviceJoin
 import ca.oculair.baken.data.node.devicejoin.serveDeviceJoin
 import java.nio.file.Files
+import kotlin.test.BeforeTest
 import kotlin.test.Test
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -24,8 +26,13 @@ import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.seconds
 
 internal class DeviceJoinIrohLoopbackTest {
+    @BeforeTest
+    fun requireLibrary(): Unit {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run this")
+    }
+
     @Test
-    fun joinsAndResumesWithReopenedJournals() = runBlocking {
+    fun joinsAndResumesWithReopenedJournals(): Unit = runBlocking {
         val root = Files.createTempDirectory("device-join-loopback").toFile()
         val key = ByteArray(32) { 7 }
         val genesis = signGenesisOp(key, GenesisRequest(null, null, ByteArray(16), 0uL))
