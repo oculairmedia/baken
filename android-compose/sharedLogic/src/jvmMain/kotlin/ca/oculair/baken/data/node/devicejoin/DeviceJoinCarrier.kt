@@ -33,7 +33,7 @@ internal suspend fun serveDeviceJoin(
     membership: DeviceJoinHost,
     onActive: () -> Unit = {},
     onClose: () -> Unit = {},
-): String = runDeviceJoin(wire, shell, JoinLifecycle({ onActive() }, onClose, wire::finish)) {
+): String = runDeviceJoin(wire, shell, JoinLifecycle(onActive, onClose, wire::finish)) {
     val session = wire.peer
     val (epoch, proof) = when (wire.protocol) {
         DEVICE_JOIN -> {
@@ -79,9 +79,10 @@ internal suspend fun connectDeviceJoin(
     wire: DeviceJoinChannel,
     shell: String,
     desktop: DeviceJoinDesktop,
-    onActive: suspend () -> Unit,
+    onActive: () -> Unit,
     onClose: () -> Unit,
-): String = runDeviceJoin(wire, shell, JoinLifecycle(onActive, onClose)) {
+    prepare: suspend () -> Unit = {},
+): String = runDeviceJoin(wire, shell, JoinLifecycle(onActive, onClose, prepare = prepare)) {
     val proof = checkedBinding(desktop.binding(wire.peer))
     when (wire.protocol) {
         DEVICE_RESUME -> wire.writeFrame(Json.encodeToString(NodeCoreBinding.serializer(), proof), CONTROL_BYTES)
@@ -105,9 +106,10 @@ internal suspend fun connectDeviceJoin(
 }
 
 private class JoinLifecycle(
-    val onActive: suspend () -> Unit,
+    val onActive: () -> Unit,
     val onClose: () -> Unit,
     val finish: suspend () -> Unit = {},
+    val prepare: suspend () -> Unit = {},
 )
 
 private suspend fun runDeviceJoin(
@@ -130,6 +132,9 @@ private suspend fun runDeviceJoin(
             }
         } ?: "PENDING"
         if (result != "ACTIVE") return@coroutineScope result
+        currentCoroutineContext().ensureActive()
+        if (lost.isCompleted) return@coroutineScope "PENDING"
+        lifecycle.prepare()
         currentCoroutineContext().ensureActive()
         if (lost.isCompleted) return@coroutineScope "PENDING"
         lifecycle.onActive()

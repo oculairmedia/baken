@@ -17,14 +17,14 @@ internal class JoinedConnection(
     private val dial: JoinedDial,
     private val firstProtocol: () -> String,
 ) {
-    suspend fun run(onActive: suspend () -> Unit, onClose: () -> Unit): String = retryPendingDeviceResume { active ->
+    suspend fun run(prepare: suspend () -> Unit, onActive: () -> Unit, onClose: () -> Unit): String = retryPendingDeviceResume { active ->
         val protocol = firstProtocol()
         check(protocol == DEVICE_JOIN || protocol == DEVICE_RESUME)
         dial.connect(protocol) { wire ->
             connectDeviceJoin(wire, shell, device, onActive = {
                 onActive()
                 active()
-            }, onClose = onClose)
+            }, onClose = onClose, prepare = prepare)
         }
     }
 }

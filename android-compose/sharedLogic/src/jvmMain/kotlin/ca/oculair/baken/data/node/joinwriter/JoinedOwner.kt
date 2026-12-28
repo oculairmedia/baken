@@ -59,14 +59,13 @@ internal class JoinedOwner private constructor(
         var started = false
         val joined = JoinedConnection(device, server.pins.shell, dial, store::nextProtocol)
         outcome = runCatching {
-            joined.run(onActive = {
+            joined.run(prepare = {
                 if (!started) {
                     device.committed(root.path.resolve("device").toFile())
                     desktop.start(scope, device)
                     started = true
                 }
-                desktop.active()
-            }, onClose = { if (started) desktop.disconnected() })
+            }, onActive = desktop::active, onClose = { if (started) desktop.disconnected() })
         }.getOrElse { error ->
             if (error !is Exception || error is CancellationException) throw error
             "LOCAL_FAILURE"
@@ -88,16 +87,19 @@ internal class JoinedOwner private constructor(
     }
 
     companion object {
-        fun open(home: Path, server: JoinedServer): JoinedOwner {
-            server.validate()
-            val root = JoinedRoot.open(home, create = Files.notExists(home.resolve(".baken-joined")))
+        fun open(home: Path, server: JoinedServer? = null): JoinedOwner {
+            server?.validate()
+            val create = Files.notExists(home.resolve(".baken-joined"))
+            check(!create || server != null) { "Joined server configuration required" }
+            val root = JoinedRoot.open(home, create = create)
             return runCatching {
                 val store = JoinedOwnerStore(root)
-                JoinedOwner(root, server, store, store.open(server))
+                val (saved, device) = store.open(server)
+                JoinedOwner(root, saved, store, device)
             }.getOrElse { error ->
                 root.close()
                 if (error !is Exception) throw error
-                throw IllegalStateException("Cannot open joined identity; verify saved server configuration and identity files")
+                error("Cannot open joined identity; verify saved server configuration and identity files")
             }
         }
     }

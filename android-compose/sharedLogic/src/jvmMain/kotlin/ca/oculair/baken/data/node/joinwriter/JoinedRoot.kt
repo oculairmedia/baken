@@ -134,7 +134,9 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
                 val file = root.resolve("writer.lock")
                 prepareEntry(file, user, directory = false, create = create)
                 val channel = FileChannel.open(file, WRITE, NOFOLLOW_LINKS)
-                runCatching { JoinedRoot(root, checkNotNull(channel.tryLock()) { "Joined root is already locked" }) }.onFailure { channel.close() }.getOrThrow()
+                runCatching {
+                    JoinedRoot(root, checkNotNull(channel.tryLock()) { "Joined root is already locked" })
+                }.onFailure { channel.close() }.getOrThrow()
             }.onFailure { owners.remove(root) }.getOrThrow()
         }
 

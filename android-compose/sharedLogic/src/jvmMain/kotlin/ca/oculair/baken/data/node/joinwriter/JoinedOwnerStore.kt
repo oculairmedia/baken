@@ -18,7 +18,11 @@ internal class JoinedServer(
     val ticket: String,
     val coreAddress: String,
 ) {
+    fun sameAs(other: JoinedServer) = pins == other.pins && genesis == other.genesis &&
+        ticket == other.ticket && coreAddress == other.coreAddress
+
     fun validate() {
+        require(isJoinHex(pins.shell, 64) && isJoinHex(pins.core, 64)) { "Invalid joined server pins" }
         require(isJoinHex(genesis, 64)) { "Invalid joined genesis" }
         require(ticket.isNotBlank()) { "Missing joined shell ticket" }
         val match = runCatching { parsePeerAddress(coreAddress).nodeId == pins.core }.getOrDefault(false)
@@ -31,7 +35,11 @@ internal class JoinedOwnerStore(private val root: JoinedRoot) {
     private val deviceHome = root.path.resolve("device")
     private val attempted = root.path.resolve("join-attempted").toFile()
 
-    fun open(server: JoinedServer) = if (journal.exists()) reopen(server) else create(server)
+    fun open(server: JoinedServer?): Pair<JoinedServer, JoiningDevice> {
+        if (journal.exists()) return reopen(server)
+        val initial = checkNotNull(server) { "Joined server configuration required" }
+        return initial to create(initial)
+    }
 
     fun nextProtocol(): String {
         if (attempted.exists()) return DEVICE_RESUME
@@ -47,12 +55,14 @@ internal class JoinedOwnerStore(private val root: JoinedRoot) {
         return device
     }
 
-    private fun reopen(server: JoinedServer): JoiningDevice {
+    private fun reopen(server: JoinedServer?): Pair<JoinedServer, JoiningDevice> {
         val saved = Json.decodeFromString(Saved.serializer(), journal.readText())
-        check(Json.encodeToString(JoinedServer.serializer(), saved.server) == Json.encodeToString(JoinedServer.serializer(), server)) {
+        check(server == null || saved.server.sameAs(server)) {
             "Joined server configuration changed"
         }
-        return JoiningDevice.reopen(deviceHome.toFile(), server.pins, server.genesis, saved.device)
+        val pinned = saved.server
+        pinned.validate()
+        return pinned to JoiningDevice.reopen(deviceHome.toFile(), pinned.pins, pinned.genesis, saved.device)
     }
 
     @Serializable
