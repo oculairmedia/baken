@@ -1,6 +1,5 @@
 package ca.oculair.baken.data.node.joinwriter
 
-import ca.oculair.baken.data.node.carrier.iroh.dialIrohDeviceJoin
 import ca.oculair.baken.data.node.core.device.JoiningDevice
 import ca.oculair.baken.data.node.core.runtime.CoreNodeRuntimeBindings
 import java.io.File
@@ -65,17 +64,8 @@ internal class JoinedOwner private constructor(
         begin(newOffer) {
             val bundle = local("Runtime refused") { JoinedBundle.fromInstallation(root, node, entry) }
             val desktop = DesktopRuntime(bundle.desktop(server.coreAddress), bundle.bindings(scope), library)
-            launchConnection(scope, desktop, JoinedDial { protocol, exchange ->
-                val key = local("Joined folder problem") { device.shellKey() }
-                try {
-                    dialIrohDeviceJoin(key, server.ticket, protocol, exchange)
-                } finally {
-                    key.fill(0)
-                }
-            }, {
-                val executor = holderExecutor ?: deferredHolderExecutor(desktop::holderExecutor)
-                runJoinedHolder(device, server.ticket, server.pins.shell, executor)
-            })
+            val executor = holderExecutor ?: deferredHolderExecutor(desktop::holderExecutor)
+            launchConnection(scope, desktop, joinedIrohDial(device, server.ticket, server.pins.shell, executor))
         }
     }
 
@@ -106,19 +96,19 @@ internal class JoinedOwner private constructor(
     }
 
     private fun launchConnection(
-        scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial, openHolder: (suspend () -> Unit)? = null,
+        scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial,
     ) {
         runtime = desktop
         outcome = null
-        connection = scope.launch { runConnection(scope, desktop, dial, openHolder) }
+        connection = scope.launch { runConnection(scope, desktop, dial) }
     }
 
     private suspend fun runConnection(
-        scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial, openHolder: (suspend () -> Unit)?,
+        scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial,
     ) {
         var started = false
         var connected = false
-        val joined = JoinedConnection(device, server.pins.shell, dial, store::nextProtocol, openHolder) {
+        val joined = JoinedConnection(device, server.pins.shell, dial, store::nextProtocol) {
             local("Joined folder problem", store::beforeRedeem)
         }
         report {

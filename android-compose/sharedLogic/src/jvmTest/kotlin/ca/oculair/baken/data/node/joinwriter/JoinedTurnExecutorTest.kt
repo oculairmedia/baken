@@ -23,6 +23,24 @@ import kotlin.test.assertNull
 
 class JoinedTurnExecutorTest {
     @Test
+    fun bothProtocolsShareOneBoundEndpoint() = runBlocking {
+        val endpoint = Any()
+        var binds = 0
+        val visited = mutableListOf<Any>()
+        val transport = JoinedProtocols<Any, Unit>(join = { bound, _, exchange ->
+            visited.add(bound)
+            exchange(Unit)
+        }, holder = { visited.add(it) })
+        val result = transport.connect("resume", bind = { use -> binds++; use(endpoint) }) { _, holder ->
+            holder()
+            "done"
+        }
+        assertEquals("done", result)
+        assertEquals(1, binds)
+        assertEquals(listOf(endpoint, endpoint), visited)
+    }
+
+    @Test
     fun ownerRefusesBeforeExecutorIsAvailable() = runBlocking {
         var delegate: HolderExecutor? = null
         val endpoint = deferredHolderExecutor { delegate }

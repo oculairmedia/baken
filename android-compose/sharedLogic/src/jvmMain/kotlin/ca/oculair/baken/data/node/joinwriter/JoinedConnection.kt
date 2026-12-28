@@ -11,6 +11,10 @@ import ca.oculair.baken.data.node.devicejoin.retryPendingDeviceResume
 
 internal fun interface JoinedDial {
     suspend fun connect(protocol: String, exchange: suspend (DeviceJoinChannel) -> String): String
+
+    suspend fun connectWithHolder(
+        protocol: String, exchange: suspend (DeviceJoinChannel, (suspend () -> Unit)?) -> String,
+    ): String = connect(protocol) { exchange(it, null) }
 }
 
 internal class JoinedConnection(
@@ -18,13 +22,12 @@ internal class JoinedConnection(
     private val shell: String,
     private val dial: JoinedDial,
     private val nextProtocol: () -> String,
-    private val openHolder: (suspend () -> Unit)? = null,
     private val beforeRedeem: () -> Unit,
 ) {
     suspend fun run(prepare: suspend () -> Unit, onActive: () -> Unit, onClose: () -> Unit): String = retryPendingDeviceResume { active ->
         val protocol = nextProtocol()
         check(protocol == DEVICE_JOIN || protocol == DEVICE_RESUME)
-        dial.connect(protocol) { wire ->
+        dial.connectWithHolder(protocol) { wire, openHolder ->
             coroutineScope {
                 var holder: kotlinx.coroutines.Job? = null
                 try {
