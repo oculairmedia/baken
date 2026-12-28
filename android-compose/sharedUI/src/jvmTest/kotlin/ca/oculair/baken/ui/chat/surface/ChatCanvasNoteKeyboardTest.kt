@@ -6,10 +6,16 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -42,11 +48,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ChatCanvasNoteKeyboardTest {
-    @Test
-    fun noteUsesPageKeyboardLiftOnceAndFollowsTyping() = runComposeUiTest {
-        val keyboard = mutableStateOf(0.dp)
+    private fun ComposeUiTest.openNote(keyboard: State<Dp>, initial: String = ""): SemanticsNodeInteraction {
         val port = CompanionTestPort(typing = false)
-        val store = EmptyNote()
+        val store = StoredNote(initial)
         val registry = notebookCanvasViewers(store, store)
         val session = runBlocking {
             CanvasSession.create(InMemoryCanvasDocumentStore(), CanvasCreateOptions(agentId = "agent", canvasId = store.canvas))
@@ -76,8 +80,25 @@ class ChatCanvasNoteKeyboardTest {
             }
         }
         onNodeWithTag("canvas-viewer-note").performClick()
-        val field = onNodeWithTag("notebook-note-markdown")
-        field.performClick()
+        return onNodeWithTag("notebook-note-markdown").performClick()
+    }
+
+    @Test
+    fun firstKeyboardOpenKeepsExistingNoteCursorVisibleWithoutTyping() = runComposeUiTest {
+        val keyboard = mutableStateOf(0.dp)
+        val draft = "\n".repeat(32) + "MMMMMMMMMMMMMMMM"
+        val field = openNote(keyboard, draft)
+        field.performTextInputSelection(TextRange(draft.length)).assertIsFocused()
+        field.assertLastLineVisible()
+        runOnIdle { keyboard.value = 300.dp }
+        assertTrue(field.getUnclippedBoundsInRoot().bottom <= 420.dp)
+        field.assertLastLineVisible()
+    }
+
+    @Test
+    fun noteUsesPageKeyboardLiftOnceAndFollowsTyping() = runComposeUiTest {
+        val keyboard = mutableStateOf(0.dp)
+        val field = openNote(keyboard)
         val original = field.getUnclippedBoundsInRoot()
         runOnIdle { keyboard.value = 300.dp }
         val raised = field.getUnclippedBoundsInRoot()
@@ -100,12 +121,12 @@ class ChatCanvasNoteKeyboardTest {
         assertTrue(ink, "the final nonblank line must be visible near the foot of the editor")
     }
 
-    private class EmptyNote : CanvasNotebookIdentity, NotebookNoteBackend {
+    private class StoredNote(private val initial: String) : CanvasNotebookIdentity, NotebookNoteBackend {
         val canvas = CanvasId("keyboard-test")
         private val id = NotebookDocumentId("00112233445566778899aabbccddeeff")
         override suspend fun notebookOf(canvasId: CanvasId) = id
         override suspend fun canvasOf(notebook: NotebookDocumentId) = canvas
-        override suspend fun load(id: NotebookDocumentId) = NotebookNoteLoad.Found(NotebookNoteSnapshot(id, "Plan", ""))
+        override suspend fun load(id: NotebookDocumentId) = NotebookNoteLoad.Found(NotebookNoteSnapshot(id, "Plan", initial))
         override suspend fun save(id: NotebookDocumentId, expected: String, replacement: String) =
             NotebookNoteSave.Saved(NotebookNoteSnapshot(id, "Plan", replacement))
         override suspend fun flush(applied: NotebookNoteSnapshot) = NotebookNoteSave.Saved(applied)
