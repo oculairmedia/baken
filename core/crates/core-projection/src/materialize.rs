@@ -447,10 +447,20 @@ pub fn install_preserving(
 
 fn publish_exclusive(from: &Path, to: &Path) -> io::Result<()> {
     if from.is_dir() {
-        std::fs::create_dir(to)?;
-        for entry in std::fs::read_dir(from)? {
-            let entry = entry?;
-            publish_exclusive(&entry.path(), &to.join(entry.file_name()))?;
+        // A crash must not leave a partly copied repository at the live path.
+        // Renaming a directory cannot replace a nonempty directory or a file.
+        if to.try_exists()? {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        if let Err(error) = std::fs::rename(from, to) {
+            if error.kind() != io::ErrorKind::CrossesDevices {
+                return Err(error);
+            }
+            let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+            let private = tempfile::tempdir_in(crate::native::directory(parent)?)?;
+            let staged = private.path().join("repository");
+            copy_repository(from, &staged)?;
+            std::fs::rename(staged, to)?;
         }
         return Ok(());
     }
@@ -468,6 +478,20 @@ fn publish_exclusive(from: &Path, to: &Path) -> io::Result<()> {
     tmp.as_file().sync_all()?;
     tmp.persist_noclobber(dest).map_err(|e| e.error)?;
     Ok(())
+}
+
+fn copy_repository(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::create_dir(to)?;
+    for child in std::fs::read_dir(from)? {
+        let child = child?;
+        let dest = to.join(child.file_name());
+        if child.file_type()?.is_dir() {
+            copy_repository(&child.path(), &dest)?;
+        } else {
+            publish_exclusive(&child.path(), &dest)?;
+        }
+    }
+    sync_directory(to)
 }
 
 fn install_using(

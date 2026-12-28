@@ -117,3 +117,37 @@ impl Displaced {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interrupted_retirement_preserves_both_generations() {
+        let tmp = tempfile::tempdir().expect("root");
+        let root = tmp.path().join("late-writes");
+        let live = tmp.path().join("record");
+        let mut copies = Vec::new();
+        for body in ["after scan", "after retry"] {
+            fs::write(&live, body).expect("writer");
+            let mut retired = Displaced {
+                root: root.clone(),
+                snapshot: None,
+                folder: None,
+                paths: Vec::new(),
+            };
+            retired.retire("agents/a.json", &live).expect("retire");
+            copies.push(
+                retired
+                    .folder
+                    .expect("durable folder")
+                    .join("agents/a.json"),
+            );
+        }
+        assert_eq!(fs::read_to_string(&copies[0]).expect("first"), "after scan");
+        assert_eq!(
+            fs::read_to_string(&copies[1]).expect("second"),
+            "after retry"
+        );
+    }
+}
