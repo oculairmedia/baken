@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalPanelBehindBar
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.TransformOrigin
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.CardClip
@@ -48,6 +49,7 @@ internal fun TravellingComposer(frame: ChatSurfaceFrame, morph: SurfaceMorph, fo
         LocalCompanionLayer provides CompanionLayer.Page,
         LocalComposerCompanion provides ((page || morph.morphing) && LocalComposerCompanion.current),
         LocalBarTravel provides morph.fraction,
+        LocalPanelBehindBar provides remember(anchors) { { anchors.panel() } },
     ) {
         ComposerOverlay(anchors, morph, foot, folded, panel?.let { panelEndpoint(it, keyboard, morph) }) {
             ComposerPanel(frame, frame.mode, Modifier.fillMaxWidth())
