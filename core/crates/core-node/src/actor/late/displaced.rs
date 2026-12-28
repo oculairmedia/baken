@@ -23,11 +23,11 @@ pub(in crate::actor) struct Displaced {
 impl Displaced {
     pub(in crate::actor) fn new<S: Store + 'static>(
         inner: &Inner<S>,
-        id: LogId,
-        open: &str,
+        opening: (LogId, &str),
         materialized: &core_projection::Materialized,
         line: &[(core_log::Pos, Payload)],
     ) -> Result<Self, NodeError> {
+        let (id, open) = opening;
         let snapshot = sealed(inner, id, true).map_err(|e| NodeError::Refused(e.to_string()))?;
         let mut canonical = Snapshot::empty();
         canonical.manifest.clone_from(&materialized.manifest);
@@ -47,8 +47,7 @@ impl Displaced {
             known.entry(repo.clone()).or_default();
         }
         Ok(Self::for_open(
-            &root(&inner.config.data_dir, id),
-            open,
+            root(&inner.config.data_dir, id).join(format!("displaced-{open}")),
             snapshot,
             canonical,
             known,
@@ -56,8 +55,7 @@ impl Displaced {
     }
 
     fn for_open(
-        root: &Path,
-        open: &str,
+        folder: PathBuf,
         snapshot: Option<Snapshot>,
         canonical: Snapshot,
         known: Objects,
@@ -66,7 +64,7 @@ impl Displaced {
             snapshot,
             canonical,
             known,
-            folder: root.join(format!("displaced-{open}")),
+            folder,
         }
     }
 
@@ -179,6 +177,16 @@ impl Displaced {
         if !self.folder.try_exists()? {
             return Ok(());
         }
+        for version in self.versions()? {
+            self.remove_matching_versions(&version)?;
+        }
+        if self.prune_empty()? {
+            return Ok(());
+        }
+        self.merge_into_epoch_report()
+    }
+
+    fn versions(&self) -> io::Result<Vec<PathBuf>> {
         let mut versions = vec![self.folder.clone()];
         let more = self.folder.join("versions");
         if more.try_exists()? {
@@ -189,48 +197,64 @@ impl Displaced {
                 }
             }
         }
-        for version in versions {
-            for relative in self
-                .canonical
-                .manifest
-                .iter()
-                .map(|m| &m.path)
-                .chain(self.known.keys())
-            {
-                let path = layout::to_native(&version, relative);
-                if path.try_exists()?
-                    && (self.matches(&self.canonical, relative, &path)
-                        || self
-                            .snapshot
-                            .as_ref()
-                            .is_some_and(|old| self.matches(old, relative, &path)))
-                {
-                    if path.is_dir() {
-                        fs::remove_dir_all(path)?;
-                    } else {
-                        fs::remove_file(path)?;
-                    }
-                }
-            }
+        Ok(versions)
+    }
+
+    fn remove_matching_versions(&self, version: &Path) -> io::Result<()> {
+        for relative in self
+            .canonical
+            .manifest
+            .iter()
+            .map(|m| &m.path)
+            .chain(self.known.keys())
+        {
+            let path = layout::to_native(version, relative);
+            self.remove_matching_version(relative, &path)?;
         }
-        if self.prune_empty()? {
+        Ok(())
+    }
+
+    fn remove_matching_version(&self, relative: &str, path: &Path) -> io::Result<()> {
+        if !path.try_exists()? {
             return Ok(());
         }
+        if !self.matches_saved_state(relative, path) {
+            return Ok(());
+        }
+        if path.is_dir() {
+            fs::remove_dir_all(path)
+        } else {
+            fs::remove_file(path)
+        }
+    }
+
+    fn matches_saved_state(&self, relative: &str, path: &Path) -> bool {
+        self.matches(&self.canonical, relative, path)
+            || self
+                .snapshot
+                .as_ref()
+                .is_some_and(|old| self.matches(old, relative, path))
+    }
+
+    fn merge_into_epoch_report(&self) -> io::Result<()> {
         let Some(snapshot) = &self.snapshot else {
             return Ok(());
         };
         let root = self.folder.parent().ok_or(io::ErrorKind::InvalidInput)?;
         let prefix = format!("epoch-{}-", snapshot.epoch);
-        if let Some(report) = fs::read_dir(root)?.flatten().find(|e| {
+        let report = fs::read_dir(root)?.flatten().find(|e| {
             e.file_name().to_string_lossy().starts_with(&prefix)
                 && e.path().join("manifest.json").is_file()
-        }) && let Some(name) = self.folder.file_name()
-            && fs::rename(&self.folder, report.path().join(name)).is_ok()
-        {
-            sync_directory(&report.path())?;
-            sync_directory(root)?;
+        });
+        let Some(report) = report else { return Ok(()) };
+        let Some(name) = self.folder.file_name() else {
+            return Ok(());
+        };
+        if fs::rename(&self.folder, report.path().join(name)).is_err() {
+            return Ok(());
         }
-        Ok(())
+        sync_directory(&report.path())?;
+        sync_directory(root)
     }
 }
 
@@ -240,10 +264,10 @@ fn empty_except_marker(root: &Path, dir: &Path) -> io::Result<bool> {
         if root == dir && item.file_name() == "manifest.json" {
             continue;
         }
-        if !item.file_type()?.is_dir()
-            || item.file_name() == ".git"
-            || !empty_except_marker(root, &item.path())?
-        {
+        if !item.file_type()?.is_dir() || item.file_name() == ".git" {
+            return Ok(false);
+        }
+        if !empty_except_marker(root, &item.path())? {
             return Ok(false);
         }
     }
@@ -261,7 +285,12 @@ mod tests {
             sha256: core_log::hashes::sha256(b"new"),
             len: 3,
         });
-        Displaced::for_open(root, "open", None, canonical, BTreeMap::new())
+        Displaced::for_open(
+            root.join("displaced-open"),
+            None,
+            canonical,
+            BTreeMap::new(),
+        )
     }
 
     #[test]

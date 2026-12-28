@@ -83,8 +83,7 @@ pub(super) fn install_pending<S: Store + 'static>(
     let log = AgentLog::new(log_id, &judge);
     let displaced = super::late::Displaced::new(
         inner,
-        log_id,
-        &hex::encode(intent.open.as_bytes()),
+        (log_id, &hex::encode(intent.open.as_bytes())),
         &materialized,
         &intent.line,
     )?;
