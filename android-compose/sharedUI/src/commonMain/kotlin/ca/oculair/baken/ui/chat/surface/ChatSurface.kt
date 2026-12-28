@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
+import ca.oculair.baken.ui.theme.LocalReducedMotion
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.interaction.InteractionSource
 import ca.oculair.baken.ui.chat.media.LocalMediaPlaybackCoordinator
@@ -840,6 +842,13 @@ private fun DockedA2uiStack(frame: ChatSurfaceFrame) {
 
 @Composable
 internal fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: Modifier) {
+    if ("beam" in LocalDrawAttributionOff.current) {
+        CompositionLocalProvider(LocalReducedMotion provides true) { ComposerPanelContent(frame, mode, modifier) }
+    } else ComposerPanelContent(frame, mode, modifier)
+}
+
+@Composable
+private fun ComposerPanelContent(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: Modifier) {
     val actions = holderActions(frame.session, frame.holder)
     ChatComposerPanel(
         inputs = ComposerInputs(

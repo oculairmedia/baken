@@ -61,6 +61,9 @@ class UnattendedPerfRun(private val report: Path?) {
     val timelineProbe: ((LazyListState) -> Unit)? = if (report == null) null else { state -> timeline.value = state }
 
     private val diagnostic = report != null && System.getProperty(DRAW_PROPERTY) == "true"
+    val disabledDrawCandidates = if (diagnostic) {
+        System.getProperty("letta.desktop.perfDrawOff").orEmpty().split(',').map(String::trim).filter(String::isNotEmpty).toSet()
+    } else emptySet()
 
     private suspend fun runDrawPhases(output: PerfReport, targets: PerfTargets) {
         val session = PerfSession(output, targets, timeline)

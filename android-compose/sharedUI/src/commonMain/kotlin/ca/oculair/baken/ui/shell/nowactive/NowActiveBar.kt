@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.nowactive
 
+import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import ca.oculair.baken.data.chat.stop.ChatStop
 
 import androidx.compose.animation.core.RepeatMode
@@ -190,6 +191,7 @@ private fun statusColor(status: NowActiveStatus): Color =
 
 @Composable
 private fun StatusDot(status: NowActiveStatus) {
+    if ("nowactive" in LocalDrawAttributionOff.current) return
     val transition = rememberInfiniteTransition(label = "nowActiveDot")
     val alpha by transition.animateFloat(
         initialValue = 0.35f,

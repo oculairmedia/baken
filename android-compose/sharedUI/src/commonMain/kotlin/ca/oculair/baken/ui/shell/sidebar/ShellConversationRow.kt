@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.sidebar
 
+import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.ui.semantics.Role
 import ca.oculair.baken.ui.shell.tokens.ShellDimens
 import ca.oculair.baken.ui.icons.LettaIcons
@@ -333,6 +334,7 @@ private fun conversationIconColor(thinking: Boolean, selected: Boolean): Color =
  */
 @Composable
 private fun thinkingPulseAlpha(): Float {
+    if ("sidebar" in LocalDrawAttributionOff.current) return 1f
     if (LocalReducedMotion.current) return 1f
     val pulse by rememberInfiniteTransition(label = "convThinking").animateFloat(
         initialValue = PULSE_MIN_ALPHA,

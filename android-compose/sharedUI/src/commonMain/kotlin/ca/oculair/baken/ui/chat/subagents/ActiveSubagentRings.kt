@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.subagents
 
+import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -188,7 +189,7 @@ private fun ActivityRing(
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
 ) {
-    val reducedMotion = LocalReducedMotion.current
+    val reducedMotion = LocalReducedMotion.current || "rings" in LocalDrawAttributionOff.current
     val ringState = subagent.ringState(now)
     val color = ringColor(ringState)
 

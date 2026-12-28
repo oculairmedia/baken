@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop
 
+import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -87,7 +88,9 @@ internal fun LettaDesktopApp(
             DesktopWorkspaceFileViewerHost(context.core.chatScope, workingDirectory) {
                 // Boards register where the canvas_* tools look and open by id for canvas modules; the header hoists into the title bar.
                 val header = DesktopShellHeader(rememberDesktopShellHeader(context, frame), onHeaderChromeChange)
-                CompositionLocalProvider(LocalTimelineListProbe provides perfRun.timelineProbe) {
+                CompositionLocalProvider(LocalTimelineListProbe provides perfRun.timelineProbe,
+                    LocalDrawAttributionOff provides perfRun.disabledDrawCandidates,
+                ) {
                     DesktopShellWindowContent(context, frame, header, perfRun.drawProbe)
                 }
             }

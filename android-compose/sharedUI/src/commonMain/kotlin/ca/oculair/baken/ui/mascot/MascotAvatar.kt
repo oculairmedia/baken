@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.mascot
 
+import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import ca.oculair.baken.ui.mascot.motion.LocalSeatAppearance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -418,6 +419,6 @@ internal fun MascotAvatar(
         modifier = modifier.size(size).clip(avatarShape(cornerRadius)).clickableIfSet(onClick),
         contentAlignment = Alignment.Center,
     ) {
-        MascotInPlace(agentId, identity, size = size * overscale, live = live)
+        MascotInPlace(agentId, identity, size = size * overscale, live = live && "mascot" !in LocalDrawAttributionOff.current)
     }
 }

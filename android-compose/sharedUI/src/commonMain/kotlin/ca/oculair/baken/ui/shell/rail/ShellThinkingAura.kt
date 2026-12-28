@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.rail
 
+import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -45,6 +46,7 @@ internal fun ShellThinkingAura(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.small,
 ) {
+    if ("aura" in LocalDrawAttributionOff.current) return
     val breath = auraBreath()
     // Read in the layer, not in composition: the breath redraws the glow without recomposing the rail.
     val glow = Modifier

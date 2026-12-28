@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat
 
+import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -69,7 +70,7 @@ internal fun AgentOrb(
     val shape = agentOrbShape(cornerRadius)
     // With an identity in MascotIdentityRegistry and a renderer in LocalMascotHost, the orb IS
     // the mascot (one shared scene per agent when [live] is true); the gradient stands in otherwise.
-    MascotAvatar(agentId = agentId, size = size, modifier = modifier, cornerRadius = cornerRadius, onClick = onClick, live = live) {
+    MascotAvatar(agentId = agentId, size = size, modifier = modifier, cornerRadius = cornerRadius, onClick = onClick, live = live && "orb" !in LocalDrawAttributionOff.current) {
         Box(
             // clip BEFORE clickable so the hover/press indication follows the orb's
             // rounded shape instead of a rectangle. onClick is applied here (not by

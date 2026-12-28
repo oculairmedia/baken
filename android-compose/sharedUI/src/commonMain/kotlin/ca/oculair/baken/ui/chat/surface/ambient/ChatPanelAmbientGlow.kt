@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.ambient
 
+import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOutCubic
@@ -189,6 +190,7 @@ internal fun ChatPanelAmbientGlow(
     placement: AmbientGlowPlacement,
     modifier: Modifier = Modifier,
 ) {
+    if ("glow" in LocalDrawAttributionOff.current) return
     val reducedMotion = LocalReducedMotion.current
     // Outside the visible gate: the glow comes and goes with every run, its compiled shader stays.
     val shaders = LocalAmbientGlowShaders.current ?: rememberAmbientGlowShaders()

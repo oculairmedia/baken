@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.timeline
 
+import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -94,7 +95,7 @@ internal fun ThinkingStatusText(
 
 @Composable
 private fun rememberThinkingSweep(): () -> Float {
-    if (LocalReducedMotion.current) return { 0f }
+    if (LocalReducedMotion.current || "timeline" in LocalDrawAttributionOff.current) return { 0f }
     val transition = rememberInfiniteTransition(label = "thinkingSweep")
     val phase = transition.animateFloat(
         initialValue = 0f,
