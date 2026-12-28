@@ -198,6 +198,28 @@ pub enum PlaceMessage {
         /// The refusal's bounded list (A1-10). Omitted when empty.
         detail: Vec<String>,
     },
+    /// 15: ask the peer to close or lift its own drain gate.
+    DrainRequest {
+        /// Fresh requester challenge.
+        nonce: u64,
+        /// Close when true, lift when false.
+        set: bool,
+    },
+    /// 16: authenticated snapshot taken after applying a drain request.
+    DrainStatement {
+        /// Echo of the requester challenge.
+        nonce: u64,
+        /// Local holdings.
+        held: u64,
+        /// Locally open transfers.
+        open: u64,
+        /// Placements still unresolved.
+        unresolved: u64,
+        /// Sole membership head at the snapshot.
+        membership_head: [u8; 32],
+        /// Durable generation of the member's gate.
+        gate_epoch: u64,
+    },
 }
 
 /// Why a frame does not decode.
@@ -273,6 +295,8 @@ impl PlaceMessage {
             Self::Fenced(_) => 12,
             Self::MoveCheck { .. } => 13,
             Self::MoveCheckResult { .. } => 14,
+            Self::DrainRequest { .. } => 15,
+            Self::DrainStatement { .. } => 16,
         }
     }
 
@@ -343,6 +367,29 @@ impl PlaceMessage {
                 put(2, Value::Bool(*refs_mismatch));
             }
             Self::Commit { seal, .. } => put(1, Value::Bytes(seal.clone())),
+            Self::DrainRequest { nonce, set } => {
+                put(1, Value::Uint(*nonce));
+                put(2, Value::Bool(*set));
+            }
+            Self::DrainStatement {
+                nonce,
+                held,
+                open,
+                unresolved,
+                membership_head,
+                gate_epoch,
+            } => {
+                for (key, value) in [
+                    (1, *nonce),
+                    (2, *held),
+                    (3, *open),
+                    (4, *unresolved),
+                    (6, *gate_epoch),
+                ] {
+                    put(key, Value::Uint(value));
+                }
+                put(5, bytes(membership_head));
+            }
             Self::ClaimRequest { .. }
             | Self::ClaimVote { .. }
             | Self::Fenced(_)
@@ -539,6 +586,23 @@ impl PlaceMessage {
             },
             11 => Self::ClaimRefused { reason: f.text(1)? },
             kind @ (13 | 14) => f.check_message(kind)?,
+            15 => {
+                let Value::Bool(set) = f.get(2)? else {
+                    return Err(PlaceWireError::Field(2));
+                };
+                Self::DrainRequest {
+                    nonce: f.uint(1)?,
+                    set: *set,
+                }
+            }
+            16 => Self::DrainStatement {
+                nonce: f.uint(1)?,
+                held: f.uint(2)?,
+                open: f.uint(3)?,
+                unresolved: f.uint(4)?,
+                membership_head: f.bytes32(5)?,
+                gate_epoch: f.uint(6)?,
+            },
             _ => Self::Fenced(FencedReport {
                 log_id: LogId::from_bytes(f.bytes32(1)?),
                 epoch: f.epoch(2)?,
@@ -584,7 +648,8 @@ impl Fields<'_> {
     fn message_kind(&self) -> Result<u64, PlaceWireError> {
         let kind = self.uint(0)?;
         let allowed: u64 = match kind {
-            1 | 4 | 6 => 2,
+            1 | 4 | 6 | 15 => 2,
+            16 => 6,
             2 => 5,
             3 | 5 | 7 | 8 | 10 | 11 => 1,
             9 | 13 => 4,

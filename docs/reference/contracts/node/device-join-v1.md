@@ -151,7 +151,8 @@ revocation denies service immediately even if this strands an agent; require own
 
 A local drain gate excludes new local move admission and survives restart. Local records can
 prove blockers, but an empty replica (even with the peer online) does not prove emptiness;
-unseen logs or moves on other nodes require a coordinated proof before normal revoke.
+normal revoke requires an authenticated, nonce-bound zero-obligation statement at the same
+membership head from the member with its durable gate closed.
 
 Under placement and slot exclusion recheck empty, persist RETIRING tombstone, withdraw sessions,
 remove transport grant and sign owner revoke referencing current history. REVOKE_PENDING blocks

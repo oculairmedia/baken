@@ -160,3 +160,101 @@ async fn self_drain_rejects_creation_but_allows_evacuating_a_holder() {
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn empty_member_attests_and_rejects_moves_until_lifted() {
+    use core_node::{DrainStatus, NodeError};
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let target = b.node.id();
+    let first = a
+        .node
+        .drain_member(target, tokio::time::Instant::now() + Duration::from_secs(2))
+        .await
+        .expect("drain");
+    assert!(matches!(first, DrainStatus::Drained { gate_epoch: 1, .. }));
+    assert_eq!(
+        a.node
+            .drain_member(target, tokio::time::Instant::now() + Duration::from_secs(2))
+            .await
+            .expect("repeat"),
+        first
+    );
+    assert_eq!(
+        b.node.create_agent(&AgentId::new("blocked")).await,
+        Err(NodeError::Refused("member_draining".into()))
+    );
+    assert_eq!(
+        a.node.agent(&agent).move_to(target, options).await,
+        Err(NodeError::Refused("member_draining".into()))
+    );
+    a.node.lift_drain(target).await.expect("remote lift");
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(target, options)
+        .await
+        .expect("move after lift");
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn drain_reports_holdings_until_the_member_empties() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    a.host.finish_turn();
+    let target = b.node.id();
+    a.node
+        .agent(&agent)
+        .move_to(target, options)
+        .await
+        .expect("move out");
+    gate_reads(&a.node, &agent, Gate::NotHolder, "replicate move out").await;
+    let deadline = || tokio::time::Instant::now() + Duration::from_secs(2);
+    assert!(matches!(
+        a.node
+            .drain_member(target, deadline())
+            .await
+            .expect("drain"),
+        core_node::DrainStatus::Blocked { held: 1, .. }
+    ));
+    a.node
+        .request_move(&agent, a.node.id())
+        .await
+        .expect("evacuate");
+    gate_reads(&b.node, &agent, Gate::NotHolder, "replicate return").await;
+    assert!(matches!(
+        a.node
+            .drain_member(target, deadline())
+            .await
+            .expect("drain"),
+        core_node::DrainStatus::Drained { .. }
+    ));
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unavailable_and_non_admin_peers_cannot_supply_drain_proof() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, _, _) = holder_with_a_turn_in_flight(temp.path()).await;
+    let deadline = || tokio::time::Instant::now() + Duration::from_secs(2);
+    assert_eq!(
+        b.node
+            .drain_member(a.node.id(), deadline())
+            .await
+            .expect("non-admin"),
+        core_node::DrainStatus::Unknown
+    );
+    assert_eq!(
+        a.node
+            .drain_member(key(9).node_id(), deadline())
+            .await
+            .expect("offline"),
+        core_node::DrainStatus::Unknown
+    );
+    a.host.finish_turn();
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}

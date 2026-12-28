@@ -759,7 +759,9 @@ fn on_coordination_message(world: &Rc<World>, name: u8, peer: NodeId, message: P
         | PlaceMessage::MoveRequest { .. }
         | PlaceMessage::Fenced(_)
         | PlaceMessage::MoveCheck { .. }
-        | PlaceMessage::MoveCheckResult { .. } => {}
+        | PlaceMessage::MoveCheckResult { .. }
+        | PlaceMessage::DrainRequest { .. }
+        | PlaceMessage::DrainStatement { .. } => {}
         _ => unreachable!("transfer messages are dispatched separately"),
     }
 }
