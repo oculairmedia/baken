@@ -563,11 +563,25 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
+    /// Whether an interrupted recovery is still pending. Nothing else runs before it is done.
+    async fn resume_when_due(&mut self) -> bool {
+        let Some(due) = self.resume_due else {
+            return false;
+        };
+        if self.now() >= due {
+            self.resume().await;
+        }
+        true
+    }
+
+    async fn retry_due_install(&mut self) {
+        if self.late_retry_ms.is_none() && self.install_retry.ready(self.now()) {
+            self.retry_install().await;
+        }
+    }
+
     async fn on_tick(&mut self) {
-        if let Some(due) = self.resume_due {
-            if self.now() >= due {
-                self.resume().await;
-            }
+        if self.resume_when_due().await {
             return;
         }
         self.tick_moves().await;
@@ -580,9 +594,7 @@ impl<S: Store + 'static> Actor<S> {
             self.advance_probe().await;
         } else if self.holder.is_none() && self.target.is_none() {
             if self.pending_install {
-                if self.late_retry_ms.is_none() && self.install_retry.ready(self.now()) {
-                    self.retry_install().await;
-                }
+                self.retry_due_install().await;
             } else {
                 self.consider_failover().await;
             }
