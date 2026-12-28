@@ -30,7 +30,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -84,6 +87,48 @@ class FeedSplitRunTest {
         assertEquals(host.journal.epoch, source.cursor?.epoch)
         assertEquals(before, source.rows.value)
         before.forEachIndexed { index, row -> assertSame(row, source.rows.value[index]) }
+    }
+
+    @Test
+    fun richerToolCallKeepsItsTimeAcrossHeldReopen() = runTest {
+        val host = RouterFeedHost(backgroundScope)
+        val phone = host.device("held")
+        val link = object : FeedLink by phone, FeedBackend {
+            override val feeds = HeldFeeds(backgroundScope)
+            override val backend = "host"
+        }
+        val writer = host.journal.writerFor(conv, TurnName("cm-main"))
+        writer.append(prompt("main"))
+        writer.append(call("{}"))
+        val factory = checkNotNull(FeedTimelineSource.rowsFor(link, conv.agent, conv.conversation))
+        val firstScope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+        val first = factory(firstScope)
+        advanceTimeBy(100)
+        val shown = checkNotNull(first.value).first().messagesInOrder().single().timestamp
+        writer.append(call("{\"count\":42}"))
+        writer.close(true)
+        advanceTimeBy(100)
+        val complete = checkNotNull(first.value).first()
+        val message = complete.messagesInOrder().single()
+        assertTrue(checkNotNull(message.toolCalls).single().arguments.contains("42"))
+        assertEquals(shown, message.timestamp)
+        firstScope.cancel()
+        runCurrent()
+        host.restart()
+        val reopened = factory(backgroundScope)
+        assertSame(complete, checkNotNull(reopened.value).first())
+        val reads = host.reads.size
+        advanceTimeBy(100)
+        assertTrue(host.reads.size > reads)
+        assertSame(complete, checkNotNull(reopened.value).first())
+    }
+
+    private fun call(arguments: String) = event("tool_call_message", "tool") {
+        put("tool_call", buildJsonObject {
+            put("tool_call_id", "count")
+            put("name", "Count")
+            put("arguments", arguments)
+        })
     }
 
     private suspend fun TestScope.recover(another: Boolean): Int {
