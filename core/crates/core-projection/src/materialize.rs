@@ -738,3 +738,17 @@ mod copy_tests {
         fs::set_permissions(to, writable).expect("allow target cleanup");
     }
 }
+
+#[cfg(test)]
+mod displacement_tests {
+    use super::*;
+    #[test]
+    fn publication_never_replaces_a_recreated_path(){
+        let temp=tempfile::tempdir().expect("temp");
+        let source=temp.path().join("stage");let destination=temp.path().join("live");
+        std::fs::write(&source,b"canonical").expect("stage");
+        std::fs::write(&destination,b"late").expect("late");
+        assert!(publish_exclusive(&source,&destination).is_err());
+        assert_eq!(std::fs::read(destination).expect("read"),b"late");
+    }
+}

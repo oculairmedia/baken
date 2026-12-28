@@ -346,3 +346,21 @@ async fn long_paths_survive_staging_install_late_scan_and_return() {
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+#[tokio::test(flavor="multi_thread",worker_threads=2)]
+async fn unreachable_memory_objects_survive_return(){
+ use core_projection::GitBackend as _;
+ let temp=tempfile::tempdir().expect("temp");
+ let(a,b,agent,options)=holder_with_a_turn_in_flight(temp.path()).await;
+ a.host.finish_turn();a.node.agent(&agent).move_to(b.node.id(),options).await.expect("move");
+ gate_reads(&b.node,&agent,Gate::Active,"B active").await;
+ let path=layout::checked_memory_repo(&a.backend,agent.as_str()).expect("path").expect("repo");
+ let chain=core_projection::testing::chain(agent.as_str(),None,&[CommitSpec{message:"index only".into(),files:BTreeMap::from([("late.md".into(),"unpublished".into())]),time:123}]);
+ Gitoxide.write_objects(&path,&chain.objects).expect("loose");
+ b.node.agent(&agent).move_to(a.node.id(),options).await.expect("return");
+ gate_reads(&a.node,&agent,Gate::Active,"A active").await;
+ let saved=folders(&a.node,&agent);
+ let repo=layout::memfs_repo_of(&a.backend,agent.as_str()).expect("repo");
+ assert!(saved.iter().any(|dir|Gitoxide.objects_since(&layout::to_native(Path::new(dir),&repo),&chain.commits,&|_|false).is_ok()));
+ a.node.shutdown().await;b.node.shutdown().await;
+}
