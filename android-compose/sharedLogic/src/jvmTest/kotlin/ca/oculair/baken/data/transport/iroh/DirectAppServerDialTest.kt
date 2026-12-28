@@ -20,7 +20,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -54,6 +58,40 @@ class DirectAppServerDialTest {
     fun tearDown() {
         scope.cancel()
         server?.stop(0, 0)
+    }
+
+    @Test
+    fun closingDialStopsItsRetryScopeWithoutCancellingCaller() = runBlocking {
+        val port = startStockServer()
+        val router = ca.oculair.baken.data.controller.node.iroh.AdminRpcRouter()
+        val dial = openDirectAppServerDial(
+            target = AppServerWebSocketDial(
+                serverUrl = "ws://127.0.0.1:$port",
+                bearerToken = "lease-token",
+                readiness = AppServerReadinessExpectation.LocalBackend,
+            ),
+            scope = scope,
+            router = { _, _ -> router },
+        )
+        val retryScope = checkNotNull(router.discoveryScope)
+        val started = CompletableDeferred<Unit>()
+        val running = retryScope.launch {
+            started.complete(Unit)
+            awaitCancellation()
+        }
+        try {
+            withTimeout(TIMEOUT) { started.await() }
+        } finally {
+            dial.close("test")
+        }
+        withTimeout(TIMEOUT) { running.join() }
+        assertTrue(running.isCancelled)
+        val startedAfterClose = AtomicInteger()
+        val pending = retryScope.launch { startedAfterClose.incrementAndGet() }
+        withTimeout(TIMEOUT) { pending.join() }
+        assertTrue(pending.isCancelled)
+        assertEquals(0, startedAfterClose.get())
+        assertTrue(scope.isActive)
     }
 
     @Test

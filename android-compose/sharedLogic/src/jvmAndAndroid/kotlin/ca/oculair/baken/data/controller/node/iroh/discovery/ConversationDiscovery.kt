@@ -2,14 +2,23 @@ package ca.oculair.baken.data.controller.node.iroh.discovery
 
 import ca.oculair.baken.data.controller.node.listcache.HeldListCache
 import java.io.File
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+
+private typealias DiscoveryMillis = Long
+private typealias DiscoveryWarning = (String, Int, Boolean) -> Unit
+private typealias DiscoveryRetrieve = suspend (String, Long) -> Boolean
 
 /**
  * Primes records created by other local-backend processes before either kind of held list is served.
@@ -21,16 +30,19 @@ internal class ConversationDiscovery(
     val heldList: HeldListCache?,
     private val decodeId: (String) -> String?,
     private val onPrimed: suspend (String, String?) -> Unit = { _, _ -> },
-    private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
+    private val retryScope: () -> CoroutineScope? = { null },
+    private val onRetryDeferred: (String, Long) -> Unit = { _, _ -> },
+    private val clock: DiscoveryClock = monotonicDiscoveryClock(),
 ) {
     private val scanning = Mutex()
     private val known = mutableSetOf<String>()
     private val pending = ArrayDeque<String>()
+    private val retries = DiscoveryRetries(clock)
     /** Ids on disk at the first successful directory read; null until that read. */
     private var baseline: Set<String>? = null
-    private var lastScanAt: Long? = null
+    private var lastScanAt: DiscoveryMillis? = null
     private var directoryMtime: Long? = null
-    private var directoryReadAt: Long? = null
+    private var directoryReadAt: DiscoveryMillis? = null
 
     /** Remember raw server rows, prior to the caller's output scope and page filters. */
     fun remember(rows: JsonArray) {
@@ -46,107 +58,148 @@ internal class ConversationDiscovery(
      */
     suspend fun prime(
         authenticated: Boolean,
-        warn: (String, Int, Boolean) -> Unit,
-        retrieve: suspend (String, Long) -> Boolean,
+        warn: DiscoveryWarning,
+        retrieve: DiscoveryRetrieve,
     ) {
         if (!authenticated || !scanning.tryLock()) return
-        try {
+        val retry = try {
             pass(warn, retrieve)
+        } finally {
+            scanning.unlock()
+        }
+        if (retry != null) retryScope()?.launch { retryOne(retry, warn, retrieve) }
+    }
+
+    private suspend fun pass(warn: DiscoveryWarning, retrieve: DiscoveryRetrieve): String? {
+        val now = clock()
+        if (lastScanAt?.let { now - it < MIN_INTERVAL_MS } == true) return null
+        lastScanAt = now
+        refreshPending(now, warn)
+        pending.removeAll { isKnown(it) }
+        retries.forgetKnown(::isKnown)
+        val retry = retries.next(now)
+        primePending(now, retrieve)
+        if (retryScope() != null) return retry
+        if (retry != null) retryInline(retry, now, retrieve)
+        return null
+    }
+
+    private suspend fun primePending(started: DiscoveryMillis, retrieve: DiscoveryRetrieve) {
+        repeat(minOf(MAX_PER_PASS, pending.size)) {
+            val budget = remainingBudget(started)
+            if (budget <= Duration.ZERO) return
+            primeFresh(pending.removeFirst(), budget, retrieve)
+        }
+    }
+
+    private suspend fun retryInline(id: String, started: DiscoveryMillis, retrieve: DiscoveryRetrieve) {
+        val budget = remainingBudget(started)
+        if (budget <= Duration.ZERO || isKnown(id)) return
+        if (!retries.begin(id, clock())) return
+        primeOne(id, budget, retrieve)
+    }
+
+    private fun remainingBudget(started: DiscoveryMillis): Duration =
+        minOf(PASS_BUDGET_MS - (clock() - started), RETRIEVE_BUDGET_MS).milliseconds
+
+    private suspend fun primeFresh(id: String, budget: Duration, retrieve: DiscoveryRetrieve) {
+        if (isKnown(id)) return
+        try {
+            primeOne(id, budget, retrieve)
+        } catch (cancelled: CancellationException) {
+            if (!isKnown(id)) pending.addFirst(id)
+            throw cancelled
+        }
+    }
+
+    private suspend fun retryOne(id: String, warn: DiscoveryWarning, retrieve: DiscoveryRetrieve) {
+        if (!scanning.tryLock()) return
+        try {
+            if (!isKnown(id) && retries.begin(id, clock())) primeOne(id, BACKGROUND_RETRY_MS.milliseconds, retrieve)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            warn("conversation_discovery.retry_aborted", 1, false)
         } finally {
             scanning.unlock()
         }
     }
 
-    private suspend fun pass(warn: (String, Int, Boolean) -> Unit, retrieve: suspend (String, Long) -> Boolean) {
-        val now = clock()
-        if (lastScanAt?.let { now - it < MIN_INTERVAL_MS } == true) return
-        lastScanAt = now
-        refreshPending(now, warn)
-        pending.removeAll { isKnown(it) }
-        var failures = 0
-        var timedOut = false
-        repeat(minOf(MAX_PER_PASS, pending.size)) {
-            val remaining = PASS_BUDGET_MS - (clock() - now)
-            if (remaining <= 0) {
-                timedOut = true
-                return@repeat
-            }
-            val id = pending.removeFirst()
-            if (isKnown(id)) return@repeat
-            if (!primeOne(id, remaining, retrieve)) failures++
-        }
-        if (failures > 0 || timedOut) {
-            warn("conversation_discovery.retrieve_failed", failures, timedOut)
-        }
-    }
-
-    private suspend fun primeOne(id: String, remaining: Long, retrieve: suspend (String, Long) -> Boolean): Boolean {
-        val loaded = try {
-            withTimeoutOrNull((remaining + RETRIEVE_GRACE_MS).milliseconds) { retrieve(id, remaining) } ?: false
-        } catch (cancelled: CancellationException) {
-            pending.addFirst(id)
-            throw cancelled
-        }
+    private suspend fun primeOne(id: String, budget: Duration, retrieve: DiscoveryRetrieve) {
+        val version = retries.folderVersion(id)
+        val loaded = withTimeoutOrNull(budget) {
+            retrieve(id, (budget.inWholeMilliseconds - RETRIEVE_GRACE_MS).coerceAtLeast(1L))
+        } == true
         if (loaded) {
+            retries.remove(id)
             recordPrimed(id)
         } else {
-            pending.addLast(id)
+            onRetryDeferred(id, retries.defer(id, version))
         }
-        return loaded
     }
 
-    private suspend fun recordPrimed(id: String) {
+    private suspend fun recordPrimed(id: String) = withContext(NonCancellable) {
         synchronized(known) { known.add(id) }
         heldList?.invalidate()
         if (baseline?.contains(id) != true) onPrimed(id, null)
     }
 
-    private fun refreshPending(now: Long, warn: (String, Int, Boolean) -> Unit) {
+    private fun refreshPending(now: DiscoveryMillis, warn: DiscoveryWarning) {
         if (!directory.isDirectory) {
             directoryMtime = null
             directoryReadAt = null
             pending.clear()
+            retries.clear()
             return
         }
         val modified = directory.lastModified()
         if (directoryMtime == modified && directoryReadAt?.let { now - it < FULL_RECHECK_MS } == true) return
-        val ids = readCandidateIds(warn) ?: return
-        if (baseline == null) baseline = ids
-        pending.retainAll(ids)
-        val queued = pending.toSet()
-        ids.sorted().filterNot { it in queued || isKnown(it) }.forEach(pending::addLast)
+        val candidates = readCandidates(warn) ?: return
+        enqueueCandidates(candidates)
         directoryMtime = modified
         directoryReadAt = now
     }
 
-    private fun readCandidateIds(warn: (String, Int, Boolean) -> Unit): Set<String>? {
+    private fun enqueueCandidates(candidates: Map<String, File>) {
+        val ids = candidates.keys
+        retries.refresh(candidates)
+        if (baseline == null) baseline = ids
+        pending.retainAll(ids)
+        val queued = pending.toSet()
+        ids.sorted().filterNot { it in queued || it in retries || isKnown(it) }.forEach(pending::addLast)
+    }
+
+    private fun readCandidates(warn: DiscoveryWarning): Map<String, File>? {
         val names = directory.list() ?: run {
             warn("conversation_discovery.directory_unreadable", 0, false)
             return null
         }
         var malformed = 0
-        val ids = names.mapNotNull { conversationId(it) { malformed++ } }.toSet()
+        val candidates = names.mapNotNull { name ->
+            decodedOrNull(name, decodeId) { malformed++ }?.let { it to File(directory, name) }
+        }.toMap()
         if (malformed > 0) {
             warn("conversation_discovery.invalid_names", malformed, false)
         }
-        return ids
+        return candidates
     }
 
     private fun isKnown(id: String): Boolean = synchronized(known) { id in known }
-
-    private fun conversationId(name: String, onMalformed: () -> Unit): String? = try {
-        decodeId(name)
-    } catch (_: IllegalArgumentException) {
-        onMalformed()
-        null
-    }
 
     companion object {
         internal const val MAX_PER_PASS = 32
         internal const val MIN_INTERVAL_MS = 5_000L
         private const val PASS_BUDGET_MS = 1_500L
-        private const val RETRIEVE_GRACE_MS = 100L
+        private const val RETRIEVE_BUDGET_MS = 500L
+        private const val BACKGROUND_RETRY_MS = 3_500L
+        private const val RETRIEVE_GRACE_MS = 25L
         private const val FULL_RECHECK_MS = 60_000L
-        private const val NANOS_PER_MILLI = 1_000_000L
     }
+}
+
+private fun decodedOrNull(name: String, decodeId: (String) -> String?, onMalformed: () -> Unit): String? = try {
+    decodeId(name)
+} catch (_: IllegalArgumentException) {
+    onMalformed()
+    null
 }

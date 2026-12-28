@@ -19,6 +19,8 @@ import ca.oculair.baken.data.transport.http.platformCioHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -106,6 +108,8 @@ suspend fun openDirectAppServerDial(
     val commandCatalog = NativeSlashCommandCatalog()
     val commandCatalogJob = commandCatalog.start(scope, connection.client.events)
     val adminRouter = router(connection.client, commandCatalog)
+    val discoveryJob = Job(scope.coroutineContext[Job])
+    adminRouter.discoveryScope = scope + discoveryJob
     return DirectAppServerDial(
         client = connection.client,
         connectionState = connection.connectionState,
@@ -113,6 +117,7 @@ suspend fun openDirectAppServerDial(
         hostCapabilities = adminRouter.featureCapabilities,
         adminRpc = { method, path, body -> adminRouter.answer(method, appServerAdminRpcParams(path, body)) },
         close = { reason ->
+            discoveryJob.cancel()
             commandCatalogJob.cancel()
             connection.close(reason)
             releaseAll()
