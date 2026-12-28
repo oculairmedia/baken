@@ -316,7 +316,7 @@ fn capture<S: Store + 'static>(
         changes.insert(path, json!({"sealed_sha256":old,"sha256":hash}));
     }
     publish_capture((dir, epoch), stage, &changes, || {
-        inner.replication.touch(id)
+        inner.replication.touch(id);
     })
 }
 
