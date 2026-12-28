@@ -94,7 +94,8 @@ internal class ConversationDiscovery(
 
     private suspend fun retryInline(id: String, started: DiscoveryMillis, retrieve: DiscoveryRetrieve) {
         val budget = remainingBudget(started)
-        if (budget <= Duration.ZERO || isKnown(id) || !retries.begin(id, clock())) return
+        if (budget <= Duration.ZERO || isKnown(id)) return
+        if (!retries.begin(id, clock())) return
         primeOne(id, budget, retrieve)
     }
 

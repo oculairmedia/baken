@@ -3,6 +3,8 @@ package ca.oculair.baken.data.controller.node.iroh.discovery
 import java.io.File
 import kotlin.time.TimeSource
 
+private typealias RetryId = String
+
 internal typealias DiscoveryClock = () -> Long
 
 internal fun monotonicDiscoveryClock(): DiscoveryClock {
@@ -29,15 +31,15 @@ internal class DiscoveryRetries(private val clock: DiscoveryClock) {
         retries.keys.removeAll(isKnown)
     }
 
-    operator fun contains(id: String): Boolean = id in retries
+    operator fun contains(id: RetryId): Boolean = id in retries
 
-    fun remove(id: String) {
+    fun remove(id: RetryId) {
         retries.remove(id)
     }
 
     fun next(now: Long): String? = retries.keys.firstOrNull { canRetry(it, now) }
 
-    fun begin(id: String, now: Long): Boolean {
+    fun begin(id: RetryId, now: Long): Boolean {
         if (!canRetry(id, now)) return false
         val retry = retries.getValue(id)
         retries.remove(id)
@@ -45,16 +47,16 @@ internal class DiscoveryRetries(private val clock: DiscoveryClock) {
         return true
     }
 
-    private fun canRetry(id: String, now: Long): Boolean = retries[id]?.let {
+    private fun canRetry(id: RetryId, now: Long): Boolean = retries[id]?.let {
         now >= it.due || folderVersion(id) != it.version
     } == true
 
-    fun folderVersion(id: String): FolderVersion {
+    fun folderVersion(id: RetryId): FolderVersion {
         val folder = folders.getValue(id)
         return FolderVersion(folder.lastModified(), File(folder, "conversation.json").lastModified())
     }
 
-    fun defer(id: String, version: FolderVersion): Long {
+    fun defer(id: RetryId, version: FolderVersion): Long {
         val previous = retries[id]?.takeIf { it.version == version }?.pause
         val pause = previous?.let { minOf(it * 2, MAX_RETRY_MS) } ?: INITIAL_RETRY_MS
         retries[id] = Retry(clock() + pause, pause, version)
