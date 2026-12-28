@@ -66,29 +66,14 @@ private val DESKTOP_DENSITY_SCALE: Float =
     System.getProperty("letta.desktop.density")?.toFloatOrNull()?.takeIf { it in 0.5f..1.0f } ?: 0.8f
 
 internal const val LETTA_WINDOWS_AUMID = "com.letta.desktop"
-private fun startOptionalJoinedOwner(): AutoCloseable? {
-    val config = System.getProperty("baken.joinedOwner.config") ?: return null
-    return ca.oculair.baken.data.node.joinwriter.startJoinedDesktopOwner(
-        java.io.File(config),
-        runtime = {
-            ca.oculair.baken.desktop.runtime.DesktopLettaCodeRuntimeLocator.locate()?.let {
-                it.nodeExecutable to it.lettaEntryPoint
-            }
-        },
-        library = { ca.oculair.baken.data.node.core.CoreSliceLaunch.fromSystem().library },
-    ) { System.err.println("[JoinedOwner] $it") }
-}
-
 @OptIn(ExperimentalComposeUiApi::class)
 internal val CrashReportingExceptionHandlerFactory = desktopWindowExceptionHandlerFactory(
     logCrash = DesktopCrashReporter::logCrash,
     userMessage = DesktopCrashReporter::userMessage,
     crashLogPath = DesktopCrashReporter::crashLogPath,
 )
-
 private const val LINUX_APP_ID = "ca.oculair.baken.desktop"
 internal const val DESKTOP_APP_NAME = ca.oculair.baken.data.model.DisplayNames.PRODUCT
-
 /** How long packaging's AOT training run keeps the app open, so startup's loads finish too. */
 private val AOT_TRAINING_SETTLE = 15.seconds
 internal val LocalDesktopCoreIdentity = staticCompositionLocalOf<CoreIdentityProcess?> { null }
