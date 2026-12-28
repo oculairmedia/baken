@@ -1,0 +1,74 @@
+package ca.oculair.baken.data.node.managed
+
+import ca.oculair.baken.core.ffi.GenesisRequest
+import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
+import ca.oculair.baken.core.ffi.signGenesisOp
+import ca.oculair.baken.data.controller.node.iroh.FileIrohSecretKeyStore
+import ca.oculair.baken.data.controller.node.iroh.FilePairedPeerStore
+import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
+import ca.oculair.baken.data.node.core.CoreGenesisFile
+import ca.oculair.baken.data.node.core.CoreSliceLaunch
+import ca.oculair.baken.data.node.core.device.DevicePins
+import ca.oculair.baken.data.node.core.forCoreEndpoint
+import ca.oculair.baken.data.node.core.policy.EmbeddedNodePolicy
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.attribute.PosixFilePermissions
+import java.security.SecureRandom
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runBlocking
+
+/** Separate lifecycle: no Desktop grants writer authority to this host. */
+internal suspend fun runManagedHost(
+    scope: CoroutineScope,
+    dir: File,
+    mode: ManagedRootMode,
+    library: File,
+    child: File,
+    entry: File,
+    awaitStop: suspend () -> Unit,
+): Unit = coroutineScope {
+    check(!EmbeddedNodePolicy.desktopExplicitlyOff(System.getProperty("baken.coreNode") ?: System.getenv("BAKEN_CORE_NODE")))
+    check(!CoreSliceLaunch.fromSystem().requested)
+    System.setProperty("uniffi.component.baken_core.libraryOverride", library.absolutePath)
+    prepareHostDirectory(dir, mode)
+    val key = dir.resolve("shell.key")
+    if (mode == ManagedRootMode.PROVISION) FileIrohSecretKeyStore(key.path).loadOrCreate().fill(0)
+    val shell = nodeIdOfSecretKey(readManagedPairKey(key).loadOrCreate())
+    val loadCoreKey = suspend { readManagedPairKey(key).forCoreEndpoint(true).loadOrCreate() }
+    val core = nodeIdOfSecretKey(loadCoreKey())
+    val genesis = CoreGenesisFile(dir).loadOrCreate {
+        check(mode == ManagedRootMode.PROVISION) { "Missing managed host genesis" }
+        val seed = runBlocking(Dispatchers.IO) { loadCoreKey() }
+        try {
+            signGenesisOp(seed, GenesisRequest(null, null, ByteArray(16).also(SecureRandom()::nextBytes), 0uL))
+        } finally {
+            seed.fill(0)
+        }
+    }
+    val spec = ManagedRootSpec(dir.resolve("managed"), dir.resolve("genesis-v1.txt"), core, mode, ManagedPairMember.HOST)
+    val admission = ManagedHostAdmission(spec, DevicePins(shell, core), genesis) {
+        runBlocking(Dispatchers.IO) { loadCoreKey() }
+    }
+    ManagedWriterRoot.openHost(spec, admission).use { owner ->
+        val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir)
+        val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
+        runManagedNode(scope, dir, library, owner, runtime, pairing, awaitStop)
+        ensureActive()
+        owner.sealStopped(checkNotNull(runtime.child).toHandle())
+    }
+}
+
+private fun prepareHostDirectory(dir: File, mode: ManagedRootMode) {
+    val permissions = PosixFilePermissions.fromString("rwx------")
+    val path = dir.toPath()
+    check(dir.isAbsolute && dir == dir.canonicalFile) { "Invalid managed host directory" }
+    if (mode == ManagedRootMode.PROVISION) Files.createDirectory(path, PosixFilePermissions.asFileAttribute(permissions))
+    check(Files.isDirectory(path, NOFOLLOW_LINKS) && Files.getPosixFilePermissions(path, NOFOLLOW_LINKS) == permissions) {
+        "Managed host directory must be private"
+    }
+}
