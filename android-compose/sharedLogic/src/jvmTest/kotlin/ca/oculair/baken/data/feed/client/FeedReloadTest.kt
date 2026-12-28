@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -38,6 +39,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+private typealias ReloadFrame = FeedFrame<List<ChatRenderItem>, CanonicalTimelinePresentation.Row>
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FeedReloadTest {
@@ -54,39 +57,60 @@ class FeedReloadTest {
     private fun verify(fault: Fault) = runTest {
         val host = RouterFeedHost(backgroundScope, retention = FeedRetention(maxEntriesPerConversation = 24))
         val phone = host.device("phone")
+        val link = FaultyLink(host, phone, fault)
+        val recording = recordInitialFrames(host, link)
+        applyFault(host, phone, link, fault)
+        checkRecovery(host, recording, link, fault)
+    }
+
+    private inner class FaultyLink(
+        private val host: RouterFeedHost,
+        private val phone: RouterFeedHost.Device,
+        private val fault: Fault,
+    ) : FeedLink by phone {
         var recovery = false
-        var page = 0
+        private var page = 0
         val reasons = mutableListOf<String>()
-        val link = object : FeedLink by phone {
-            override suspend fun call(method: String, params: JsonObject): FeedReply {
-                // Give even the frame collector time to observe each intermediate publication.
-                delay(1)
-                if (recovery && ++page == 2) {
-                    if (fault == Fault.Interrupted) {
-                        phone.cut()
-                        awaitCancellation()
-                    }
-                    if (fault == Fault.CompactedAgain) host.compact(100)
+
+        override suspend fun call(method: String, params: JsonObject): FeedReply {
+            // Give even the frame collector time to observe each intermediate publication.
+            delay(1)
+            if (recovery && ++page == 2) {
+                if (fault == Fault.Interrupted) {
+                    phone.cut()
+                    awaitCancellation()
                 }
-                val request = buildJsonObject {
-                    params.forEach { (key, value) -> put(key, value) }
-                    put(ConversationFeedWire.LIMIT, 4)
-                    if (fault == Fault.Ahead && page == 1) {
-                        put(ConversationFeedWire.FROM, buildJsonObject {
-                            put(ConversationFeedWire.EPOCH, host.journal.epoch)
-                            put(ConversationFeedWire.SEQ, 1000L)
-                        })
-                    }
-                }
-                val reply = phone.call(method, request)
-                val result = LettaJson.wire.decodeFromJsonElement(FeedPage.serializer(), checkNotNull(reply.result))
-                if (recovery) result.resyncReason?.let { reasons += it }
-                return reply
+                if (fault == Fault.CompactedAgain) host.compact(100)
+            }
+            val request = recoveryRequest(params)
+            val reply = phone.call(method, request)
+            val result = LettaJson.wire.decodeFromJsonElement(FeedPage.serializer(), checkNotNull(reply.result))
+            if (recovery) result.resyncReason?.let { reasons += it }
+            return reply
+        }
+
+        private fun recoveryRequest(params: JsonObject) = buildJsonObject {
+            params.forEach { (key, value) -> put(key, value) }
+            put(ConversationFeedWire.LIMIT, 4)
+            if (fault == Fault.Ahead && page == 1) {
+                put(ConversationFeedWire.FROM, buildJsonObject {
+                    put(ConversationFeedWire.EPOCH, host.journal.epoch)
+                    put(ConversationFeedWire.SEQ, 1000L)
+                })
             }
         }
+    }
+
+    private class Recording(
+        val source: FeedTimelineSource,
+        val frames: List<ReloadFrame?>,
+        val before: ReloadFrame,
+    )
+
+    private fun TestScope.recordInitialFrames(host: RouterFeedHost, link: FeedLink): Recording {
         (1..3).forEach { host.reply(it) }
         val source = FeedTimelineSource(link, conv.agent, conv.conversation, backgroundScope)
-        val frames = mutableListOf<FeedFrame<List<ChatRenderItem>, CanonicalTimelinePresentation.Row>?>()
+        val frames = mutableListOf<ReloadFrame?>()
         val selection = TimelineEngineSelection(TimelineScope("backend", conv.conversation.value, conv.agent.value),
             TimelineSelectionGeneration(1L), null)
         backgroundScope.launch {
@@ -99,9 +123,18 @@ class FeedReloadTest {
         val before = checkNotNull(frames.last())
         assertEquals(6, before.live.size)
         frames.clear()
+        return Recording(source, frames, before)
+    }
+
+    private fun TestScope.applyFault(
+        host: RouterFeedHost,
+        phone: RouterFeedHost.Device,
+        link: FaultyLink,
+        fault: Fault,
+    ) {
         phone.cut()
         runCurrent()
-        recovery = true
+        link.recovery = true
         when (fault) {
             Fault.Horizon -> host.compact(0)
             Fault.Ahead -> host.reply(4)
@@ -118,10 +151,14 @@ class FeedReloadTest {
             phone.restore()
             advanceTimeBy(100)
         }
-        assertEquals(if (fault == Fault.CompactedAgain) 2 else 1, reasons.distinct().size)
-        assertEquals(host.journal.pageOf(conv, null).cursor, source.cursor)
-        assertEquals(8, checkNotNull(frames.last()).live.size)
-        frames.forEach { frame ->
+    }
+
+    private fun checkRecovery(host: RouterFeedHost, recording: Recording, link: FaultyLink, fault: Fault) {
+        val before = recording.before
+        assertEquals(if (fault == Fault.CompactedAgain) 2 else 1, link.reasons.distinct().size)
+        assertEquals(host.journal.pageOf(conv, null).cursor, recording.source.cursor)
+        assertEquals(8, checkNotNull(recording.frames.last()).live.size)
+        recording.frames.forEach { frame ->
             val current = checkNotNull(frame)
             assertTrue(current.live.size >= before.live.size)
             before.live.forEach { old -> assertSame(old, current.live.single { it.key == old.key }) }
