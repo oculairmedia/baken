@@ -203,6 +203,16 @@ jobs:
           if len(cases) != 1 or cases[0].find("skipped") is not None:
               raise SystemExit("Expected one executed native non-holder regression")
           PY
+      # Test branches only: a wrapper package for a rehearsal, without a build on the server.
+      - name: Upload the wrapper package of a manual run
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrapper-package
+          path: android-compose/iroh-wrapper-cli/build/install/meridian-iroh-wrapper
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Generated Kotlin bindings match the library
         run: |
           # The shipped Linux library has its symbols stripped, and UniFFI reads its metadata from them:
