@@ -451,15 +451,19 @@ impl<S: Store + 'static> Actor<S> {
 
     // ----- place messages -----
 
+    async fn on_move_request(&mut self, target: core_proto::NodeId) {
+        let options = MoveOptions {
+            quiesce_timeout_ms: self.inner.membership.view().policy().quiesce_timeout_ms,
+            stop_turn: false,
+        };
+        let (reply, _) = oneshot::channel();
+        self.start_move(target, options, reply).await;
+    }
+
     async fn on_place(&mut self, from: core_proto::NodeId, message: PlaceMessage) {
         match message {
             PlaceMessage::MoveRequest { target, .. } => {
-                let options = MoveOptions {
-                    quiesce_timeout_ms: self.inner.membership.view().policy().quiesce_timeout_ms,
-                    stop_turn: false,
-                };
-                let (reply, _) = oneshot::channel();
-                self.start_move(target, options, reply).await;
+                self.on_move_request(target).await;
             }
             PlaceMessage::Prepare {
                 log_id,
