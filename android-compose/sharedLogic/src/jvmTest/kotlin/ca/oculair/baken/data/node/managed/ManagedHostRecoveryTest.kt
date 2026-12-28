@@ -39,6 +39,7 @@ internal class ManagedHostRecoveryTest {
     }
 
     @Test fun refusesLiveChildThenRecoversAfterItExits() {
+        requireDedicatedScope()
         val fixture = RecoveryFixture(directory)
         var child: ProcessHandle? = null
         var identity: ManagedChildIdentity? = null
@@ -57,12 +58,14 @@ internal class ManagedHostRecoveryTest {
     }
 
     @Test fun recoversAfterChildStoppedButBeforeSeal() {
+        requireDedicatedScope()
         val fixture = RecoveryFixture(directory)
         withPeer("stopping") {}
         fixture.open(false).close()
     }
 
     @Test fun samePidWithDifferentStartIsNotTheOldChild() {
+        requireDedicatedScope()
         val fixture = RecoveryFixture(directory)
         withPeer("before") {}
         val process = ProcessBuilder("/bin/sleep", "60").start()
@@ -88,6 +91,7 @@ internal class ManagedHostRecoveryTest {
     }
 
     @Test fun detachedDescendantBlocksRecoveryUntilItDies() {
+        requireDedicatedScope()
         var survivor: ProcessHandle? = null
         try {
             withPeer("detached") { survivor = ProcessHandle.of(it.toLong()).orElseThrow() }
@@ -103,6 +107,7 @@ internal class ManagedHostRecoveryTest {
     }
 
     @Test fun detachedUnrelatedProcessBlocksRecovery() {
+        requireDedicatedScope()
         val detached = ProcessBuilder("/usr/bin/setsid", "/bin/sleep", "60").start()
         try {
             withPeer("stopping") {}
@@ -133,12 +138,19 @@ internal class ManagedHostRecoveryTest {
     }
 
     @Test fun rejectsReplacedStore() {
+        requireDedicatedScope()
         val fixture = RecoveryFixture(directory)
         withPeer("stopping") {}
         val db = fixture.storage.resolve("node.sqlite")
         check(db.renameTo(db.resolveSibling("old.sqlite")))
         db.writeText("replacement")
         assertRefused(fixture)
+    }
+
+    private fun requireDedicatedScope() {
+        val scope = ManagedProc.currentCgroup()
+        assumeTrue(System.getenv("BAKEN_TEST_DEDICATED_SCOPE") == "1" && scope?.endsWith(".scope") == true,
+            "requires the dedicated managed host cgroup v2 test scope")
     }
 
     private fun assertRefused(fixture: RecoveryFixture) {
