@@ -4624,12 +4624,85 @@ function __lcpCursorStamp(path) {
       if (((cursorFound || (knownMissing && tail.stable && stamp === __lcpCursorStamp(metadata.messagesPath))) && items.length >= limit4) || tail.reachedStart) {`,
 }], "original cursor search and fallback remain active");
 
+// Prompt compilation can await this callback (and memfs-v2 never calls it).
+// Keep IDs only, bounded to eight transcripts of up to 64K IDs each.
+const transcriptContextCount = exactOncePatch("lcp-transcript-context-count", [{
+  token: 'function countLocalTranscriptMessagesOutsideContext(path33, messageFormat, inContextMessageIds) {',
+  replacement: `const __lcpContextCounts = new Map();
+import { fstatSync as __lcpCountStat } from "node:fs";
+async function countLocalTranscriptMessagesOutsideContext(path, format, context) {
+  if (!context.length || !existsSync31(path)) return 0;
+  const fd = openSync5(path, "r");
+  try {
+    const stat = __lcpCountStat(fd);
+    const old = __lcpContextCounts.get(path);
+    const same = (a, b) => a.dev === b.dev && a.ino === b.ino && a.size === b.size &&
+      a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
+    const read = (start, length) => {
+      const buffer = Buffer.allocUnsafe(length);
+      for (let filled = 0; filled < length;) {
+        const n = readSync4(fd, buffer, filled, length - filled, start + filled);
+        if (!n) return;
+        filled += n;
+      }
+      return buffer;
+    };
+    const reusable = old && old.format === format && old.stat.dev === stat.dev && old.stat.ino === stat.ino &&
+      (stat.size > old.stat.size || same(stat, old.stat)) &&
+      old.window.equals(read(old.offset - old.window.length, old.window.length) ?? Buffer.alloc(0));
+    let offset = reusable ? old.offset : 0;
+    const ids = reusable && offset === stat.size ? old.ids : new Set(reusable ? old.ids : []);
+    const idFrom = (line) => {
+      const text = line.toString("utf8");
+      if (!text.trim()) return;
+      const row = JSON.parse(text);
+      const message = format === LOCAL_TRANSCRIPT_LEGACY_MESSAGE_FORMAT ? row : isLocalTranscriptAppendEntry(row) ? row.message : undefined;
+      if (isRecord2(message) && typeof message.id === "string") return message.id;
+    };
+    let fragments = [];
+    for (let pos = offset; pos < stat.size;) {
+      const chunk = read(pos, Math.min(stat.size - pos, 256 * 1024));
+      if (!chunk) return __lcpStockContextCount(path, format, context);
+      let start = 0;
+      for (let eol; (eol = chunk.indexOf(10, start)) !== -1; start = eol + 1) {
+        const part = chunk.subarray(start, eol);
+        const id = idFrom(fragments.length ? Buffer.concat([...fragments, part]) : part);
+        if (id !== undefined) ids.add(id);
+        fragments = [];
+        offset = pos + eol + 1;
+      }
+      if (start < chunk.length) fragments.push(chunk.subarray(start));
+      pos += chunk.length;
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    const partial = fragments.length ? idFrom(Buffer.concat(fragments)) : undefined;
+    const window = reusable && offset === old.offset ? old.window : read(Math.max(0, offset - 4096), Math.min(offset, 4096));
+    if (!window || !same(stat, statSync12(path))) return __lcpStockContextCount(path, format, context);
+    __lcpContextCounts.delete(path);
+    if (ids.size <= 65536) {
+      if (__lcpContextCounts.size >= 8) __lcpContextCounts.delete(__lcpContextCounts.keys().next().value);
+      __lcpContextCounts.set(path, { offset, window, ids, stat, format });
+    }
+    const active = new Set(context);
+    let count = ids.size;
+    for (const id of active) if (ids.has(id)) count--;
+    if (partial !== undefined && !ids.has(partial) && !active.has(partial)) count++;
+    return count;
+  } finally { closeSync5(fd); }
+}
+function __lcpStockContextCount(path33, messageFormat, inContextMessageIds) {`,
+}, {
+  token: 'previousMessageCount: typeof options.previousMessageCount === "function" ? options.previousMessageCount() : options.previousMessageCount ?? 0',
+  replacement: 'previousMessageCount: typeof options.previousMessageCount === "function" ? await options.previousMessageCount() : options.previousMessageCount ?? 0',
+}], "original synchronous prompt-count scan remains active");
+
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
   messagePaging,
   unreadTranscriptCheckpoint,
   missingTranscriptCursor,
+  transcriptContextCount,
   agentTaskStatus,
   retryOtid,
   // 0.34.98 has native loadAgentRecord lazy loading; this transform remains old-release-only.

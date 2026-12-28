@@ -84,7 +84,7 @@ function readSync4(...args) { const n = readSyncRaw(...args); bytes += n; reads+
   commit("after");
   const afterCommit = await measure("turn after commit", turn);
   assert.ok(afterCommit.result.midConversationSystemPrompt);
-  assert.equal(afterCommit.bytes, fileBytes);
+  assert.ok(afterCommit.bytes <= 4096);
   assert.equal((await measure("turn following", turn)).bytes, 0);
   fs.writeFileSync(record, JSON.stringify(saved));
   const backend = Object.create(mod.LocalBackend.prototype);
