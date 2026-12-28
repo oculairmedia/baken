@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.node.managed
 
+import ca.oculair.baken.data.node.carrier.iroh.HOLDER_TURNS
+import ca.oculair.baken.data.node.carrier.iroh.irohHolderHandler
 import ca.oculair.baken.data.node.carrier.iroh.irohDeviceJoinHandler
 import ca.oculair.baken.data.node.core.device.GenerationHost
 import ca.oculair.baken.data.node.core.device.JournalPhase
@@ -19,7 +21,14 @@ internal class ManagedJoinService(scope: CoroutineScope) {
     private val sessions = CoroutineScope(scope.coroutineContext + lifetime)
     @Volatile private var host: GenerationHost? = null
 
-    val handlers = listOf(handler(DEVICE_JOIN), handler(DEVICE_RESUME))
+    val holderTurns = HolderTurns()
+    val handlers = listOf(handler(DEVICE_JOIN), handler(DEVICE_RESUME),
+        irohHolderHandler({ authorizedHost(HOLDER_TURNS, it) != null }) { link ->
+            exchange(HOLDER_TURNS, link.peer) {
+                holderTurns.serve(link)
+                "OK"
+            }
+        })
 
     fun start(generationHost: GenerationHost) {
         check(host == null && lifetime.isActive)
@@ -51,6 +60,7 @@ internal class ManagedJoinService(scope: CoroutineScope) {
         val state = active.snapshot()
         if (state.peer?.shell != shell) return null
         val permitted = when (protocol) {
+            HOLDER_TURNS -> state.phase == JournalPhase.COMMITTED
             DEVICE_JOIN -> state.phase == JournalPhase.OFFERED
             DEVICE_RESUME -> state.phase in resumable
             else -> false

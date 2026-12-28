@@ -1,6 +1,8 @@
 package ca.oculair.baken.data.node.joinwriter
 
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import ca.oculair.baken.data.node.core.device.DeviceJoinDesktop
 import ca.oculair.baken.data.node.devicejoin.DEVICE_JOIN
 import ca.oculair.baken.data.node.devicejoin.DEVICE_RESUME
@@ -16,16 +18,28 @@ internal class JoinedConnection(
     private val shell: String,
     private val dial: JoinedDial,
     private val nextProtocol: () -> String,
+    private val openHolder: (suspend () -> Unit)? = null,
     private val beforeRedeem: () -> Unit,
 ) {
     suspend fun run(prepare: suspend () -> Unit, onActive: () -> Unit, onClose: () -> Unit): String = retryPendingDeviceResume { active ->
         val protocol = nextProtocol()
         check(protocol == DEVICE_JOIN || protocol == DEVICE_RESUME)
         dial.connect(protocol) { wire ->
-            connectDeviceJoin(wire, shell, device, onActive = {
-                onActive()
-                active()
-            }, onClose = onClose, prepare = prepare, beforeRedeem = beforeRedeem)
+            coroutineScope {
+                var holder: kotlinx.coroutines.Job? = null
+                try {
+                    connectDeviceJoin(wire, shell, device, onActive = {
+                        onActive()
+                        active()
+                        openHolder?.let { open -> holder = launch { open() } }
+                    }, onClose = {
+                        holder?.cancel()
+                        onClose()
+                    }, prepare = prepare, beforeRedeem = beforeRedeem)
+                } finally {
+                    holder?.cancel()
+                }
+            }
         }
     }
 }

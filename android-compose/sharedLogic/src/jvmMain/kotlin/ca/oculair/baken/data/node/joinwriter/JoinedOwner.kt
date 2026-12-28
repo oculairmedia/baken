@@ -62,6 +62,7 @@ internal class JoinedOwner private constructor(
         bindings: CoreNodeRuntimeBindings,
         library: File,
         newOffer: Boolean = false,
+        holderExecutor: HolderExecutor? = null,
     ): Unit = lifecycle.withLock {
         begin(newOffer) {
             val desktop = local("Runtime refused") {
@@ -74,6 +75,8 @@ internal class JoinedOwner private constructor(
                 } finally {
                     key.fill(0)
                 }
+            }, holderExecutor?.let { executor ->
+                suspend { runJoinedHolder(device, server.ticket, server.pins.shell, executor) }
             })
         }
     }
@@ -104,16 +107,20 @@ internal class JoinedOwner private constructor(
         }
     }
 
-    private fun launchConnection(scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial) {
+    private fun launchConnection(
+        scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial, openHolder: (suspend () -> Unit)? = null,
+    ) {
         runtime = desktop
         outcome = null
-        connection = scope.launch { runConnection(scope, desktop, dial) }
+        connection = scope.launch { runConnection(scope, desktop, dial, openHolder) }
     }
 
-    private suspend fun runConnection(scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial) {
+    private suspend fun runConnection(
+        scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial, openHolder: (suspend () -> Unit)?,
+    ) {
         var started = false
         var connected = false
-        val joined = JoinedConnection(device, server.pins.shell, dial, store::nextProtocol) {
+        val joined = JoinedConnection(device, server.pins.shell, dial, store::nextProtocol, openHolder) {
             local("Joined folder problem", store::beforeRedeem)
         }
         report {
