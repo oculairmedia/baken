@@ -158,17 +158,15 @@ impl<S: Store + 'static> Actor<S> {
                 epoch,
                 parent,
                 reason,
-            } => {
-                let request = ClaimRequest {
+            } => self.answer_claim(
+                from,
+                &ClaimRequest {
                     log_id,
                     epoch,
                     parent,
                     manual: reason == Reason::Takeover,
-                };
-                if let Some(reply) = self.vote(&request) {
-                    self.inner.send_place(from, &reply);
-                }
-            }
+                },
+            ),
             PlaceMessage::ClaimVote { vote } => self.on_vote(vote).await,
             // A refusal only means fewer votes; the claim retries on its schedule.
             // The read-only move check (placement-v1 A2) is answered at the node and never reaches an actor.
@@ -177,6 +175,12 @@ impl<S: Store + 'static> Actor<S> {
             | PlaceMessage::MoveCheckResult { .. }
             | PlaceMessage::DrainRequest { .. }
             | PlaceMessage::DrainStatement { .. } => {}
+        }
+    }
+
+    fn answer_claim(&mut self, from: core_proto::NodeId, request: &ClaimRequest) {
+        if let Some(reply) = self.vote(request) {
+            self.inner.send_place(from, &reply);
         }
     }
 }
