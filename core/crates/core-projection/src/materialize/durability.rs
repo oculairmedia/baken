@@ -127,6 +127,44 @@ pub(super) fn sync(path: &Path) -> io::Result<()> {
         .sync_all()
 }
 
+/// A canonical match may be an earlier install interrupted before its sync.
+/// Walk the actual live repository, whose packed layout may differ from staging.
+pub(super) fn sync_kept(path: &Path) -> Result<(), ProjectionError> {
+    for entry in WalkDir::new(path)
+        .follow_root_links(false)
+        .contents_first(true)
+    {
+        let entry = entry.map_err(|error| ProjectionError::Io(error.to_string()))?;
+        let path = entry.path();
+        let meta = path
+            .symlink_metadata()
+            .map_err(|e| ProjectionError::io(path, &e))?;
+        if linked(&meta) || !(meta.is_file() || meta.is_dir()) {
+            return Err(ProjectionError::Io("invalid kept destination".into()));
+        }
+        sync_kept_entry(path, &meta).map_err(|e| ProjectionError::io(path, &e))?;
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn sync_kept_entry(path: &Path, _: &Metadata) -> io::Result<()> {
+    sync(path)
+}
+
+#[cfg(windows)]
+fn sync_kept_entry(path: &Path, meta: &Metadata) -> io::Result<()> {
+    if !meta.is_file() || !meta.permissions().readonly() {
+        return sync(path);
+    }
+    let mut writable = meta.permissions();
+    writable.set_readonly(false);
+    std::fs::set_permissions(path, writable)?;
+    let handle = File::options().write(true).open(path);
+    std::fs::set_permissions(path, meta.permissions())?;
+    handle?.sync_all()
+}
+
 #[derive(Default)]
 pub(super) struct Barrier {
     directories: BTreeSet<(usize, PathBuf)>,
@@ -546,5 +584,55 @@ mod tests {
                 .readonly()
         );
         fs::set_permissions(target, original).expect("allow cleanup");
+    }
+
+    #[test]
+    fn kept_files_are_flushed_before_success() {
+        let stage = tempfile::tempdir().expect("stage");
+        let live = tempfile::tempdir().expect("live");
+        let projection = fixture(stage.path());
+        // If a matching live file disappears after comparison, its sync must fail.
+        let result = super::super::install_preserving(
+            stage.path(),
+            live.path(),
+            &projection,
+            |relative, _| Ok(relative == REPO),
+        );
+        assert!(result.is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn preserving_install_copies_readonly_sources() {
+        let stage = tempfile::tempdir().expect("stage");
+        let live = tempfile::tempdir().expect("live");
+        let projection = fixture(stage.path());
+        let paths = [
+            layout::agent_record_path("agent-one"),
+            format!("{REPO}/{OBJECT}"),
+        ];
+        for path in &paths {
+            let file = stage.path().join(path);
+            let mut permissions = fs::metadata(&file).expect("metadata").permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(file, permissions).expect("readonly");
+        }
+        super::super::install_preserving(stage.path(), live.path(), &projection, |_, _| Ok(true))
+            .expect("install");
+        for path in paths {
+            let source = stage.path().join(&path);
+            let target = live.path().join(&path);
+            let mut permissions = fs::metadata(&source)
+                .expect("copied, not renamed")
+                .permissions();
+            permissions.set_readonly(false);
+            fs::set_permissions(source, permissions).expect("change source");
+            assert!(
+                fs::metadata(target)
+                    .expect("independent copy")
+                    .permissions()
+                    .readonly()
+            );
+        }
     }
 }

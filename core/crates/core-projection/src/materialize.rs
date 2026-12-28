@@ -436,57 +436,69 @@ pub fn install_preserving(
         (staging, live),
         materialized,
         durability::sync,
-        |relative, from, to, _| {
-            retire(relative, to)
-                .and_then(|publish| {
-                    if publish {
-                        publish_exclusive(from, to)
-                    } else {
-                        Ok(())
-                    }
-                })
+        |relative, from, to, barrier| {
+            let publish = retire(relative, to).map_err(|e| ProjectionError::io(to, &e))?;
+            if !publish {
+                return durability::sync_kept(to);
+            }
+            publish_destination(from, to, barrier.requires_copy(from))
                 .map_err(|e| ProjectionError::io(to, &e))
         },
     )
 }
 
-fn publish_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+fn publish_destination(from: &Path, to: &Path, copy: bool) -> io::Result<()> {
     if from.is_dir() {
-        return publish_repository_exclusive(from, to);
+        return publish_repository_exclusive(from, to, copy);
     }
+    if copy {
+        copy_exclusive(from, to)
+    } else {
+        publish_exclusive(from, to)
+    }
+}
+
+fn publish_exclusive(from: &Path, to: &Path) -> io::Result<()> {
     if std::fs::hard_link(from, to).is_ok() {
         return Ok(());
     }
+    copy_exclusive(from, to)
+}
+
+fn copy_exclusive(from: &Path, to: &Path) -> io::Result<()> {
     let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
     let dir = crate::native::directory(parent)?;
     let dest = dir.join(to.file_name().ok_or(io::ErrorKind::InvalidInput)?);
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
     let mut file = File::open(from)?;
-    io::copy(&mut file, tmp.as_file_mut())?;
-    tmp.as_file()
-        .set_permissions(file.metadata()?.permissions())?;
+    let meta = file.metadata()?;
+    if io::copy(&mut file, tmp.as_file_mut())? != meta.len() {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
     tmp.as_file().sync_all()?;
-    tmp.persist_noclobber(dest).map_err(|e| e.error)?;
-    Ok(())
+    // Windows persist resets attributes. Retain the writable handle through
+    // permission restoration and the final data/metadata barrier.
+    let published = tmp.persist_noclobber(dest).map_err(|e| e.error)?;
+    published.set_permissions(meta.permissions())?;
+    published.sync_all()
 }
 
-fn publish_repository_exclusive(from: &Path, to: &Path) -> io::Result<()> {
-    // A crash must not leave a partly copied repository at the live path.
-    // Renaming a directory cannot replace a nonempty directory or a file.
+fn publish_repository_exclusive(from: &Path, to: &Path, copy: bool) -> io::Result<()> {
     if to.try_exists()? {
         return Err(io::ErrorKind::AlreadyExists.into());
     }
-    if let Err(error) = std::fs::rename(from, to) {
-        if error.kind() != io::ErrorKind::CrossesDevices {
-            return Err(error);
+    if !copy {
+        match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(error) if error.kind() != io::ErrorKind::CrossesDevices => return Err(error),
+            Err(_) => {}
         }
-        let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
-        let private = tempfile::tempdir_in(crate::native::directory(parent)?)?;
-        let staged = private.path().join("repository");
-        copy_repository(from, &staged)?;
-        std::fs::rename(staged, to)?;
     }
-    Ok(())
+    let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let private = tempfile::tempdir_in(crate::native::directory(parent)?)?;
+    let staged = private.path().join("repository");
+    copy_repository(from, &staged)?;
+    std::fs::rename(staged, to)
 }
 
 fn copy_repository(from: &Path, to: &Path) -> io::Result<()> {
@@ -497,7 +509,7 @@ fn copy_repository(from: &Path, to: &Path) -> io::Result<()> {
         if child.file_type()?.is_dir() {
             copy_repository(&child.path(), &dest)?;
         } else {
-            publish_exclusive(&child.path(), &dest)?;
+            copy_exclusive(&child.path(), &dest)?;
         }
     }
     sync_directory(to)
