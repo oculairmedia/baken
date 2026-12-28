@@ -109,19 +109,29 @@ impl<'a> Handoff<'a> {
                 }
             }
             SourceAction::SendAbort(reason) => {
-                note(world, name, format!("move aborted: {}", reason.code()));
-                send_place(
-                    world,
-                    name,
-                    target,
-                    &PlaceMessage::Abort {
-                        id,
-                        reason: reason.code().into(),
-                    },
-                );
+                self.send_source_abort(id, reason.code());
             }
         }
         Some(())
+    }
+
+    fn send_source_abort(&self, id: core_placement::wire::MoveId, reason: &str) {
+        let Self {
+            world,
+            name,
+            peer: target,
+            ..
+        } = *self;
+        note(world, name, format!("move aborted: {reason}"));
+        send_place(
+            world,
+            name,
+            target,
+            &PlaceMessage::Abort {
+                id,
+                reason: reason.into(),
+            },
+        );
     }
 
     fn checkpoint(&self, events: &mut VecDeque<SourceEvent>) -> Option<()> {

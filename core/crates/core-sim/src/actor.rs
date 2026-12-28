@@ -700,37 +700,21 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
             store_format,
             runtime_parity,
         } => {
-            let prepare = Prepare {
-                log_id,
-                from,
-                proposed,
-                store_format,
-                runtime_parity,
-            };
             if probe {
                 let id = MoveId {
                     log_id,
                     proposed,
                     attempt,
                 };
-                if !node
-                    .st
-                    .borrow()
-                    .targets
-                    .get(&log_id)
-                    .is_some_and(|t| t.id == id && t.source == peer)
-                {
-                    send_place(
-                        world,
-                        name,
-                        peer,
-                        &PlaceMessage::Abort {
-                            id,
-                            reason: "not_prepared".into(),
-                        },
-                    );
-                }
+                reply_to_prepare_probe(world, name, peer, id);
             } else {
+                let prepare = Prepare {
+                    log_id,
+                    from,
+                    proposed,
+                    store_format,
+                    runtime_parity,
+                };
                 on_prepare(world, name, peer, prepare, now, attempt);
             }
         }
@@ -747,14 +731,16 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
         }
         PlaceMessage::Abort { id, reason } => abort_target(world, name, peer, id, reason),
         PlaceMessage::Commit { id, seal } => {
-            if id.proposed.claimant == node.id
-                && SignedEntry::from_bytes(&seal).is_ok_and(|entry| {
-                    entry.header().log_id == id.log_id && entry.header().epoch.claimant == peer
-                })
-            {
+            if commit_matches_transfer(node.id, peer, id, &seal) {
                 on_commit(world, name, &seal);
             }
         }
+        other => on_coordination_message(world, name, peer, other),
+    }
+}
+
+fn on_coordination_message(world: &Rc<World>, name: u8, peer: NodeId, message: PlaceMessage) {
+    match message {
         PlaceMessage::ClaimRequest {
             log_id,
             epoch,
@@ -769,12 +755,41 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
             };
             on_claim_request(world, name, peer, &request);
         }
-        PlaceMessage::ClaimVote { vote } => on_claim_vote(world, name, node, vote),
+        PlaceMessage::ClaimVote { vote } => on_claim_vote(world, name, world.node(name), vote),
         PlaceMessage::ClaimRefused { .. }
         | PlaceMessage::MoveRequest { .. }
         | PlaceMessage::Fenced(_)
         | PlaceMessage::MoveCheck { .. }
         | PlaceMessage::MoveCheckResult { .. } => {}
+        _ => unreachable!("transfer messages are dispatched separately"),
+    }
+}
+
+fn commit_matches_transfer(target: NodeId, peer: NodeId, id: MoveId, seal: &[u8]) -> bool {
+    id.proposed.claimant == target
+        && SignedEntry::from_bytes(seal).is_ok_and(|entry| {
+            entry.header().log_id == id.log_id && entry.header().epoch.claimant == peer
+        })
+}
+
+fn reply_to_prepare_probe(world: &Rc<World>, name: u8, peer: NodeId, id: MoveId) {
+    if !world
+        .node(name)
+        .st
+        .borrow()
+        .targets
+        .get(&id.log_id)
+        .is_some_and(|t| t.id == id && t.source == peer)
+    {
+        send_place(
+            world,
+            name,
+            peer,
+            &PlaceMessage::Abort {
+                id,
+                reason: "not_prepared".into(),
+            },
+        );
     }
 }
 
