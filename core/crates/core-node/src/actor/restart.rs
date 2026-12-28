@@ -120,11 +120,7 @@ impl<S: Store + 'static> Actor<S> {
                 "awaiting_blob": self.awaiting_install_blob,
             })
         );
-        if result.is_err()
-            && !self.awaiting_install_blob
-            && self.late_retry_ms.is_none()
-            && install_intent::pending(self.inner.store.as_ref(), self.log_id).unwrap_or(true)
-        {
+        if result.is_err() && self.install_retry_needed() {
             self.pending_install = true;
             self.install_retry.failed(self.now());
         } else if result.is_ok() {
@@ -132,6 +128,12 @@ impl<S: Store + 'static> Actor<S> {
         }
         self.end_watch_unless_retrying();
         result
+    }
+
+    fn install_retry_needed(&self) -> bool {
+        !self.awaiting_install_blob
+            && self.late_retry_ms.is_none()
+            && install_intent::pending(self.inner.store.as_ref(), self.log_id).unwrap_or(true)
     }
 
     fn end_watch_unless_retrying(&self) {

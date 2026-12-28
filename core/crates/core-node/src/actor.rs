@@ -633,14 +633,7 @@ impl<S: Store + 'static> Actor<S> {
 
     async fn on_tick(&mut self) {
         self.tick_moves().await;
-        if self.late_retry_ms.is_some_and(|due| self.now() >= due) {
-            // Serialize background scans without parking an actor behind another agent.
-            // Return moves and commits run their own check without joining this queue.
-            let inner = Arc::clone(&self.inner);
-            if let Ok(_permit) = inner.late_scans.try_acquire() {
-                let _ = self.keep_late_writes().await;
-            }
-        }
+        self.scan_due_late_writes().await;
         self.retry_report_and_checkpoint().await;
         if self.source.is_none() {
             self.poll_backend().await;
@@ -654,6 +647,16 @@ impl<S: Store + 'static> Actor<S> {
                 }
             } else {
                 self.consider_failover().await;
+            }
+        }
+    }
+    async fn scan_due_late_writes(&mut self) {
+        if self.late_retry_ms.is_some_and(|due| self.now() >= due) {
+            // Serialize background scans without parking an actor behind another agent.
+            // Return moves and commits run their own check without joining this queue.
+            let inner = Arc::clone(&self.inner);
+            if let Ok(_permit) = inner.late_scans.try_acquire() {
+                let _ = self.keep_late_writes().await;
             }
         }
     }
