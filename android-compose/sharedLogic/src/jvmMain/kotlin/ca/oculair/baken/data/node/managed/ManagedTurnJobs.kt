@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.managed
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -21,8 +22,17 @@ internal class ManagedTurnJobs(private val scope: CoroutineScope) {
             entries.remove(expired.key)
         }
         val number = next++
-        entries[number] = Entry(operation, scope.async { managedTurnReply(action) })
+        entries[number] = Entry(operation, scope.async { reply(action) })
         return "started $number\nok"
+    }
+
+    // The scope is the host's: a failure that escaped here would end the whole server.
+    private suspend fun reply(action: suspend () -> String): String = try {
+        managedTurnReply(action)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        "refused: operation failed, outcome unknown"
     }
 
     suspend fun result(number: Long): String {

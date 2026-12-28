@@ -45,6 +45,14 @@ class ManagedTurnJobsTest {
         assertTrue(fetchEnded.isCompleted)
     }
 
+    @Test fun unexpectedFailureStaysAnAnswer() = runTest {
+        val jobs = ManagedTurnJobs(this)
+        jobs.start(ManagedOperation.ASK) { error("private detail") }
+        testScheduler.runCurrent()
+        assertEquals("refused: operation failed, outcome unknown", jobs.result(1))
+        assertEquals("started 2\nok", jobs.start(ManagedOperation.ASK) { "later\nok" })
+    }
+
     private fun core(holder: String = remote, move: () -> ULong) = object : CoreNodeHandle by unusedCore() {
         override suspend fun placement(agent: AgentId) = PlacementStatus(agent.value, holder, 7uL, holder, "active", null, "not_holder", 1uL)
         override suspend fun requestMove(agent: AgentId, target: CoreNodeId): ULong {
