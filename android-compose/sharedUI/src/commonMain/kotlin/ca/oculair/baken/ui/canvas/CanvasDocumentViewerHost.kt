@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -126,12 +127,17 @@ private fun ViewerFrame(
     }
 }
 
+/** Space already consumed as an inset by a host but not removed from the board viewport. */
+internal val LocalCanvasViewerLift = compositionLocalOf<Modifier> { Modifier }
+
 /** Keeps a view out from under the system bars, the app header, the bottom chrome and the keyboard. */
 @Composable
 private fun Modifier.clearOfChrome(top: Dp): Modifier {
     val keyboard = LocalCanvasImeInsets.current ?: WindowInsets.ime
     val chrome = WindowInsets(bottom = LocalCanvasChromeBottomInset.current)
-    return windowInsetsPadding(WindowInsets.safeDrawing.union(keyboard).union(chrome)).padding(top = top)
+    return then(LocalCanvasViewerLift.current)
+        .windowInsetsPadding(WindowInsets.safeDrawing.union(keyboard).union(chrome))
+        .padding(top = top)
 }
 
 @Composable

@@ -22,6 +22,7 @@ import ca.oculair.baken.ui.canvas.CanvasHostChrome
 import ca.oculair.baken.ui.canvas.CanvasHostMenuEntry
 import ca.oculair.baken.ui.canvas.LocalCanvasChromeBottomInset
 import ca.oculair.baken.ui.canvas.LocalCanvasHostChrome
+import ca.oculair.baken.ui.canvas.LocalCanvasViewerLift
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Menu
 import com.composables.icons.lucide.Users
@@ -455,6 +456,7 @@ private fun TouchCanvasWithChat(frame: ChatSurfaceFrame, canvas: (@Composable ()
             val hostChrome = rememberTouchCanvasChrome(frame.host)
             Box(coveredByPage(frame, canvasModifier)) {
                 CompositionLocalProvider(
+                    LocalCanvasViewerLift provides viewerKeyboardLift(clear),
                     LocalCanvasChromeBottomInset provides barDp,
                     LocalCanvasHostChrome provides hostChrome,
                 ) { canvas() }

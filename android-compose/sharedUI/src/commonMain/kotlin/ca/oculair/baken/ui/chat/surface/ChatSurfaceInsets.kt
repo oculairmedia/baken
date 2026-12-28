@@ -1,10 +1,13 @@
 package ca.oculair.baken.ui.chat.surface
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -70,4 +73,14 @@ internal fun Modifier.liftedBy(lift: State<Dp>): Modifier = layout { measurable,
     val width = constraints.constrainWidth(placeable.width)
     val height = constraints.constrainHeight(placeable.height + bottom)
     layout(width, height) { placeable.place(0, 0) }
+}
+
+/** Only document views lift. The board keeps its full camera viewport under the keyboard. */
+@Composable
+internal fun viewerKeyboardLift(clear: PaddingValues): Modifier {
+    val keyboard = LocalChatKeyboardLift.current
+    val reserved = clear.calculateBottomPadding()
+    return remember(keyboard, reserved) {
+        Modifier.liftedBy(derivedStateOf { keyboard.value - reserved })
+    }
 }
