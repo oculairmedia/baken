@@ -36,6 +36,8 @@ internal class JoiningDevice private constructor(
         return saved
     }
 
+    internal fun shellKey() = keys().copyOfRange(0, 32)
+
     override fun binding(authenticatedShell: String): NodeCoreBinding {
         demand(authenticatedShell == owner.shell)
         cursor()

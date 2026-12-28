@@ -23,8 +23,10 @@ import computer.iroh.BiStream
 import computer.iroh.Connection
 import computer.iroh.Endpoint
 import computer.iroh.EndpointAddr
+import computer.iroh.EndpointOptions
 import computer.iroh.IrohException
 import computer.iroh.RecvStream
+import computer.iroh.RelayMode
 import computer.iroh.SendStream
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -200,6 +202,33 @@ internal class IrohNodeLink private constructor(
 }
 
 private fun Connection.authenticatedShell(): String = remoteId().use(IrohDiagnostics::endpointIdHex)
+
+/** Bind the persisted Desktop shell identity, with no listening ALPNs. */
+internal suspend fun dialIrohDeviceJoin(
+    key: ByteArray,
+    ticket: String,
+    protocol: String,
+    exchange: suspend (DeviceJoinChannel) -> String,
+): String {
+    val remote = runCatching {
+        IrohAppServerTransportAdapter.parseIrohAddress(IrohChannelTransport.normalizeIrohAddress(ticket))
+    }.getOrElse { error ->
+        if (error !is Exception) throw error
+        return "CONFLICT"
+    }
+    val endpoint = try {
+        Endpoint.bind(EndpointOptions(relayMode = RelayMode.defaultMode(), secretKey = key))
+    } catch (_: IrohException) {
+        return "PENDING"
+    }
+    return endpoint.use {
+        try {
+            dialIrohDeviceJoin(endpoint, remote, protocol, exchange)
+        } finally {
+            endpoint.close()
+        }
+    }
+}
 
 /** Dedicated ALPN dial; native failures are untyped and do not imply unsupported protocol. */
 internal suspend fun dialIrohDeviceJoin(

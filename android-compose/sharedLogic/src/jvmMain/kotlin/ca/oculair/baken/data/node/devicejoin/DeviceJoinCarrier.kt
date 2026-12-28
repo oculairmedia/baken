@@ -33,7 +33,7 @@ internal suspend fun serveDeviceJoin(
     membership: DeviceJoinHost,
     onActive: () -> Unit = {},
     onClose: () -> Unit = {},
-): String = runDeviceJoin(wire, shell, JoinLifecycle(onActive, onClose, wire::finish)) {
+): String = runDeviceJoin(wire, shell, JoinLifecycle({ onActive() }, onClose, wire::finish)) {
     val session = wire.peer
     val (epoch, proof) = when (wire.protocol) {
         DEVICE_JOIN -> {
@@ -79,7 +79,7 @@ internal suspend fun connectDeviceJoin(
     wire: DeviceJoinChannel,
     shell: String,
     desktop: DeviceJoinDesktop,
-    onActive: () -> Unit,
+    onActive: suspend () -> Unit,
     onClose: () -> Unit,
 ): String = runDeviceJoin(wire, shell, JoinLifecycle(onActive, onClose)) {
     val proof = checkedBinding(desktop.binding(wire.peer))
@@ -105,7 +105,7 @@ internal suspend fun connectDeviceJoin(
 }
 
 private class JoinLifecycle(
-    val onActive: () -> Unit,
+    val onActive: suspend () -> Unit,
     val onClose: () -> Unit,
     val finish: suspend () -> Unit = {},
 )
