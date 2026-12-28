@@ -100,8 +100,10 @@ class ChatBarCornerUiTest {
         }
         for (look in looks) {
             val phone = images.getValue("phone ${look.name}")
-            assertTrue(phone.contentEquals(images.getValue("desktop-small ${look.name}")), "${look.name}: a small window differs from the phone")
-            assertTrue(!phone.contentEquals(images.getValue("desktop ${look.name}")), "${look.name}: the wide bar should float")
+            val small = images.getValue("desktop-small ${look.name}")
+            val wide = images.getValue("desktop ${look.name}")
+            assertTrue(phone.contentEquals(small), "${look.name}: a small window differs from the phone")
+            assertTrue(!phone.contentEquals(wide), "${look.name}: the wide bar should float")
         }
     }
 
