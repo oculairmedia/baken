@@ -120,6 +120,8 @@ internal class TrialRuntime(
     scope: CoroutineScope, val writer: ScratchWriter, owner: ManagedWriterRoot,
     private val executable: File, private val entry: File, private val dir: File,
     private val profiles: Map<String, String>,
+    /** The trial's child is a launcher of its own; the managed host starts Node, which needs the entry script. */
+    private val command: List<String> = listOf(executable.path),
 ) : CoreNodeRuntimeBindings() {
     override val turns = TurnLedgerRegistry()
     override fun backendDir() = writer.backend
@@ -140,7 +142,7 @@ internal class TrialRuntime(
     }
     override val appServer = LocalAppServerHost(
         launcher = admitted,
-        launch = { LocalAppServerLaunch(command = listOf(executable.path), backendDir = writer.backend.path,
+        launch = { LocalAppServerLaunch(command = command, backendDir = writer.backend.path,
             environment = launchEnvironment() + profileLaunchEnvironment(), workingDirectory = dir.path) },
         readyz = AppServerDiscovery(JvmHttpClients.create())::readyz,
         scope = scope, logLine = {},
