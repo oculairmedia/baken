@@ -33,9 +33,9 @@ class CorePlacementGate(private val core: () -> CoreNodeAgentControl?) : AgentPl
     internal suspend fun embeddedAdmission(agent: AgentId): InputAdmission {
         val current = runningNode ?: return if (managed) InputAdmission.Unavailable else legacyAdmission(agent)
         val node = current() ?: return InputAdmission.Unavailable
-        if (turnRegistry == null || !isRunningWriter(node)) return InputAdmission.Unavailable
+        if (turnRegistry?.paused() != false || !isRunningWriter(node)) return InputAdmission.Unavailable
         val answer = readPlacement(node, agent, InputAdmission.Unavailable)
-        return if (current() === node && node.isRunning) answer else InputAdmission.Unavailable
+        return if (current() === node && node.isRunning && turnRegistry?.paused() == false) answer else InputAdmission.Unavailable
     }
 
     private fun isRunningWriter(node: CoreNodeHandle): Boolean = node.isRunning && node === core()

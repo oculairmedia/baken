@@ -13,6 +13,18 @@ class HeadlessCoreNetwork(
     internal val directOnly: Boolean,
     internal val membership: File? = null,
 ) {
+    internal var joinedLoopback = false
+        private set
+
+    internal var joined: JoinedPins? = null
+        private set
+
+    internal constructor(key: File, bind: String, receipt: File, pins: JoinedPins, loopback: Boolean) :
+        this(key, bind, loopback, receipt) {
+        joined = pins
+        joinedLoopback = loopback
+    }
+
     init {
         val port = bind.substringAfterLast(':').toIntOrNull()
         require(port != null && port in 0..MAX_PORT && bind == "0.0.0.0:$port") {
@@ -22,5 +34,21 @@ class HeadlessCoreNetwork(
 
     private companion object {
         const val MAX_PORT = 65535
+    }
+}
+
+internal class JoinedPins(
+    val self: String,
+    val host: String,
+    val current: () -> Boolean,
+    val key: () -> ByteArray,
+) {
+    init {
+        val id = Regex("[a-f0-9]{64}")
+        require(self != host && id.matches(self) && id.matches(host))
+    }
+
+    fun verify(local: String, peer: String) {
+        check(current() && self == local && host == peer)
     }
 }

@@ -1559,3 +1559,7 @@ Internal JVM managed Desktop membership journal, bootstrap validation and genera
 # Package ca.oculair.baken.data.node.devicejoin
 
 This package implements the internal managed-device enrollment carrier for authenticated Iroh endpoints. It bounds JOIN and resume frames, ties route lifetime to the connection, and delegates durable membership decisions to the slot adapter.
+
+# Package ca.oculair.baken.data.node.joinwriter
+
+Isolates joined desktop storage, core activation and managed child supervision.

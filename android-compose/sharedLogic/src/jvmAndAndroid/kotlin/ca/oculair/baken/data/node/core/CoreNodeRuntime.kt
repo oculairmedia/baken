@@ -33,6 +33,10 @@ class CoreNodeRuntime(
     /** The fence letta-code's scheduler asks before a cron turn (runtime-host-v1 RH-3b). */
     internal val cronFence: CronPlacementFence = CronPlacementFence()
 
+    internal fun deferJoinedStart() {
+        (host as LocalAppServerRuntimeHost).deferred = true
+    }
+
     /** The core's runtime host. */
     val host: RuntimeHost = LocalAppServerRuntimeHost(
         appServer = appServer,
