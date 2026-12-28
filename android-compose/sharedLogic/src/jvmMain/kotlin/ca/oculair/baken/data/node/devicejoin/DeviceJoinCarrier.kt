@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.node.devicejoin
 
+import ca.oculair.baken.data.node.carrier.DEVICE_JOIN_ATTEMPT_MS
+import ca.oculair.baken.data.node.carrier.DeviceJoinAttempt
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
 import ca.oculair.baken.data.node.carrier.DeviceJoinWireFailure
 import ca.oculair.baken.data.node.core.device.DeviceJoinDesktop
@@ -22,7 +24,6 @@ import kotlin.time.TimeSource
 internal const val DEVICE_JOIN = "baken/device-join/1"
 internal const val DEVICE_RESUME = "baken/device-resume/1"
 internal const val DEVICE_DISCONNECTED = "DISCONNECTED_AFTER_ACTIVE"
-private const val ATTEMPT_MS = 30_000L
 
 /** Dispatch one accepted connection. The dispatch owner keeps the offer open for other peers. */
 internal suspend fun serveDeviceJoin(
@@ -123,15 +124,18 @@ private suspend fun runDeviceJoin(
     val lost = async { wire.awaitClosed() }
     val exchange = async { exchangeOutcome(negotiate) }
     try {
-        val result = withTimeoutOrNull(ATTEMPT_MS) {
+        val attempt = currentCoroutineContext()[DeviceJoinAttempt]
+        val race: suspend () -> String = {
             select {
                 lost.onAwait { "PENDING" }
                 exchange.onAwait { it ?: "ACTIVE" }
             }
-        } ?: "PENDING"
+        }
+        val result = if (attempt != null) race() else withTimeoutOrNull(DEVICE_JOIN_ATTEMPT_MS) { race() } ?: "PENDING"
         if (result != "ACTIVE") return@coroutineScope result
         currentCoroutineContext().ensureActive()
         if (lost.isCompleted) return@coroutineScope "PENDING"
+        attempt?.active?.complete(Unit)
         lifecycle.onActive()
         try { lifecycle.finish() } catch (_: DeviceJoinWireFailure) { return@coroutineScope DEVICE_DISCONNECTED }
         lost.await()

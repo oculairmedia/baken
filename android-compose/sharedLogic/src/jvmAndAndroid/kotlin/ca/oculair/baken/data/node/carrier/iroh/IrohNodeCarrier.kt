@@ -28,6 +28,7 @@ import computer.iroh.RecvStream
 import computer.iroh.SendStream
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import ca.oculair.baken.data.node.carrier.withinDeviceJoinAttempt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
@@ -207,13 +208,13 @@ internal suspend fun dialIrohDeviceJoin(
     remote: EndpointAddr,
     protocol: String,
     exchange: suspend (DeviceJoinChannel) -> String,
-): String {
+): String = withinDeviceJoinAttempt {
     val connection = try {
         connectWithin(30.seconds, { it.endDeviceJoin(); it.close() }) { endpoint.connect(remote, protocol.encodeToByteArray()) }
     } catch (_: IrohException) {
         null
-    } ?: return "PENDING"
-    return useIrohDeviceJoin(connection, protocol, opensStream = protocol == "baken/device-resume/1", exchange)
+    } ?: return@withinDeviceJoinAttempt "PENDING"
+    useIrohDeviceJoin(connection, protocol, opensStream = protocol == "baken/device-resume/1", exchange)
 }
 
 /** Dispatch hands off a fully authenticated connection, with its negotiated ALPN. */
