@@ -3,7 +3,9 @@
 //! or return, not continuously: a watcher per former agent would watch the same
 //! shared backend repeatedly. Windows inherits the host private data-dir ACL;
 //! Unix also restricts directories and files to the owner.
+mod displaced;
 mod memory;
+pub(super) use displaced::Displaced;
 
 use super::{
     Actor,
@@ -38,7 +40,11 @@ pub(crate) fn folders(data: &Path, id: LogId) -> Vec<String> {
         .flatten()
         .flatten()
         .filter(|entry| {
-            entry.file_name().to_string_lossy().starts_with("epoch-")
+            (entry.file_name().to_string_lossy().starts_with("epoch-")
+                || entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("displaced-"))
                 && entry.path().join("manifest.json").is_file()
         })
         .map(|entry| core_projection::native::display(&entry.path()))

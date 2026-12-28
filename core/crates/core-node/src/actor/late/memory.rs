@@ -82,6 +82,39 @@ impl Repositories {
         }
     }
 
+    pub(super) fn matches_displaced(
+        &self,
+        name: &str,
+        path: &Path,
+        known: &BTreeSet<Vec<u8>>,
+    ) -> io::Result<bool> {
+        let Some(repo) = self.0.get(name) else {
+            return Ok(false);
+        };
+        if Gitoxide.refs(path).map_err(io::Error::other)? != repo.refs
+            || Gitoxide
+                .has_private_memory(path, known)
+                .map_err(io::Error::other)?
+        {
+            return Ok(false);
+        }
+        let Some(tip) = repo.tip() else {
+            return Ok(false);
+        };
+        let Some(expected) = Gitoxide
+            .memory_hashes(path, tip)
+            .map_err(io::Error::other)?
+        else {
+            return Ok(false);
+        };
+        let mut files = BTreeMap::new();
+        visit(path, "", &mut |file, native| {
+            files.insert(file, sha256(&std::fs::read(native)?));
+            Ok(())
+        })?;
+        Ok(expected == files)
+    }
+
     pub(super) fn compare(
         self,
         history: &History<'_, impl Store + 'static>,
@@ -143,6 +176,18 @@ impl Repositories {
 }
 
 impl Repository {
+    fn tip(&self) -> Option<&Vec<u8>> {
+        match &self.refs.head {
+            Some(Head::Detached(id)) => Some(id),
+            Some(Head::Symbolic(branch)) => self
+                .refs
+                .refs
+                .iter()
+                .find(|(key, _)| key == branch)
+                .map(|(_, id)| id),
+            None => None,
+        }
+    }
     fn delta(
         &self,
         path: &Path,
@@ -177,16 +222,7 @@ impl Repository {
         history: &History<'_, impl Store + 'static>,
         expected: &mut BTreeMap<String, [u8; 32]>,
     ) -> io::Result<()> {
-        let tip = match &self.refs.head {
-            Some(Head::Detached(id)) => Some(id),
-            Some(Head::Symbolic(branch)) => self
-                .refs
-                .refs
-                .iter()
-                .find(|(key, _)| key == branch)
-                .map(|(_, id)| id),
-            None => None,
-        };
+        let tip = self.tip();
         let Some(tip) = tip else { return Ok(()) };
         if let Some(files) = Gitoxide
             .memory_hashes(path, tip)
@@ -254,7 +290,11 @@ fn visit(
             .file_name()
             .into_string()
             .map_err(|_| io::Error::other("invalid memory filename"))?;
-        let relative = format!("{prefix}/{name}");
+        let relative = if prefix.is_empty() {
+            name
+        } else {
+            format!("{prefix}/{name}")
+        };
         let kind = entry.file_type()?;
         if kind.is_dir() {
             visit(&entry.path(), &relative, file)?;

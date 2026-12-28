@@ -408,6 +408,75 @@ fn install_with_sync(
     materialized: &Materialized,
     mut sync: impl FnMut(&Path) -> io::Result<()>,
 ) -> Result<(), ProjectionError> {
+    install_using(
+        staging,
+        live,
+        materialized,
+        &mut sync,
+        |_, from, to, barrier| {
+            if from.is_dir() && to.exists() {
+                std::fs::remove_dir_all(to).map_err(|e| ProjectionError::io(to, &e))?;
+            }
+            move_path(from, to, barrier)
+        },
+    )
+}
+
+/// Retire each live destination immediately before exclusive publication.
+///
+/// # Errors
+/// Any failure leaves recovery to the caller's durable install intent.
+pub fn install_preserving(
+    staging: &Path,
+    live: &Path,
+    materialized: &Materialized,
+    mut retire: impl FnMut(&str, &Path) -> io::Result<()>,
+) -> Result<(), ProjectionError> {
+    install_using(
+        staging,
+        live,
+        materialized,
+        durability::sync,
+        |relative, from, to, _| {
+            retire(relative, to)
+                .and_then(|()| publish_exclusive(from, to))
+                .map_err(|e| ProjectionError::io(to, &e))
+        },
+    )
+}
+
+fn publish_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    if from.is_dir() {
+        std::fs::create_dir(to)?;
+        for entry in std::fs::read_dir(from)? {
+            let entry = entry?;
+            publish_exclusive(&entry.path(), &to.join(entry.file_name()))?;
+        }
+        return Ok(());
+    }
+    if std::fs::hard_link(from, to).is_ok() {
+        return Ok(());
+    }
+    let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let dir = crate::native::directory(parent)?;
+    let dest = dir.join(to.file_name().ok_or(io::ErrorKind::InvalidInput)?);
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    let mut file = File::open(from)?;
+    io::copy(&mut file, tmp.as_file_mut())?;
+    tmp.as_file()
+        .set_permissions(file.metadata()?.permissions())?;
+    tmp.as_file().sync_all()?;
+    tmp.persist_noclobber(dest).map_err(|e| e.error)?;
+    Ok(())
+}
+
+fn install_using(
+    staging: &Path,
+    live: &Path,
+    materialized: &Materialized,
+    mut sync: impl FnMut(&Path) -> io::Result<()>,
+    mut publish: impl FnMut(&str, &Path, &Path, &durability::Barrier) -> Result<(), ProjectionError>,
+) -> Result<(), ProjectionError> {
     let blocked = materialized.install_conflicts(staging, live)?;
     if !blocked.is_empty() {
         return Err(ProjectionError::PathConflict(blocked));
@@ -419,7 +488,7 @@ fn install_with_sync(
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
         }
-        move_path(&from, &to, &barrier)?;
+        publish(&entry.path, &from, &to, &barrier)?;
         if layout::is_transcript(&entry.path) {
             restore_transcript_manifest(&to).map_err(|error| ProjectionError::io(&to, &error))?;
         }
@@ -427,13 +496,10 @@ fn install_with_sync(
     for repo in &materialized.repos {
         let from = layout::to_native(staging, repo);
         let to = layout::to_native(live, repo);
-        if to.exists() {
-            std::fs::remove_dir_all(&to).map_err(|e| ProjectionError::io(&to, &e))?;
-        }
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
         }
-        move_path(&from, &to, &barrier)?;
+        publish(repo, &from, &to, &barrier)?;
     }
     barrier.finish(sync)
 }
@@ -743,12 +809,13 @@ mod copy_tests {
 mod displacement_tests {
     use super::*;
     #[test]
-    fn publication_never_replaces_a_recreated_path(){
-        let temp=tempfile::tempdir().expect("temp");
-        let source=temp.path().join("stage");let destination=temp.path().join("live");
-        std::fs::write(&source,b"canonical").expect("stage");
-        std::fs::write(&destination,b"late").expect("late");
-        assert!(publish_exclusive(&source,&destination).is_err());
-        assert_eq!(std::fs::read(destination).expect("read"),b"late");
+    fn publication_never_replaces_a_recreated_path() {
+        let temp = tempfile::tempdir().expect("temp");
+        let source = temp.path().join("stage");
+        let destination = temp.path().join("live");
+        std::fs::write(&source, b"canonical").expect("stage");
+        std::fs::write(&destination, b"late").expect("late");
+        assert!(publish_exclusive(&source, &destination).is_err());
+        assert_eq!(std::fs::read(destination).expect("read"), b"late");
     }
 }

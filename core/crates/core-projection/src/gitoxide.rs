@@ -164,6 +164,43 @@ fn ignored_memory_entry(path: &str, preflight: bool) -> MemoryEntry {
 }
 
 impl Gitoxide {
+    /// Check for staged-only changes and objects absent from signed memory history.
+    ///
+    /// # Errors
+    /// The repository, index or object database cannot be read.
+    pub fn has_private_memory(
+        &self,
+        dir: &Path,
+        known: &BTreeSet<Vec<u8>>,
+    ) -> Result<bool, GitError> {
+        let repo = open(dir)?;
+        let Some(index) = repo.try_index().map_err(op)? else {
+            return Ok(true);
+        };
+        let tree = repo.head_tree_id_or_empty().map_err(op)?.detach();
+        let baseline = repo.index_from_tree(&tree).map_err(op)?;
+        if index.entries().len() != baseline.entries().len()
+            || index
+                .entries()
+                .iter()
+                .zip(baseline.entries())
+                .any(|(a, b)| {
+                    a.stage_raw() != 0
+                        || a.id != b.id
+                        || a.mode != b.mode
+                        || a.path(&index) != b.path(&baseline)
+                })
+        {
+            return Ok(true);
+        }
+        for id in repo.objects.iter().map_err(op)? {
+            if !known.contains(id.map_err(op)?.as_bytes()) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Hash the committed files of one local memory tip, without reading its ancestry
     /// or checking anything out. A missing object allows recovery from the signed log.
     ///

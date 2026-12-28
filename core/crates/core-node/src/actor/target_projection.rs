@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use core_log::payload::{ManifestEntry, Payload, Reason, RefEntry};
 use core_log::{AgentLog, Pos};
 use core_placement::pipeline::PrepareRefusal;
-use core_projection::materialize::{conflicts, install};
+use core_projection::materialize::{conflicts, install_preserving};
 use core_projection::{
     GitBackend, Gitoxide, Head, Materialized, Materializer, Mismatch, NodeGitConfig,
     ProjectionError, layout,
@@ -81,14 +81,19 @@ pub(super) fn install_pending<S: Store + 'static>(
     let backend = &inner.config.backend_dir;
     let judge = inner.judge();
     let log = AgentLog::new(log_id, &judge);
+    let mut displaced = super::late::Displaced::new(inner, log_id)?;
     intent.finish(inner.store.as_ref(), &log, &inner.id, || {
         check_destinations(backend, &materialized)?;
         check_deleted(backend, &intent.line, &materialized, subagents)?;
-        install(staging, backend, &materialized)?;
+        install_preserving(staging, backend, &materialized, |path, live| {
+            displaced.retire(path, live)
+        })?;
         verify_files(backend, &materialized)?;
         check_deleted(backend, &intent.line, &materialized, subagents)?;
         Ok(())
     })?;
+    displaced.finish(&intent.line);
+    inner.replication.touch(log_id);
     // A busy staging directory must not replay a completed installation.
     // The next materialization clears any leftover stage before use.
     let _ = clear_staging(staging);
