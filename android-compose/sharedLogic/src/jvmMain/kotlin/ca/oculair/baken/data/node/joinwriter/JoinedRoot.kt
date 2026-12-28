@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.joinwriter
 
 import ca.oculair.baken.core.ffi.ModelProfileBinding
+import ca.oculair.baken.data.controller.node.iroh.replaceAtomically
 import ca.oculair.baken.data.controller.node.iroh.servicecredentials.permitsJoinedGateway
 import ca.oculair.baken.data.node.core.runtime.RuntimeModelProfiles
 import ca.oculair.baken.data.node.core.runtime.RuntimeProfileFiles
@@ -42,7 +43,7 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         val next = path.resolve(UUID.randomUUID().toString())
         try {
             writePrivate(next, "$url\n$key\n")
-            Files.move(next, path.resolve("gateway"), REPLACE_EXISTING, ATOMIC_MOVE)
+            replaceAtomically(next, path.resolve("gateway"))
         } finally {
             Files.deleteIfExists(next)
         }
