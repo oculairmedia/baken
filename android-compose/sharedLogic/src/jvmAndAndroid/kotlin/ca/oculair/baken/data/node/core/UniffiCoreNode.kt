@@ -5,11 +5,12 @@ import ca.oculair.baken.core.ffi.CatalogEvent
 import ca.oculair.baken.core.ffi.CatalogEventListener
 import ca.oculair.baken.core.ffi.CatalogHolding
 import ca.oculair.baken.core.ffi.CoreBinding
+import ca.oculair.baken.core.ffi.CoreException
 import ca.oculair.baken.core.ffi.CoreNode
 import ca.oculair.baken.core.ffi.HeldAgentsListener
-import ca.oculair.baken.core.ffi.CoreException
 import ca.oculair.baken.core.ffi.LocalPlacement
 import ca.oculair.baken.core.ffi.LocalPlacementsListener
+import ca.oculair.baken.core.ffi.MembershipHeadInsert
 import ca.oculair.baken.core.ffi.MembershipListener
 import ca.oculair.baken.core.ffi.MembershipView
 import ca.oculair.baken.core.ffi.NodeEvent
@@ -142,6 +143,9 @@ private class UniffiMembershipControl(
     override suspend fun membership(): MembershipView = withContext(blocking) { node.membership() }
 
     override suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean = node.addMembershipOps(envelopes)
+
+    override suspend fun addMembershipOpAtHead(expectedHead: String, envelope: ByteArray): MembershipHeadInsert =
+        node.addMembershipOpAtHead(expectedHead, envelope)
 
     override suspend fun membershipOps(): List<SignedMembershipOp> = withContext(blocking) { node.membershipOps() }
 

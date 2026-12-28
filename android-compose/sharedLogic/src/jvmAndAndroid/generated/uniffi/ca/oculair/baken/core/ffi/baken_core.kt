@@ -1050,6 +1050,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_runtimehost_endpoint(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_add_membership_op_at_head(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_add_membership_ops(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_address(
@@ -1237,6 +1239,8 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_free_corenode(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_baken_core_fn_constructor_corenode_new(`options`: RustBuffer.ByValue,`transport`: RustBuffer.ByValue,`host`: Long,`hooks`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_add_membership_op_at_head(`ptr`: Long,`expectedHead`: RustBuffer.ByValue,`envelope`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_add_membership_ops(`ptr`: Long,`envelopes`: RustBuffer.ByValue,
     ): Long
@@ -1606,6 +1610,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_runtimehost_endpoint() and 0xFFFF) != 15147) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_add_membership_op_at_head() and 0xFFFF) != 53081) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_add_membership_ops() and 0xFFFF) != 19116) {
@@ -2696,6 +2703,19 @@ public object FfiConverterTypeCatalogEventListener: FfiConverter<CatalogEventLis
 public interface CoreNodeInterface {
     
     /**
+     * Hands the running node one membership op, but only while `expected_head` is the single head
+     * the node holds and the op's single parent. Check and write are one step on this node, so of
+     * two ops signed over the same head only one applies. Another member can still write a
+     * concurrent op on its own node; `membership_heads` then returns both.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when the head or the envelope does
+     * not decode, [`CoreError::Store`] when writing the op fails: nothing changed then.
+     */
+    suspend fun `addMembershipOpAtHead`(`expectedHead`: kotlin.String, `envelope`: kotlin.ByteArray): MembershipHeadInsert
+    
+    /**
      * Hands the running node membership op envelopes (for example an add op an admin signed with
      * `sign_add_member_op` over `membership_heads`). Returns whether any op was new; a new op
      * changes the membership view at once, wakes every agent actor and is pushed to every peer
@@ -3273,6 +3293,40 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
                 java.lang.ref.Reference.reachabilityFence(this)
             }
         }
+    }
+
+    
+    /**
+     * Hands the running node one membership op, but only while `expected_head` is the single head
+     * the node holds and the op's single parent. Check and write are one step on this node, so of
+     * two ops signed over the same head only one applies. Another member can still write a
+     * concurrent op on its own node; `membership_heads` then returns both.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when the head or the envelope does
+     * not decode, [`CoreError::Store`] when writing the op fails: nothing changed then.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `addMembershipOpAtHead`(`expectedHead`: kotlin.String, `envelope`: kotlin.ByteArray) : MembershipHeadInsert {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_add_membership_op_at_head(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`expectedHead`),
+        FfiConverterByteArray.lower(`envelope`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeMembershipHeadInsert.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
     }
 
     
@@ -11613,6 +11667,53 @@ public object FfiConverterTypeMemberStatus: FfiConverterRustBuffer<MemberStatus>
     override fun allocationSize(value: MemberStatus) = 4UL
 
     override fun write(value: MemberStatus, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * What `add_membership_op_at_head` did.
+ */
+
+enum class MembershipHeadInsert {
+    
+    /**
+     * The op is held now and is the single head.
+     */
+    APPLIED,
+    /**
+     * The op already was the single head, for example after a retry.
+     */
+    ALREADY_APPLIED,
+    /**
+     * Another op came first, or the op does not follow the expected head. Nothing changed.
+     */
+    CONFLICT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMembershipHeadInsert: FfiConverterRustBuffer<MembershipHeadInsert> {
+    override fun read(buf: ByteBuffer) = try {
+        MembershipHeadInsert.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: MembershipHeadInsert) = 4UL
+
+    override fun write(value: MembershipHeadInsert, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }

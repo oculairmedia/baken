@@ -296,7 +296,7 @@ pub fn sign_failover_policy(
     })
 }
 
-fn op_id(what: &str, text: &str) -> Result<OpId, CoreError> {
+pub(crate) fn op_id(what: &str, text: &str) -> Result<OpId, CoreError> {
     parse_hex32(what, text).map(OpId::from_bytes)
 }
 
