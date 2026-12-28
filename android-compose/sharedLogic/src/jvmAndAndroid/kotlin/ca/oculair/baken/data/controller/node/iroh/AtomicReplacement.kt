@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import java.io.Closeable
 import java.nio.file.AccessDeniedException
 import java.nio.file.FileSystemException
 import java.nio.file.Files
@@ -28,13 +29,7 @@ internal fun retryAtomicReplacement(
             val first = original ?: failure.also { original = it }
             if (first !== failure) first.addSuppressed(failure)
             if (delay == 0L) throw first
-            try {
-                pause(delay)
-            } catch (interrupted: InterruptedException) {
-                Thread.currentThread().interrupt()
-                first.addSuppressed(interrupted)
-                throw first
-            }
+            pauseBeforeRetry(delay, pause, first)
         }
     }
 }
@@ -44,20 +39,15 @@ private fun isSharingRefusal(failure: FileSystemException): Boolean = failure is
         it.contains("being used by another process", ignoreCase = true) || it.equals("sharing violation", ignoreCase = true)
     } == true
 
-/** As with use(), a cleanup failure must not replace the primary failure. */
-internal inline fun withReplacementTemp(temp: Path, write: () -> Unit) {
-    var primary: Throwable? = null
+private fun pauseBeforeRetry(delay: Long, pause: (Long) -> Unit, failure: FileSystemException) {
     try {
-        write()
-    } catch (failure: Throwable) {
-        primary = failure
+        pause(delay)
+    } catch (interrupted: InterruptedException) {
+        Thread.currentThread().interrupt()
+        failure.addSuppressed(interrupted)
         throw failure
-    } finally {
-        try {
-            Files.deleteIfExists(temp)
-        } catch (cleanup: Exception) {
-            if (primary == null) throw cleanup
-            primary.addSuppressed(cleanup)
-        }
     }
 }
+
+internal inline fun withReplacementTemp(temp: Path, write: () -> Unit) =
+    Closeable { Files.deleteIfExists(temp) }.use { write() }

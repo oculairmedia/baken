@@ -25,7 +25,9 @@ class AtomicReplacementTest {
         retryAtomicReplacement(windows = true, pause = { pauses.add(it) }) {
             when (++attempts) {
                 1 -> throw AccessDeniedException("held")
-                2 -> throw FileSystemException("held", null, "The process cannot access the file because it is being used by another process")
+                2 -> throw FileSystemException(
+                    "held", null, "The process cannot access the file because it is being used by another process",
+                )
                 else -> Unit
             }
         }
@@ -48,7 +50,7 @@ class AtomicReplacementTest {
             }
             assertSame(original, failure)
             assertEquals(attempts - 1, failure.suppressed.size)
-            assertTrue(waited in 1..2_000)
+            assertTrue(waited in 1L..2_000L)
             assertEquals("old", Files.readString(path))
         } finally {
             Files.deleteIfExists(path)
