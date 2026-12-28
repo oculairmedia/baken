@@ -212,7 +212,7 @@ impl<S: Store + 'static> Actor<S> {
                 );
                 let dir = root(&inner.config.data_dir, id);
                 let epoch = snapshot.epoch;
-                let saved = capture(&inner, (&dir, &scope), snapshot, &objects)
+                let saved = capture(&inner, (id, &dir, &scope), snapshot, &objects)
                     .map_err(|e| NodeError::Refused(e.to_string()))?;
                 #[cfg(feature = "testing")]
                 inner.late_counts[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -225,7 +225,6 @@ impl<S: Store + 'static> Actor<S> {
                         "folder": core_projection::native::display(&folder),
                     });
                     eprintln!("{event}");
-                    inner.replication.touch(id);
                 }
                 Ok(())
             })?
@@ -268,11 +267,11 @@ fn staging(dir: &Path) -> io::Result<tempfile::TempDir> {
 
 fn capture<S: Store + 'static>(
     inner: &Inner<S>,
-    destination: (&Path, &BTreeSet<String>),
+    destination: (LogId, &Path, &BTreeSet<String>),
     snapshot: Snapshot,
     history_objects: &AtomicUsize,
 ) -> io::Result<Option<(PathBuf, usize)>> {
-    let (dir, scope) = destination;
+    let (id, dir, scope) = destination;
     let backend = &inner.config.backend_dir;
     let epoch = snapshot.epoch;
     let mut expected: BTreeMap<_, _> = snapshot
@@ -280,7 +279,6 @@ fn capture<S: Store + 'static>(
         .into_iter()
         .map(|m| (m.path, m.sha256))
         .collect();
-    check_conversations(backend, &expected)?;
     let mut live: BTreeSet<_> = replicated_paths(backend, scope)?.into_iter().collect();
     let mut changes = BTreeMap::new();
     let mut objects = BTreeMap::new();
@@ -304,13 +302,7 @@ fn capture<S: Store + 'static>(
     // Same-sized writes can preserve mtimes. Hash every live file, reread only changes.
     for path in paths {
         let old = expected.get(&path).map(hex::encode);
-        let content = if live.contains(&path) {
-            Some(fs::read(
-                checked_path(backend, &path).map_err(io::Error::other)?,
-            )?)
-        } else {
-            None
-        };
+        let content = read_present(backend, &path)?;
         let hash = content.as_ref().map(|bytes| hex::encode(sha256(bytes)));
         if hash == old {
             continue;
@@ -323,7 +315,9 @@ fn capture<S: Store + 'static>(
         }
         changes.insert(path, json!({"sealed_sha256":old,"sha256":hash}));
     }
-    publish_capture(dir, epoch, stage, &changes)
+    publish_capture((dir, epoch), stage, &changes, || {
+        inner.replication.touch(id)
+    })
 }
 
 fn stage_stable_file(
@@ -357,25 +351,34 @@ fn stage_memory_changes(
     Ok(Some(tmp))
 }
 
-fn check_conversations(backend: &Path, expected: &BTreeMap<String, [u8; 32]>) -> io::Result<()> {
-    for path in expected
-        .keys()
-        .filter(|p| p.ends_with("/conversation.json"))
-    {
-        let record = checked_path(backend, path).map_err(io::Error::other)?;
-        if record.try_exists()? {
-            fs::read(record)?;
-        }
+// Walk membership can change independently of a sealed file's existence.
+fn read_present(backend: &Path, path: &str) -> io::Result<Option<Vec<u8>>> {
+    let native = checked_path(backend, path).map_err(io::Error::other)?;
+    match fs::read(native) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
     }
-    Ok(())
+}
+
+fn publish_visible(
+    from: &Path,
+    to: &Path,
+    notify: impl FnOnce(),
+    sync: impl FnOnce(&Path) -> io::Result<()>,
+) -> io::Result<()> {
+    fs::rename(from, to)?;
+    notify();
+    sync(to.parent().ok_or(io::ErrorKind::InvalidInput)?)
 }
 
 fn publish_capture(
-    dir: &Path,
-    epoch: u64,
+    destination: (&Path, u64),
     stage: Option<tempfile::TempDir>,
     changes: &BTreeMap<String, serde_json::Value>,
+    notify: impl FnOnce(),
 ) -> io::Result<Option<(PathBuf, usize)>> {
+    let (dir, epoch) = destination;
     let Some(tmp) = stage else { return Ok(None) };
     let bytes = serde_json::to_vec(changes)?;
     let folder = dir.join(format!("epoch-{epoch}-{}", hex::encode(sha256(&bytes))));
@@ -385,8 +388,7 @@ fn publish_capture(
     }
     save(&tmp.path().join("manifest.json"), &bytes)?;
     sync_directory(tmp.path())?;
-    fs::rename(tmp.path(), &folder)?;
-    sync_directory(dir)?;
+    publish_visible(tmp.path(), &folder, notify, sync_directory)?;
     Ok(Some((folder, changes.len())))
 }
 
@@ -395,5 +397,32 @@ mod tests {
     #[test]
     fn torn_read_requires_retry() {
         assert!(super::stable_read(b"partial".to_vec(), || Ok(b"complete".to_vec())).is_err());
+    }
+
+    #[test]
+    fn sealed_path_omitted_by_owner_walk_still_has_bytes() {
+        let temp = tempfile::tempdir().expect("backend");
+        let path = "conversations/changed-owner/conversation.json";
+        core_projection::testing::write_file(temp.path(), path, b"changed").expect("record");
+        assert_eq!(
+            super::read_present(temp.path(), path).expect("read"),
+            Some(b"changed".to_vec())
+        );
+    }
+
+    #[test]
+    fn visible_capture_notifies_before_failed_parent_sync() {
+        let tmp = tempfile::tempdir().expect("archive");
+        let staged = super::staging(tmp.path()).expect("staging");
+        let dest = tmp.path().join("snapshot");
+        let mut notified = false;
+        let result = super::publish_visible(
+            staged.path(),
+            &dest,
+            || notified = dest.is_dir(),
+            |_| Err(std::io::ErrorKind::PermissionDenied.into()),
+        );
+        assert!(result.is_err());
+        assert!(notified);
     }
 }
