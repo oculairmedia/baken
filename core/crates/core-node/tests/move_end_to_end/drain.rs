@@ -165,6 +165,25 @@ fn deadline() -> Instant {
     Instant::now() + Duration::from_secs(2)
 }
 
+fn invalid_cases(head: [u8; 32], old_head: [u8; 32]) -> [([u8; 32], bool, Duration, Duration); 4] {
+    [
+        (head, true, Duration::ZERO, Duration::from_secs(2)),
+        (old_head, false, Duration::ZERO, Duration::from_secs(2)),
+        (
+            head,
+            false,
+            Duration::from_millis(100),
+            Duration::from_millis(20),
+        ),
+        (
+            head,
+            true,
+            Duration::from_millis(150),
+            Duration::from_secs(2),
+        ),
+    ]
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn foreign_nonce_old_head_wrong_peer_and_late_statement_are_unknown() {
     let temp = tempfile::tempdir().expect("tempdir");
@@ -180,27 +199,7 @@ async fn foreign_nonce_old_head_wrong_peer_and_late_statement_are_unknown() {
         .await
         .expect("close both gates");
     assert!(matches!(proof, DrainStatus::Drained { .. }));
-    for (head, foreign_nonce, delay, budget) in [
-        (head, true, Duration::ZERO, Duration::from_secs(2)),
-        (
-            *constellation.as_bytes(),
-            false,
-            Duration::ZERO,
-            Duration::from_secs(2),
-        ),
-        (
-            head,
-            false,
-            Duration::from_millis(100),
-            Duration::from_millis(20),
-        ),
-        (
-            head,
-            true,
-            Duration::from_millis(150),
-            Duration::from_secs(2),
-        ),
-    ] {
+    for (head, foreign_nonce, delay, budget) in invalid_cases(head, *constellation.as_bytes()) {
         net.serve(
             member,
             Protocols::builder()
