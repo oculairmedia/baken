@@ -3,7 +3,7 @@ package ca.oculair.baken.data.node.joinwriter
 import ca.oculair.baken.data.node.core.TurnLedgerRegistry
 import ca.oculair.baken.data.node.core.runtime.CoreNodeRuntimeBindings
 import ca.oculair.baken.data.runtime.host.LocalAppServerHost
-import ca.oculair.baken.data.runtime.host.RuntimeCrashPolicy
+import ca.oculair.baken.data.runtime.supervisor.RuntimeCrashPolicy
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 
