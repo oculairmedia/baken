@@ -50,7 +50,7 @@ async fn restart_source_with_listener(stage: SourceRestart) {
     } else {
         target.deliver(&a, &prepared).await;
         let verified = target.next().await;
-        let PlaceMessage::Verified { checkpoint } = &verified else {
+        let PlaceMessage::Verified { checkpoint, .. } = &verified else {
             panic!("expected verified checkpoint");
         };
         assert_ne!(*checkpoint, before);

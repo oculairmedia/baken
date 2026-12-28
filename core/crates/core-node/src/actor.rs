@@ -15,14 +15,13 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use core_log::payload::{Reason, kind};
+use core_log::payload::kind;
 use core_log::{AgentLog, LogError, Pos, SignedEntry};
 use core_membership::Capability;
 use core_placement::fenced::report_if_fenced;
 use core_placement::pipeline::{
-    MoveOptions, MoveSource, MoveTarget, Prepare, SourceEvent, SourcePhase, TargetEvent,
+    MoveOptions, MoveSource, MoveTarget, SourceEvent, SourcePhase, TargetEvent,
 };
-use core_placement::voter::ClaimRequest;
 use core_placement::{PlaceMessage, PlacementRecord};
 use core_projection::exporter::StreamingExporter;
 
@@ -47,6 +46,7 @@ mod source;
 mod takeover;
 mod target;
 mod target_projection;
+mod transfer;
 
 use quorum::PendingClaim;
 use restart::Probe;
@@ -136,6 +136,7 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
         tx: tx.clone(),
         holder: None,
         source: None,
+        resume_due: None,
         target: None,
         probe: None,
         awaiting_install_blob: false,
@@ -165,6 +166,8 @@ struct Holder {
 }
 
 struct SourceMove {
+    probe_at: u64,
+    id: core_placement::wire::MoveId,
     machine: MoveSource,
     refusal_detail: Vec<String>,
     target: core_proto::NodeId,
@@ -172,6 +175,7 @@ struct SourceMove {
 }
 
 struct TargetMove {
+    id: core_placement::wire::MoveId,
     machine: MoveTarget,
     source: Epoch,
     proposed: Epoch,
@@ -188,6 +192,7 @@ struct Actor<S: Store + 'static> {
     tx: mpsc::UnboundedSender<Command>,
     holder: Option<Holder>,
     source: Option<SourceMove>,
+    resume_due: Option<u64>,
     target: Option<TargetMove>,
     probe: Option<Probe>,
     awaiting_install_blob: bool,
@@ -338,12 +343,7 @@ impl<S: Store + 'static> Actor<S> {
             }
             Command::LogChanged => self.on_log_changed().await,
             Command::Place { from, message } => self.on_place(from, message).await,
-            Command::Resume => {
-                self.resume().await;
-                if self.probe.is_none() {
-                    self.inner.finish_recovery(self.log_id);
-                }
-            }
+            Command::Resume => self.resume().await,
             #[cfg(feature = "testing")]
             Command::RuntimeId(reply) => {
                 let _ = reply.send(Ok(tokio::runtime::Handle::current().id()));
@@ -460,78 +460,6 @@ impl<S: Store + 'static> Actor<S> {
         self.start_move(target, options, reply).await;
     }
 
-    async fn on_place(&mut self, from: core_proto::NodeId, message: PlaceMessage) {
-        match message {
-            PlaceMessage::MoveRequest { target, .. } => self.on_move_request(target).await,
-            PlaceMessage::Prepare {
-                log_id,
-                from: from_epoch,
-                proposed,
-                store_format,
-                runtime_parity,
-            } => {
-                let prepare = Prepare {
-                    log_id,
-                    from: from_epoch,
-                    proposed,
-                    store_format,
-                    runtime_parity,
-                };
-                self.on_prepare(from, prepare);
-            }
-            PlaceMessage::Prepared { complete } => {
-                self.drive_source(SourceEvent::Prepared { complete }).await;
-            }
-            PlaceMessage::Refused { reason, detail } => {
-                if let Some(source) = &mut self.source
-                    && source.target == from
-                {
-                    source.refusal_detail = detail;
-                    self.drive_source(SourceEvent::Refused(reason)).await;
-                }
-            }
-            PlaceMessage::Verified { checkpoint } => {
-                self.drive_source(SourceEvent::Verified(checkpoint)).await;
-            }
-            PlaceMessage::VerifyFailed {
-                diffs,
-                refs_mismatch,
-            } => {
-                if let Some(source) = &mut self.source
-                    && source.target == from
-                {
-                    source.refusal_detail = source::verification_detail(&diffs, refs_mismatch);
-                    self.drive_source(SourceEvent::VerifyFailed).await;
-                }
-            }
-            PlaceMessage::Abort { reason } => self.on_move_abort(reason).await,
-            PlaceMessage::Commit { seal } => self.on_move_commit(from, &seal).await,
-            PlaceMessage::Fenced(report) => self.on_fenced(from, report),
-            PlaceMessage::ClaimRequest {
-                log_id,
-                epoch,
-                parent,
-                reason,
-            } => {
-                let request = ClaimRequest {
-                    log_id,
-                    epoch,
-                    parent,
-                    manual: reason == Reason::Takeover,
-                };
-                if let Some(reply) = self.vote(&request) {
-                    self.inner.send_place(from, &reply);
-                }
-            }
-            PlaceMessage::ClaimVote { vote } => self.on_vote(vote).await,
-            // A refusal only means fewer votes; the claim retries on its schedule.
-            // The read-only move check (placement-v1 A2) is answered at the node and never reaches an actor.
-            PlaceMessage::ClaimRefused { .. }
-            | PlaceMessage::MoveCheck { .. }
-            | PlaceMessage::MoveCheckResult { .. } => {}
-        }
-    }
-
     async fn on_move_abort(&mut self, reason: String) {
         if self.source.is_some() {
             self.drive_source(SourceEvent::PeerAborted(reason.clone()))
@@ -591,6 +519,8 @@ impl<S: Store + 'static> Actor<S> {
     // ----- ticks: deadlines, failover, periodic checkpoints -----
 
     async fn tick_moves(&mut self) {
+        let now = self.now();
+        self.probe_transfer(now);
         // A failed read may have hidden the only LogChanged that carried the target's open.
         // Check again at the existing resend cadence, without scanning every tick.
         let reconcile = self
@@ -633,7 +563,27 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
+    /// Whether an interrupted recovery is still pending. Nothing else runs before it is done.
+    async fn resume_when_due(&mut self) -> bool {
+        let Some(due) = self.resume_due else {
+            return false;
+        };
+        if self.now() >= due {
+            self.resume().await;
+        }
+        true
+    }
+
+    async fn retry_due_install(&mut self) {
+        if self.late_retry_ms.is_none() && self.install_retry.ready(self.now()) {
+            self.retry_install().await;
+        }
+    }
+
     async fn on_tick(&mut self) {
+        if self.resume_when_due().await {
+            return;
+        }
         self.tick_moves().await;
         self.scan_due_late_writes().await;
         self.retry_report_and_checkpoint().await;
@@ -644,9 +594,7 @@ impl<S: Store + 'static> Actor<S> {
             self.advance_probe().await;
         } else if self.holder.is_none() && self.target.is_none() {
             if self.pending_install {
-                if self.late_retry_ms.is_none() && self.install_retry.ready(self.now()) {
-                    self.retry_install().await;
-                }
+                self.retry_due_install().await;
             } else {
                 self.consider_failover().await;
             }

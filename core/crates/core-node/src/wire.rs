@@ -35,12 +35,30 @@ fn codec() -> LengthDelimitedCodec {
 }
 
 /// Dials `target` on `alpn`, writes one framed body and closes the stream.
+/// Placement responses travel separately. Bound the complete outgoing exchange
+/// by the prepare budget; membership anti-entropy has its own lifecycle.
 ///
 /// # Errors
 ///
 /// [`CarrierError`] when the dial fails; an I/O failure after the dial is reported as
 /// [`CarrierError::Unreachable`].
 pub async fn send_one(
+    carrier: &dyn Carrier,
+    target: &NodeAddr,
+    alpn: &[u8],
+    body: Vec<u8>,
+) -> Result<(), CarrierError> {
+    let exchange = exchange_one(carrier, target, alpn, body);
+    if alpn != PLACE_ALPN {
+        return exchange.await;
+    }
+    let budget = std::time::Duration::from_millis(core_placement::pipeline::PREPARE_TIMEOUT_MS);
+    tokio::time::timeout(budget, exchange)
+        .await
+        .map_err(|_| CarrierError::Unreachable("placement stream timed out".into()))?
+}
+
+async fn exchange_one(
     carrier: &dyn Carrier,
     target: &NodeAddr,
     alpn: &[u8],
@@ -53,8 +71,7 @@ pub async fn send_one(
     let mut stream = framed.into_inner();
     stream.shutdown().await.map_err(io)?;
     // Wait for the other end to finish reading (it closes its side).
-    let mut sink = Vec::new();
-    let _ = tokio::io::AsyncReadExt::read_to_end(&mut stream, &mut sink).await;
+    let _ = tokio::io::copy(&mut stream, &mut tokio::io::sink()).await;
     Ok(())
 }
 
@@ -168,5 +185,40 @@ impl MemberPush {
             .iter()
             .filter_map(|envelope| SignedOp::decode_envelope(envelope).ok())
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core_carrier::{
+        Protocols, StreamHandler, StreamLink, VerifiedPeer, in_process::InProcessNetwork,
+    };
+    use core_proto::NodeId;
+    struct NeverCloses;
+    #[async_trait::async_trait]
+    impl StreamHandler for NeverCloses {
+        async fn serve(&self, link: StreamLink) {
+            std::future::pending::<()>().await;
+            drop(link);
+        }
+    }
+    #[tokio::test(start_paused = true)]
+    async fn placement_peer_cannot_hold_a_sender_forever() {
+        let network = InProcessNetwork::new();
+        let peer = NodeId::from_bytes([2; 32]);
+        network.serve(
+            peer,
+            Protocols::builder()
+                .accept_stream(PLACE_ALPN, NeverCloses)
+                .build(),
+        );
+        let carrier = network.carrier(VerifiedPeer::Node(NodeId::from_bytes([1; 32])));
+        let addr = NodeAddr::new(peer);
+        let send = send_one(&carrier, &addr, PLACE_ALPN, vec![1]);
+        let result = tokio::time::timeout(std::time::Duration::from_secs(15), send)
+            .await
+            .expect("bounded exchange");
+        assert!(matches!(result, Err(CarrierError::Unreachable(_))));
     }
 }
