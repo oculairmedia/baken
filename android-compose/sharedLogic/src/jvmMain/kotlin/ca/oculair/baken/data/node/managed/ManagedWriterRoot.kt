@@ -28,12 +28,17 @@ internal data class ManagedRootSpec(
     val member: ManagedPairMember,
 )
 
+internal sealed interface ManagedRootAdmission {
+    fun <T : Any> acquire(spec: ManagedRootSpec, use: (String) -> T): T
+    fun <T : Any> current(spec: ManagedRootSpec, use: (String) -> T): T
+}
+
 /** Owns one isolated process generation. Closing without a seal deliberately leaves the root dirty. */
 internal class ManagedWriterRoot private constructor(
     private val files: ManagedRootFiles,
     private val lock: FileLock,
     private val record: String,
-    private val admission: ManagedPairProvisioner.Admission,
+    private val admission: ManagedRootAdmission,
     private val rootKey: String,
 ) : AutoCloseable {
     @Volatile private var handedOff = false
@@ -91,20 +96,30 @@ internal class ManagedWriterRoot private constructor(
         private val localOwners = ConcurrentHashMap.newKeySet<Path>()
 
         fun open(spec: ManagedRootSpec, admission: ManagedPairProvisioner.Admission): ManagedWriterRoot =
+            openAdmitted(spec, admission)
+
+        fun openHost(spec: ManagedRootSpec, admission: ManagedHostAdmission): ManagedWriterRoot =
+            openAdmitted(spec, admission)
+
+        private fun openAdmitted(spec: ManagedRootSpec, admission: ManagedRootAdmission): ManagedWriterRoot =
             admission.acquire(spec) { expected ->
-                val files = ManagedRootFiles(spec)
+                val files = ManagedRootFiles(spec, (admission as? ManagedHostAdmission)?.genesisId)
                 val record = files.record(expected)
                 files.prepare()
                 check(localOwners.add(files.root)) { "Managed root already has a local owner" }
                 runCatching { openLocked(files, record, admission) }.onFailure { localOwners.remove(files.root) }.getOrThrow()
             }
 
-        private fun openLocked(files: ManagedRootFiles, record: String, admission: ManagedPairProvisioner.Admission): ManagedWriterRoot {
+        private fun openLocked(files: ManagedRootFiles, record: String, admission: ManagedRootAdmission): ManagedWriterRoot {
             val channel = files.channel()
             var opened = false
             try {
                 val lock = checkNotNull(channel.tryLock()) { "Managed root already has an owner" }
                 val rootKey = files.rootIdentity()
+                if (admission is ManagedHostAdmission) {
+                    if (files.spec.mode == ManagedRootMode.REOPEN) files.requireReservation(record)
+                    admission.verifyLocked(files.spec)
+                }
                 files.begin(record)
                 return ManagedWriterRoot(files, lock, record, admission, rootKey).also { opened = true }
             } finally {
@@ -114,7 +129,7 @@ internal class ManagedWriterRoot private constructor(
     }
 }
 
-private class ManagedRootFiles(val spec: ManagedRootSpec) {
+private class ManagedRootFiles(val spec: ManagedRootSpec, private val hostGenesis: String?) {
     val root: Path = spec.root.absoluteFile.toPath().normalize()
     private val backend = root.resolve("backend")
     private val reservation = root.resolve(MANAGED_WRITER_RESERVATION)
@@ -140,6 +155,12 @@ private class ManagedRootFiles(val spec: ManagedRootSpec) {
     }
 
     fun record(expected: String? = null): String {
+        if (hostGenesis != null) {
+            check(hostGenesis.matches(ID) && spec.membership.bufferedReader().use { it.readLine() } == hostGenesis) {
+                "Invalid managed genesis"
+            }
+            return "runtime-host-only-v1\n${backend}\n$hostGenesis\n${spec.identity}"
+        }
         val bytes = read(spec.membership.toPath(), MAX_BOOTSTRAP)
         check(expected == null || bytes.contentEquals(expected.encodeToByteArray())) { "Managed enrollment changed" }
         val genesis = bytes.decodeToString().lineSequence().first()
@@ -155,6 +176,10 @@ private class ManagedRootFiles(val spec: ManagedRootSpec) {
         return value
     }
 
+    fun requireReservation(record: String) {
+        check(readReservation() == record) { "Managed version, identity or enrollment changed" }
+    }
+
     fun begin(record: String) {
         when (spec.mode) {
             ManagedRootMode.PROVISION -> {
@@ -163,7 +188,7 @@ private class ManagedRootFiles(val spec: ManagedRootSpec) {
                 write(owner, record)
             }
             ManagedRootMode.REOPEN -> {
-                check(readReservation() == record) { "Managed version, identity or enrollment changed" }
+                requireReservation(record)
                 check(Files.notExists(dirty, NOFOLLOW_LINKS)) { "Previous managed generation did not stop cleanly" }
                 check(read(clean, MAX_RECORD).decodeToString() == storeIdentity()) { "Managed store was replaced" }
             }

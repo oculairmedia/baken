@@ -248,6 +248,25 @@ internal suspend fun dialIrohDeviceJoin(
 }
 
 /** Dispatch hands off a fully authenticated connection, with its negotiated ALPN. */
+internal fun irohDeviceJoinHandler(
+    protocol: String,
+    opensStream: Boolean,
+    authorized: (String) -> Boolean,
+    exchange: suspend (DeviceJoinChannel) -> String,
+): ca.oculair.baken.data.controller.node.iroh.IrohNodeProtocolHandler =
+    object : ca.oculair.baken.data.controller.node.iroh.IrohNodeProtocolHandler {
+        override val alpn = protocol.encodeToByteArray()
+        override fun authorize(remoteEndpointId: ca.oculair.baken.data.transport.identity.TransportPeerId) =
+            authorized(remoteEndpointId.value)
+
+        override suspend fun accept(
+            connection: Connection,
+            remoteEndpointId: ca.oculair.baken.data.transport.identity.TransportPeerId,
+        ) {
+            useIrohDeviceJoin(connection, protocol, opensStream, exchange)
+        }
+    }
+
 internal suspend fun useIrohDeviceJoin(
     connection: Connection,
     protocol: String,

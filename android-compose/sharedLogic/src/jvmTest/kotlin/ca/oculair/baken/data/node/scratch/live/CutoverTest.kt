@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.node.scratch.live
 
+import ca.oculair.baken.data.node.core.device.DevicePins
+import ca.oculair.baken.data.node.managed.ManagedHostAdmission
 import ca.oculair.baken.data.node.managed.ManagedPairProvisioner
 import ca.oculair.baken.data.node.managed.ManagedRootMode
 import ca.oculair.baken.data.node.managed.ManagedRootSpec
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -42,6 +45,23 @@ class CutoverTest {
         val constructors = ManagedPairProvisioner.Admission::class.java.declaredConstructors.filterNot { it.isSynthetic }
         assertTrue(constructors.isNotEmpty())
         assertTrue(constructors.all { java.lang.reflect.Modifier.isPrivate(it.modifiers) })
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "scratch.root", matches = ".+")
+    fun legacyStartRefusesHostOnlyRoot(): Unit = withAdmission { pair ->
+        val spec = pair.host.spec(ManagedRootMode.PROVISION)
+        val reopen = spec.copy(mode = ManagedRootMode.REOPEN)
+        val pins = DevicePins(ca.oculair.baken.core.ffi.nodeIdOfSecretKey(pair.host.shell), spec.identity)
+        val seed = pair.host.coreKey()
+        try {
+            val admission = ManagedHostAdmission(spec, pins, pair.invitation.authority.genesis) { seed.copyOf() }
+            ManagedWriterRoot.openHost(spec, admission).use { seal(it, spec) }
+            val failure = assertFailsWith<IllegalStateException> { ManagedWriterRoot.open(reopen, pair.admission(reopen)) }
+            assertEquals("Managed version, identity or enrollment changed", failure.message)
+        } finally {
+            seed.fill(0)
+        }
     }
 
     @Test

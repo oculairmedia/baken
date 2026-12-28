@@ -1,0 +1,64 @@
+package ca.oculair.baken.data.node.managed
+
+import ca.oculair.baken.data.node.carrier.iroh.irohDeviceJoinHandler
+import ca.oculair.baken.data.node.core.device.GenerationHost
+import ca.oculair.baken.data.node.core.device.JournalPhase
+import ca.oculair.baken.data.node.core.device.deviceRights
+import ca.oculair.baken.data.node.core.device.snapshot
+import ca.oculair.baken.data.node.devicejoin.DEVICE_JOIN
+import ca.oculair.baken.data.node.devicejoin.DEVICE_RESUME
+import ca.oculair.baken.data.node.devicejoin.serveDeviceJoin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+
+/** Only the confirmed slot may negotiate; no pairing grant is issued on either ALPN. */
+internal class ManagedJoinService(scope: CoroutineScope) {
+    private val lifetime = SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
+    private val sessions = CoroutineScope(scope.coroutineContext + lifetime)
+    @Volatile private var host: GenerationHost? = null
+
+    val handlers = listOf(handler(DEVICE_JOIN), handler(DEVICE_RESUME))
+
+    fun start(generationHost: GenerationHost) {
+        check(host == null && lifetime.isActive)
+        host = generationHost
+    }
+
+    suspend fun shutdown() = lifetime.cancelAndJoin()
+
+    private fun handler(protocol: String) = irohDeviceJoinHandler(
+        protocol, opensStream = protocol == DEVICE_JOIN, authorized = { authorizedHost(protocol, it) != null },
+    ) { wire ->
+        exchange(protocol, wire.peer) { active ->
+            val generation = if (protocol == DEVICE_JOIN) active.snapshot().generation else null
+            serveDeviceJoin(wire, wire.peer, generation, deviceRights, active)
+        }
+    }
+
+    internal suspend fun exchange(
+        protocol: String, shell: String, serve: suspend (GenerationHost) -> String,
+    ): String {
+        val active = authorizedHost(protocol, shell) ?: return "CONFLICT"
+        val session = sessions.async { serve(active) }
+        return try { session.await() } finally { session.cancel() }
+    }
+
+    private fun authorizedHost(protocol: String, shell: String): GenerationHost? {
+        if (!lifetime.isActive) return null
+        val active = host ?: return null
+        val state = active.snapshot()
+        if (state.peer?.shell != shell) return null
+        val permitted = when (protocol) {
+            DEVICE_JOIN -> state.phase == JournalPhase.OFFERED
+            DEVICE_RESUME -> state.phase in resumable
+            else -> false
+        }
+        return active.takeIf { permitted }
+    }
+
+    private companion object {
+        val resumable = setOf(JournalPhase.PAIRED, JournalPhase.PINNED, JournalPhase.ADDED, JournalPhase.COMMITTED)
+    }
+}
