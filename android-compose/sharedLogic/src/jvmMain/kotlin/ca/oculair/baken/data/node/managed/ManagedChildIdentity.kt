@@ -12,16 +12,21 @@ internal fun managedChildCommand(command: List<String>): List<String> = listOf(
 
 internal const val MANAGED_SCOPE_REQUIRED = "Managed host recovery requires a dedicated cgroup v2 service or scope"
 
+internal const val MANAGED_NAMESPACE_REQUIRED = "Managed host recovery requires the original PID namespace"
+
 /** Moving outside the recorded cgroup requires privileges the child normally has only when running as root. */
-internal data class ManagedChildIdentity(val pid: Long, val start: Long, val boot: UUID, val cgroup: String) {
+internal data class ManagedChildIdentity(val pid: Long, val start: Long, val boot: UUID, val cgroup: String,
+    val namespace: String,
+) {
     init {
         require(pid > 1 && start > 0)
     }
 
-    fun encode() = "$pid\n$start\n$boot\n$cgroup"
+    fun encode() = "$pid\n$start\n$boot\n$cgroup\n$namespace"
 
     fun verifyScope() {
         if (bootId() == boot) {
+            check(runCatching { pidNamespace() == namespace }.getOrDefault(false)) { MANAGED_NAMESPACE_REQUIRED }
             val clear = runCatching { scopeIsClear(cgroup) }.getOrDefault(false)
             check(clear) { MANAGED_SCOPE_REQUIRED }
         }
@@ -40,12 +45,12 @@ internal data class ManagedChildIdentity(val pid: Long, val start: Long, val boo
     }
 
     companion object {
-        fun capture(pid: Long) = ManagedChildIdentity(pid, checkNotNull(stat(proc.resolve(pid.toString()))).start, bootId(), cgroup(proc.resolve("self")).orEmpty())
+        fun capture(pid: Long) = ManagedChildIdentity(pid, checkNotNull(stat(proc.resolve(pid.toString()))).start, bootId(), runCatching { cgroup(proc.resolve("self")) }.getOrNull().orEmpty(), pidNamespace())
 
         fun parse(value: String): ManagedChildIdentity {
             val fields = value.split('\n')
-            require(fields.size == 4)
-            return ManagedChildIdentity(fields[0].toLong(), fields[1].toLong(), UUID.fromString(fields[2]), fields[3])
+            require(fields.size == 5)
+            return ManagedChildIdentity(fields[0].toLong(), fields[1].toLong(), UUID.fromString(fields[2]), fields[3], fields[4])
         }
     }
 }
@@ -86,3 +91,5 @@ private fun cgroup(process: Path): String? = try {
 } catch (_: NoSuchFileException) {
     null
 }
+
+private fun pidNamespace() = Files.readSymbolicLink(proc.resolve("self/ns/pid")).toString()

@@ -73,6 +73,17 @@ internal class ManagedHostRecoveryTest {
         }
     }
 
+    @Test fun changedPidNamespaceRefusesRecovery() {
+        val fixture = RecoveryFixture(directory)
+        withPeer("stopping") {}
+        val record = fixture.root.resolve("recovery-child-v1")
+        val saved = ManagedChildIdentity.parse(record.readText())
+        record.writeText(saved.copy(namespace = "pid:[1]").encode())
+        assertEquals(MANAGED_NAMESPACE_REQUIRED, assertFailsWith<IllegalStateException> {
+            fixture.open(false).close()
+        }.message)
+    }
+
     @Test fun detachedUnrelatedProcessBlocksRecovery() {
         val detached = ProcessBuilder("/usr/bin/setsid", "/bin/sleep", "60").start()
         try {
