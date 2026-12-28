@@ -110,10 +110,10 @@ fn sealed<S: Store + 'static>(
         let mut memory = memory::Repositories::default();
         let mut batches = Vec::new();
         for item in line.iter().take_while(|e| e.seq < entry.seq) {
-            if item.kind == kind::GIT_OBJECTS {
-                batches.push(item.entry_hash);
-            } else if item.kind == kind::GIT_REF {
-                memory.record(payload(txn, item)?.ok_or(Failure::Invalid)?);
+            match item.kind {
+                kind::GIT_OBJECTS => batches.push(item.entry_hash),
+                kind::GIT_REF => memory.record(payload(txn, item)?.ok_or(Failure::Invalid)?),
+                _ => {}
             }
         }
         memory.set_refs(checkpoint.refs);
@@ -202,7 +202,7 @@ impl<S: Store + 'static> Actor<S> {
                 );
                 let dir = root(&inner.config.data_dir, id);
                 let epoch = snapshot.epoch;
-                let saved = capture(&inner, &dir, &scope, snapshot, &objects)
+                let saved = capture(&inner, (&dir, &scope), snapshot, &objects)
                     .map_err(|e| NodeError::Refused(e.to_string()))?;
                 #[cfg(feature = "testing")]
                 inner.late_counts[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -258,11 +258,11 @@ fn staging(dir: &Path) -> io::Result<tempfile::TempDir> {
 
 fn capture<S: Store + 'static>(
     inner: &Inner<S>,
-    dir: &Path,
-    scope: &BTreeSet<String>,
+    destination: (&Path, &BTreeSet<String>),
     snapshot: Snapshot,
     history_objects: &AtomicUsize,
 ) -> io::Result<Option<(PathBuf, usize)>> {
+    let (dir, scope) = destination;
     let backend = &inner.config.backend_dir;
     let epoch = snapshot.epoch;
     let mut expected: BTreeMap<_, _> = snapshot
@@ -270,15 +270,7 @@ fn capture<S: Store + 'static>(
         .into_iter()
         .map(|m| (m.path, m.sha256))
         .collect();
-    for path in expected
-        .keys()
-        .filter(|p| p.ends_with("/conversation.json"))
-    {
-        let record = checked_path(backend, path).map_err(io::Error::other)?;
-        if record.try_exists()? {
-            fs::read(record)?;
-        }
-    }
+    check_conversations(backend, &expected)?;
     let mut live: BTreeSet<_> = replicated_paths(backend, scope)?.into_iter().collect();
     let mut changes = BTreeMap::new();
     let mut objects = BTreeMap::new();
@@ -298,15 +290,7 @@ fn capture<S: Store + 'static>(
     )?;
     let mut paths = live.clone();
     paths.extend(expected.keys().cloned());
-    let mut stage = if changes.is_empty() {
-        None
-    } else {
-        let tmp = staging(dir)?;
-        for (hash, body) in objects {
-            save(&tmp.path().join(hash), &body)?;
-        }
-        Some(tmp)
-    };
+    let mut stage = stage_memory_changes(dir, &changes, objects)?;
     // Same-sized writes can preserve mtimes. Hash every live file, reread only changes.
     for path in paths {
         let old = expected.get(&path).map(hex::encode);
@@ -334,6 +318,43 @@ fn capture<S: Store + 'static>(
         }
         changes.insert(path, json!({"sealed_sha256":old,"sha256":hash}));
     }
+    publish_capture(dir, epoch, stage, changes)
+}
+
+fn stage_memory_changes(
+    dir: &Path,
+    changes: &BTreeMap<String, serde_json::Value>,
+    objects: BTreeMap<String, Vec<u8>>,
+) -> io::Result<Option<tempfile::TempDir>> {
+    if changes.is_empty() {
+        return Ok(None);
+    }
+    let tmp = staging(dir)?;
+    for (hash, body) in objects {
+        save(&tmp.path().join(hash), &body)?;
+    }
+    Ok(Some(tmp))
+}
+
+fn check_conversations(backend: &Path, expected: &BTreeMap<String, [u8; 32]>) -> io::Result<()> {
+    for path in expected
+        .keys()
+        .filter(|p| p.ends_with("/conversation.json"))
+    {
+        let record = checked_path(backend, path).map_err(io::Error::other)?;
+        if record.try_exists()? {
+            fs::read(record)?;
+        }
+    }
+    Ok(())
+}
+
+fn publish_capture(
+    dir: &Path,
+    epoch: u64,
+    stage: Option<tempfile::TempDir>,
+    changes: BTreeMap<String, serde_json::Value>,
+) -> io::Result<Option<(PathBuf, usize)>> {
     let Some(tmp) = stage else { return Ok(None) };
     let bytes = serde_json::to_vec(&changes)?;
     let folder = dir.join(format!("epoch-{epoch}-{}", hex::encode(sha256(&bytes))));
