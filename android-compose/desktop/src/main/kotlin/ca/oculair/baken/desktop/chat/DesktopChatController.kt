@@ -495,13 +495,31 @@ class DesktopChatController(
         _state.update { it.withLocalTranscript(conversation, messages) }
     }
 
+    private val _perfSubagents = MutableStateFlow<List<ca.oculair.baken.data.model.SubagentEntry>>(emptyList())
+    internal val perfSubagents = _perfSubagents.asStateFlow()
+
     internal fun presentPerfWorkingTurn() {
         val id = state.value.selectedConversationId ?: return
-        activeTurnCoordinator(id)
-        runPhases.publish(id, RuntimeEventPayload.LocalUserAppend("perf-working", "Continue working"))
-        runPhases.publish(id, RuntimeEventPayload.RemoteStreamFrame(
-            frameId = "perf-tool", messageType = "tool_call_message", body = "",
+        activeTurnCoordinator(id)?.start(ActiveTurnIdentity("perf-working", "perf-working"))
+        val tool = ca.oculair.baken.data.model.UiToolCall("search_files", "{}", null, status = "running")
+        val row = ca.oculair.baken.data.model.UiMessage(
+            id = "perf-tool", role = "assistant", content = "", timestamp = java.time.Instant.now().toString(),
+            runId = "perf-working", toolCalls = listOf(tool),
+        )
+        _state.update { surface ->
+            surface.copy(messagesByConversationId = surface.messagesByConversationId +
+                (id to (surface.messagesByConversationId[id].orEmpty() + row)))
+        }
+        runPhases.publish(id, RuntimeEventPayload.ToolCallObserved(
+            ca.oculair.baken.runtime.ToolCallId("perf-tool"), ca.oculair.baken.runtime.ToolName(tool.name),
         ))
+        val agent = state.value.conversations.firstOrNull { it.id == id }?.agentId ?: return
+        _perfSubagents.value = (1..2).map { index ->
+            ca.oculair.baken.data.model.SubagentEntry(
+                toolCallId = "perf-subagent-$index", description = "Worker $index", status = "running",
+                parentAgentId = agent, parentConversationId = id,
+            )
+        }
     }
 
     private fun resetSelectionSurface(target: ConversationId?, stillCurrent: () -> Boolean) {

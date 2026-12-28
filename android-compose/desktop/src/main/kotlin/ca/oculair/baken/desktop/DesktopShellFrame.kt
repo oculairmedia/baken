@@ -176,7 +176,7 @@ private fun selectedAgentName(
 @Composable
 private fun rememberDesktopShellActivity(context: DesktopShellContext, chatState: DesktopChatSurfaceState): DesktopShellActivity {
     val chatController = context.core.chatController
-    val activeSubagents = context.panels.subagents.activeSubagents.value
+    val activeSubagents = context.core.chatController.perfSubagents.collectAsState().value.ifEmpty { context.panels.subagents.activeSubagents.value }
     // A conversation is "thinking" from the moment a prompt is sent until the
     // agent's reply starts landing (tracked by the controller - `isSending`
     // alone clears too early, while the reply streams over a separate channel).
@@ -245,7 +245,7 @@ private fun rememberDesktopShellLists(
     memoryState: MemoryPageState,
 ): DesktopShellLists {
     val chatController = context.core.chatController
-    val activeSubagents = context.panels.subagents.activeSubagents.value
+    val activeSubagents = context.core.chatController.perfSubagents.collectAsState().value.ifEmpty { context.panels.subagents.activeSubagents.value }
     val archiveFilter by chatController.archiveFilter.collectAsState()
     val conversations = chatState.conversations
     val selectedConversationId = chatState.selectedConversationId
@@ -255,7 +255,8 @@ private fun rememberDesktopShellLists(
     // For a "Letta Code" subagent stack this is its same-PROVENANCE spawns (grouped by
     // authoritative parent identity via the shared model, so unrelated same-name agents are NOT
     // merged); for a normal agent it is its display-name convs, unchanged.
-    val subagentsWithHistory = context.panels.subagents.subagentsWithHistory.value
+    val subagentsWithHistory = activeSubagents.takeIf { context.core.chatController.perfSubagents.value.isNotEmpty() }
+        ?: context.panels.subagents.subagentsWithHistory.value
     val stack = FilterStackConversationsParams(
         conversations = conversations,
         activeSubagents = subagentsWithHistory,
