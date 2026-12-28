@@ -83,6 +83,7 @@ class NodeCompositionTest {
 
         val router = NodeAdminRouterSpec(controller = controller, eventScope = scope).build()
 
+        assertEquals(scope, router.discoveryScope, "repeated chat lookups must end with the host")
         assertTrue("mailbox.list" in router.registeredMethods)
         assertTrue("mailbox.read" in router.registeredMethods)
         assertTrue("mailbox.claim" in router.registeredMethods)

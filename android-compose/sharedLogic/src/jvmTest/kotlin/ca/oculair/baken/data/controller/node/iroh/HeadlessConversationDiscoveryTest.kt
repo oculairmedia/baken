@@ -109,9 +109,8 @@ class HeadlessConversationDiscoveryTest {
             writeConversation(root, id, "agent-1")
             server.failRetrieve = true
             val router = AdminRpcRegistry.buildRouter(
-                services = AdminRpcHostServices().also { it.discoveryScope = backgroundScope },
                 native = AdminRpcNativeSources(nativeClient = server, localBackendDir = root.absolutePath),
-            )
+            ).also { it.discoveryScope = backgroundScope }
             assertEquals(emptyList(), ids(dispatch(router, emptyMap())))
             val folder = File(root, "conversations").listFiles().orEmpty().single()
             check(folder.setLastModified(folder.lastModified() + 10_000))

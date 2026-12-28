@@ -105,6 +105,7 @@ data class AdminRpcInvocation(
 class AdminRpcRouter(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
+    /** Where chat discovery repeats a failed load; the host sets its own scope, without one a repeat runs in the request. */
     internal var discoveryScope: kotlinx.coroutines.CoroutineScope? = null
     internal val handlers = mutableMapOf<String, suspend (JsonObject?, AdminRpcRequestContext) -> JsonElement>()
     private val streamedHandlers = mutableMapOf<String, AdminRpcStreamedHandler>()

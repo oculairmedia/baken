@@ -140,6 +140,7 @@ class NodeAdminRouterSpec(
                 permissionModes = permissionModes,
             ),
         ).also { router ->
+            router.discoveryScope = eventScope
             if (nativeSource?.changeListener != null) router.featureCapabilities += ControllerSubagentRegistrySource.PUSH_CAPABILITY
             // Each route group registers all of its methods or none, and advertises its own capability.
             voiceRoutes?.register(router)
@@ -202,7 +203,7 @@ class NodeAdminRouterSpec(
         pluginRoutes = pluginRoutes,
         canvasMountRoutes = canvasMountRoutes,
         nodeFacts = nodeFacts,
-    ).also { it.discoveryScope = eventScope }
+    )
 
     private fun wrapperRecords() = FileWrapperRecordStore(
         runRecordsFile?.let { Paths.get(it) }

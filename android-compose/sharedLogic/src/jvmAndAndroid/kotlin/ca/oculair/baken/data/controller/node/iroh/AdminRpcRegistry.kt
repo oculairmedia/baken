@@ -29,9 +29,7 @@ data class NativeReadTiers(
     val conversationChanges: ConversationChangeNotifier? = null,
     /** Serves `logical_message_id` / `turn_id` on `message.list` rows; null serves rows as stored. */
     val turnIdentity: ca.oculair.baken.data.runtime.TurnIdentityLedger? = null,
-) {
-    internal var discoveryScope: kotlinx.coroutines.CoroutineScope? = null
-}
+)
 
 /** Admin RPC handlers a platform adds to the router: the JVM host's plugin runtime. */
 fun interface AdminRpcRoutes {
@@ -117,7 +115,7 @@ object AdminRpcRegistry {
         val tiers = NativeReadTiers(
             native.nativeClient, localBackendStore, agentMetadata,
             notifications.agentChanges, notifications.conversationChanges, notifications.turnIdentity,
-        ).also { it.discoveryScope = services.discoveryScope }
+        )
 
         registerCatalogRoutes(router, services, native, tiers)
         registerSessionRoutes(router, services, pairing, notifications)
