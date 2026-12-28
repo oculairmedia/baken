@@ -4,14 +4,21 @@ import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.core.ffi.signGenesisOp
 import java.nio.file.Files
+import kotlin.test.BeforeTest
 import kotlin.test.Test
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
 
 class JoinedReceiptTest {
+    @BeforeTest
+    fun requireLibrary(): Unit {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run this")
+    }
+
     @Test
-    fun activationRequiresCommittedChainAndOriginalKeys() {
+    fun activationRequiresCommittedChainAndOriginalKeys(): Unit {
         val dir = Files.createTempDirectory("receipt").toFile()
         try {
             val key = ByteArray(32) { 7 }

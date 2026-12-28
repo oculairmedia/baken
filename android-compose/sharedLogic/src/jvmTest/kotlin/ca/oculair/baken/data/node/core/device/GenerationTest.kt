@@ -8,7 +8,9 @@ import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.core.ffi.signGenesisOp
 import java.io.File
 import java.nio.file.Files
+import kotlin.test.BeforeTest
 import kotlin.test.Test
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlinx.serialization.json.Json
@@ -16,6 +18,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 internal class GenerationTest {
+    @BeforeTest
+    fun requireLibrary(): Unit {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run this")
+    }
+
     private val vectors = generateSequence(File(".").absoluteFile) { it.parentFile }
         .map { it.resolve("docs/reference/contracts/node/device-join-v1.json") }.first(File::isFile)
         .readText().let { Json.parseToJsonElement(it).jsonObject }
@@ -25,7 +32,7 @@ internal class GenerationTest {
     }
 
     @Test
-    fun generationLifecycle() {
+    fun generationLifecycle(): Unit {
         val root = Files.createTempDirectory("generation").toFile()
         try {
             Trial(root).exercise()
