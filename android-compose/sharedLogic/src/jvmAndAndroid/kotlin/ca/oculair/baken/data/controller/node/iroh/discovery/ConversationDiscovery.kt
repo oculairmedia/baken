@@ -76,9 +76,7 @@ internal class ConversationDiscovery(
         refreshPending(now, warn)
         pending.removeAll { isKnown(it) }
         retries.keys.removeAll { isKnown(it) }
-        val retry = retries.entries.firstOrNull { (id, failure) ->
-            now >= failure.due || folderVersion(id) != failure.modified
-        }?.key
+        val retry = retries.keys.firstOrNull { canRetry(it, now) }
         repeat(minOf(MAX_PER_PASS, pending.size)) {
             val remaining = PASS_BUDGET_MS - (clock() - now)
             if (remaining <= 0) return retry
@@ -100,15 +98,21 @@ internal class ConversationDiscovery(
     private suspend fun retryOne(id: String, retrieve: suspend (String, Long) -> Boolean) {
         if (!scanning.tryLock()) return
         try {
-            if (id in retries && !isKnown(id)) primeOne(id, RETRIEVE_BUDGET_MS, retrieve)
+            if (!isKnown(id) && canRetry(id, clock())) primeOne(id, RETRIEVE_BUDGET_MS, retrieve)
         } finally {
             scanning.unlock()
         }
     }
 
+    private fun canRetry(id: String, now: Long): Boolean = retries[id]?.let {
+        now >= it.due || folderVersion(id) != it.modified
+    } == true
+
     private suspend fun primeOne(id: String, budget: Long, retrieve: suspend (String, Long) -> Boolean) {
         val version = folderVersion(id)
-        val loaded = withTimeoutOrNull(budget.milliseconds) { retrieve(id, budget) } == true
+        val loaded = withTimeoutOrNull(budget.milliseconds) {
+            retrieve(id, (budget - RETRIEVE_GRACE_MS).coerceAtLeast(1L))
+        } == true
         if (loaded) {
             retries.remove(id)
             recordPrimed(id)
@@ -192,6 +196,7 @@ internal class ConversationDiscovery(
         internal const val MIN_INTERVAL_MS = 5_000L
         private const val PASS_BUDGET_MS = 1_500L
         private const val RETRIEVE_BUDGET_MS = 500L
+        private const val RETRIEVE_GRACE_MS = 25L
         private const val INITIAL_RETRY_MS = 60_000L
         private const val MAX_RETRY_MS = 3_600_000L
         private const val FULL_RECHECK_MS = 60_000L
