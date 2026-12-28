@@ -220,23 +220,7 @@ impl<S: Store + 'static> Actor<S> {
             TargetAction::Materialize { checkpoint } => Some(
                 self.materialize_staging(checkpoint)
                     .await
-                    .unwrap_or_else(|error| {
-                        // No comparison ran: distinguish this from a real mismatch locally,
-                        // without forwarding platform paths or raw error text to the peer.
-                        let category = match &error {
-                            NodeError::Projection(core_projection::ProjectionError::Git(_)) => {
-                                "git"
-                            }
-                            NodeError::Projection(core_projection::ProjectionError::Io(_)) => "io",
-                            NodeError::Projection(_) => "projection",
-                            NodeError::Store(_) => "store",
-                            NodeError::Log(_) => "log",
-                            NodeError::Refused(_) => "refused",
-                            _ => "other",
-                        };
-                        eprintln!("move staging failed before verification: {category}: {error}");
-                        TargetEvent::Materialized { matches: false }
-                    }),
+                    .unwrap_or_else(staging_failed),
             ),
             TargetAction::SendVerified(checkpoint) => {
                 self.inner
@@ -404,4 +388,20 @@ fn seal_links_checkpoint(
     let follows = entry.prev == checkpoint.hash && checkpoint.seq.checked_add(1) == Some(seal.seq);
     let same_position = entry.epoch == prior_epoch && entry.seq == seal.seq;
     same_position && follows
+}
+
+fn staging_failed(error: NodeError) -> TargetEvent {
+    // No comparison ran: distinguish this from a real mismatch locally,
+    // without forwarding platform paths or raw error text to the peer.
+    let category = match &error {
+        NodeError::Projection(core_projection::ProjectionError::Git(_)) => "git",
+        NodeError::Projection(core_projection::ProjectionError::Io(_)) => "io",
+        NodeError::Projection(_) => "projection",
+        NodeError::Store(_) => "store",
+        NodeError::Log(_) => "log",
+        NodeError::Refused(_) => "refused",
+        _ => "other",
+    };
+    eprintln!("move staging failed before verification: {category}: {error}");
+    TargetEvent::Materialized { matches: false }
 }
