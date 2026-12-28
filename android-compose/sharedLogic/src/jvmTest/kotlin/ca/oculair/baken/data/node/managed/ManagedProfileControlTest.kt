@@ -8,6 +8,13 @@ import kotlin.test.assertEquals
 
 internal class ManagedProfileControlTest {
     @Test
+    fun pathLinesShowOnlyConnectedPeers(): Unit {
+        val peers = listOf(ca.oculair.baken.core.ffi.PeerPresence("abcdef123456", true, null),
+            ca.oculair.baken.core.ffi.PeerPresence("deadbeef1234", false, null))
+        assertEquals(listOf("device=abcdef12 path=unknown"), managedPathLines(peers))
+    }
+
+    @Test
     fun relayIdentityWaitsForBothAddresses(): Unit = runTest {
         assertEquals(null, awaitManagedIdentity(true, { null }, { "core" }))
         var attempts = 0
