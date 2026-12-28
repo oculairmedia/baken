@@ -6,7 +6,11 @@ import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.TelemetryRecorder
 import ca.oculair.baken.util.attr
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -92,6 +96,35 @@ class HeadlessConversationDiscoveryTest {
     @Test
     fun retrieveTimeoutDoesNotTripListCircuit() = runTest {
         assertListSurvivesRetrieveFailure(timeout = true)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun registryRetriesOnHostScopeRatherThanListRequest() = runTest {
+        val root = createTempDirectory("headless-host-discovery").toFile()
+        try {
+            val server = ScanOnceClient(root)
+            server.conversationList(AppServerCommand.ConversationList("initial"))
+            val id = "local-conv-repaired"
+            writeConversation(root, id, "agent-1")
+            server.failRetrieve = true
+            val router = AdminRpcRegistry.buildRouter(
+                services = AdminRpcHostServices().also { it.discoveryScope = backgroundScope },
+                native = AdminRpcNativeSources(nativeClient = server, localBackendDir = root.absolutePath),
+            )
+            assertEquals(emptyList(), ids(dispatch(router, emptyMap())))
+            val folder = File(root, "conversations").listFiles().orEmpty().single()
+            check(folder.setLastModified(folder.lastModified() + 10_000))
+            server.failRetrieve = false
+            withContext(Dispatchers.Default) { delay(5_000) }
+            assertEquals(emptyList(), ids(dispatch(router, emptyMap())))
+            assertEquals(1, server.retrieveCalls)
+            runCurrent()
+            assertEquals(2, server.retrieveCalls)
+            assertEquals(listOf(id), ids(dispatch(router, emptyMap())))
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     private suspend fun assertListSurvivesRetrieveFailure(timeout: Boolean) {

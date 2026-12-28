@@ -2,11 +2,10 @@ package ca.oculair.baken.data.controller.node.iroh.discovery
 
 import ca.oculair.baken.data.controller.node.listcache.HeldListCache
 import java.io.File
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
@@ -14,6 +13,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+
+private typealias DiscoveryMillis = Long
+private typealias DiscoveryWarning = (String, Int, Boolean) -> Unit
+private typealias DiscoveryRetrieve = suspend (String, Long) -> Boolean
 
 /**
  * Primes records created by other local-backend processes before either kind of held list is served.
@@ -25,9 +28,9 @@ internal class ConversationDiscovery(
     val heldList: HeldListCache?,
     private val decodeId: (String) -> String?,
     private val onPrimed: suspend (String, String?) -> Unit = { _, _ -> },
-    private val retryScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val retryScope: () -> CoroutineScope? = { null },
     private val onRetryDeferred: (String, Long) -> Unit = { _, _ -> },
-    private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
+    private val clock: DiscoveryClock = monotonicDiscoveryClock(),
 ) {
     private val scanning = Mutex()
     private val known = mutableSetOf<String>()
@@ -35,9 +38,9 @@ internal class ConversationDiscovery(
     private val retries = DiscoveryRetries(clock)
     /** Ids on disk at the first successful directory read; null until that read. */
     private var baseline: Set<String>? = null
-    private var lastScanAt: Long? = null
+    private var lastScanAt: DiscoveryMillis? = null
     private var directoryMtime: Long? = null
-    private var directoryReadAt: Long? = null
+    private var directoryReadAt: DiscoveryMillis? = null
 
     /** Remember raw server rows, prior to the caller's output scope and page filters. */
     fun remember(rows: JsonArray) {
@@ -53,8 +56,8 @@ internal class ConversationDiscovery(
      */
     suspend fun prime(
         authenticated: Boolean,
-        warn: (String, Int, Boolean) -> Unit,
-        retrieve: suspend (String, Long) -> Boolean,
+        warn: DiscoveryWarning,
+        retrieve: DiscoveryRetrieve,
     ) {
         if (!authenticated || !scanning.tryLock()) return
         val retry = try {
@@ -62,10 +65,10 @@ internal class ConversationDiscovery(
         } finally {
             scanning.unlock()
         }
-        if (retry != null) retryScope.launch { retryOne(retry, retrieve) }
+        if (retry != null) retryScope()?.launch { retryOne(retry, warn, retrieve) }
     }
 
-    private suspend fun pass(warn: (String, Int, Boolean) -> Unit, retrieve: suspend (String, Long) -> Boolean): String? {
+    private suspend fun pass(warn: DiscoveryWarning, retrieve: DiscoveryRetrieve): String? {
         val now = clock()
         if (lastScanAt?.let { now - it < MIN_INTERVAL_MS } == true) return null
         lastScanAt = now
@@ -73,15 +76,30 @@ internal class ConversationDiscovery(
         pending.removeAll { isKnown(it) }
         retries.forgetKnown(::isKnown)
         val retry = retries.next(now)
-        repeat(minOf(MAX_PER_PASS, pending.size)) {
-            val remaining = PASS_BUDGET_MS - (clock() - now)
-            if (remaining <= 0) return retry
-            primeFresh(pending.removeFirst(), minOf(remaining, RETRIEVE_BUDGET_MS), retrieve)
-        }
-        return retry
+        primePending(now, retrieve)
+        if (retryScope() != null) return retry
+        if (retry != null) retryInline(retry, now, retrieve)
+        return null
     }
 
-    private suspend fun primeFresh(id: String, budget: Long, retrieve: suspend (String, Long) -> Boolean) {
+    private suspend fun primePending(started: DiscoveryMillis, retrieve: DiscoveryRetrieve) {
+        repeat(minOf(MAX_PER_PASS, pending.size)) {
+            val budget = remainingBudget(started)
+            if (budget <= Duration.ZERO) return
+            primeFresh(pending.removeFirst(), budget, retrieve)
+        }
+    }
+
+    private suspend fun retryInline(id: String, started: DiscoveryMillis, retrieve: DiscoveryRetrieve) {
+        val budget = remainingBudget(started)
+        if (budget <= Duration.ZERO || isKnown(id)) return
+        primeOne(id, budget, retrieve)
+    }
+
+    private fun remainingBudget(started: DiscoveryMillis): Duration =
+        minOf(PASS_BUDGET_MS - (clock() - started), RETRIEVE_BUDGET_MS).milliseconds
+
+    private suspend fun primeFresh(id: String, budget: Duration, retrieve: DiscoveryRetrieve) {
         if (isKnown(id)) return
         try {
             primeOne(id, budget, retrieve)
@@ -91,19 +109,23 @@ internal class ConversationDiscovery(
         }
     }
 
-    private suspend fun retryOne(id: String, retrieve: suspend (String, Long) -> Boolean) {
+    private suspend fun retryOne(id: String, warn: DiscoveryWarning, retrieve: DiscoveryRetrieve) {
         if (!scanning.tryLock()) return
         try {
-            if (!isKnown(id) && retries.canRetry(id, clock())) primeOne(id, RETRIEVE_BUDGET_MS, retrieve)
+            if (!isKnown(id) && retries.canRetry(id, clock())) primeOne(id, RETRIEVE_BUDGET_MS.milliseconds, retrieve)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            warn("conversation_discovery.retry_aborted", 1, false)
         } finally {
             scanning.unlock()
         }
     }
 
-    private suspend fun primeOne(id: String, budget: Long, retrieve: suspend (String, Long) -> Boolean) {
+    private suspend fun primeOne(id: String, budget: Duration, retrieve: DiscoveryRetrieve) {
         val version = retries.folderVersion(id)
-        val loaded = withTimeoutOrNull(budget.milliseconds) {
-            retrieve(id, (budget - RETRIEVE_GRACE_MS).coerceAtLeast(1L))
+        val loaded = withTimeoutOrNull(budget) {
+            retrieve(id, (budget.inWholeMilliseconds - RETRIEVE_GRACE_MS).coerceAtLeast(1L))
         } == true
         if (loaded) {
             retries.remove(id)
@@ -119,7 +141,7 @@ internal class ConversationDiscovery(
         if (baseline?.contains(id) != true) onPrimed(id, null)
     }
 
-    private fun refreshPending(now: Long, warn: (String, Int, Boolean) -> Unit) {
+    private fun refreshPending(now: DiscoveryMillis, warn: DiscoveryWarning) {
         if (!directory.isDirectory) {
             directoryMtime = null
             directoryReadAt = null
@@ -144,7 +166,7 @@ internal class ConversationDiscovery(
         ids.sorted().filterNot { it in queued || it in retries || isKnown(it) }.forEach(pending::addLast)
     }
 
-    private fun readCandidates(warn: (String, Int, Boolean) -> Unit): Map<String, File>? {
+    private fun readCandidates(warn: DiscoveryWarning): Map<String, File>? {
         val names = directory.list() ?: run {
             warn("conversation_discovery.directory_unreadable", 0, false)
             return null
@@ -175,6 +197,5 @@ internal class ConversationDiscovery(
         private const val RETRIEVE_BUDGET_MS = 500L
         private const val RETRIEVE_GRACE_MS = 25L
         private const val FULL_RECHECK_MS = 60_000L
-        private const val NANOS_PER_MILLI = 1_000_000L
     }
 }

@@ -1,8 +1,16 @@
 package ca.oculair.baken.data.controller.node.iroh.discovery
 
 import java.io.File
+import kotlin.time.TimeSource
 
-internal class DiscoveryRetries(private val clock: () -> Long) {
+internal typealias DiscoveryClock = () -> Long
+
+internal fun monotonicDiscoveryClock(): DiscoveryClock {
+    val started = TimeSource.Monotonic.markNow()
+    return { started.elapsedNow().inWholeMilliseconds }
+}
+
+internal class DiscoveryRetries(private val clock: DiscoveryClock) {
     data class FolderVersion(val folderMtime: Long, val recordMtime: Long)
 
     private data class Retry(val due: Long, val pause: Long, val version: FolderVersion)

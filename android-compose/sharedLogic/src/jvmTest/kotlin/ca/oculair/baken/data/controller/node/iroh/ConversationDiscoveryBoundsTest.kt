@@ -11,9 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -135,7 +133,7 @@ class ConversationDiscoveryBoundsTest {
             val server = RecordingClient(root, fail = true)
             val watched = CountingDirectory(root)
             var now = 0L
-            val discovery = ConversationDiscovery(watched, null, ::decodeTestKey, retryScope = inlineRetries) { now }
+            val discovery = ConversationDiscovery(watched, null, ::decodeTestKey) { now }
             discovery.prime(server, true)
             server.fail = false
             now += 5_000
@@ -295,12 +293,10 @@ class ConversationDiscoveryBoundsTest {
     }
 
     /** Runs a retry before prime returns, so the attempts can be counted. */
-    private val inlineRetries = CoroutineScope(Dispatchers.Unconfined)
-
     private suspend fun assertRetriedWithoutRescan(root: File, id: String, server: RecordingClient, repair: () -> Unit) {
         val watched = CountingDirectory(root)
         var now = 0L
-        val discovery = ConversationDiscovery(watched, null, ::decodeTestKey, retryScope = inlineRetries) { now }
+        val discovery = ConversationDiscovery(watched, null, ::decodeTestKey) { now }
         discovery.prime(server, true)
         repair()
         now += 5_000

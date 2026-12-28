@@ -2,6 +2,7 @@ package ca.oculair.baken.data.controller.node.iroh.discovery
 
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -19,7 +20,7 @@ class ConversationDiscoveryRetryTest {
             val announced = mutableListOf<String>()
             val discovery = ConversationDiscovery(
                 root, null, { it }, onPrimed = { id, _ -> announced += id },
-                retryScope = backgroundScope, clock = { testScheduler.currentTime },
+                retryScope = { backgroundScope }, clock = { testScheduler.currentTime },
             )
             val attempts = mutableListOf<String>()
             val retrieve: suspend (String, Long) -> Boolean = { id, _ ->
@@ -48,12 +49,48 @@ class ConversationDiscoveryRetryTest {
     }
 
     @Test
+    fun cancellingHostStopsRunningAndFutureRetries() = runTest {
+        val root = createTempDirectory("discovery-owned-retry").toFile()
+        try {
+            File(root, "a").mkdir()
+            var now = 0L
+            var attempts = 0
+            var running = false
+            val discovery = ConversationDiscovery(root, null, { it }, retryScope = { backgroundScope }) { now }
+            val retrieve: suspend (String, Long) -> Boolean = { _, _ ->
+                if (++attempts == 1) false else {
+                    running = true
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        running = false
+                    }
+                }
+            }
+            discovery.prime(true, { _, _, _ -> }, retrieve)
+            now = 60_000
+            discovery.prime(true, { _, _, _ -> }, retrieve)
+            runCurrent()
+            assertEquals(true, running)
+            backgroundScope.cancel()
+            runCurrent()
+            assertEquals(false, running)
+            now += 60_000
+            discovery.prime(true, { _, _, _ -> }, retrieve)
+            runCurrent()
+            assertEquals(2, attempts)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun backoffDoublesAndFolderChangeResetsIt() = runTest {
         val root = createTempDirectory("discovery-retry").toFile()
         try {
             val folder = File(root, "a").apply { mkdir() }
             var now = 0L
-            val discovery = ConversationDiscovery(root, null, { it }, retryScope = backgroundScope) { now }
+            val discovery = ConversationDiscovery(root, null, { it }, retryScope = { backgroundScope }) { now }
             val attempts = mutableListOf<Long>()
             suspend fun pass(at: Long) {
                 now = at

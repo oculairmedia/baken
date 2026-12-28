@@ -202,7 +202,7 @@ class NodeAdminRouterSpec(
         pluginRoutes = pluginRoutes,
         canvasMountRoutes = canvasMountRoutes,
         nodeFacts = nodeFacts,
-    )
+    ).also { it.discoveryScope = eventScope }
 
     private fun wrapperRecords() = FileWrapperRecordStore(
         runRecordsFile?.let { Paths.get(it) }

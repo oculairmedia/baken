@@ -32,4 +32,6 @@ class AdminRpcHostServices(
     val secretRequestRoutes: AdminRpcRoutes? = null,
     /** What the node is (OS, build, capabilities, runtime patch source) for `node.info`; unknown by default. */
     val nodeFacts: NodeFacts = NodeFacts.UNKNOWN,
-)
+) {
+    internal var discoveryScope: kotlinx.coroutines.CoroutineScope? = null
+}

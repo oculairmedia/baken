@@ -105,7 +105,7 @@ suspend fun openDirectAppServerDial(
         .getOrThrow()
     val commandCatalog = NativeSlashCommandCatalog()
     val commandCatalogJob = commandCatalog.start(scope, connection.client.events)
-    val adminRouter = router(connection.client, commandCatalog)
+    val adminRouter = router(connection.client, commandCatalog).also { it.discoveryScope = scope }
     return DirectAppServerDial(
         client = connection.client,
         connectionState = connection.connectionState,

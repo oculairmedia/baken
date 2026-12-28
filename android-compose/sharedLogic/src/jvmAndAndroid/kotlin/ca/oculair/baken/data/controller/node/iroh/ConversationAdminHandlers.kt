@@ -142,6 +142,7 @@ object ConversationAdminHandlers {
             ConversationDiscovery(it.conversationsDirectory, heldList, LocalBackendLayout::decodeConversationId,
                 onPrimed = { id, agentId -> tiers.conversationChanges?.notify(id, agentId, ConversationChangeKind.Created) },
                 onRetryDeferred = ::reportDiscoveryRetry,
+                retryScope = { tiers.discoveryScope ?: router.discoveryScope },
             )
         }
         registerConversationListRoute(router, nativeClient, hiddenAgents, discovery)
