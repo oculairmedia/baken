@@ -10,12 +10,22 @@ internal fun managedChildCommand(command: List<String>): List<String> = listOf(
     "IFS= read -r gate && [ \"\$gate\" = start ] && exec \"\$@\"", "managed-child",
 ) + command
 
-internal data class ManagedChildIdentity(val pid: Long, val start: Long, val boot: UUID) {
+internal const val MANAGED_SCOPE_REQUIRED = "Managed host recovery requires a dedicated cgroup v2 service or scope"
+
+/** Moving outside the recorded cgroup requires privileges the child normally has only when running as root. */
+internal data class ManagedChildIdentity(val pid: Long, val start: Long, val boot: UUID, val cgroup: String) {
     init {
         require(pid > 1 && start > 0)
     }
 
-    fun encode() = "$pid\n$start\n$boot"
+    fun encode() = "$pid\n$start\n$boot\n$cgroup"
+
+    fun verifyScope() {
+        if (bootId() == boot) {
+            val clear = runCatching { scopeIsClear(cgroup) }.getOrDefault(false)
+            check(clear) { MANAGED_SCOPE_REQUIRED }
+        }
+    }
 
     fun isGone(): Boolean {
         if (bootId() != boot) return true
@@ -30,12 +40,12 @@ internal data class ManagedChildIdentity(val pid: Long, val start: Long, val boo
     }
 
     companion object {
-        fun capture(pid: Long) = ManagedChildIdentity(pid, checkNotNull(stat(proc.resolve(pid.toString()))).start, bootId())
+        fun capture(pid: Long) = ManagedChildIdentity(pid, checkNotNull(stat(proc.resolve(pid.toString()))).start, bootId(), cgroup(proc.resolve("self")).orEmpty())
 
         fun parse(value: String): ManagedChildIdentity {
             val fields = value.split('\n')
-            require(fields.size == 3)
-            return ManagedChildIdentity(fields[0].toLong(), fields[1].toLong(), UUID.fromString(fields[2]))
+            require(fields.size == 4)
+            return ManagedChildIdentity(fields[0].toLong(), fields[1].toLong(), UUID.fromString(fields[2]), fields[3])
         }
     }
 }
@@ -54,4 +64,25 @@ private fun stat(process: Path): ProcStat? {
     }
     val fields = text.substring(text.lastIndexOf(')') + 2).trim().split(' ')
     return ProcStat(fields[0] != "Z" && fields[0] != "X", fields[3].toLong(), fields[19].toLong())
+}
+
+private fun scopeIsClear(scope: String): Boolean {
+    if (!scope.startsWith('/') || scope == "/") return false
+    val current = ProcessHandle.current()
+    val ancestors = generateSequence(current) { it.parent().orElse(null) }.map { it.pid() }.toSet()
+    val family = current.descendants().use { it.toList() }.mapTo(ancestors.toMutableSet()) { it.pid() }
+    return Files.newDirectoryStream(proc).use { entries ->
+        entries.none { entry ->
+            val pid = entry.fileName.toString().toLongOrNull()
+            if (pid == null || pid in family || stat(entry)?.live != true) return@none false
+            val group = cgroup(entry) ?: return@none stat(entry)?.live == true
+            group == scope || group.startsWith("$scope/")
+        }
+    }
+}
+
+private fun cgroup(process: Path): String? = try {
+    Files.readAllLines(process.resolve("cgroup")).singleOrNull { it.startsWith("0::") }?.removePrefix("0::")
+} catch (_: NoSuchFileException) {
+    null
 }

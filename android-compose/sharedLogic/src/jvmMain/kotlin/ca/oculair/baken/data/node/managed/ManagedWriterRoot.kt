@@ -226,6 +226,7 @@ private class ManagedRootFiles(val spec: ManagedRootSpec, private val hostGenesi
         check(phase == JournalPhase.EMPTY || phase == JournalPhase.COMMITTED || phase == JournalPhase.RETIRED) {
             "Previous managed generation did not stop cleanly"
         }
+        recoveryChildIdentity()?.verifyScope()
         val safe = runCatching {
             check(isOpen())
             verifyChildStopped()
@@ -240,10 +241,15 @@ private class ManagedRootFiles(val spec: ManagedRootSpec, private val hostGenesi
     fun verifyChildStopped() {
         if (hostGenesis == null) return
         val stopped = runCatching {
-            Files.notExists(recoveryChild, NOFOLLOW_LINKS) ||
-                ManagedChildIdentity.parse(read(recoveryChild, MAX_RECORD).decodeToString()).isGone()
+            recoveryChildIdentity()?.isGone() != false
         }.getOrDefault(false)
         check(stopped) { "Previous managed generation did not stop cleanly" }
+    }
+
+    private fun recoveryChildIdentity(): ManagedChildIdentity? {
+        if (Files.notExists(recoveryChild, NOFOLLOW_LINKS)) return null
+        return runCatching { ManagedChildIdentity.parse(read(recoveryChild, MAX_RECORD).decodeToString()) }
+            .getOrElse { error("Previous managed generation did not stop cleanly") }
     }
 
     fun recordChild(child: Process) {

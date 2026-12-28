@@ -43,7 +43,7 @@ internal class ManagedHostRecoveryTest {
             withPeer("child") { child = ProcessHandle.of(it.toLong()).orElseThrow() }
             identity = ManagedChildIdentity.capture(checkNotNull(child).pid())
             assertTrue(checkNotNull(child).isAlive)
-            assertRefused(fixture)
+            assertEquals(MANAGED_SCOPE_REQUIRED, assertFailsWith<IllegalStateException> { fixture.open(false) }.message)
         } finally {
             child?.destroyForcibly()
         }
@@ -70,6 +70,25 @@ internal class ManagedHostRecoveryTest {
             assertTrue(process.isAlive)
         } finally {
             process.destroyForcibly()
+        }
+    }
+
+    @Test fun detachedUnrelatedProcessBlocksRecovery() {
+        val detached = ProcessBuilder("/usr/bin/setsid", "/bin/sleep", "60").start()
+        try {
+            withPeer("stopping") {}
+            assertEquals(MANAGED_SCOPE_REQUIRED, assertFailsWith<IllegalStateException> {
+                withRecoveryProbe()
+            }.message)
+        } finally {
+            detached.destroyForcibly()
+            assertTrue(detached.waitFor(10, TimeUnit.SECONDS))
+        }
+    }
+
+    private fun withRecoveryProbe() {
+        withPeer("probe") { result ->
+            check(result == "locked") { result }
         }
     }
 
@@ -115,7 +134,12 @@ internal object ManagedHostRecoveryPeer {
     @JvmStatic fun main(args: Array<String>) {
         val fixture = RecoveryFixture(File(args[0]))
         val stage = args[1]
-        fixture.open(stage != "recovery").use { owner ->
+        val opened = runCatching { fixture.open(stage != "recovery" && stage != "probe") }
+        if (stage == "probe" && opened.isFailure) {
+            println(opened.exceptionOrNull()?.message)
+            return
+        }
+        opened.getOrThrow().use { owner ->
             owner.handoff()
             val result = when (stage) {
                 "child", "stopping" -> spawn(fixture, owner, stage == "stopping")
