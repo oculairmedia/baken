@@ -38,7 +38,14 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         check(owned)
         require(permitsJoinedGateway(url))
         require(key.isNotBlank() && key.none { it == '\r' || it == '\n' || it == '\u0000' })
-        ca.oculair.baken.data.node.core.device.savePrivate(path.resolve("gateway").toFile(), "$url\n$key\n")
+        // Created like every other entry of this root: the owner is set explicitly, also in an elevated session.
+        val next = path.resolve(UUID.randomUUID().toString())
+        try {
+            writePrivate(next, "$url\n$key\n")
+            Files.move(next, path.resolve("gateway"), REPLACE_EXISTING, ATOMIC_MOVE)
+        } finally {
+            Files.deleteIfExists(next)
+        }
     }
 
     @Synchronized
