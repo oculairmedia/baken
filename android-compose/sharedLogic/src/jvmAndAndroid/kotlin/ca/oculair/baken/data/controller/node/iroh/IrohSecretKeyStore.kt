@@ -100,21 +100,17 @@ object IrohSecretKeyStores {
     ) {
         path.parent?.let(java.nio.file.Files::createDirectories)
         val temp = path.resolveSibling(".${path.fileName}.tmp-${java.util.UUID.randomUUID()}")
-        try {
+        withReplacementTemp(temp) {
             createOwnerOnly(temp)
             onCreated(temp)
             writeAndSync(temp, text.toByteArray(Charsets.UTF_8))
-            runCatching {
-                java.nio.file.Files.move(
-                    temp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                )
-            }.getOrElse { failure ->
+            try {
+                replaceAtomically(temp, path)
+            } catch (failure: java.nio.file.AtomicMoveNotSupportedException) {
                 if (requireAtomicMove) throw failure
                 java.nio.file.Files.move(temp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             }
             restrictOwnerOnly(path)
-        } finally {
-            java.nio.file.Files.deleteIfExists(temp)
         }
     }
 
