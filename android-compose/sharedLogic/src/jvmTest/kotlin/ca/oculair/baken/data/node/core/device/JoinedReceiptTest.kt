@@ -4,14 +4,56 @@ import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.core.ffi.signGenesisOp
 import java.nio.file.Files
+import kotlin.test.BeforeTest
 import kotlin.test.Test
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 
 class JoinedReceiptTest {
+    @BeforeTest
+    fun requireLibrary(): Unit {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run this")
+    }
+
     @Test
-    fun activationRequiresCommittedChainAndOriginalKeys() {
+    fun createResumesStoredKeysAfterCrash(): Unit {
+        val home = java.nio.file.Files.createTempDirectory("join-resume-keys").toFile()
+        try {
+            val owner = DevicePins("a".repeat(64), "b".repeat(64))
+            val genesis = "c".repeat(64)
+            val original = JoiningDevice.create(home, owner, genesis)
+            val keys = home.resolve("keys").readText()
+            check(home.resolve("membership").delete())
+            home.resolve(".membership.tmp-00000000-0000-0000-0000-000000000000").writeText("partial")
+            assertEquals(original.pins, JoiningDevice.create(home, owner, genesis).pins)
+            assertEquals(keys, home.resolve("keys").readText())
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun competingCreatorLeavesFilesAlone(): Unit {
+        val home = java.nio.file.Files.createTempDirectory("join-lock").toFile()
+        try {
+            val lock = home.resolve(".create.lock")
+            java.io.RandomAccessFile(lock, "rw").use { file ->
+                file.channel.lock().use {
+                    val owner = DevicePins("a".repeat(64), "b".repeat(64))
+                    assertFailsWith<JoinDenied> { JoiningDevice.create(home, owner, "c".repeat(64)) }
+                    assertEquals(listOf(lock.name), home.list()?.toList())
+                }
+            }
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun activationRequiresCommittedChainAndOriginalKeys(): Unit {
         val dir = Files.createTempDirectory("receipt").toFile()
         try {
             val key = ByteArray(32) { 7 }

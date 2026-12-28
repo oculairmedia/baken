@@ -1,9 +1,11 @@
 package ca.oculair.baken.data.node.devicejoin
 
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
+import ca.oculair.baken.data.node.carrier.withinDeviceJoinAttempt
 import ca.oculair.baken.data.node.core.device.DeviceJoinHost
 import ca.oculair.baken.data.node.core.device.DevicePins
 import ca.oculair.baken.data.node.core.device.JoinDenied
+import ca.oculair.baken.data.node.core.device.JoinSessionOwner
 import ca.oculair.baken.data.node.core.device.deviceRights
 import ca.oculair.baken.data.node.info.NodeCoreBinding
 import kotlinx.coroutines.CompletableDeferred
@@ -22,6 +24,56 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class DeviceJoinCarrierTest {
+    @Test
+    fun newerResumeFencesOlderCompletion(): Unit = runTest {
+        for (olderWasActive in listOf(false, true)) {
+            val host = Host()
+            val old = Channel(protocol = DEVICE_RESUME)
+            val new = Channel(protocol = DEVICE_RESUME)
+            val finishOld = CompletableDeferred<Unit>()
+            val events = mutableListOf<String>()
+            val binding = """{"core_node_id":"${proof.coreNodeId}","signature":"${proof.signature}"}"""
+            old.receive = {
+                if (old.sent.isEmpty()) {
+                    if (!olderWasActive) withContext(NonCancellable) { finishOld.await() }
+                    binding
+                } else "received"
+            }
+            new.receive = { if (new.sent.isEmpty()) binding else "received" }
+            val first = async {
+                serveDeviceJoin(old, shell, null, deviceRights, host, { events += "old+" }, { events += "old-" })
+            }
+            runCurrent()
+            val second = async {
+                serveDeviceJoin(new, shell, null, deviceRights, host, { events += "new+" }, { events += "new-" })
+            }
+            runCurrent()
+            assertTrue(old.closed.isCompleted)
+            finishOld.complete(Unit)
+            first.await()
+            assertEquals(if (olderWasActive) listOf("old+", "old-", "new+") else listOf("new+"), events)
+            new.close()
+            second.await()
+            assertEquals("new-", events.last())
+        }
+    }
+
+    @Test
+    fun dialAndHandshakeShareDeadline(): Unit = runTest {
+        val wire = Channel(protocol = DEVICE_RESUME)
+        wire.receive = {
+            delay(20_000)
+            null
+        }
+        val result = withinDeviceJoinAttempt {
+            delay(20_000)
+            serveDeviceJoin(wire, shell, null, deviceRights, Host())
+        }
+        assertTrue(wire.closed.isCompleted)
+        assertEquals("PENDING", result)
+        assertEquals(30_000L, testScheduler.currentTime)
+    }
+
     @Test
     fun wrongPeerAndVersionDoNotConsumeOffer() = runTest {
         val member = Host()
@@ -113,6 +165,7 @@ internal class DeviceJoinCarrierTest {
     }
 
     private class Host : DeviceJoinHost {
+        override val joinSessions = JoinSessionOwner()
         var consumed = false
         var adds = 0
         var cutBeforePin = false

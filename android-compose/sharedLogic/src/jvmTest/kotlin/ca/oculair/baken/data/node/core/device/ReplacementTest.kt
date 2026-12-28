@@ -10,16 +10,23 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.AclFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
+import kotlin.test.BeforeTest
 import kotlin.test.Test
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 internal class ReplacementTest {
+    @BeforeTest
+    fun requireLibrary(): Unit {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run this")
+    }
+
     private val key = randomKey()
-    private val genesis = signGenesisOp(key, GenesisRequest(null, null, ByteArray(16), 0uL))
-    private val owner = DevicePins(nodeIdOfSecretKey(randomKey()), nodeIdOfSecretKey(key))
+    private val genesis by lazy { signGenesisOp(key, GenesisRequest(null, null, ByteArray(16), 0uL)) }
+    private val owner by lazy { DevicePins(nodeIdOfSecretKey(randomKey()), nodeIdOfSecretKey(key)) }
     private var head = genesis.opId
     private var publications = 0
 
@@ -51,7 +58,7 @@ internal class ReplacementTest {
     }
 
     @Test
-    fun legacyRetirement() = fixture { root ->
+    fun legacyRetirement(): Unit = fixture { root ->
         val old = device(root)
         val request = AddMemberRequest(genesis.opId, listOf(head), old.pins.core, MemberPreset.DesktopNode, null, 1uL)
         val add = signAddMemberOp(key, request)
@@ -69,7 +76,7 @@ internal class ReplacementTest {
     }
 
     @Test
-    fun cancelIncomplete() = fixture { root ->
+    fun cancelIncomplete(): Unit = fixture { root ->
         for (phase in listOf("PAIRED", "PINNED", "ADDED")) {
             val d = device(root)
             val g = start(host(root), d, phase)
@@ -82,7 +89,7 @@ internal class ReplacementTest {
     }
 
     @Test
-    fun ownerOnlySecrets() = fixture { root ->
+    fun ownerOnlySecrets(): Unit = fixture { root ->
         val d = JoiningDevice.create(root, owner, genesis.opId)
         val keys = root.resolve("keys")
         val path = keys.toPath()
@@ -103,7 +110,7 @@ internal class ReplacementTest {
     }
 
     @Test
-    fun reserveRevocation() = fixture { root ->
+    fun reserveRevocation(): Unit = fixture { root ->
         val h = host(root)
         repeat(31) {
             val g = start(h, device(root), "COMMITTED")

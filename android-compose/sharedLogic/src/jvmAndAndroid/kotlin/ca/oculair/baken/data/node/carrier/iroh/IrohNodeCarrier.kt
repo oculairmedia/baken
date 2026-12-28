@@ -28,6 +28,7 @@ import computer.iroh.RecvStream
 import computer.iroh.SendStream
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import ca.oculair.baken.data.node.carrier.withinDeviceJoinAttempt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
@@ -112,18 +113,19 @@ internal class IrohNodeCarrier(
 
 /** A late native result still belongs to this dial until the timeout scope hands it back. */
 internal suspend fun connectWithin(
-    timeout: Duration,
+    timeout: Duration?,
     abandon: (Connection) -> Unit,
     connect: suspend () -> Connection,
 ): Connection? {
     var pending: Connection? = null
     try {
-        val opened = withTimeoutOrNull(timeout) {
+        val open: suspend () -> Connection = {
             connect().also {
                 pending = it
                 currentCoroutineContext().ensureActive()
             }
-        } ?: return null
+        }
+        val opened = if (timeout == null) open() else withTimeoutOrNull(timeout) { open() } ?: return null
         currentCoroutineContext().ensureActive()
         pending = null
         return opened
@@ -207,13 +209,13 @@ internal suspend fun dialIrohDeviceJoin(
     remote: EndpointAddr,
     protocol: String,
     exchange: suspend (DeviceJoinChannel) -> String,
-): String {
+): String = withinDeviceJoinAttempt {
     val connection = try {
-        connectWithin(30.seconds, { it.endDeviceJoin(); it.close() }) { endpoint.connect(remote, protocol.encodeToByteArray()) }
+        connectWithin(null, { it.endDeviceJoin(); it.close() }) { endpoint.connect(remote, protocol.encodeToByteArray()) }
     } catch (_: IrohException) {
         null
-    } ?: return "PENDING"
-    return useIrohDeviceJoin(connection, protocol, opensStream = protocol == "baken/device-resume/1", exchange)
+    } ?: return@withinDeviceJoinAttempt "PENDING"
+    useIrohDeviceJoin(connection, protocol, opensStream = protocol == "baken/device-resume/1", exchange)
 }
 
 /** Dispatch hands off a fully authenticated connection, with its negotiated ALPN. */

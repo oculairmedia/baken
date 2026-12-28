@@ -7,15 +7,22 @@ import java.nio.file.Files
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.test.BeforeTest
 import kotlin.test.Test
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlinx.coroutines.Job
 import kotlinx.serialization.json.Json
 
 internal class DeviceJoinProcessTest {
+    @BeforeTest
+    fun requireLibrary(): Unit {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run this")
+    }
+
     @Test
-    fun joinResumeRetireRestartAndReplace() = withHomes { root ->
+    fun joinResumeRetireRestartAndReplace(): Unit = withHomes { root ->
         val ownerHome = root.resolve("host")
         val desktopHome = root.resolve("desktop")
         var previousPins = ""
@@ -49,7 +56,7 @@ internal class DeviceJoinProcessTest {
     }
 
     @Test
-    fun hardKillAtHostBoundaries() {
+    fun hardKillAtHostBoundaries(): Unit {
         val vectors = mapOf(
             "invite" to "cancelAndReconfirm", "redeem" to "resumePins", "pin" to "resumePins",
             "add" to "reuseAdd", "hostCommit" to "reuseAdd", "ack" to "reuseAdd",
@@ -79,7 +86,7 @@ internal class DeviceJoinProcessTest {
     }
 
     @Test
-    fun hardKillAtDesktopBoundaries() = withHomes { root ->
+    fun hardKillAtDesktopBoundaries(): Unit = withHomes { root ->
         HostChild(root.resolve("host")).use { host ->
             val home = root.resolve("desktop")
             val pins = Child(home, "desktop", host.publicOwner + "keys").use { desktop ->
@@ -104,7 +111,7 @@ internal class DeviceJoinProcessTest {
     }
 
     @Test
-    fun hardKillAtLeaveBoundaries() {
+    fun hardKillAtLeaveBoundaries(): Unit {
         val boundaries = mapOf(
             "drainIntent" to "continueDrain", "retire" to "finishRevoke", "revoke" to "reuseRevoke", "publish" to "reuseRevoke",
         )
