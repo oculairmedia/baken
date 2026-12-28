@@ -5,7 +5,9 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use core_carrier::{AcceptedLink, AppClose, Carrier, LinkClosure, ProtocolHandler, Protocols};
+use core_carrier::{
+    AcceptedLink, AppClose, Carrier, LinkClosure, NodeAddr, ProtocolHandler, Protocols,
+};
 use core_carrier_iroh::{IrohConfig, IrohNode};
 
 const TEST_ALPN: &[u8] = b"baken/test-shutdown/1";
@@ -74,4 +76,80 @@ async fn orderly_link_close_before_shutdown_stays_app_closed() {
 
     node.shutdown().await;
     shell.shutdown().await;
+}
+
+struct Observe(tokio::sync::mpsc::UnboundedSender<NodeAddr>);
+
+#[async_trait]
+impl ProtocolHandler for Observe {
+    async fn serve(&self, accepted: AcceptedLink) {
+        let _ = self
+            .0
+            .send(accepted.link.remote_addr().expect("authenticated path"));
+        let _ = accepted.link.closed().await;
+    }
+}
+
+fn hold_open() -> Protocols {
+    Protocols::builder().accept(TEST_ALPN, HoldOpen).build()
+}
+
+async fn reverse_dial_after_rebind(explicit_hint: bool) {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let server = loopback(Protocols::builder().accept(TEST_ALPN, Observe(tx)).build()).await;
+    let config = IrohConfig::loopback(IrohConfig::random_secret_key());
+    let first = IrohNode::bind(config.clone(), hold_open())
+        .await
+        .expect("first bind");
+    let _first_session = first
+        .carrier()
+        .dial(&server.addr(), TEST_ALPN)
+        .await
+        .expect("first session");
+    let old = tokio::time::timeout(Duration::from_secs(3), rx.recv())
+        .await
+        .expect("first inbound session")
+        .expect("first address");
+
+    // Reserve a distinct port before releasing the old one, with the same node identity.
+    let rebound = IrohNode::bind(config, hold_open()).await.expect("rebind");
+    first.shutdown().await;
+    let _session = rebound
+        .carrier()
+        .dial(&server.addr(), TEST_ALPN)
+        .await
+        .expect("new session");
+    let fresh = tokio::time::timeout(Duration::from_secs(3), rx.recv())
+        .await
+        .expect("new inbound session")
+        .expect("fresh address");
+    assert_eq!(old.id, fresh.id);
+    assert_ne!(old.direct, fresh.direct);
+    assert_eq!(fresh.id, rebound.id());
+
+    // Exercise ID-only resolution separately: a prior successful dial would prime Iroh.
+    let target = if explicit_hint {
+        fresh
+    } else {
+        NodeAddr::new(fresh.id)
+    };
+    let _reverse = tokio::time::timeout(
+        Duration::from_secs(3),
+        server.carrier().dial(&target, TEST_ALPN),
+    )
+    .await
+    .expect("reverse dial did not stall on old path")
+    .expect("dial new binding");
+    server.shutdown().await;
+    rebound.shutdown().await;
+}
+
+#[tokio::test]
+async fn immediate_reverse_dial_after_member_rebind() {
+    reverse_dial_after_rebind(true).await;
+}
+
+#[tokio::test]
+async fn iroh_id_only_reverse_dial_after_member_rebind() {
+    reverse_dial_after_rebind(false).await;
 }

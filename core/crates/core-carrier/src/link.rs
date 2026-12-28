@@ -71,6 +71,11 @@ pub trait LinkControl: Send + Sync {
     /// The other end, as the transport proved it.
     fn remote(&self) -> VerifiedPeer;
 
+    /// Current dial hints observed on this authenticated transport link, if available.
+    fn remote_addr(&self) -> Option<NodeAddr> {
+        None
+    }
+
     /// The protocol (ALPN) this link speaks.
     fn alpn(&self) -> &[u8];
 

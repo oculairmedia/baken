@@ -114,6 +114,7 @@ pub(super) struct LogHandler<S> {
 impl<S: Store + 'static> StreamHandler for LogHandler<S> {
     async fn serve(&self, link: StreamLink) {
         if let Some(peer) = link.control.remote().node_id().copied() {
+            self.inner.learn_addr(link.control.as_ref());
             self.inner.serve_log(peer, link).await;
         }
     }
@@ -219,6 +220,9 @@ impl<S: Store + 'static> SessionHandler<S> {
                 Err(error) => ControlFrame::Error(ErrorFrame::parse_failure(error.diagnostic())),
                 Ok(ControlFrame::Auth(auth)) => {
                     let response = authenticate_session(&accepted, auth);
+                    if response.success && !authenticated {
+                        self.inner.learn_addr(accepted.link.as_ref());
+                    }
                     authenticated = response.success;
                     ControlFrame::AuthResponse(response)
                 }
