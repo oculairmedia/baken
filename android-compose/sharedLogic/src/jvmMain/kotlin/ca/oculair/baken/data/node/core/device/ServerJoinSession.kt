@@ -1,10 +1,10 @@
-package ca.oculair.baken.data.node.devicejoin
+package ca.oculair.baken.data.node.core.device
 
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
-import ca.oculair.baken.data.node.core.device.JoinDenied
 
 /** Serializes ownership and lifecycle callbacks, but never holds the monitor across a suspension. */
 internal class ServerJoinSession(
+    private val owners: MutableMap<String, ServerJoinSession>,
     private val wire: DeviceJoinChannel,
     private val onActive: () -> Unit,
     private val onClose: () -> Unit,
@@ -32,7 +32,11 @@ internal class ServerJoinSession(
         try { wire.close() } finally { if (active) onClose() }
     }
 
-    private companion object {
-        val owners = mutableMapOf<String, ServerJoinSession>()
-    }
+}
+
+internal class JoinSessionOwner {
+    private val sessions = mutableMapOf<String, ServerJoinSession>()
+
+    fun session(wire: DeviceJoinChannel, onActive: () -> Unit, onClose: () -> Unit): ServerJoinSession =
+        ServerJoinSession(sessions, wire, onActive, onClose)
 }

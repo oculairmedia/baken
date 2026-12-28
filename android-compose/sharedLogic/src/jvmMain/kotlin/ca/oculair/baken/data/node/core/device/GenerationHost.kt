@@ -27,6 +27,7 @@ internal class GenerationHost(
     private val liveHead: () -> String?,
     private val publish: (String, SignedMembershipOp) -> Unit,
 ) : DeviceJoinHost {
+    override val joinSessions = JoinSessionOwner()
     internal val file = root.resolve("device-slot")
     private val id = genesis.opId
     internal val initial = DeviceJournal(owner, "$id\n${genesis.envelope.toHexString()}", id)

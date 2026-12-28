@@ -5,6 +5,7 @@ import ca.oculair.baken.data.node.carrier.withinDeviceJoinAttempt
 import ca.oculair.baken.data.node.core.device.DeviceJoinHost
 import ca.oculair.baken.data.node.core.device.DevicePins
 import ca.oculair.baken.data.node.core.device.JoinDenied
+import ca.oculair.baken.data.node.core.device.JoinSessionOwner
 import ca.oculair.baken.data.node.core.device.deviceRights
 import ca.oculair.baken.data.node.info.NodeCoreBinding
 import kotlinx.coroutines.CompletableDeferred
@@ -164,6 +165,7 @@ internal class DeviceJoinCarrierTest {
     }
 
     private class Host : DeviceJoinHost {
+        override val joinSessions = JoinSessionOwner()
         var consumed = false
         var adds = 0
         var cutBeforePin = false
