@@ -119,7 +119,18 @@ impl<S: Store + 'static> Actor<S> {
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
         self.set_install_wait(false);
-        self.keep_late_writes().await?;
+        if self.inner.replication.late_failure(log_id)
+            && self.late_retry_ms.is_some_and(|due| self.now() < due)
+        {
+            self.pending_install = true;
+            return Err(NodeError::Refused(
+                "late-write recovery retry pending".into(),
+            ));
+        }
+        if let Err(error) = self.keep_late_writes().await {
+            self.pending_install = true;
+            return Err(error);
+        }
         let subagents = self.subagents.clone();
         let queued = std::time::Instant::now();
         let installed = self

@@ -253,6 +253,15 @@ fn capture<S: Store + 'static>(
         .into_iter()
         .map(|m| (m.path, m.sha256))
         .collect();
+    for path in expected
+        .keys()
+        .filter(|p| p.ends_with("/conversation.json"))
+    {
+        let record = checked_path(backend, path).map_err(io::Error::other)?;
+        if record.try_exists()? {
+            fs::read(record)?;
+        }
+    }
     let mut live: BTreeSet<_> = replicated_paths(backend, scope)?.into_iter().collect();
     let mut changes = BTreeMap::new();
     let mut objects = BTreeMap::new();

@@ -647,7 +647,9 @@ impl<S: Store + 'static> Actor<S> {
             self.advance_probe().await;
         } else if self.holder.is_none() && self.target.is_none() {
             if self.pending_install {
-                self.retry_install().await;
+                if self.late_retry_ms.is_none() {
+                    self.retry_install().await;
+                }
             } else {
                 self.consider_failover().await;
             }

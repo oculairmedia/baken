@@ -196,7 +196,9 @@ impl Walker {
         let owner = match try_owner(&record) {
             Ok(Owner::Agent(owner)) => owner,
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                self.incomplete = true;
+                // Unknown ownership alone cannot block another agent. The recovery
+                // caller independently checks records named by its sealed manifest.
+                eprintln!("conversation owner unreadable: {}", error.kind());
                 return None;
             }
             _ => return None,
