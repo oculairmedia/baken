@@ -313,7 +313,7 @@ fn capture<S: Store + 'static>(
         }
         changes.insert(path, json!({"sealed_sha256":old,"sha256":hash}));
     }
-    publish_capture(dir, epoch, stage, changes)
+    publish_capture(dir, epoch, stage, &changes)
 }
 
 fn stage_stable_file(
@@ -364,10 +364,10 @@ fn publish_capture(
     dir: &Path,
     epoch: u64,
     stage: Option<tempfile::TempDir>,
-    changes: BTreeMap<String, serde_json::Value>,
+    changes: &BTreeMap<String, serde_json::Value>,
 ) -> io::Result<Option<(PathBuf, usize)>> {
     let Some(tmp) = stage else { return Ok(None) };
-    let bytes = serde_json::to_vec(&changes)?;
+    let bytes = serde_json::to_vec(changes)?;
     let folder = dir.join(format!("epoch-{epoch}-{}", hex::encode(sha256(&bytes))));
     if folder.join("manifest.json").try_exists()? {
         sync_directory(dir)?;

@@ -480,7 +480,7 @@ impl<S: Store + 'static> Actor<S> {
                 self.on_prepare(from, prepare);
             }
             PlaceMessage::Prepared { complete } => {
-                self.drive_source(SourceEvent::Prepared { complete }).await
+                self.drive_source(SourceEvent::Prepared { complete }).await;
             }
             PlaceMessage::Refused { reason, detail } => {
                 if let Some(source) = &mut self.source

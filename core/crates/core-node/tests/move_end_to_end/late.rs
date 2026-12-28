@@ -169,7 +169,7 @@ enum MemoryEdit {
     Dirty,
 }
 
-fn prepare_memory_refs(repo: &std::path::Path, edit: &MemoryEdit) {
+fn prepare_memory_refs(repo: &Path, edit: MemoryEdit) -> core_projection::RepoRefs {
     use core_projection::GitBackend as _;
     let refs = Gitoxide.refs(repo).expect("refs");
     let main = &refs
@@ -183,6 +183,24 @@ fn prepare_memory_refs(repo: &std::path::Path, edit: &MemoryEdit) {
             .set_refs(repo, &[("refs/heads/spare".into(), main.clone())], None)
             .expect("branch");
     }
+    refs
+}
+
+fn pack_main(repo: &Path, refs: &core_projection::RepoRefs) {
+    use core_projection::GitBackend as _;
+    let main = &refs
+        .refs
+        .iter()
+        .find(|(name, _)| name == "refs/heads/main")
+        .expect("main")
+        .1;
+    std::fs::write(
+        repo.join(".git/packed-refs"),
+        format!("{} refs/heads/main\n", hex::encode(main)),
+    )
+    .expect("pack");
+    std::fs::remove_file(repo.join(".git/refs/heads/main")).expect("loose");
+    assert_eq!(&Gitoxide.refs(repo).expect("packed"), refs);
 }
 
 async fn memory_return(edit: MemoryEdit) {
@@ -192,7 +210,7 @@ async fn memory_return(edit: MemoryEdit) {
     let repo = layout::checked_memory_repo(&a.backend, agent.as_str())
         .expect("repo")
         .expect("memory");
-    prepare_memory_refs(&repo, &edit);
+    let refs = prepare_memory_refs(&repo, edit);
     a.host.finish_turn();
     a.node
         .agent(&agent)
@@ -214,15 +232,7 @@ async fn memory_return(edit: MemoryEdit) {
         MemoryEdit::DeleteBranch => {
             std::fs::remove_file(repo.join(".git/refs/heads/spare")).expect("delete");
         }
-        MemoryEdit::PackRefs => {
-            std::fs::write(
-                repo.join(".git/packed-refs"),
-                format!("{} refs/heads/main\n", hex::encode(main)),
-            )
-            .expect("pack");
-            std::fs::remove_file(repo.join(".git/refs/heads/main")).expect("loose");
-            assert_eq!(Gitoxide.refs(&repo).expect("packed"), refs);
-        }
+        MemoryEdit::PackRefs => pack_main(&repo, &refs),
     }
     b.node
         .agent(&agent)
