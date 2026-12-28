@@ -2,6 +2,7 @@ package ca.oculair.baken.data.node.managed
 
 import ca.oculair.baken.data.node.core.MANAGED_WRITER_RESERVATION
 import ca.oculair.baken.data.node.core.ScratchWriter
+import ca.oculair.baken.data.node.core.device.JournalPhase
 
 import java.io.File
 import java.nio.channels.FileChannel
@@ -9,6 +10,8 @@ import java.nio.channels.FileLock
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.READ
 import java.nio.file.StandardOpenOption.SYNC
@@ -40,6 +43,7 @@ internal class ManagedWriterRoot private constructor(
     private val record: String,
     private val admission: ManagedRootAdmission,
     private val rootKey: String,
+    private val recovered: Boolean,
 ) : AutoCloseable {
     @Volatile private var handedOff = false
     @Volatile private var started = false
@@ -61,6 +65,14 @@ internal class ManagedWriterRoot private constructor(
 
     fun admitWork() = duringStartup { started = true }
 
+    fun checkpointStore() = duringStartup { files.checkpointStore() }
+
+    fun recordChild(child: Process) = duringStartup { files.recordChild(child) }
+
+    fun reportRecovery() {
+        if (recovered) System.err.println("Recovered previous managed host generation")
+    }
+
     private fun verifyWriter() {
         // Before publication, the constructor already runs inside handoff's admission section.
         if (started || !handedOff) verifyOwner() else admission.current(files.spec) { verifyOwner() }
@@ -76,6 +88,7 @@ internal class ManagedWriterRoot private constructor(
         verifyOwner()
         check(started) { "Managed generation never accepted work" }
         check(!child.isAlive) { "Managed App Server is still running" }
+        files.verifyChildStopped()
         files.write(files.clean, files.storeIdentity())
         Files.delete(files.dirty)
         files.sync()
@@ -116,12 +129,12 @@ internal class ManagedWriterRoot private constructor(
             try {
                 val lock = checkNotNull(channel.tryLock()) { "Managed root already has an owner" }
                 val rootKey = files.rootIdentity()
-                if (admission is ManagedHostAdmission) {
+                val phase = if (admission is ManagedHostAdmission) {
                     if (files.spec.mode == ManagedRootMode.REOPEN) files.requireReservation(record)
                     admission.verifyLocked(files.spec)
-                }
-                files.begin(record)
-                return ManagedWriterRoot(files, lock, record, admission, rootKey).also { opened = true }
+                } else null
+                val recovered = files.begin(record, phase)
+                return ManagedWriterRoot(files, lock, record, admission, rootKey, recovered).also { opened = true }
             } finally {
                 if (!opened) channel.close()
             }
@@ -180,7 +193,10 @@ private class ManagedRootFiles(val spec: ManagedRootSpec, private val hostGenesi
         check(readReservation() == record) { "Managed version, identity or enrollment changed" }
     }
 
-    fun begin(record: String) {
+    private val recoveryStore = root.resolve("recovery-store-v1")
+    private val recoveryChild = root.resolve("recovery-child-v1")
+
+    fun begin(record: String, phase: JournalPhase?): Boolean {
         when (spec.mode) {
             ManagedRootMode.PROVISION -> {
                 Files.createDirectory(backend, PosixFilePermissions.asFileAttribute(PRIVATE))
@@ -189,9 +205,13 @@ private class ManagedRootFiles(val spec: ManagedRootSpec, private val hostGenesi
             }
             ManagedRootMode.REOPEN -> {
                 requireReservation(record)
-                check(Files.notExists(dirty, NOFOLLOW_LINKS)) { "Previous managed generation did not stop cleanly" }
+                if (!Files.notExists(dirty, NOFOLLOW_LINKS)) return recover(phase)
                 check(read(clean, MAX_RECORD).decodeToString() == storeIdentity()) { "Managed store was replaced" }
             }
+        }
+        if (hostGenesis != null) {
+            Files.deleteIfExists(recoveryChild)
+            checkpointStore(allowAbsent = spec.mode == ManagedRootMode.PROVISION)
         }
         write(dirty, "open")
         sync()
@@ -199,6 +219,57 @@ private class ManagedRootFiles(val spec: ManagedRootSpec, private val hostGenesi
             Files.delete(clean)
             sync()
         }
+        return false
+    }
+
+    private fun recover(phase: JournalPhase?): Boolean {
+        check(phase == JournalPhase.EMPTY || phase == JournalPhase.COMMITTED || phase == JournalPhase.RETIRED) {
+            "Previous managed generation did not stop cleanly"
+        }
+        val safe = runCatching {
+            check(isOpen())
+            verifyChildStopped()
+            read(recoveryStore, MAX_RECORD).decodeToString() == recoveryIdentity(allowAbsent = true)
+        }.getOrDefault(false)
+        check(safe) { "Previous managed generation did not stop cleanly" }
+        Files.deleteIfExists(clean)
+        sync()
+        return true
+    }
+
+    fun verifyChildStopped() {
+        if (hostGenesis == null) return
+        val stopped = runCatching {
+            Files.notExists(recoveryChild, NOFOLLOW_LINKS) ||
+                ManagedChildIdentity.parse(read(recoveryChild, MAX_RECORD).decodeToString()).isGone()
+        }.getOrDefault(false)
+        check(stopped) { "Previous managed generation did not stop cleanly" }
+    }
+
+    fun recordChild(child: Process) {
+        if (hostGenesis != null) replace(recoveryChild, ManagedChildIdentity.capture(child.pid()).encode())
+    }
+
+    fun checkpointStore(allowAbsent: Boolean = false) {
+        if (hostGenesis != null) replace(recoveryStore, recoveryIdentity(allowAbsent))
+    }
+
+    private fun recoveryIdentity(allowAbsent: Boolean): String {
+        val core = root.resolve("core")
+        if (allowAbsent && Files.notExists(core, NOFOLLOW_LINKS)) {
+            val bootstrap = read(spec.membership.toPath(), MAX_BOOTSTRAP)
+            val digest = MessageDigest.getInstance("SHA-256").digest(bootstrap).toHexString()
+            return "uninitialized\n${fileIdentity(backend, directory = true)}\n$digest"
+        }
+        return "initialized\n${storeIdentity()}"
+    }
+
+    private fun replace(path: Path, value: String) {
+        val staging = path.resolveSibling("${path.fileName}.next")
+        Files.deleteIfExists(staging)
+        write(staging, value)
+        Files.move(staging, path, ATOMIC_MOVE, REPLACE_EXISTING)
+        sync()
     }
 
     fun rootIdentity(): String {

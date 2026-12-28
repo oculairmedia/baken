@@ -102,10 +102,12 @@ internal suspend fun runManagedNode(
         val acquired = runtime.appServer.acquire().also { lease = it }
         val connection = node.connect(acquired, ExternalToolRegistry.factoryDefault())
         core.start(connection.controller)
+        owner.checkpointStore()
         owner.admitWork()
         if (join != null) join.start(checkNotNull(openGeneration)(core))
         node.installAdminRpc(endpoint, connection, NodeAdminExtras(pairing))
         node.start(endpoint, connection)
+        owner.reportRecovery()
         if (control == null) awaitStop() else control(core, if (relay) endpoint::relayTicketString else endpoint::ticketString)
         check(runtime.child?.isAlive == true) { "Managed child exited" }
     } finally {
@@ -125,6 +127,7 @@ internal class TrialRuntime(
     private val profiles: Map<String, String>,
     /** The trial's child is a launcher of its own; the managed host starts Node, which needs the entry script. */
     private val command: List<String> = listOf(executable.path),
+    hostOnly: Boolean = false,
 ) : CoreNodeRuntimeBindings() {
     override val turns = TurnLedgerRegistry()
     override fun backendDir() = writer.backend
@@ -137,7 +140,10 @@ internal class TrialRuntime(
     override fun patchStatusFile() = profiles["LETTA_PATCH_STATUS_FILE"]?.let(::File) ?: dir.resolve("lcp-patches.status")
     @Volatile var child: Process? = null
         private set
-    private val launcher = ManagedTrialLauncher { child = it }
+    private val launcher = ManagedTrialLauncher(hostOnly) {
+        child = it
+        owner.recordChild(it)
+    }
     private val admitted = object : LocalAppServerLauncher by launcher {
         override fun start(launch: LocalAppServerLaunch, tokenFile: String, token: String) = owner.duringStartup {
             launcher.start(launch, tokenFile, token)
