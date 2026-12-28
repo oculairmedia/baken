@@ -215,6 +215,7 @@ class AppServerTurnEngine(
     /** P-63 refusal for new local input, evaluated under the turn lease. */
     internal var placementRefusal: suspend (String) -> JsonObject? = { null }
 
+    internal val hostActivity = ca.oculair.baken.data.transport.appserver.observation.HostActivity()
     private val inboundSource = TurnInboundSource(client, eventRouter)
     internal val deviceState = DeviceStateChanger(client, inboundSource)
 

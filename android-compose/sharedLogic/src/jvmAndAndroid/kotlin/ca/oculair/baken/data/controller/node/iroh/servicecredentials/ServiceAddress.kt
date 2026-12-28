@@ -21,7 +21,7 @@ internal object ServiceAddress {
         return uri.scheme == HTTPS || isLoopback(uri.host)
     }
 
-    private fun parse(baseUrl: String): URI? {
+    fun parse(baseUrl: String): URI? {
         if (baseUrl.isEmpty() || baseUrl.any { it.isWhitespace() }) return null
         val uri = runCatching { URI(baseUrl) }.getOrNull() ?: return null
         val plain = uri.scheme in setOf(HTTP, HTTPS) && !uri.host.isNullOrEmpty() &&
@@ -35,13 +35,13 @@ internal object ServiceAddress {
      * resolver would expand (`2130706433`, `127.1`, `0x7f000001`) or look up (`9999999999`), and every
      * other IPv6 spelling are not literals, so none of them can resolve elsewhere than the secret's host.
      */
-    private fun isLoopback(host: String): Boolean {
+    fun isLoopback(host: String): Boolean {
         val bare = host.removePrefix("[").removeSuffix("]")
         return bare == IPV6_LOOPBACK || ipv4Octets(bare)?.first() == IPV4_LOOPBACK_FIRST_OCTET
     }
 
     /** The four octets of a canonical dotted-quad IPv4 literal, or null for any other text. */
-    private fun ipv4Octets(text: String): List<Int>? {
+    fun ipv4Octets(text: String): List<Int>? {
         val parts = text.split('.')
         if (parts.size != IPV4_OCTETS) return null
         val octets = parts.map { part ->
@@ -52,7 +52,7 @@ internal object ServiceAddress {
     }
 
     private const val HTTP = "http"
-    private const val HTTPS = "https"
+    const val HTTPS = "https"
     private const val IPV6_LOOPBACK = "::1"
     private const val IPV4_LOOPBACK_FIRST_OCTET = 127
     private const val IPV4_OCTETS = 4

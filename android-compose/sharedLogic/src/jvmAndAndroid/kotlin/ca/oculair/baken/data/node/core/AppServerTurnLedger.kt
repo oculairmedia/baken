@@ -26,6 +26,8 @@ interface AppServerTurnLedger {
  * [AppServerTurnEngine.unsettledRuntimeKeys]). An abort is the engine's keyed `abort_message`.
  */
 internal class EngineTurnLedger(private val engine: AppServerTurnEngine) : AppServerTurnLedger {
+    fun serverBusy(agent: AgentId) = engine.hostActivity.busy(agent.value)
+
     override fun inFlight(agent: AgentId): Set<ConversationId> =
         (engine.busyRuntimeKeys() + engine.unsettledRuntimeKeys())
             .filter { it.agentId == agent.value }
@@ -49,6 +51,24 @@ internal class EngineTurnLedger(private val engine: AppServerTurnEngine) : AppSe
 class TurnLedgerRegistry : AppServerTurnLedger {
     @Volatile
     internal var placement: CorePlacementGate? = null
+
+    @Volatile private var checkpointFence: ((AgentId) -> Unit)? = null
+    @Volatile private var pauseCheck: () -> Boolean = { false }
+    @Volatile private var idleCheck: (AgentId) -> Boolean = { true }
+
+    @Synchronized
+    internal fun fenceBeforeCheckpoint(paused: () -> Boolean, idle: (AgentId) -> Boolean, stop: (AgentId) -> Unit) {
+        check(checkpointFence == null)
+        pauseCheck = paused
+        idleCheck = idle
+        checkpointFence = stop
+    }
+
+    internal fun serverBusy(agent: AgentId) = ledgers.any { it is EngineTurnLedger && it.serverBusy(agent) }
+
+    internal fun paused() = pauseCheck()
+    internal fun siblingsIdle(agent: AgentId) = idleCheck(agent)
+    internal fun stopBeforeCheckpoint(agent: AgentId) = checkpointFence?.invoke(agent)
 
     private val ledgers = CopyOnWriteArrayList<AppServerTurnLedger>()
 
