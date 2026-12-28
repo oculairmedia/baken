@@ -11,24 +11,39 @@ private val canonicalHex = Regex("[0-9a-f]+")
 internal fun isJoinHex(text: String, length: Int): Boolean = text.length == length && canonicalHex.matches(text)
 
 internal fun validateBootstrap(text: String) {
-    fun reject(): Nothing = throw JoinDenied("INVALID_CHAIN")
-    if (text.length > BOOTSTRAP_BYTES || text.length <= 65 || text[64] != '\n') reject()
-    var count = 0
+    checkBootstrapHeader(text)
+    checkBootstrapEnvelopes(text)
+}
+
+private fun checkBootstrapHeader(text: String) {
+    if (text.length !in 66..BOOTSTRAP_BYTES || text[64] != '\n') invalidBootstrap()
+    for (index in 0 until 64) checkHexDigit(text[index])
+}
+
+private fun checkBootstrapEnvelopes(text: String) {
+    var envelopes = 1
     var digits = 0
-    var total = 0
-    for (index in text.indices) {
+    for (index in 65 until text.length) {
         val character = text[index]
-        if (index == 64) continue
         if (character == '\n') {
-            if (digits == 0 || digits % 2 != 0 || ++count >= MAX_ENVELOPES) reject()
+            checkEnvelopeLength(digits)
+            if (++envelopes > MAX_ENVELOPES) invalidBootstrap()
             digits = 0
         } else {
-            if (character !in '0'..'9' && character !in 'a'..'f') reject()
-            if (index > 64) {
-                digits++
-                total++
-            }
+            checkHexDigit(character)
+            digits++
         }
     }
-    if (digits == 0 || digits % 2 != 0 || total > ENVELOPE_BYTES * 2) reject()
+    checkEnvelopeLength(digits)
+    if (text.length - 64 - envelopes > ENVELOPE_BYTES * 2) invalidBootstrap()
 }
+
+private fun checkEnvelopeLength(digits: Int) {
+    if (digits == 0 || digits % 2 != 0) invalidBootstrap()
+}
+
+private fun checkHexDigit(character: Char) {
+    if (character !in '0'..'9' && character !in 'a'..'f') invalidBootstrap()
+}
+
+private fun invalidBootstrap(): Nothing = throw JoinDenied("INVALID_CHAIN")
