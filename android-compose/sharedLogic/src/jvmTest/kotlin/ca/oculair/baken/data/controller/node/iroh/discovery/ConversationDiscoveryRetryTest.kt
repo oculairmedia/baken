@@ -17,6 +17,32 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationDiscoveryRetryTest {
     @Test
+    fun changingFolderCannotStarveAnotherEligibleRetry() = runTest {
+        val root = createTempDirectory("discovery-fair-retry").toFile()
+        try {
+            val changing = File(root, "a").apply { mkdir() }
+            File(root, "b").mkdir()
+            var now = 0L
+            val attempts = mutableListOf<String>()
+            val discovery = ConversationDiscovery(root, null, { it }, retryScope = { backgroundScope }) { now }
+            val retrieve: suspend (String, Long) -> Boolean = { id, _ ->
+                attempts += id
+                false
+            }
+            discovery.prime(true, { _, _, _ -> }, retrieve)
+            for (passTime in listOf(60_000L, 65_000L)) {
+                now = passTime
+                check(changing.setLastModified(changing.lastModified() + 10_000))
+                discovery.prime(true, { _, _, _ -> }, retrieve)
+                runCurrent()
+            }
+            assertEquals(listOf("a", "b", "a", "b"), attempts)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun cancellationCannotLoseAcceptedAnnouncement() = runTest {
         val root = createTempDirectory("discovery-accepted-notice").toFile()
         val release = CompletableDeferred<Unit>()

@@ -37,7 +37,15 @@ internal class DiscoveryRetries(private val clock: DiscoveryClock) {
 
     fun next(now: Long): String? = retries.keys.firstOrNull { canRetry(it, now) }
 
-    fun canRetry(id: String, now: Long): Boolean = retries[id]?.let {
+    fun begin(id: String, now: Long): Boolean {
+        if (!canRetry(id, now)) return false
+        val retry = retries.getValue(id)
+        retries.remove(id)
+        retries[id] = retry
+        return true
+    }
+
+    private fun canRetry(id: String, now: Long): Boolean = retries[id]?.let {
         now >= it.due || folderVersion(id) != it.version
     } == true
 
