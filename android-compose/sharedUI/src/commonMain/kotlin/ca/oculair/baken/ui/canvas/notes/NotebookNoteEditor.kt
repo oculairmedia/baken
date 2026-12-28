@@ -9,6 +9,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import ca.oculair.baken.ui.text.withSpellingCorrection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -124,7 +126,8 @@ private fun NoteBody(session: NotebookNoteSession, state: NotebookNoteState, mod
             // A different field call site would drop the cursor and focus on resize.
             val compact = LocalViewerBack.current != null
             val hint: @Composable () -> Unit = { Text(stringResource(Res.string.notebook_note_markdown)) }
-            val field = rememberNoteField(session, state.draft)
+            val binding = rememberNoteField(session, state.draft)
+            val field = binding.field
             val scroll = rememberScrollState()
             var focused by remember { mutableStateOf(false) }
             var layout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
@@ -133,7 +136,7 @@ private fun NoteBody(session: NotebookNoteSession, state: NotebookNoteState, mod
                 state = field,
                 scrollState = scroll,
                 onTextLayout = { layout = it },
-                inputTransformation = remember(session) { noteInput(session) },
+                inputTransformation = binding.input,
                 enabled = state.baseline != null,
                 label = if (compact) null else { { hint() } },
                 placeholder = if (compact) hint else null,
@@ -241,20 +244,45 @@ private fun CompactNoteBar(session: NotebookNoteSession, state: NotebookNoteStat
     }
 }
 
-// Publish edits synchronously so switching viewers immediately after typing saves the latest draft.
-private fun noteInput(session: NotebookNoteSession) = InputTransformation {
-    if (changes.changeCount != 0) session.edit(asCharSequence().toString())
+private class NoteFieldBinding(private val session: NotebookNoteSession, draft: String) {
+    val field = TextFieldState(draft, TextRange.Zero)
+    private var mirrored = draft
+
+    // Publish typing (including composing text) before an immediate save or viewer switch.
+    val input = InputTransformation {
+        if (changes.changeCount != 0) publish(asCharSequence().toString())
+    }
+
+    private fun publish(text: String) {
+        if (text == mirrored) return
+        mirrored = text
+        session.edit(text)
+    }
+
+    // Undo and redo bypass InputTransformation. Read the current text, not a queued old value.
+    suspend fun observe() {
+        snapshotFlow { field.text }.collect { publish(field.text.toString()) }
+    }
+
+    fun applyReplacement() {
+        val latest = session.state.value.draft
+        if (latest == mirrored) return
+        val corrected = TextFieldValue(field.text.toString(), field.selection).withSpellingCorrection(latest)
+        mirrored = latest
+        field.edit {
+            replace(0, length, latest)
+            selection = corrected.selection
+        }
+        field.undoState.clearHistory()
+    }
 }
 
 @Composable
-private fun rememberNoteField(session: NotebookNoteSession, draft: String): TextFieldState {
-    val field = remember(session) { TextFieldState(draft, TextRange.Zero) }
-    LaunchedEffect(session, draft) {
-        // Refresh, discard and spelling corrections can replace the draft outside the field.
-        val latest = session.state.value.draft
-        if (field.text.toString() != latest) field.edit { replace(0, length, latest) }
-    }
-    return field
+private fun rememberNoteField(session: NotebookNoteSession, draft: String): NoteFieldBinding {
+    val binding = remember(session) { NoteFieldBinding(session, draft) }
+    LaunchedEffect(binding) { binding.observe() }
+    LaunchedEffect(binding, draft) { binding.applyReplacement() }
+    return binding
 }
 
 /** A smaller viewport can hide an unchanged cursor. Don't fight deliberate scrolling. */
