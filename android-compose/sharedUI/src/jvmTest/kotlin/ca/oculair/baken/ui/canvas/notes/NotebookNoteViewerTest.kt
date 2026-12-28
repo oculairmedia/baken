@@ -21,6 +21,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertTextContains
@@ -57,6 +63,55 @@ import kotlin.test.assertTrue
  * leaving it saves the draft first and stays put while the save cannot land.
  */
 class NotebookNoteViewerTest {
+    @Test
+    fun undoAndRedoSaveTheVisibleDraft() {
+        for (redo in listOf(false, true)) runComposeUiTest {
+            val backend = ViewerTestBackend()
+            val field = undoLastEdit(backend)
+            if (redo) field.performKeyInput {
+                withKeyDown(Key.CtrlLeft) { withKeyDown(Key.ShiftLeft) { pressKey(Key.Z) } }
+            }
+            val expected = if (redo) "first!" else "first"
+            field.assertTextContains(expected)
+            onNodeWithText("Save").performClick()
+            runOnIdle { assertEquals(expected, backend.source.markdown) }
+        }
+    }
+
+    @Test
+    fun switchingImmediatelyAfterUndoKeepsTheVisibleDraft() = runComposeUiTest {
+        val backend = ViewerTestBackend()
+        undoLastEdit(backend)
+        onNodeWithTag(canvasViewerOptionTag(CanvasDocumentViewerId.CANVAS)).performClick()
+        onNodeWithTag(BOARD).assertExists()
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        onNodeWithTag(MARKDOWN).assertTextContains("first")
+        runOnIdle { assertEquals("first", backend.source.markdown) }
+    }
+
+    @Test
+    fun discardClearsUndoHistory() = runComposeUiTest {
+        val backend = ViewerTestBackend()
+        val field = undoLastEdit(backend)
+        onNodeWithText("Discard draft and reload").performClick()
+        field.performClick().undoEdit()
+        field.assertTextContains("original")
+        onNodeWithText("No unsaved changes").assertExists()
+    }
+
+    private fun ComposeUiTest.undoLastEdit(backend: ViewerTestBackend): SemanticsNodeInteraction {
+        mount(backend, FixedIdentity(NOTEBOOK), layout = TestLayout(LettaHost.Pointer))
+        onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
+        val field = onNodeWithTag(MARKDOWN)
+        field.performClick().performTextReplacement("first").performTextInput("!")
+        field.assertTextContains("first!").undoEdit()
+        return field
+    }
+
+    private fun SemanticsNodeInteraction.undoEdit() = performKeyInput {
+        withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) }
+    }
+
     @Test
     fun compactViewersReserveChromeAndKeyboard() = runComposeUiTest {
         val keyboard = mutableStateOf(false)
