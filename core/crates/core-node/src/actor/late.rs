@@ -289,10 +289,12 @@ fn capture<S: Store + 'static>(
             loaded: history_objects,
         },
         scope,
-        &mut expected,
-        &mut live,
-        &mut changes,
-        &mut objects,
+        memory::Comparison {
+            expected: &mut expected,
+            live: &mut live,
+            changes: &mut changes,
+            bodies: &mut objects,
+        },
     )?;
     let mut paths = live.clone();
     paths.extend(expected.keys().cloned());

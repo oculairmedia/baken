@@ -51,6 +51,13 @@ struct Repository {
     refs: RepoRefs,
 }
 
+pub(super) struct Comparison<'a> {
+    pub expected: &'a mut BTreeMap<String, [u8; 32]>,
+    pub live: &'a mut BTreeSet<String>,
+    pub changes: &'a mut BTreeMap<String, Value>,
+    pub bodies: &'a mut BTreeMap<String, Vec<u8>>,
+}
+
 impl Repositories {
     pub(super) fn record(&mut self, payload: Payload) {
         if let Payload::GitRef {
@@ -116,12 +123,57 @@ impl Repositories {
         self,
         history: &History<'_, impl Store + 'static>,
         scope: &BTreeSet<String>,
-        expected: &mut BTreeMap<String, [u8; 32]>,
-        live: &mut BTreeSet<String>,
-        changes: &mut BTreeMap<String, Value>,
-        bodies: &mut BTreeMap<String, Vec<u8>>,
+        output: Comparison<'_>,
     ) -> io::Result<()> {
+        let Comparison {
+            expected,
+            live,
+            changes,
+            bodies,
+        } = output;
         let backend = &history.inner.config.backend_dir;
+        let (repos, present) = self.discover(backend, scope)?;
+        let mut changed = BTreeMap::new();
+        let mut missing = BTreeMap::new();
+        for (name, repo) in &repos {
+            if !present.contains(name) {
+                changes.insert(
+                    name.clone(),
+                    json!({"sealed_refs":describe(&repo.refs), "refs":null}),
+                );
+                continue;
+            }
+            let path = layout::to_native(backend, name);
+            let refs = Gitoxide.refs(&path).map_err(io::Error::other)?;
+            if refs != repo.refs {
+                changed.insert(name.clone(), (refs.clone(), BTreeSet::new()));
+            }
+            if let Some(tmp) = repo.checkout((name, &path), history, expected)? {
+                missing.insert(name.clone(), tmp);
+            }
+            visit(&path, name, &mut |file, _| {
+                live.insert(file);
+                Ok(())
+            })?;
+            ensure_refs_unchanged(&path, &refs)?;
+        }
+        hydrate(history, &mut changed, &missing)?;
+        for (name, tmp) in missing {
+            repos[&name].finish_checkout(&name, tmp.path(), expected)?;
+        }
+        for (name, (refs, known)) in changed {
+            let path = layout::to_native(backend, &name);
+            let delta = repos[&name].delta(&path, (&refs, &known), bodies)?;
+            ensure_refs_unchanged(&path, &refs)?;
+            changes.insert(name, delta);
+        }
+        Ok(())
+    }
+    fn discover(
+        self,
+        backend: &Path,
+        scope: &BTreeSet<String>,
+    ) -> io::Result<(BTreeMap<String, Repository>, BTreeSet<String>)> {
         let mut repos = self.0;
         let mut present = BTreeSet::new();
         let mut owners = scope.clone();
@@ -140,58 +192,31 @@ impl Repositories {
                 repos.entry(name).or_default();
             }
         }
-        let mut changed = BTreeMap::new();
-        let mut missing = BTreeMap::new();
-        for (name, repo) in &repos {
-            if !present.contains(name) {
-                changes.insert(
-                    name.clone(),
-                    json!({"sealed_refs":describe(&repo.refs), "refs":null}),
-                );
-                continue;
-            }
-            let path = layout::to_native(backend, name);
-            let refs = Gitoxide.refs(&path).map_err(io::Error::other)?;
-            if refs != repo.refs {
-                changed.insert(name.clone(), (refs.clone(), BTreeSet::new()));
-            }
-            if let Some(tmp) = repo.checkout(name, &path, history, expected)? {
-                missing.insert(name.clone(), tmp);
-            }
-            visit(&path, name, &mut |file, _| {
-                live.insert(file);
-                Ok(())
-            })?;
-            if Gitoxide.refs(&path).map_err(io::Error::other)? != refs {
-                return Err(io::Error::other("memory refs changed during recovery"));
-            }
-        }
-        if !changed.is_empty() || !missing.is_empty() {
-            history.visit(|name, objects| {
-                if let Some(tmp) = missing.get(name) {
-                    Gitoxide
-                        .write_objects(tmp.path(), &objects)
-                        .map_err(io::Error::other)?;
-                }
-                if let Some((_, known)) = changed.get_mut(name) {
-                    known.extend(objects.into_iter().map(|o| o.oid));
-                }
-                Ok(())
-            })?;
-        }
-        for (name, tmp) in missing {
-            repos[&name].finish_checkout(&name, tmp.path(), expected)?;
-        }
-        for (name, (refs, known)) in changed {
-            let path = layout::to_native(backend, &name);
-            let delta = repos[&name].delta(&path, &refs, bodies, &known)?;
-            if Gitoxide.refs(&path).map_err(io::Error::other)? != refs {
-                return Err(io::Error::other("memory refs changed during recovery"));
-            }
-            changes.insert(name, delta);
-        }
-        Ok(())
+        Ok((repos, present))
     }
+}
+
+type ChangedRefs = BTreeMap<String, (RepoRefs, BTreeSet<Vec<u8>>)>;
+
+fn hydrate(
+    history: &History<'_, impl Store + 'static>,
+    changed: &mut ChangedRefs,
+    missing: &BTreeMap<String, tempfile::TempDir>,
+) -> io::Result<()> {
+    if !changed.is_empty() || !missing.is_empty() {
+        history.visit(|name, objects| {
+            if let Some(tmp) = missing.get(name) {
+                Gitoxide
+                    .write_objects(tmp.path(), &objects)
+                    .map_err(io::Error::other)?;
+            }
+            if let Some((_, known)) = changed.get_mut(name) {
+                known.extend(objects.into_iter().map(|o| o.oid));
+            }
+            Ok(())
+        })?;
+    }
+    Ok(())
 }
 
 impl Repository {
@@ -210,10 +235,10 @@ impl Repository {
     fn delta(
         &self,
         path: &Path,
-        refs: &RepoRefs,
+        changed: (&RepoRefs, &BTreeSet<Vec<u8>>),
         bodies: &mut BTreeMap<String, Vec<u8>>,
-        known: &BTreeSet<Vec<u8>>,
     ) -> io::Result<Value> {
+        let (refs, known) = changed;
         let mut tips: Vec<_> = refs.refs.iter().map(|(_, oid)| oid.clone()).collect();
         if let Some(Head::Detached(id)) = &refs.head {
             tips.push(id.clone());
@@ -236,11 +261,11 @@ impl Repository {
     // Reconstruct from signed objects even if GC has discarded the old tip locally.
     fn checkout(
         &self,
-        name: &str,
-        path: &Path,
+        repo: (&str, &Path),
         history: &History<'_, impl Store + 'static>,
         expected: &mut BTreeMap<String, [u8; 32]>,
     ) -> io::Result<Option<tempfile::TempDir>> {
+        let (name, path) = repo;
         let tip = self.tip();
         let Some(tip) = tip else { return Ok(None) };
         if let Some(files) = Gitoxide
@@ -278,6 +303,13 @@ impl Repository {
             Ok(())
         })
     }
+}
+
+fn ensure_refs_unchanged(path: &Path, refs: &RepoRefs) -> io::Result<()> {
+    if &Gitoxide.refs(path).map_err(io::Error::other)? != refs {
+        return Err(io::Error::other("memory refs changed during recovery"));
+    }
+    Ok(())
 }
 
 fn describe(refs: &RepoRefs) -> BTreeMap<String, String> {
