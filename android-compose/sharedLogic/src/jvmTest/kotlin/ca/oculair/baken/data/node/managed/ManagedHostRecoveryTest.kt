@@ -9,10 +9,14 @@ import ca.oculair.baken.data.node.core.device.JournalPhase
 import ca.oculair.baken.data.node.core.device.snapshot
 import java.io.File
 import java.net.URLClassLoader
+import java.nio.file.AccessDeniedException
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
@@ -145,6 +149,15 @@ internal class ManagedHostRecoveryTest {
         check(db.renameTo(db.resolveSibling("old.sqlite")))
         db.writeText("replacement")
         assertRefused(fixture)
+    }
+
+    @Test fun missingCgroupIsDistinctFromUnreadableCgroup() {
+        val process = directory.toPath()
+        assertNull(ManagedProc.cgroup(process))
+        val cgroup = Files.createFile(process.resolve("cgroup"),
+            PosixFilePermissions.asFileAttribute(emptySet()))
+        assumeTrue(!Files.isReadable(cgroup), "requires an unprivileged proc reader")
+        assertFailsWith<AccessDeniedException> { ManagedProc.cgroup(process) }
     }
 
     private fun requireDedicatedScope() {
