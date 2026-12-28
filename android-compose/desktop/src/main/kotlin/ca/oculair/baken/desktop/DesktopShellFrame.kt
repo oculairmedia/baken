@@ -176,7 +176,8 @@ private fun selectedAgentName(
 @Composable
 private fun rememberDesktopShellActivity(context: DesktopShellContext, chatState: DesktopChatSurfaceState): DesktopShellActivity {
     val chatController = context.core.chatController
-    val activeSubagents = context.core.chatController.perfSubagents.collectAsState().value.ifEmpty { context.panels.subagents.activeSubagents.value }
+    val activeSubagents = context.core.chatController.perfSubagents.collectAsState().value
+        .ifEmpty { context.panels.subagents.activeSubagents.value }
     // A conversation is "thinking" from the moment a prompt is sent until the
     // agent's reply starts landing (tracked by the controller - `isSending`
     // alone clears too early, while the reply streams over a separate channel).
@@ -245,7 +246,8 @@ private fun rememberDesktopShellLists(
     memoryState: MemoryPageState,
 ): DesktopShellLists {
     val chatController = context.core.chatController
-    val activeSubagents = context.core.chatController.perfSubagents.collectAsState().value.ifEmpty { context.panels.subagents.activeSubagents.value }
+    val activeSubagents = context.core.chatController.perfSubagents.collectAsState().value
+        .ifEmpty { context.panels.subagents.activeSubagents.value }
     val archiveFilter by chatController.archiveFilter.collectAsState()
     val conversations = chatState.conversations
     val selectedConversationId = chatState.selectedConversationId

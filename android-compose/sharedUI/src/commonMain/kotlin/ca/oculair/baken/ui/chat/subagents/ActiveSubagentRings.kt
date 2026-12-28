@@ -283,8 +283,12 @@ private fun RingCanvas(color: Color, sweep: () -> Float, modifier: Modifier, str
         val arcSize = Size(size.width - strokePx, size.height - strokePx)
         val topLeft = Offset(inset, inset)
         val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
-        drawArc(color = color.copy(alpha = TRACK_ALPHA), startAngle = 0f, sweepAngle = COMPLETED_SWEEP, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
-        drawArc(color = color, startAngle = TWELVE_O_CLOCK, sweepAngle = sweep(), useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        drawArc(color = color.copy(alpha = TRACK_ALPHA), startAngle = 0f, sweepAngle = COMPLETED_SWEEP,
+            useCenter = false, topLeft = topLeft, size = arcSize, style = stroke,
+        )
+        drawArc(color = color, startAngle = TWELVE_O_CLOCK, sweepAngle = sweep(),
+            useCenter = false, topLeft = topLeft, size = arcSize, style = stroke,
+        )
     }
 }
 

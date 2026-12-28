@@ -69,7 +69,10 @@ private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composabl
 }
 
 @Composable
-internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: DesktopShellFrame, header: DesktopShellHeader, modifier: Modifier = Modifier) {
+internal fun DesktopShellWindowContent(
+    context: DesktopShellContext, frame: DesktopShellFrame,
+    header: DesktopShellHeader, modifier: Modifier = Modifier,
+) {
     val layout = context.core.layout
     val phone = LocalDesktopPhone.current
     val drawer = phone?.drawer ?: remember { ShellWorkspaceDrawer() }
@@ -121,7 +124,6 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
         } }
     }
 }
-
 @Composable
 private fun rememberDesktopShortcuts(context: DesktopShellContext, frame: DesktopShellFrame): ShellShortcutBinding {
     val layout = context.core.layout.controller
@@ -154,7 +156,6 @@ private fun rememberDesktopShortcuts(context: DesktopShellContext, frame: Deskto
     val latest = rememberUpdatedState(actions)
     return remember { ShellShortcutBinding(ShortcutPlatform.Desktop, WorkspaceShortcuts) { id -> handleShortcut(id, latest.value) } }
 }
-
 private fun desktopWorkspaceSlots(context: DesktopShellContext, frame: State<DesktopShellFrame>) = LettaShellWorkspaceSlots(
     main = { modifier -> Row(modifier) { DesktopShellMainPane(context, frame.value) } },
     agentCard = {
@@ -169,7 +170,6 @@ private fun desktopWorkspaceSlots(context: DesktopShellContext, frame: State<Des
         DesktopShellOverlays(context, frame.value)
     },
 )
-
 @Composable
 private fun desktopWorkspaceNavigation(context: DesktopShellContext, frame: DesktopShellFrame): ShellWorkspaceNavigation {
     val navigator = context.navigator
@@ -220,7 +220,6 @@ private fun rememberDesktopSidebarInputs(context: DesktopShellContext, frame: De
         ),
     )
 }
-
 private fun desktopWorkspaceActions(
     context: DesktopShellContext,
     frame: androidx.compose.runtime.State<DesktopShellFrame>,
@@ -244,7 +243,6 @@ private fun desktopWorkspaceActions(
         onForward = { context.router.forward() },
     )
 }
-
 @Composable
 private fun DesktopShellBackgroundTasks(context: DesktopShellContext, frame: DesktopShellFrame) {
     if (!context.navigator.showBackgroundTasks || context.panels.subagents.repository == null) return
@@ -256,7 +254,6 @@ private fun DesktopShellBackgroundTasks(context: DesktopShellContext, frame: Des
             subagentParentScope(frame.chatState.selectedConversation?.agentId, frame.chatState.selectedConversationId)),
     )
 }
-
 @Composable
 private fun DesktopShellOverlays(context: DesktopShellContext, frame: DesktopShellFrame) {
     val core = context.core

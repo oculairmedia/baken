@@ -1,12 +1,10 @@
 package ca.oculair.baken.desktop
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import ca.oculair.baken.data.chat.runtime.displayTitle
 import ca.oculair.baken.data.desktopshell.ConversationTabsState
 import ca.oculair.baken.data.desktopshell.ShellLayoutEvent
@@ -24,15 +22,8 @@ import ca.oculair.baken.desktop.pairing.DesktopFirstOpenPorts
 import ca.oculair.baken.desktop.runtime.installDesktopMemoryPressure
 import ca.oculair.baken.desktop.workspace.DesktopWorkspaceFileViewerHost
 import ca.oculair.baken.ui.canvas.boards.ProvideCanvasHostWithBoards
-import ca.oculair.baken.ui.chat.surface.timeline.LocalTimelineListProbe
 import ca.oculair.baken.ui.components.tabs.LettaTab
-import ca.oculair.baken.ui.diagnostics.LocalDrawAttributionOff
 import ca.oculair.baken.ui.pairing.journey.FirstOpenGate
-import ca.oculair.baken.ui.perf.PerfTargets
-import ca.oculair.baken.avatar.core.model.MascotIdentity
-import ca.oculair.baken.ui.mascot.LocalMascotRegistry
-import ca.oculair.baken.ui.perf.PerfTranscript
-import ca.oculair.baken.ui.perf.UnattendedPerfRun
 import ca.oculair.baken.ui.shell.header.SearchSlot
 import ca.oculair.baken.ui.shell.header.ShellSearchContext
 import ca.oculair.baken.ui.shell.header.rememberShellSearchSlot
@@ -77,18 +68,6 @@ internal fun LettaDesktopApp(
     val frame = rememberDesktopShellFrame(context, chatState)
     DesktopShellEffects(context, frame)
     DesktopShellRoutingEffects(context, frame, onActiveTitleChange)
-    val current = rememberUpdatedState(context) // the shell replaces its services while the session runs
-    val perfRun = remember { UnattendedPerfRun.fromSystemProperty() }
-    val mascotRegistry = LocalMascotRegistry.current
-    LaunchedEffect(perfRun) {
-        if (perfRun.diagnostic) {
-            val agent = PerfTranscript.AGENT_ID
-            mascotRegistry.update(mapOf(agent to MascotIdentity.seeded(agent)))
-        }
-        perfRun.runIfRequested(PerfTargets({ c, m -> current.value.core.chatController.presentLocalTranscript(c, m) },
-            { current.value.navigator.navigate(it) }, { current.value.shell.nucleusApplicationScope.exitApplication() },
-            { current.value.core.chatController.presentPerfWorkingTurn() }))
-    }
     val workingDirectory = context.core.chatController.workingDirectory.current.collectAsState().value?.path
     DesktopMaterialTheme {
         val canvasShell = context.core.canvasShell
@@ -96,10 +75,8 @@ internal fun LettaDesktopApp(
             DesktopWorkspaceFileViewerHost(context.core.chatScope, workingDirectory) {
                 // Boards register where the canvas_* tools look and open by id for canvas modules; the header hoists into the title bar.
                 val header = DesktopShellHeader(rememberDesktopShellHeader(context, frame), onHeaderChromeChange)
-                CompositionLocalProvider(LocalTimelineListProbe provides perfRun.timelineProbe,
-                    LocalDrawAttributionOff provides perfRun.disabledDrawCandidates,
-                ) {
-                    DesktopShellWindowContent(context, frame, header, perfRun.drawProbe)
+                DesktopPerfHarness(context) { drawProbe ->
+                    DesktopShellWindowContent(context, frame, header, drawProbe)
                 }
             }
         }
