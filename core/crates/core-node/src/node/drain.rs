@@ -31,6 +31,52 @@ pub enum DrainStatus {
     Unknown,
 }
 
+#[derive(Clone, Copy, Default)]
+struct GateState {
+    closed: bool,
+    epoch: u64,
+    owner: Option<NodeId>,
+}
+
+impl GateState {
+    fn decode(bytes: &[u8]) -> io::Result<Self> {
+        if bytes.is_empty() {
+            return Ok(Self {
+                closed: true,
+                epoch: 1,
+                owner: None,
+            });
+        }
+        let [closed @ (0 | 1), epoch @ ..] = bytes else {
+            return Err(io::Error::other("invalid drain state"));
+        };
+        let (epoch, owner) = epoch
+            .split_at_checked(8)
+            .ok_or_else(|| io::Error::other("missing gate epoch"))?;
+        let epoch = u64::from_be_bytes(epoch.try_into().map_err(io::Error::other)?);
+        let owner = if owner.is_empty() {
+            None
+        } else {
+            Some(NodeId::from_bytes(
+                owner.try_into().map_err(io::Error::other)?,
+            ))
+        };
+        Ok(Self {
+            closed: *closed == 1,
+            epoch,
+            owner,
+        })
+    }
+
+    fn permits(self, peer: NodeId, set: bool, owner_active: bool) -> bool {
+        !self.closed || self.owner == Some(peer) || (set && !owner_active)
+    }
+}
+
+fn active_admin(view: &core_membership::MembershipView, member: NodeId) -> bool {
+    view.is_member(&member) && view.has_capability(&member, Capability::ADMIN_FULL)
+}
+
 impl<S: Store + 'static> Node<S> {
     /// Durably block new local transfers to `member`, or lift that block.
     /// Existing transfers are not cancelled.
@@ -40,7 +86,7 @@ impl<S: Store + 'static> Node<S> {
     pub fn set_member_draining(&self, member: NodeId, draining: bool) -> Result<(), NodeError> {
         let _gate = lock(&self.inner.drain_gate);
         self.inner
-            .persist_drain(member, draining)
+            .persist_local_drain(member, draining)
             .map(|_| ())
             .map_err(|error| NodeError::Membership(format!("drain marker: {error}")))
     }
@@ -70,29 +116,35 @@ impl<S: Store + 'static> Inner<S> {
             .join(format!("drain-{}", member.to_hex()))
     }
 
-    fn drain_state(&self, member: NodeId) -> io::Result<(bool, u64)> {
-        let bytes = match fs::read(self.drain_marker(member)) {
-            Ok(bytes) => bytes,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok((false, 0)),
-            Err(error) => return Err(error),
-        };
-        match bytes.as_slice() {
-            [] => Ok((true, 1)), // Legacy marker.
-            [closed @ (0 | 1), epoch @ ..] => {
-                let epoch = epoch.try_into().map_err(io::Error::other)?;
-                Ok((*closed == 1, u64::from_be_bytes(epoch)))
-            }
-            _ => Err(io::Error::other("invalid drain state")),
+    fn drain_state(&self, member: NodeId) -> io::Result<GateState> {
+        match fs::read(self.drain_marker(member)) {
+            Ok(bytes) => GateState::decode(&bytes),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(GateState::default()),
+            Err(error) => Err(error),
         }
     }
 
-    fn persist_drain(&self, member: NodeId, draining: bool) -> io::Result<u64> {
-        use std::io::Write as _;
-        let (closed, epoch) = self.drain_state(member)?;
-        if closed == draining {
-            return Ok(epoch);
+    fn persist_local_drain(&self, member: NodeId, draining: bool) -> io::Result<u64> {
+        let state = self.drain_state(member)?;
+        if member == self.id && state.owner.is_some() {
+            return Err(io::Error::other("remote-owned self drain"));
         }
-        let epoch = epoch
+        self.persist_drain(member, state, draining, None)
+    }
+
+    fn persist_drain(
+        &self,
+        member: NodeId,
+        state: GateState,
+        draining: bool,
+        owner: Option<NodeId>,
+    ) -> io::Result<u64> {
+        use std::io::Write as _;
+        if state.closed == draining && (!draining || state.owner == owner) {
+            return Ok(state.epoch);
+        }
+        let epoch = state
+            .epoch
             .checked_add(u64::from(draining))
             .ok_or_else(|| io::Error::other("drain epoch exhausted"))?;
         fs::create_dir_all(&self.config.data_dir)?;
@@ -101,6 +153,9 @@ impl<S: Store + 'static> Inner<S> {
         let mut file = File::create(&pending)?;
         file.write_all(&[u8::from(draining)])?;
         file.write_all(&epoch.to_be_bytes())?;
+        if let Some(owner) = owner.filter(|_| draining) {
+            file.write_all(owner.as_bytes())?;
+        }
         file.sync_all()?;
         fs::rename(pending, marker)?;
         File::open(&self.config.data_dir)?.sync_all()?;
@@ -108,7 +163,7 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     pub(crate) fn member_draining(&self, member: NodeId) -> bool {
-        self.drain_state(member).map_or(true, |(closed, _)| closed)
+        self.drain_state(member).map_or(true, |state| state.closed)
     }
 
     pub(crate) fn admit_new_incoming_move(
@@ -205,10 +260,15 @@ impl<S: Store + 'static> Inner<S> {
         if !view.is_member(&self.id) || peer == self.id {
             return None;
         }
-        if !view.is_member(&peer) || !view.has_capability(&peer, Capability::ADMIN_FULL) {
+        if !active_admin(&view, peer) {
             return None;
         }
-        let gate_epoch = self.persist_drain(self.id, set).ok()?;
+        let state = self.drain_state(self.id).ok()?;
+        let owner_active = state.owner.is_some_and(|owner| active_admin(&view, owner));
+        if !state.permits(peer, set, owner_active) {
+            return None;
+        }
+        let gate_epoch = self.persist_drain(self.id, state, set, Some(peer)).ok()?;
         let Counts {
             held,
             open,
@@ -312,5 +372,25 @@ impl<S: Store + 'static> Node<S> {
             return Err(NodeError::HolderNotReachable);
         }
         self.set_member_draining(member, false)
+    }
+}
+
+#[cfg(test)]
+mod owner_tests {
+    use super::*;
+
+    #[test]
+    fn foreign_admin_cannot_lift_or_reuse_an_active_owners_gate() {
+        let owner = NodeId::from_bytes([1; 32]);
+        let other = NodeId::from_bytes([2; 32]);
+        let state = GateState {
+            closed: true,
+            epoch: 3,
+            owner: Some(owner),
+        };
+        assert!(!state.permits(other, false, true));
+        assert!(!state.permits(other, true, true));
+        assert!(state.permits(other, true, false));
+        assert!(state.permits(owner, false, true));
     }
 }
