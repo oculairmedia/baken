@@ -25,6 +25,7 @@ internal class ManagedDeviceControl(
         val words = line.trim().split(Regex("\\s+"))
         when (words.first()) {
             "remove" -> refused("removal is not available yet")
+            "identity" -> if (words.size == 1) identity() else refused("usage: identity")
             "status" -> if (words.size == 1) status() else refused("usage: status")
             "offer", "confirm" -> enroll(words)
             "check", "move" -> placement(words)
@@ -50,11 +51,12 @@ internal class ManagedDeviceControl(
             return ok("Repeat both fingerprints with confirm")
         }
         if (pending != pins) return refused("fingerprints do not match an unconfirmed offer")
-        val properties = connection()
         host.offer(pins, true, deviceRights)
         pending = null
-        return ok((properties + "# Supply your own profilesFile and gatewayFile").joinToString("\n"))
+        return ok("Device may join now")
     }
+
+    private suspend fun identity() = ok((connection() + "# Supply your own profilesFile and gatewayFile").joinToString("\n"))
 
     private suspend fun status(): String {
         val journal = host.snapshot()

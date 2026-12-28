@@ -144,7 +144,7 @@ internal class ManagedJoinMembershipTest {
     @Test
     fun privateControlRequiresMatchingConfirmationAndKeepsRunningOnRefusals(): Unit = trial {
         val host = open()
-        val peer = desktop().pins
+        val peer = JoiningDevice.create(root.resolve("desktop").apply { mkdir() }, owner, genesis.opId).pins
         val node = object : ca.oculair.baken.data.node.core.CoreNodeHandle by
             ca.oculair.baken.data.node.scratch.unusedCore() {
             override suspend fun membershipHeads() = core.heads()
@@ -161,6 +161,9 @@ internal class ManagedJoinMembershipTest {
         }
         runBlocking {
             val control = ManagedDeviceControl(host, node, { listOf("ticket=public-ticket") })
+            val before = host.snapshot()
+            assertEquals("ticket=public-ticket\n# Supply your own profilesFile and gatewayFile\nok", control.answer("identity"))
+            assertEquals(before, host.snapshot())
             val fingerprints = "${peer.shell} ${peer.core}"
             assertTrue(control.answer("offer $fingerprints").endsWith("\nok"))
             val initial = host.snapshot()
@@ -170,7 +173,7 @@ internal class ManagedJoinMembershipTest {
             assertEquals("refused: unknown command", control.answer("invalid"))
             assertEquals(initial, host.snapshot())
             val answer = control.answer("confirm $fingerprints")
-            assertTrue(answer.endsWith("\nok"))
+            assertEquals("Device may join now\nok", answer)
             val secret = host.secret(host.snapshot().generation, peer.shell)
             assertTrue(secret !in answer && secret !in control.answer("status"))
             node.includePeer = true
