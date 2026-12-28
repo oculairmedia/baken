@@ -239,6 +239,32 @@ fn claim_messages(e1: Epoch, e2: Epoch) -> Vec<(&'static str, PlaceMessage)> {
             },
         ),
     ]
+    .into_iter()
+    .chain(drain_messages())
+    .collect()
+}
+
+fn drain_messages() -> [(&'static str, PlaceMessage); 2] {
+    [
+        (
+            "drain_request",
+            PlaceMessage::DrainRequest {
+                nonce: 7,
+                set: true,
+            },
+        ),
+        (
+            "drain_statement",
+            PlaceMessage::DrainStatement {
+                nonce: 7,
+                held: 0,
+                open: 1,
+                unresolved: 2,
+                membership_head: [0x44; 32],
+                gate_epoch: 3,
+            },
+        ),
+    ]
 }
 
 fn frame(map: Vec<(u64, Value)>) -> String {

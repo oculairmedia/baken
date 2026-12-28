@@ -130,11 +130,14 @@ impl<S: Store + 'static> StreamHandler for PlaceHandler<S> {
         let Some(peer) = link.control.remote().node_id().copied() else {
             return;
         };
-        if let Some(body) = wire::read_one(link.stream).await
-            && let Ok(message) = PlaceMessage::decode_body(&body)
-        {
-            self.inner.on_place(peer, message);
-        }
+        wire::answer_place(link.stream, |message| match message {
+            PlaceMessage::DrainRequest { nonce, set } => self.inner.answer_drain(peer, nonce, set),
+            other => {
+                self.inner.on_place(peer, other);
+                None
+            }
+        })
+        .await;
     }
 }
 

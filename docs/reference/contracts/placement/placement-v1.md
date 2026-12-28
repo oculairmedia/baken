@@ -270,6 +270,10 @@ identity at keys 1, 3 and 8. While topping up or verifying, the source may repea
 | 12 | `fenced` | `1: log_id, 2: epoch, 3: head Pos` |
 | 13 | `move_check` | `1: log_id, 2: store_format, 3: runtime_parity, 4: nonce` (A2) |
 | 14 | `move_check_result` | `1: nonce, 2: reason (text, empty when it would prepare), 3: detail [text…]` (A2; A1-10 bounds; absent when empty) |
+| 15 | `drain_request` | `1: nonce, 2: set` |
+| 16 | `drain_statement` | `1: nonce, 2: held, 3: open, 4: unresolved, 5: membership_head, 6: gate_epoch` |
+
+An active `admin.full` member may close the peer's durable gate. Only the recorded owner may lift a closed gate. Once that owner is no longer an active administrator, another active `admin.full` member must first take ownership with `set=true` before lifting it. The peer answers on the same authenticated stream; closing an open gate increments its epoch.
 
 ### Amendment A2: the read-only move check (letta-mobile-d0oir.125 stage 2)
 

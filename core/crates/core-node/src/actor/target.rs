@@ -112,7 +112,11 @@ impl<S: Store + 'static> Actor<S> {
                 return Ok(target.complete);
             }
         }
-        self.inner.note_move(prepare.from.claimant, self.log_id);
+        self.inner.admit_new_incoming_move(
+            self.target.is_none(),
+            prepare.from.claimant,
+            self.log_id,
+        )?;
         self.target = Some(TargetMove {
             id,
             source: prepare.from,
@@ -154,7 +158,11 @@ impl<S: Store + 'static> Actor<S> {
                 .await;
                 return;
             }
-            self.inner.end_move(&target.source.claimant, self.log_id);
+            self.inner.end_move(
+                &target.source.claimant,
+                self.log_id,
+                crate::node::drain::MoveRole::Target,
+            );
             self.target = None;
         }
         if self.probe.is_none() {
@@ -223,7 +231,8 @@ impl<S: Store + 'static> Actor<S> {
         {
             let source = target.source.claimant;
             self.target = None;
-            self.inner.end_move(&source, self.log_id);
+            self.inner
+                .end_move(&source, self.log_id, crate::node::drain::MoveRole::Target);
         }
     }
 

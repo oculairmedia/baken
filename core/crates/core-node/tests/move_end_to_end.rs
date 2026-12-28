@@ -260,8 +260,8 @@ fn membership(policy: Option<core_proto::bcbor::Value>) -> (core_membership::OpI
     (constellation, ops)
 }
 
-struct TestNode {
-    node: Node<MemoryStore>,
+struct TestNode<S: Store + 'static = MemoryStore> {
+    node: Node<S>,
     host: Arc<FakeHost>,
     backend: PathBuf,
 }
@@ -285,10 +285,26 @@ async fn start_node(
     constellation: core_membership::OpId,
     ops: &[SignedOp],
 ) -> TestNode {
+    start_node_with_store(
+        n,
+        root,
+        network,
+        (constellation, ops),
+        Arc::new(MemoryStore::new()),
+    )
+    .await
+}
+
+async fn start_node_with_store<S: Store + 'static>(
+    n: u8,
+    root: &Path,
+    network: &InProcessNetwork,
+    (constellation, ops): (core_membership::OpId, &[SignedOp]),
+    store: Arc<S>,
+) -> TestNode<S> {
     let backend = root.join(format!("node{n}")).join("backend");
     let data = root.join(format!("node{n}")).join("data");
     std::fs::create_dir_all(&backend).expect("backend");
-    let store = Arc::new(MemoryStore::new());
     for (profile, handle) in [
         ("profile/main", "lmstudio/x-main"),
         ("profile/fast", "lmstudio/x-fast"),
@@ -1308,3 +1324,9 @@ mod placement;
 
 #[path = "move_end_to_end/move_request.rs"]
 mod move_request;
+
+#[path = "move_end_to_end/drain.rs"]
+mod drain;
+
+#[path = "move_end_to_end/drain_removal.rs"]
+mod drain_removal;

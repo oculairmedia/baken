@@ -73,7 +73,7 @@ impl<S: Store + 'static> Inner<S> {
         }
     }
 
-    fn read_local_placements(&self) -> Result<Vec<LocalPlacement>, NodeError> {
+    pub(super) fn read_local_placements(&self) -> Result<Vec<LocalPlacement>, NodeError> {
         self.membership.while_current(|view| {
             let judge = MembershipJudge::new(view, None);
             self.store.read(|txn| {
@@ -106,7 +106,7 @@ impl<S: Store + 'static> Inner<S> {
                                 record,
                                 gate,
                                 move_in_progress: quiescing
-                                    || moves.iter().any(|(log, _)| *log == log_id),
+                                    || moves.iter().any(|(log, _, _)| *log == log_id),
                                 recovering: pending(&log_id) || installs.contains(&log_id),
                             }
                         })

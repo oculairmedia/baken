@@ -40,6 +40,7 @@ use crate::presence::{Presence, Present};
 use crate::replication::Replication;
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
+pub(crate) mod drain;
 mod inbound_addrs;
 mod local_placements;
 mod recovery;
@@ -188,7 +189,9 @@ pub(crate) struct Inner<S> {
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
     /// Logs whose move this node is sourcing with its gate set to `moving` (node-v1 N-14a).
     moving: Mutex<BTreeSet<LogId>>,
-    local_moves: Mutex<BTreeSet<(LogId, NodeId)>>,
+    drain_gate: Mutex<()>,
+    drain_rpc: Mutex<BTreeMap<NodeId, std::sync::Weak<tokio::sync::Mutex<()>>>>,
+    local_moves: Mutex<BTreeSet<(LogId, NodeId, drain::MoveRole)>>,
     install_waits: Mutex<BTreeSet<LogId>>,
     /// A local claim alone cannot admit turns. Each actor publishes its started epoch here.
     serving: Mutex<BTreeMap<LogId, Epoch>>,
@@ -341,12 +344,12 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     pub(crate) fn note_move(&self, peer: NodeId, log_id: LogId) {
-        lock(&self.local_moves).insert((log_id, peer));
+        lock(&self.local_moves).insert((log_id, peer, drain::MoveRole::Source));
         self.replication.touch(log_id);
     }
 
-    pub(crate) fn end_move(&self, peer: &NodeId, log_id: LogId) {
-        lock(&self.local_moves).remove(&(log_id, *peer));
+    pub(crate) fn end_move(&self, peer: &NodeId, log_id: LogId, role: drain::MoveRole) {
+        lock(&self.local_moves).remove(&(log_id, *peer, role));
         self.replication.touch(log_id);
     }
 
@@ -930,6 +933,8 @@ impl<S: Store + 'static> Node<S> {
             replication: Replication::new(id),
             dial_failures: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
+            drain_gate: Mutex::new(()),
+            drain_rpc: Mutex::new(BTreeMap::new()),
             local_moves: Mutex::new(BTreeSet::new()),
             install_waits: Mutex::new(BTreeSet::new()),
             serving: Mutex::new(BTreeMap::new()),

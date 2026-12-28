@@ -112,3 +112,51 @@ async fn unauthorized_requests_leave_the_holder_and_running_turn_unchanged() {
     holder.host.finish_turn();
     holder.node.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn drain_blocks_new_moves_until_lifted() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let target = b.node.id();
+    a.node.set_member_draining(target, true).expect("gate");
+    assert_eq!(
+        a.node.member_drain_status(target).expect("status"),
+        core_node::DrainStatus::Unknown
+    );
+    assert_eq!(
+        a.node.agent(&agent).move_to(target, options).await,
+        Err(core_node::NodeError::Refused("member_draining".into()))
+    );
+    a.node.set_member_draining(target, false).expect("lift");
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(target, options)
+        .await
+        .expect("move");
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn self_drain_rejects_creation_but_allows_evacuating_a_holder() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    a.node
+        .set_member_draining(a.node.id(), true)
+        .expect("close own gate");
+    assert_eq!(
+        a.node
+            .create_agent(&AgentId::new(String::from("new-while-draining")))
+            .await,
+        Err(core_node::NodeError::Refused("member_draining".into()))
+    );
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(b.node.id(), options)
+        .await
+        .expect("evacuate");
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}

@@ -26,6 +26,9 @@ pub const MEMBER_ALPN: &[u8] = b"baken/member/1";
 /// `baken/blob/1`: log payloads fetched by hash (log-v1 §9.8).
 pub const BLOB_ALPN: &[u8] = b"baken/blob/1";
 
+mod drain;
+pub(crate) use drain::{answer_place, place_round_trip};
+
 fn codec() -> LengthDelimitedCodec {
     LengthDelimitedCodec::builder()
         .length_field_length(4)

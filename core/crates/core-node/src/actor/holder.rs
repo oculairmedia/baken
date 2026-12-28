@@ -102,6 +102,7 @@ enum Scan {
 
 impl<S: Store + 'static> Actor<S> {
     pub(super) async fn create(&mut self, agent: AgentId) -> Result<Pos, NodeError> {
+        self.inner.while_accepting_holdings(|| Ok(()))?;
         self.require_execution()?;
         if let Some(record) = self.record() {
             return self.create_again(&record).await;
@@ -120,9 +121,11 @@ impl<S: Store + 'static> Actor<S> {
         };
         let key = Arc::clone(&self.inner.key);
         let ts = self.inner.clock.wall_ms();
-        let entry = self
-            .inner
-            .write_as_executor(|txn| log.genesis(txn, &key, open, ts))?;
+        let entry = self.inner.while_accepting_holdings(|| {
+            self.inner
+                .write_as_executor(|txn| log.genesis(txn, &key, open, ts))
+                .map_err(NodeError::from)
+        })?;
         self.inner.publish(self.log_id, &[entry]);
         self.agent = Some(agent);
         self.become_holder(None).await
