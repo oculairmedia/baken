@@ -14,6 +14,8 @@ class JoinedBundleTest {
         val temp = createTempDirectory("joined-receipt").toFile()
         try {
             JoinedRoot.open(temp.toPath(), create = true).use { root ->
+                // JoinedOwner.configure stores the gateway before any bindings exist.
+                root.installGateway("http://127.0.0.1:1234/v1", "fake")
                 val fixture = StagedJoinedFixture(temp)
                 val bindings = fixture.bundle(root).bindings(backgroundScope)
                 val first = bindings.info.current()
