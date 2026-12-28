@@ -367,12 +367,13 @@ impl PlaceMessage {
                 put(2, Value::Bool(*refs_mismatch));
             }
             Self::Commit { seal, .. } => put(1, Value::Bytes(seal.clone())),
-            Self::DrainRequest { .. } | Self::DrainStatement { .. } => self.put_drain_fields(put),
             Self::ClaimRequest { .. }
             | Self::ClaimVote { .. }
             | Self::Fenced(_)
             | Self::MoveCheck { .. }
-            | Self::MoveCheckResult { .. } => self.put_coordination_fields(put),
+            | Self::MoveCheckResult { .. }
+            | Self::DrainRequest { .. }
+            | Self::DrainStatement { .. } => self.put_coordination_fields(put),
         }
     }
 
@@ -427,6 +428,7 @@ impl PlaceMessage {
             Self::MoveCheck { .. } | Self::MoveCheckResult { .. } => {
                 self.put_check_fields(put);
             }
+            Self::DrainRequest { .. } | Self::DrainStatement { .. } => self.put_drain_fields(put),
             Self::MoveRequest { .. }
             | Self::Prepare { .. }
             | Self::Prepared { .. }
