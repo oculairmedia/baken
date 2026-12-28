@@ -70,7 +70,8 @@ internal fun AgentOrb(
     val shape = agentOrbShape(cornerRadius)
     // With an identity in MascotIdentityRegistry and a renderer in LocalMascotHost, the orb IS
     // the mascot (one shared scene per agent when [live] is true); the gradient stands in otherwise.
-    MascotAvatar(agentId = agentId, size = size, modifier = modifier, cornerRadius = cornerRadius, onClick = onClick, live = live && "orb" !in LocalDrawAttributionOff.current) {
+    val animateMascot = live && "orb" !in LocalDrawAttributionOff.current
+    MascotAvatar(agentId = agentId, size = size, modifier = modifier, cornerRadius = cornerRadius, onClick = onClick, live = animateMascot) {
         Box(
             // clip BEFORE clickable so the hover/press indication follows the orb's
             // rounded shape instead of a rectangle. onClick is applied here (not by

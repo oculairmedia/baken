@@ -49,7 +49,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * timeline it watches lives and dies with that window rather than with the process.
  */
 class UnattendedPerfRun(private val report: Path?, readProperty: (String) -> String? = System::getProperty) {
-    private val diagnostic = report != null && readProperty(DRAW_PROPERTY) == "true"
+    val diagnostic = report != null && readProperty(DRAW_PROPERTY) == "true"
     internal val drawCount: Long get() = draws.get()
     private val draws = AtomicLong()
     val drawProbe: Modifier = if (!diagnostic) Modifier else Modifier.drawWithContent {

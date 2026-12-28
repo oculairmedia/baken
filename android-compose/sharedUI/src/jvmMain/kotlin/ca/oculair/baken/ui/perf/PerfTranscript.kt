@@ -9,7 +9,7 @@ import ca.oculair.baken.data.model.UiToolCall
  * markdown answer (headings, lists, a code block, a table), so every common row kind and the
  * markdown renderer are on screen. Synthetic and deterministic, so runs compare.
  */
-internal object PerfTranscript {
+object PerfTranscript {
     const val CONVERSATION_ID: String = "perf-transcript"
     const val AGENT_ID: String = "perf-agent"
 
