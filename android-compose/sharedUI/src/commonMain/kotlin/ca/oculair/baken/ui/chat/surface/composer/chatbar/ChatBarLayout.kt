@@ -15,9 +15,16 @@ import androidx.compose.ui.util.lerp
 /** The parts [ChatBarLayout] places. [Controls] is the expanded control row's area, drawn by nobody. */
 internal enum class ChatBarPart { Controls, Leading, Field, Mode, Trailing }
 
-/** The bar's distances: above and below the text, extra [room] around the resting line, and beside the resting text. */
+/**
+ * The bar's distances: above and below the text, beside the resting text, and [start], where the open bar's text starts,
+ * measured from the bar's side and so including the [padding] around this layout.
+ */
 @Immutable
-internal class ChatBarSpacing(val line: Dp, val room: Dp, val besideText: Dp)
+internal class ChatBarSpacing(val line: Dp, val besideText: Dp, val start: Dp, val padding: Dp)
+
+/** How far the outermost control of each side moves out from the bar's padding; read while measuring only. */
+@Immutable
+internal class ChatBarShift(val leading: () -> Dp, val trailing: () -> Dp)
 
 private const val MODE_START_SCALE = 0.6f
 
@@ -36,7 +43,13 @@ internal fun GraphicsLayerScope.growIn(progress: Float) {
  * frame of the movement recomposes nothing.
  */
 @Composable
-internal fun ChatBarLayout(progress: () -> Float, spacing: ChatBarSpacing, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun ChatBarLayout(
+    progress: () -> Float,
+    spacing: ChatBarSpacing,
+    shift: ChatBarShift,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     Layout(content, modifier) { measurables, constraints ->
         fun part(part: ChatBarPart): Measurable? = measurables.firstOrNull { it.layoutId == part }
         val t = progress()
@@ -47,28 +60,33 @@ internal fun ChatBarLayout(progress: () -> Float, spacing: ChatBarSpacing, modif
         val mode = part(ChatBarPart.Mode)?.measure(loose)
 
         val line = spacing.line.roundToPx()
-        val room = spacing.room.roundToPx()
         val gap = spacing.besideText.roundToPx()
-        val restX = leading.widthOrZero() + gap
-        val restWidth = (width - restX - gap - trailing.widthOrZero()).coerceAtLeast(0)
-        val field = part(ChatBarPart.Field)?.measure(Constraints.fixedWidth(lerp(restWidth, width, t).coerceIn(0, width)))
+        // Rounded as a whole, so that the text meets what else stands on this line at any density.
+        val edge = spacing.start.roundToPx() - spacing.padding.roundToPx()
+        val leadingX = -shift.leading().roundToPx()
+        val trailingX = width + shift.trailing().roundToPx() - trailing.widthOrZero()
+        val restX = if (leading == null || leading.width == 0) edge else leadingX + leading.width + gap
+        val restEnd = if (trailing.widthOrZero() == 0) width - edge else trailingX - gap
+        val restWidth = (restEnd - restX).coerceAtLeast(0)
+        val openWidth = (width - edge * 2).coerceAtLeast(0)
+        val field = part(ChatBarPart.Field)?.measure(Constraints.fixedWidth(lerp(restWidth, openWidth, t).coerceIn(0, width)))
 
         val fieldHeight = field?.height ?: 0
         val buttons = maxOf(leading.heightOrZero(), trailing.heightOrZero())
-        val restHeight = maxOf(buttons, fieldHeight + line * 2) + room * 2
+        val restHeight = maxOf(buttons, fieldHeight + line * 2)
         val fieldLine = fieldHeight + line * 2
         val openRow = maxOf(buttons, mode.heightOrZero())
         val height = lerp(restHeight, fieldLine + openRow, t).coerceAtLeast(0)
-        val controls = part(ChatBarPart.Controls)?.measure(Constraints.fixed(width, openRow))
+        val controls = part(ChatBarPart.Controls)?.measure(Constraints.fixed(openWidth, openRow))
         // The buttons keep their side of the bar and only change lines.
         val buttonCentre = lerp(restHeight / 2, fieldLine + openRow / 2, t)
 
         layout(width, height) {
-            controls?.place(0, fieldLine)
-            field?.placeRelative(lerp(restX, 0, t), lerp((restHeight - fieldHeight) / 2, line, t))
-            leading?.placeRelative(0, buttonCentre - leading.height / 2)
-            mode?.placeRelative(width - trailing.widthOrZero() - mode.width, buttonCentre - mode.height / 2)
-            trailing?.placeRelative(width - trailing.width, buttonCentre - trailing.height / 2)
+            controls?.place(edge, fieldLine)
+            field?.placeRelative(lerp(restX, edge, t), lerp((restHeight - fieldHeight) / 2, line, t))
+            leading?.placeRelative(leadingX, buttonCentre - leading.height / 2)
+            mode?.placeRelative(trailingX - mode.width, buttonCentre - mode.height / 2)
+            trailing?.placeRelative(trailingX, buttonCentre - trailing.height / 2)
         }
     }
 }

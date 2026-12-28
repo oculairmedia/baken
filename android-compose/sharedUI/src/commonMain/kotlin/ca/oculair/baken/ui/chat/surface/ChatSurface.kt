@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.chat.surface.composer.reportsReaderScroll
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.interaction.InteractionSource
 import ca.oculair.baken.ui.chat.media.LocalMediaPlaybackCoordinator
@@ -779,7 +780,7 @@ private fun TimelineWithOverlay(frame: ChatSurfaceFrame, modifier: Modifier) {
             capabilities = frame.session.capabilities,
             host = frame.host,
             appearance = frame.appearance,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().reportsReaderScroll(),
             listState = frame.session.listState,
             // The overlay still hangs from the chrome inset; the reserve only lifts the rows (and
             // every other top phase) below the overlay's own band, so a floating top-end launcher

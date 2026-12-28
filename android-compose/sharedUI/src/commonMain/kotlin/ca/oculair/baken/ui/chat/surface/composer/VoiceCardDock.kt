@@ -31,6 +31,7 @@ import ca.oculair.baken.ui.components.motion.rememberPanelSettle
 import ca.oculair.baken.ui.theme.ChatMotionTokens
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.TouchComposerDimens
 
 /**
  * Counts compositions by name where a test asks to ([recompositions while voice mode runs are measured
@@ -51,7 +52,7 @@ internal val LocalSpokenEdgeProbe = staticCompositionLocalOf<((Int) -> Unit)?> {
 /**
  * A prompt bar ([bar]) with the voice card extending from it while voice mode runs: the card sits
  * behind the bar, a little narrower ([LettaDimens.Space.lg] in from each side) and anchored to its top
- * edge, its bottom tucked [LettaDimens.Radius.lg] (the bar's corner) under it, so the two read as one
+ * edge, its bottom tucked [TouchComposerDimens.corner] (the bar's corner) under it, so the two read as one
  * object. One glow, in the speaker's colour and with the voice's level, rises from the seam: it lights
  * the card's lower interior and the bar's top rim. While voice mode is off only the bar draws; the
  * layout is the same either way, so the bar (and the draft in it) never remounts when voice mode starts.
@@ -99,7 +100,7 @@ internal fun VoiceCardDock(uiState: ChatUiState, modifier: Modifier = Modifier, 
     ) { measurables, constraints ->
         val barPlaceable = measurables[1].measure(constraints)
         val inset = LettaDimens.Space.lg.roundToPx()
-        val tuck = LettaDimens.Radius.lg.roundToPx()
+        val tuck = TouchComposerDimens.corner.roundToPx()
         val cardWidth = (barPlaceable.width - 2 * inset).coerceAtLeast(0)
         val cardPlaceable = measurables[0].measure(Constraints(minWidth = cardWidth, maxWidth = cardWidth))
         val overlap = if (cardPlaceable.height > 0) tuck.coerceAtMost(cardPlaceable.height) else 0

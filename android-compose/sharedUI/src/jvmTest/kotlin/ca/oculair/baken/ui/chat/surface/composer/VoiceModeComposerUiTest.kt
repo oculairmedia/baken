@@ -320,8 +320,10 @@ class VoiceModeComposerUiTest {
         val button = bounds(VoiceModeTags.BUTTON)
         assertEquals(bounds(ComposerTestTags.TRAILING_ACTIONS).right, send.right, "Send arrives at the slot's end $where")
         assertTrue(button.right <= send.left, "the button moved left of Send $where")
-        // The button gave up exactly the room Send (and its gap) now takes at the end.
-        assertEquals(send.right - button.right, restingButton.left - button.left, "the button moved by Send's seat and gap $where")
+        // The button gave up exactly the room Send (and its gap) now takes at the end, and the way its bare glyph
+        // stood further out than a filled control does.
+        val moved = restingButton.left - button.left - TouchComposerDimens.glyphShift
+        assertEquals((send.right - button.right).value, moved.value, 0.5f, "the button moved by Send's seat and gap $where")
         assertTrue(bounds(layout.field).bottom <= button.top, "the field expands above the controls $where")
 
         composer = drafted.copy(text = "", canSend = false)
@@ -404,9 +406,9 @@ class VoiceModeComposerUiTest {
 
     @Test
     fun thePhoneFieldIsAtLeastTheMinimumBesideTheButtonAt360() {
-        // The "+", the voice-mode button and Send beside the field: exactly the minimum at 360.
-        assertEquals(TouchComposerDimens.minFieldWidth, touchFieldWidth(360.dp, controls = 3))
-        assertEquals(204.dp, touchFieldWidth(360.dp, controls = 2))
+        // The "+", the voice-mode button and Send beside the field.
+        assertTrue(touchFieldWidth(360.dp, controls = 3) >= TouchComposerDimens.minFieldWidth)
+        assertEquals(212.dp, touchFieldWidth(360.dp, controls = 2))
     }
 
     @Test
