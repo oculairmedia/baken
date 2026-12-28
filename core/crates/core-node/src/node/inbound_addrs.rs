@@ -24,6 +24,18 @@ impl InboundAddrs {
     }
 }
 
+/// Sample and replace atomically with respect to other inbound observations.
+pub(super) fn observe_sample(
+    cache: &std::sync::Mutex<InboundAddrs>,
+    peer: VerifiedPeer,
+    sample: impl FnOnce() -> Option<NodeAddr>,
+) {
+    let mut cache = super::lock(cache);
+    if let Some(addr) = sample() {
+        cache.observe(peer, addr);
+    }
+}
+
 /// Both hints refer to the same member. Iroh takes one relay and a set of direct paths.
 pub(super) fn merge_hints(learned: NodeAddr, supplied: NodeAddr) -> NodeAddr {
     debug_assert_eq!(learned.id, supplied.id);
@@ -47,6 +59,38 @@ mod tests {
 
     fn id(seed: u8) -> NodeId {
         core_proto::crypto::NodeKey::from_seed(&[seed; 32]).node_id()
+    }
+
+    #[test]
+    fn overlapping_samples_keep_newer_address() {
+        let cache = std::sync::Mutex::new(InboundAddrs::default());
+        let node = id(1);
+        let peer = VerifiedPeer::Node(node);
+        let newer = NodeAddr::new(node).with_direct("127.0.0.1:41002".parse().unwrap());
+        let (entered, ready) = std::sync::mpsc::channel();
+        let (release, resume) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let cache = &cache;
+            scope.spawn(move || {
+                observe_sample(cache, peer, || {
+                    entered.send(()).unwrap();
+                    resume.recv().unwrap();
+                    Some(NodeAddr::new(node))
+                });
+            });
+            ready.recv().unwrap();
+            let locked_during_sample = cache.try_lock().is_err();
+            let (started, starting) = std::sync::mpsc::channel();
+            let fresh = newer.clone();
+            scope.spawn(move || {
+                started.send(()).unwrap();
+                observe_sample(cache, peer, || Some(fresh));
+            });
+            starting.recv().unwrap();
+            release.send(()).unwrap();
+            assert!(locked_during_sample);
+        });
+        assert_eq!(super::super::lock(&cache).get(node), Some(newer));
     }
 
     #[test]
