@@ -309,16 +309,27 @@ fn capture<S: Store + 'static>(
             stage = Some(staging(dir)?);
         }
         if let (Some(tmp), Some(bytes), Some(name)) = (&stage, content, &hash) {
-            let native = checked_path(backend, &path).map_err(io::Error::other)?;
-            let bytes = stable_read(bytes, || fs::read(native))?;
-            let dest = tmp.path().join(name);
-            if !dest.try_exists()? {
-                save(&dest, &bytes)?;
-            }
+            stage_stable_file(backend, &path, (tmp.path(), name), bytes)?;
         }
         changes.insert(path, json!({"sealed_sha256":old,"sha256":hash}));
     }
     publish_capture(dir, epoch, stage, changes)
+}
+
+fn stage_stable_file(
+    backend: &Path,
+    path: &str,
+    destination: (&Path, &str),
+    bytes: Vec<u8>,
+) -> io::Result<()> {
+    let (stage, name) = destination;
+    let native = checked_path(backend, path).map_err(io::Error::other)?;
+    let bytes = stable_read(bytes, || fs::read(native))?;
+    let dest = stage.join(name);
+    if !dest.try_exists()? {
+        save(&dest, &bytes)?;
+    }
+    Ok(())
 }
 
 fn stage_memory_changes(
