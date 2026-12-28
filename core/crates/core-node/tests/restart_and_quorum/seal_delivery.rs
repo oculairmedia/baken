@@ -179,7 +179,7 @@ async fn target_lost_grant(removed: &str) {
     let moving = start_move(&a, &agent);
     prepare_receiver(&mut source, &a, &mut target, &b).await;
     let verified = target.next().await;
-    let PlaceMessage::Verified { checkpoint } = verified else {
+    let PlaceMessage::Verified { checkpoint, .. } = verified else {
         panic!("expected verified");
     };
     assert_eq!(tip(&a, &agent), Some(checkpoint));
@@ -208,6 +208,7 @@ async fn target_lost_grant(removed: &str) {
     assert_eq!(
         abort,
         PlaceMessage::Abort {
+            id: verified.move_id().expect("move"),
             reason: "checkpoint_failed".into(),
         }
     );
@@ -248,7 +249,7 @@ async fn move_without_commit(delivery: Delivery) {
     let moving = start_move(&a, &agent);
     verify_receiver(delivery, &mut source, &a, &mut target, &b, missing).await;
     let commit = source.next().await;
-    let PlaceMessage::Commit { seal } = &commit else {
+    let PlaceMessage::Commit { seal, .. } = &commit else {
         panic!("expected commit");
     };
     let opened = timeout(WAIT, moving)
@@ -321,7 +322,7 @@ async fn verify_receiver(
 ) {
     let (prepare, prepared) = prepare_receiver(source, a, target, b).await;
     let verified = target.next().await;
-    let PlaceMessage::Verified { checkpoint } = verified else {
+    let PlaceMessage::Verified { checkpoint, .. } = verified else {
         panic!("expected verified");
     };
     match delivery {
@@ -340,6 +341,7 @@ async fn verify_receiver(
                 .deliver(
                     b,
                     &PlaceMessage::Abort {
+                        id: verified.move_id().expect("move"),
                         reason: "delayed".into(),
                     },
                 )
@@ -348,6 +350,7 @@ async fn verify_receiver(
             assert_eq!(
                 target.next().await,
                 PlaceMessage::Prepared {
+                    id: verified.move_id().expect("move"),
                     complete: checkpoint
                 }
             );
@@ -373,6 +376,7 @@ async fn reject_wrong_epoch(
     assert_eq!(
         target.next().await,
         PlaceMessage::Refused {
+            id: stale.move_id().expect("move"),
             reason: "bad_epoch".into(),
             detail: Vec::new()
         }
@@ -437,5 +441,7 @@ fn assert_open_parent(b: &TestNode, agent: &AgentId, epoch: Epoch, seal: &[u8]) 
     assert_eq!(open.seq, signed.header().seq + 1);
 }
 
+#[path = "seal_delivery/move_identity.rs"]
+mod move_identity;
 #[path = "seal_delivery/placement_restart.rs"]
 mod placement_restart;

@@ -27,6 +27,61 @@ pub(crate) fn bounded_detail(items: &[String]) -> Vec<String> {
 /// One `verify_failed` difference: path, expected SHA-256, actual SHA-256 (absent file: `None`).
 pub type Diff = (String, [u8; 32], Option<[u8; 32]>);
 
+/// The proposed epoch is reused on pre-seal retry, so the source also allocates
+/// a durable, monotonically increasing per-log attempt number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MoveId {
+    /// Agent log.
+    pub log_id: LogId,
+    /// Proposed target epoch.
+    pub proposed: Epoch,
+    /// Source-local attempt counter.
+    pub attempt: u64,
+}
+
+const ATTEMPTS: core_store::Namespace = core_store::Namespace::new("placement.move-attempt.v1");
+
+impl MoveId {
+    /// Allocate before sending prepare; resume the same identity on a sealed restart.
+    ///
+    /// # Errors
+    /// Store failure, corrupt counter or exhausted counter.
+    pub fn for_source(
+        store: &impl core_store::Store,
+        log_id: LogId,
+        proposed: Epoch,
+        resume: bool,
+    ) -> Result<Self, core_store::StoreError> {
+        use core_store::StoreError;
+        store.write(|txn| {
+            let bytes = txn.kv_get(ATTEMPTS, log_id.as_bytes())?;
+            let previous = match bytes {
+                Some(bytes) => u64::from_be_bytes(
+                    bytes
+                        .as_slice()
+                        .try_into()
+                        .map_err(|_| StoreError::Invalid("invalid move counter".into()))?,
+                ),
+                None => 0,
+            };
+            let attempt = if resume {
+                previous
+            } else {
+                let next = previous
+                    .checked_add(1)
+                    .ok_or_else(|| StoreError::Invalid("move counter exhausted".into()))?;
+                txn.kv_put(ATTEMPTS, log_id.as_bytes(), &next.to_be_bytes())?;
+                next
+            };
+            Ok(Self {
+                log_id,
+                proposed,
+                attempt,
+            })
+        })
+    }
+}
+
 /// A `baken/place/1` message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlaceMessage {
@@ -39,6 +94,10 @@ pub enum PlaceMessage {
     },
     /// 2: the source's prepare.
     Prepare {
+        /// Recheck an existing attempt only; never start a new target.
+        probe: bool,
+        /// Source-local attempt number.
+        attempt: u64,
         /// The agent log.
         log_id: LogId,
         /// The source's epoch.
@@ -52,11 +111,15 @@ pub enum PlaceMessage {
     },
     /// 3: the target accepts; its complete position.
     Prepared {
+        /// Transfer being answered.
+        id: MoveId,
         /// The complete position.
         complete: Pos,
     },
     /// 4: the target refuses.
     Refused {
+        /// Transfer being answered.
+        id: MoveId,
         /// Why.
         reason: String,
         /// Missing profiles, H1 findings or conflicting paths. Omitted when empty.
@@ -64,11 +127,15 @@ pub enum PlaceMessage {
     },
     /// 5: the materialized checkpoint matches.
     Verified {
+        /// Transfer being answered.
+        id: MoveId,
         /// The checkpoint.
         checkpoint: Pos,
     },
     /// 6: it does not.
     VerifyFailed {
+        /// Transfer being answered.
+        id: MoveId,
         /// File differences.
         diffs: Vec<Diff>,
         /// Whether refs differ.
@@ -76,11 +143,15 @@ pub enum PlaceMessage {
     },
     /// 7: the seal, signed (232 bytes).
     Commit {
+        /// Transfer being answered.
+        id: MoveId,
         /// The signed seal entry.
         seal: Vec<u8>,
     },
     /// 8: either side ends the move.
     Abort {
+        /// Transfer being answered.
+        id: MoveId,
         /// Why.
         reason: String,
     },
@@ -160,6 +231,30 @@ impl PlaceWireError {
 }
 
 impl PlaceMessage {
+    /// Transfer identity, absent outside the prepare-to-commit protocol.
+    #[must_use]
+    pub const fn move_id(&self) -> Option<MoveId> {
+        match self {
+            Self::Prepare {
+                log_id,
+                proposed,
+                attempt,
+                ..
+            } => Some(MoveId {
+                log_id: *log_id,
+                proposed: *proposed,
+                attempt: *attempt,
+            }),
+            Self::Prepared { id, .. }
+            | Self::Refused { id, .. }
+            | Self::Verified { id, .. }
+            | Self::VerifyFailed { id, .. }
+            | Self::Abort { id, .. }
+            | Self::Commit { id, .. } => Some(*id),
+            _ => None,
+        }
+    }
+
     /// The message type number.
     #[must_use]
     pub const fn type_number(&self) -> u64 {
@@ -186,6 +281,13 @@ impl PlaceMessage {
     pub fn to_value(&self) -> Value {
         let mut map = BTreeMap::new();
         map.insert(0, Value::Uint(self.type_number()));
+        if let Some(id) = self.move_id() {
+            if !matches!(self, Self::Prepare { .. }) {
+                map.insert(6, bytes(id.log_id.as_bytes()));
+                map.insert(7, epoch_value(&id.proposed));
+            }
+            map.insert(8, Value::Uint(id.attempt));
+        }
         let mut put = |key: u64, value: Value| {
             map.insert(key, value);
         };
@@ -200,33 +302,39 @@ impl PlaceMessage {
                 proposed,
                 store_format,
                 runtime_parity,
+                probe,
+                ..
             } => {
                 put(1, bytes(log_id.as_bytes()));
                 put(2, epoch_value(from));
                 put(3, epoch_value(proposed));
                 put(4, Value::Uint(*store_format));
                 put(5, Value::Text(runtime_parity.clone()));
+                if *probe {
+                    put(9, Value::Bool(true));
+                }
             }
-            Self::Prepared { complete } => put(1, pos_value(complete)),
-            Self::Refused { reason, detail } => {
+            Self::Prepared { complete, .. } => put(1, pos_value(complete)),
+            Self::Refused { reason, detail, .. } => {
                 put(1, Value::Text(reason.clone()));
                 if !detail.is_empty() {
                     let items = detail.iter().cloned().map(Value::Text).collect();
                     put(2, Value::Array(items));
                 }
             }
-            Self::Abort { reason } | Self::ClaimRefused { reason } => {
+            Self::Abort { reason, .. } | Self::ClaimRefused { reason } => {
                 put(1, Value::Text(reason.clone()));
             }
-            Self::Verified { checkpoint } => put(1, pos_value(checkpoint)),
+            Self::Verified { checkpoint, .. } => put(1, pos_value(checkpoint)),
             Self::VerifyFailed {
                 diffs,
                 refs_mismatch,
+                ..
             } => {
                 put(1, Value::Array(diffs.iter().map(diff_value).collect()));
                 put(2, Value::Bool(*refs_mismatch));
             }
-            Self::Commit { seal } => put(1, Value::Bytes(seal.clone())),
+            Self::Commit { seal, .. } => put(1, Value::Bytes(seal.clone())),
             Self::ClaimRequest {
                 log_id,
                 epoch,
@@ -332,12 +440,25 @@ impl PlaceMessage {
             return Err(PlaceWireError::Field(0));
         };
         let f = Fields(&map);
+        let identity = || -> Result<MoveId, PlaceWireError> {
+            Ok(MoveId {
+                log_id: LogId::from_bytes(f.bytes32(6)?),
+                proposed: f.epoch(7)?,
+                attempt: f.uint(8)?,
+            })
+        };
         Ok(match f.message_kind()? {
             1 => Self::MoveRequest {
                 log_id: LogId::from_bytes(f.bytes32(1)?),
                 target: NodeId::from_bytes(f.bytes32(2)?),
             },
             2 => Self::Prepare {
+                probe: match map.get(&9) {
+                    None => false,
+                    Some(Value::Bool(true)) => true,
+                    _ => return Err(PlaceWireError::Field(9)),
+                },
+                attempt: f.uint(8)?,
                 log_id: LogId::from_bytes(f.bytes32(1)?),
                 from: f.epoch(2)?,
                 proposed: f.epoch(3)?,
@@ -345,16 +466,20 @@ impl PlaceMessage {
                 runtime_parity: f.text(5)?,
             },
             3 => Self::Prepared {
+                id: identity()?,
                 complete: f.pos(1)?,
             },
             4 => Self::Refused {
+                id: identity()?,
                 reason: f.text(1)?,
                 detail: f.detail(2)?,
             },
             5 => Self::Verified {
+                id: identity()?,
                 checkpoint: f.pos(1)?,
             },
             6 => Self::VerifyFailed {
+                id: identity()?,
                 diffs: f.diffs(1)?,
                 refs_mismatch: match map.get(&2) {
                     Some(Value::Bool(b)) => *b,
@@ -366,9 +491,15 @@ impl PlaceMessage {
                 if seal.len() != SIGNED_LEN {
                     return Err(PlaceWireError::Field(1));
                 }
-                Self::Commit { seal }
+                Self::Commit {
+                    id: identity()?,
+                    seal,
+                }
             }
-            8 => Self::Abort { reason: f.text(1)? },
+            8 => Self::Abort {
+                id: identity()?,
+                reason: f.text(1)?,
+            },
             9 => Self::ClaimRequest {
                 log_id: LogId::from_bytes(f.bytes32(1)?),
                 epoch: f.epoch(2)?,
@@ -427,7 +558,11 @@ impl Fields<'_> {
             12 | 14 => 3,
             other => return Err(PlaceWireError::UnknownType(other)),
         };
-        if let Some(extra) = self.0.keys().find(|k| **k > allowed && **k < 64) {
+        if let Some(extra) = self.0.keys().find(|&&key| {
+            let identity = (kind == 2 && matches!(key, 8 | 9))
+                || ((3..=8).contains(&kind) && (6..=8).contains(&key));
+            key > allowed && key < 64 && !identity
+        }) {
             return Err(PlaceWireError::Field(*extra));
         }
         Ok(kind)

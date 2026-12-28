@@ -60,8 +60,24 @@ impl<S: Store + 'static> Actor<S> {
             options,
             self.now(),
         );
+        let id = match core_placement::wire::MoveId::for_source(
+            self.inner.store.as_ref(),
+            self.log_id,
+            machine.prepare().proposed,
+            false,
+        ) {
+            Ok(id) => id,
+            Err(error) => {
+                let _ = reply.send(Err(error.into()));
+                return Vec::new();
+            }
+        };
         self.inner.note_move(target, self.log_id);
         self.source = Some(SourceMove {
+            probe_at: self
+                .now()
+                .saturating_add(core_placement::pipeline::COMMIT_RESEND_MS),
+            id,
             machine,
             refusal_detail: Vec::new(),
             target,
@@ -259,11 +275,14 @@ impl<S: Store + 'static> Actor<S> {
 
     pub(super) async fn perform_source(&mut self, action: SourceAction) -> Option<SourceEvent> {
         let target = self.source.as_ref()?.target;
+        let id = self.source.as_ref()?.id;
         match action {
             SourceAction::SendPrepare(prepare) => {
                 self.inner.send_place(
                     target,
                     &PlaceMessage::Prepare {
+                        probe: false,
+                        attempt: id.attempt,
                         log_id: prepare.log_id,
                         from: prepare.from,
                         proposed: prepare.proposed,
@@ -303,6 +322,7 @@ impl<S: Store + 'static> Actor<S> {
                 self.inner.send_place(
                     target,
                     &PlaceMessage::Commit {
+                        id,
                         seal: entry.to_bytes(),
                     },
                 );
@@ -312,6 +332,7 @@ impl<S: Store + 'static> Actor<S> {
                 self.inner.send_place(
                     target,
                     &PlaceMessage::Abort {
+                        id,
                         reason: reason.code().to_owned(),
                     },
                 );

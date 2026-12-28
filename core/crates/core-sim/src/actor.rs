@@ -32,6 +32,7 @@ use core_placement::pipeline::{
     check_request, recover_target,
 };
 use core_placement::voter::{ClaimRequest, VoterView, cast_vote};
+use core_placement::wire::MoveId;
 use core_placement::{MoveSource, MoveTarget, PlaceMessage, PlacementRecord, SignedVote, Tally};
 use core_proto::{AgentId, ConversationId, Epoch, NodeId};
 use core_store::{EntryHash, LogId, PayloadState, Store, StoredEntry};
@@ -440,6 +441,9 @@ pub(crate) fn start_move(
         },
         now,
     );
+    let id = MoveId::for_source(node.store().as_ref(), log, source.prepare().proposed, false)
+        .map_err(|e| MoveRefusal::Request(e.to_string()))?;
+    agent_mut(node, log, |a| a.transfer = Some(id));
     note(world, name, format!("move to {target} started at {now}"));
     Handoff::new(world, name, log, target).source(source, actions, VecDeque::new());
     Ok(())
@@ -469,6 +473,15 @@ fn send_commit(world: &World, name: u8, log: LogId, target: NodeId, seal: Pos) {
     let Ok(signed) = SignedEntry::from_stored(&entry) else {
         return;
     };
+    let Some(record) = record(node, log) else {
+        return;
+    };
+    let core_store::PlacementState::SealedTo(proposed) = record.state else {
+        return;
+    };
+    let Ok(id) = MoveId::for_source(node.store().as_ref(), log, proposed, true) else {
+        return;
+    };
     let now = world.now_ms();
     agent_mut(node, log, |a| a.last_commit_ms = Some(now));
     send_place(
@@ -476,6 +489,7 @@ fn send_commit(world: &World, name: u8, log: LogId, target: NodeId, seal: Pos) {
         name,
         target,
         &PlaceMessage::Commit {
+            id,
             seal: signed.to_bytes(),
         },
     );
@@ -536,6 +550,7 @@ fn move_open(prior_epoch: Epoch) -> EpochOpen {
 /// The target's machine plus what it needs that the machine keeps private.
 #[derive(Debug)]
 pub(crate) struct TargetMove {
+    pub(crate) id: MoveId,
     pub(crate) source: NodeId,
     pub(crate) from: Epoch,
     pub(crate) prepared_seq: u64,
@@ -674,9 +689,11 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
     }
     let now = world.now_ms();
     node.st.borrow_mut().heard.insert(peer, now);
-    let source_event = |event| on_source_event(world, name, peer, event);
+    let source_event = |id, event| on_source_event(world, name, peer, id, event);
     match message {
         PlaceMessage::Prepare {
+            probe,
+            attempt,
             log_id,
             from,
             proposed,
@@ -690,17 +707,54 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
                 store_format,
                 runtime_parity,
             };
-            on_prepare(world, name, peer, prepare, now);
+            if probe {
+                let id = MoveId {
+                    log_id,
+                    proposed,
+                    attempt,
+                };
+                if !node
+                    .st
+                    .borrow()
+                    .targets
+                    .get(&log_id)
+                    .is_some_and(|t| t.id == id && t.source == peer)
+                {
+                    send_place(
+                        world,
+                        name,
+                        peer,
+                        &PlaceMessage::Abort {
+                            id,
+                            reason: "not_prepared".into(),
+                        },
+                    );
+                }
+            } else {
+                on_prepare(world, name, peer, prepare, now, attempt);
+            }
         }
-        PlaceMessage::Prepared { complete } => source_event(SourceEvent::Prepared { complete }),
-        PlaceMessage::Refused { reason, .. } => source_event(SourceEvent::Refused(reason)),
-        PlaceMessage::Verified { checkpoint } => source_event(SourceEvent::Verified(checkpoint)),
-        PlaceMessage::VerifyFailed { .. } => source_event(SourceEvent::VerifyFailed),
-        PlaceMessage::Abort { reason } if source_log(node, peer).is_some() => {
-            source_event(SourceEvent::PeerAborted(reason));
+        PlaceMessage::Prepared { id, complete } => {
+            source_event(id, SourceEvent::Prepared { complete });
         }
-        PlaceMessage::Abort { reason } => abort_target(world, name, peer, reason),
-        PlaceMessage::Commit { seal } => on_commit(world, name, &seal),
+        PlaceMessage::Refused { id, reason, .. } => source_event(id, SourceEvent::Refused(reason)),
+        PlaceMessage::Verified { id, checkpoint } => {
+            source_event(id, SourceEvent::Verified(checkpoint));
+        }
+        PlaceMessage::VerifyFailed { id, .. } => source_event(id, SourceEvent::VerifyFailed),
+        PlaceMessage::Abort { id, reason } if id.proposed.claimant == peer => {
+            source_event(id, SourceEvent::PeerAborted(reason));
+        }
+        PlaceMessage::Abort { id, reason } => abort_target(world, name, peer, id, reason),
+        PlaceMessage::Commit { id, seal } => {
+            if id.proposed.claimant == node.id
+                && SignedEntry::from_bytes(&seal).is_ok_and(|entry| {
+                    entry.header().log_id == id.log_id && entry.header().epoch.claimant == peer
+                })
+            {
+                on_commit(world, name, &seal);
+            }
+        }
         PlaceMessage::ClaimRequest {
             log_id,
             epoch,
@@ -744,27 +798,31 @@ fn on_claim_vote(world: &Rc<World>, name: u8, node: &Node, vote: SignedVote) {
     try_certified_claim(world, name, log);
 }
 
-fn source_log(node: &Node, peer: NodeId) -> Option<LogId> {
-    node.st
-        .borrow()
-        .agents
-        .iter()
-        .find(|(_, a)| a.source.as_ref().is_some_and(|(t, _)| *t == peer))
-        .map(|(log, _)| *log)
-}
-
-fn on_source_event(world: &World, name: u8, peer: NodeId, event: SourceEvent) {
+fn on_source_event(world: &World, name: u8, peer: NodeId, id: MoveId, event: SourceEvent) {
     let node = world.node(name);
-    let Some(log) = source_log(node, peer) else {
+    let log = id.log_id;
+    if peer != id.proposed.claimant
+        || !node
+            .st
+            .borrow()
+            .agents
+            .get(&log)
+            .is_some_and(|a| a.transfer == Some(id))
+    {
         return;
-    };
+    }
     let Some((target, source)) = agent_take_source(node, log) else {
         return;
     };
     Handoff::new(world, name, log, target).source(source, Vec::new(), VecDeque::from([event]));
 }
 
-fn on_prepare(world: &World, name: u8, peer: NodeId, prepare: Prepare, now: u64) {
+fn on_prepare(world: &World, name: u8, peer: NodeId, prepare: Prepare, now: u64, attempt: u64) {
+    let id = MoveId {
+        log_id: prepare.log_id,
+        proposed: prepare.proposed,
+        attempt,
+    };
     let node = world.node(name);
     let log_id = prepare.log_id;
     let from = prepare.from;
@@ -783,13 +841,14 @@ fn on_prepare(world: &World, name: u8, peer: NodeId, prepare: Prepare, now: u64)
             node.st.borrow_mut().targets.insert(
                 log_id,
                 TargetMove {
+                    id,
                     source: peer,
                     from,
                     prepared_seq: complete.seq,
                     machine: MoveTarget::new(prepare, now),
                 },
             );
-            send_place(world, name, peer, &PlaceMessage::Prepared { complete });
+            send_place(world, name, peer, &PlaceMessage::Prepared { id, complete });
             crash_point(world, name, MovePoint::TargetAfterPrepared);
         }
         Err(refusal) => send_place(
@@ -797,6 +856,7 @@ fn on_prepare(world: &World, name: u8, peer: NodeId, prepare: Prepare, now: u64)
             name,
             peer,
             &PlaceMessage::Refused {
+                id,
                 reason: refusal.code().into(),
                 detail: refusal.detail(),
             },
@@ -804,18 +864,18 @@ fn on_prepare(world: &World, name: u8, peer: NodeId, prepare: Prepare, now: u64)
     }
 }
 
-fn abort_target(world: &World, name: u8, peer: NodeId, reason: String) {
+fn abort_target(world: &World, name: u8, peer: NodeId, id: MoveId, reason: String) {
     let node = world.node(name);
-    let log = node
+    let log = id.log_id;
+    if !node
         .st
         .borrow()
         .targets
-        .iter()
-        .find(|(_, t)| t.source == peer)
-        .map(|(log, _)| *log);
-    let Some(log) = log else {
+        .get(&log)
+        .is_some_and(|t| t.id == id && t.source == peer)
+    {
         return;
-    };
+    }
     let mv = node.st.borrow_mut().targets.remove(&log);
     if let Some(mv) = mv {
         Handoff::new(world, name, log, mv.source)

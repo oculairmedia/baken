@@ -64,6 +64,7 @@ impl<'a> Handoff<'a> {
             peer: target,
         } = *self;
         let node = world.node(name);
+        let id = node.st.borrow().agents.get(&log)?.transfer?;
         match action {
             SourceAction::SendPrepare(p) => {
                 send_place(
@@ -71,6 +72,8 @@ impl<'a> Handoff<'a> {
                     name,
                     target,
                     &PlaceMessage::Prepare {
+                        probe: false,
+                        attempt: id.attempt,
                         log_id: p.log_id,
                         from: p.from,
                         proposed: p.proposed,
@@ -112,6 +115,7 @@ impl<'a> Handoff<'a> {
                     name,
                     target,
                     &PlaceMessage::Abort {
+                        id,
                         reason: reason.code().into(),
                     },
                 );
@@ -207,7 +211,7 @@ impl<'a> Handoff<'a> {
         let mut events: VecDeque<TargetEvent> = first.into();
         while let Some(event) = events.pop_front() {
             for action in mv.machine.handle(&event, world.now_ms()) {
-                if self.target_action(action, &mut events).is_none() {
+                if self.target_action(action, &mut events, mv.id).is_none() {
                     return;
                 }
             }
@@ -232,6 +236,7 @@ impl<'a> Handoff<'a> {
         &self,
         action: TargetAction,
         events: &mut VecDeque<TargetEvent>,
+        id: core_placement::wire::MoveId,
     ) -> Option<()> {
         let Self {
             world,
@@ -247,7 +252,12 @@ impl<'a> Handoff<'a> {
                 });
             }
             TargetAction::SendVerified(checkpoint) => {
-                send_place(world, name, peer, &PlaceMessage::Verified { checkpoint });
+                send_place(
+                    world,
+                    name,
+                    peer,
+                    &PlaceMessage::Verified { id, checkpoint },
+                );
                 if crash_point(world, name, MovePoint::TargetAfterVerified) {
                     return None;
                 }
@@ -259,6 +269,7 @@ impl<'a> Handoff<'a> {
                     name,
                     peer,
                     &PlaceMessage::VerifyFailed {
+                        id,
                         diffs: Vec::new(),
                         refs_mismatch: false,
                     },
@@ -272,6 +283,7 @@ impl<'a> Handoff<'a> {
                 name,
                 peer,
                 &PlaceMessage::Abort {
+                    id,
                     reason: reason.code().into(),
                 },
             ),

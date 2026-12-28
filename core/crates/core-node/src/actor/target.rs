@@ -9,6 +9,7 @@ use core_placement::pipeline::{
     MoveTarget, Prepare, PrepareRefusal, TargetAction, TargetEvent, TargetFacts, TargetPhase,
     check_prepare, recover_target,
 };
+use core_placement::wire::MoveId;
 use core_placement::{PlaceMessage, PlacementRecord, TargetRecovery};
 use core_proto::Epoch;
 use core_store::{PayloadState, Store};
@@ -50,7 +51,48 @@ impl<S: Store + 'static> Actor<S> {
             .flatten()
     }
 
-    pub(super) fn on_prepare(&mut self, from: core_proto::NodeId, prepare: Prepare) {
+    pub(super) fn check_target(&mut self, from: core_proto::NodeId, p: &Prepare, attempt: u64) {
+        if p.from.claimant != from || p.proposed.claimant != self.me() {
+            return;
+        }
+        let id = MoveId {
+            log_id: p.log_id,
+            proposed: p.proposed,
+            attempt,
+        };
+        let reply = if let Some(t) = self
+            .target
+            .as_ref()
+            .filter(|t| t.source == p.from && t.id == id)
+        {
+            if let TargetPhase::AwaitingCommit { checkpoint } = *t.machine.phase() {
+                PlaceMessage::Verified { id, checkpoint }
+            } else {
+                PlaceMessage::Prepared {
+                    id,
+                    complete: t.complete,
+                }
+            }
+        } else if self
+            .record()
+            .is_some_and(|r| r.epoch == p.from && r.may_append(&from))
+        {
+            PlaceMessage::Abort {
+                id,
+                reason: "not_prepared".into(),
+            }
+        } else {
+            return;
+        };
+        self.inner.send_place(from, &reply);
+    }
+
+    pub(super) fn on_prepare(&mut self, from: core_proto::NodeId, prepare: Prepare, attempt: u64) {
+        let id = MoveId {
+            log_id: self.log_id,
+            proposed: prepare.proposed,
+            attempt,
+        };
         if prepare.from.claimant != from {
             return;
         }
@@ -59,6 +101,7 @@ impl<S: Store + 'static> Actor<S> {
             self.inner.send_place(
                 from,
                 &PlaceMessage::Abort {
+                    id,
                     reason: "target_unavailable".into(),
                 },
             );
@@ -66,15 +109,16 @@ impl<S: Store + 'static> Actor<S> {
         };
         let view = self.inner.membership.view();
         let checked = check_prepare(&prepare, &view, &self.me(), &facts)
-            .and_then(|complete| self.prepare_receiver(prepare, record.as_ref(), complete));
+            .and_then(|complete| self.prepare_receiver(prepare, record.as_ref(), complete, id));
         self.inner
-            .send_place(from, &Self::prepare_response(checked));
+            .send_place(from, &Self::prepare_response(checked, id));
     }
 
-    fn prepare_response(checked: Result<Pos, PrepareRefusal>) -> PlaceMessage {
+    fn prepare_response(checked: Result<Pos, PrepareRefusal>, id: MoveId) -> PlaceMessage {
         match checked {
-            Ok(complete) => PlaceMessage::Prepared { complete },
+            Ok(complete) => PlaceMessage::Prepared { complete, id },
             Err(refusal) => PlaceMessage::Refused {
+                id,
                 reason: refusal.code().to_owned(),
                 detail: refusal.detail(),
             },
@@ -86,6 +130,7 @@ impl<S: Store + 'static> Actor<S> {
         prepare: Prepare,
         record: Option<&PlacementRecord>,
         complete: Pos,
+        id: MoveId,
     ) -> Result<Pos, PrepareRefusal> {
         if !record.is_some_and(|r| {
             r.epoch == prepare.from
@@ -94,14 +139,22 @@ impl<S: Store + 'static> Actor<S> {
         }) {
             return Err(PrepareRefusal::BadEpoch);
         }
-        // A repeated prepare must not rewind verification or replace its staging.
+        // A pre-seal retry has the same epoch. A newer attempt replaces stale
+        // staging; an exact duplicate must not rewind verification.
         if let Some(target) = &self.target {
-            return (target.source == prepare.from && target.proposed == prepare.proposed)
-                .then_some(target.complete)
-                .ok_or(PrepareRefusal::BadEpoch);
+            if target.source != prepare.from
+                || target.proposed != prepare.proposed
+                || id.attempt < target.id.attempt
+            {
+                return Err(PrepareRefusal::BadEpoch);
+            }
+            if id == target.id {
+                return Ok(target.complete);
+            }
         }
         self.inner.note_move(prepare.from.claimant, self.log_id);
         self.target = Some(TargetMove {
+            id,
             source: prepare.from,
             proposed: prepare.proposed,
             machine: MoveTarget::new(prepare, self.now()),
@@ -216,6 +269,7 @@ impl<S: Store + 'static> Actor<S> {
 
     async fn perform_target(&mut self, action: TargetAction) -> Option<TargetEvent> {
         let source = self.target.as_ref()?.source.claimant;
+        let id = self.target.as_ref()?.id;
         match action {
             TargetAction::Materialize { checkpoint } => Some(
                 self.materialize_staging(checkpoint)
@@ -224,11 +278,11 @@ impl<S: Store + 'static> Actor<S> {
             ),
             TargetAction::SendVerified(checkpoint) => {
                 self.inner
-                    .send_place(source, &PlaceMessage::Verified { checkpoint });
+                    .send_place(source, &PlaceMessage::Verified { checkpoint, id });
                 None
             }
             TargetAction::SendVerifyFailed => {
-                self.send_verify_failed(source);
+                self.send_verify_failed(source, id);
                 None
             }
             TargetAction::WriteOpen { prior_epoch, seal } => {
@@ -252,6 +306,7 @@ impl<S: Store + 'static> Actor<S> {
                 self.inner.send_place(
                     source,
                     &PlaceMessage::Abort {
+                        id,
                         reason: reason.code().to_owned(),
                     },
                 );
@@ -260,7 +315,7 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    fn send_verify_failed(&self, source: core_proto::NodeId) {
+    fn send_verify_failed(&self, source: core_proto::NodeId, id: MoveId) {
         let mismatch = self
             .target
             .as_ref()
@@ -269,6 +324,7 @@ impl<S: Store + 'static> Actor<S> {
         self.inner.send_place(
             source,
             &PlaceMessage::VerifyFailed {
+                id,
                 diffs: mismatch.diffs,
                 refs_mismatch: mismatch.refs_mismatch,
             },
@@ -365,6 +421,7 @@ impl<S: Store + 'static> Actor<S> {
             self.inner.send_place(
                 target.source.claimant,
                 &PlaceMessage::Refused {
+                    id: target.id,
                     reason: refusal.code().to_owned(),
                     detail: refusal.detail(),
                 },

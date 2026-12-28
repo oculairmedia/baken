@@ -165,6 +165,8 @@ struct Holder {
 }
 
 struct SourceMove {
+    probe_at: u64,
+    id: core_placement::wire::MoveId,
     machine: MoveSource,
     refusal_detail: Vec<String>,
     target: core_proto::NodeId,
@@ -172,6 +174,7 @@ struct SourceMove {
 }
 
 struct TargetMove {
+    id: core_placement::wire::MoveId,
     machine: MoveTarget,
     source: Epoch,
     proposed: Epoch,
@@ -460,10 +463,35 @@ impl<S: Store + 'static> Actor<S> {
         self.start_move(target, options, reply).await;
     }
 
+    fn matches_transfer(&self, from: core_proto::NodeId, message: &PlaceMessage) -> bool {
+        if let Some(id) = message.move_id()
+            && !matches!(
+                message,
+                PlaceMessage::Prepare { .. } | PlaceMessage::Commit { .. }
+            )
+        {
+            let source = self
+                .source
+                .as_ref()
+                .is_some_and(|s| s.target == from && s.id == id);
+            let target = self
+                .target
+                .as_ref()
+                .is_some_and(|t| t.source.claimant == from && t.id == id);
+            return source || (target && matches!(message, PlaceMessage::Abort { .. }));
+        }
+        true
+    }
+
     async fn on_place(&mut self, from: core_proto::NodeId, message: PlaceMessage) {
+        if !self.matches_transfer(from, &message) {
+            return;
+        }
         match message {
             PlaceMessage::MoveRequest { target, .. } => self.on_move_request(target).await,
             PlaceMessage::Prepare {
+                probe,
+                attempt,
                 log_id,
                 from: from_epoch,
                 proposed,
@@ -477,12 +505,16 @@ impl<S: Store + 'static> Actor<S> {
                     store_format,
                     runtime_parity,
                 };
-                self.on_prepare(from, prepare);
+                if probe {
+                    self.check_target(from, &prepare, attempt);
+                } else {
+                    self.on_prepare(from, prepare, attempt);
+                }
             }
-            PlaceMessage::Prepared { complete } => {
+            PlaceMessage::Prepared { complete, .. } => {
                 self.drive_source(SourceEvent::Prepared { complete }).await;
             }
-            PlaceMessage::Refused { reason, detail } => {
+            PlaceMessage::Refused { reason, detail, .. } => {
                 if let Some(source) = &mut self.source
                     && source.target == from
                 {
@@ -490,12 +522,13 @@ impl<S: Store + 'static> Actor<S> {
                     self.drive_source(SourceEvent::Refused(reason)).await;
                 }
             }
-            PlaceMessage::Verified { checkpoint } => {
+            PlaceMessage::Verified { checkpoint, .. } => {
                 self.drive_source(SourceEvent::Verified(checkpoint)).await;
             }
             PlaceMessage::VerifyFailed {
                 diffs,
                 refs_mismatch,
+                ..
             } => {
                 if let Some(source) = &mut self.source
                     && source.target == from
@@ -504,8 +537,14 @@ impl<S: Store + 'static> Actor<S> {
                     self.drive_source(SourceEvent::VerifyFailed).await;
                 }
             }
-            PlaceMessage::Abort { reason } => self.on_move_abort(reason).await,
-            PlaceMessage::Commit { seal } => self.on_move_commit(from, &seal).await,
+            PlaceMessage::Abort { reason, .. } => self.on_move_abort(reason).await,
+            PlaceMessage::Commit { id, seal } => {
+                if id.proposed.claimant == self.me()
+                    && self.target.as_ref().is_none_or(|t| t.id == id)
+                {
+                    self.on_move_commit(from, &seal).await;
+                }
+            }
             PlaceMessage::Fenced(report) => self.on_fenced(from, report),
             PlaceMessage::ClaimRequest {
                 log_id,
@@ -591,6 +630,29 @@ impl<S: Store + 'static> Actor<S> {
     // ----- ticks: deadlines, failover, periodic checkpoints -----
 
     async fn tick_moves(&mut self) {
+        let now = self.now();
+        if let Some(source) = &mut self.source
+            && matches!(
+                source.machine.phase(),
+                SourcePhase::ToppingUp { .. } | SourcePhase::Verifying { .. }
+            )
+            && now >= source.probe_at
+        {
+            source.probe_at = now.saturating_add(core_placement::pipeline::COMMIT_RESEND_MS);
+            let p = source.machine.prepare();
+            self.inner.send_place(
+                source.target,
+                &PlaceMessage::Prepare {
+                    probe: true,
+                    attempt: source.id.attempt,
+                    log_id: p.log_id,
+                    from: p.from,
+                    proposed: p.proposed,
+                    store_format: p.store_format,
+                    runtime_parity: p.runtime_parity.clone(),
+                },
+            );
+        }
         // A failed read may have hidden the only LogChanged that carried the target's open.
         // Check again at the existing resend cadence, without scanning every tick.
         let reconcile = self

@@ -299,8 +299,20 @@ impl<S: Store + 'static> Actor<S> {
             self.inner.parity.clone(),
             self.now(),
         );
+        let Ok(id) = core_placement::wire::MoveId::for_source(
+            self.inner.store.as_ref(),
+            self.log_id,
+            to,
+            true,
+        ) else {
+            return;
+        };
         self.inner.note_move(to.claimant, self.log_id);
         self.source = Some(SourceMove {
+            probe_at: self
+                .now()
+                .saturating_add(core_placement::pipeline::COMMIT_RESEND_MS),
+            id,
             machine,
             refusal_detail: Vec::new(),
             target: to.claimant,

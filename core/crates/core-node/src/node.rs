@@ -177,8 +177,6 @@ pub(crate) struct Inner<S> {
     pub(crate) presence: Presence,
     pub(crate) replication: Replication,
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
-    /// Which log a move with a peer is about (replies carry no log id).
-    moves: Mutex<BTreeMap<NodeId, LogId>>,
     /// Logs whose move this node is sourcing with its gate set to `moving` (node-v1 N-14a).
     moving: Mutex<BTreeSet<LogId>>,
     local_moves: Mutex<BTreeSet<(LogId, NodeId)>>,
@@ -315,13 +313,11 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     pub(crate) fn note_move(&self, peer: NodeId, log_id: LogId) {
-        lock(&self.moves).insert(peer, log_id);
         lock(&self.local_moves).insert((log_id, peer));
         self.replication.touch(log_id);
     }
 
     pub(crate) fn end_move(&self, peer: &NodeId, log_id: LogId) {
-        lock(&self.moves).remove(peer);
         lock(&self.local_moves).remove(&(log_id, *peer));
         self.replication.touch(log_id);
     }
@@ -712,10 +708,7 @@ impl<S: Store + 'static> Inner<S> {
             | PlaceMessage::ClaimRequest { log_id, .. } => Some(*log_id),
             PlaceMessage::Fenced(report) => Some(report.log_id),
             PlaceMessage::ClaimVote { vote } => Some(vote.vote().log_id),
-            PlaceMessage::Commit { seal } => SignedEntry::from_bytes(seal)
-                .ok()
-                .map(|entry| entry.header().log_id),
-            _ => lock(&self.moves).get(&peer).copied(),
+            _ => message.move_id().map(|id| id.log_id),
         };
         if let Some(log_id) = log_id {
             self.actor(log_id).send(Command::Place {
@@ -888,7 +881,6 @@ impl<S: Store + 'static> Node<S> {
             presence: Presence::new(id),
             replication: Replication::new(id),
             dial_failures: Mutex::new(BTreeMap::new()),
-            moves: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
             local_moves: Mutex::new(BTreeSet::new()),
             install_waits: Mutex::new(BTreeSet::new()),
