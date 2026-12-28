@@ -52,6 +52,7 @@ fun buildIrohWrapperCli(): CliktCommand =
     IrohWrapperCli().subcommands(
         AppServerServeIrohCommand(),
         ca.oculair.baken.cli.commands.runtime.ManagedTrialCommand(),
+        ca.oculair.baken.cli.commands.runtime.ManagedHostCommand(),
         ca.oculair.baken.cli.commands.runtime.ManagedFirstCommand("install"),
         ca.oculair.baken.cli.commands.runtime.ManagedFirstCommand("host"),
         ca.oculair.baken.cli.commands.runtime.ManagedFirstCommand("desktop"),

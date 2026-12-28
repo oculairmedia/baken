@@ -23,10 +23,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 
 /** Separate lifecycle: no Desktop grants writer authority to this host. */
-internal suspend fun runManagedHost(
+public suspend fun runManagedHost(
     scope: CoroutineScope,
     dir: File,
-    mode: ManagedRootMode,
+    reopen: Boolean,
     library: File,
     child: File,
     entry: File,
@@ -35,6 +35,7 @@ internal suspend fun runManagedHost(
     check(!EmbeddedNodePolicy.desktopExplicitlyOff(System.getProperty("baken.coreNode") ?: System.getenv("BAKEN_CORE_NODE")))
     check(!CoreSliceLaunch.fromSystem().requested)
     System.setProperty("uniffi.component.baken_core.libraryOverride", library.absolutePath)
+    val mode = if (reopen) ManagedRootMode.REOPEN else ManagedRootMode.PROVISION
     prepareHostDirectory(dir, mode)
     val key = dir.resolve("shell.key")
     if (mode == ManagedRootMode.PROVISION) FileIrohSecretKeyStore(key.path).loadOrCreate().fill(0)
