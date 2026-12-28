@@ -29,6 +29,7 @@ internal class ManagedDeviceControl(
             "status" -> if (words.size == 1) status() else refused("usage: status")
             "offer", "confirm" -> enroll(words)
             "check", "move" -> placement(words)
+            "adopt" -> adopt(words)
             else -> refused("unknown command")
         }
     } catch (failure: JoinDenied) {
@@ -74,6 +75,19 @@ internal class ManagedDeviceControl(
             held.mapNotNull { it.agentId?.take(8) }.joinToString(",") + " next=$next")
     }
 
+    private suspend fun adopt(words: List<String>): String {
+        val value = words.getOrNull(1)
+        if (words.size != 2 || value == null || !value.matches(agentId)) return refused("expected a plain agent id")
+        val agent = AgentId(value)
+        val owner = host.initial.owner.core
+        val before = core.placement(agent)
+        if (before?.holderNodeId == owner && before.gate == "active") return ok("epoch=${before.epochN}")
+        core.createAgent(agent)
+        val placement = core.placement(agent)
+        if (placement?.holderNodeId != owner || placement.gate != "active") return refused("host placement unavailable")
+        return ok("epoch=${placement.epochN}")
+    }
+
     private suspend fun placement(words: List<String>): String {
         val move = words.first() == "move"
         if (words.size != (if (move) 3 else 2)) return refused("invalid placement command")
@@ -104,6 +118,7 @@ internal class ManagedDeviceControl(
     }
 
     private companion object {
+        val agentId = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
         val fingerprint = Regex("[a-f0-9]{64}")
         fun ok(body: String) = "$body\nok"
         fun safeReason(reason: String) = reason.filterNot(Char::isISOControl).take(240)

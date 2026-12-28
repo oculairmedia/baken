@@ -224,6 +224,31 @@ internal class ManagedJoinMembershipTest {
         override fun close() = Unit
     }
 
+    @Test
+    fun adoptCreatesOnceAndPassesThroughCoreRefusal(): Unit = trial {
+        var creates = 0
+        val node = object : ca.oculair.baken.data.node.core.CoreNodeHandle by
+            ca.oculair.baken.data.node.scratch.unusedCore() {
+            override suspend fun createAgent(agent: ca.oculair.baken.data.model.AgentId) {
+                if (agent.value == "direct") throw ca.oculair.baken.core.ffi.CoreException.Refused("direct_model")
+                assertEquals("agent-copied", agent.value)
+                creates++
+            }
+
+            override suspend fun placement(agent: ca.oculair.baken.data.model.AgentId) =
+                if (creates == 0 || agent.value != "agent-copied") null else ca.oculair.baken.core.ffi.PlacementStatus(
+                    agent.value, owner.core, 7uL, owner.core, "active", null, "active", 1uL,
+                )
+        }
+        runBlocking {
+            val control = ManagedDeviceControl(open(), node, { emptyList() })
+            assertEquals("refused: expected a plain agent id", control.answer("adopt ../agent-copied"))
+            assertEquals("refused: direct_model", control.answer("adopt direct"))
+            repeat(2) { assertEquals("epoch=7\nok", control.answer("adopt agent-copied")) }
+            assertEquals(1, creates)
+        }
+    }
+
     private fun trial(test: Trial.() -> Unit) {
         val root = Files.createTempDirectory("managed-join").toFile()
         try { Trial(root).test() } finally { root.deleteRecursively() }
