@@ -18,6 +18,23 @@ class JoinedReceiptTest {
     }
 
     @Test
+    fun createResumesStoredKeysAfterCrash(): Unit {
+        val home = java.nio.file.Files.createTempDirectory("join-resume-keys").toFile()
+        try {
+            val owner = DevicePins("a".repeat(64), "b".repeat(64))
+            val genesis = "c".repeat(64)
+            val original = JoiningDevice.create(home, owner, genesis)
+            val keys = home.resolve("keys").readText()
+            check(home.resolve("membership").delete())
+            home.resolve(".membership.tmp-00000000-0000-0000-0000-000000000000").writeText("partial")
+            assertEquals(original.pins, JoiningDevice.create(home, owner, genesis).pins)
+            assertEquals(keys, home.resolve("keys").readText())
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    @Test
     fun competingCreatorLeavesFilesAlone(): Unit {
         val home = java.nio.file.Files.createTempDirectory("join-lock").toFile()
         try {

@@ -23,11 +23,7 @@ internal class JoiningDevice private constructor(
     private val receipt = home.resolve("membership")
 
     private fun keys(): ByteArray {
-        val file = home.resolve("keys")
-        demand(file.length() == 128L)
-        val text = file.readText()
-        demand(text.length == 128 && text.all { it in "0123456789abcdef" })
-        val keys = text.hexToByteArray()
+        val keys = readKeys(home.resolve("keys"))
         demand(identity(keys) == pins)
         return keys
     }
@@ -73,29 +69,48 @@ internal class JoiningDevice private constructor(
             nodeIdOfSecretKey(bytes.copyOfRange(32, 64)),
         )
 
-        fun create(home: File, owner: DevicePins, genesis: String): JoiningDevice {
+        fun create(home: File, owner: DevicePins, genesis: String): JoiningDevice = synchronized(JoiningDevice::class.java) {
             demand(Files.isDirectory(home.toPath(), NOFOLLOW_LINKS))
             val lockPath = home.resolve(".create.lock").toPath()
-            return FileChannel.open(lockPath, CREATE, WRITE, NOFOLLOW_LINKS).use { channel ->
+            FileChannel.open(lockPath, CREATE, WRITE, NOFOLLOW_LINKS).use { channel ->
                 val lock = try { channel.tryLock() } catch (_: OverlappingFileLockException) { null }
                 (lock ?: throw JoinDenied("CONFLICT")).use { createLocked(home, owner, genesis) }
             }
         }
 
         private fun createLocked(home: File, owner: DevicePins, genesis: String): JoiningDevice {
-            demand(home.list()?.all { it == ".create.lock" } == true)
+            val keyFile = home.resolve("keys")
+            val existing = Files.isRegularFile(keyFile.toPath(), NOFOLLOW_LINKS)
+            val leftovers = creationLeftovers(home, existing)
             val path = home.toPath()
             if (Files.getFileStore(path).supportsFileAttributeView("posix")) {
                 Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"))
             } else {
                 IrohSecretKeyStores.restrictToOwnerAcl(path)
             }
-            val keys = randomKey() + randomKey()
+            val keys = if (existing) readKeys(keyFile) else randomKey() + randomKey()
             val pins = identity(keys)
             pins.checkAgainst(owner)
-            savePrivate(home.resolve("keys"), keys.toHexString())
+            leftovers.forEach { Files.delete(it.toPath()) }
+            if (!existing) savePrivate(keyFile, keys.toHexString())
             DeviceJournal(owner, genesis, genesis, peer = pins).save(home.resolve("membership"))
             return reopen(home, owner, genesis, pins)
+        }
+
+        private fun creationLeftovers(home: File, hasKeys: Boolean): List<File> {
+            val files = home.listFiles() ?: throw JoinDenied("CONFLICT")
+            val target = if (hasKeys) "membership" else "keys"
+            val tempName = Regex("\\.$target\\.tmp-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+            val leftovers = files.filterNot { it.name == ".create.lock" || hasKeys && it.name == "keys" }
+            demand(leftovers.all { tempName.matches(it.name) && Files.isRegularFile(it.toPath(), NOFOLLOW_LINKS) })
+            return leftovers
+        }
+
+        private fun readKeys(file: File): ByteArray {
+            demand(file.length() == 128L)
+            val text = file.readText()
+            demand(text.length == 128 && text.all { it in "0123456789abcdef" })
+            return text.hexToByteArray()
         }
 
         fun reopen(home: File, owner: DevicePins, genesis: String, pins: DevicePins): JoiningDevice =
