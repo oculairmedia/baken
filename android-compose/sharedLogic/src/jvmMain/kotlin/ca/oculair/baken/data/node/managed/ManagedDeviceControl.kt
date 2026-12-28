@@ -76,8 +76,8 @@ internal class ManagedDeviceControl(
     }
 
     private suspend fun adopt(words: List<String>): String {
-        val value = words.getOrNull(1)
-        if (words.size != 2 || value == null || !value.matches(agentId)) return refused("expected a plain agent id")
+        val value = words.drop(1).singleOrNull()?.takeIf(agentId::matches)
+            ?: return refused("expected a plain agent id")
         val agent = AgentId(value)
         val owner = host.initial.owner.core
         val before = core.placement(agent)
@@ -94,13 +94,17 @@ internal class ManagedDeviceControl(
         val agent = AgentId(words[1])
         val self = host.initial.owner.core
         val members = core.membership().members.filter { it.status == MemberStatus.ACTIVE }.map { it.nodeId }
-        if (move) {
-            val prefix = words[2]
-            val target = members.singleOrNull { prefix.length in setOf(8, 64) && it.startsWith(prefix) && it != self }
-                ?: return refused("unknown or ambiguous target")
-            return ok("epoch=${core.moveAgent(agent, CoreNodeId(target))}")
-        }
         val targets = members.filterNot { it == self }
+        return if (move) move(agent, targets, words[2]) else check(agent, targets)
+    }
+
+    private suspend fun move(agent: AgentId, targets: List<String>, prefix: String): String {
+        if (prefix.length !in setOf(8, 64)) return refused("unknown or ambiguous target")
+        val target = targets.singleOrNull { it.startsWith(prefix) } ?: return refused("unknown or ambiguous target")
+        return ok("epoch=${core.moveAgent(agent, CoreNodeId(target))}")
+    }
+
+    private suspend fun check(agent: AgentId, targets: List<String>): String {
         if (targets.isEmpty()) return refused("no active target")
         val checks = core.moveCheck(agent, targets.map(::CoreNodeId))
         val check = targets.associateWith { target -> checks.singleOrNull { it.target == target } }
