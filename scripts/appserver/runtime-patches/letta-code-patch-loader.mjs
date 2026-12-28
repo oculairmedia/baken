@@ -4650,12 +4650,15 @@ async function countLocalTranscriptMessagesOutsideContext(path, format, context)
   return count;
 }
 async function __lcpScanContext(path, format) {
+  const known = __lcpContextCounts.get(path)?.ids;
   for (let attempt = 0; attempt < 3; attempt++) {
     const snapshot = await __lcpReadContextSnapshot(path, format);
     if (snapshot) return snapshot;
     __lcpContextCounts.delete(path);
   }
-  throw new Error("Transcript changed repeatedly during context count");
+  // The count is one line of the prompt: an older number beats a failed turn. The next prompt counts again.
+  console.error("[lcp-transcript-context-count] transcript kept changing; using the last known count");
+  return { ids: known ?? new Set() };
 }
 async function __lcpReadContextSnapshot(path, format) {
   let fd;

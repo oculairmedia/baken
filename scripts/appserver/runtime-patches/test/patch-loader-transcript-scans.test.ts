@@ -127,6 +127,16 @@ function readSync4(...args) { const n = readSyncRaw(...args); bytes += n; reads+
   });
   assert.equal(replacement.result, 1);
   assert.ok(replacement.bytes < fileBytes * 1.15);
+  const restless = join(dir, "restless.jsonl");
+  fs.copyFileSync(path, restless);
+  const settled = await count(restless);
+  let done = false;
+  const unsettled = count(restless).finally(() => { done = true; });
+  for (let i = 1; !done; i++) {
+    fs.utimesSync(restless, new Date(), new Date(Date.now() + i * 1000));
+    await new Promise<void>(resolve => setImmediate(resolve));
+  }
+  assert.equal(await unsettled, settled, "a transcript that never rests keeps the last known count");
   const shared = join(dir, "shared.jsonl");
   fs.copyFileSync(path, shared);
   const concurrent = await measure("count two callers", () => Promise.all([count(shared), count(shared, ["absent"])]));
