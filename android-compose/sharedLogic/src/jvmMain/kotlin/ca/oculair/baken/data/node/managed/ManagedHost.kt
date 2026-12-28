@@ -57,7 +57,8 @@ public suspend fun runManagedHost(
         runBlocking(Dispatchers.IO) { loadCoreKey() }
     }
     ManagedWriterRoot.openHost(spec, admission).use { owner ->
-        val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir)
+        val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir,
+            stageManagedProfiles(spec.root, child, entry))
         val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
         val join = ManagedJoinService(this)
         lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
