@@ -126,7 +126,8 @@ class FeedBoundaryTest {
             before = boundary
             val start = boundary.substringAfterLast('-').toInt()
             val messages = (start downTo 1).map {
-                AssistantMessage(if (it == start) boundary else "srv-${it.toString().padStart(2, '0')}", JsonPrimitive("row-$it"), date = dateOf(it))
+                val id = if (it == start) boundary else "srv-${it.toString().padStart(2, '0')}"
+                AssistantMessage(id, JsonPrimitive("row-$it"), date = dateOf(it))
             }
             return TimelineRemotePageAdapter.fromMessages(request, messages, false)
         }
