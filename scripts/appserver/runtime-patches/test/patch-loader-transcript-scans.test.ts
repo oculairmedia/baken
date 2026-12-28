@@ -89,6 +89,10 @@ function readSync4(...args) { const n = readSyncRaw(...args); bytes += n; reads+
   fs.writeFileSync(record, JSON.stringify(saved));
   const backend = Object.create(mod.LocalBackend.prototype);
   backend.listConversationMessages = (id: string, query: object) => store.listConversationMessages(id, query);
+  // Hydrator and recent-message reconciliation send a limited descending page.
+  const reconnect = await measure("reconnect latest", () => mod.listConversationMessagePage(backend, id, { agent_id, order: "desc", limit: 50 }));
+  assert.equal(reconnect.result.messages.length, 50);
+  assert.ok(reconnect.bytes < fileBytes / 4);
   const unknown = await measure("B unknown", () => mod.listConversationMessagePage(backend, id, { agent_id, order: "desc", limit: 10, before: "absent" }));
   assert.ok(unknown.bytes >= fileBytes);
   const cached = await measure("B repeat", () => mod.listConversationMessagePage(backend, id, { agent_id, order: "desc", limit: 10, before: "absent" }));
