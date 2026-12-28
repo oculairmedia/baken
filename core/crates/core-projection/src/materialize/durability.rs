@@ -157,12 +157,9 @@ fn sync_kept_entry(path: &Path, meta: &Metadata) -> io::Result<()> {
     if !meta.is_file() || !meta.permissions().readonly() {
         return sync(path);
     }
-    let mut writable = meta.permissions();
-    writable.set_readonly(false);
-    std::fs::set_permissions(path, writable)?;
-    let handle = File::options().write(true).open(path);
-    std::fs::set_permissions(path, meta.permissions())?;
-    handle?.sync_all()
+    // Keep the live object read-only throughout. The adjacent copy holds its
+    // writable handle through permission restoration and sync before publication.
+    super::publish_copy(path, path, io::copy)
 }
 
 #[derive(Default)]
@@ -611,6 +608,9 @@ mod tests {
             layout::agent_record_path("agent-one"),
             format!("{REPO}/{OBJECT}"),
         ];
+        let writable = fs::metadata(stage.path().join(&paths[0]))
+            .expect("record")
+            .permissions();
         for path in &paths {
             let file = stage.path().join(path);
             let mut permissions = fs::metadata(&file).expect("metadata").permissions();
@@ -622,11 +622,7 @@ mod tests {
         for path in paths {
             let source = stage.path().join(&path);
             let target = live.path().join(&path);
-            let mut permissions = fs::metadata(&source)
-                .expect("copied, not renamed")
-                .permissions();
-            permissions.set_readonly(false);
-            fs::set_permissions(source, permissions).expect("change source");
+            fs::set_permissions(source, writable.clone()).expect("change source");
             assert!(
                 fs::metadata(target)
                     .expect("independent copy")
@@ -634,5 +630,27 @@ mod tests {
                     .readonly()
             );
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn kept_readonly_object_is_synced_without_changing_the_original() {
+        let tmp = tempfile::tempdir().expect("directory");
+        let path = tmp.path().join("object");
+        fs::write(&path, b"immutable").expect("object");
+        let original = fs::File::open(&path).expect("original");
+        let mut permissions = original.metadata().expect("metadata").permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&path, permissions).expect("readonly");
+        super::sync_kept(&path).expect("sync read-only object");
+        assert!(
+            original
+                .metadata()
+                .expect("original")
+                .permissions()
+                .readonly()
+        );
+        assert!(fs::metadata(&path).expect("copy").permissions().readonly());
+        assert_eq!(fs::read(path).expect("bytes"), b"immutable");
     }
 }
