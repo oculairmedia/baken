@@ -29,7 +29,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import ca.oculair.baken.data.node.devicejoin.DEVICE_JOIN
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 internal class ManagedJoinMembershipTest {
     @BeforeTest
@@ -102,6 +107,37 @@ internal class ManagedJoinMembershipTest {
             }.get(5, TimeUnit.SECONDS)
         } finally {
             thread.shutdownNow()
+        }
+    }
+
+    @Test
+    fun rejectsUnknownShellAndShutdownEndsSession(): Unit = trial {
+        val host = open()
+        val pins = desktop().pins
+        host.offer(pins, true, deviceRights)
+        runBlocking {
+            val service = ManagedJoinService(this)
+            try {
+                service.start(host)
+                assertEquals("CONFLICT", service.exchange(DEVICE_JOIN, owner.shell) { error("Unknown shell admitted") })
+                val entered = CompletableDeferred<Unit>()
+                val ended = CompletableDeferred<Unit>()
+                val session = async {
+                    service.exchange(DEVICE_JOIN, pins.shell) {
+                        entered.complete(Unit)
+                        try { awaitCancellation() } finally { ended.complete(Unit) }
+                    }
+                }
+                withTimeout(5_000) {
+                    entered.await()
+                    service.shutdown()
+                    ended.await()
+                    session.join()
+                }
+                assertTrue(core.published.isEmpty())
+            } finally {
+                service.shutdown()
+            }
         }
     }
 

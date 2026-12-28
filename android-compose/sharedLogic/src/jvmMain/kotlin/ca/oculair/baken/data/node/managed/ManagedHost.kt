@@ -57,7 +57,11 @@ internal suspend fun runManagedHost(
     ManagedWriterRoot.openHost(spec, admission).use { owner ->
         val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir)
         val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
-        runManagedNode(scope, dir, library, owner, runtime, pairing, awaitStop)
+        val join = ManagedJoinService(this)
+        runManagedNode(scope, dir, library, owner, runtime, pairing, awaitStop, join) { running ->
+            ManagedJoinMembership(ManagedJoinHandle(running.startedHandle()), DevicePins(shell, core), genesis.opId,
+                signer = { runBlocking(Dispatchers.IO) { loadCoreKey() } }).openGenerationHost(spec.root)
+        }
         ensureActive()
         owner.sealStopped(checkNotNull(runtime.child).toHandle())
     }
