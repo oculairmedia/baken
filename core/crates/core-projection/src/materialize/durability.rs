@@ -130,9 +130,6 @@ pub(super) fn sync(path: &Path) -> io::Result<()> {
 /// A canonical match may be an earlier install interrupted before its sync.
 /// Walk the actual live repository, whose packed layout may differ from staging.
 pub(super) fn sync_kept(path: &Path) -> Result<(), ProjectionError> {
-    // Finish enumeration before adjacent temporary copies can appear in it.
-    #[cfg(windows)]
-    let swap = readonly::Swap::new(path).map_err(|e| ProjectionError::io(path, &e))?;
     let entries = WalkDir::new(path)
         .follow_root_links(false)
         .contents_first(true)
@@ -147,19 +144,10 @@ pub(super) fn sync_kept(path: &Path) -> Result<(), ProjectionError> {
         if linked(&meta) || !(meta.is_file() || meta.is_dir()) {
             return Err(ProjectionError::Io("invalid kept destination".into()));
         }
-        #[cfg(windows)]
-        if meta.is_file() && meta.permissions().readonly() {
-            swap.replace(path)
-                .map_err(|e| ProjectionError::io(path, &e))?;
-            continue;
-        }
         sync(path).map_err(|e| ProjectionError::io(path, &e))?;
     }
     Ok(())
 }
-
-#[cfg(windows)]
-pub(super) mod readonly;
 
 #[derive(Default)]
 pub(super) struct Barrier {
@@ -633,78 +621,60 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn readonly_retry_after_each_step_keeps_one_extra_copy() {
+    fn readonly_repository_installs_twice() {
         let tmp = tempfile::tempdir().expect("root");
-        let file = tmp.path().join("object");
-        fs::write(&file, b"old").expect("object");
-        let mut permissions = file.metadata().expect("metadata").permissions();
-        permissions.set_readonly(true);
-        fs::set_permissions(&file, permissions).expect("readonly");
-        let journal = super::readonly::Swap::new(&file).expect("journal");
-        for _ in 0..3 {
-            journal.prepare(&file).expect("prepared");
-            journal.recover().expect("before retirement");
-            journal.prepare(&file).expect("prepared");
-            fs::rename(&file, journal.original()).expect("retire");
-            journal.recover().expect("after retirement");
-            assert_eq!(fs::read(&file).expect("restored"), b"old");
-            assert_eq!(fs::read_dir(tmp.path()).expect("list").count(), 1);
-        }
-        journal.prepare(&file).expect("prepared");
-        fs::rename(&file, journal.original()).expect("retire");
-        super::super::copy_exclusive(&journal.original(), &file).expect("new");
-        journal.recover().expect("after publication");
-        assert_eq!(fs::read(&file).expect("published"), b"old");
-        assert_eq!(fs::read_dir(tmp.path()).expect("list").count(), 1);
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn kept_repository_syncs_readonly_siblings() {
-        let tmp = tempfile::tempdir().expect("repository");
-        let objects = tmp.path().join(".git/objects/ef");
-        fs::create_dir_all(&objects).expect("objects");
+        let live = tmp.path().join("live");
+        fixture(&live);
+        let repo = live.join(REPO);
+        let objects = repo.join(".git/objects/ef");
         for n in 0_u8..16 {
-            let path = objects.join(format!("{n:038x}"));
-            fs::write(&path, [n]).expect("write");
-            let mut permissions = fs::metadata(&path).expect("metadata").permissions();
+            let file = objects.join(format!("{n:038x}"));
+            fs::write(&file, [n]).expect("object");
+            let mut permissions = file.metadata().expect("metadata").permissions();
             permissions.set_readonly(true);
-            fs::set_permissions(path, permissions).expect("readonly");
+            fs::set_permissions(file, permissions).expect("readonly");
         }
-        super::sync_kept(tmp.path()).expect("sync repository");
-        super::sync_kept(tmp.path()).expect("second install");
-        assert_eq!(fs::read_dir(&objects).expect("objects").count(), 16);
-        for n in 0_u8..16 {
-            let path = objects.join(format!("{n:038x}"));
-            assert_eq!(fs::read(&path).expect("contents"), [n]);
+        for n in 0..2 {
+            let stage = tmp.path().join(format!("stage-{n}"));
+            let projection = fixture(&stage);
+            for item in fs::read_dir(&objects).expect("objects") {
+                let item = item.expect("entry");
+                fs::copy(
+                    item.path(),
+                    stage
+                        .join(REPO)
+                        .join(".git/objects/ef")
+                        .join(item.file_name()),
+                )
+                .expect("stage");
+            }
+            let old = tmp.path().join("retired");
+            let original = fs::File::open(objects.join(format!("{:038x}", 0))).expect("open");
+            super::super::install_preserving(&stage, &live, &projection, |_, to| {
+                if !super::super::needs_republication(to)? {
+                    return Ok(false);
+                }
+                fs::rename(to, &old)?;
+                Ok(true)
+            })
+            .expect("install");
             assert!(
-                fs::metadata(path)
-                    .expect("metadata")
+                original
+                    .metadata()
+                    .expect("original")
                     .permissions()
                     .readonly()
             );
+            assert!(
+                objects
+                    .join(format!("{:038x}", 0))
+                    .metadata()
+                    .expect("live")
+                    .permissions()
+                    .readonly()
+            );
+            drop(original);
+            fs::remove_dir_all(old).expect("retired");
         }
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn kept_readonly_object_is_synced_without_changing_the_original() {
-        let tmp = tempfile::tempdir().expect("directory");
-        let path = tmp.path().join("object");
-        fs::write(&path, b"immutable").expect("object");
-        let original = fs::File::open(&path).expect("original");
-        let mut permissions = original.metadata().expect("metadata").permissions();
-        permissions.set_readonly(true);
-        fs::set_permissions(&path, permissions).expect("readonly");
-        super::sync_kept(&path).expect("sync read-only object");
-        assert!(
-            original
-                .metadata()
-                .expect("original")
-                .permissions()
-                .readonly()
-        );
-        assert!(fs::metadata(&path).expect("copy").permissions().readonly());
-        assert_eq!(fs::read(path).expect("bytes"), b"immutable");
     }
 }

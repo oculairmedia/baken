@@ -421,6 +421,29 @@ fn install_with_sync(
     )
 }
 
+/// Windows cannot flush a read-only file through a newly opened handle.
+/// Retire the complete destination instead of refreshing individual objects.
+///
+/// # Errors
+/// Returns an error if the destination cannot be enumerated.
+pub fn needs_republication(path: &Path) -> io::Result<bool> {
+    if cfg!(windows) {
+        for entry in WalkDir::new(path).follow_root_links(false) {
+            let entry = entry.map_err(io::Error::other)?;
+            if entry.file_type().is_file()
+                && entry
+                    .metadata()
+                    .map_err(io::Error::other)?
+                    .permissions()
+                    .readonly()
+            {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// Retire each live destination immediately before exclusive publication.
 /// Return false from `retire` to keep an already canonical destination.
 ///
@@ -437,10 +460,6 @@ pub fn install_preserving(
         materialized,
         durability::sync,
         |relative, from, to, barrier| {
-            #[cfg(windows)]
-            durability::readonly::Swap::new(to)
-                .and_then(|swap| swap.recover())
-                .map_err(|e| ProjectionError::io(to, &e))?;
             let publish = retire(relative, to).map_err(|e| ProjectionError::io(to, &e))?;
             if !publish {
                 return durability::sync_kept(to);

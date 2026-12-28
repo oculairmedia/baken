@@ -19,6 +19,7 @@ pub(in crate::actor) struct Displaced {
     known: Objects,
     folder: PathBuf,
     local: Option<PathBuf>,
+    refresh: PathBuf,
 }
 
 impl Displaced {
@@ -58,6 +59,7 @@ impl Displaced {
         let resume = local
             .try_exists()
             .map_err(|e| NodeError::Refused(e.to_string()))?;
+        state.refresh = local.with_file_name(format!("refresh-{open}"));
         state.local = Some(local);
         if resume {
             state
@@ -77,6 +79,7 @@ impl Displaced {
             snapshot,
             canonical,
             known,
+            refresh: folder.with_file_name("refresh-open"),
             folder,
             local: None,
         }
@@ -129,7 +132,11 @@ impl Displaced {
             return Ok(true);
         }
         if self.matches(&self.canonical, relative, live) {
-            return Ok(false);
+            if !core_projection::materialize::needs_republication(live)? {
+                return Ok(false);
+            }
+            self.refresh_destination(relative, live)?;
+            return Ok(true);
         }
         self.prepare()?;
         let result = self.move_version(relative, live, rename);
@@ -144,6 +151,54 @@ impl Displaced {
             return self.retire(relative, live);
         }
         result.map(|()| true)
+    }
+
+    // One non-reportable slot per pending open on the backend volume. Recheck
+    // its contents before reuse: a writer may still hold an old file handle.
+    fn refresh_destination(&mut self, relative: &str, live: &Path) -> io::Result<()> {
+        self.clear_refresh(relative)?;
+        let dest = layout::to_native(&self.refresh, relative);
+        let parent = dest.parent().ok_or(io::ErrorKind::InvalidInput)?;
+        let mut builder = fs::DirBuilder::new();
+        builder.recursive(true).create(parent)?;
+        fs::rename(live, &dest)?;
+        sync_directory(parent)?;
+        sync_directory(live.parent().ok_or(io::ErrorKind::InvalidInput)?)
+    }
+
+    fn clear_refresh(&mut self, relative: &str) -> io::Result<()> {
+        let path = layout::to_native(&self.refresh, relative);
+        if !path.try_exists()? {
+            return Ok(());
+        }
+        if self.matches(&self.canonical, relative, &path) {
+            return self.remove_matching_version(relative, &path);
+        }
+        if self.local.is_some() {
+            self.switch_to_local()?;
+        }
+        self.prepare()?;
+        self.move_version(relative, &path, |from, to| fs::rename(from, to))
+    }
+
+    fn finish_refresh(&mut self) -> io::Result<()> {
+        if !self.refresh.try_exists()? {
+            return Ok(());
+        }
+        let paths: Vec<_> = self
+            .canonical
+            .manifest
+            .iter()
+            .map(|m| m.path.clone())
+            .chain(self.known.keys().cloned())
+            .collect();
+        for path in paths {
+            self.clear_refresh(&path)?;
+        }
+        if empty_except_marker(&self.refresh, &self.refresh)? {
+            fs::remove_dir_all(&self.refresh)?;
+        }
+        Ok(())
     }
 
     fn switch_to_local(&mut self) -> io::Result<()> {
@@ -210,7 +265,8 @@ impl Displaced {
 
     // Run after verification but before retiring the durable intent. A crash before
     // cleanup replays this comparison; after cleanup publication is already complete.
-    pub(in crate::actor) fn finish(&self) -> io::Result<()> {
+    pub(in crate::actor) fn finish(&mut self) -> io::Result<()> {
+        self.finish_refresh()?;
         if !self.folder.try_exists()? {
             return Ok(());
         }
@@ -330,6 +386,50 @@ mod tests {
         )
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn readonly_retries_hide_clean_versions_and_preserve_late_bytes() {
+        let tmp = tempfile::tempdir().expect("root");
+        let root = tmp.path().join("archive");
+        let live = tmp.path().join("live");
+        let relative = "agents/a.json";
+        for _ in 0..3 {
+            fs::write(&live, b"new").expect("publish");
+            let mut permissions = live.metadata().expect("metadata").permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(&live, permissions).expect("readonly");
+            let mut state = attempt(&root);
+            assert!(state.retire(relative, &live).expect("retire"));
+            assert!(!state.folder.exists());
+            assert_eq!(fs::read_dir(&root).expect("one extra").count(), 1);
+            assert_eq!(
+                fs::read(state.refresh.join(relative)).expect("retained"),
+                b"new"
+            );
+            assert!(
+                attempt(&root)
+                    .retire(relative, &live)
+                    .expect("restart after rename")
+            );
+        }
+        fs::write(&live, b"new").expect("published");
+        let mut state = attempt(&root);
+        assert!(
+            !state
+                .retire(relative, &live)
+                .expect("restart after publication")
+        );
+        state.finish().expect("clean");
+        assert!(!state.folder.exists());
+        fs::write(&live, b"late").expect("late");
+        assert!(state.retire(relative, &live).expect("keep late"));
+        state.finish().expect("finish");
+        assert_eq!(
+            fs::read(state.folder.join(relative)).expect("late copy"),
+            b"late"
+        );
+    }
+
     #[test]
     fn cross_volume_retirement_uses_backend_volume() {
         let tmp = tempfile::tempdir().expect("temp");
@@ -398,7 +498,7 @@ mod tests {
                 .retire("agents/a.json", &live)
                 .expect("retire");
         }
-        let state = attempt(&root);
+        let mut state = attempt(&root);
         state.finish().expect("restart");
         assert_eq!(
             fs::read_to_string(state.folder.join("agents/a.json")).expect("first"),
