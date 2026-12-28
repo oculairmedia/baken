@@ -95,7 +95,9 @@ Two machines. Source events: `prepared`, `refused`, peer `abort`, turn idle, che
 (match or not), `commit`, open written, peer `abort`, tick.
 
 - **P-30 Request.** The holder accepts `move_request` only when it may append (P-3), the target is another node, and the
-  target is an active member with `node.execute` and `store`. Moves of one agent are serialized by the actor.
+  target is an active member with `node.execute` and `store`. Only the target itself may send `move_request`;
+  repeats during a move do not start another move, and remote requests never interrupt a turn. There is no reply:
+  the target observes its active epoch, and a timeout does not cancel the move.
 - **P-31 Move identity.** Each source allocates a strictly increasing, durable per-log attempt number before
   sending prepare. The source reuses it on retransmission and sealed restart, never on a new attempt: an abort
   before seal leaves `max_n_seen` unchanged. Route by log, not by peer. Match replies and aborts to the authenticated
