@@ -24,6 +24,40 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class DeviceJoinCarrierTest {
     @Test
+    fun newerResumeFencesOlderCompletion(): Unit = runTest {
+        for (olderWasActive in listOf(false, true)) {
+            val host = Host()
+            val old = Channel(protocol = DEVICE_RESUME)
+            val new = Channel(protocol = DEVICE_RESUME)
+            val finishOld = CompletableDeferred<Unit>()
+            val events = mutableListOf<String>()
+            val binding = """{"core_node_id":"${proof.coreNodeId}","signature":"${proof.signature}"}"""
+            old.receive = {
+                if (old.sent.isEmpty()) {
+                    if (!olderWasActive) withContext(NonCancellable) { finishOld.await() }
+                    binding
+                } else "received"
+            }
+            new.receive = { if (new.sent.isEmpty()) binding else "received" }
+            val first = async {
+                serveDeviceJoin(old, shell, null, deviceRights, host, { events += "old+" }, { events += "old-" })
+            }
+            runCurrent()
+            val second = async {
+                serveDeviceJoin(new, shell, null, deviceRights, host, { events += "new+" }, { events += "new-" })
+            }
+            runCurrent()
+            assertTrue(old.closed.isCompleted)
+            finishOld.complete(Unit)
+            first.await()
+            assertEquals(if (olderWasActive) listOf("old+", "old-", "new+") else listOf("new+"), events)
+            new.close()
+            second.await()
+            assertEquals("new-", events.last())
+        }
+    }
+
+    @Test
     fun dialAndHandshakeShareDeadline(): Unit = runTest {
         val result = withinDeviceJoinAttempt {
             delay(20_000)
