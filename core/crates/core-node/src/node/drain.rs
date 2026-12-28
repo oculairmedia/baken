@@ -284,6 +284,17 @@ impl<S: Store + 'static> Inner<S> {
         })
     }
 
+    fn drain_lock(&self, member: NodeId) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+        let mut locks = lock(&self.drain_rpc);
+        locks.retain(|_, lock| lock.strong_count() > 0);
+        if let Some(lock) = locks.get(&member).and_then(std::sync::Weak::upgrade) {
+            return lock;
+        }
+        let lock = std::sync::Arc::new(tokio::sync::Mutex::new(()));
+        locks.insert(member, std::sync::Arc::downgrade(&lock));
+        lock
+    }
+
     async fn exchange_drain(
         &self,
         member: NodeId,
@@ -322,10 +333,19 @@ impl<S: Store + 'static> Node<S> {
         member: NodeId,
         deadline: Instant,
     ) -> Result<DrainStatus, NodeError> {
-        let Ok(_rpc) = timeout_at(deadline, self.inner.drain_rpc.lock()).await else {
+        let rpc = self.inner.drain_lock(member);
+        let Ok(_rpc) = timeout_at(deadline, rpc.lock()).await else {
             return Ok(DrainStatus::Unknown);
         };
         self.set_member_draining(member, true)?;
+        self.fresh_drain_status(member, deadline).await
+    }
+
+    async fn fresh_drain_status(
+        &self,
+        member: NodeId,
+        deadline: Instant,
+    ) -> Result<DrainStatus, NodeError> {
         let Some(PlaceMessage::DrainStatement {
             held,
             open,
@@ -361,7 +381,11 @@ impl<S: Store + 'static> Node<S> {
     /// # Errors
     /// The peer did not acknowledge the lift, or local persistence failed.
     pub async fn lift_drain(&self, member: NodeId) -> Result<(), NodeError> {
-        let _rpc = self.inner.drain_rpc.lock().await;
+        let rpc = self.inner.drain_lock(member);
+        let _rpc = rpc.lock().await;
+        if !self.inner.membership.view().is_member(&member) {
+            return Err(NodeError::Refused("member_inactive".into()));
+        }
         let deadline = Instant::now() + std::time::Duration::from_secs(10);
         if self
             .inner
