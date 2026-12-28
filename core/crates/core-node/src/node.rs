@@ -189,6 +189,7 @@ pub(crate) struct Inner<S> {
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
     /// Logs whose move this node is sourcing with its gate set to `moving` (node-v1 N-14a).
     moving: Mutex<BTreeSet<LogId>>,
+    drain_gate: Mutex<()>,
     local_moves: Mutex<BTreeSet<(LogId, NodeId)>>,
     install_waits: Mutex<BTreeSet<LogId>>,
     /// A local claim alone cannot admit turns. Each actor publishes its started epoch here.
@@ -931,6 +932,7 @@ impl<S: Store + 'static> Node<S> {
             replication: Replication::new(id),
             dial_failures: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
+            drain_gate: Mutex::new(()),
             local_moves: Mutex::new(BTreeSet::new()),
             install_waits: Mutex::new(BTreeSet::new()),
             serving: Mutex::new(BTreeMap::new()),

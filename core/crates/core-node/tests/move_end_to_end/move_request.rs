@@ -120,6 +120,10 @@ async fn drain_blocks_new_moves_until_lifted() {
     let target = b.node.id();
     a.node.set_member_draining(target, true).expect("gate");
     assert_eq!(
+        a.node.member_drain_status(target).expect("status"),
+        core_node::DrainStatus::Unknown
+    );
+    assert_eq!(
         a.node.agent(&agent).move_to(target, options).await,
         Err(core_node::NodeError::Refused("member_draining".into()))
     );

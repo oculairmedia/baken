@@ -5,6 +5,20 @@ use super::{Inner, LogId, Node, NodeError, NodeId, Store, lock};
 
 pub(crate) const MEMBER_DRAINING: &str = "member_draining";
 
+/// Result of a local drain check, not a constellation-wide retirement proof.
+#[derive(Debug, PartialEq, Eq)]
+pub enum DrainStatus {
+    /// A locally observed obligation prevents removal.
+    Blocked {
+        /// Known placements naming the member.
+        held: usize,
+        /// Locally registered transfers involving the member.
+        open: usize,
+    },
+    /// No proof of emptiness is available.
+    Unknown,
+}
+
 impl<S: Store + 'static> Node<S> {
     /// Durably block new local transfers to `member`, or lift that block.
     /// Existing transfers are not cancelled.
@@ -12,10 +26,43 @@ impl<S: Store + 'static> Node<S> {
     /// # Errors
     /// The local drain marker could not be persisted.
     pub fn set_member_draining(&self, member: NodeId, draining: bool) -> Result<(), NodeError> {
-        let _moves = lock(&self.inner.local_moves);
+        let _gate = lock(&self.inner.drain_gate);
         self.inner
             .persist_drain(member, draining)
             .map_err(|error| NodeError::Membership(format!("drain marker: {error}")))
+    }
+
+    /// Check local obligations under the drain gate. An empty replica is never a proof that
+    /// the member cannot hold an unreplicated log or participate in a move elsewhere.
+    ///
+    /// # Errors
+    /// The local store could not produce its placement snapshot.
+    pub fn member_drain_status(&self, member: NodeId) -> Result<DrainStatus, NodeError> {
+        let _gate = lock(&self.inner.drain_gate);
+        if !self.inner.member_draining(member) {
+            return Ok(DrainStatus::Unknown);
+        }
+        let held = self
+            .inner
+            .read_local_placements()?
+            .iter()
+            .filter(|placement| {
+                placement
+                    .record
+                    .as_ref()
+                    .and_then(core_placement::PlacementRecord::holder)
+                    == Some(member)
+            })
+            .count();
+        let open = lock(&self.inner.local_moves)
+            .iter()
+            .filter(|(_, peer)| member == self.inner.id || *peer == member)
+            .count();
+        Ok(if held == 0 && open == 0 {
+            DrainStatus::Unknown
+        } else {
+            DrainStatus::Blocked { held, open }
+        })
     }
 }
 
@@ -49,12 +96,12 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     pub(crate) fn admit_move(&self, target: NodeId, peer: NodeId, log_id: LogId) -> bool {
-        let mut moves = lock(&self.local_moves);
+        let gate = lock(&self.drain_gate);
         if self.member_draining(target) {
             return false;
         }
-        moves.insert((log_id, peer));
-        drop(moves);
+        lock(&self.local_moves).insert((log_id, peer));
+        drop(gate);
         self.replication.touch(log_id);
         true
     }
