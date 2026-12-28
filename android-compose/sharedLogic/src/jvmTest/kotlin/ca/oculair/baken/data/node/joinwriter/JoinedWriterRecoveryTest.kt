@@ -49,6 +49,31 @@ class JoinedWriterRecoveryTest {
     }
 
     @Test
+    fun failedCloseKeepsOwnershipAndRetriesAfterBackoff(): Unit {
+        var now = 0L
+        var closes = 0
+        val self = "aa".repeat(32)
+        val row = LocalPlacement("a", "a", self, 1uL, self, "active", null, "active", false, false)
+        val session = JoinedSession(JoinedWriter("fake", { true }, { true }, { true }) {
+            AutoCloseable { check(++closes > 1) }
+        }) { now }
+        session.bindPlacements(TurnLedgerRegistry(), self)
+        session.onActive()
+        session.observe(listOf(row))
+        session.observe(emptyList())
+        assertTrue(session.snapshot().childRunning)
+        assertEquals(1, session.snapshot().launchFailures)
+        now = 249
+        session.tick()
+        assertEquals(1, closes)
+        now = 250
+        session.tick()
+        assertEquals(2, closes)
+        assertFalse(session.snapshot().childRunning)
+        session.close()
+    }
+
+    @Test
     fun slowMoveStopDoesNotBlockSnapshotOrRestartWriter(): Unit {
         val closing = CountDownLatch(1)
         val release = CountDownLatch(1)
