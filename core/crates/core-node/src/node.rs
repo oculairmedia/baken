@@ -344,7 +344,7 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     pub(crate) fn note_move(&self, peer: NodeId, log_id: LogId) {
-        lock(&self.local_moves).insert((log_id, peer));
+        lock(&self.local_moves).insert((log_id, peer, drain::MoveRole::Source));
         self.replication.touch(log_id);
     }
 
