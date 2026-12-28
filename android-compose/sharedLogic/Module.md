@@ -1551,3 +1551,11 @@ Coordinates desktop enrollment, writer ownership, and startup of the managed tri
 # Package ca.oculair.baken.data.transport.appserver.stop
 
 A displayed Stop captures the scoped App Server turn and its feed endpoint. The session controller serializes button state and answers independently of the transport request, so a later reply cannot inherit an earlier cancellation.
+
+# Package ca.oculair.baken.data.node.core.device
+
+Internal JVM managed Desktop membership journal, bootstrap validation and generation transitions.
+
+# Package ca.oculair.baken.data.node.devicejoin
+
+This package implements the internal managed-device enrollment carrier for authenticated Iroh endpoints. It bounds JOIN and resume frames, ties route lifetime to the connection, and delegates durable membership decisions to the slot adapter.
