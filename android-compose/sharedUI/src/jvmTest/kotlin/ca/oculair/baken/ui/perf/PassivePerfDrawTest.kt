@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.perf
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import java.nio.file.Path
@@ -19,7 +20,9 @@ class PassivePerfDrawTest {
     @Test
     fun drawingIncrementsTheCountWithoutSchedulingAnotherFrame() {
         val run = UnattendedPerfRun(Path.of("unused")) { "true" }
-        val scene = ImageComposeScene(width = 32, height = 32) { Box(run.drawProbe) }
+        val scene = ImageComposeScene(width = 32, height = 32) {
+            Box(Modifier.fillMaxSize().then(run.drawProbe))
+        }
         try {
             assertEquals(0L, run.drawCount)
             scene.render(0L)
