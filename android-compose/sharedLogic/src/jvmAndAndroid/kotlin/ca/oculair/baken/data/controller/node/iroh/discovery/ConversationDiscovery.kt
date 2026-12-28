@@ -112,7 +112,7 @@ internal class ConversationDiscovery(
     private suspend fun retryOne(id: String, warn: DiscoveryWarning, retrieve: DiscoveryRetrieve) {
         if (!scanning.tryLock()) return
         try {
-            if (!isKnown(id) && retries.canRetry(id, clock())) primeOne(id, RETRIEVE_BUDGET_MS.milliseconds, retrieve)
+            if (!isKnown(id) && retries.canRetry(id, clock())) primeOne(id, BACKGROUND_RETRY_MS.milliseconds, retrieve)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -188,6 +188,7 @@ internal class ConversationDiscovery(
         internal const val MIN_INTERVAL_MS = 5_000L
         private const val PASS_BUDGET_MS = 1_500L
         private const val RETRIEVE_BUDGET_MS = 500L
+        private const val BACKGROUND_RETRY_MS = 3_500L
         private const val RETRIEVE_GRACE_MS = 25L
         private const val FULL_RECHECK_MS = 60_000L
     }

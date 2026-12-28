@@ -3,6 +3,7 @@ package ca.oculair.baken.data.controller.node.iroh.discovery
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -13,6 +14,38 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationDiscoveryRetryTest {
+    @Test
+    fun oneSecondRetrieveSucceedsOnBackgroundRetry() = runTest {
+        val root = createTempDirectory("discovery-slow-retry").toFile()
+        try {
+            val announced = mutableListOf<String>()
+            val discovery = ConversationDiscovery(
+                root, null, { it }, onPrimed = { id, _ -> announced += id },
+                retryScope = { backgroundScope }, clock = { testScheduler.currentTime },
+            )
+            val retrieve: suspend (String, Long) -> Boolean = { _, _ ->
+                delay(1_000)
+                true
+            }
+            discovery.prime(true, { _, _, _ -> }, retrieve)
+            File(root, "a").mkdir()
+            check(root.setLastModified(root.lastModified() + 10_000))
+            advanceTimeBy(5_000)
+            discovery.prime(true, { _, _, _ -> }, retrieve)
+            assertEquals(emptyList(), announced)
+            advanceTimeBy(60_000)
+            val started = testScheduler.currentTime
+            discovery.prime(true, { _, _, _ -> }, retrieve)
+            assertEquals(started, testScheduler.currentTime)
+            runCurrent()
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(listOf("a"), announced)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test
     fun timeoutDoesNotStarveNewChatOrDelayNextPass() = runTest {
         val root = createTempDirectory("discovery-failure").toFile()
