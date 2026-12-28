@@ -56,7 +56,7 @@ fn current_open(
 }
 
 pub(super) struct PendingInstall {
-    open: EntryHash,
+    pub(super) open: EntryHash,
     pub(super) line: Vec<(Pos, Payload)>,
 }
 

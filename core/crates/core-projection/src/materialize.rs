@@ -423,6 +423,7 @@ fn install_with_sync(
 }
 
 /// Retire each live destination immediately before exclusive publication.
+/// Return false from `retire` to keep an already canonical destination.
 ///
 /// # Errors
 /// Any failure leaves recovery to the caller's durable install intent.
@@ -430,7 +431,7 @@ pub fn install_preserving(
     staging: &Path,
     live: &Path,
     materialized: &Materialized,
-    mut retire: impl FnMut(&str, &Path) -> io::Result<()>,
+    mut retire: impl FnMut(&str, &Path) -> io::Result<bool>,
 ) -> Result<(), ProjectionError> {
     install_using(
         staging,
@@ -439,7 +440,13 @@ pub fn install_preserving(
         durability::sync,
         |relative, from, to, _| {
             retire(relative, to)
-                .and_then(|()| publish_exclusive(from, to))
+                .and_then(|publish| {
+                    if publish {
+                        publish_exclusive(from, to)
+                    } else {
+                        Ok(())
+                    }
+                })
                 .map_err(|e| ProjectionError::io(to, &e))
         },
     )

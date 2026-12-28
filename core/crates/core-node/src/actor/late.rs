@@ -62,6 +62,17 @@ struct Snapshot {
     batches: Vec<core_store::EntryHash>,
 }
 
+impl Snapshot {
+    fn empty() -> Self {
+        Self {
+            epoch: 0,
+            manifest: Vec::new(),
+            memory: memory::Repositories::default(),
+            batches: Vec::new(),
+        }
+    }
+}
+
 fn sealed<S: Store + 'static>(
     inner: &Inner<S>,
     id: LogId,
@@ -172,8 +183,14 @@ impl<S: Store + 'static> Actor<S> {
             .backend_jobs
             .spawn(move || {
                 let pending = super::install_intent::pending(inner.store.as_ref(), id)?;
+                // Once the open is pending, missing or canonical paths may be
+                // our own partial publication. The installer compares each live
+                // destination against both baselines and retains the original.
+                if pending {
+                    return Ok(());
+                }
                 let Some(snapshot) =
-                    sealed(&inner, id, pending).map_err(|e| NodeError::Refused(e.to_string()))?
+                    sealed(&inner, id, false).map_err(|e| NodeError::Refused(e.to_string()))?
                 else {
                     return Ok(());
                 };

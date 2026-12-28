@@ -81,7 +81,13 @@ pub(super) fn install_pending<S: Store + 'static>(
     let backend = &inner.config.backend_dir;
     let judge = inner.judge();
     let log = AgentLog::new(log_id, &judge);
-    let mut displaced = super::late::Displaced::new(inner, log_id)?;
+    let displaced = super::late::Displaced::new(
+        inner,
+        log_id,
+        &hex::encode(intent.open.as_bytes()),
+        &materialized,
+        &intent.line,
+    )?;
     intent.finish(inner.store.as_ref(), &log, &inner.id, || {
         check_destinations(backend, &materialized)?;
         check_deleted(backend, &intent.line, &materialized, subagents)?;
@@ -90,9 +96,11 @@ pub(super) fn install_pending<S: Store + 'static>(
         })?;
         verify_files(backend, &materialized)?;
         check_deleted(backend, &intent.line, &materialized, subagents)?;
+        displaced
+            .finish()
+            .map_err(|e| NodeError::Refused(e.to_string()))?;
         Ok(())
     })?;
-    displaced.finish(&intent.line);
     inner.replication.touch(log_id);
     // A busy staging directory must not replay a completed installation.
     // The next materialization clears any leftover stage before use.
