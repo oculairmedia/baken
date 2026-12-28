@@ -23,8 +23,9 @@ class JoinedCronSessionTest {
     fun firstAndReplacementUsePinnedSession(): Unit = runTest {
         val bootstrap = root.resolve("membership").apply { writeText("ab".repeat(32) + "\n00\n") }
         val identity = "01".repeat(32)
-        ScratchWriter(root, bootstrap, identity)
-        val reservation = ScratchWriter.reserved(root, bootstrap, identity) {}
+        // The writer creates its own folder below root; the reservation must open that one.
+        val prepared = ScratchWriter(root, bootstrap, identity).backend.parentFile
+        val reservation = ScratchWriter.reserved(prepared, bootstrap, identity) {}
         val bindings = Bindings(backgroundScope, reservation.backend).apply { reserve(reservation, emptyMap()) }
         val fence = bindings.create().cronFence
         val sessions = mutableListOf<String>()
