@@ -1,6 +1,15 @@
 package ca.oculair.baken.data.node.managed
 
+import ca.oculair.baken.core.ffi.AddMemberRequest
 import ca.oculair.baken.core.ffi.GenesisRequest
+import ca.oculair.baken.core.ffi.MemberPreset
+import ca.oculair.baken.core.ffi.signAddMemberOp
+import ca.oculair.baken.data.controller.node.iroh.FilePairedPeerStore
+import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
+import ca.oculair.baken.data.controller.node.iroh.PairedPeer
+import ca.oculair.baken.data.node.core.enrollment.DesktopEnvelope
+import ca.oculair.baken.data.node.core.enrollment.DesktopReceipt
+import ca.oculair.baken.data.node.core.enrollment.DesktopSlot
 import ca.oculair.baken.core.ffi.SignedMembershipOp
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.core.ffi.signGenesisOp
@@ -64,6 +73,19 @@ internal class ManagedJoinMembershipTest {
     }
 
     @Test
+    fun verifiedLegacyImportKeepsSlotOccupied(): Unit = trial {
+        val peer = desktop().pins
+        installLegacy(peer)
+        val legacy = assertIs<ManagedSlotInventory.Legacy>(inventory())
+        val host = open()
+        host.importLegacy(legacy.peer, legacy.add)
+        assertEquals(ManagedSlotInventory.Known, inventory())
+        assertEquals("SLOT_OCCUPIED", assertFailsWith<JoinDenied> {
+            host.offer(desktop("third").pins, true, deviceRights)
+        }.outcome)
+    }
+
+    @Test
     fun callbackThreadDoesNotRunBlockingCoreReads(): Unit = trial {
         val thread = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "core-callback").apply { isDaemon = true } }
         try {
@@ -89,6 +111,18 @@ internal class ManagedJoinMembershipTest {
         val core = FakeCore(genesis, owner.core)
         fun open() = ManagedJoinMembership(core, owner, genesis.opId, { key.copyOf() }, { now }).openGenerationHost(root)
         fun desktop(dir: String = "desktop") = JoiningDevice.create(root.resolve(dir).apply { mkdir() }, owner, genesis.opId)
+        fun installLegacy(peer: DevicePins) {
+            val request = AddMemberRequest(genesis.opId, listOf(genesis.opId), peer.core, MemberPreset.DesktopNode, null, 0uL)
+            val add = signAddMemberOp(key, request)
+            val grant = PairedPeer(peer.shell, "desktop", 1L, setOf(IrohPeerCapabilities.ADMIN_FULL))
+            FilePairedPeerStore(root.resolve("peers.json").toPath()).save(grant)
+            DesktopSlot(root).create {
+                DesktopReceipt("invite", genesis.opId, "DESKTOP", peer.shell, 1L, peer.core, DesktopEnvelope(add), true)
+            }
+            runBlocking { core.publishIfHead(genesis.opId, add) }
+            core.members += peer.core
+        }
+
         fun inventory() = runBlocking { inspectManagedSlot(core, open(), root) }
     }
 
