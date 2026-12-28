@@ -153,3 +153,29 @@ async fn immediate_reverse_dial_after_member_rebind() {
 async fn iroh_id_only_reverse_dial_after_member_rebind() {
     reverse_dial_after_rebind(false).await;
 }
+
+#[tokio::test]
+async fn dials_with_dead_hint_in_either_position() {
+    let server = loopback(hold_open()).await;
+    // Keep the socket bound but silent, so the dead path cannot answer or be reused.
+    let silent = std::net::UdpSocket::bind("127.0.0.1:0").expect("bind silent socket");
+    for stale_first in [true, false] {
+        let client = loopback(Protocols::none()).await;
+        let mut target = server.addr();
+        let stale = silent.local_addr().expect("silent address");
+        if stale_first {
+            target.direct.insert(0, stale);
+        } else {
+            target.direct.push(stale);
+        }
+        tokio::time::timeout(
+            Duration::from_secs(3),
+            client.carrier().dial(&target, TEST_ALPN),
+        )
+        .await
+        .expect("dead hint must not block live hint")
+        .expect("dial live member");
+        client.shutdown().await;
+    }
+    server.shutdown().await;
+}

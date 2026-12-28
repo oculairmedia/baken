@@ -24,12 +24,43 @@ impl InboundAddrs {
     }
 }
 
+/// Both hints refer to the same member. Iroh takes one relay and a set of direct paths.
+pub(super) fn merge_hints(learned: NodeAddr, supplied: NodeAddr) -> NodeAddr {
+    debug_assert_eq!(learned.id, supplied.id);
+    let mut seen = std::collections::BTreeSet::new();
+    let direct = learned
+        .direct
+        .into_iter()
+        .chain(supplied.direct)
+        .filter(|addr| seen.insert(*addr))
+        .collect();
+    NodeAddr {
+        id: learned.id,
+        direct,
+        relay: learned.relay.or(supplied.relay),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn id(seed: u8) -> NodeId {
         core_proto::crypto::NodeKey::from_seed(&[seed; 32]).node_id()
+    }
+
+    #[test]
+    fn merges_hints_without_duplicates() {
+        let a = "127.0.0.1:41001".parse().unwrap();
+        let b = "127.0.0.1:41002".parse().unwrap();
+        let mut learned = NodeAddr::new(id(1)).with_direct(a).with_direct(a);
+        let mut supplied = NodeAddr::new(id(1)).with_direct(b).with_direct(a);
+        supplied.relay = Some("supplied".into());
+        let combined = merge_hints(learned.clone(), supplied.clone());
+        assert_eq!(combined.direct, vec![a, b]);
+        assert_eq!(combined.relay, supplied.relay);
+        learned.relay = Some("learned".into());
+        assert_eq!(merge_hints(learned.clone(), supplied).relay, learned.relay);
     }
 
     #[test]
