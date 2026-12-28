@@ -1,12 +1,5 @@
 package ca.oculair.baken.data.transport.iroh
 
-import ca.oculair.baken.data.controller.node.iroh.IrohNodeProtocolHandler
-import ca.oculair.baken.data.node.carrier.iroh.HolderLink
-import ca.oculair.baken.data.node.carrier.iroh.dialIrohHolderLink
-import ca.oculair.baken.data.transport.identity.TransportPeerId
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
 import ca.oculair.baken.data.node.carrier.iroh.dialIrohDeviceJoin
 import ca.oculair.baken.data.node.carrier.iroh.useIrohDeviceJoin
@@ -111,35 +104,4 @@ internal class JoinLoopback private constructor(private val endpoint: Endpoint) 
             return try { block(JoinLoopback(endpoint)) } finally { withContext(NonCancellable) { endpoint.release() } }
         }
     }
-}
-
-internal suspend fun withHolderLoopback(
-    handler: IrohNodeProtocolHandler,
-    serverKey: ByteArray,
-    clientKey: ByteArray,
-    peer: TransportPeerId,
-    serve: suspend (HolderLink) -> Unit,
-    exercise: suspend () -> Unit,
-) = coroutineScope {
-    val server = bindLoopbackEndpoint(listOf(handler.alpn), serverKey)
-    try {
-        val client = bindLoopbackEndpoint(secretKey = clientKey)
-        try {
-            val incoming = launch { handler.accept(checkNotNull(server.acceptNext()).accept().connect(), peer) }
-            val outgoing = launch {
-                EndpointAddr(server.id(), null, server.boundSockets().filter { it.startsWith("127.0.0.1:") }).use {
-                    dialIrohHolderLink(client, it, serve)
-                }
-            }
-            try {
-                exercise()
-            } finally {
-                withContext(NonCancellable) {
-                    outgoing.cancel()
-                    incoming.cancelAndJoin()
-                    outgoing.join()
-                }
-            }
-        } finally { withContext(NonCancellable) { client.release() } }
-    } finally { withContext(NonCancellable) { server.release() } }
 }
