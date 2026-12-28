@@ -57,11 +57,26 @@ function readSync4(...args) { const n = readSyncRaw(...args); bytes += n; reads+
   };
   await measure("A first", () => mod.validateUnreadTranscriptHead(path, fileBytes, storageDir, folder, []));
   const again = await measure("A repeat", () => mod.validateUnreadTranscriptHead(path, fileBytes, storageDir, folder, []));
-  assert.equal(again.bytes, fileBytes);
+  assert.ok(again.bytes <= 8192);
   const store = new mod.LocalStore(agent_id, { storageDir, seedDefaultAgent: false });
   const backend = Object.create(mod.LocalBackend.prototype);
   backend.listConversationMessages = (id: string, query: object) => store.listConversationMessages(id, query);
   const unknown = await measure("B unknown", () => mod.listConversationMessagePage(backend, id, { agent_id, order: "desc", limit: 10, before: "absent" }));
   assert.ok(unknown.bytes >= fileBytes);
+  const cached = await measure("B repeat", () => mod.listConversationMessagePage(backend, id, { agent_id, order: "desc", limit: 10, before: "absent" }));
+  assert.deepEqual(cached.result, unknown.result);
+  assert.ok(cached.bytes < fileBytes / 4);
+  const extra = JSON.stringify({type: "message", id: "new-entry", parentId: `entry-${peak - 1}`,
+    timestamp: "2024-01-01T00:00:00.000Z", message: { id: "new-message", role: "user", timestamp: 1704067200000,
+      content: [{type: "text", text: "new"}] }}) + "\n";
+  fs.appendFileSync(path, extra);
+  const appended = await measure("A append", () => mod.validateUnreadTranscriptHead(path, fileBytes + Buffer.byteLength(extra), storageDir, folder, []));
+  assert.ok(appended.bytes <= 8192 + Buffer.byteLength(extra));
+  fs.truncateSync(path, fileBytes);
+  const truncated = await measure("A truncate", () => mod.validateUnreadTranscriptHead(path, fileBytes, storageDir, folder, []));
+  assert.ok(truncated.bytes >= fileBytes);
+  fs.writeFileSync(path + ".replacement", '{"parts":[]}\n');
+  fs.renameSync(path + ".replacement", path);
+  assert.throws(() => mod.validateUnreadTranscriptHead(path, fs.statSync(path).size, storageDir, folder, []), /repair/i);
   t.diagnostic(`unknown cursor: ${unknown.result.messages.length} messages, hasMore=${unknown.result.hasMore}`);
 });
