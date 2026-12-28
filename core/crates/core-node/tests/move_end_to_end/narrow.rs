@@ -112,6 +112,22 @@ async fn transfer(from: &TestNode, to: &TestNode, agent: &AgentId, epoch: u64) {
     assert_eq!(record.epoch.claimant, to.node.id());
 }
 
+fn projection_fixture() -> (FixtureStore, BTreeSet<String>) {
+    let fixture: Value = serde_json::from_str(
+        &std::fs::read_to_string(contract_path("projection/projection-v1-store.json"))
+            .expect("fixture"),
+    )
+    .expect("json");
+    let store = FixtureStore::from_json(&fixture);
+    let never: BTreeSet<String> = fixture["never_exported"]
+        .as_array()
+        .expect("list")
+        .iter()
+        .map(|p| expand(p.as_str().expect("path"), &store.agent))
+        .collect();
+    (store, never)
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn three_rights_round_trip() {
     let ops = admission();
@@ -137,18 +153,7 @@ async fn three_rights_round_trip() {
             &cap_set(&["store", "node.replicate", "node.execute"])
         );
     }
-    let fixture: Value = serde_json::from_str(
-        &std::fs::read_to_string(contract_path("projection/projection-v1-store.json"))
-            .expect("fixture"),
-    )
-    .expect("json");
-    let store = FixtureStore::from_json(&fixture);
-    let never: BTreeSet<String> = fixture["never_exported"]
-        .as_array()
-        .expect("list")
-        .iter()
-        .map(|p| expand(p.as_str().expect("path"), &store.agent))
-        .collect();
+    let (store, never) = projection_fixture();
     let agent = AgentId::new(store.agent.clone());
 
     // Node A holds the agent: letta-code's store is on its disk; genesis exports it.

@@ -524,7 +524,7 @@ async fn restart_source_with_listener(stage: SourceRestart) {
     } else {
         1
     };
-    observe_restart(&a, &b, &agent, winner, (winner == 1).then_some(1)).await;
+    observe_restart([&a, &b], &agent, winner, (winner == 1).then_some(1)).await;
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
@@ -551,18 +551,12 @@ async fn local_placement_restart_opened_target_before_serving() {
 
     let a = cluster.start(1, Some(source)).await;
     let b = cluster.start(2, Some(target)).await;
-    observe_restart(&a, &b, &agent, 2, Some(2)).await;
+    observe_restart([&a, &b], &agent, 2, Some(2)).await;
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
 
-async fn observe_restart(
-    a: &TestNode,
-    b: &TestNode,
-    agent: &AgentId,
-    winner: u8,
-    probing: Option<u8>,
-) {
+async fn observe_restart([a, b]: [&TestNode; 2], agent: &AgentId, winner: u8, probing: Option<u8>) {
     let mut source = a.node.subscribe_local_placements().expect("source stream");
     let mut target = b.node.subscribe_local_placements().expect("target stream");
     let mut rows = [

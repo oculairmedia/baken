@@ -1916,6 +1916,13 @@ async fn replay_is_available_before_a_restarting_holder_can_write() {
     restarted.node.shutdown().await;
 }
 
+async fn next_placement_snapshot(
+    views: &mut core_node::LocalPlacementSubscription<MemoryStore>,
+    label: &str,
+) -> Vec<core_node::LocalPlacement> {
+    views.next().await.expect("open stream").expect(label)
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_placement_stream_fences_restarted_sealed_source() {
     let temp = tempfile::tempdir().expect("tempdir");
@@ -1930,18 +1937,10 @@ async fn local_placement_stream_fences_restarted_sealed_source() {
     let b = cluster.start(2, Some(target)).await;
     let mut source_views = a.node.subscribe_local_placements().expect("source stream");
     let mut target_views = b.node.subscribe_local_placements().expect("target stream");
-    let first = source_views
-        .next()
-        .await
-        .expect("open stream")
-        .expect("source snapshot");
+    let first = next_placement_snapshot(&mut source_views, "source snapshot").await;
     assert_eq!(first.len(), 1);
     assert_eq!(first[0].gate, Some(Gate::NotHolder));
-    let first = target_views
-        .next()
-        .await
-        .expect("open stream")
-        .expect("target snapshot");
+    let first = next_placement_snapshot(&mut target_views, "target snapshot").await;
     assert_eq!(first.len(), 1);
     assert!(first[0].recovering);
     assert_eq!(first[0].gate, Some(Gate::NotHolder));
@@ -1949,11 +1948,7 @@ async fn local_placement_stream_fences_restarted_sealed_source() {
     connect(&b, &a).await;
     tokio::time::timeout(Duration::from_secs(20), async {
         loop {
-            let rows = target_views
-                .next()
-                .await
-                .expect("open stream")
-                .expect("snapshot");
+            let rows = next_placement_snapshot(&mut target_views, "snapshot").await;
             if rows
                 .iter()
                 .any(|row| !row.recovering && row.gate == Some(Gate::Active))
@@ -1962,11 +1957,7 @@ async fn local_placement_stream_fences_restarted_sealed_source() {
             }
         }
         loop {
-            let rows = source_views
-                .next()
-                .await
-                .expect("open stream")
-                .expect("snapshot");
+            let rows = next_placement_snapshot(&mut source_views, "snapshot").await;
             assert!(rows.iter().all(|row| row.gate != Some(Gate::Active)));
             if rows.iter().any(|row| {
                 row.record

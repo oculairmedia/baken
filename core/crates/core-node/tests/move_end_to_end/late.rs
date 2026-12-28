@@ -169,14 +169,9 @@ enum MemoryEdit {
     Dirty,
 }
 
-async fn memory_return(edit: MemoryEdit) {
+fn prepare_memory_refs(repo: &std::path::Path, edit: &MemoryEdit) {
     use core_projection::GitBackend as _;
-    let tmp = tempfile::tempdir().expect("temp");
-    let (a, b, agent, options) = holder_with_a_turn_in_flight(tmp.path()).await;
-    let repo = layout::checked_memory_repo(&a.backend, agent.as_str())
-        .expect("repo")
-        .expect("memory");
-    let refs = Gitoxide.refs(&repo).expect("refs");
+    let refs = Gitoxide.refs(repo).expect("refs");
     let main = &refs
         .refs
         .iter()
@@ -185,9 +180,19 @@ async fn memory_return(edit: MemoryEdit) {
         .1;
     if matches!(edit, MemoryEdit::DeleteBranch) {
         Gitoxide
-            .set_refs(&repo, &[("refs/heads/spare".into(), main.clone())], None)
+            .set_refs(repo, &[("refs/heads/spare".into(), main.clone())], None)
             .expect("branch");
     }
+}
+
+async fn memory_return(edit: MemoryEdit) {
+    use core_projection::GitBackend as _;
+    let tmp = tempfile::tempdir().expect("temp");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(tmp.path()).await;
+    let repo = layout::checked_memory_repo(&a.backend, agent.as_str())
+        .expect("repo")
+        .expect("memory");
+    prepare_memory_refs(&repo, &edit);
     a.host.finish_turn();
     a.node
         .agent(&agent)
