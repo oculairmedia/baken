@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.managed
 
 import ca.oculair.baken.core.ffi.MemberStatus
+import ca.oculair.baken.core.ffi.MembershipHeadInsert
 import ca.oculair.baken.core.ffi.SignedMembershipOp
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.device.DevicePins
@@ -25,8 +26,9 @@ internal class ManagedJoinHandle(private val node: CoreNodeHandle) : ManagedJoin
     override suspend fun activeMembers() = node.membership().members
         .filter { it.status == MemberStatus.ACTIVE }.map { it.nodeId }.toSet()
 
-    override suspend fun publishIfHead(expected: String, op: SignedMembershipOp): Unit =
-        error("Conditional membership publication is not supported by this core")
+    override suspend fun publishIfHead(expected: String, op: SignedMembershipOp) {
+        demand(node.addMembershipOpAtHead(expected, op.envelope) != MembershipHeadInsert.CONFLICT)
+    }
 }
 
 /** Keep only a key loader, and use one host per exclusively owned root. */
