@@ -21,6 +21,26 @@ internal object ServiceAddress {
         return uri.scheme == HTTPS || isLoopback(uri.host)
     }
 
+    /** Joined desktop only: plain HTTP sends the key unencrypted across this network. */
+    fun permitsJoinedGateway(baseUrl: String): Boolean {
+        val uri = parse(baseUrl) ?: return false
+        return uri.scheme == HTTPS || isLoopback(uri.host) || isPrivate(uri.host)
+    }
+
+    private fun isPrivate(host: String): Boolean {
+        // URI has already validated the bracketed IPv6 literal. Exclude scope identifiers.
+        if (host.startsWith("[")) return '%' !in host && ULA.containsMatchIn(host)
+        val octets = ipv4Octets(host) ?: return false
+        return when (octets.first()) {
+            10 -> true
+            172 -> octets[1] in 16..31
+            192 -> octets[1] == 168
+            else -> false
+        }
+    }
+
+    private val ULA = Regex("""^\[f[cd][0-9a-f]{2}:""", RegexOption.IGNORE_CASE)
+
     private fun parse(baseUrl: String): URI? {
         if (baseUrl.isEmpty() || baseUrl.any { it.isWhitespace() }) return null
         val uri = runCatching { URI(baseUrl) }.getOrNull() ?: return null

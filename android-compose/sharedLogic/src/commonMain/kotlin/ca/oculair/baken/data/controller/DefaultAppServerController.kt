@@ -138,7 +138,10 @@ class DefaultAppServerController(
      */
     private fun attachQueueObserver() {
         controllerScope.launch {
-            client.events.collect { received -> turnEngine.observeQueueFrame(received.frame) }
+            client.events.collect { received ->
+                turnEngine.hostActivity.observe(received)
+                turnEngine.observeQueueFrame(received.frame)
+            }
         }
     }
 
@@ -536,7 +539,7 @@ class DefaultAppServerController(
         val priorGeneration = connectionGeneration.value
         // by4vm.55: carried BEFORE the advance, so no frame sees a surviving lease as superseded.
         if (turnsSurviveReconnect) turnEngine.carryActiveLeasesInto(priorGeneration + 1)
-        connectionGeneration.incrementAndGet()
+        turnEngine.hostActivity.reset(connectionGeneration.incrementAndGet())
         eventRouter.inboundControlRegistry().failGeneration(priorGeneration)
         runtimeMutex.withLock {
             // Canonical runtime scopes are generation-local: every cached scope

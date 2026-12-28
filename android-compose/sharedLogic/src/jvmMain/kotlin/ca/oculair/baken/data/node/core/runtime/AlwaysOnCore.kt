@@ -4,6 +4,7 @@ import ca.oculair.baken.core.ffi.MemberStatus
 import ca.oculair.baken.core.ffi.NodeClass
 import ca.oculair.baken.data.controller.DefaultAppServerController
 import ca.oculair.baken.data.controller.node.iroh.FileIrohSecretKeyStore
+import ca.oculair.baken.data.controller.node.iroh.IrohSecretKeyStore
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.NodeComposition
 import ca.oculair.baken.data.node.core.BakenCoreNative
@@ -115,6 +116,7 @@ class AlwaysOnCore internal constructor(
         val node = checkNotNull(activation.node.value)
         val self = node.address().nodeId
         val peer = parsePeerAddress(peerText)
+        config.joined?.verify(self, peer.nodeId)
         require(peer.nodeId != self)
         if (config.directOnly && peer.relay != null) {
             require(peer.direct.isNotEmpty()) { "Direct-only mode needs an address for this relay peer" }
@@ -152,6 +154,16 @@ class AlwaysOnCore internal constructor(
         val engine = controller.turnEngine
         engine.placementRefusal = { id -> placement.admission(AgentId(id)).refusalFields() }
         ledger = turns.install(EngineTurnLedger(engine))
+        activate()
+    }
+
+    internal suspend fun startJoined(): ca.oculair.baken.data.node.core.CoreNodeHandle {
+        check(network?.joined != null && ledger == null)
+        activate()
+        return checkNotNull(activation.node.value)
+    }
+
+    private suspend fun activate() {
         activation.start()
         val started = try {
             withTimeoutOrNull(START_TIMEOUT_MS) { activation.node.first { it != null } }
@@ -210,19 +222,32 @@ private class HostLaunch(
     private val signals: PlatformSignals,
     val network: HeadlessCoreNetwork?,
 ) {
+    private fun endpointKeys(): IrohSecretKeyStore {
+        val config = network ?: return FileIrohSecretKeyStore(directory.resolve("iroh-core.key").path)
+        val pins = config.joined ?: return FileIrohSecretKeyStore(config.endpointKey.path).forCoreEndpoint(true)
+        return IrohSecretKeyStore {
+            check(pins.current())
+            pins.key().also { require(it.size == 32) }
+        }
+    }
+
     fun activation(scope: CoroutineScope, runtime: CoreNodeRuntime): CoreNodeActivation {
+        if (network?.joined != null) {
+            check(runtime.scratch != null)
+            runtime.deferJoinedStart()
+        }
         runtime.scratch?.let { writer ->
-            require(network?.membership == writer.membership && network.directOnly && directory == writer.store)
+            require(network?.membership == writer.membership && (network.directOnly || network.joined != null) &&
+                directory == writer.store)
         }
         return CoreNodeActivation(
             scope,
-            network?.let { FileIrohSecretKeyStore(it.endpointKey.path).forCoreEndpoint(true) }
-                ?: FileIrohSecretKeyStore(directory.resolve("iroh-core.key").path),
+            endpointKeys(),
             CoreNodeActivationConfig(
                 directory,
                 BakenCoreNative(
                     CoreNodeSpec(NodeClass.ALWAYS_ON, "headless", 1u, signals, runtime),
-                    bindAddress = network?.bind ?: "127.0.0.1:0",
+                    bindAddress = if (network?.joinedLoopback == true) "127.0.0.1:0" else network?.bind ?: "127.0.0.1:0",
                     locateLibrary = { library.takeIf(File::isFile) },
                     relays = if (network?.directOnly == true) listOf("none") else emptyList(),
                     bootstrap = network?.membership,
