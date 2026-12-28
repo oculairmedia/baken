@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.node.joinwriter
 
 import ca.oculair.baken.core.ffi.ModelProfileBinding
-import ca.oculair.baken.data.controller.node.iroh.servicecredentials.ServiceAddress
+import ca.oculair.baken.data.controller.node.iroh.servicecredentials.permitsJoinedGateway
 import ca.oculair.baken.data.node.core.runtime.RuntimeModelProfiles
 import ca.oculair.baken.data.node.core.runtime.RuntimeProfileFiles
 import ca.oculair.baken.data.node.core.runtime.smallJsonObject
@@ -34,7 +34,7 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
     @Synchronized
     fun installGateway(url: String, key: String) {
         check(owned)
-        require(ServiceAddress.permitsJoinedGateway(url))
+        require(permitsJoinedGateway(url))
         require(key.isNotBlank() && key.none { it == '\r' || it == '\n' || it == '\u0000' })
         val config = path.resolve("gateway")
         prepareEntry(config, Files.getOwner(path), directory = false, create = true)
@@ -93,7 +93,7 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         verify(config, Files.getOwner(path), directory = false)
         val lines = Files.readAllLines(config)
         require(lines.size == 2 && lines.last().isNotBlank() && lines.none { '\u0000' in it })
-        require(ServiceAddress.permitsJoinedGateway(lines.first()))
+        require(permitsJoinedGateway(lines.first()))
         return mapOf(
             "OPENAI_BASE_URL" to lines.first(),
             "OPENAI_API_KEY" to lines.last(),
