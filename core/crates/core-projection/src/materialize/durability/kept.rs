@@ -1,4 +1,4 @@
-use super::*;
+use super::{Path, ProjectionError, WalkDir, linked, sync};
 
 /// A canonical match may be an earlier install interrupted before its sync.
 /// Walk the actual live repository, whose packed layout may differ from staging.

@@ -1,4 +1,4 @@
-use super::*;
+use super::{Inner, LogId, Node, Store};
 
 impl<S: Store + 'static> Inner<S> {
     pub(crate) fn watch_recovery(&self, log_id: LogId, now: u64) -> u64 {

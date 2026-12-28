@@ -220,7 +220,7 @@ impl<S: Store + 'static> Actor<S> {
             TargetAction::Materialize { checkpoint } => Some(
                 self.materialize_staging(checkpoint)
                     .await
-                    .unwrap_or_else(staging_failed),
+                    .unwrap_or_else(|error| staging_failed(&error)),
             ),
             TargetAction::SendVerified(checkpoint) => {
                 self.inner
@@ -390,10 +390,10 @@ fn seal_links_checkpoint(
     same_position && follows
 }
 
-fn staging_failed(error: NodeError) -> TargetEvent {
+fn staging_failed(error: &NodeError) -> TargetEvent {
     // No comparison ran: distinguish this from a real mismatch locally,
     // without forwarding platform paths or raw error text to the peer.
-    let category = match &error {
+    let category = match error {
         NodeError::Projection(core_projection::ProjectionError::Git(_)) => "git",
         NodeError::Projection(core_projection::ProjectionError::Io(_)) => "io",
         NodeError::Projection(_) => "projection",
