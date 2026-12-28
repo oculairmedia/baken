@@ -108,11 +108,17 @@ internal class JoinedDesktop(
     fun snapshot() = session.snapshot()
     internal fun heldAgents() = session.heldAgents
 
-    suspend fun close() {
-        if (::session.isInitialized) session.close()
-        watches.forEach { it.cancelAndJoin() }
-        if (::core.isInitialized) core.shutdown()
-        root.close()
+    suspend fun close(releaseRoot: Boolean = true) {
+        try {
+            if (::session.isInitialized) session.close()
+        } finally {
+            try {
+                watches.forEach { it.cancelAndJoin() }
+            } finally {
+                if (::core.isInitialized) core.shutdown()
+            }
+        }
+        if (releaseRoot) root.close()
     }
 }
 

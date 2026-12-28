@@ -128,13 +128,13 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
             val parent = home.toRealPath()
             val root = parent.resolve(".baken-joined")
             val user = parent.fileSystem.userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
-            check(owners.add(root))
+            check(owners.add(root)) { "Joined root is already locked" }
             return runCatching {
                 prepare(root, user, create)
                 val file = root.resolve("writer.lock")
                 prepareEntry(file, user, directory = false, create = create)
                 val channel = FileChannel.open(file, WRITE, NOFOLLOW_LINKS)
-                runCatching { JoinedRoot(root, checkNotNull(channel.tryLock())) }.onFailure { channel.close() }.getOrThrow()
+                runCatching { JoinedRoot(root, checkNotNull(channel.tryLock()) { "Joined root is already locked" }) }.onFailure { channel.close() }.getOrThrow()
             }.onFailure { owners.remove(root) }.getOrThrow()
         }
 
