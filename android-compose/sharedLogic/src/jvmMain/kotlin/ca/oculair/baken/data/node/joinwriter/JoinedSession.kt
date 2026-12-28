@@ -2,6 +2,10 @@ package ca.oculair.baken.data.node.joinwriter
 
 import ca.oculair.baken.core.ffi.LocalPlacement
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.carrier.HolderTurnFrame
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import ca.oculair.baken.data.node.core.TurnLedgerRegistry
 import ca.oculair.baken.data.node.core.runtime.CoreRuntimeInfo
 import ca.oculair.baken.data.node.info.RuntimePatchStatusFileSource
@@ -27,6 +31,33 @@ internal class JoinedSession(
     private val placement = JoinedPlacementState()
     private var draining = false
     private val retry = JoinedRetry(clockMs)
+
+    private val turns = ConcurrentHashMap<AgentId, CountDownLatch>()
+    private var turnWatch: AutoCloseable? = null
+    internal val turnExecutor = JoinedTurnExecutor(this)
+
+    internal fun turnBusy(agent: AgentId): Boolean = turns.containsKey(agent)
+
+    @Synchronized
+    internal fun reserveTurn(request: HolderTurnFrame.Request): JoinedTurnAdmission {
+        if (!eligible || !placement.authorizes(request)) return request.refuse("placement unavailable")
+        val child = writer.turnChild() ?: return request.refuse("child unavailable")
+        val journal = child.holderTurns ?: return request.refuse("child unavailable")
+        return try {
+            journal.replay(request.id)?.let { return JoinedTurnAdmission.Rejected(it) }
+            if (request.agent in turns) return request.refuse("busy")
+            journal.reserve(request.id)?.let { return JoinedTurnAdmission.Rejected(it) }
+            turns[request.agent] = CountDownLatch(1)
+            JoinedTurnAdmission.Reserved(child, journal)
+        } catch (_: Exception) {
+            request.refuse("request store unavailable")
+        }
+    }
+
+    @Synchronized
+    internal fun releaseTurn(agent: AgentId) {
+        turns.remove(agent)?.countDown()
+    }
 
     internal val heldAgents: Set<AgentId> get() = placement.held
 
@@ -100,17 +131,19 @@ internal class JoinedSession(
         held: () -> Set<AgentId> = { emptySet() },
         autonomousBusy: (AgentId) -> Boolean = { false },
     ) {
+        turnWatch?.close()
+        turnWatch = registry.watchChild(::turnBusy)
         idle = { agent ->
             held().none { it != agent && (registry.inFlight(it).isNotEmpty() || registry.serverBusy(it) || autonomousBusy(it)) }
         }
-        registry.fenceBeforeCheckpoint({ paused }, idle, ::stop)
+        registry.fenceBeforeCheckpoint({ paused }, { !turnBusy(it) && idle(it) }, ::stop)
     }
 
     internal val moving get() = move != null
     private val paused get() = moving
 
     private fun stop(agent: AgentId) {
-        val pending = synchronized(this) {
+        val (pending, active) = synchronized(this) {
             check(!draining && (move == null || move?.agent == agent)) { "another move is draining the writer" }
             val prior = move
             move = Move(agent)
@@ -119,9 +152,13 @@ internal class JoinedSession(
                 error("another held agent still has a running turn")
             }
             draining = true
-            writer.cancelStart()
+            writer.cancelStart() to turns.values.toList()
         }
         try {
+            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CHECKPOINT_TIMEOUT_MS)
+            active.forEach {
+                check(it.await(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) { "joined turn did not finish before checkpoint" }
+            }
             writer.drain(pending, CHECKPOINT_TIMEOUT_MS)
         } finally {
             synchronized(this) { draining = false }
@@ -181,7 +218,11 @@ internal class JoinedSession(
             closed = true
             writer.cancelStart()
         }
-        writer.close()
+        try {
+            writer.close()
+        } finally {
+            turnWatch?.close()
+        }
     }
 
     private companion object {

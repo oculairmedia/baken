@@ -1,10 +1,14 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.MILLISECONDS
 
 internal interface JoinedChild : AutoCloseable {
     val isAlive: Boolean
+    val holderTurns: JoinedTurnJournal? get() = null
+    suspend fun runTurn(request: HolderTurnFrame.Request, accepted: suspend () -> Unit): List<HolderTurnFrame> =
+        listOf(HolderTurnFrame.Failed(request.id, "child unavailable"))
 }
 
 internal class JoinedWriter(
@@ -35,6 +39,8 @@ internal class JoinedWriter(
     @Volatile private var retired = false
     private val shutdown = Any()
     @Volatile private var needsStop = false
+
+    fun turnChild(): JoinedChild? = (child as? JoinedChild)?.takeIf { !needsStop && it.isAlive }
 
     fun snapshot(): Facts {
         val process = child

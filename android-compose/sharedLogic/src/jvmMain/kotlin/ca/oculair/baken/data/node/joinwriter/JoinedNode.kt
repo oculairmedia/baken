@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.core.TurnLedgerRegistry
 import java.io.File
 import java.net.InetSocketAddress
@@ -45,13 +46,22 @@ internal class JoinedNode(private val root: JoinedRoot, private val node: File, 
         val client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
             .proxy(HttpClient.Builder.NO_PROXY).build()
         waitReady(client, job, port, deadline)
-        val activity = JoinedActivity(root.backend, client, URI("ws://127.0.0.1:$port/ws"), token, job::alive)
+        val uri = URI("ws://127.0.0.1:$port/ws")
+        val activity = JoinedActivity(root.backend, client, uri, token, job::alive)
+        val turns = JoinedTurnConnection { listener ->
+            client.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10))
+                .header("Authorization", "Bearer $token").buildAsync(uri, listener)
+        }
         val watch = runCatching {
             activity.start(deadline)
             registry.watchChild { activity.busy(it.value) }
         }.onFailure { activity.close() }.getOrThrow()
         return object : JoinedChild {
             override val isAlive get() = job.alive()
+            override val holderTurns = root.holderTurns
+            override suspend fun runTurn(request: HolderTurnFrame.Request, accepted: suspend () -> Unit) =
+                turns.run(request, accepted) { it.replace(token, "[redacted]") }
+
             override fun close() {
                 try {
                     job.close()

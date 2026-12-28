@@ -1,0 +1,47 @@
+package ca.oculair.baken.data.node.joinwriter
+
+import ca.oculair.baken.data.node.carrier.HolderTurnFrame
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+internal sealed interface JoinedTurnAdmission {
+    data class Rejected(val frame: HolderTurnFrame) : JoinedTurnAdmission
+    data class Reserved(val child: JoinedChild, val journal: JoinedTurnJournal) : JoinedTurnAdmission
+}
+
+internal fun HolderTurnFrame.Request.refuse(reason: String) =
+    JoinedTurnAdmission.Rejected(HolderTurnFrame.Refused(id, reason))
+
+internal class JoinedTurnExecutor(private val session: JoinedSession) {
+    suspend fun execute(request: HolderTurnFrame.Request, emit: suspend (HolderTurnFrame) -> Unit) {
+        when (val admission = session.reserveTurn(request)) {
+            is JoinedTurnAdmission.Rejected -> emit(admission.frame)
+            is JoinedTurnAdmission.Reserved -> executeReserved(request, admission, emit)
+        }
+    }
+
+    private suspend fun executeReserved(
+        request: HolderTurnFrame.Request,
+        admission: JoinedTurnAdmission.Reserved,
+        emit: suspend (HolderTurnFrame) -> Unit,
+    ) {
+        try {
+            val frames = admission.child.runTurn(request) { emit(HolderTurnFrame.Accepted(request.id)) }
+            val terminal = store(admission.journal, frames.last())
+            frames.dropLast(1).forEach { emit(it) }
+            emit(terminal)
+        } finally {
+            session.releaseTurn(request.agent)
+        }
+    }
+
+    private suspend fun store(journal: JoinedTurnJournal, terminal: HolderTurnFrame): HolderTurnFrame = try {
+        withContext(Dispatchers.IO) { journal.finish(terminal) }
+        terminal
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        HolderTurnFrame.Failed(terminal.id, "unknown outcome")
+    }
+}

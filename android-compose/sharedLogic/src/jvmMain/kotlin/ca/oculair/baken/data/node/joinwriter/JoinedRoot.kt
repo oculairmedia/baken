@@ -28,6 +28,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.json.JsonObject
 
 internal class JoinedRoot private constructor(val path: Path, private val lock: FileLock) : AutoCloseable {
+    internal val holderTurns = JoinedTurnJournal(path)
     val owned get() = lock.isValid
     val home = path.resolve("home")
     val temp = path.resolve("temp")

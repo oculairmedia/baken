@@ -70,6 +70,26 @@ function observe(socket) {
     fs.writeFileSync(backend(`answered-${runtime.conversation_id}`), '');
   };
   readCommands(socket, command => {
+    if (command.type === 'input') {
+      const {runtime, request_id} = command;
+      fs.appendFileSync(backend('submitted'), `${request_id}\n`);
+      send('input_accepted', runtime, {request_id, accepted:true});
+      const delta = value => send('stream_delta', runtime, {delta:value});
+      delta({message_type:'assistant_message', content:'Hello '});
+      if (marked('turn-crash')) return socket.destroy();
+      const finish = () => {
+        delta({message_type:'assistant_message', content:marked('echo-token') ? token : 'world'});
+        delta({message_type:'stop_reason', stop_reason:marked('turn-approval') ? 'requires_approval' : 'end_turn'});
+      };
+      if (!marked('hold-turn')) return finish();
+      const wait = setInterval(() => {
+        if (marked('hold-turn')) return;
+        clearInterval(wait);
+        finish();
+      }, 25);
+      socket.once('close', () => clearInterval(wait));
+      return;
+    }
     if (command.type !== 'sync') return;
     const id = command.runtime.conversation_id;
     fs.writeFileSync(backend(`requested-${id}`), '');
