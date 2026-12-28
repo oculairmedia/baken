@@ -292,3 +292,25 @@ async fn an_old_node_drops_the_check_and_reads_unconfirmed() {
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn move_request_cannot_name_a_different_target() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, network) = holder_and_member(temp.path()).await;
+    let carrier = network.carrier(VerifiedPeer::Node(a.node.id()));
+    send_one(
+        &carrier,
+        &NodeAddr::new(a.node.id()),
+        PLACE_ALPN,
+        encode_place(&PlaceMessage::MoveRequest {
+            log_id: core_log::hashes::log_id(&agent),
+            target: b.node.id(),
+        }),
+    )
+    .await
+    .expect("delivered");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
