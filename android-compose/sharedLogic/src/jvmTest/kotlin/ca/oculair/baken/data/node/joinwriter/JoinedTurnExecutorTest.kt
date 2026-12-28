@@ -54,6 +54,13 @@ class JoinedTurnExecutorTest {
     }
 
     @Test
+    fun bothDefaultAliasesReachTheSameChildChat() = fixture { f ->
+        f.execute()
+        f.execute(request.copy(id = RequestId("alias"), conversation = ConversationId("conv-default-a")))
+        assertEquals(listOf("default", "default"), f.backend.resolve("submitted-conversations").readLines())
+    }
+
+    @Test
     fun wrongClaimantEpochAndOpenMoveNeverSubmit() = fixture { f ->
         val refused = listOf(HolderTurnFrame.Refused(request.id, "placement unavailable"))
         assertEquals(refused, f.execute(request.copy(claimant = CoreNodeId("b".repeat(64)))))

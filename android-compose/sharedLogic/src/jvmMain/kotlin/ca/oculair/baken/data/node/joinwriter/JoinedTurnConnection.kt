@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.model.IdFormats
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.carrier.holderTurnAnswer
 import ca.oculair.baken.data.runtime.admitsParentStreamDelta
@@ -81,12 +82,15 @@ internal class JoinedTurnConnection(private val connect: (JoinedSocket) -> Compl
 }
 
 private fun HolderTurnFrame.Request.input() = AppServerCommand.Input(
-    runtime = AppServerRuntimeScope(agentId = agent.value, conversationId = conversation.value),
+    runtime = AppServerRuntimeScope(agentId = agent.value, conversationId = childConversation()),
     payload = AppServerInputPayload.CreateMessage(
         messages = listOf(AppServerInputMessage.userText(text, id.value)),
     ),
     requestId = id.value,
 )
+
+private fun HolderTurnFrame.Request.childConversation(): String =
+    if (IdFormats.isDefaultConversation(conversation.value)) IdFormats.DEFAULT_CONVERSATION_ID else conversation.value
 
 private fun HolderTurnFrame.Request.failed(reason: String) = listOf(HolderTurnFrame.Failed(id, reason))
 

@@ -110,7 +110,7 @@ internal class ManagedDeviceControl(
             ?: return refused("holder not connected")
         val turns = holderTurns ?: return refused("holder not connected")
         val request = HolderTurnFrame.Request(RequestId(UUID.randomUUID().toString()), agent,
-            ConversationId(IdFormats.defaultConversationIdFor(id)), placement.epochN, CoreNodeId(placement.epochClaimant), text)
+            ConversationId(IdFormats.DEFAULT_CONVERSATION_ID), placement.epochN, CoreNodeId(placement.epochClaimant), text)
         return when (val result = turns.ask(peer.shell, request)) {
             is HolderTurnResult.Answer -> ok(result.text)
             is HolderTurnResult.Refused -> refused(result.reason)

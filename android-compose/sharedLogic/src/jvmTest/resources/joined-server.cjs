@@ -72,6 +72,7 @@ function observe(socket) {
   readCommands(socket, command => {
     if (command.type === 'input') {
       const {runtime, request_id} = command;
+      fs.appendFileSync(backend('submitted-conversations'), `${runtime.conversation_id}\n`);
       fs.appendFileSync(backend('submitted'), `${request_id}\n`);
       send('input_accepted', runtime, {request_id, accepted:true});
       const delta = value => send('stream_delta', runtime, {delta:value});
