@@ -75,7 +75,9 @@ public suspend fun runManagedTrialHost(
 internal suspend fun runManagedNode(
     scope: CoroutineScope, dir: File, library: File, owner: ManagedWriterRoot,
     runtime: TrialRuntime, pairing: IrohPairingService, awaitStop: suspend () -> Unit,
-    join: ManagedJoinService? = null, openGeneration: ((AlwaysOnCore) -> ca.oculair.baken.data.node.core.device.GenerationHost)? = null,
+    join: ManagedJoinService? = null,
+    control: (suspend (AlwaysOnCore, () -> String) -> Unit)? = null,
+    openGeneration: ((AlwaysOnCore) -> ca.oculair.baken.data.node.core.device.GenerationHost)? = null,
 ) {
     val writer = runtime.writer
     val key = dir.resolve("shell.key")
@@ -97,7 +99,7 @@ internal suspend fun runManagedNode(
         if (join != null) join.start(checkNotNull(openGeneration)(core))
         node.installAdminRpc(endpoint, connection, NodeAdminExtras(pairing))
         node.start(endpoint, connection)
-        awaitStop()
+        if (control == null) awaitStop() else control(core, endpoint::ticketString)
         check(runtime.child?.isAlive == true) { "Managed child exited" }
     } finally {
         withContext(NonCancellable) {

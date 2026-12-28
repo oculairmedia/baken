@@ -30,7 +30,7 @@ internal suspend fun runManagedHost(
     library: File,
     child: File,
     entry: File,
-    awaitStop: suspend () -> Unit,
+    runControl: suspend (suspend (String) -> String) -> Unit,
 ): Unit = coroutineScope {
     check(!EmbeddedNodePolicy.desktopExplicitlyOff(System.getProperty("baken.coreNode") ?: System.getenv("BAKEN_CORE_NODE")))
     check(!CoreSliceLaunch.fromSystem().requested)
@@ -58,9 +58,17 @@ internal suspend fun runManagedHost(
         val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir)
         val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
         val join = ManagedJoinService(this)
-        runManagedNode(scope, dir, library, owner, runtime, pairing, awaitStop, join) { running ->
+        lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
+        runManagedNode(scope, dir, library, owner, runtime, pairing, {}, join, control = { running, ticket ->
+            val commands = ManagedDeviceControl(generation, running.startedHandle(), connection = {
+                listOf("shellPin=$shell", "corePin=$core", "genesis=${genesis.opId}", "ticket=${ticket()}",
+                    "coreAddress=${checkNotNull(running.peerText())}")
+            })
+            runControl(commands::answer)
+        }) { running ->
             ManagedJoinMembership(ManagedJoinHandle(running.startedHandle()), DevicePins(shell, core), genesis.opId,
                 signer = { runBlocking(Dispatchers.IO) { loadCoreKey() } }).openGenerationHost(spec.root)
+                .also { generation = it }
         }
         ensureActive()
         owner.sealStopped(checkNotNull(runtime.child).toHandle())

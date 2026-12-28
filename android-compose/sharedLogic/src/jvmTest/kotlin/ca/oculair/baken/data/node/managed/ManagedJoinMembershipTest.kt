@@ -141,6 +141,43 @@ internal class ManagedJoinMembershipTest {
         }
     }
 
+    @Test
+    fun privateControlRequiresMatchingConfirmationAndKeepsRunningOnRefusals(): Unit = trial {
+        val host = open()
+        val peer = desktop().pins
+        val node = object : ca.oculair.baken.data.node.core.CoreNodeHandle by
+            ca.oculair.baken.data.node.scratch.unusedCore() {
+            override suspend fun membershipHeads() = core.heads()
+            override suspend fun localPlacements() = emptyList<ca.oculair.baken.core.ffi.LocalPlacement>()
+            override suspend fun membership() = ca.oculair.baken.core.ffi.MembershipView(genesis.opId, null, false,
+                core.heads(), listOf(owner.core, peer.core).take(if (includePeer) 2 else 1).map {
+                    ca.oculair.baken.core.ffi.Member(it, ca.oculair.baken.core.ffi.MemberStatus.ACTIVE, null, null, emptyList())
+                })
+            var includePeer = false
+            override suspend fun moveAgent(agent: ca.oculair.baken.data.model.AgentId,
+                target: ca.oculair.baken.data.node.core.CoreNodeId): ULong {
+                throw ca.oculair.baken.core.ffi.CoreException.Refused("target_not_ready")
+            }
+        }
+        runBlocking {
+            val control = ManagedDeviceControl(host, node, { listOf("ticket=public-ticket") })
+            val fingerprints = "${peer.shell} ${peer.core}"
+            assertTrue(control.answer("offer $fingerprints").endsWith("\nok"))
+            val initial = host.snapshot()
+            assertEquals("EMPTY", initial.phase.name)
+            assertTrue(control.answer("confirm ${owner.shell} ${peer.core}").startsWith("refused: "))
+            assertEquals("refused: removal is not available yet", control.answer("remove 1 confirm"))
+            assertEquals("refused: unknown command", control.answer("invalid"))
+            assertEquals(initial, host.snapshot())
+            val answer = control.answer("confirm $fingerprints")
+            assertTrue(answer.endsWith("\nok"))
+            val secret = host.secret(host.snapshot().generation, peer.shell)
+            assertTrue(secret !in answer && secret !in control.answer("status"))
+            node.includePeer = true
+            assertEquals("refused: target_not_ready", control.answer("move agent-123 ${peer.core.take(8)}"))
+        }
+    }
+
     private fun trial(test: Trial.() -> Unit) {
         val root = Files.createTempDirectory("managed-join").toFile()
         try { Trial(root).test() } finally { root.deleteRecursively() }

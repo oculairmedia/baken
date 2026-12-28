@@ -1,0 +1,110 @@
+package ca.oculair.baken.data.node.managed
+
+import ca.oculair.baken.core.ffi.CoreException
+import ca.oculair.baken.core.ffi.MemberStatus
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.core.CoreNodeHandle
+import ca.oculair.baken.data.node.core.CoreNodeId
+import ca.oculair.baken.data.node.core.device.DevicePins
+import ca.oculair.baken.data.node.core.device.GenerationHost
+import ca.oculair.baken.data.node.core.device.JoinDenied
+import ca.oculair.baken.data.node.core.device.JournalPhase
+import ca.oculair.baken.data.node.core.device.deviceRights
+import ca.oculair.baken.data.node.core.device.snapshot
+
+/** A single private pipe serializes calls. Unconfirmed fingerprints are volatile. */
+internal class ManagedDeviceControl(
+    private val host: GenerationHost,
+    private val core: CoreNodeHandle,
+    private val connection: suspend () -> List<String>,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private var pending: DevicePins? = null
+
+    suspend fun answer(line: String): String = try {
+        val words = line.trim().split(Regex("\\s+"))
+        when (words.first()) {
+            "remove" -> refused("removal is not available yet")
+            "status" -> if (words.size == 1) status() else refused("usage: status")
+            "offer", "confirm" -> enroll(words)
+            "check", "move" -> placement(words)
+            else -> refused("unknown command")
+        }
+    } catch (failure: JoinDenied) {
+        refused(failure.outcome)
+    } catch (failure: CoreException.Refused) {
+        refused(failure.reason)
+    } catch (_: CoreException) {
+        refused("core operation failed")
+    } catch (_: IllegalArgumentException) {
+        refused("invalid argument")
+    }
+
+    private suspend fun enroll(words: List<String>): String {
+        val pins = fingerprints(words) ?: return refused("expected two full lowercase fingerprints")
+        val inventory = inspectManagedSlot(ManagedJoinHandle(core), host, host.file.parentFile)
+        if (inventory is ManagedSlotInventory.Refused) return refused(inventory.reason)
+        if (inventory != ManagedSlotInventory.Empty || !host.canOffer()) return refused("slot occupied")
+        if (words.first() == "offer") {
+            pending = pins
+            return ok("Repeat both fingerprints with confirm")
+        }
+        if (pending != pins) return refused("fingerprints do not match an unconfirmed offer")
+        val properties = connection()
+        host.offer(pins, true, deviceRights)
+        pending = null
+        return ok((properties + "# Supply your own profilesFile and gatewayFile").joinToString("\n"))
+    }
+
+    private suspend fun status(): String {
+        val journal = host.snapshot()
+        val held = core.localPlacements().filter { journal.peer != null && it.holderNodeId == journal.peer.core }
+        val seconds = if (journal.phase == JournalPhase.OFFERED && !host.canOffer()) {
+            ((300_000 - (now() - journal.issued)).coerceAtLeast(0) + 999) / 1_000
+        } else 0
+        val next = when {
+            pending != null -> "confirm"
+            host.canOffer() -> "offer"
+            journal.phase == JournalPhase.OFFERED -> "device join"
+            else -> "device resume or status"
+        }
+        return ok("phase=${journal.phase} secondsLeft=$seconds held=${held.size} (as known here) " +
+            held.mapNotNull { it.agentId?.take(8) }.joinToString(",") + " next=$next")
+    }
+
+    private suspend fun placement(words: List<String>): String {
+        val move = words.first() == "move"
+        if (words.size != (if (move) 3 else 2)) return refused("invalid placement command")
+        val agent = AgentId(words[1])
+        val self = host.initial.owner.core
+        val members = core.membership().members.filter { it.status == MemberStatus.ACTIVE }.map { it.nodeId }
+        if (move) {
+            val prefix = words[2]
+            val target = members.singleOrNull { prefix.length in setOf(8, 64) && it.startsWith(prefix) && it != self }
+                ?: return refused("unknown or ambiguous target")
+            return ok("epoch=${core.moveAgent(agent, CoreNodeId(target))}")
+        }
+        val targets = members.filterNot { it == self }
+        if (targets.isEmpty()) return refused("no active target")
+        val checks = core.moveCheck(agent, targets.map(::CoreNodeId))
+        val check = targets.associateWith { target -> checks.singleOrNull { it.target == target } }
+        val problems = check.mapNotNull { (target, result) ->
+            val reason = if (result?.answered == true) result.reason else "no answer"
+            reason?.let { "${target.take(8)} ${safeReason(it)}" }
+        }
+        return if (problems.isEmpty()) ok("ready=${targets.joinToString(",") { it.take(8) }}")
+        else refused(problems.joinToString("; "))
+    }
+
+    private fun fingerprints(words: List<String>): DevicePins? {
+        if (words.size != 3 || !words.drop(1).all { it.matches(fingerprint) }) return null
+        return DevicePins(words[1], words[2])
+    }
+
+    private companion object {
+        val fingerprint = Regex("[a-f0-9]{64}")
+        fun ok(body: String) = "$body\nok"
+        fun safeReason(reason: String) = reason.filterNot(Char::isISOControl).take(240)
+        fun refused(reason: String) = "refused: ${safeReason(reason)}"
+    }
+}
