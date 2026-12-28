@@ -437,6 +437,10 @@ pub fn install_preserving(
         materialized,
         durability::sync,
         |relative, from, to, barrier| {
+            #[cfg(windows)]
+            durability::readonly::Swap::new(to)
+                .and_then(|swap| swap.recover())
+                .map_err(|e| ProjectionError::io(to, &e))?;
             let publish = retire(relative, to).map_err(|e| ProjectionError::io(to, &e))?;
             if !publish {
                 return durability::sync_kept(to);
