@@ -41,6 +41,7 @@ use crate::replication::Replication;
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 mod inbound_addrs;
+pub(crate) mod drain;
 mod local_placements;
 mod recovery;
 pub(crate) mod request_move;

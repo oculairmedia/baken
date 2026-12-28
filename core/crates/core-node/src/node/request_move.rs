@@ -35,6 +35,9 @@ impl<S: Store + 'static> super::Inner<S> {
         if record.may_append(&target) {
             return Ok(record.epoch.n);
         }
+        if self.member_draining(target) {
+            return Err(NodeError::Refused(super::drain::MEMBER_DRAINING.into()));
+        }
         let view = self.membership.view();
         let holder = record.epoch.claimant;
         if record.may_append(&holder) {

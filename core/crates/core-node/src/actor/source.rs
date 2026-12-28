@@ -72,7 +72,12 @@ impl<S: Store + 'static> Actor<S> {
                 return Vec::new();
             }
         };
-        self.inner.note_move(target, self.log_id);
+        if !self.inner.admit_move(target, target, self.log_id) {
+            let _ = reply.send(Err(NodeError::Refused(
+                crate::node::drain::MEMBER_DRAINING.into(),
+            )));
+            return Vec::new();
+        }
         self.source = Some(SourceMove {
             probe_at: self
                 .now()

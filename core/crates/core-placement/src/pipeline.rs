@@ -114,6 +114,8 @@ pub struct TargetFacts {
 /// Why the target refuses a prepare (`refused {reason}`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PrepareRefusal {
+    /// The target has closed admission for new moves.
+    MemberDraining,
     /// The target is not an active member with `node.execute` and `store`.
     NotEligible,
     /// The proposed epoch does not name the target, or is not above the source's.
@@ -137,6 +139,7 @@ impl PrepareRefusal {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
+            Self::MemberDraining => "member_draining",
             Self::NotEligible => "not_eligible",
             Self::BadEpoch => "bad_epoch",
             Self::StoreFormat => "store_format",

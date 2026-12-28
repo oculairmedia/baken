@@ -181,6 +181,17 @@ impl<S: Store + 'static> Inner<S> {
         if !record.may_append(&from) {
             return;
         }
+        if self.member_draining(self.id) {
+            self.send_place(
+                from,
+                &PlaceMessage::MoveCheckResult {
+                    nonce,
+                    reason: crate::node::drain::MEMBER_DRAINING.into(),
+                    detail: Vec::new(),
+                },
+            );
+            return;
+        }
         let tip = Some(record.tip);
         let facts = match self.facts_cache.get(log_id, tip) {
             Some(facts) => facts,
@@ -216,6 +227,12 @@ impl<S: Store + 'static> Inner<S> {
         log_id: LogId,
         target: NodeId,
     ) -> Option<MoveCheckAnswer> {
+        if self.member_draining(target) {
+            return Some(MoveCheckAnswer {
+                reason: Some(crate::node::drain::MEMBER_DRAINING.into()),
+                detail: Vec::new(),
+            });
+        }
         if target == self.id || !self.may_check(&target) {
             return None;
         }

@@ -112,7 +112,13 @@ impl<S: Store + 'static> Actor<S> {
                 return Ok(target.complete);
             }
         }
-        self.inner.note_move(prepare.from.claimant, self.log_id);
+        if self.target.is_none()
+            && !self
+                .inner
+                .admit_move(self.me(), prepare.from.claimant, self.log_id)
+        {
+            return Err(PrepareRefusal::MemberDraining);
+        }
         self.target = Some(TargetMove {
             id,
             source: prepare.from,
