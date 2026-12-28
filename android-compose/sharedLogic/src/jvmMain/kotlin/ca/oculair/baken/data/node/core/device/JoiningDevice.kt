@@ -5,7 +5,12 @@ import ca.oculair.baken.data.controller.node.iroh.IrohSecretKeyStores
 import ca.oculair.baken.data.node.core.enrollment.preStartBinding
 import ca.oculair.baken.data.node.info.NodeCoreBinding
 import java.io.File
+import java.nio.channels.FileChannel
+import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.WRITE
 import java.nio.file.attribute.PosixFilePermissions
 import kotlinx.serialization.json.Json
 
@@ -68,8 +73,17 @@ internal class JoiningDevice private constructor(
             nodeIdOfSecretKey(bytes.copyOfRange(32, 64)),
         )
 
-        fun create(home: File, owner: DevicePins, genesis: String): JoiningDevice = synchronized(JoiningDevice::class.java) {
-            demand(home.list()?.isEmpty() == true && !Files.isSymbolicLink(home.toPath()))
+        fun create(home: File, owner: DevicePins, genesis: String): JoiningDevice {
+            demand(Files.isDirectory(home.toPath(), NOFOLLOW_LINKS))
+            val lockPath = home.resolve(".create.lock").toPath()
+            return FileChannel.open(lockPath, CREATE, WRITE, NOFOLLOW_LINKS).use { channel ->
+                val lock = try { channel.tryLock() } catch (_: OverlappingFileLockException) { null }
+                (lock ?: throw JoinDenied("CONFLICT")).use { createLocked(home, owner, genesis) }
+            }
+        }
+
+        private fun createLocked(home: File, owner: DevicePins, genesis: String): JoiningDevice {
+            demand(home.list()?.all { it == ".create.lock" } == true)
             val path = home.toPath()
             if (Files.getFileStore(path).supportsFileAttributeView("posix")) {
                 Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"))
@@ -81,7 +95,7 @@ internal class JoiningDevice private constructor(
             pins.checkAgainst(owner)
             savePrivate(home.resolve("keys"), keys.toHexString())
             DeviceJournal(owner, genesis, genesis, peer = pins).save(home.resolve("membership"))
-            reopen(home, owner, genesis, pins)
+            return reopen(home, owner, genesis, pins)
         }
 
         fun reopen(home: File, owner: DevicePins, genesis: String, pins: DevicePins): JoiningDevice =

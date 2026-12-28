@@ -18,6 +18,23 @@ class JoinedReceiptTest {
     }
 
     @Test
+    fun competingCreatorLeavesFilesAlone(): Unit {
+        val home = java.nio.file.Files.createTempDirectory("join-lock").toFile()
+        try {
+            val lock = home.resolve(".create.lock")
+            java.io.RandomAccessFile(lock, "rw").use { file ->
+                file.channel.lock().use {
+                    val owner = DevicePins("a".repeat(64), "b".repeat(64))
+                    assertFailsWith<JoinDenied> { JoiningDevice.create(home, owner, "c".repeat(64)) }
+                    assertEquals(listOf(lock.name), home.list()?.toList())
+                }
+            }
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    @Test
     fun activationRequiresCommittedChainAndOriginalKeys(): Unit {
         val dir = Files.createTempDirectory("receipt").toFile()
         try {
