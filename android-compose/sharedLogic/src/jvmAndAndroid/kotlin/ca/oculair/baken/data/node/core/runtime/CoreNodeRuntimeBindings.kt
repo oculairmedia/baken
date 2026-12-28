@@ -87,7 +87,7 @@ abstract class CoreNodeRuntimeBindings {
     fun profileLaunchEnvironment(): Map<String, String> {
         // The joined writer can restart. Its immutable profile files do not consume
         // the single-use scratch App Server launch token.
-        joinedProfiles?.let { return it }
+        joinedProfiles?.let { return it + checkNotNull(scratch).joinedChildEnvironment(backendDir()) }
         val child = scratch?.childEnvironment(backendDir()).orEmpty()
         return child + profileFiles()
     }
