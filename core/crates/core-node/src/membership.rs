@@ -34,6 +34,18 @@ pub struct WriteFailed {
     pub error: PersistError,
 }
 
+/// What [`Membership::insert_at_head`] did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeadInsert {
+    /// The op joined the DAG and is its single head.
+    Applied,
+    /// The op already is the single head, for example after a retry.
+    AlreadyApplied,
+    /// The held heads or the op's parents are not exactly the expected head, or the op does not
+    /// belong to this constellation. Nothing changed.
+    Conflict,
+}
+
 /// How to answer a peer's membership push.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PushReply {
@@ -208,6 +220,32 @@ impl Membership {
             self.view.send_replace(view);
         }
         failed.map_or(Ok(fresh), |error| Err(WriteFailed { fresh, error }))
+    }
+
+    /// Inserts `op` only while `expected` is the single head and the single parent of `op`. The
+    /// check and the write are one step for every writer of this node. Another member can still
+    /// write a concurrent op on its own node; it shows as a second head once it arrives.
+    ///
+    /// # Errors
+    ///
+    /// The store's [`PersistError`] when the write fails; nothing changed then.
+    pub fn insert_at_head(&self, expected: OpId, op: SignedOp) -> Result<HeadInsert, PersistError> {
+        let _update = self.updates.write().unwrap_or_else(PoisonError::into_inner);
+        let mut log = self.log();
+        let single = |id: OpId| log.heads().into_iter().eq([id]);
+        if single(op.id()) {
+            return Ok(HeadInsert::AlreadyApplied);
+        }
+        if !single(expected) || !op.op().header.parents.iter().eq([&expected]) {
+            return Ok(HeadInsert::Conflict);
+        }
+        if !insert_one(&mut log, op, self.persist.as_ref())? {
+            return Ok(HeadInsert::Conflict);
+        }
+        let view = Arc::new(log.evaluate().view);
+        drop(log);
+        self.view.send_replace(view);
+        Ok(HeadInsert::Applied)
     }
 
     /// Takes a peer's push (`ops`, and the peer's `heads`) and says how to answer it. A failed
@@ -483,6 +521,107 @@ mod tests {
         store.failing.store(false, Ordering::SeqCst);
         assert!(matches!(membership.insert([add.clone()]), Ok(true)));
         assert!(matches!(membership.insert([add]), Ok(false)));
+    }
+
+    /// An op of node 1 that adds node `n` after `parents`.
+    fn add_after(genesis: &SignedOp, n: u8, parents: &[&SignedOp]) -> SignedOp {
+        op(
+            OpPayload::Add {
+                subject: key(n).node_id(),
+                caps: Preset::DesktopNode.capabilities(),
+                name: None,
+            },
+            parents.iter().map(|op| op.id()).collect(),
+            Some(genesis.id()),
+        )
+    }
+
+    #[test]
+    fn an_op_at_the_expected_head_applies_once() {
+        let (genesis, add) = genesis_and_add();
+        let store = Arc::new(MemoryStore::default());
+        let membership =
+            Membership::open(genesis.id(), [genesis.clone()], Arc::clone(&store)).expect("open");
+        let insert = || membership.insert_at_head(genesis.id(), add.clone());
+        assert_eq!(insert().expect("write"), HeadInsert::Applied);
+        assert!(membership.view().is_member(&key(2).node_id()));
+        assert_eq!(insert().expect("retry"), HeadInsert::AlreadyApplied);
+        let reopened = Membership::open(genesis.id(), [], store).expect("reopen");
+        assert_eq!(reopened.heads(), [add.id()]);
+    }
+
+    #[test]
+    fn a_different_head_or_parent_changes_nothing() {
+        let (genesis, add) = genesis_and_add();
+        let membership = Membership::new(genesis.id(), [genesis.clone(), add.clone()]);
+        let conflict = |membership: &Membership, expected: &SignedOp, op: SignedOp| {
+            let held = membership.heads();
+            assert_eq!(
+                membership
+                    .insert_at_head(expected.id(), op)
+                    .expect("no write"),
+                HeadInsert::Conflict
+            );
+            assert_eq!(membership.heads(), held);
+        };
+        // The head moved on, the expected head is wrong, or the op names other parents.
+        conflict(&membership, &genesis, add_after(&genesis, 3, &[&genesis]));
+        conflict(&membership, &genesis, add_after(&genesis, 3, &[&add]));
+        conflict(&membership, &add, add_after(&genesis, 3, &[&genesis]));
+        conflict(&membership, &add, add_after(&genesis, 3, &[&genesis, &add]));
+        // Two heads never match, not even for one of them.
+        let other = add_after(&genesis, 4, &[&genesis]);
+        assert!(matches!(membership.insert([other.clone()]), Ok(true)));
+        conflict(&membership, &add, add_after(&genesis, 3, &[&add]));
+        conflict(&membership, &genesis, other);
+    }
+
+    #[test]
+    fn a_failed_write_at_the_head_leaves_nothing() {
+        let (genesis, add) = genesis_and_add();
+        let store = Arc::new(FlakyStore::default());
+        let membership =
+            Membership::open(genesis.id(), [genesis.clone()], Arc::clone(&store)).expect("open");
+        store.failing.store(true, Ordering::SeqCst);
+        let failed = membership.insert_at_head(genesis.id(), add.clone());
+        assert!(matches!(failed, Err(PersistError::Store(_))));
+        assert_eq!(membership.heads(), [genesis.id()]);
+        store.failing.store(false, Ordering::SeqCst);
+        assert_eq!(
+            membership
+                .insert_at_head(genesis.id(), add)
+                .expect("written"),
+            HeadInsert::Applied
+        );
+    }
+
+    #[test]
+    fn one_of_many_competing_ops_applies() {
+        let (genesis, _) = genesis_and_add();
+        for _ in 0..20 {
+            let membership = Membership::new(genesis.id(), [genesis.clone()]);
+            let start = std::sync::Barrier::new(16);
+            let applied = std::thread::scope(|scope| {
+                let racers: Vec<_> = (2..18)
+                    .map(|n| {
+                        let op = add_after(&genesis, n, &[&genesis]);
+                        let (membership, start, expected) = (&membership, &start, genesis.id());
+                        scope.spawn(move || {
+                            start.wait();
+                            membership.insert_at_head(expected, op).expect("no store")
+                        })
+                    })
+                    .collect();
+                racers
+                    .into_iter()
+                    .map(|racer| racer.join().expect("racer"))
+                    .filter(|outcome| *outcome == HeadInsert::Applied)
+                    .count()
+            });
+            assert_eq!(applied, 1);
+            assert_eq!(membership.heads().len(), 1);
+            assert_eq!(membership.ops().len(), 2);
+        }
     }
 
     #[test]

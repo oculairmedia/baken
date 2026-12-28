@@ -5,13 +5,14 @@ import ca.oculair.baken.core.ffi.CatalogEvent
 import ca.oculair.baken.core.ffi.CatalogHolding
 import ca.oculair.baken.core.ffi.CoreBinding
 import ca.oculair.baken.core.ffi.FailoverSetting
+import ca.oculair.baken.core.ffi.LocalPlacement
+import ca.oculair.baken.core.ffi.MembershipHeadInsert
 import ca.oculair.baken.core.ffi.MembershipView
 import ca.oculair.baken.core.ffi.MoveCheck
 import ca.oculair.baken.core.ffi.NodeEvent
 import ca.oculair.baken.core.ffi.NodeInfo
 import ca.oculair.baken.core.ffi.PeerAddress
 import ca.oculair.baken.core.ffi.PeerPresence
-import ca.oculair.baken.core.ffi.LocalPlacement
 import ca.oculair.baken.core.ffi.PlacementStatus
 import ca.oculair.baken.core.ffi.ReplicationStatus
 import ca.oculair.baken.core.ffi.SignedMembershipOp
@@ -92,6 +93,13 @@ interface CoreNodeMembershipControl {
      * handing the ops again retries.
      */
     suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean
+
+    /**
+     * Hands the node one op, only while [expectedHead] is its single head and the op's single parent.
+     * Check and write are one step on this node, so of two ops over the same head only one applies.
+     */
+    suspend fun addMembershipOpAtHead(expectedHead: String, envelope: ByteArray): MembershipHeadInsert =
+        error("Conditional membership insert is not supported by this node")
 
     /** Every membership op the node holds (id and envelope), to forward. */
     suspend fun membershipOps(): List<SignedMembershipOp>

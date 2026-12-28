@@ -365,6 +365,7 @@ public class ca/oculair/baken/core/ffi/CoreNode : ca/oculair/baken/core/ffi/Core
 	public fun <init> (Lca/oculair/baken/core/ffi/NoHandle;)V
 	public fun <init> (Lca/oculair/baken/core/ffi/NodeOptions;Lca/oculair/baken/core/ffi/Transport;Lca/oculair/baken/core/ffi/RuntimeHost;Lca/oculair/baken/core/ffi/PlatformHooks;)V
 	public fun <init> (Lca/oculair/baken/core/ffi/UniffiWithHandle;J)V
+	public fun addMembershipOpAtHead (Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun address ()Lca/oculair/baken/core/ffi/PeerAddress;
 	public fun appendFeed-qJGtvoU (Ljava/lang/String;Lca/oculair/baken/core/ffi/FeedAppendRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -420,6 +421,7 @@ public final class ca/oculair/baken/core/ffi/CoreNode$Companion {
 
 public abstract interface class ca/oculair/baken/core/ffi/CoreNodeInterface {
 	public static final field Companion Lca/oculair/baken/core/ffi/CoreNodeInterface$Companion;
+	public abstract fun addMembershipOpAtHead (Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun address ()Lca/oculair/baken/core/ffi/PeerAddress;
 	public abstract fun appendFeed-qJGtvoU (Ljava/lang/String;Lca/oculair/baken/core/ffi/FeedAppendRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -1604,6 +1606,26 @@ public final class ca/oculair/baken/core/ffi/FfiConverterTypeMemberStatus : ca/o
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
+public final class ca/oculair/baken/core/ffi/FfiConverterTypeMembershipHeadInsert : ca/oculair/baken/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lca/oculair/baken/core/ffi/FfiConverterTypeMembershipHeadInsert;
+	public fun allocationSize-I7RO_PI (Lca/oculair/baken/core/ffi/MembershipHeadInsert;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Lca/oculair/baken/core/ffi/MembershipHeadInsert;
+	public synthetic fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Lca/oculair/baken/core/ffi/MembershipHeadInsert;
+	public synthetic fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lca/oculair/baken/core/ffi/MembershipHeadInsert;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lca/oculair/baken/core/ffi/MembershipHeadInsert;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lca/oculair/baken/core/ffi/MembershipHeadInsert;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lca/oculair/baken/core/ffi/MembershipHeadInsert;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
 public final class ca/oculair/baken/core/ffi/FfiConverterTypeMembershipListener : ca/oculair/baken/core/ffi/FfiConverter {
 	public static final field INSTANCE Lca/oculair/baken/core/ffi/FfiConverterTypeMembershipListener;
 	public fun allocationSize-I7RO_PI (Lca/oculair/baken/core/ffi/MembershipListener;)J
@@ -2534,6 +2556,19 @@ public final class ca/oculair/baken/core/ffi/MemberStatus : java/lang/Enum {
 }
 
 public final class ca/oculair/baken/core/ffi/MemberStatus$Companion {
+}
+
+public final class ca/oculair/baken/core/ffi/MembershipHeadInsert : java/lang/Enum {
+	public static final field ALREADY_APPLIED Lca/oculair/baken/core/ffi/MembershipHeadInsert;
+	public static final field APPLIED Lca/oculair/baken/core/ffi/MembershipHeadInsert;
+	public static final field CONFLICT Lca/oculair/baken/core/ffi/MembershipHeadInsert;
+	public static final field Companion Lca/oculair/baken/core/ffi/MembershipHeadInsert$Companion;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/core/ffi/MembershipHeadInsert;
+	public static fun values ()[Lca/oculair/baken/core/ffi/MembershipHeadInsert;
+}
+
+public final class ca/oculair/baken/core/ffi/MembershipHeadInsert$Companion {
 }
 
 public abstract interface class ca/oculair/baken/core/ffi/MembershipListener {
@@ -31844,6 +31879,7 @@ public abstract interface class ca/oculair/baken/data/node/core/CoreNodeHandle :
 }
 
 public final class ca/oculair/baken/data/node/core/CoreNodeHandle$DefaultImpls {
+	public static fun addMembershipOpAtHead (Lca/oculair/baken/data/node/core/CoreNodeHandle;Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun getStartupProfiles (Lca/oculair/baken/data/node/core/CoreNodeHandle;)Ljava/util/Map;
 	public static fun replication-hHMPapI (Lca/oculair/baken/data/node/core/CoreNodeHandle;Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 }
@@ -31863,6 +31899,7 @@ public final class ca/oculair/baken/data/node/core/CoreNodeId {
 }
 
 public abstract interface class ca/oculair/baken/data/node/core/CoreNodeMembershipControl {
+	public fun addMembershipOpAtHead (Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun heldAgentViews ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun membership (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -31870,6 +31907,10 @@ public abstract interface class ca/oculair/baken/data/node/core/CoreNodeMembersh
 	public abstract fun membershipOps (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun membershipViews ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun presenceViews ()Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class ca/oculair/baken/data/node/core/CoreNodeMembershipControl$DefaultImpls {
+	public static fun addMembershipOpAtHead (Lca/oculair/baken/data/node/core/CoreNodeMembershipControl;Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class ca/oculair/baken/data/node/core/CoreNodeNative {
@@ -32020,6 +32061,7 @@ public final class ca/oculair/baken/data/node/core/UniffiCoreNode : ca/oculair/b
 	public static final field Companion Lca/oculair/baken/data/node/core/UniffiCoreNode$Companion;
 	public fun <init> (Lca/oculair/baken/core/ffi/CoreNode;Lkotlin/coroutines/CoroutineContext;)V
 	public synthetic fun <init> (Lca/oculair/baken/core/ffi/CoreNode;Lkotlin/coroutines/CoroutineContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun addMembershipOpAtHead (Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun address (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun catalogDocuments (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
