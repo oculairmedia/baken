@@ -1,4 +1,4 @@
-package ca.oculair.baken.desktop
+package ca.oculair.baken.data.node.joinwriter
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
