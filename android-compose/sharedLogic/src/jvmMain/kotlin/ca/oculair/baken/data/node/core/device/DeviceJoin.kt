@@ -12,6 +12,7 @@ internal class JoinDenied(val outcome: String) : IllegalStateException(outcome)
 
 /** One instance per host process. Carrier checks live session and inventory around every call. */
 internal interface DeviceJoinHost {
+    val joinSessions: JoinSessionOwner? get() = null
     fun offer(peer: DevicePins, approved: Boolean, rights: Set<String>): Long
     fun secret(generation: Long, authenticatedShell: String): String
     fun invalidateOffer(generation: Long, authenticatedShell: String)

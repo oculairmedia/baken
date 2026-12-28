@@ -29,12 +29,18 @@ internal suspend fun serveDeviceJoin(
     onActive: () -> Unit = {},
     onClose: () -> Unit = {},
 ): String {
-    val ownership = ServerJoinSession(wire, onActive, onClose)
-    if (wire.peer == shell && wire.protocol in servedProtocols) ownership.claim()
-    return runDeviceJoin(wire, shell, JoinLifecycle(ownership::activate, ownership::release, wire::finish)) {
+    val ownership = membership.joinSessions?.session(wire, onActive, onClose)
+    if (wire.peer == shell && wire.protocol in servedProtocols) ownership?.claim()
+    return runDeviceJoin(wire, shell, JoinLifecycle(
+        ownership?.let { it::activate } ?: onActive,
+        ownership?.let { it::release } ?: onClose,
+        wire::finish,
+    )) {
         wire.serveJoinExchange(generation, rights, membership)
     }
 }
+
+private fun requireOffer(generation: Long?): Long = generation ?: throw JoinDenied("EXPIRED")
 
 private val servedProtocols = setOf(DEVICE_JOIN, DEVICE_RESUME)
 
@@ -46,7 +52,7 @@ private suspend fun DeviceJoinChannel.serveJoinExchange(
     val session = peer
     val (epoch, proof) = when (protocol) {
         DEVICE_JOIN -> {
-            val offer = generation ?: throw JoinDenied("EXPIRED")
+            val offer = requireOffer(generation)
             offer to redeem(offer, membership)
         }
         DEVICE_RESUME -> membership.resumeGeneration(session) to decodeBinding(required())
