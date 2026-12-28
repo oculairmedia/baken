@@ -1,0 +1,76 @@
+use core_membership::{OpPayload, SignedOp};
+
+use super::{DrainStatus, Instant, Node, NodeError, NodeId, OpId, Store, lock};
+use crate::membership::HeadInsert;
+
+/// Outcome of a guarded membership revoke.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrainRemoval {
+    /// The revoke was inserted.
+    Removed,
+    /// The same revoke is already the sole head.
+    AlreadyRemoved,
+    /// The member still has obligations.
+    Blocked,
+    /// A current attestation was not available.
+    Unknown,
+    /// The revoke, head, or gate epoch no longer matches.
+    Conflict,
+}
+
+impl<S: Store + 'static> Node<S> {
+    /// Revoke only after a fresh, matching attestation while holding the member's drain lock.
+    /// An unavailable member is never removed by this operation.
+    ///
+    /// # Errors
+    /// Local placements could not be read or membership could not be persisted.
+    pub async fn remove_drained(
+        &self,
+        member: NodeId,
+        signed_revoke: SignedOp,
+        expected_head: OpId,
+        gate_epoch: u64,
+    ) -> Result<DrainRemoval, NodeError> {
+        let op = signed_revoke.op();
+        if !matches!(&op.payload, OpPayload::Revoke { subject, .. } if *subject == member) {
+            return Ok(DrainRemoval::Conflict);
+        }
+        if op.header.issuer != self.inner.id || !op.header.parents.iter().eq([&expected_head]) {
+            return Ok(DrainRemoval::Conflict);
+        }
+        let rpc = self.inner.drain_lock(member);
+        let _rpc = rpc.lock().await;
+        if self.inner.drain_head() == Some(signed_revoke.id()) {
+            return Ok(if self.inner.membership.view().is_member(&member) {
+                DrainRemoval::Conflict
+            } else {
+                DrainRemoval::AlreadyRemoved
+            });
+        }
+        if self.inner.drain_head() != Some(expected_head) {
+            return Ok(DrainRemoval::Conflict);
+        }
+        let deadline = Instant::now() + std::time::Duration::from_secs(10);
+        match self.fresh_drain_status(member, deadline).await? {
+            DrainStatus::Drained {
+                gate_epoch: epoch,
+                head,
+            } if epoch == gate_epoch && head == expected_head => {}
+            DrainStatus::Drained { .. } => return Ok(DrainRemoval::Conflict),
+            DrainStatus::Blocked { .. } => return Ok(DrainRemoval::Blocked),
+            DrainStatus::Unknown => return Ok(DrainRemoval::Unknown),
+        }
+        let _gate = lock(&self.inner.drain_gate);
+        if !self.inner.member_draining(member) {
+            return Ok(DrainRemoval::Unknown);
+        }
+        let result = self
+            .inner
+            .add_membership_op_at_head(expected_head, signed_revoke)?;
+        Ok(match result {
+            HeadInsert::Applied => DrainRemoval::Removed,
+            HeadInsert::AlreadyApplied => DrainRemoval::AlreadyRemoved,
+            HeadInsert::Conflict => DrainRemoval::Conflict,
+        })
+    }
+}

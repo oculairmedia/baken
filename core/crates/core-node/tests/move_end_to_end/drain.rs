@@ -329,3 +329,67 @@ async fn requester_restart_preserves_gate_after_missing_statement() {
     );
     a.node.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn remove_checks_subject_and_replays_the_committed_revoke() {
+    use core_membership::{Op, OpHeader, OpPayload, SignedOp};
+    use core_node::DrainRemoval;
+    let temp = tempfile::tempdir().expect("tempdir");
+    let net = InProcessNetwork::new();
+    let (constellation, ops) = membership(None);
+    let a = start_node(1, temp.path(), &net, constellation, &ops).await;
+    let b = start_node(2, temp.path(), &net, constellation, &ops).await;
+    let member = b.node.id();
+    let DrainStatus::Drained { gate_epoch, head } = a
+        .node
+        .drain_member(member, deadline())
+        .await
+        .expect("drain")
+    else {
+        panic!("drained")
+    };
+    let revoke = |subject| {
+        SignedOp::sign(
+            &Op {
+                header: OpHeader {
+                    constellation: Some(constellation),
+                    issuer: a.node.id(),
+                    parents: [head].into(),
+                    ts_ms: 3,
+                },
+                payload: OpPayload::Revoke {
+                    subject,
+                    reason: None,
+                },
+                extensions: std::collections::BTreeMap::new(),
+            },
+            &key(1),
+        )
+        .expect("sign")
+    };
+    assert_eq!(
+        a.node
+            .remove_drained(member, revoke(key(9).node_id()), head, gate_epoch)
+            .await
+            .expect("wrong subject"),
+        DrainRemoval::Conflict
+    );
+    let op = revoke(member);
+    assert_eq!(
+        a.node
+            .remove_drained(member, op.clone(), head, gate_epoch)
+            .await
+            .expect("commit"),
+        DrainRemoval::Removed
+    );
+    assert_eq!(
+        a.node
+            .remove_drained(member, op, head, gate_epoch)
+            .await
+            .expect("retry"),
+        DrainRemoval::AlreadyRemoved
+    );
+    assert!(a.node.lift_drain(member).await.is_err());
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}

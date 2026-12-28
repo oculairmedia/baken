@@ -1,3 +1,6 @@
+mod removal;
+pub use removal::DrainRemoval;
+
 use std::fs::{self, File};
 use std::io;
 
