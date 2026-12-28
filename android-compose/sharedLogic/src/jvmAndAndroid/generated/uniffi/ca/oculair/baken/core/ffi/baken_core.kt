@@ -1114,6 +1114,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_presence(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_request_move(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_runtime_parity(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_start(
@@ -1304,6 +1306,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_presence(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_method_corenode_request_move(`ptr`: Long,`agentId`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_runtime_parity(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_start(`ptr`: Long,
@@ -1706,6 +1710,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_presence() and 0xFFFF) != 10126) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_request_move() and 0xFFFF) != 17455) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_runtime_parity() and 0xFFFF) != 27023) {
@@ -3041,6 +3048,18 @@ public interface CoreNodeInterface {
     fun `presence`(): List<PeerPresence>
     
     /**
+     * Ask the current holder to move the agent here, and return the observed active epoch.
+     * The target must be this node. A running turn is not interrupted. Cancellation or timeout
+     * stops the wait, not the move; the move may still happen.
+     *
+     * # Errors
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`], [`CoreError::Refused`] for
+     * a locally detected refusal, [`CoreError::HolderNotReachable`] when the holder cannot be dialed,
+     * or [`CoreError::MoveRequestTimedOut`] when a send was attempted but no move is observed.
+     */
+    suspend fun `requestMove`(`agentId`: kotlin.String, `target`: kotlin.String): kotlin.ULong
+    
+    /**
      * The I6 runtime parity this node reports (`letta-code@<version>+lcp:<sha256>`).
      *
      * # Errors
@@ -4203,6 +4222,39 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
     )
     }
     
+
+    
+    /**
+     * Ask the current holder to move the agent here, and return the observed active epoch.
+     * The target must be this node. A running turn is not interrupted. Cancellation or timeout
+     * stops the wait, not the move; the move may still happen.
+     *
+     * # Errors
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`], [`CoreError::Refused`] for
+     * a locally detected refusal, [`CoreError::HolderNotReachable`] when the holder cannot be dialed,
+     * or [`CoreError::MoveRequestTimedOut`] when a send was attempted but no move is observed.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `requestMove`(`agentId`: kotlin.String, `target`: kotlin.String) : kotlin.ULong {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_request_move(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`agentId`),
+        FfiConverterString.lower(`target`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterULong.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
 
     
     /**
@@ -11126,6 +11178,24 @@ sealed class CoreException: kotlin.Exception() {
     }
     
     /**
+     * The holder could not be reached on the placement stream.
+     */
+    class HolderNotReachable(
+        ) : CoreException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * No target epoch was observed by the deadline; the move may still happen.
+     */
+    class MoveRequestTimedOut(
+        ) : CoreException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
      * The node's runtime or the agent's actor stopped while the call ran.
      */
     class Stopped(
@@ -11187,7 +11257,9 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
                 FfiConverterOptionalString.read(buf),
                 FfiConverterSequenceString.read(buf),
                 )
-            13 -> CoreException.Stopped()
+            13 -> CoreException.HolderNotReachable()
+            14 -> CoreException.MoveRequestTimedOut()
+            15 -> CoreException.Stopped()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -11253,6 +11325,14 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
                 + FfiConverterString.allocationSize(value.`reason`)
                 + FfiConverterOptionalString.allocationSize(value.`refusal`)
                 + FfiConverterSequenceString.allocationSize(value.`detail`)
+            )
+            is CoreException.HolderNotReachable -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is CoreException.MoveRequestTimedOut -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
             )
             is CoreException.Stopped -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
@@ -11323,8 +11403,16 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
                 FfiConverterSequenceString.write(value.`detail`, buf)
                 Unit
             }
-            is CoreException.Stopped -> {
+            is CoreException.HolderNotReachable -> {
                 buf.putInt(13)
+                Unit
+            }
+            is CoreException.MoveRequestTimedOut -> {
+                buf.putInt(14)
+                Unit
+            }
+            is CoreException.Stopped -> {
+                buf.putInt(15)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
