@@ -130,11 +130,14 @@ pub(super) fn sync(path: &Path) -> io::Result<()> {
 /// A canonical match may be an earlier install interrupted before its sync.
 /// Walk the actual live repository, whose packed layout may differ from staging.
 pub(super) fn sync_kept(path: &Path) -> Result<(), ProjectionError> {
-    for entry in WalkDir::new(path)
+    // Finish enumeration before adjacent temporary copies can appear in it.
+    let entries = WalkDir::new(path)
         .follow_root_links(false)
         .contents_first(true)
-    {
-        let entry = entry.map_err(|error| ProjectionError::Io(error.to_string()))?;
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| ProjectionError::Io(error.to_string()))?;
+    for entry in entries {
         let path = entry.path();
         let meta = path
             .symlink_metadata()
@@ -626,6 +629,33 @@ mod tests {
             assert!(
                 fs::metadata(target)
                     .expect("independent copy")
+                    .permissions()
+                    .readonly()
+            );
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn kept_repository_syncs_readonly_siblings() {
+        let tmp = tempfile::tempdir().expect("repository");
+        let objects = tmp.path().join(".git/objects/ef");
+        fs::create_dir_all(&objects).expect("objects");
+        for n in 0_u8..16 {
+            let path = objects.join(format!("{n:038x}"));
+            fs::write(&path, [n]).expect("write");
+            let mut permissions = fs::metadata(&path).expect("metadata").permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(path, permissions).expect("readonly");
+        }
+        super::sync_kept(tmp.path()).expect("sync repository");
+        assert_eq!(fs::read_dir(&objects).expect("objects").count(), 16);
+        for n in 0_u8..16 {
+            let path = objects.join(format!("{n:038x}"));
+            assert_eq!(fs::read(&path).expect("contents"), [n]);
+            assert!(
+                fs::metadata(path)
+                    .expect("metadata")
                     .permissions()
                     .readonly()
             );
