@@ -35,7 +35,7 @@ use crate::blob::{BlobHandler, Blobs};
 use crate::clock::NodeClock;
 use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
-use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
+use crate::membership::{HeadInsert, LiveJudge, MemberQuery, Membership, PushReply};
 use crate::presence::{Presence, Present};
 use crate::replication::Replication;
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
@@ -671,6 +671,22 @@ impl<S: Store + 'static> Inner<S> {
         failed.map_or(Ok(fresh), |error| Err(persist_error(error)))
     }
 
+    fn add_membership_op_at_head(
+        self: &Arc<Self>,
+        expected: OpId,
+        op: SignedOp,
+    ) -> Result<HeadInsert, NodeError> {
+        let previous = self.membership.view();
+        let outcome = self
+            .membership
+            .insert_at_head(expected, op)
+            .map_err(persist_error)?;
+        if outcome == HeadInsert::Applied {
+            self.publish_membership(&previous, None);
+        }
+        Ok(outcome)
+    }
+
     fn on_place(self: &Arc<Self>, peer: NodeId, message: PlaceMessage) {
         self.heard(peer);
         // Placement-v1 A2 is answered at the node: a check never reaches an actor's move state (MV-1).
@@ -1087,6 +1103,23 @@ impl<S: Store + 'static> Node<S> {
     pub async fn add_membership_ops(&self, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
         let inner = Arc::clone(&self.inner);
         self.on_node(async move { inner.add_membership_ops(ops) })
+            .await?
+    }
+
+    /// Like [`Self::add_membership_ops`] for one op, but only while `expected` is the single held
+    /// head and the op's single parent ([`HeadInsert`]).
+    ///
+    /// # Errors
+    ///
+    /// [`NodeError::Stopped`] when the node's runtime has stopped. [`NodeError::Store`] when
+    /// writing the op fails; nothing changed then.
+    pub async fn add_membership_op_at_head(
+        &self,
+        expected: OpId,
+        op: SignedOp,
+    ) -> Result<HeadInsert, NodeError> {
+        let inner = Arc::clone(&self.inner);
+        self.on_node(async move { inner.add_membership_op_at_head(expected, op) })
             .await?
     }
 
