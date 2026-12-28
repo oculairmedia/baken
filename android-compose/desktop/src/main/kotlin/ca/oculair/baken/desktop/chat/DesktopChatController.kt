@@ -495,6 +495,15 @@ class DesktopChatController(
         _state.update { it.withLocalTranscript(conversation, messages) }
     }
 
+    internal fun presentPerfWorkingTurn() {
+        val id = state.value.selectedConversationId ?: return
+        activeTurnCoordinator(id)
+        runPhases.publish(id, RuntimeEventPayload.LocalUserAppend("perf-working", "Continue working"))
+        runPhases.publish(id, RuntimeEventPayload.RemoteStreamFrame(
+            frameId = "perf-tool", messageType = "tool_call_message", body = "",
+        ))
+    }
+
     private fun resetSelectionSurface(target: ConversationId?, stillCurrent: () -> Boolean) {
         if (closed || !stillCurrent()) return
         val rebind = !selectionStillCurrent()

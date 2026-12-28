@@ -4,6 +4,9 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import java.util.concurrent.atomic.AtomicLong
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import ca.oculair.baken.data.chat.runtime.ChatConversationSummary
@@ -46,18 +49,47 @@ import kotlinx.coroutines.withTimeoutOrNull
  * timeline it watches lives and dies with that window rather than with the process.
  */
 class UnattendedPerfRun(private val report: Path?) {
+    private val draws = AtomicLong()
+    val drawProbe: Modifier = if (report == null || System.getProperty(DRAW_PROPERTY) != "true") Modifier else Modifier.drawWithContent {
+        drawContent()
+        draws.incrementAndGet()
+    }
+
     private val timeline = MutableStateFlow<LazyListState?>(null)
 
     /** For LocalTimelineListProbe: null (and nothing composed differently) unless a perf run asked. */
     val timelineProbe: ((LazyListState) -> Unit)? = if (report == null) null else { state -> timeline.value = state }
 
+    private val diagnostic = report != null && System.getProperty(DRAW_PROPERTY) == "true"
+
+    private suspend fun runDrawPhases(output: PerfReport, targets: PerfTargets) {
+        val session = PerfSession(output, targets, timeline)
+        val list = session.openTranscript() ?: return session.finish("fail the perf transcript did not appear")
+        measureDraws(output, "idle-still") { delay(5.seconds) }
+        targets.setWorking()
+        delay(1.seconds)
+        measureDraws(output, "working-still") { delay(5.seconds) }
+        measureDraws(output, "working-scroll") { session.scrollThrough(list) }
+        session.finish("done")
+    }
+
+    private suspend fun measureDraws(output: PerfReport, name: String, action: suspend () -> Unit) {
+        output.line("draw-begin $name")
+        val start = System.nanoTime()
+        val count = draws.get()
+        action()
+        output.line("draw-end $name ${draws.get() - count} ${System.nanoTime() - start}")
+    }
+
     /** Runs the session when a perf run asked; returns at once otherwise. Call from the window's composition. */
     suspend fun runIfRequested(targets: PerfTargets) {
         val path = report ?: return
-        PerfSession(PerfReport(path), targets, timeline).run()
+        val output = PerfReport(path)
+        if (diagnostic) runDrawPhases(output, targets) else PerfSession(output, targets, timeline).run()
     }
 
     companion object {
+        const val DRAW_PROPERTY = "letta.desktop.perfDraw"
         const val PROPERTY: String = "letta.desktop.perfReport"
 
         /** The run [PROPERTY] asks for, or an inert one when the launch did not set it. */
@@ -71,6 +103,7 @@ class PerfTargets(
     val presentTranscript: (ChatConversationSummary, List<UiMessage>) -> Unit,
     val navigate: (ShellDestination) -> Unit,
     val exit: () -> Unit,
+    val setWorking: () -> Unit,
 )
 
 private class PerfSession(
@@ -107,13 +140,13 @@ private class PerfSession(
         report.line(recordFrames(block).reportLine(name))
     }
 
-    private fun finish(last: String) {
+    fun finish(last: String) {
         report.line(last)
         targets.exit()
     }
 
     /** Shows the transcript in the chat page and waits for its list to hold most of the rows. */
-    private suspend fun openTranscript(): LazyListState? {
+    suspend fun openTranscript(): LazyListState? {
         val messages = PerfTranscript.messages(TURNS)
         targets.presentTranscript(PerfTranscript.summary(messages), messages)
         targets.navigate(ShellDestination.Chat(PerfTranscript.AGENT_ID, PerfTranscript.CONVERSATION_ID))
@@ -128,7 +161,7 @@ private class PerfSession(
     }
 
     /** Scrolls toward the oldest row in strokes, then back to the newest, at a steady wheel-like pace. */
-    private suspend fun scrollThrough(list: LazyListState) {
+    suspend fun scrollThrough(list: LazyListState) {
         repeat(STROKES) { if (list.canScrollForward) list.animateScrollBy(STROKE_PX, STROKE) }
         repeat(STROKES) { if (list.canScrollBackward) list.animateScrollBy(-STROKE_PX, STROKE) }
     }

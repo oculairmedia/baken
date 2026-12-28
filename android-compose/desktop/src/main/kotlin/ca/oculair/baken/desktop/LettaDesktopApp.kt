@@ -77,7 +77,8 @@ internal fun LettaDesktopApp(
     val perfRun = remember { UnattendedPerfRun.fromSystemProperty() }
     LaunchedEffect(perfRun) {
         perfRun.runIfRequested(PerfTargets({ c, m -> current.value.core.chatController.presentLocalTranscript(c, m) },
-            { current.value.navigator.navigate(it) }, { current.value.shell.nucleusApplicationScope.exitApplication() }))
+            { current.value.navigator.navigate(it) }, { current.value.shell.nucleusApplicationScope.exitApplication() },
+            { current.value.core.chatController.presentPerfWorkingTurn() }))
     }
     val workingDirectory = context.core.chatController.workingDirectory.current.collectAsState().value?.path
     DesktopMaterialTheme {
@@ -87,7 +88,7 @@ internal fun LettaDesktopApp(
                 // Boards register where the canvas_* tools look and open by id for canvas modules; the header hoists into the title bar.
                 val header = DesktopShellHeader(rememberDesktopShellHeader(context, frame), onHeaderChromeChange)
                 CompositionLocalProvider(LocalTimelineListProbe provides perfRun.timelineProbe) {
-                    DesktopShellWindowContent(context, frame, header)
+                    DesktopShellWindowContent(context, frame, header, perfRun.drawProbe)
                 }
             }
         }

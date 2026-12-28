@@ -1,6 +1,7 @@
 package ca.oculair.baken.desktop
 import ca.oculair.baken.data.repository.api.dismissAction
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import ca.oculair.baken.ui.shell.execution.ProvidePairedExecution
@@ -68,7 +69,7 @@ private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composabl
 }
 
 @Composable
-internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: DesktopShellFrame, header: DesktopShellHeader) {
+internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: DesktopShellFrame, header: DesktopShellHeader, modifier: Modifier = Modifier) {
     val layout = context.core.layout
     val phone = LocalDesktopPhone.current
     val drawer = phone?.drawer ?: remember { ShellWorkspaceDrawer() }
@@ -92,6 +93,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
         PlainContextMenus(enabled = Platform.Current == Platform.Windows && !nativeContextMenusActive()) {
             ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
             LettaShellWorkspace(
+                modifier = modifier,
                 state = LettaShellWorkspaceState(
                     header = header.state,
                     navigation = desktopWorkspaceNavigation(context, frame),
