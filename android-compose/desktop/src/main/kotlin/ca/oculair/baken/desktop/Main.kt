@@ -96,7 +96,7 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         ca.oculair.baken.data.shell.layout.edit.ShellLayoutRelay.install()
         val platform = DesktopPlatformSignals(NativeDesktopLifecycle.connectivity())
-        val joined = ca.oculair.baken.desktop.runtime.DesktopJoinedOwner.get()
+        val joined = ca.oculair.baken.desktop.runtime.OptionalJoinedOwnerSupplier.get()
         try {
             withCoreIdentity(
                 DesktopIrohIdentity::loadOrCreate, platform.signals, ca.oculair.baken.desktop.core.DesktopCoreRuntime::activate,
