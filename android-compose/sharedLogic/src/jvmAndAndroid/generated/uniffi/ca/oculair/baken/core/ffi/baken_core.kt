@@ -1746,7 +1746,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_localplacementslistener_on_error() and 0xFFFF) != 55289) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_localplacementslistener_on_closed() and 0xFFFF) != 11284) {
+    if ((lib.uniffi_baken_core_checksum_method_localplacementslistener_on_closed() and 0xFFFF) != 48974) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_membershiplistener_on_view() and 0xFFFF) != 52743) {
@@ -1761,10 +1761,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_replicationlistener_on_status() and 0xFFFF) != 53824) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_replicationlistener_on_closed() and 0xFFFF) != 27008) {
+    if ((lib.uniffi_baken_core_checksum_method_replicationlistener_on_closed() and 0xFFFF) != 63464) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_taskhandle_cancel() and 0xFFFF) != 34496) {
+    if ((lib.uniffi_baken_core_checksum_method_taskhandle_cancel() and 0xFFFF) != 33513) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_taskhandle_is_finished() and 0xFFFF) != 18045) {
@@ -5178,7 +5178,7 @@ public interface LocalPlacementsListener {
     fun `onError`(`error`: CoreException)
     
     /**
-     * The node stopped. Not called after cancellation.
+     * The node stopped. Cancellation alone does not emit this; concurrent closure can race it.
      */
     fun `onClosed`()
     
@@ -5328,7 +5328,7 @@ open class LocalPlacementsListenerImpl: Disposable, AutoCloseable, LocalPlacemen
 
     
     /**
-     * The node stopped. Not called after cancellation.
+     * The node stopped. Cancellation alone does not emit this; concurrent closure can race it.
      */override fun `onClosed`()
         = 
     callWithHandle {
@@ -7284,7 +7284,7 @@ public interface ReplicationListener {
     fun `onStatus`(`status`: ReplicationStatus?)
     
     /**
-     * The stream ended because the node stopped (R-7). Not called after a cancel.
+     * The stream ended because the node stopped (R-7). Cancellation alone does not emit this.
      */
     fun `onClosed`()
     
@@ -7420,7 +7420,7 @@ open class ReplicationListenerImpl: Disposable, AutoCloseable, ReplicationListen
 
     
     /**
-     * The stream ended because the node stopped (R-7). Not called after a cancel.
+     * The stream ended because the node stopped (R-7). Cancellation alone does not emit this.
      */override fun `onClosed`()
         = 
     callWithHandle {
@@ -8378,7 +8378,7 @@ public object FfiConverterTypeRuntimeHost: FfiConverter<RuntimeHost, Long> {
 public interface TaskHandleInterface {
     
     /**
-     * Ends the task. No listener call starts after this returns.
+     * Requests cancellation. A delivery already in progress may still reach the listener.
      */
     fun `cancel`()
     
@@ -8502,7 +8502,7 @@ open class TaskHandle: Disposable, AutoCloseable, TaskHandleInterface
 
     
     /**
-     * Ends the task. No listener call starts after this returns.
+     * Requests cancellation. A delivery already in progress may still reach the listener.
      */override fun `cancel`()
         = 
     callWithHandle {
