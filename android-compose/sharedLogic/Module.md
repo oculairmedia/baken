@@ -1556,10 +1556,6 @@ A displayed Stop captures the scoped App Server turn and its feed endpoint. The 
 
 Internal JVM managed Desktop membership journal, bootstrap validation and generation transitions.
 
-# Package ca.oculair.baken.data.node.carrier.turn
-
-Holds the agreement for turn records that travel from the device holding an agent to the server's conversation feed.
-
 # Package ca.oculair.baken.data.node.devicejoin
 
 This package implements the internal managed-device enrollment carrier for authenticated Iroh endpoints. It bounds JOIN and resume frames, ties route lifetime to the connection, and delegates durable membership decisions to the slot adapter.
@@ -1574,13 +1570,8 @@ Executes holder turns and relays their results over the joined device connection
 
 # Package ca.oculair.baken.data.node.managed.turn
 
-Holds the exchange of questions, answers and turn records with the device that holds an agent.
+Holds the exchange of questions and answers with the device that holds an agent.
 
 # Package ca.oculair.baken.data.node.managed.routing
 
-Resolves the active placement before forwarding a chat turn to a managed holder.
-The dispatcher preserves the original conversation and client message identity, and returns an explicit refusal when the holder cannot accept the input.
-
-# Package ca.oculair.baken.data.runtime.routing
-
-Defines the optional input dispatch contract for runtimes that forward turns to another holder, without coupling the runtime contract to a particular transport.
+Resolves the active placement and connected holder for a managed question.
