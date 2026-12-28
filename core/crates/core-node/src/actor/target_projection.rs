@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use core_log::payload::{ManifestEntry, Payload, Reason, RefEntry};
 use core_log::{AgentLog, Pos};
 use core_placement::pipeline::PrepareRefusal;
-use core_projection::materialize::{conflicts, install};
+use core_projection::materialize::{conflicts, install_preserving};
 use core_projection::{
     GitBackend, Gitoxide, Head, Materialized, Materializer, Mismatch, NodeGitConfig,
     ProjectionError, layout,
@@ -81,14 +81,26 @@ pub(super) fn install_pending<S: Store + 'static>(
     let backend = &inner.config.backend_dir;
     let judge = inner.judge();
     let log = AgentLog::new(log_id, &judge);
+    let mut displaced = super::late::Displaced::new(
+        inner,
+        (log_id, &hex::encode(intent.open.as_bytes())),
+        &materialized,
+        &intent.line,
+    )?;
     intent.finish(inner.store.as_ref(), &log, &inner.id, || {
         check_destinations(backend, &materialized)?;
         check_deleted(backend, &intent.line, &materialized, subagents)?;
-        install(staging, backend, &materialized)?;
+        install_preserving(staging, backend, &materialized, |path, live| {
+            displaced.retire(path, live)
+        })?;
         verify_files(backend, &materialized)?;
         check_deleted(backend, &intent.line, &materialized, subagents)?;
+        displaced
+            .finish()
+            .map_err(|e| NodeError::Refused(e.to_string()))?;
         Ok(())
     })?;
+    inner.replication.touch(log_id);
     // A busy staging directory must not replay a completed installation.
     // The next materialization clears any leftover stage before use.
     let _ = clear_staging(staging);
@@ -152,7 +164,7 @@ fn reject_link(path: &Path) -> Result<(), ProjectionError> {
     }
 }
 
-fn checked_path(root: &Path, relative: &str) -> Result<PathBuf, ProjectionError> {
+pub(super) fn checked_path(root: &Path, relative: &str) -> Result<PathBuf, ProjectionError> {
     let has_drive = cfg!(windows) && relative.contains(':');
     if !core_log::allowlist::is_well_formed(relative) || has_drive {
         return Err(ProjectionError::Io("invalid install path".into()));

@@ -7,6 +7,9 @@ import ca.oculair.baken.core.ffi.CatalogHolding
 import ca.oculair.baken.core.ffi.CoreBinding
 import ca.oculair.baken.core.ffi.CoreNode
 import ca.oculair.baken.core.ffi.HeldAgentsListener
+import ca.oculair.baken.core.ffi.CoreException
+import ca.oculair.baken.core.ffi.LocalPlacement
+import ca.oculair.baken.core.ffi.LocalPlacementsListener
 import ca.oculair.baken.core.ffi.MembershipListener
 import ca.oculair.baken.core.ffi.MembershipView
 import ca.oculair.baken.core.ffi.NodeEvent
@@ -177,6 +180,26 @@ private class UniffiMembershipControl(
 
 /** The agent placement read, creation and move of one core node. */
 private class UniffiAgentControl(private val node: CoreNode, private val blocking: CoroutineContext) : CoreNodeAgentControl {
+    override suspend fun localPlacements(): List<LocalPlacement> = node.localPlacements()
+
+    override fun localPlacementViews(): Flow<List<LocalPlacement>> = coreStream<List<LocalPlacement>>(blocking) { channel ->
+        node.subscribeLocalPlacements(
+            object : LocalPlacementsListener {
+                override fun onLocalPlacements(placements: List<LocalPlacement>) {
+                    channel.trySend(placements)
+                }
+
+                override fun onError(error: CoreException) {
+                    channel.close(error)
+                }
+
+                override fun onClosed() {
+                    channel.close()
+                }
+            },
+        )
+    }.conflate()
+
     override suspend fun placement(agent: AgentId): PlacementStatus? = node.placement(agent.value)
 
     override fun replication(agent: AgentId): Flow<ReplicationStatus?> = coreStream<ReplicationStatus?>(blocking) { channel ->

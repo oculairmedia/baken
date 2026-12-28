@@ -22,14 +22,15 @@ use crate::error::CoreError;
 use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
 use crate::ops::{SignedMembershipOp, decode_envelopes};
 use crate::records::{
-    CatalogDocument, CatalogHolding, CoreBinding, FailoverSetting, FeedAppendRequest, LogPosition,
-    MembershipView, MoveCheck, NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence,
-    PlacementStatus, ReplicationStatus, TakeoverOutcome, held_view, parse_hex32, parse_node_id,
-    presence_view,
+    CatalogDocument, CatalogHolding, CoreBinding, FailoverSetting, FeedAppendRequest,
+    LocalPlacement, LogPosition, MembershipView, MoveCheck, NodeEvent, NodeInfo, NodeOptions,
+    PeerAddress, PeerPresence, PlacementStatus, ReplicationStatus, TakeoverOutcome, held_view,
+    parse_hex32, parse_node_id, presence_view,
 };
 use crate::stream::{
-    CatalogEvent, CatalogEventListener, HeldAgentsListener, MembershipListener, NodeEventListener,
-    PresenceListener, ReplicationListener, TaskHandle, forward, forward_watch,
+    CatalogEvent, CatalogEventListener, HeldAgentsListener, LocalPlacementsListener,
+    MembershipListener, NodeEventListener, PresenceListener, ReplicationListener, TaskHandle,
+    forward, forward_watch,
 };
 use crate::transport::{LateCarrier, Transport};
 
@@ -595,6 +596,53 @@ impl CoreNode {
         }))
     }
 
+    /// A snapshot of every locally stored agent log, independent of the catalog.
+    ///
+    /// # Errors
+    /// The node is not running, or the store or log could not be read.
+    pub async fn local_placements(&self) -> Result<Vec<LocalPlacement>, CoreError> {
+        let running = self.current()?;
+        let task = Arc::clone(&running);
+        hop(&running.runtime, async move {
+            Ok(task
+                .node
+                .local_placements()?
+                .into_iter()
+                .map(LocalPlacement::from)
+                .collect())
+        })
+        .await?
+    }
+
+    /// Streams the current local placements, then changed snapshots until cancelled or closed.
+    ///
+    /// # Errors
+    /// The node is not running.
+    pub fn subscribe_local_placements(
+        &self,
+        listener: Arc<dyn LocalPlacementsListener>,
+    ) -> Result<Arc<TaskHandle>, CoreError> {
+        let running = self.current()?;
+        let mut views = running
+            .node
+            .subscribe_local_placements()
+            .ok_or(CoreError::NotRunning)?;
+        Ok(TaskHandle::spawn(&running.runtime, async move {
+            let mut last = None;
+            while let Some(result) = views.next().await {
+                if !deliver_local_placements(
+                    result,
+                    &mut last,
+                    |rows| listener.on_local_placements(rows),
+                    |error| listener.on_error(error),
+                ) {
+                    return;
+                }
+            }
+            listener.on_closed();
+        }))
+    }
+
     /// Streams `agent_id`'s replication status (replication-v1): the status now, then the latest
     /// after each change of its log, until the handle is cancelled or the node stops; a stop ends
     /// with `on_closed`. No timer: the stream wakes only when the log or a peer's head changes.
@@ -1056,6 +1104,26 @@ fn shell_answer(
         }
         core_node::ShellWrite::Refused(code) => refusal(code),
     })
+}
+
+pub(crate) fn deliver_local_placements(
+    result: Result<Vec<core_node::LocalPlacement>, core_node::NodeError>,
+    last: &mut Option<Vec<LocalPlacement>>,
+    deliver: impl FnOnce(Vec<LocalPlacement>),
+    fail: impl FnOnce(CoreError),
+) -> bool {
+    let rows: Vec<_> = match result {
+        Ok(rows) => rows.into_iter().map(LocalPlacement::from).collect(),
+        Err(error) => {
+            fail(error.into());
+            return false;
+        }
+    };
+    if last.as_ref() != Some(&rows) {
+        deliver(rows.clone());
+        *last = Some(rows);
+    }
+    true
 }
 
 /// Delivers `read`'s status at once and after each wake whose status differs from the last one

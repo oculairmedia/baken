@@ -38,6 +38,7 @@ mod fenced_projection;
 mod handle;
 mod holder;
 mod install_intent;
+pub(crate) mod late;
 mod move_seal;
 mod pending_fences;
 mod quorum;
@@ -140,6 +141,9 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
         awaiting_install_blob: false,
         claim: None,
         pending_install: false,
+        install_retry: restart::InstallRetry::default(),
+        late_retry_ms: None,
+        late_delay_ms: 5_000,
         subagents: Vec::new(),
         pending_fences: pending_fences::PendingFences::default(),
     };
@@ -191,6 +195,9 @@ struct Actor<S: Store + 'static> {
     /// A takeover whose open is written but whose install failed. No other node retries the
     /// epoch, so this node reinstalls from a fresh projection on later ticks.
     pending_install: bool,
+    install_retry: restart::InstallRetry,
+    late_retry_ms: Option<u64>,
+    late_delay_ms: u64,
     subagents: Vec<AgentId>,
     pending_fences: pending_fences::PendingFences,
     started_ms: u64,
@@ -240,6 +247,11 @@ impl<S: Store + 'static> Actor<S> {
                 _ = tick.tick() => self.on_tick().await,
             }
         }
+    }
+
+    fn set_install_wait(&mut self, waiting: bool) {
+        self.awaiting_install_blob = waiting;
+        self.inner.set_install_wait(self.log_id, waiting);
     }
 
     fn me(&self) -> core_proto::NodeId {
@@ -329,7 +341,7 @@ impl<S: Store + 'static> Actor<S> {
             Command::Resume => {
                 self.resume().await;
                 if self.probe.is_none() {
-                    self.inner.startup.done(self.log_id);
+                    self.inner.finish_recovery(self.log_id);
                 }
             }
             #[cfg(feature = "testing")]
@@ -408,11 +420,11 @@ impl<S: Store + 'static> Actor<S> {
             return;
         }
         if self.awaiting_install_blob {
-            self.awaiting_install_blob = false;
+            self.set_install_wait(false);
             if record.may_append(&self.me()) {
                 self.start_probe();
             } else {
-                self.inner.startup.done(self.log_id);
+                self.inner.finish_recovery(self.log_id);
             }
         }
     }
@@ -439,16 +451,18 @@ impl<S: Store + 'static> Actor<S> {
 
     // ----- place messages -----
 
+    async fn on_move_request(&mut self, target: core_proto::NodeId) {
+        let options = MoveOptions {
+            quiesce_timeout_ms: self.inner.membership.view().policy().quiesce_timeout_ms,
+            stop_turn: false,
+        };
+        let (reply, _) = oneshot::channel();
+        self.start_move(target, options, reply).await;
+    }
+
     async fn on_place(&mut self, from: core_proto::NodeId, message: PlaceMessage) {
         match message {
-            PlaceMessage::MoveRequest { target, .. } => {
-                let options = MoveOptions {
-                    quiesce_timeout_ms: self.inner.membership.view().policy().quiesce_timeout_ms,
-                    stop_turn: false,
-                };
-                let (reply, _) = oneshot::channel();
-                self.start_move(target, options, reply).await;
-            }
+            PlaceMessage::MoveRequest { target, .. } => self.on_move_request(target).await,
             PlaceMessage::Prepare {
                 log_id,
                 from: from_epoch,
@@ -479,8 +493,16 @@ impl<S: Store + 'static> Actor<S> {
             PlaceMessage::Verified { checkpoint } => {
                 self.drive_source(SourceEvent::Verified(checkpoint)).await;
             }
-            PlaceMessage::VerifyFailed { .. } => {
-                self.drive_source(SourceEvent::VerifyFailed).await;
+            PlaceMessage::VerifyFailed {
+                diffs,
+                refs_mismatch,
+            } => {
+                if let Some(source) = &mut self.source
+                    && source.target == from
+                {
+                    source.refusal_detail = source::verification_detail(&diffs, refs_mismatch);
+                    self.drive_source(SourceEvent::VerifyFailed).await;
+                }
             }
             PlaceMessage::Abort { reason } => self.on_move_abort(reason).await,
             PlaceMessage::Commit { seal } => self.on_move_commit(from, &seal).await,
@@ -613,6 +635,7 @@ impl<S: Store + 'static> Actor<S> {
 
     async fn on_tick(&mut self) {
         self.tick_moves().await;
+        self.scan_due_late_writes().await;
         self.retry_report_and_checkpoint().await;
         if self.source.is_none() {
             self.poll_backend().await;
@@ -621,9 +644,21 @@ impl<S: Store + 'static> Actor<S> {
             self.advance_probe().await;
         } else if self.holder.is_none() && self.target.is_none() {
             if self.pending_install {
-                self.retry_install().await;
+                if self.late_retry_ms.is_none() && self.install_retry.ready(self.now()) {
+                    self.retry_install().await;
+                }
             } else {
                 self.consider_failover().await;
+            }
+        }
+    }
+    async fn scan_due_late_writes(&mut self) {
+        if self.late_retry_ms.is_some_and(|due| self.now() >= due) {
+            // Serialize background scans without parking an actor behind another agent.
+            // Return moves and commits run their own check without joining this queue.
+            let inner = Arc::clone(&self.inner);
+            if let Ok(_permit) = inner.late_scans.try_acquire() {
+                let _ = self.keep_late_writes().await;
             }
         }
     }

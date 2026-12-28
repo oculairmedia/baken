@@ -23,13 +23,13 @@ use crate::git::{GitBackend, GitError, Head, NodeGitConfig, ObjectWalk, RepoRefs
 pub struct Gitoxide;
 
 fn op(error: impl std::fmt::Display) -> GitError {
-    GitError::Operation(error.to_string())
+    GitError::Operation(crate::native::diagnostic(error))
 }
 
 fn open(dir: &Path) -> Result<gix::Repository, GitError> {
-    gix::open(dir).map_err(|error| GitError::Repo {
-        path: dir.display().to_string(),
-        message: error.to_string(),
+    gix::open(crate::native::directory(dir).map_err(op)?).map_err(|error| GitError::Repo {
+        path: crate::native::display(dir),
+        message: crate::native::diagnostic(error),
     })
 }
 
@@ -365,9 +365,11 @@ impl GitBackend for Gitoxide {
 
     fn init(&self, dir: &Path, config: &NodeGitConfig) -> Result<(), GitError> {
         std::fs::create_dir_all(dir).map_err(op)?;
-        let repo = gix::init(dir).map_err(|error| GitError::Repo {
-            path: dir.display().to_string(),
-            message: error.to_string(),
+        let repo = gix::init(crate::native::directory(dir).map_err(op)?).map_err(|error| {
+            GitError::Repo {
+                path: crate::native::display(dir),
+                message: crate::native::diagnostic(error),
+            }
         })?;
         let config_path = repo.git_dir().join("config");
         let mut file = gix::config::File::from_path_no_includes(
@@ -379,8 +381,11 @@ impl GitBackend for Gitoxide {
             .map_err(op)?;
         file.set_raw_value_by("core", None, "logAllRefUpdates", "false")
             .map_err(op)?;
+        #[cfg(windows)]
+        file.set_raw_value_by("core", None, "longpaths", "true")
+            .map_err(op)?;
         if let Some(hooks) = &config.hooks_path {
-            let hooks = hooks.to_string_lossy().replace('\\', "/");
+            let hooks = crate::native::display(hooks).replace('\\', "/");
             file.set_raw_value_by("core", None, "hooksPath", hooks.as_str())
                 .map_err(op)?;
         }
@@ -497,3 +502,5 @@ impl GitBackend for Gitoxide {
         Ok(())
     }
 }
+
+mod memory;

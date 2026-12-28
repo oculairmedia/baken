@@ -106,6 +106,7 @@ public final class ca/oculair/baken/core/ffi/Baken_coreKt {
 	public static final fun peerAddressFromString (Ljava/lang/String;)Lca/oculair/baken/core/ffi/PeerAddress;
 	public static final fun peerAddressToString (Lca/oculair/baken/core/ffi/PeerAddress;)Ljava/lang/String;
 	public static final fun signAddMemberOp ([BLca/oculair/baken/core/ffi/AddMemberRequest;)Lca/oculair/baken/core/ffi/SignedMembershipOp;
+	public static final fun signDeviceAdd-WQ083AA ([BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;J)Lca/oculair/baken/core/ffi/SignedMembershipOp;
 	public static final fun signFailoverPolicy ([BLca/oculair/baken/core/ffi/FailoverPolicyRequest;)Lca/oculair/baken/core/ffi/SignedMembershipOp;
 	public static final fun signGenesisOp ([BLca/oculair/baken/core/ffi/GenesisRequest;)Lca/oculair/baken/core/ffi/SignedMembershipOp;
 	public static final fun signGrant ([BLca/oculair/baken/core/ffi/GrantRequest;)Lca/oculair/baken/core/ffi/SignedMembershipOp;
@@ -114,6 +115,7 @@ public final class ca/oculair/baken/core/ffi/Baken_coreKt {
 	public static final fun uniffiEnsureInitialized ()V
 	public static final fun uniffiForeignFutureHandleCount ()I
 	public static final fun use (Lca/oculair/baken/core/ffi/Disposable;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public static final fun verifyDeviceChain (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZLjava/util/List;)Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/core/ffi/CatalogDocument {
@@ -390,6 +392,7 @@ public class ca/oculair/baken/core/ffi/CoreNode : ca/oculair/baken/core/ffi/Core
 	public fun heldAgents (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun info ()Lca/oculair/baken/core/ffi/NodeInfo;
 	public fun isRunning ()Z
+	public fun localPlacements (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun membership ()Lca/oculair/baken/core/ffi/MembershipView;
 	public fun membershipHeads ()Ljava/util/List;
 	public fun membershipOps ()Ljava/util/List;
@@ -403,6 +406,7 @@ public class ca/oculair/baken/core/ffi/CoreNode : ca/oculair/baken/core/ffi/Core
 	public fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun subscribeCatalogEvents (Lca/oculair/baken/core/ffi/CatalogEventListener;)Lca/oculair/baken/core/ffi/TaskHandle;
 	public fun subscribeHeldAgents (Lca/oculair/baken/core/ffi/HeldAgentsListener;)Lca/oculair/baken/core/ffi/TaskHandle;
+	public fun subscribeLocalPlacements (Lca/oculair/baken/core/ffi/LocalPlacementsListener;)Lca/oculair/baken/core/ffi/TaskHandle;
 	public fun subscribeMembership (Lca/oculair/baken/core/ffi/MembershipListener;)Lca/oculair/baken/core/ffi/TaskHandle;
 	public fun subscribeNodeEvents (Lca/oculair/baken/core/ffi/NodeEventListener;)Lca/oculair/baken/core/ffi/TaskHandle;
 	public fun subscribePresence (Lca/oculair/baken/core/ffi/PresenceListener;)Lca/oculair/baken/core/ffi/TaskHandle;
@@ -438,6 +442,7 @@ public abstract interface class ca/oculair/baken/core/ffi/CoreNodeInterface {
 	public abstract fun heldAgents (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun info ()Lca/oculair/baken/core/ffi/NodeInfo;
 	public abstract fun isRunning ()Z
+	public abstract fun localPlacements (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun membership ()Lca/oculair/baken/core/ffi/MembershipView;
 	public abstract fun membershipHeads ()Ljava/util/List;
 	public abstract fun membershipOps ()Ljava/util/List;
@@ -451,6 +456,7 @@ public abstract interface class ca/oculair/baken/core/ffi/CoreNodeInterface {
 	public abstract fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun subscribeCatalogEvents (Lca/oculair/baken/core/ffi/CatalogEventListener;)Lca/oculair/baken/core/ffi/TaskHandle;
 	public abstract fun subscribeHeldAgents (Lca/oculair/baken/core/ffi/HeldAgentsListener;)Lca/oculair/baken/core/ffi/TaskHandle;
+	public abstract fun subscribeLocalPlacements (Lca/oculair/baken/core/ffi/LocalPlacementsListener;)Lca/oculair/baken/core/ffi/TaskHandle;
 	public abstract fun subscribeMembership (Lca/oculair/baken/core/ffi/MembershipListener;)Lca/oculair/baken/core/ffi/TaskHandle;
 	public abstract fun subscribeNodeEvents (Lca/oculair/baken/core/ffi/NodeEventListener;)Lca/oculair/baken/core/ffi/TaskHandle;
 	public abstract fun subscribePresence (Lca/oculair/baken/core/ffi/PresenceListener;)Lca/oculair/baken/core/ffi/TaskHandle;
@@ -931,6 +937,26 @@ public final class ca/oculair/baken/core/ffi/FfiConverterSequenceTypeCatalogDocu
 
 public final class ca/oculair/baken/core/ffi/FfiConverterSequenceTypeCatalogHolding : ca/oculair/baken/core/ffi/FfiConverterRustBuffer {
 	public static final field INSTANCE Lca/oculair/baken/core/ffi/FfiConverterSequenceTypeCatalogHolding;
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun allocationSize-I7RO_PI (Ljava/util/List;)J
+	public synthetic fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/util/List;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public synthetic fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/util/List;
+	public synthetic fun lower (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lower (Ljava/util/List;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public fun lowerIntoRustBuffer (Ljava/util/List;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun read (Ljava/nio/ByteBuffer;)Ljava/util/List;
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+	public fun write (Ljava/util/List;Ljava/nio/ByteBuffer;)V
+}
+
+public final class ca/oculair/baken/core/ffi/FfiConverterSequenceTypeLocalPlacement : ca/oculair/baken/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lca/oculair/baken/core/ffi/FfiConverterSequenceTypeLocalPlacement;
 	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
 	public fun allocationSize-I7RO_PI (Ljava/util/List;)J
 	public synthetic fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
@@ -1457,6 +1483,44 @@ public final class ca/oculair/baken/core/ffi/FfiConverterTypeInProcessNetwork : 
 	public fun read (Ljava/nio/ByteBuffer;)Lca/oculair/baken/core/ffi/InProcessNetwork;
 	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
 	public fun write (Lca/oculair/baken/core/ffi/InProcessNetwork;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
+public final class ca/oculair/baken/core/ffi/FfiConverterTypeLocalPlacement : ca/oculair/baken/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lca/oculair/baken/core/ffi/FfiConverterTypeLocalPlacement;
+	public fun allocationSize-I7RO_PI (Lca/oculair/baken/core/ffi/LocalPlacement;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Lca/oculair/baken/core/ffi/LocalPlacement;
+	public synthetic fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Lca/oculair/baken/core/ffi/LocalPlacement;
+	public synthetic fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lca/oculair/baken/core/ffi/LocalPlacement;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lca/oculair/baken/core/ffi/LocalPlacement;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lca/oculair/baken/core/ffi/LocalPlacement;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lca/oculair/baken/core/ffi/LocalPlacement;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
+public final class ca/oculair/baken/core/ffi/FfiConverterTypeLocalPlacementsListener : ca/oculair/baken/core/ffi/FfiConverter {
+	public static final field INSTANCE Lca/oculair/baken/core/ffi/FfiConverterTypeLocalPlacementsListener;
+	public fun allocationSize-I7RO_PI (Lca/oculair/baken/core/ffi/LocalPlacementsListener;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (J)Lca/oculair/baken/core/ffi/LocalPlacementsListener;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Lca/oculair/baken/core/ffi/LocalPlacementsListener;
+	public synthetic fun liftFromRustBuffer (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lca/oculair/baken/core/ffi/LocalPlacementsListener;)Ljava/lang/Long;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lca/oculair/baken/core/ffi/LocalPlacementsListener;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lca/oculair/baken/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lca/oculair/baken/core/ffi/LocalPlacementsListener;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lca/oculair/baken/core/ffi/LocalPlacementsListener;Ljava/nio/ByteBuffer;)V
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
@@ -2307,6 +2371,77 @@ public final class ca/oculair/baken/core/ffi/InternalException : java/lang/Excep
 	public fun <init> (Ljava/lang/String;)V
 }
 
+public final class ca/oculair/baken/core/ffi/LocalPlacement {
+	public static final field Companion Lca/oculair/baken/core/ffi/LocalPlacement$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/ULong;Ljava/lang/String;Ljava/lang/String;Lkotlin/ULong;Ljava/lang/String;ZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Z
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4-6VbMDqA ()Lkotlin/ULong;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7-6VbMDqA ()Lkotlin/ULong;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Z
+	public final fun copy-agI7Y_I (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/ULong;Ljava/lang/String;Ljava/lang/String;Lkotlin/ULong;Ljava/lang/String;ZZ)Lca/oculair/baken/core/ffi/LocalPlacement;
+	public static synthetic fun copy-agI7Y_I$default (Lca/oculair/baken/core/ffi/LocalPlacement;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/ULong;Ljava/lang/String;Ljava/lang/String;Lkotlin/ULong;Ljava/lang/String;ZZILjava/lang/Object;)Lca/oculair/baken/core/ffi/LocalPlacement;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId ()Ljava/lang/String;
+	public final fun getEpochClaimant ()Ljava/lang/String;
+	public final fun getEpochN-6VbMDqA ()Lkotlin/ULong;
+	public final fun getGate ()Ljava/lang/String;
+	public final fun getHolderNodeId ()Ljava/lang/String;
+	public final fun getLogId ()Ljava/lang/String;
+	public final fun getMoveInProgress ()Z
+	public final fun getRecovering ()Z
+	public final fun getSealedToEpochN-6VbMDqA ()Lkotlin/ULong;
+	public final fun getState ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun setAgentId (Ljava/lang/String;)V
+	public final fun setEpochClaimant (Ljava/lang/String;)V
+	public final fun setEpochN-ADd3fzo (Lkotlin/ULong;)V
+	public final fun setGate (Ljava/lang/String;)V
+	public final fun setHolderNodeId (Ljava/lang/String;)V
+	public final fun setLogId (Ljava/lang/String;)V
+	public final fun setMoveInProgress (Z)V
+	public final fun setRecovering (Z)V
+	public final fun setSealedToEpochN-ADd3fzo (Lkotlin/ULong;)V
+	public final fun setState (Ljava/lang/String;)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/core/ffi/LocalPlacement$Companion {
+}
+
+public abstract interface class ca/oculair/baken/core/ffi/LocalPlacementsListener {
+	public static final field Companion Lca/oculair/baken/core/ffi/LocalPlacementsListener$Companion;
+	public abstract fun onClosed ()V
+	public abstract fun onError (Lca/oculair/baken/core/ffi/CoreException;)V
+	public abstract fun onLocalPlacements (Ljava/util/List;)V
+}
+
+public final class ca/oculair/baken/core/ffi/LocalPlacementsListener$Companion {
+}
+
+public class ca/oculair/baken/core/ffi/LocalPlacementsListenerImpl : ca/oculair/baken/core/ffi/Disposable, ca/oculair/baken/core/ffi/LocalPlacementsListener, java/lang/AutoCloseable {
+	public static final field Companion Lca/oculair/baken/core/ffi/LocalPlacementsListenerImpl$Companion;
+	public fun <init> (Lca/oculair/baken/core/ffi/NoHandle;)V
+	public fun <init> (Lca/oculair/baken/core/ffi/UniffiWithHandle;J)V
+	public fun close ()V
+	public fun destroy ()V
+	protected final fun getCleanable ()Lca/oculair/baken/core/ffi/UniffiCleaner$Cleanable;
+	protected final fun getHandle ()J
+	public final fun getUniffiIsDestroyed ()Z
+	public fun onClosed ()V
+	public fun onError (Lca/oculair/baken/core/ffi/CoreException;)V
+	public fun onLocalPlacements (Ljava/util/List;)V
+	public final fun uniffiCloneHandle ()J
+}
+
+public final class ca/oculair/baken/core/ffi/LocalPlacementsListenerImpl$Companion {
+}
+
 public final class ca/oculair/baken/core/ffi/LogPosition {
 	public static final field Companion Lca/oculair/baken/core/ffi/LogPosition$Companion;
 	public synthetic fun <init> (JLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2874,20 +3009,25 @@ public final class ca/oculair/baken/core/ffi/ReplicationListenerImpl$Companion {
 
 public final class ca/oculair/baken/core/ffi/ReplicationStatus {
 	public static final field Companion Lca/oculair/baken/core/ffi/ReplicationStatus$Companion;
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJJLjava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJJLjava/util/List;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4-s-VKNKU ()J
 	public final fun component5-s-VKNKU ()J
 	public final fun component6-s-VKNKU ()J
-	public final fun copy-F07Wycc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJJ)Lca/oculair/baken/core/ffi/ReplicationStatus;
-	public static synthetic fun copy-F07Wycc$default (Lca/oculair/baken/core/ffi/ReplicationStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJJILjava/lang/Object;)Lca/oculair/baken/core/ffi/ReplicationStatus;
+	public final fun component7 ()Ljava/util/List;
+	public final fun component8 ()Z
+	public final fun copy-PVI2qr4 (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJJLjava/util/List;Z)Lca/oculair/baken/core/ffi/ReplicationStatus;
+	public static synthetic fun copy-PVI2qr4$default (Lca/oculair/baken/core/ffi/ReplicationStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJJLjava/util/List;ZILjava/lang/Object;)Lca/oculair/baken/core/ffi/ReplicationStatus;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentId ()Ljava/lang/String;
 	public final fun getBehind-s-VKNKU ()J
 	public final fun getEpoch-s-VKNKU ()J
 	public final fun getHolder ()Ljava/lang/String;
+	public final fun getLateWriteFolders ()Ljava/util/List;
+	public final fun getLateWriteScanFailed ()Z
 	public final fun getLocalTipSeq-s-VKNKU ()J
 	public final fun getState ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -2895,6 +3035,8 @@ public final class ca/oculair/baken/core/ffi/ReplicationStatus {
 	public final fun setBehind-VKZWuLQ (J)V
 	public final fun setEpoch-VKZWuLQ (J)V
 	public final fun setHolder (Ljava/lang/String;)V
+	public final fun setLateWriteFolders (Ljava/util/List;)V
+	public final fun setLateWriteScanFailed (Z)V
 	public final fun setLocalTipSeq-VKZWuLQ (J)V
 	public final fun setState (Ljava/lang/String;)V
 	public fun toString ()Ljava/lang/String;
@@ -31959,6 +32101,8 @@ public final class ca/oculair/baken/data/node/core/CoreNodeActivationConfig {
 public abstract interface class ca/oculair/baken/data/node/core/CoreNodeAgentControl {
 	public abstract fun createAgent-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun failoverSetting-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun localPlacementViews ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun localPlacements (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun moveAgent-BZFCNM0 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun moveCheck-eyoZST0 (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun placement-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -32229,6 +32373,8 @@ public final class ca/oculair/baken/data/node/core/UniffiCoreNode : ca/oculair/b
 	public fun heldAgentViews ()Lkotlinx/coroutines/flow/Flow;
 	public fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun isRunning ()Z
+	public fun localPlacementViews ()Lkotlinx/coroutines/flow/Flow;
+	public fun localPlacements (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun membership (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun membershipHeads (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun membershipOps (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

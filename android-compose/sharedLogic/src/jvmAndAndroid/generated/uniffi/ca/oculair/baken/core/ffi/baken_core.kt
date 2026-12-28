@@ -751,6 +751,15 @@ internal interface UniffiCallbackInterfaceCatalogEventListenerMethod0 : com.sun.
 internal interface UniffiCallbackInterfaceHeldAgentsListenerMethod0 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`holdings`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
 }
+internal interface UniffiCallbackInterfaceLocalPlacementsListenerMethod0 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`placements`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceLocalPlacementsListenerMethod1 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`error`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceLocalPlacementsListenerMethod2 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
 internal interface UniffiCallbackInterfaceMembershipListenerMethod0 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`view`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
 }
@@ -863,6 +872,31 @@ internal open class UniffiVTableCallbackInterfaceHeldAgentsListener(
         `uniffiFree` = other.`uniffiFree`
         `uniffiClone` = other.`uniffiClone`
         `onHeldAgents` = other.`onHeldAgents`
+    }
+
+}
+@Structure.FieldOrder("uniffiFree", "uniffiClone", "onLocalPlacements", "onError", "onClosed")
+internal open class UniffiVTableCallbackInterfaceLocalPlacementsListener(
+    @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+    @JvmField internal var `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+    @JvmField internal var `onLocalPlacements`: UniffiCallbackInterfaceLocalPlacementsListenerMethod0? = null,
+    @JvmField internal var `onError`: UniffiCallbackInterfaceLocalPlacementsListenerMethod1? = null,
+    @JvmField internal var `onClosed`: UniffiCallbackInterfaceLocalPlacementsListenerMethod2? = null,
+) : Structure() {
+    class UniffiByValue(
+        `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+        `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+        `onLocalPlacements`: UniffiCallbackInterfaceLocalPlacementsListenerMethod0? = null,
+        `onError`: UniffiCallbackInterfaceLocalPlacementsListenerMethod1? = null,
+        `onClosed`: UniffiCallbackInterfaceLocalPlacementsListenerMethod2? = null,
+    ): UniffiVTableCallbackInterfaceLocalPlacementsListener(`uniffiFree`,`uniffiClone`,`onLocalPlacements`,`onError`,`onClosed`,), Structure.ByValue
+
+   internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceLocalPlacementsListener) {
+        `uniffiFree` = other.`uniffiFree`
+        `uniffiClone` = other.`uniffiClone`
+        `onLocalPlacements` = other.`onLocalPlacements`
+        `onError` = other.`onError`
+        `onClosed` = other.`onClosed`
     }
 
 }
@@ -988,6 +1022,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_func_sign_rotate(
     ): Int
+    external fun uniffi_baken_core_checksum_func_sign_device_add(
+    ): Int
+    external fun uniffi_baken_core_checksum_func_verify_device_chain(
+    ): Int
     external fun uniffi_baken_core_checksum_method_platformevents_foreground_changed(
     ): Int
     external fun uniffi_baken_core_checksum_method_platformevents_network_changed(
@@ -1056,6 +1094,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_is_running(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_local_placements(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_membership(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_membership_heads(
@@ -1082,6 +1122,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_subscribe_held_agents(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_subscribe_local_placements(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_subscribe_membership(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_subscribe_node_events(
@@ -1095,6 +1137,12 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_baken_core_checksum_method_catalogeventlistener_on_event(
     ): Int
     external fun uniffi_baken_core_checksum_method_heldagentslistener_on_held_agents(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_localplacementslistener_on_local_placements(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_localplacementslistener_on_error(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_localplacementslistener_on_closed(
     ): Int
     external fun uniffi_baken_core_checksum_method_membershiplistener_on_view(
     ): Int
@@ -1133,6 +1181,7 @@ internal object UniffiLib {
         uniffiEnsureInitialized()
         uniffiCallbackInterfaceCatalogEventListener.register(this)
         uniffiCallbackInterfaceHeldAgentsListener.register(this)
+        uniffiCallbackInterfaceLocalPlacementsListener.register(this)
         uniffiCallbackInterfaceMembershipListener.register(this)
         uniffiCallbackInterfaceNodeEventListener.register(this)
         uniffiCallbackInterfacePlatformHooks.register(this)
@@ -1233,6 +1282,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_is_running(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Byte
+    external fun uniffi_baken_core_fn_method_corenode_local_placements(`ptr`: Long,
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_membership(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_membership_heads(`ptr`: Long,uniffi_out_err: Pointer, 
@@ -1259,6 +1310,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_subscribe_held_agents(`ptr`: Long,`listener`: Long,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_baken_core_fn_method_corenode_subscribe_local_placements(`ptr`: Long,`listener`: Long,uniffi_out_err: Pointer, 
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_subscribe_membership(`ptr`: Long,`listener`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_subscribe_node_events(`ptr`: Long,`listener`: Long,uniffi_out_err: Pointer, 
@@ -1284,6 +1337,18 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_init_callback_vtable_heldagentslistener(`vtable`: UniffiVTableCallbackInterfaceHeldAgentsListener,
     ): Unit
     external fun uniffi_baken_core_fn_method_heldagentslistener_on_held_agents(`ptr`: Long,`holdings`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_baken_core_fn_clone_localplacementslistener(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_baken_core_fn_free_localplacementslistener(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_baken_core_fn_init_callback_vtable_localplacementslistener(`vtable`: UniffiVTableCallbackInterfaceLocalPlacementsListener,
+    ): Unit
+    external fun uniffi_baken_core_fn_method_localplacementslistener_on_local_placements(`ptr`: Long,`placements`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_baken_core_fn_method_localplacementslistener_on_error(`ptr`: Long,`error`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_baken_core_fn_method_localplacementslistener_on_closed(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_baken_core_fn_clone_membershiplistener(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
@@ -1350,6 +1415,10 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_func_sign_revoke(`issuerSecretKey`: RustBuffer.ByValue,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_func_sign_rotate(`issuerSecretKey`: RustBuffer.ByValue,`newSecretKey`: RustBuffer.ByValue,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_func_sign_device_add(`secret`: RustBuffer.ByValue,`genesis`: RustBuffer.ByValue,`head`: RustBuffer.ByValue,`core`: RustBuffer.ByValue,`time`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_func_verify_device_chain(`genesis`: RustBuffer.ByValue,`owner`: RustBuffer.ByValue,`core`: RustBuffer.ByValue,`revoked`: Byte,`legacyImport`: Byte,`envelopes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_baken_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1497,6 +1566,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_func_sign_rotate() and 0xFFFF) != 65081) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_func_sign_device_add() and 0xFFFF) != 47029) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_func_verify_device_chain() and 0xFFFF) != 60032) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_platformevents_foreground_changed() and 0xFFFF) != 50274) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1599,6 +1674,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_is_running() and 0xFFFF) != 28242) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_local_placements() and 0xFFFF) != 50118) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_membership() and 0xFFFF) != 27368) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1638,6 +1716,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_subscribe_held_agents() and 0xFFFF) != 6193) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_subscribe_local_placements() and 0xFFFF) != 26901) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_subscribe_membership() and 0xFFFF) != 6545) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1659,6 +1740,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_heldagentslistener_on_held_agents() and 0xFFFF) != 22578) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_localplacementslistener_on_local_placements() and 0xFFFF) != 39121) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_localplacementslistener_on_error() and 0xFFFF) != 55289) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_localplacementslistener_on_closed() and 0xFFFF) != 48974) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_membershiplistener_on_view() and 0xFFFF) != 52743) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1671,10 +1761,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_replicationlistener_on_status() and 0xFFFF) != 53824) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_replicationlistener_on_closed() and 0xFFFF) != 27008) {
+    if ((lib.uniffi_baken_core_checksum_method_replicationlistener_on_closed() and 0xFFFF) != 63464) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_taskhandle_cancel() and 0xFFFF) != 34496) {
+    if ((lib.uniffi_baken_core_checksum_method_taskhandle_cancel() and 0xFFFF) != 33513) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_taskhandle_is_finished() and 0xFFFF) != 18045) {
@@ -2833,6 +2923,14 @@ public interface CoreNodeInterface {
     fun `isRunning`(): kotlin.Boolean
     
     /**
+     * A snapshot of every locally stored agent log, independent of the catalog.
+     *
+     * # Errors
+     * The node is not running, or the store or log could not be read.
+     */
+    suspend fun `localPlacements`(): List<LocalPlacement>
+    
+    /**
      * The membership view the node holds now.
      *
      * # Errors
@@ -2975,6 +3073,14 @@ public interface CoreNodeInterface {
      * [`CoreError::NotRunning`].
      */
     fun `subscribeHeldAgents`(`listener`: HeldAgentsListener): TaskHandle
+    
+    /**
+     * Streams the current local placements, then changed snapshots until cancelled or closed.
+     *
+     * # Errors
+     * The node is not running.
+     */
+    fun `subscribeLocalPlacements`(`listener`: LocalPlacementsListener): TaskHandle
     
     /**
      * Streams the membership view: the current one at once, then one per change, until the
@@ -3807,6 +3913,33 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
 
     
     /**
+     * A snapshot of every locally stored agent log, independent of the catalog.
+     *
+     * # Errors
+     * The node is not running, or the store or log could not be read.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `localPlacements`() : List<LocalPlacement> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_local_placements(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeLocalPlacement.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * The membership view the node holds now.
      *
      * # Errors
@@ -4142,6 +4275,27 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         it,
         
         FfiConverterTypeHeldAgentsListener.lower(`listener`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Streams the current local placements, then changed snapshots until cancelled or closed.
+     *
+     * # Errors
+     * The node is not running.
+     */
+    @Throws(CoreException::class)override fun `subscribeLocalPlacements`(`listener`: LocalPlacementsListener): TaskHandle {
+            return FfiConverterTypeTaskHandle.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_corenode_subscribe_local_placements(
+        it,
+        
+        FfiConverterTypeLocalPlacementsListener.lower(`listener`),_status)
 }
     }
     )
@@ -4908,6 +5062,400 @@ public object FfiConverterTypeInProcessNetwork: FfiConverter<InProcessNetwork, L
     override fun allocationSize(value: InProcessNetwork) = 8UL
 
     override fun write(value: InProcessNetwork, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * Receives complete local placement snapshots. Slow listeners can skip intermediate views.
+ */
+public interface LocalPlacementsListener {
+    
+    /**
+     * The initial or changed snapshot.
+     */
+    fun `onLocalPlacements`(`placements`: List<LocalPlacement>)
+    
+    /**
+     * The snapshot is no longer trustworthy. This is the last callback after a read failure.
+     */
+    fun `onError`(`error`: CoreException)
+    
+    /**
+     * The node stopped. Cancellation alone does not emit this; concurrent closure can race it.
+     */
+    fun `onClosed`()
+    
+    companion object
+}
+
+/**
+ * Receives complete local placement snapshots. Slow listeners can skip intermediate views.
+ */
+open class LocalPlacementsListenerImpl: Disposable, AutoCloseable, LocalPlacementsListener
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_baken_core_fn_free_localplacementslistener(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_baken_core_fn_clone_localplacementslistener(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
+        }
+    }
+
+    
+    /**
+     * The initial or changed snapshot.
+     */override fun `onLocalPlacements`(`placements`: List<LocalPlacement>)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_localplacementslistener_on_local_placements(
+        it,
+        
+        FfiConverterSequenceTypeLocalPlacement.lower(`placements`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * The snapshot is no longer trustworthy. This is the last callback after a read failure.
+     */override fun `onError`(`error`: CoreException)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_localplacementslistener_on_error(
+        it,
+        
+        FfiConverterTypeCoreError.lower(`error`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * The node stopped. Cancellation alone does not emit this; concurrent closure can race it.
+     */override fun `onClosed`()
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_localplacementslistener_on_closed(
+        it,
+        _status)
+}
+    }
+    
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+
+// Put the implementation in an object so we don't pollute the top-level namespace
+internal object uniffiCallbackInterfaceLocalPlacementsListener {
+    internal object `onLocalPlacements`: UniffiCallbackInterfaceLocalPlacementsListenerMethod0 {
+        override fun callback(`uniffiHandle`: Long,`placements`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeLocalPlacementsListener.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`onLocalPlacements`(
+                    FfiConverterSequenceTypeLocalPlacement.lift(`placements`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCall(uniffiCallStatus, makeCall, writeReturn)
+        }
+    }
+    internal object `onError`: UniffiCallbackInterfaceLocalPlacementsListenerMethod1 {
+        override fun callback(`uniffiHandle`: Long,`error`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeLocalPlacementsListener.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`onError`(
+                    FfiConverterTypeCoreError.lift(`error`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCall(uniffiCallStatus, makeCall, writeReturn)
+        }
+    }
+    internal object `onClosed`: UniffiCallbackInterfaceLocalPlacementsListenerMethod2 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeLocalPlacementsListener.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`onClosed`(
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCall(uniffiCallStatus, makeCall, writeReturn)
+        }
+    }
+
+    internal object uniffiFree: UniffiCallbackInterfaceFree {
+        override fun callback(handle: Long) {
+            FfiConverterTypeLocalPlacementsListener.handleMap.remove(handle)
+        }
+    }
+
+    internal object uniffiClone: UniffiCallbackInterfaceClone {
+        override fun callback(handle: Long): Long {
+            return FfiConverterTypeLocalPlacementsListener.handleMap.clone(handle)
+        }
+    }
+
+    internal var vtable = UniffiVTableCallbackInterfaceLocalPlacementsListener.UniffiByValue(
+        uniffiFree,
+        uniffiClone,
+        `onLocalPlacements`,
+        `onError`,
+        `onClosed`,
+    )
+
+    // Registers the foreign callback with the Rust side.
+    // This method is generated for each callback interface.
+    internal fun register(lib: UniffiLib) {
+        lib.uniffi_baken_core_fn_init_callback_vtable_localplacementslistener(vtable)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLocalPlacementsListener: FfiConverter<LocalPlacementsListener, Long> {
+    internal val handleMap = UniffiHandleMap<LocalPlacementsListener>()
+
+    override fun lower(value: LocalPlacementsListener): Long {
+        if (value is LocalPlacementsListenerImpl) {
+             // Rust-implemented object.  Clone the handle and return it
+            return value.uniffiCloneHandle()
+         } else {
+            // Kotlin object, generate a new vtable handle and return that.
+            return handleMap.insert(value)
+         }
+    }
+
+    override fun lift(value: Long): LocalPlacementsListener {
+        if ((value and 1.toLong()) == 0.toLong()) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return LocalPlacementsListenerImpl(UniffiWithHandle, value)
+        } else {
+            // Kotlin-generated handle, get the object from the handle map
+            return handleMap.remove(value)
+        }
+    }
+
+    override fun read(buf: ByteBuffer): LocalPlacementsListener {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: LocalPlacementsListener) = 8UL
+
+    override fun write(value: LocalPlacementsListener, buf: ByteBuffer) {
         buf.putLong(lower(value))
     }
 }
@@ -6736,7 +7284,7 @@ public interface ReplicationListener {
     fun `onStatus`(`status`: ReplicationStatus?)
     
     /**
-     * The stream ended because the node stopped (R-7). Not called after a cancel.
+     * The stream ended because the node stopped (R-7). Cancellation alone does not emit this.
      */
     fun `onClosed`()
     
@@ -6872,7 +7420,7 @@ open class ReplicationListenerImpl: Disposable, AutoCloseable, ReplicationListen
 
     
     /**
-     * The stream ended because the node stopped (R-7). Not called after a cancel.
+     * The stream ended because the node stopped (R-7). Cancellation alone does not emit this.
      */override fun `onClosed`()
         = 
     callWithHandle {
@@ -7830,7 +8378,7 @@ public object FfiConverterTypeRuntimeHost: FfiConverter<RuntimeHost, Long> {
 public interface TaskHandleInterface {
     
     /**
-     * Ends the task. No listener call starts after this returns.
+     * Requests cancellation. A delivery already in progress may still reach the listener.
      */
     fun `cancel`()
     
@@ -7954,7 +8502,7 @@ open class TaskHandle: Disposable, AutoCloseable, TaskHandleInterface
 
     
     /**
-     * Ends the task. No listener call starts after this returns.
+     * Requests cancellation. A delivery already in progress may still reach the listener.
      */override fun `cancel`()
         = 
     callWithHandle {
@@ -8673,6 +9221,117 @@ public object FfiConverterTypeGrantRequest: FfiConverterRustBuffer<GrantRequest>
             FfiConverterSequenceString.write(value.`capsAdd`, buf)
             FfiConverterSequenceString.write(value.`capsRemove`, buf)
             FfiConverterULong.write(value.`tsMs`, buf)
+    }
+}
+
+
+
+/**
+ * One locally stored log and its currently valid placement, if any.
+ */
+data class LocalPlacement (
+    /**
+     * Stored log id, hex.
+     */
+    var `logId`: kotlin.String
+    , 
+    /**
+     * Agent id from the valid genesis, not the catalog.
+     */
+    var `agentId`: kotlin.String?
+    , 
+    /**
+     * Current holder or designated recipient, hex.
+     */
+    var `holderNodeId`: kotlin.String?
+    , 
+    /**
+     * Canonical epoch number.
+     */
+    var `epochN`: kotlin.ULong?
+    , 
+    /**
+     * Canonical epoch claimant, hex.
+     */
+    var `epochClaimant`: kotlin.String?
+    , 
+    /**
+     * `active`, `sealed_to`, `placeless`, `superseded_unknown`, or `unknown`.
+     */
+    var `state`: kotlin.String
+    , 
+    /**
+     * The epoch number designated by the seal, if any.
+     */
+    var `sealedToEpochN`: kotlin.ULong?
+    , 
+    /**
+     * This node's input gate; absent when no placement can be derived.
+     */
+    var `gate`: kotlin.String?
+    , 
+    /**
+     * A move of this log is in progress on this node.
+     */
+    var `moveInProgress`: kotlin.Boolean
+    , 
+    /**
+     * Startup or claim installation is still being reconciled.
+     */
+    var `recovering`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLocalPlacement: FfiConverterRustBuffer<LocalPlacement> {
+    override fun read(buf: ByteBuffer): LocalPlacement {
+        return LocalPlacement(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LocalPlacement) = (
+            FfiConverterString.allocationSize(value.`logId`) +
+            FfiConverterOptionalString.allocationSize(value.`agentId`) +
+            FfiConverterOptionalString.allocationSize(value.`holderNodeId`) +
+            FfiConverterOptionalULong.allocationSize(value.`epochN`) +
+            FfiConverterOptionalString.allocationSize(value.`epochClaimant`) +
+            FfiConverterString.allocationSize(value.`state`) +
+            FfiConverterOptionalULong.allocationSize(value.`sealedToEpochN`) +
+            FfiConverterOptionalString.allocationSize(value.`gate`) +
+            FfiConverterBoolean.allocationSize(value.`moveInProgress`) +
+            FfiConverterBoolean.allocationSize(value.`recovering`)
+    )
+
+    override fun write(value: LocalPlacement, buf: ByteBuffer) {
+            FfiConverterString.write(value.`logId`, buf)
+            FfiConverterOptionalString.write(value.`agentId`, buf)
+            FfiConverterOptionalString.write(value.`holderNodeId`, buf)
+            FfiConverterOptionalULong.write(value.`epochN`, buf)
+            FfiConverterOptionalString.write(value.`epochClaimant`, buf)
+            FfiConverterString.write(value.`state`, buf)
+            FfiConverterOptionalULong.write(value.`sealedToEpochN`, buf)
+            FfiConverterOptionalString.write(value.`gate`, buf)
+            FfiConverterBoolean.write(value.`moveInProgress`, buf)
+            FfiConverterBoolean.write(value.`recovering`, buf)
     }
 }
 
@@ -9488,6 +10147,16 @@ data class ReplicationStatus (
      * announced at or above the canonical epoch (R-4); zero when it is current.
      */
     var `behind`: kotlin.ULong
+    , 
+    /**
+     * Local recovery folders for changes discovered after sealing a move.
+     */
+    var `lateWriteFolders`: List<kotlin.String> = listOf() 
+    , 
+    /**
+     * Source recovery is incomplete. Repair local storage and retry the move.
+     */
+    var `lateWriteScanFailed`: kotlin.Boolean = false 
     
 ){
     
@@ -9510,6 +10179,8 @@ public object FfiConverterTypeReplicationStatus: FfiConverterRustBuffer<Replicat
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -9519,7 +10190,9 @@ public object FfiConverterTypeReplicationStatus: FfiConverterRustBuffer<Replicat
             FfiConverterString.allocationSize(value.`state`) +
             FfiConverterULong.allocationSize(value.`epoch`) +
             FfiConverterULong.allocationSize(value.`localTipSeq`) +
-            FfiConverterULong.allocationSize(value.`behind`)
+            FfiConverterULong.allocationSize(value.`behind`) +
+            FfiConverterSequenceString.allocationSize(value.`lateWriteFolders`) +
+            FfiConverterBoolean.allocationSize(value.`lateWriteScanFailed`)
     )
 
     override fun write(value: ReplicationStatus, buf: ByteBuffer) {
@@ -9529,6 +10202,8 @@ public object FfiConverterTypeReplicationStatus: FfiConverterRustBuffer<Replicat
             FfiConverterULong.write(value.`epoch`, buf)
             FfiConverterULong.write(value.`localTipSeq`, buf)
             FfiConverterULong.write(value.`behind`, buf)
+            FfiConverterSequenceString.write(value.`lateWriteFolders`, buf)
+            FfiConverterBoolean.write(value.`lateWriteScanFailed`, buf)
     }
 }
 
@@ -11672,6 +12347,34 @@ public object FfiConverterSequenceTypeCatalogHolding: FfiConverterRustBuffer<Lis
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeLocalPlacement: FfiConverterRustBuffer<List<LocalPlacement>> {
+    override fun read(buf: ByteBuffer): List<LocalPlacement> {
+        val len = buf.getInt()
+        return List<LocalPlacement>(len) {
+            FfiConverterTypeLocalPlacement.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LocalPlacement>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLocalPlacement.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LocalPlacement>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLocalPlacement.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeMember: FfiConverterRustBuffer<List<Member>> {
     override fun read(buf: ByteBuffer): List<Member> {
         val len = buf.getInt()
@@ -12087,6 +12790,42 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
         FfiConverterByteArray.lower(`issuerSecretKey`),
         FfiConverterByteArray.lower(`newSecretKey`),
         FfiConverterTypeRotateRequest.lower(`request`),_status)
+}
+    )
+    }
+    
+
+    @Throws(CoreException::class) fun `signDeviceAdd`(`secret`: kotlin.ByteArray, `genesis`: kotlin.String, `head`: kotlin.String, `core`: kotlin.String, `time`: kotlin.ULong): SignedMembershipOp {
+            return FfiConverterTypeSignedMembershipOp.lift(
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_func_sign_device_add(
+    
+        
+        FfiConverterByteArray.lower(`secret`),
+        FfiConverterString.lower(`genesis`),
+        FfiConverterString.lower(`head`),
+        FfiConverterString.lower(`core`),
+        FfiConverterULong.lower(`time`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Return the unique head after checking the entire alternating owner log.
+         */
+    @Throws(CoreException::class) fun `verifyDeviceChain`(`genesis`: kotlin.String, `owner`: kotlin.String, `core`: kotlin.String, `revoked`: kotlin.Boolean, `legacyImport`: kotlin.Boolean, `envelopes`: List<kotlin.ByteArray>): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_func_verify_device_chain(
+    
+        
+        FfiConverterString.lower(`genesis`),
+        FfiConverterString.lower(`owner`),
+        FfiConverterString.lower(`core`),
+        FfiConverterBoolean.lower(`revoked`),
+        FfiConverterBoolean.lower(`legacyImport`),
+        FfiConverterSequenceByteArray.lower(`envelopes`),_status)
 }
     )
     }

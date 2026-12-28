@@ -3,6 +3,8 @@
 //! encoding and their validity are core-membership's; this only fills in the op and signs it with
 //! the given key.
 
+mod device;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use core_membership::op::rotate_proof;

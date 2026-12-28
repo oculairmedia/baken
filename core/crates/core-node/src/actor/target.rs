@@ -141,7 +141,7 @@ impl<S: Store + 'static> Actor<S> {
                 .await;
                 return;
             }
-            self.inner.end_move(&target.source.claimant);
+            self.inner.end_move(&target.source.claimant, self.log_id);
             self.target = None;
         }
         if self.probe.is_none() {
@@ -210,7 +210,7 @@ impl<S: Store + 'static> Actor<S> {
         {
             let source = target.source.claimant;
             self.target = None;
-            self.inner.end_move(&source);
+            self.inner.end_move(&source, self.log_id);
         }
     }
 
@@ -220,7 +220,7 @@ impl<S: Store + 'static> Actor<S> {
             TargetAction::Materialize { checkpoint } => Some(
                 self.materialize_staging(checkpoint)
                     .await
-                    .unwrap_or(TargetEvent::Materialized { matches: false }),
+                    .unwrap_or_else(|error| staging_failed(&error)),
             ),
             TargetAction::SendVerified(checkpoint) => {
                 self.inner
@@ -316,12 +316,14 @@ impl<S: Store + 'static> Actor<S> {
         };
         if !owes_install(&record, &self.me()) {
             self.pending_install = false;
+            self.inner.set_install_wait(self.log_id, false);
             return;
         }
         match install_intent::pending(self.inner.store.as_ref(), self.log_id) {
             Ok(true) => {}
             Ok(false) => {
                 self.pending_install = false;
+                self.inner.set_install_wait(self.log_id, false);
                 return;
             }
             Err(_) => return,
@@ -338,6 +340,7 @@ impl<S: Store + 'static> Actor<S> {
         let reversible = !matches!(target.machine.phase(), TargetPhase::Rematerializing { .. });
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
+        self.keep_late_writes().await?;
         let pre_seal = reversible.then(|| self.subagents.clone());
         let checked = self
             .inner
@@ -385,4 +388,20 @@ fn seal_links_checkpoint(
     let follows = entry.prev == checkpoint.hash && checkpoint.seq.checked_add(1) == Some(seal.seq);
     let same_position = entry.epoch == prior_epoch && entry.seq == seal.seq;
     same_position && follows
+}
+
+fn staging_failed(error: &NodeError) -> TargetEvent {
+    // No comparison ran: distinguish this from a real mismatch locally,
+    // without forwarding platform paths or raw error text to the peer.
+    let category = match error {
+        NodeError::Projection(core_projection::ProjectionError::Git(_)) => "git",
+        NodeError::Projection(core_projection::ProjectionError::Io(_)) => "io",
+        NodeError::Projection(_) => "projection",
+        NodeError::Store(_) => "store",
+        NodeError::Log(_) => "log",
+        NodeError::Refused(_) => "refused",
+        _ => "other",
+    };
+    eprintln!("move staging failed before verification: {category}: {error}");
+    TargetEvent::Materialized { matches: false }
 }

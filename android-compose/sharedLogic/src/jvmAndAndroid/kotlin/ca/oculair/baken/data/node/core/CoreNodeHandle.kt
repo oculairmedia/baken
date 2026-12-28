@@ -11,6 +11,7 @@ import ca.oculair.baken.core.ffi.NodeEvent
 import ca.oculair.baken.core.ffi.NodeInfo
 import ca.oculair.baken.core.ffi.PeerAddress
 import ca.oculair.baken.core.ffi.PeerPresence
+import ca.oculair.baken.core.ffi.LocalPlacement
 import ca.oculair.baken.core.ffi.PlacementStatus
 import ca.oculair.baken.core.ffi.ReplicationStatus
 import ca.oculair.baken.core.ffi.SignedMembershipOp
@@ -123,6 +124,10 @@ interface CoreNodeMembershipControl {
 /** The agent side of a [CoreNodeHandle]: where an agent lives, creating one, moving one. */
 interface CoreNodeAgentControl {
     /** Where [agent] lives by this node's copy of its log, and this node's input gate; null if unknown. */
+    suspend fun localPlacements(): List<LocalPlacement>
+
+    fun localPlacementViews(): Flow<List<LocalPlacement>>
+
     suspend fun placement(agent: AgentId): PlacementStatus?
 
     /**

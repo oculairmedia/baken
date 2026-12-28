@@ -503,6 +503,12 @@ pub struct ReplicationStatus {
     /// How many entries this node lacks behind the highest head a member that may hold a copy
     /// announced at or above the canonical epoch (R-4); zero when it is current.
     pub behind: u64,
+    /// Local recovery folders for changes discovered after sealing a move.
+    #[uniffi(default = [])]
+    pub late_write_folders: Vec<String>,
+    /// Source recovery is incomplete. Repair local storage and retry the move.
+    #[uniffi(default = false)]
+    pub late_write_scan_failed: bool,
 }
 
 impl ReplicationStatus {
@@ -514,6 +520,8 @@ impl ReplicationStatus {
             epoch: status.epoch_n,
             local_tip_seq: status.local_tip_seq,
             behind: status.behind,
+            late_write_folders: status.late_write_folders,
+            late_write_scan_failed: status.late_write_scan_failed,
         }
     }
 }
@@ -551,6 +559,64 @@ impl PlacementStatus {
             retry_after_ms: placement.retry_after_ms,
             gate: gate.name().to_owned(),
             tip_seq: record.tip.seq,
+        }
+    }
+}
+
+/// One locally stored log and its currently valid placement, if any.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct LocalPlacement {
+    /// Stored log id, hex.
+    pub log_id: String,
+    /// Agent id from the valid genesis, not the catalog.
+    pub agent_id: Option<String>,
+    /// Current holder or designated recipient, hex.
+    pub holder_node_id: Option<String>,
+    /// Canonical epoch number.
+    pub epoch_n: Option<u64>,
+    /// Canonical epoch claimant, hex.
+    pub epoch_claimant: Option<String>,
+    /// `active`, `sealed_to`, `placeless`, `superseded_unknown`, or `unknown`.
+    pub state: String,
+    /// The epoch number designated by the seal, if any.
+    pub sealed_to_epoch_n: Option<u64>,
+    /// This node's input gate; absent when no placement can be derived.
+    pub gate: Option<String>,
+    /// A move of this log is in progress on this node.
+    pub move_in_progress: bool,
+    /// Startup or claim installation is still being reconciled.
+    pub recovering: bool,
+}
+
+impl From<core_node::LocalPlacement> for LocalPlacement {
+    fn from(row: core_node::LocalPlacement) -> Self {
+        use core_store::PlacementState;
+
+        let record = row.record.as_ref();
+        let state = record.map(|record| record.state);
+        Self {
+            log_id: hex::encode(row.log_id.as_bytes()),
+            agent_id: record.map(|record| record.agent_id.as_str().to_owned()),
+            holder_node_id: record
+                .and_then(core_placement::PlacementRecord::holder)
+                .map(|node| node.to_hex()),
+            epoch_n: record.map(|record| record.epoch.n),
+            epoch_claimant: record.map(|record| record.epoch.claimant.to_hex()),
+            state: match state {
+                Some(PlacementState::Active) => "active",
+                Some(PlacementState::SealedTo(_)) => "sealed_to",
+                Some(PlacementState::Placeless) => "placeless",
+                Some(PlacementState::SupersededUnknown) => "superseded_unknown",
+                None => "unknown",
+            }
+            .to_owned(),
+            sealed_to_epoch_n: match state {
+                Some(PlacementState::SealedTo(epoch)) => Some(epoch.n),
+                _ => None,
+            },
+            gate: row.gate.map(|gate| gate.name().to_owned()),
+            move_in_progress: row.move_in_progress,
+            recovering: row.recovering,
         }
     }
 }

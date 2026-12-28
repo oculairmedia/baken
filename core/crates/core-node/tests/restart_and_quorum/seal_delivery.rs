@@ -436,3 +436,6 @@ fn assert_open_parent(b: &TestNode, agent: &AgentId, epoch: Epoch, seal: &[u8]) 
     assert_eq!(open.prev, signed.hash());
     assert_eq!(open.seq, signed.header().seq + 1);
 }
+
+#[path = "seal_delivery/placement_restart.rs"]
+mod placement_restart;

@@ -72,3 +72,41 @@ async fn each_nodes_listener_follows_the_agents_holder_through_a_move() {
     pair.a.stop().await.expect("stop a");
     pair.b.stop().await.expect("stop b");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn local_placements_report_the_authoritative_epoch_after_move() {
+    let pair = move_pair(AGENT, None).await;
+    pair.a
+        .move_agent(AGENT.into(), pair.id_b.clone())
+        .await
+        .expect("move");
+    let rows = pair.b.local_placements().await.expect("placements");
+    assert!(rows.iter().any(|row| {
+        row.agent_id.as_deref() == Some(AGENT)
+            && row.epoch_n == Some(2)
+            && row.holder_node_id.as_deref() == Some(pair.id_b.as_str())
+            && row.state == "active"
+    }));
+    pair.a.stop().await.expect("stop a");
+    pair.b.stop().await.expect("stop b");
+}
+
+#[test]
+fn local_placement_read_error_invalidates_the_listener() {
+    use std::cell::Cell;
+
+    let failures = Cell::new(0);
+    let outcome = crate::node::deliver_local_placements(
+        Err(core_node::NodeError::Store(
+            core_store::StoreError::Backend("unreadable".into()),
+        )),
+        &mut None,
+        |_| panic!("read failure must not emit a snapshot"),
+        |error| {
+            assert!(matches!(error, crate::CoreError::Store { .. }));
+            failures.set(failures.get() + 1);
+        },
+    );
+    assert!(!outcome, "the stream terminates on the error");
+    assert_eq!(failures.get(), 1);
+}

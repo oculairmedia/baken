@@ -46,14 +46,15 @@ pub use ops::{
 };
 pub use records::{
     AgentRuntimeSpec, CatalogDocument, CatalogHolding, CoreBinding, EndpointCounters,
-    FailoverSetting, FeedAppendRequest, LogPosition, Member, MemberPreset, MemberStatus,
-    MembershipView, ModelProfileBinding, NodeBindings, NodeClass, NodeEvent, NodeInfo, NodeOptions,
-    PeerAddress, PeerPresence, PlacementStatus, QuiesceOutcome, ReplicationStatus, RuntimeInfo,
-    RuntimePatches, StoreFormat, TakeoverOutcome, UncertainAction, WorkspacePathBinding,
+    FailoverSetting, FeedAppendRequest, LocalPlacement, LogPosition, Member, MemberPreset,
+    MemberStatus, MembershipView, ModelProfileBinding, NodeBindings, NodeClass, NodeEvent,
+    NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus, QuiesceOutcome,
+    ReplicationStatus, RuntimeInfo, RuntimePatches, StoreFormat, TakeoverOutcome, UncertainAction,
+    WorkspacePathBinding,
 };
 pub use stream::{
-    CatalogEvent, CatalogEventListener, HeldAgentsListener, MembershipListener, NodeEventListener,
-    PresenceListener, ReplicationListener, TaskHandle,
+    CatalogEvent, CatalogEventListener, HeldAgentsListener, LocalPlacementsListener,
+    MembershipListener, NodeEventListener, PresenceListener, ReplicationListener, TaskHandle,
 };
 pub use transport::{InProcessNetwork, Transport};
 

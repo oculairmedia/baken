@@ -432,8 +432,10 @@ fn first_memory_path(
                     .path()
                     .strip_prefix(dir)
                     .map_err(|error| crate::ProjectionError::Io(error.to_string()))?
-                    .display()
-                    .to_string(),
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/"),
             ));
         }
     }

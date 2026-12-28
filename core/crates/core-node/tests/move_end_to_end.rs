@@ -33,6 +33,7 @@ use serde_json::Value;
 /// turn is in flight ([`FakeHost::begin_turn`]) `quiesce` waits for it to finish, up to its timeout.
 #[derive(Default)]
 struct FakeHost {
+    late_write: Mutex<Option<PathBuf>>,
     calls: Mutex<Vec<String>>,
     specs: Mutex<Vec<AgentRuntime>>,
     // Simulates a new turn starting after quiesce but before checkpoint.
@@ -143,6 +144,9 @@ impl RuntimeHost for FakeHost {
     }
 
     async fn stop(&self, agent: &AgentId) -> Result<(), RuntimeError> {
+        if let Some(path) = self.late_write.lock().expect("late write").take() {
+            std::fs::write(path, b"late").expect("write after seal");
+        }
         self.note(format!("stop {}", agent.as_str()));
         Ok(())
     }
@@ -672,6 +676,9 @@ mod catalog;
 #[path = "move_end_to_end/grants.rs"]
 mod grants;
 
+#[path = "move_end_to_end/narrow.rs"]
+mod narrow;
+
 #[path = "move_end_to_end/refusal.rs"]
 mod refusal;
 
@@ -1073,11 +1080,13 @@ async fn a_takeover_whose_install_fails_after_the_open_is_retried() {
     let temp = tempfile::tempdir().expect("tempdir");
     let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
     options.quiesce_timeout_ms = 10_000;
-    // A stale live repository the target cannot remove: preflight accepts it, install fails.
+    // A stale live repository the target cannot move aside, because its parent is read-only:
+    // preflight accepts it, install fails.
     let repo = layout::memfs_repo_of(&a.backend, agent.as_str()).expect("fixture memory");
-    let locked = layout::to_native(&b.backend, &repo).join("locked");
-    std::fs::create_dir_all(&locked).expect("stale repository");
-    std::fs::write(locked.join("stale"), b"stale").expect("stale file");
+    let live = layout::to_native(&b.backend, &repo);
+    std::fs::create_dir_all(&live).expect("stale repository");
+    std::fs::write(live.join("stale"), b"stale").expect("stale file");
+    let locked = live.parent().expect("memory parent").to_owned();
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).expect("lock");
     if std::fs::write(locked.join("probe"), b"").is_ok() {
         // Permission bits do not bind this user, so the install failure cannot be injected.
@@ -1100,14 +1109,28 @@ async fn a_takeover_whose_install_fails_after_the_open_is_retried() {
         !b.host.calls().iter().any(|call| call.starts_with("start")),
         "the failed install must not start the runtime"
     );
+    let rows = b.node.local_placements().expect("placements during retry");
+    assert!(rows[0].recovering);
+    assert_eq!(rows[0].gate, Some(Gate::Moving));
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("unlock");
     eventually("B to retry the install and start its runtime", || {
         b.host.calls().iter().any(|call| call.starts_with("start"))
     })
     .await;
     assert!(
-        !locked.exists(),
+        !live.join("stale").exists() && live.join(".git").is_dir(),
         "the retried install replaced the stale repository"
+    );
+    let kept = b
+        .node
+        .replication(&agent)
+        .expect("status")
+        .expect("log")
+        .late_write_folders;
+    assert!(
+        kept.iter()
+            .any(|dir| tree(Path::new(dir)).values().any(|bytes| bytes == b"stale")),
+        "the stale bytes were kept aside: {kept:?}"
     );
     let _ = moved.await.expect("join");
     a.node.shutdown().await;
@@ -1276,3 +1299,9 @@ async fn a_turn_in_flight_at_the_host_checkpoint_keeps_the_move_from_checkpointi
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+#[path = "move_end_to_end/late.rs"]
+mod late;
+
+#[path = "move_end_to_end/placement.rs"]
+mod placement;

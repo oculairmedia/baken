@@ -40,7 +40,11 @@ use crate::presence::{Presence, Present};
 use crate::replication::Replication;
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
+mod local_placements;
+mod recovery;
 mod startup;
+
+pub use local_placements::{LocalPlacement, LocalPlacementSubscription};
 
 /// Why a node operation failed.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
@@ -177,6 +181,8 @@ pub(crate) struct Inner<S> {
     moves: Mutex<BTreeMap<NodeId, LogId>>,
     /// Logs whose move this node is sourcing with its gate set to `moving` (node-v1 N-14a).
     moving: Mutex<BTreeSet<LogId>>,
+    local_moves: Mutex<BTreeSet<(LogId, NodeId)>>,
+    install_waits: Mutex<BTreeSet<LogId>>,
     /// A local claim alone cannot admit turns. Each actor publishes its started epoch here.
     serving: Mutex<BTreeMap<LogId, Epoch>>,
     pub(crate) shell_creation: tokio::sync::Mutex<()>,
@@ -190,6 +196,9 @@ pub(crate) struct Inner<S> {
     /// A move check's target facts per (log, canonical tip) (A2-7).
     pub(crate) facts_cache: crate::move_check::FactsCache,
     pub(crate) backend_jobs: BackendJobs,
+    pub(crate) late_scans: tokio::sync::Semaphore,
+    #[cfg(feature = "testing")]
+    pub(crate) late_counts: [std::sync::atomic::AtomicUsize; 3],
 }
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -307,10 +316,14 @@ impl<S: Store + 'static> Inner<S> {
 
     pub(crate) fn note_move(&self, peer: NodeId, log_id: LogId) {
         lock(&self.moves).insert(peer, log_id);
+        lock(&self.local_moves).insert((log_id, peer));
+        self.replication.touch(log_id);
     }
 
-    pub(crate) fn end_move(&self, peer: &NodeId) {
+    pub(crate) fn end_move(&self, peer: &NodeId, log_id: LogId) {
         lock(&self.moves).remove(peer);
+        lock(&self.local_moves).remove(&(log_id, *peer));
+        self.replication.touch(log_id);
     }
 
     /// Sets or clears the `moving` gate of `log_id` (the source's `GateMoving` and `GateReopen`).
@@ -810,9 +823,16 @@ async fn resume_actors<S: Store + 'static>(
     let starter = Arc::clone(inner);
     runtime
         .spawn(async move {
+            // Exclusive backend ownership makes abandoned recovery checkouts safe to remove.
+            let scratch = starter.config.data_dir.join("late-checkouts");
+            if let Err(error) = tokio::fs::remove_dir_all(scratch).await
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                eprintln!("late checkout cleanup failed: {error}");
+            }
             let _ = starter.open_catalog_root().await;
             for log_id in logs {
-                starter.startup.watch(log_id, starter.clock.mono_ms());
+                starter.watch_recovery(log_id, starter.clock.mono_ms());
                 starter.actor(log_id).send(Command::Resume);
             }
         })
@@ -870,6 +890,8 @@ impl<S: Store + 'static> Node<S> {
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
+            local_moves: Mutex::new(BTreeSet::new()),
+            install_waits: Mutex::new(BTreeSet::new()),
             serving: Mutex::new(BTreeMap::new()),
             shell_creation: tokio::sync::Mutex::new(()),
             agent_doc_creation: tokio::sync::Mutex::new(()),
@@ -877,6 +899,9 @@ impl<S: Store + 'static> Node<S> {
             checks: crate::move_check::Checks::default(),
             facts_cache: crate::move_check::FactsCache::default(),
             backend_jobs: backend_lease.jobs(),
+            late_scans: tokio::sync::Semaphore::new(1),
+            #[cfg(feature = "testing")]
+            late_counts: Default::default(),
         });
         resume_actors(&runtime, &inner).await?;
         Ok(Self {
