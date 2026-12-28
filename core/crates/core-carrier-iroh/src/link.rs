@@ -9,8 +9,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use core_carrier::{
     AcceptedLink, AppClose, CallLane, CallSource, CarrierError, DialedLink, Frame, FrameSink,
-    FrameSource, InboundSource, Lane, Link, LinkClosure, LinkControl, PeerLink, Protocols,
-    StreamLink, VerifiedPeer,
+    FrameSource, InboundSource, Lane, Link, LinkClosure, LinkControl, NodeAddr, PeerLink,
+    Protocols, StreamLink, VerifiedPeer,
 };
 use core_proto::NodeId;
 use core_proto::capability::FRAME_PART;
@@ -56,6 +56,18 @@ struct State {
 }
 
 impl State {
+    fn remote_addr(&self) -> Option<NodeAddr> {
+        let mut addr = NodeAddr::new(node_id(self.connection.remote_id()));
+        for path in self.connection.paths().iter() {
+            match path.remote_addr() {
+                iroh::TransportAddr::Ip(ip) => addr.direct.push(*ip),
+                iroh::TransportAddr::Relay(relay) => addr.relay = Some(relay.to_string()),
+                _ => {}
+            }
+        }
+        (!addr.direct.is_empty() || addr.relay.is_some()).then_some(addr)
+    }
+
     fn new(connection: Connection) -> Arc<Self> {
         let (closure, _) = watch::channel(None);
         let state = Arc::new(Self {
@@ -610,6 +622,10 @@ struct ServeEnd {
 
 #[async_trait]
 impl LinkControl for ServeEnd {
+    fn remote_addr(&self) -> Option<NodeAddr> {
+        self.state.remote_addr()
+    }
+
     fn remote(&self) -> VerifiedPeer {
         self.remote
     }
@@ -695,6 +711,10 @@ impl Drop for StreamEnd {
 
 #[async_trait]
 impl LinkControl for StreamEnd {
+    fn remote_addr(&self) -> Option<NodeAddr> {
+        self.state.remote_addr()
+    }
+
     fn remote(&self) -> VerifiedPeer {
         self.remote
     }
