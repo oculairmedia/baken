@@ -33031,6 +33031,10 @@ public final class ca/oculair/baken/data/node/info/StoreFormatVersion$Companion 
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class ca/oculair/baken/data/node/joinwriter/JoinedDesktopOwnerKt {
+	public static final fun startJoinedDesktopOwner (Lkotlinx/coroutines/CoroutineScope;Ljava/io/File;Ljava/io/File;Ljava/io/File;Ljava/io/File;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class ca/oculair/baken/data/node/managed/ManagedFirstEnrollmentKt {
 	public static final fun enrollManagedDesktop (Ljava/io/File;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun enrollManagedHost (Ljava/io/File;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
