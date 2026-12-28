@@ -1575,3 +1575,7 @@ Holds the exchange of questions and answers with the device that holds an agent.
 # Package ca.oculair.baken.data.node.managed.routing
 
 Resolves the active placement and connected holder for a managed question.
+
+# Package ca.oculair.baken.data.node.carrier.device
+
+Defines device enrollment and holder protocol operations independently of the transport binding.
