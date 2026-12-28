@@ -53,6 +53,8 @@ internal class JoiningDevice private constructor(
         prior.copy(chain = bootstrap, head = head, phase = JournalPhase.COMMITTED).save(receipt)
     }
 
+    internal fun hasCommittedReceipt(): Boolean = cursor().phase == JournalPhase.COMMITTED
+
     fun committed(expected: File): JoinedReceipt = synchronized(JoiningDevice::class.java) {
         demand(home.canonicalFile == expected.absoluteFile && !Files.isSymbolicLink(home.toPath()))
         val saved = cursor()

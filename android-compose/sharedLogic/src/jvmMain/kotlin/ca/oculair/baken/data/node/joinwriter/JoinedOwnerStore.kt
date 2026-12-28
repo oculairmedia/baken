@@ -41,11 +41,19 @@ internal class JoinedOwnerStore(private val root: JoinedRoot) {
         return initial to create(initial)
     }
 
-    fun nextProtocol(): String {
-        if (attempted.exists()) return DEVICE_RESUME
-        // Persist intent before any redemption can leave this process; never redeem twice.
+    /**
+     * An ambiguous send is resumed, never replayed automatically (DJ-2). A local CONFLICT
+     * requires the operator to reconcile the old offer and confirm a fresh host offer first.
+     */
+    fun nextProtocol() = if (attempted.exists()) DEVICE_RESUME else DEVICE_JOIN
+
+    fun beforeRedeem() {
         savePrivate(attempted, "attempted")
-        return DEVICE_JOIN
+    }
+
+    fun confirmNewOffer(device: JoiningDevice) {
+        check(!device.hasCommittedReceipt()) { "Cannot replace a committed joined receipt" }
+        Files.deleteIfExists(attempted.toPath())
     }
 
     private fun create(server: JoinedServer): JoiningDevice {

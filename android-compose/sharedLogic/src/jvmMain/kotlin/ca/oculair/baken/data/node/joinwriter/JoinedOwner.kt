@@ -36,51 +36,100 @@ internal class JoinedOwner private constructor(
     private var connection: Job? = null
     private var runtime: JoinedOwnerRuntime? = null
     private var closed = false
+    private var closing = false
 
-    suspend fun start(scope: CoroutineScope, node: File, entry: File, bindings: CoreNodeRuntimeBindings, library: File) {
-        val desktop = JoinedBundle.fromInstallation(root, node, entry).desktop(server.coreAddress)
-        startWith(scope, DesktopRuntime(desktop, bindings, library), JoinedDial { protocol, exchange ->
-            val key = device.shellKey()
-            try {
-                dialIrohDeviceJoin(key, server.ticket, protocol, exchange)
-            } finally {
-                key.fill(0)
+    /** Set [newOffer] only after reconciling the old offer and confirming a fresh host offer. */
+    suspend fun start(
+        scope: CoroutineScope,
+        node: File,
+        entry: File,
+        bindings: CoreNodeRuntimeBindings,
+        library: File,
+        newOffer: Boolean = false,
+    ): Unit = lifecycle.withLock {
+        begin(newOffer) {
+            val desktop = local("Runtime refused") {
+                JoinedBundle.fromInstallation(root, node, entry).desktop(server.coreAddress)
             }
-        })
+            launchConnection(scope, DesktopRuntime(desktop, bindings, library), JoinedDial { protocol, exchange ->
+                val key = local("Joined folder problem") { device.shellKey() }
+                try {
+                    dialIrohDeviceJoin(key, server.ticket, protocol, exchange)
+                } finally {
+                    key.fill(0)
+                }
+            })
+        }
     }
 
-    internal suspend fun startWith(scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial) = lifecycle.withLock {
-        check(!closed && connection == null)
+    internal suspend fun startWith(
+        scope: CoroutineScope,
+        desktop: JoinedOwnerRuntime,
+        dial: JoinedDial,
+        newOffer: Boolean = false,
+    ): Unit = lifecycle.withLock {
+        begin(newOffer) { launchConnection(scope, desktop, dial) }
+    }
+
+    private suspend fun begin(newOffer: Boolean, action: () -> Unit) {
+        check(!closing)
+        report {
+            if (newOffer) {
+                local("Joined folder problem") { check(!device.hasCommittedReceipt()) }
+                connection?.cancelAndJoin()
+            } else {
+                check(connection?.isCompleted != false) { "Joined connection already running" }
+            }
+            local("Runtime refused") { runtime?.close() }
+            runtime = null
+            if (newOffer) local("Joined folder problem") { store.confirmNewOffer(device) }
+            action()
+            null
+        }
+    }
+
+    private fun launchConnection(scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial) {
         runtime = desktop
+        outcome = null
         connection = scope.launch { runConnection(scope, desktop, dial) }
     }
 
     private suspend fun runConnection(scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial) {
         var started = false
-        val joined = JoinedConnection(device, server.pins.shell, dial, store::nextProtocol)
-        outcome = runCatching {
+        val joined = JoinedConnection(device, server.pins.shell, dial, store::nextProtocol) {
+            local("Joined folder problem", store::beforeRedeem)
+        }
+        report {
             joined.run(prepare = {
                 if (!started) {
-                    device.committed(root.path.resolve("device").toFile())
-                    desktop.start(scope, device)
+                    local("Joined folder problem") { device.committed(root.path.resolve("device").toFile()) }
+                    local("Core failed to start") { desktop.start(scope, device) }
                     started = true
                 }
-            }, onActive = desktop::active, onClose = { if (started) desktop.disconnected() })
-        }.getOrElse { error ->
-            if (error !is Exception || error is CancellationException) throw error
-            "LOCAL_FAILURE"
+            }, onActive = { local("Runtime refused", desktop::active) }, onClose = {
+                if (started) local("Runtime refused", desktop::disconnected)
+            })
         }
     }
 
+    private suspend fun report(action: suspend () -> String?) {
+        val result = runCatching { action() }.getOrElse { error ->
+            if (error !is Exception || error is CancellationException) throw error
+            if (error is LocalJoinFailure) error.message else failureText("Joined connection failed", error)
+        }
+        if (result != null) outcome = result
+    }
+
+    /** A failed runtime shutdown retains the root lock. Call close again to retry shutdown. */
     suspend fun close(): Unit = withContext(NonCancellable) {
         lifecycle.withLock {
             if (closed) return@withLock
+            closing = true
             try {
                 connection?.cancelAndJoin()
             } finally {
-                // A failed writer shutdown must not hand out its exclusive root to a new owner.
-                runtime?.close()
-                root.close()
+                local("Runtime refused") { runtime?.close() }
+                local("Joined folder problem", root::close)
                 closed = true
             }
         }
@@ -117,4 +166,13 @@ private class DesktopRuntime(
     override fun active() = desktop.onActive()
     override fun disconnected() = desktop.onClose()
     override suspend fun close() = desktop.close(releaseRoot = false)
+}
+
+private class LocalJoinFailure(message: String) : IllegalStateException(message)
+
+private fun failureText(stage: String, error: Exception) = "$stage (${error.javaClass.simpleName})"
+
+private inline fun <T> local(stage: String, action: () -> T): T = runCatching(action).getOrElse { error ->
+    if (error !is Exception || error is CancellationException) throw error
+    throw LocalJoinFailure(failureText(stage, error))
 }

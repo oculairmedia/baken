@@ -15,16 +15,17 @@ internal class JoinedConnection(
     private val device: DeviceJoinDesktop,
     private val shell: String,
     private val dial: JoinedDial,
-    private val firstProtocol: () -> String,
+    private val nextProtocol: () -> String,
+    private val beforeRedeem: () -> Unit,
 ) {
     suspend fun run(prepare: suspend () -> Unit, onActive: () -> Unit, onClose: () -> Unit): String = retryPendingDeviceResume { active ->
-        val protocol = firstProtocol()
+        val protocol = nextProtocol()
         check(protocol == DEVICE_JOIN || protocol == DEVICE_RESUME)
         dial.connect(protocol) { wire ->
             connectDeviceJoin(wire, shell, device, onActive = {
                 onActive()
                 active()
-            }, onClose = onClose, prepare = prepare)
+            }, onClose = onClose, prepare = prepare, beforeRedeem = beforeRedeem)
         }
     }
 }

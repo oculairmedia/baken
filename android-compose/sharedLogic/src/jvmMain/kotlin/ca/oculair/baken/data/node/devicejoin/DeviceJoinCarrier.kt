@@ -82,6 +82,7 @@ internal suspend fun connectDeviceJoin(
     onActive: () -> Unit,
     onClose: () -> Unit,
     prepare: suspend () -> Unit = {},
+    beforeRedeem: () -> Unit = {},
 ): String = runDeviceJoin(wire, shell, JoinLifecycle(onActive, onClose, prepare = prepare)) {
     val proof = checkedBinding(desktop.binding(wire.peer))
     when (wire.protocol) {
@@ -89,6 +90,8 @@ internal suspend fun connectDeviceJoin(
         DEVICE_JOIN -> {
             val secret = wire.required()
             if (secret.any(Char::isWhitespace)) throw JoinDenied("UNSUPPORTED")
+            currentCoroutineContext().ensureActive()
+            beforeRedeem()
             wire.writeFrame("$secret ${proof.coreNodeId} ${proof.signature}", CONTROL_BYTES)
         }
         else -> throw JoinDenied("UNSUPPORTED")
