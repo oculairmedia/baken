@@ -12,9 +12,9 @@ import kotlinx.serialization.json.jsonPrimitive
 internal class JoinedBundle(private val root: JoinedRoot, private val node: File, private val entry: File) {
     private val status = root.path.resolve("loader.status").toFile()
     private val runtime = JoinedNode(root, node, entry)
-    private val expected = stagedVersion()
+    private val staged = stagedRuntime()
 
-    fun desktop(peer: String) = JoinedDesktop(root, entry.parentFile, ::launch, peer, runtimeVersion = expected)
+    fun desktop(peer: String) = JoinedDesktop(root, entry.parentFile, ::launch, peer, runtimeVersion = staged.parity)
 
     fun launch(environment: Map<String, String>, registry: TurnLedgerRegistry): JoinedChild {
         val config = root.home.resolve(".letta").toFile()
@@ -25,14 +25,23 @@ internal class JoinedBundle(private val root: JoinedRoot, private val node: File
         check(!status.exists() || status.delete())
         val child = runtime.start(LettaCodeRuntimePatches.launchEnvironment(node, entry, env, status), registry)
         return runCatching {
-            check(joinedRuntime(entry.parentFile, status.readText()) == expected)
+            check(joinedRuntime(entry.parentFile, status.readText()) == staged.parity)
             child
         }.onFailure { child.close() }.getOrThrow()
     }
 
-    private fun stagedVersion(): String {
+    fun bindings(scope: kotlinx.coroutines.CoroutineScope) = JoinedRuntimeBindings(scope, root, entry, staged)
+
+    private fun stagedRuntime(): StagedJoinedRuntime {
         require(node.isAbsolute && node.isFile && node.name == "node.exe")
         require(entry == node.resolveSibling("node_modules/@letta-ai/letta-code/letta.js") && entry.isFile)
+        return runCatching { readReceipt() }.getOrElse {
+            if (it !is Exception) throw it
+            throw LocalJoinFailure("Invalid bundled runtime receipt")
+        }
+    }
+
+    private fun readReceipt(): StagedJoinedRuntime {
         val manifest = Json.parseToJsonElement(node.resolveSibling("runtime-manifest.json").readText()).jsonObject
         val tail = RandomAccessFile(entry, "r").use { file ->
             val size = minOf(file.length(), RECEIPT_BYTES)
@@ -42,9 +51,10 @@ internal class JoinedBundle(private val root: JoinedRoot, private val node: File
         val line = tail.trimEnd().substringAfterLast('\n')
         require(line.startsWith(MARKER))
         val receipt = Json.parseToJsonElement(line.removePrefix(MARKER)).jsonObject
-        val version = joinedRuntime(entry.parentFile, receipt.getValue("summary").jsonPrimitive.content)
+        val summary = receipt.getValue("summary").jsonPrimitive.content
+        val version = joinedRuntime(entry.parentFile, summary)
         check(version.substringBefore("+lcp:") == "letta-code@" + manifest.getValue("lettaCode").jsonPrimitive.content)
-        return version
+        return StagedJoinedRuntime(version, summary)
     }
 
     companion object {
@@ -53,4 +63,8 @@ internal class JoinedBundle(private val root: JoinedRoot, private val node: File
         private const val RECEIPT_BYTES = 1024L
         private const val MARKER = "// baken-runtime-v1 "
     }
+}
+
+internal class StagedJoinedRuntime(val parity: String, val summary: String) {
+    val packageVersion get() = parity.removePrefix("letta-code@").substringBefore("+lcp:")
 }

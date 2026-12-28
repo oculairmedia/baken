@@ -40,8 +40,8 @@ internal class JoinedOwner private constructor(
     private var closing = false
 
     internal fun configure(
-        scope: CoroutineScope, entry: File, gateway: List<String>, profiles: JoinedProfiles?,
-    ): JoinedRuntimeBindings {
+        gateway: List<String>, profiles: JoinedProfiles?,
+    ) {
         require(gateway.size == 2)
         root.installGateway(gateway[0], gateway[1])
         root.updateProfiles(profiles)
@@ -51,7 +51,6 @@ internal class JoinedOwner private constructor(
             root.path.resolve("fingerprints").toFile(), "shell=${pins.shell}\ncore=${pins.core}\n",
         )
         status("waiting for confirmation")
-        return JoinedRuntimeBindings(scope, root, entry)
     }
 
     /** Set [newOffer] only after reconciling the old offer and confirming a fresh host offer. */
@@ -59,15 +58,13 @@ internal class JoinedOwner private constructor(
         scope: CoroutineScope,
         node: File,
         entry: File,
-        bindings: CoreNodeRuntimeBindings,
         library: File,
         newOffer: Boolean = false,
     ): Unit = lifecycle.withLock {
         begin(newOffer) {
-            val desktop = local("Runtime refused") {
-                JoinedBundle.fromInstallation(root, node, entry).desktop(server.coreAddress)
-            }
-            launchConnection(scope, DesktopRuntime(desktop, bindings, library), JoinedDial { protocol, exchange ->
+            val bundle = local("Runtime refused") { JoinedBundle.fromInstallation(root, node, entry) }
+            val desktop = DesktopRuntime(bundle.desktop(server.coreAddress), bundle.bindings(scope), library)
+            launchConnection(scope, desktop, JoinedDial { protocol, exchange ->
                 val key = local("Joined folder problem") { device.shellKey() }
                 try {
                     dialIrohDeviceJoin(key, server.ticket, protocol, exchange)
@@ -204,5 +201,6 @@ private fun failureText(stage: String, error: Exception) = "$stage (${error.java
 
 private inline fun <T> local(stage: String, action: () -> T): T = runCatching(action).getOrElse { error ->
     if (error !is Exception || error is CancellationException) throw error
+    if (error is LocalJoinFailure) throw error
     throw LocalJoinFailure(failureText(stage, error))
 }
