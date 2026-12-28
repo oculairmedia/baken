@@ -362,6 +362,43 @@ async fn long_paths_survive_staging_install_late_scan_and_return() {
     b.node.shutdown().await;
 }
 
+/// The scan rebuilds the sealed state from the log when the local objects are gone. Attributes
+/// of the memory repository must not make an unchanged file look like a late write.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rebuilt_memory_with_attributes_is_not_a_late_write() {
+    let temp = tempfile::tempdir().expect("temp");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let repo = layout::checked_memory_repo(&a.backend, agent.as_str())
+        .expect("path")
+        .expect("repo");
+    std::fs::write(repo.join(".gitattributes"), "note.txt text eol=crlf\n").expect("attributes");
+    std::fs::write(repo.join("note.txt"), "one\ntwo\n").expect("note");
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(b.node.id(), options)
+        .await
+        .expect("move");
+    gate_reads(&b.node, &agent, Gate::Active, "B active").await;
+    eventually("source scan", || a.node.late_scan_counts().0 > 0).await;
+    let objects = repo.join(".git/objects");
+    let hidden = temp.path().join("objects");
+    std::fs::rename(&objects, &hidden).expect("hide objects");
+    std::fs::create_dir(&objects).expect("empty object store");
+    let node = restart(a.node, temp.path()).await;
+    eventually("rebuilding scan", || node.late_scan_counts().0 > 0).await;
+    assert_eq!(node.late_scan_counts().2, 1, "the sealed state was rebuilt");
+    let status = node.replication(&agent).expect("status").expect("log");
+    assert!(!status.late_write_scan_failed);
+    for folder in &status.late_write_folders {
+        let files = tree(Path::new(folder));
+        let manifest = std::str::from_utf8(&files["manifest.json"]).expect("manifest");
+        assert!(!manifest.contains("note.txt"), "{manifest}");
+    }
+    node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn unreachable_memory_objects_survive_return() {
     use core_projection::GitBackend as _;

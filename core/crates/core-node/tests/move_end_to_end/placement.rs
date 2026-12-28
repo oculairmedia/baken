@@ -3,7 +3,9 @@ use super::*;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_placement_listener_joins_mid_move() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    // The first snapshot has to arrive before the move gives up.
+    options.quiesce_timeout_ms = 10_000;
     let handle = a.node.agent(&agent);
     let target = b.node.id();
     let moved = tokio::spawn(async move { handle.move_to(target, options).await });
@@ -40,7 +42,9 @@ async fn local_placement_listener_joins_mid_move() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_placement_stream_reports_abort() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    // The first snapshot has to arrive before the move gives up.
+    options.quiesce_timeout_ms = 5_000;
     let handle = a.node.agent(&agent);
     let target = b.node.id();
     let moved = tokio::spawn(async move { handle.move_to(target, options).await });

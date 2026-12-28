@@ -294,14 +294,19 @@ impl Repository {
         dir: &Path,
         expected: &mut BTreeMap<String, [u8; 32]>,
     ) -> io::Result<()> {
-        Gitoxide
-            .set_refs(dir, &self.refs.refs, self.refs.head.as_ref())
-            .map_err(io::Error::other)?;
-        Gitoxide.checkout_head(dir).map_err(io::Error::other)?;
-        visit(dir, name, &mut |file, path| {
-            expected.insert(file, sha256(&std::fs::read(path)?));
-            Ok(())
-        })
+        // Hash the objects, as `checkout` does for a complete repository. A checkout would
+        // apply .gitattributes and could report an unchanged file as a late write.
+        let tip = self.tip().ok_or(io::ErrorKind::InvalidData)?;
+        let files = Gitoxide
+            .memory_hashes(dir, tip)
+            .map_err(io::Error::other)?
+            .ok_or_else(|| io::Error::other("sealed memory object missing"))?;
+        expected.extend(
+            files
+                .into_iter()
+                .map(|(file, hash)| (format!("{name}/{file}"), hash)),
+        );
+        Ok(())
     }
 }
 
