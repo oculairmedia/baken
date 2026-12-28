@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal class JoinedDesktop(
@@ -41,6 +43,7 @@ internal class JoinedDesktop(
     private lateinit var session: JoinedSession
     private val watches = mutableListOf<Job>()
 
+    /** A failed attempt is retired: create fresh bindings and a new desktop before retrying. */
     suspend fun start(
         scope: CoroutineScope,
         device: JoiningDevice,
@@ -57,14 +60,17 @@ internal class JoinedDesktop(
         )
         val signals = PlatformSignals(flowOf(true), emptyFlow())
         core = AlwaysOnCore(scope, bindings, root.store.toFile(), library, signals, network)
-        val node = core.startJoined()
-        val writer = JoinedWriter(runtimeVersion ?: joinedRuntime(packageDir), { root.owned }, { node.isRunning }, receipt.current) {
-            val environment = root.environment() + bindings.profileLaunchEnvironment()
-            launch(environment + ("LETTA_LOCAL_BACKEND_DIR" to root.backend.toString()), registry)
+        val (node, writer) = rollbackJoinedStart(core::shutdown) {
+            val node = core.startJoined()
+            val writer = JoinedWriter(runtimeVersion ?: joinedRuntime(packageDir), { root.owned }, { node.isRunning }, receipt.current) {
+                val environment = root.environment() + bindings.profileLaunchEnvironment()
+                launch(environment + ("LETTA_LOCAL_BACKEND_DIR" to root.backend.toString()), registry)
+            }
+            core.connectMember(peer, null)
+            node to writer
         }
         session = JoinedSession(writer)
         session.bindPlacements(registry, receipt.self)
-        core.connectMember(peer, null)
         watches += scope.launch {
             node.membershipViews().collect { view ->
                 if (view.members.none { it.nodeId == receipt.self && it.status == MemberStatus.ACTIVE }) session.close()
@@ -129,3 +135,11 @@ private suspend fun CoreNodeHandle.localPlacementsOrNull() = runCatching { local
     if (it !is Exception || it is CancellationException) throw it
     null
 }
+
+internal suspend fun <T> rollbackJoinedStart(stop: suspend () -> Unit, start: suspend () -> T): T =
+    runCatching { start() }.getOrElse { original ->
+        withContext(NonCancellable) {
+            runCatching { stop() }.exceptionOrNull()?.let { if (it !== original) original.addSuppressed(it) }
+        }
+        throw original
+    }
