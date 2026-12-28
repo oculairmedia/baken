@@ -14,6 +14,14 @@ class HeadlessCoreNetwork(
     internal val directOnly: Boolean,
     internal val membership: File? = null,
 ) {
+    internal var managedBind: String? = null
+        private set
+
+    internal constructor(key: File, membership: File, managedBind: String, relay: Boolean = false) :
+        this(key, "0.0.0.0:0", !relay, membership) {
+        this.managedBind = managedBind
+    }
+
     internal var joinedLoopback = false
         private set
 

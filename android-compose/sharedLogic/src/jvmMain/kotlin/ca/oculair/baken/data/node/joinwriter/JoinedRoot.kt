@@ -1,6 +1,8 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnJournal
 import ca.oculair.baken.core.ffi.ModelProfileBinding
+import ca.oculair.baken.data.controller.node.iroh.replaceAtomically
 import ca.oculair.baken.data.controller.node.iroh.servicecredentials.permitsJoinedGateway
 import ca.oculair.baken.data.node.core.runtime.RuntimeModelProfiles
 import ca.oculair.baken.data.node.core.runtime.RuntimeProfileFiles
@@ -27,7 +29,10 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.json.JsonObject
 
 internal class JoinedRoot private constructor(val path: Path, private val lock: FileLock) : AutoCloseable {
+    internal val holderTurns = JoinedTurnJournal(path)
     val owned get() = lock.isValid
+    val home = path.resolve("home")
+    val temp = path.resolve("temp")
     val backend = path.resolve("backend")
     val store = path.resolve("core")
 
@@ -36,9 +41,24 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         check(owned)
         require(permitsJoinedGateway(url))
         require(key.isNotBlank() && key.none { it == '\r' || it == '\n' || it == '\u0000' })
-        val config = path.resolve("gateway")
-        prepareEntry(config, Files.getOwner(path), directory = false, create = true)
-        Files.writeString(config, "$url\n$key\n", WRITE, NOFOLLOW_LINKS)
+        // Created like every other entry of this root: the owner is set explicitly, also in an elevated session.
+        val next = path.resolve(UUID.randomUUID().toString())
+        try {
+            writePrivate(next, "$url\n$key\n")
+            replaceAtomically(next, path.resolve("gateway"))
+        } finally {
+            Files.deleteIfExists(next)
+        }
+    }
+
+    @Synchronized
+    fun updateProfiles(profiles: JoinedProfiles?) {
+        check(owned)
+        if (profiles == null) {
+            Files.deleteIfExists(path.resolve(PROFILES))
+        } else if (!profiles.matches(profileEnvironment())) {
+            installProfiles(profiles.catalog, profiles.handles)
+        }
     }
 
     /** Publish both files together. Already running nodes keep their generation until restart. */
@@ -61,6 +81,11 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         val pointer = directory.resolve("current")
         writePrivate(pointer, generation)
         Files.move(pointer, path.resolve(PROFILES), ATOMIC_MOVE, REPLACE_EXISTING)
+    }
+
+    internal fun createToken(token: String): Path {
+        check(owned)
+        return path.resolve(UUID.randomUUID().toString()).also { writePrivate(it, token) }
     }
 
     private fun writePrivate(file: Path, text: String) {
@@ -99,8 +124,8 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
             "OPENAI_API_KEY" to lines.last(),
             "LMSTUDIO_BASE_URL" to lines.first(),
             "LMSTUDIO_API_KEY" to lines.last(),
-            "HOME" to backend.toString(),
-            "USERPROFILE" to backend.toString(),
+            "HOME" to home.toString(),
+            "USERPROFILE" to home.toString(),
         )
     }
 
@@ -121,18 +146,20 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
             val parent = home.toRealPath()
             val root = parent.resolve(".baken-joined")
             val user = parent.fileSystem.userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
-            check(owners.add(root))
+            check(owners.add(root)) { "Joined root is already locked" }
             return runCatching {
                 prepare(root, user, create)
                 val file = root.resolve("writer.lock")
                 prepareEntry(file, user, directory = false, create = create)
                 val channel = FileChannel.open(file, WRITE, NOFOLLOW_LINKS)
-                runCatching { JoinedRoot(root, checkNotNull(channel.tryLock())) }.onFailure { channel.close() }.getOrThrow()
+                runCatching {
+                    JoinedRoot(root, checkNotNull(channel.tryLock()) { "Joined root is already locked" })
+                }.onFailure { channel.close() }.getOrThrow()
             }.onFailure { owners.remove(root) }.getOrThrow()
         }
 
         private fun prepare(root: Path, user: UserPrincipal, create: Boolean) {
-            for (dir in listOf(root, root.resolve("backend"), root.resolve("core"))) {
+            for (dir in listOf(root, root.resolve("backend"), root.resolve("core"), root.resolve("home"), root.resolve("temp"))) {
                 prepareEntry(dir, user, directory = true, create = create)
             }
         }
@@ -175,4 +202,9 @@ private fun verify(file: Path, user: UserPrincipal, directory: Boolean) {
     } else {
         check(mode(directory).containsAll(Files.getPosixFilePermissions(file, NOFOLLOW_LINKS)))
     }
+}
+
+internal fun verifyJoinedInput(file: Path) {
+    val user = file.fileSystem.userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
+    verify(file, user, directory = false)
 }

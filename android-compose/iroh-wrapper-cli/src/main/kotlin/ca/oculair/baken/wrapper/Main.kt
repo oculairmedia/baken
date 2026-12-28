@@ -52,6 +52,7 @@ fun buildIrohWrapperCli(): CliktCommand =
     IrohWrapperCli().subcommands(
         AppServerServeIrohCommand(),
         ca.oculair.baken.cli.commands.runtime.ManagedTrialCommand(),
+        ca.oculair.baken.cli.commands.runtime.ManagedHostCommand(),
         ca.oculair.baken.cli.commands.runtime.ManagedFirstCommand("install"),
         ca.oculair.baken.cli.commands.runtime.ManagedFirstCommand("host"),
         ca.oculair.baken.cli.commands.runtime.ManagedFirstCommand("desktop"),
@@ -69,7 +70,9 @@ object Main {
                 return
             }
             // Before any command opens host state: data from before the rebrand moves into ~/.baken once.
-            if (args.first() !in setOf("app-server-managed-trial-v1", "managed-pair-install-v1", "managed-pair-host-v1", "managed-pair-desktop-v1")) {
+            val privateCommands = setOf("app-server-managed-host", "app-server-managed-trial-v1",
+                "managed-pair-install-v1", "managed-pair-host-v1", "managed-pair-desktop-v1")
+            if (args.first() !in privateCommands) {
                 ca.oculair.baken.data.bakenhome.BakenHomeMigration.runAtStartup()
             }
             buildIrohWrapperCli().main(args)

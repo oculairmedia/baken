@@ -452,6 +452,10 @@ abstract class SpeakerModelArgument : CommandLineArgumentProvider {
 }
 
 tasks.named<Test>("jvmTest") {
+    listOf("joined.test.node", "joined.smoke.bundle").forEach { name ->
+        System.getProperty(name)?.let { systemProperty(name, it) }
+    }
+    testLogging.events("skipped")
     bakenCoreLibrary?.let { library ->
         inputs.file(library).withPropertyName("bakenCoreLibrary").withPathSensitivity(PathSensitivity.RELATIVE)
         systemProperty("bakenCore.libraryDir", library.parent)

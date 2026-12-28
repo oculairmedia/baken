@@ -16,6 +16,7 @@ internal class JoinLifecycle(
     val onActive: () -> Unit,
     val onClose: () -> Unit,
     val finish: suspend () -> Unit = {},
+    val prepare: suspend () -> Unit = {},
 )
 
 internal suspend fun runDeviceJoin(
@@ -41,7 +42,11 @@ internal suspend fun runDeviceJoin(
         if (result != "ACTIVE") return@coroutineScope result
         currentCoroutineContext().ensureActive()
         if (lost.isCompleted) return@coroutineScope "PENDING"
+        // The acknowledgement is through: a slow core start no longer counts against the attempt.
         attempt?.active?.complete(Unit)
+        lifecycle.prepare()
+        currentCoroutineContext().ensureActive()
+        if (lost.isCompleted) return@coroutineScope "PENDING"
         try { lifecycle.onActive() } catch (refusal: JoinDenied) { return@coroutineScope refusal.outcome }
         try { lifecycle.finish() } catch (_: DeviceJoinWireFailure) { return@coroutineScope DEVICE_DISCONNECTED }
         lost.await()

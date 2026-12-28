@@ -27,6 +27,22 @@ internal class HostActivity {
             workers.any { (key, status) -> key.first.agentId == agent && status.second }
     }
 
+    fun busy(scope: AppServerRuntimeScope): Boolean = synchronized(lock) {
+        val turn = turns.running.value[scope]
+        (turn != null && turn != ServerTurnState.Idle) ||
+            workers[scope to "processes"]?.second == true || workers[scope to "subagents"]?.second == true
+    }
+
+    fun hasRunningTurn(scope: AppServerRuntimeScope): Boolean = synchronized(lock) {
+        turns.hasUnsettledTurn(scope)
+    }
+
+    fun forget(scope: AppServerRuntimeScope): Unit = synchronized(lock) {
+        turns.forget(scope)
+        workers.remove(scope to "processes")
+        workers.remove(scope to "subagents")
+    }
+
     fun observe(received: AppServerReceivedFrame) = synchronized(lock) {
         if ((received.connectionGeneration ?: generation) != generation) return@synchronized
         turns.observe(received)

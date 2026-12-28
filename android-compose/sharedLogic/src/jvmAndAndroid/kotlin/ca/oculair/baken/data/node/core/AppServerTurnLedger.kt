@@ -64,7 +64,15 @@ class TurnLedgerRegistry : AppServerTurnLedger {
         checkpointFence = stop
     }
 
-    internal fun serverBusy(agent: AgentId) = ledgers.any { it is EngineTurnLedger && it.serverBusy(agent) }
+    private val children = CopyOnWriteArrayList<(AgentId) -> Boolean>()
+
+    internal fun watchChild(busy: (AgentId) -> Boolean): AutoCloseable {
+        children.add(busy)
+        return AutoCloseable { children.remove(busy) }
+    }
+
+    internal fun serverBusy(agent: AgentId) =
+        children.any { it(agent) } || ledgers.any { it is EngineTurnLedger && it.serverBusy(agent) }
 
     internal fun paused() = pauseCheck()
     internal fun siblingsIdle(agent: AgentId) = idleCheck(agent)

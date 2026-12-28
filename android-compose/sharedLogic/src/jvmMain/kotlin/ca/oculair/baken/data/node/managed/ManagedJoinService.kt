@@ -1,0 +1,88 @@
+package ca.oculair.baken.data.node.managed
+
+import ca.oculair.baken.data.node.managed.turn.HolderTurns
+import ca.oculair.baken.data.node.carrier.iroh.HOLDER_TURNS
+import ca.oculair.baken.data.node.carrier.iroh.irohHolderHandler
+import ca.oculair.baken.data.node.carrier.iroh.irohDeviceJoinHandler
+import ca.oculair.baken.data.node.core.device.GenerationHost
+import ca.oculair.baken.data.node.core.device.JournalPhase
+import ca.oculair.baken.data.node.core.device.deviceRights
+import ca.oculair.baken.data.node.core.device.snapshot
+import ca.oculair.baken.data.node.devicejoin.DEVICE_JOIN
+import ca.oculair.baken.data.node.devicejoin.DEVICE_RESUME
+import ca.oculair.baken.data.node.devicejoin.serveDeviceJoin
+import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+
+/** Only the confirmed slot may negotiate; no pairing grant is issued on either ALPN. */
+internal class ManagedJoinService(private val scope: CoroutineScope) {
+    private val lifetime = SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
+    @Volatile private var host: GenerationHost? = null
+
+    private val joinLinks = ConcurrentHashMap<String, DeviceJoinChannel>()
+
+
+    val holderTurns = HolderTurns()
+    val handlers = listOf(handler(DEVICE_JOIN), handler(DEVICE_RESUME),
+        irohHolderHandler({ authorizedHost(HOLDER_TURNS, it) != null }) { link ->
+            exchange(HOLDER_TURNS, link.peer) {
+                holderTurns.serve(link)
+                "OK"
+            }
+        })
+
+    fun start(generationHost: GenerationHost) {
+        check(host == null && lifetime.isActive)
+        host = generationHost
+    }
+
+    suspend fun shutdown() = lifetime.cancelAndJoin()
+
+    fun devicePath(shell: String): String {
+        holderTurns.selectedPath(shell)?.let { return "path=$it (messages)" }
+        joinLinks[shell]?.selectedPath()?.let { return "path=$it (join)" }
+        return "path=unknown"
+    }
+
+    private fun handler(protocol: String) = irohDeviceJoinHandler(
+        protocol, opensStream = protocol == DEVICE_JOIN, authorized = { authorizedHost(protocol, it) != null },
+    ) { wire ->
+        exchange(protocol, wire.peer) { active ->
+            val generation = if (protocol == DEVICE_JOIN) active.snapshot().generation else null
+            serveDeviceJoin(wire, wire.peer, generation, deviceRights, active,
+                onActive = { joinLinks[wire.peer] = wire },
+                onClose = { joinLinks.remove(wire.peer, wire) },
+            )
+        }
+    }
+
+    internal suspend fun exchange(
+        protocol: String, shell: String, serve: suspend (GenerationHost) -> String,
+    ): String {
+        val active = authorizedHost(protocol, shell) ?: return "CONFLICT"
+        val session = scope.async(lifetime) { serve(active) }
+        return try { session.await() } finally { session.cancel() }
+    }
+
+    private fun authorizedHost(protocol: String, shell: String): GenerationHost? {
+        if (!lifetime.isActive) return null
+        val active = host ?: return null
+        val state = active.snapshot()
+        if (state.peer?.shell != shell) return null
+        val permitted = when (protocol) {
+            HOLDER_TURNS -> state.phase == JournalPhase.COMMITTED
+            DEVICE_JOIN -> state.phase == JournalPhase.OFFERED
+            DEVICE_RESUME -> state.phase in resumable
+            else -> false
+        }
+        return active.takeIf { permitted }
+    }
+
+    private companion object {
+        val resumable = setOf(JournalPhase.PAIRED, JournalPhase.PINNED, JournalPhase.ADDED, JournalPhase.COMMITTED)
+    }
+}

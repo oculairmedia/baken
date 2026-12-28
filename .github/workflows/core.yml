@@ -105,7 +105,7 @@ jobs:
             host=true
           elif grep -Eq '^android-compose/iroh-wrapper-cli/((build|core-library)\.gradle\.kts$|src/(main|test)/kotlin/ca/oculair/baken/cli/commands/(runtime/|AppServerServeIrohCommand\.kt$))' <<<"$changed"; then
             host=true
-          elif grep -Eq '^android-compose/sharedLogic/(build\.gradle\.kts$|src/(commonMain|jvmMain|jvmAndAndroid|jvmTest)/kotlin/ca/oculair/baken/data/node/core/|src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/Iroh(NodeIdentity|SecretKeyStore)\.kt$)|^android-compose/gradle/libs\.versions\.toml$' <<<"$changed"; then
+          elif grep -Eq '^android-compose/sharedLogic/(build\.gradle\.kts$|src/(commonMain|jvmMain|jvmAndAndroid|jvmTest)/kotlin/ca/oculair/baken/data/node/(core|managed)/|src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/Iroh(NodeIdentity|SecretKeyStore)\.kt$)|^android-compose/gradle/libs\.versions\.toml$' <<<"$changed"; then
             host=true
           fi
           printf 'rust=%s\nhost=%s\n' "$rust" "$host" >> "$GITHUB_OUTPUT"
@@ -184,7 +184,42 @@ jobs:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
           ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' --tests '*BakenCoreFailoverTest' \
+            --tests '*ManagedHostAdmissionTest' --tests '*ManagedJoinMembershipTest' --tests '*ManagedHostRecoveryTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
+      - name: Run managed host recovery in a dedicated cgroup v2 scope
+        shell: bash
+        working-directory: android-compose
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
+        run: |
+          cases=(
+            refusesLiveChildThenRecoversAfterItExits
+            recoversAfterChildStoppedButBeforeSeal
+            samePidWithDifferentStartIsNotTheOldChild
+            detachedDescendantBlocksRecoveryUntilItDies
+            detachedUnrelatedProcessBlocksRecovery
+            rejectsReplacedStore
+          )
+          filters=()
+          for case in "${cases[@]}"; do filters+=(--tests "*ManagedHostRecoveryTest.$case"); done
+          sudo systemd-run --scope --quiet --unit="managed-recovery-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            sudo -H -u "$(id -un)" env "JAVA_HOME=$JAVA_HOME" "PATH=$PATH" \
+            "GRADLE_USER_HOME=${GRADLE_USER_HOME:-$HOME/.gradle}" BAKEN_TEST_DEDICATED_SCOPE=1 \
+            "$PWD/gradlew" --no-daemon -Pkotlin.compiler.execution.strategy=in-process :sharedLogic:jvmTest \
+            "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")" "${filters[@]}"
+          python3 - "${cases[@]}" <<'PY'
+          import sys
+          from collections import Counter
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          reports = Path("sharedLogic/build/test-results/jvmTest")
+          cases = [case for report in reports.glob("TEST-*ManagedHostRecoveryTest.xml")
+                   for case in ElementTree.parse(report).iter("testcase")]
+          actual = Counter(case.get("name", "").removesuffix("[jvm]").removesuffix("()") for case in cases)
+          if actual != Counter(sys.argv[1:]) or any(case.find("skipped") is not None for case in cases):
+              raise SystemExit(f"Expected all dedicated cgroup regressions to execute, found {actual}")
+          PY
       - name: Verify the staged wrapper library, peer identities and non-holder refusal
         working-directory: android-compose
         env:
@@ -353,3 +388,44 @@ jobs:
           require_success_if_in_scope "$rust_scope" "$rust_result"
           require_success_if_in_scope "$host_scope" "$linux_result"
           require_success_if_in_scope "$host_scope" "$windows_result"
+
+  # Test branches only: a wrapper package for a rehearsal. ubuntu-22.04 has glibc 2.35, so the library
+  # also loads on the Debian 12 host (2.36); ubuntu-latest links against 2.39.
+  wrapper-package:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build the combined library (ffi-release)
+        id: core
+        uses: ./.github/actions/baken-core
+      - name: Refuse a library that Debian 12 cannot load
+        run: |
+          need=$(objdump -T "${{ steps.core.outputs.library }}" | grep -oE 'GLIBC_[0-9.]+' | sort -uV | tail -1)
+          echo "needs $need"
+          [ "$(printf '%s\n' "$need" GLIBC_2.36 | sort -V | tail -1)" = GLIBC_2.36 ]
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: |
+            17
+            21
+      - name: Build the wrapper package
+        working-directory: android-compose
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
+        run: |
+          ./gradlew :iroh-wrapper-cli:installDist --console=plain
+          cmp "$BAKEN_CORE_LIBRARY" iroh-wrapper-cli/build/install/meridian-iroh-wrapper/lib/libbaken_core.so
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrapper-package
+          path: android-compose/iroh-wrapper-cli/build/install/meridian-iroh-wrapper
+          if-no-files-found: error
+          retention-days: 7
