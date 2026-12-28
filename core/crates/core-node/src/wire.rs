@@ -65,7 +65,14 @@ async fn exchange_one(
     body: Vec<u8>,
 ) -> Result<(), CarrierError> {
     let link = carrier.dial_stream(target, alpn).await?;
-    let mut framed = Framed::new(link.stream, codec());
+    exchange_on_stream(link.stream, body).await
+}
+
+pub(crate) async fn exchange_on_stream(
+    stream: Box<dyn ByteStream>,
+    body: Vec<u8>,
+) -> Result<(), CarrierError> {
+    let mut framed = Framed::new(stream, codec());
     let io = |e: std::io::Error| CarrierError::Unreachable(e.to_string());
     framed.send(Bytes::from(body)).await.map_err(io)?;
     let mut stream = framed.into_inner();

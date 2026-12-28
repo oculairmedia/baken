@@ -42,6 +42,7 @@ use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN
 
 mod local_placements;
 mod recovery;
+pub(crate) mod request_move;
 mod startup;
 
 pub use local_placements::{LocalPlacement, LocalPlacementSubscription};
@@ -81,6 +82,12 @@ pub enum NodeError {
     /// The catalog failed (the reason).
     #[error("catalog: {0}")]
     Catalog(String),
+    /// No placement stream to the holder could be opened.
+    #[error("move request holder not reachable")]
+    HolderNotReachable,
+    /// No target epoch was observed before the deadline; the move may still happen.
+    #[error("move request timed out")]
+    MoveRequestTimedOut,
     /// The node or the agent's actor has stopped.
     #[error("stopped")]
     Stopped,

@@ -294,6 +294,11 @@ public final class ca/oculair/baken/core/ffi/CoreException$ErrorHandler : ca/ocu
 	public synthetic fun lift (Lca/oculair/baken/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/core/ffi/CoreException$HolderNotReachable : ca/oculair/baken/core/ffi/CoreException {
+	public fun <init> ()V
+	public fun getMessage ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/core/ffi/CoreException$InvalidArgument : ca/oculair/baken/core/ffi/CoreException {
 	public fun <init> (Ljava/lang/String;)V
 	public final fun getDetail ()Ljava/lang/String;
@@ -312,6 +317,11 @@ public final class ca/oculair/baken/core/ffi/CoreException$MoveAborted : ca/ocul
 	public fun getMessage ()Ljava/lang/String;
 	public final fun getReason ()Ljava/lang/String;
 	public final fun getRefusal ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/core/ffi/CoreException$MoveRequestTimedOut : ca/oculair/baken/core/ffi/CoreException {
+	public fun <init> ()V
+	public fun getMessage ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/core/ffi/CoreException$NotRunning : ca/oculair/baken/core/ffi/CoreException {
@@ -402,6 +412,7 @@ public class ca/oculair/baken/core/ffi/CoreNode : ca/oculair/baken/core/ffi/Core
 	public fun nodeId ()Ljava/lang/String;
 	public fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun presence ()Ljava/util/List;
+	public fun requestMove-qJGtvoU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun runtimeParity ()Ljava/lang/String;
 	public fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -453,6 +464,7 @@ public abstract interface class ca/oculair/baken/core/ffi/CoreNodeInterface {
 	public abstract fun nodeId ()Ljava/lang/String;
 	public abstract fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun presence ()Ljava/util/List;
+	public abstract fun requestMove-qJGtvoU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun runtimeParity ()Ljava/lang/String;
 	public abstract fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -32142,11 +32154,13 @@ public abstract interface class ca/oculair/baken/data/node/core/CoreNodeAgentCon
 	public abstract fun moveCheck-eyoZST0 (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun placement-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun replication-hHMPapI (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public fun requestMove-BZFCNM0 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun takeOverAgent-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/node/core/CoreNodeAgentControl$DefaultImpls {
 	public static fun replication-hHMPapI (Lca/oculair/baken/data/node/core/CoreNodeAgentControl;Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public static fun requestMove-BZFCNM0 (Lca/oculair/baken/data/node/core/CoreNodeAgentControl;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class ca/oculair/baken/data/node/core/CoreNodeHandle : ca/oculair/baken/data/node/core/CoreNodeAgentControl, ca/oculair/baken/data/node/core/CoreNodeMembershipControl, java/lang/AutoCloseable {
@@ -32171,6 +32185,7 @@ public final class ca/oculair/baken/data/node/core/CoreNodeHandle$DefaultImpls {
 	public static fun addMembershipOpAtHead (Lca/oculair/baken/data/node/core/CoreNodeHandle;Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun getStartupProfiles (Lca/oculair/baken/data/node/core/CoreNodeHandle;)Ljava/util/Map;
 	public static fun replication-hHMPapI (Lca/oculair/baken/data/node/core/CoreNodeHandle;Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public static fun requestMove-BZFCNM0 (Lca/oculair/baken/data/node/core/CoreNodeHandle;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/node/core/CoreNodeId {
@@ -32427,6 +32442,7 @@ public final class ca/oculair/baken/data/node/core/UniffiCoreNode : ca/oculair/b
 	public fun placement-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun presenceViews ()Lkotlinx/coroutines/flow/Flow;
 	public fun replication-hHMPapI (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public fun requestMove-BZFCNM0 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun takeOverAgent-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

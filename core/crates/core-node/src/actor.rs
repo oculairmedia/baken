@@ -451,7 +451,10 @@ impl<S: Store + 'static> Actor<S> {
 
     // ----- place messages -----
 
-    async fn on_move_request(&mut self, target: core_proto::NodeId) {
+    async fn on_move_request(&mut self, from: core_proto::NodeId, target: core_proto::NodeId) {
+        if !crate::node::request_move::authorized(&self.inner.membership.view(), from, target) {
+            return;
+        }
         let options = MoveOptions {
             quiesce_timeout_ms: self.inner.membership.view().policy().quiesce_timeout_ms,
             stop_turn: false,
