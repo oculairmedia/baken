@@ -26,7 +26,7 @@ internal data class DeviceJournal(
     val chain: String,
     val head: String,
     val generation: Long = 0,
-    val phase: String = "EMPTY",
+    val phase: JournalPhase = JournalPhase.EMPTY,
     val peer: DevicePins? = null,
     val retired: Set<String> = emptySet(),
     val issued: Long = 0,

@@ -13,6 +13,10 @@ import java.io.File
 import java.security.MessageDigest
 import kotlinx.serialization.json.Json
 
+private val offerablePhases = setOf(JournalPhase.EMPTY, JournalPhase.RETIRED)
+private val addedPhases = setOf(JournalPhase.ADDED, JournalPhase.COMMITTED)
+private val peerDeniedPhases = setOf(JournalPhase.DRAINING, JournalPhase.RETIRING, JournalPhase.REVOKE, JournalPhase.RETIRED)
+
 /** Open once under exclusive managed-root ownership. Publish must CAS the live native head. */
 internal class GenerationHost(
     root: File,
@@ -38,7 +42,7 @@ internal class GenerationHost(
             .getOrElse { throw JoinDenied("INVALID_CHAIN") }
         demand(verified == add.opId, "INVALID_CHAIN")
         val legacy = initial.copy(
-            generation = 1, phase = "LEGACY", peer = peer, head = verified,
+            generation = 1, phase = JournalPhase.LEGACY, peer = peer, head = verified,
             chain = "${initial.chain}\n${add.envelope.toHexString()}",
         )
         change(initial, legacy)
@@ -52,13 +56,13 @@ internal class GenerationHost(
         peer.checkAgainst(owner)
         val old = snapshot()
         demand(peer.shell !in old.retired && peer.core !in old.retired, "RETIRED")
-        val abandoned = old.phase == "OFFERED" && (invite == null || clock() - old.issued >= 300_000L)
-        demand(old.phase in setOf("EMPTY", "RETIRED") || abandoned, "SLOT_OCCUPIED")
+        val abandoned = old.phase == JournalPhase.OFFERED && (invite == null || clock() - old.issued >= 300_000L)
+        demand(old.phase in offerablePhases || abandoned, "SLOT_OCCUPIED")
         demand(liveHead() == old.head)
         // Reserve a revoke as well as the next add; never strand an active final member.
         demand(old.chain.count { it == '\n' } + 2 <= 64, "HISTORY_FULL")
         val next = old.copy(
-            phase = "OFFERED", peer = peer, generation = Math.addExact(old.generation, 1L),
+            phase = JournalPhase.OFFERED, peer = peer, generation = Math.addExact(old.generation, 1L),
             issued = clock(), consumed = null, previous = null,
         )
         invite = null
@@ -71,7 +75,7 @@ internal class GenerationHost(
     override fun secret(generation: Long, authenticatedShell: String): String {
         val state = snapshot()
         state.checkPeer(generation, authenticatedShell)
-        demand(state.phase == "OFFERED", "REPLAY")
+        demand(state.phase == JournalPhase.OFFERED, "REPLAY")
         demand(clock() - state.issued in 0L until 300_000L, "EXPIRED")
         return invite ?: throw JoinDenied("EXPIRED")
     }
@@ -79,7 +83,7 @@ internal class GenerationHost(
     @Synchronized
     override fun invalidateOffer(generation: Long, authenticatedShell: String) {
         val state = snapshot()
-        if (state.generation == generation && state.phase == "OFFERED" && state.peer?.shell == authenticatedShell) {
+        if (state.generation == generation && state.phase == JournalPhase.OFFERED && state.peer?.shell == authenticatedShell) {
             invite = null
         }
     }
@@ -91,7 +95,7 @@ internal class GenerationHost(
         val state = snapshot()
         val now = clock()
         demand(now - state.issued in 0L until 300_000L, "EXPIRED")
-        change(state, state.copy(phase = "PAIRED", consumed = now))
+        change(state, state.copy(phase = JournalPhase.PAIRED, consumed = now))
         invite = null
     }
 
@@ -112,13 +116,13 @@ internal class GenerationHost(
         val message = binding.message(TransportPeerId(authenticatedShell)) ?: throw JoinDenied("INVALID_PROOF")
         val signature = NodeCoreBinding.signatureBytes(binding.signature) ?: throw JoinDenied("INVALID_PROOF")
         demand(IrohEd25519Verifier.verify(binding.coreNodeId.hexToByteArray(), message, signature), "INVALID_PROOF")
-        if (state.phase == "PAIRED") change(state, state.copy(phase = "PINNED"))
+        if (state.phase == JournalPhase.PAIRED) change(state, state.copy(phase = JournalPhase.PINNED))
     }
 
     private fun DeviceJournal.append(op: SignedMembershipOp, revoke: Boolean) {
         demand(liveHead() == head)
         val next = copy(
-            phase = if (revoke) "REVOKE" else "ADDED", previous = head,
+            phase = if (revoke) JournalPhase.REVOKE else JournalPhase.ADDED, previous = head,
             head = op.opId, chain = "$chain\n${op.envelope.toHexString()}",
         )
         next.verify(revoke)
@@ -129,8 +133,8 @@ internal class GenerationHost(
     override fun ensureAdd(generation: Long) {
         val state = snapshot()
         demand(state.generation == generation)
-        if (state.phase in setOf("ADDED", "COMMITTED")) return
-        demand(state.phase == "PINNED")
+        if (state.phase in addedPhases) return
+        demand(state.phase == JournalPhase.PINNED)
         val key = signer()?.takeIf { nodeIdOfSecretKey(it) == owner.core } ?: throw JoinDenied("PENDING")
         state.append(signDeviceAdd(key, id, state.head, checkNotNull(state.peer).core, clock().toULong()), false)
     }
@@ -145,9 +149,9 @@ internal class GenerationHost(
     @Synchronized
     override fun commit(generation: Long): String {
         val state = snapshot()
-        demand(state.generation == generation && state.phase in setOf("ADDED", "COMMITTED"))
+        demand(state.generation == generation && state.phase in addedPhases)
         demand(state.publishOnce(false), "PENDING")
-        if (state.phase == "ADDED") change(state, state.copy(phase = "COMMITTED"))
+        if (state.phase == JournalPhase.ADDED) change(state, state.copy(phase = JournalPhase.COMMITTED))
         return state.chain
     }
 
@@ -156,7 +160,7 @@ internal class GenerationHost(
         val state = snapshot()
         state.checkPeer(generation, authenticatedShell)
         demand(rights == deviceRights, "RESTRICTED")
-        demand(state.phase == "COMMITTED" && liveHead() == state.head, "ROUTE_DENIED")
+        demand(state.phase == JournalPhase.COMMITTED && liveHead() == state.head, "ROUTE_DENIED")
         state.verify(false)
     }
 
@@ -166,37 +170,50 @@ internal class GenerationHost(
         if (!confirmed) return "CONSENT_REQUIRED"
         val state = snapshot()
         demand(state.generation == generation)
-        if (state.phase == "RETIRED" || state.phase == "DRAINING" && !clear()) {
-            return if (state.phase == "RETIRED") "RETIRED" else "DRAIN_REQUIRED"
-        }
-        when (state.phase) {
-            "OFFERED", "PAIRED", "PINNED" -> change(state, state.tombstone("RETIRED"))
-            "ADDED" -> change(state, state.tombstone("CANCEL_ADD"))
-            "LEGACY", "COMMITTED" -> change(state, state.copy(phase = "DRAINING"))
-            "DRAINING" -> change(state, state.tombstone("RETIRING"))
-            "CANCEL_ADD", "RETIRING", "REVOKE" -> if (!finishRevoke(state)) return "REVOKE_PENDING"
-            else -> throw JoinDenied("CONFLICT")
-        }
-        return leave(generation, confirmed, clear)
+        return leaveStep(state, clear) ?: leave(generation, confirmed, clear)
     }
 
-    private fun finishRevoke(state: DeviceJournal): Boolean {
+    private fun leaveStep(state: DeviceJournal, clear: () -> Boolean): String? {
         when (state.phase) {
-            "CANCEL_ADD" -> {
-                if (!state.publishOnce(false)) return false
-                change(state, state.copy(phase = "DRAINING"))
-            }
-            "RETIRING" -> {
-                val key = signer()?.takeIf { nodeIdOfSecretKey(it) == owner.core } ?: return false
-                val request = RevokeRequest(id, listOf(state.head), checkNotNull(state.peer).core, null, clock().toULong())
-                state.append(signRevoke(key, request), true)
-            }
-            "REVOKE" -> {
-                if (!state.publishOnce(true)) return false
-                change(state, state.copy(phase = "RETIRED"))
-            }
+            JournalPhase.EMPTY -> throw JoinDenied("CONFLICT")
+            JournalPhase.RETIRED -> return "RETIRED"
+            JournalPhase.DRAINING -> return finishDrain(state, clear)
+            JournalPhase.OFFERED, JournalPhase.PAIRED, JournalPhase.PINNED ->
+                change(state, state.tombstone(JournalPhase.RETIRED))
+            JournalPhase.ADDED -> change(state, state.tombstone(JournalPhase.CANCEL_ADD))
+            JournalPhase.LEGACY, JournalPhase.COMMITTED -> beginDrain(state)
+            JournalPhase.CANCEL_ADD -> return finishCanceledAdd(state)
+            JournalPhase.RETIRING -> return prepareRevoke(state)
+            JournalPhase.REVOKE -> return publishRevoke(state)
         }
-        return true
+        return null
+    }
+
+    private fun finishCanceledAdd(state: DeviceJournal): String? {
+        if (!state.publishOnce(false)) return "REVOKE_PENDING"
+        beginDrain(state)
+        return null
+    }
+
+    private fun beginDrain(state: DeviceJournal) = change(state, state.copy(phase = JournalPhase.DRAINING))
+
+    private fun finishDrain(state: DeviceJournal, clear: () -> Boolean): String? {
+        if (!clear()) return "DRAIN_REQUIRED"
+        change(state, state.tombstone(JournalPhase.RETIRING))
+        return null
+    }
+
+    private fun prepareRevoke(state: DeviceJournal): String? {
+        val key = signer()?.takeIf { nodeIdOfSecretKey(it) == owner.core } ?: return "REVOKE_PENDING"
+        val request = RevokeRequest(id, listOf(state.head), checkNotNull(state.peer).core, null, clock().toULong())
+        state.append(signRevoke(key, request), true)
+        return null
+    }
+
+    private fun publishRevoke(state: DeviceJournal): String? {
+        if (!state.publishOnce(true)) return "REVOKE_PENDING"
+        change(state, state.copy(phase = JournalPhase.RETIRED))
+        return null
     }
 }
 
@@ -208,18 +225,18 @@ internal fun GenerationHost.snapshot(): DeviceJournal {
 }
 
 internal fun GenerationHost.recovery() = when (snapshot().phase) {
-    "DRAINING" -> "continueDrain"
-    "CANCEL_ADD", "RETIRING" -> "finishRevoke"
-    "REVOKE", "RETIRED" -> "reuseRevoke"
-    "ADDED", "COMMITTED" -> "reuseAdd"
-    "PAIRED", "PINNED" -> "resumePins"
+    JournalPhase.DRAINING -> "continueDrain"
+    JournalPhase.CANCEL_ADD, JournalPhase.RETIRING -> "finishRevoke"
+    JournalPhase.REVOKE, JournalPhase.RETIRED -> "reuseRevoke"
+    JournalPhase.ADDED, JournalPhase.COMMITTED -> "reuseAdd"
+    JournalPhase.PAIRED, JournalPhase.PINNED -> "resumePins"
     else -> "cancelAndReconfirm"
 }
 
 private fun DeviceJournal.checkPeer(generation: Long, shell: String) {
     demand(shell !in retired, "RETIRED")
     demand(this.generation == generation && peer?.shell == shell)
-    demand(phase !in setOf("DRAINING", "RETIRING", "REVOKE", "RETIRED"), "ROUTE_DENIED")
+    demand(phase !in peerDeniedPhases, "ROUTE_DENIED")
 }
 
 private fun GenerationHost.change(before: DeviceJournal, next: DeviceJournal) {
@@ -227,7 +244,7 @@ private fun GenerationHost.change(before: DeviceJournal, next: DeviceJournal) {
     next.save(file)
 }
 
-private fun DeviceJournal.tombstone(next: String): DeviceJournal {
+private fun DeviceJournal.tombstone(next: JournalPhase): DeviceJournal {
     val pins = checkNotNull(peer)
     return copy(phase = next, retired = retired + pins.shell + pins.core)
 }

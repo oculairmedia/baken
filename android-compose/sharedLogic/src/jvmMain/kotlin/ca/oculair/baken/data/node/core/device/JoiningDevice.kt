@@ -48,13 +48,13 @@ internal class JoiningDevice private constructor(
         val prior = cursor()
         demand(prior.chain == genesis || prior.chain == bootstrap, "INVALID_CHAIN")
         val head = checkedHead(bootstrap, genesis, owner, pins, false)
-        prior.copy(chain = bootstrap, head = head, phase = "COMMITTED").save(receipt)
+        prior.copy(chain = bootstrap, head = head, phase = JournalPhase.COMMITTED).save(receipt)
     }
 
     fun committed(expected: File): JoinedReceipt = synchronized(JoiningDevice::class.java) {
         demand(home.canonicalFile == expected.absoluteFile && !Files.isSymbolicLink(home.toPath()))
         val saved = cursor()
-        demand(saved.phase == "COMMITTED" && saved.chain != genesis)
+        demand(saved.phase == JournalPhase.COMMITTED && saved.chain != genesis)
         val bootstrap = home.resolve("bootstrap")
         savePrivate(bootstrap, saved.chain)
         JoinedReceipt(pins.core, owner.core, bootstrap, {
