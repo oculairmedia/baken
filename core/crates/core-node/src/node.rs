@@ -191,7 +191,7 @@ pub(crate) struct Inner<S> {
     moving: Mutex<BTreeSet<LogId>>,
     drain_gate: Mutex<()>,
     drain_rpc: Mutex<BTreeMap<NodeId, std::sync::Weak<tokio::sync::Mutex<()>>>>,
-    local_moves: Mutex<BTreeSet<(LogId, NodeId)>>,
+    local_moves: Mutex<BTreeSet<(LogId, NodeId, drain::MoveRole)>>,
     install_waits: Mutex<BTreeSet<LogId>>,
     /// A local claim alone cannot admit turns. Each actor publishes its started epoch here.
     serving: Mutex<BTreeMap<LogId, Epoch>>,
@@ -348,8 +348,8 @@ impl<S: Store + 'static> Inner<S> {
         self.replication.touch(log_id);
     }
 
-    pub(crate) fn end_move(&self, peer: &NodeId, log_id: LogId) {
-        lock(&self.local_moves).remove(&(log_id, *peer));
+    pub(crate) fn end_move(&self, peer: &NodeId, log_id: LogId, role: drain::MoveRole) {
+        lock(&self.local_moves).remove(&(log_id, *peer, role));
         self.replication.touch(log_id);
     }
 

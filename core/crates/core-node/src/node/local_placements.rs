@@ -106,7 +106,7 @@ impl<S: Store + 'static> Inner<S> {
                                 record,
                                 gate,
                                 move_in_progress: quiescing
-                                    || moves.iter().any(|(log, _)| *log == log_id),
+                                    || moves.iter().any(|(log, _, _)| *log == log_id),
                                 recovering: pending(&log_id) || installs.contains(&log_id),
                             }
                         })

@@ -72,7 +72,12 @@ impl<S: Store + 'static> Actor<S> {
                 return Vec::new();
             }
         };
-        if !self.inner.admit_move(target, target, self.log_id) {
+        if !self.inner.admit_move(
+            target,
+            target,
+            self.log_id,
+            crate::node::drain::MoveRole::Source,
+        ) {
             let _ = reply.send(Err(NodeError::Refused(
                 crate::node::drain::MEMBER_DRAINING.into(),
             )));
@@ -183,7 +188,11 @@ impl<S: Store + 'static> Actor<S> {
         let Some(mut source) = self.source.take() else {
             return;
         };
-        self.inner.end_move(&source.target, self.log_id);
+        self.inner.end_move(
+            &source.target,
+            self.log_id,
+            crate::node::drain::MoveRole::Source,
+        );
         self.inner.set_moving(self.log_id, false);
         if source.machine.committed() {
             self.stop_holding().await;

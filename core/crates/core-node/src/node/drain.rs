@@ -80,6 +80,12 @@ fn active_admin(view: &core_membership::MembershipView, member: NodeId) -> bool 
     view.is_member(&member) && view.has_capability(&member, Capability::ADMIN_FULL)
 }
 
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) enum MoveRole {
+    Source,
+    Target,
+}
+
 impl<S: Store + 'static> Node<S> {
     /// Durably block new local transfers to `member`, or lift that block.
     /// Existing transfers are not cancelled.
@@ -176,18 +182,24 @@ impl<S: Store + 'static> Inner<S> {
         source: NodeId,
         log: LogId,
     ) -> Result<(), core_placement::pipeline::PrepareRefusal> {
-        if new && !self.admit_move(self.id, source, log) {
+        if new && !self.admit_move(self.id, source, log, MoveRole::Target) {
             return Err(core_placement::pipeline::PrepareRefusal::MemberDraining);
         }
         Ok(())
     }
 
-    pub(crate) fn admit_move(&self, target: NodeId, peer: NodeId, log_id: LogId) -> bool {
+    pub(crate) fn admit_move(
+        &self,
+        target: NodeId,
+        peer: NodeId,
+        log_id: LogId,
+        role: MoveRole,
+    ) -> bool {
         let gate = lock(&self.drain_gate);
         if self.member_draining(target) {
             return false;
         }
-        lock(&self.local_moves).insert((log_id, peer));
+        lock(&self.local_moves).insert((log_id, peer, role));
         drop(gate);
         self.replication.touch(log_id);
         true
@@ -238,7 +250,7 @@ impl<S: Store + 'static> Inner<S> {
         let open = u64::try_from(
             lock(&self.local_moves)
                 .iter()
-                .filter(|(_, peer)| member == self.id || *peer == member)
+                .filter(|(_, peer, _)| member == self.id || *peer == member)
                 .count(),
         )
         .unwrap_or(u64::MAX);
@@ -412,6 +424,17 @@ impl<S: Store + 'static> Node<S> {
 #[cfg(test)]
 mod owner_tests {
     use super::*;
+
+    #[test]
+    fn completing_source_keeps_return_target_obligation() {
+        let log = LogId::from_bytes([1; 32]);
+        let peer = NodeId::from_bytes([2; 32]);
+        let mut moves = std::collections::BTreeSet::new();
+        moves.insert((log, peer, MoveRole::Source)); // A -> B registered on A.
+        moves.insert((log, peer, MoveRole::Target)); // B -> A prepare admitted before A processes LogChanged.
+        moves.remove(&(log, peer, MoveRole::Source)); // A finishes processing A -> B.
+        assert_eq!(moves.len(), 1);
+    }
 
     #[test]
     fn foreign_admin_cannot_lift_or_reuse_an_active_owners_gate() {
