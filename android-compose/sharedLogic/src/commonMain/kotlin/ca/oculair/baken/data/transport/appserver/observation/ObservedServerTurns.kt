@@ -45,6 +45,14 @@ internal class ObservedServerTurns {
         active.value = active.value.mapValues { ServerTurnState.Unknown }
     }
 
+    fun hasUnsettledTurn(scope: AppServerRuntimeScope): Boolean = synchronized(lock) { scope in unsettled }
+
+    fun forget(scope: AppServerRuntimeScope): Unit = synchronized(lock) {
+        sequences.remove(scope)
+        unsettled.remove(scope)
+        active.value -= scope
+    }
+
     fun observe(received: AppServerReceivedFrame) = synchronized(lock) {
         if ((received.connectionGeneration ?: generation) != generation) return@synchronized
         val frame = received.frame

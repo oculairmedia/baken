@@ -15,15 +15,19 @@ import ca.oculair.baken.data.node.core.runtime.JoinedPins
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption.CREATE_NEW
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal class JoinedDesktop(
     private val root: JoinedRoot,
@@ -31,6 +35,7 @@ internal class JoinedDesktop(
     private val launch: (Map<String, String>, TurnLedgerRegistry) -> AutoCloseable,
     private val peer: String,
     private val loopback: Boolean = false,
+    private val runtimeVersion: String? = null,
 ) {
     private lateinit var core: AlwaysOnCore
     private lateinit var session: JoinedSession
@@ -53,7 +58,7 @@ internal class JoinedDesktop(
         val signals = PlatformSignals(flowOf(true), emptyFlow())
         core = AlwaysOnCore(scope, bindings, root.store.toFile(), library, signals, network)
         val node = core.startJoined()
-        val writer = JoinedWriter(joinedRuntime(packageDir), { root.owned }, { node.isRunning }, receipt.current) {
+        val writer = JoinedWriter(runtimeVersion ?: joinedRuntime(packageDir), { root.owned }, { node.isRunning }, receipt.current) {
             val environment = root.environment() + bindings.profileLaunchEnvironment()
             launch(environment + ("LETTA_LOCAL_BACKEND_DIR" to root.backend.toString()), registry)
         }
@@ -66,11 +71,20 @@ internal class JoinedDesktop(
                 else session.membershipChanged()
             }
         }
+        val changed = Channel<Unit>(Channel.CONFLATED)
         watches += scope.launch {
-            node.localPlacementViews().catch { }.collect { session.observe(it) }
-            session.observe(null)
+            node.localPlacementViews().catch { }.collect { changed.trySend(Unit) }
+            changed.trySend(Unit)
         }
-        watches += scope.launch {
+        watches += scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                // A coalesced stream row cannot prove that it was read after the move fence, so the
+                // stream only wakes this read. One read derives every log: poll only during a move.
+                session.refreshPlacements { node.localPlacementsOrNull() }
+                withTimeoutOrNull(if (session.moving) MOVE_POLL_MS else IDLE_POLL_MS) { changed.receive() }
+            }
+        }
+        watches += scope.launch(Dispatchers.IO) {
             while (isActive) {
                 delay(250)
                 session.tick()
@@ -89,7 +103,7 @@ internal class JoinedDesktop(
         }
     }
 
-    fun onActive() = session.onActive()
+    fun onActive() = session.onActive(startImmediately = false)
     fun onClose() = session.onClose()
     fun snapshot() = session.snapshot()
     internal fun heldAgents() = session.heldAgents
@@ -100,4 +114,12 @@ internal class JoinedDesktop(
         if (::core.isInitialized) core.shutdown()
         root.close()
     }
+}
+
+private const val MOVE_POLL_MS = 250L
+private const val IDLE_POLL_MS = 5_000L
+
+private suspend fun CoreNodeHandle.localPlacementsOrNull() = runCatching { localPlacements() }.getOrElse {
+    if (it !is Exception || it is CancellationException) throw it
+    null
 }

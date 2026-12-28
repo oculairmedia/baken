@@ -28,6 +28,8 @@ import kotlinx.serialization.json.JsonObject
 
 internal class JoinedRoot private constructor(val path: Path, private val lock: FileLock) : AutoCloseable {
     val owned get() = lock.isValid
+    val home = path.resolve("home")
+    val temp = path.resolve("temp")
     val backend = path.resolve("backend")
     val store = path.resolve("core")
 
@@ -61,6 +63,11 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         val pointer = directory.resolve("current")
         writePrivate(pointer, generation)
         Files.move(pointer, path.resolve(PROFILES), ATOMIC_MOVE, REPLACE_EXISTING)
+    }
+
+    internal fun createToken(token: String): Path {
+        check(owned)
+        return path.resolve(UUID.randomUUID().toString()).also { writePrivate(it, token) }
     }
 
     private fun writePrivate(file: Path, text: String) {
@@ -99,8 +106,8 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
             "OPENAI_API_KEY" to lines.last(),
             "LMSTUDIO_BASE_URL" to lines.first(),
             "LMSTUDIO_API_KEY" to lines.last(),
-            "HOME" to backend.toString(),
-            "USERPROFILE" to backend.toString(),
+            "HOME" to home.toString(),
+            "USERPROFILE" to home.toString(),
         )
     }
 
@@ -132,7 +139,7 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         }
 
         private fun prepare(root: Path, user: UserPrincipal, create: Boolean) {
-            for (dir in listOf(root, root.resolve("backend"), root.resolve("core"))) {
+            for (dir in listOf(root, root.resolve("backend"), root.resolve("core"), root.resolve("home"), root.resolve("temp"))) {
                 prepareEntry(dir, user, directory = true, create = create)
             }
         }

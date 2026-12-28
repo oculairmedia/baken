@@ -30,15 +30,18 @@ class JoinedPlacementTest {
         session.observe(listOf(row("a"), row("b")))
         val turns = TrackedRuntimeTurnControl(registry)
         turns.checkpoint(AgentId("a"))
-        session.observe(listOf(row("a"), row("b")))
+        session.refreshPlacements { listOf(row("a"), row("b")) }
+        session.tick()
         turns.checkpoint(AgentId("a"))
-        session.observe(listOf(row("a", other), row("b")))
+        session.refreshPlacements { listOf(row("a", other), row("b")) }
+        session.tick()
         assertEquals(3, starts)
         session.observe(null)
         assertFalse(session.snapshot().placementKnown)
         assertTrue(writer.snapshot().childRunning)
         turns.checkpoint(AgentId("b"))
-        session.observe(listOf(row("a", other), row("b", other)))
+        session.refreshPlacements { listOf(row("a", other), row("b", other)) }
+        session.tick()
         assertFalse(writer.snapshot().childRunning)
     }
 }
