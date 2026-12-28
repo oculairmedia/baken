@@ -10,6 +10,28 @@ use core_proto::NodeId;
 
 use crate::error::CoreError;
 
+/// What `add_membership_op_at_head` did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum MembershipHeadInsert {
+    /// The op is held now and is the single head.
+    Applied,
+    /// The op already was the single head, for example after a retry.
+    AlreadyApplied,
+    /// Another op came first, or the op does not follow the expected head. Nothing changed.
+    Conflict,
+}
+
+impl From<core_node::membership::HeadInsert> for MembershipHeadInsert {
+    fn from(outcome: core_node::membership::HeadInsert) -> Self {
+        use core_node::membership::HeadInsert;
+        match outcome {
+            HeadInsert::Applied => Self::Applied,
+            HeadInsert::AlreadyApplied => Self::AlreadyApplied,
+            HeadInsert::Conflict => Self::Conflict,
+        }
+    }
+}
+
 /// A node's class, as node.info reports it (failover ranks always-on over desktop over phone).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum NodeClass {

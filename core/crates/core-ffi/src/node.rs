@@ -20,12 +20,12 @@ use tokio::sync::{OwnedMutexGuard, broadcast, oneshot};
 
 use crate::error::CoreError;
 use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
-use crate::ops::{SignedMembershipOp, decode_envelopes};
+use crate::ops::{SignedMembershipOp, decode_envelopes, op_id};
 use crate::records::{
     CatalogDocument, CatalogHolding, CoreBinding, FailoverSetting, FeedAppendRequest,
-    LocalPlacement, LogPosition, MembershipView, MoveCheck, NodeEvent, NodeInfo, NodeOptions,
-    PeerAddress, PeerPresence, PlacementStatus, ReplicationStatus, TakeoverOutcome, held_view,
-    parse_hex32, parse_node_id, presence_view,
+    LocalPlacement, LogPosition, MembershipHeadInsert, MembershipView, MoveCheck, NodeEvent,
+    NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus, ReplicationStatus,
+    TakeoverOutcome, held_view, parse_hex32, parse_node_id, presence_view,
 };
 use crate::stream::{
     CatalogEvent, CatalogEventListener, HeldAgentsListener, LocalPlacementsListener,
@@ -744,6 +744,32 @@ impl CoreNode {
             task.node.add_membership_ops(ops).await
         })
         .await??)
+    }
+
+    /// Hands the running node one membership op, but only while `expected_head` is the single head
+    /// the node holds and the op's single parent. Check and write are one step on this node, so of
+    /// two ops signed over the same head only one applies. Another member can still write a
+    /// concurrent op on its own node; `membership_heads` then returns both.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when the head or the envelope does
+    /// not decode, [`CoreError::Store`] when writing the op fails: nothing changed then.
+    pub async fn add_membership_op_at_head(
+        &self,
+        expected_head: String,
+        envelope: Vec<u8>,
+    ) -> Result<MembershipHeadInsert, CoreError> {
+        let running = self.current()?;
+        let expected = op_id("expected_head", &expected_head)?;
+        let mut ops = decode_envelopes(&[envelope])?;
+        let op = ops.remove(0);
+        let task = Arc::clone(&running);
+        let outcome = hop(&running.runtime, async move {
+            task.node.add_membership_op_at_head(expected, op).await
+        })
+        .await??;
+        Ok(outcome.into())
     }
 
     /// Every membership op the node holds, as its id and envelope, so the host can forward them.
