@@ -31,6 +31,7 @@ public suspend fun runManagedHost(
     child: File,
     entry: File,
     bind: ManagedHostBind? = null,
+    relay: Boolean = false,
     runControl: suspend (suspend (String) -> String) -> Unit,
 ): Unit = coroutineScope {
     check(!EmbeddedNodePolicy.desktopExplicitlyOff(System.getProperty("baken.coreNode") ?: System.getenv("BAKEN_CORE_NODE")))
@@ -64,7 +65,7 @@ public suspend fun runManagedHost(
         val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
         val join = ManagedJoinService(this)
         lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
-        runManagedNode(scope, dir, library, owner, runtime, pairing, {}, join, bind, control = { running, ticket ->
+        runManagedNode(scope, dir, library, owner, runtime, pairing, {}, join, bind, relay, control = { running, ticket ->
             val handle = running.startedHandle()
             val profiles = ManagedProfileControl(spec.root.toPath(), profileBindings,
                 adopted = { agent -> runBlocking(Dispatchers.IO) { handle.localPlacements().any { it.agentId == agent.value } } },
