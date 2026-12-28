@@ -76,7 +76,7 @@ internal class IrohDialer(
             val endpoint = bindLocalEndpoint(secretKeyStore.loadOrCreate())
             var notebook: InboundNotebook? = null
             try {
-                val bound = BoundEndpoint(endpoint)
+                val bound = endpoint.snapshotIdentity()
                 val notebookScope = scope + SupervisorJob(scope.coroutineContext[Job])
                 try {
                     notebook = notebookHandlerFactory.invoke(endpoint, notebookScope)?.let { handler ->
@@ -122,7 +122,7 @@ internal class IrohDialer(
         var transport: IrohAppServerTransport? = null
         try {
             remoteSessions?.let { opener ->
-                val bound = sharedEndpoint ?: BoundEndpoint(localEndpoint)
+                val bound = sharedEndpoint ?: localEndpoint.snapshotIdentity()
                 val dial = opener.open(localEndpoint, ticket, config, scope)
                 return attachSession(dial, config, ticket, bound, ownedEndpoint)
             }
@@ -442,3 +442,11 @@ internal class IrohDialAttachment(
     override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) =
         client.runtimeStart(if (command.cwd == null) command else command.copy(cwd = null))
 }
+
+internal typealias BoundEndpoint = Pair<Endpoint, TransportPeerId>
+
+internal val BoundEndpoint.endpoint get() = first
+internal val BoundEndpoint.signer get() = second
+
+/** A retained route may outlive the native endpoint. Capture identity before publishing it. */
+internal fun Endpoint.snapshotIdentity(): BoundEndpoint = this to TransportPeerId(IrohDiagnostics.endpointIdHex(id()))
