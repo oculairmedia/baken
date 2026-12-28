@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.node.managed
 
+import ca.oculair.baken.data.node.handlers
+
 import ca.oculair.baken.core.ffi.AddMemberRequest
 import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.MemberPreset

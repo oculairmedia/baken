@@ -1,9 +1,8 @@
 package ca.oculair.baken.data.node.managed
 
 import ca.oculair.baken.data.node.managed.turn.HolderTurns
-import ca.oculair.baken.data.node.carrier.iroh.HOLDER_TURNS
-import ca.oculair.baken.data.node.carrier.iroh.irohHolderHandler
-import ca.oculair.baken.data.node.carrier.iroh.irohDeviceJoinHandler
+import ca.oculair.baken.data.node.carrier.HolderLink
+import ca.oculair.baken.data.node.carrier.HOLDER_TURNS
 import ca.oculair.baken.data.node.core.device.GenerationHost
 import ca.oculair.baken.data.node.core.device.JournalPhase
 import ca.oculair.baken.data.node.core.device.deviceRights
@@ -27,13 +26,12 @@ internal class ManagedJoinService(private val scope: CoroutineScope) {
 
 
     val holderTurns = HolderTurns()
-    val handlers = listOf(handler(DEVICE_JOIN), handler(DEVICE_RESUME),
-        irohHolderHandler({ authorizedHost(HOLDER_TURNS, it) != null }) { link ->
-            exchange(HOLDER_TURNS, link.peer) {
-                holderTurns.serve(link)
-                "OK"
-            }
-        })
+    suspend fun serveHolder(link: HolderLink) {
+    exchange(HOLDER_TURNS, link.peer) {
+        holderTurns.serve(link)
+        "OK"
+    }
+    }
 
     fun start(generationHost: GenerationHost) {
         check(host == null && lifetime.isActive)
@@ -48,9 +46,9 @@ internal class ManagedJoinService(private val scope: CoroutineScope) {
         return "path=unknown"
     }
 
-    private fun handler(protocol: String) = irohDeviceJoinHandler(
-        protocol, opensStream = protocol == DEVICE_JOIN, authorized = { authorizedHost(protocol, it) != null },
-    ) { wire ->
+    fun authorizes(protocol: String, shell: String) = authorizedHost(protocol, shell) != null
+
+    suspend fun serveJoin(protocol: String, wire: DeviceJoinChannel): String =
         exchange(protocol, wire.peer) { active ->
             val generation = if (protocol == DEVICE_JOIN) active.snapshot().generation else null
             serveDeviceJoin(wire, wire.peer, generation, deviceRights, active,
@@ -58,7 +56,6 @@ internal class ManagedJoinService(private val scope: CoroutineScope) {
                 onClose = { joinLinks.remove(wire.peer, wire) },
             )
         }
-    }
 
     internal suspend fun exchange(
         protocol: String, shell: String, serve: suspend (GenerationHost) -> String,

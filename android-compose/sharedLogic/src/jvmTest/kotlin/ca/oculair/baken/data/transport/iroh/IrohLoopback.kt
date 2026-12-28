@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.transport.iroh
 
 import ca.oculair.baken.data.controller.node.iroh.IrohNodeProtocolHandler
-import ca.oculair.baken.data.node.carrier.iroh.HolderLink
+import ca.oculair.baken.data.node.carrier.HolderLink
 import ca.oculair.baken.data.node.carrier.iroh.dialIrohHolderLink
 import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel

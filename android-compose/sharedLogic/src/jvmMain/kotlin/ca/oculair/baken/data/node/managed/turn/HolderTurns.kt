@@ -2,7 +2,7 @@ package ca.oculair.baken.data.node.managed.turn
 
 import ca.oculair.baken.data.node.carrier.DeviceJoinWireFailure
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
-import ca.oculair.baken.data.node.carrier.iroh.HolderLink
+import ca.oculair.baken.data.node.carrier.HolderLink
 import ca.oculair.baken.data.node.carrier.readHolderFrame
 import ca.oculair.baken.data.node.carrier.writeHolderFrame
 import kotlinx.coroutines.CancellationException

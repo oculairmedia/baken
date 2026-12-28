@@ -1,6 +1,4 @@
-package ca.oculair.baken.data.node.carrier.iroh
-
-import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
+package ca.oculair.baken.data.node.carrier
 
 internal const val HOLDER_TURNS = "baken/holder-turns/1"
 
