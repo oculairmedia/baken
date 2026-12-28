@@ -160,8 +160,9 @@ impl<S: Store + 'static> Inner<S> {
             file.write_all(owner.as_bytes())?;
         }
         file.sync_all()?;
+        drop(file);
         fs::rename(pending, marker)?;
-        File::open(&self.config.data_dir)?.sync_all()?;
+        core_projection::materialize::sync_directory(&self.config.data_dir)?;
         Ok(epoch)
     }
 
@@ -271,7 +272,13 @@ impl<S: Store + 'static> Inner<S> {
         if !state.permits(peer, set, owner_active) {
             return None;
         }
-        let gate_epoch = self.persist_drain(self.id, set, Some(peer)).ok()?;
+        let gate_epoch = match self.persist_drain(self.id, set, Some(peer)) {
+            Ok(epoch) => epoch,
+            Err(error) => {
+                eprintln!("drain state write failed: {error}");
+                return None;
+            }
+        };
         let Counts {
             held,
             open,

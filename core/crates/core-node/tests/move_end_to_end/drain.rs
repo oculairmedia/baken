@@ -70,6 +70,16 @@ async fn drain_reports_holdings_until_the_member_empties() {
         .await
         .expect("evacuate");
     gate_reads(&b.node, &agent, Gate::NotHolder, "replicate return").await;
+    gate_reads(&a.node, &agent, Gate::Active, "settle installation").await;
+    super::eventually("move completes on both peers", || {
+        [&a.node, &b.node].into_iter().all(|node| {
+            node.local_placements()
+                .expect("placements")
+                .iter()
+                .all(|p| !p.move_in_progress && !p.recovering)
+        })
+    })
+    .await;
     assert!(matches!(
         a.node
             .drain_member(target, deadline())
@@ -157,6 +167,7 @@ impl StreamHandler for StatementPeer {
             .stream
             .write_all(&reply.encode_frame().expect("frame"))
             .await;
+        let _ = link.stream.read_u8().await;
         let _ = link.stream.shutdown().await;
     }
 }

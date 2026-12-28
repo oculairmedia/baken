@@ -24,6 +24,8 @@ pub(crate) async fn answer_place(
         .and_then(|body| PlaceMessage::decode_body(&body).ok());
     if let Some(reply) = message.and_then(handle) {
         let _ = framed.send(Bytes::from(reply.encode_body())).await;
+        // Keep the link alive until the requester consumes the reply and closes.
+        let _ = framed.next().await;
     }
     let _ = framed.into_inner().shutdown().await;
 }
