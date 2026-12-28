@@ -183,44 +183,58 @@ async fn changed_head_invalidates_a_drain_proof() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn moves_racing_revoke_leave_the_agent_with_a_holder() {
-    for _ in 0..3 {
+    let (mut move_wins, mut revoke_wins) = (0, 0);
+    for move_first in [true, false, true, false, true, false] {
         let temp = tempfile::tempdir().expect("tempdir");
         let (a, b, agent, options) = super::holder_with_a_turn_in_flight(temp.path()).await;
         a.host.finish_turn();
         let member = b.node.id();
-        let DrainStatus::Drained { gate_epoch, head } = a
-            .node
-            .drain_member(member, deadline())
-            .await
-            .expect("drain")
-        else {
-            panic!("drained")
-        };
         let constellation = membership(None).0;
+        let head = a.node.membership().heads()[0];
         let handle = a.node.agent(&agent);
-        let remove = a.node.remove_drained(
-            member,
-            revoke(constellation, head, member),
-            head,
-            gate_epoch,
-        );
         let moves = futures::future::join_all((0..6).map(|_| handle.move_to(member, options)));
-        let (removed, attempts) = tokio::join!(remove, moves);
+        let drain = || a.node.drain_member(member, deadline());
+        // Control which operation crosses admission first; do not rely on TCP or scheduler timing.
+        let (proof, attempts) = if move_first {
+            let attempts = moves.await;
+            (drain().await.expect("drain after move"), attempts)
+        } else {
+            let (proof, attempts) = tokio::join!(biased; drain(), moves);
+            (proof.expect("concurrent drain"), attempts)
+        };
+        let gate_epoch = match proof {
+            DrainStatus::Drained { gate_epoch, .. } => gate_epoch,
+            DrainStatus::Blocked { .. } => 1,
+            DrainStatus::Unknown => panic!("drain statement missing"),
+        };
+        let removed = a
+            .node
+            .remove_drained(
+                member,
+                revoke(constellation, head, member),
+                head,
+                gate_epoch,
+            )
+            .await
+            .expect("remove");
         let record = a
             .node
             .placement(&agent)
             .expect("placement")
             .expect("known agent");
         if attempts.iter().any(Result::is_ok) {
-            assert_eq!(removed.expect("remove"), DrainRemoval::Blocked);
+            assert_eq!(removed, DrainRemoval::Blocked);
             assert_eq!(record.holder(), Some(member));
+            move_wins += 1;
         } else {
-            assert_eq!(removed.expect("remove"), DrainRemoval::Removed);
+            assert_eq!(removed, DrainRemoval::Removed);
             assert_eq!(record.holder(), Some(a.node.id()));
+            revoke_wins += 1;
         }
         a.node.shutdown().await;
         b.node.shutdown().await;
     }
+    assert_eq!((move_wins, revoke_wins), (3, 3));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
