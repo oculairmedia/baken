@@ -2,6 +2,8 @@ package ca.oculair.baken.data.node.managed
 
 import ca.oculair.baken.core.ffi.CoreException
 import ca.oculair.baken.core.ffi.MemberStatus
+import ca.oculair.baken.core.ffi.PeerPresence
+import kotlinx.coroutines.flow.first
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.CoreNodeId
@@ -73,8 +75,10 @@ internal class ManagedDeviceControl(
             journal.phase == JournalPhase.OFFERED -> "device join"
             else -> "device resume or status"
         }
-        return ok("phase=${journal.phase} secondsLeft=$seconds held=${held.size} (as known here) " +
-            held.mapNotNull { it.agentId?.take(8) }.joinToString(",") + " next=$next")
+        val summary = "phase=${journal.phase} secondsLeft=$seconds held=${held.size} (as known here) " +
+            held.mapNotNull { it.agentId?.take(8) }.joinToString(",") + " next=$next"
+        val paths = managedPathLines(core.presenceViews().first())
+        return ok((listOf(summary) + paths).joinToString("\n"))
     }
 
     private fun profiles(words: List<String>): String {
@@ -138,3 +142,7 @@ internal class ManagedDeviceControl(
         fun refused(reason: String) = "refused: ${safeReason(reason)}"
     }
 }
+
+// Presence v1 does not expose the selected transport path; advertised addresses do not prove it.
+internal fun managedPathLines(peers: List<PeerPresence>): List<String> = peers.filter { it.online }
+    .map { "device=${it.nodeId.take(8)} path=unknown" }

@@ -17,8 +17,8 @@ class HeadlessCoreNetwork(
     internal var managedBind: String? = null
         private set
 
-    internal constructor(key: File, membership: File, managedBind: String) :
-        this(key, "0.0.0.0:0", true, membership) {
+    internal constructor(key: File, membership: File, managedBind: String, relay: Boolean = false) :
+        this(key, "0.0.0.0:0", !relay, membership) {
         this.managedBind = managedBind
     }
 

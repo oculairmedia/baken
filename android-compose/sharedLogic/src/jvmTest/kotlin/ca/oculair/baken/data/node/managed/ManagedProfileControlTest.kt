@@ -2,10 +2,27 @@ package ca.oculair.baken.data.node.managed
 
 import ca.oculair.baken.data.model.AgentId
 import java.nio.file.Files
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 internal class ManagedProfileControlTest {
+    @Test
+    fun pathLinesShowOnlyConnectedPeers(): Unit {
+        val peers = listOf(ca.oculair.baken.core.ffi.PeerPresence("abcdef123456", true, null),
+            ca.oculair.baken.core.ffi.PeerPresence("deadbeef1234", false, null))
+        assertEquals(listOf("device=abcdef12 path=unknown"), managedPathLines(peers))
+    }
+
+    @Test
+    fun relayIdentityWaitsForBothAddresses(): Unit = runTest {
+        assertEquals(null, awaitManagedIdentity(true, { null }, { "core" }))
+        var attempts = 0
+        assertEquals("ticket" to "core", awaitManagedIdentity(true, { "ticket" }, {
+            if (++attempts > 1) "core" else null
+        }))
+    }
+
     @Test
     fun switchesAndRestoresBeforeAdoption(): Unit {
         val root = Files.createTempDirectory("managed-profiles-control").toFile()

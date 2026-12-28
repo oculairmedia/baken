@@ -239,7 +239,7 @@ private class HostLaunch(
             runtime.deferJoinedStart()
         }
         runtime.scratch?.let { writer ->
-            require(network?.membership == writer.membership && (network.directOnly || network.joined != null) &&
+            require(network?.membership == writer.membership && (network.directOnly || network.joined != null || network.managedBind != null) &&
                 directory == writer.store)
         }
         return CoreNodeActivation(

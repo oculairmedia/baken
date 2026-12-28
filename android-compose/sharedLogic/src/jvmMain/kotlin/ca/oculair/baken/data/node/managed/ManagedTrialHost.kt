@@ -78,16 +78,19 @@ internal suspend fun runManagedNode(
     runtime: TrialRuntime, pairing: IrohPairingService, awaitStop: suspend () -> Unit,
     join: ManagedJoinService? = null,
     bind: ManagedHostBind? = null,
-    control: (suspend (AlwaysOnCore, () -> String) -> Unit)? = null,
+    relay: Boolean = false,
+    control: (suspend (AlwaysOnCore, () -> String?) -> Unit)? = null,
     openGeneration: ((AlwaysOnCore) -> ca.oculair.baken.data.node.core.device.GenerationHost)? = null,
 ) {
     val writer = runtime.writer
     val key = dir.resolve("shell.key")
+    val fallback = managedDefaultBind(relay)
     val node = NodeComposition(NodeConfig(dir.resolve("exposure.json").path, 60_000,
-        NodeEndpointConfig(bind?.shell ?: "127.0.0.1:0", key.path, IrohRelayConfig.Disabled),
+        NodeEndpointConfig(bind?.shell ?: fallback, key.path,
+            if (relay) IrohRelayConfig.Default else IrohRelayConfig.Disabled),
         NodeAdminConfig(localBackendDir = writer.backend.path)), NodePorts(JvmAppServerHttpClients, TrialLog), scope)
     val network = if (join == null) HeadlessCoreNetwork(key, "0.0.0.0:0", true, writer.membership)
-        else HeadlessCoreNetwork(key, writer.membership, bind?.core ?: "127.0.0.1:0")
+        else HeadlessCoreNetwork(key, writer.membership, bind?.core ?: fallback, relay)
     val core = AlwaysOnCore(scope, runtime, writer.store, library,
         PlatformSignals(flowOf(true), emptyFlow()), network)
     core.installControls(node)
@@ -95,7 +98,7 @@ internal suspend fun runManagedNode(
         protocolHandlers = join?.handlers.orEmpty()))
     var lease: LocalAppServerLease? = null
     try {
-        endpoint.create()
+        endpoint.createWithRelayWait(bounded = false, waitForRelay = !relay)
         val acquired = runtime.appServer.acquire().also { lease = it }
         val connection = node.connect(acquired, ExternalToolRegistry.factoryDefault())
         core.start(connection.controller)
@@ -103,7 +106,7 @@ internal suspend fun runManagedNode(
         if (join != null) join.start(checkNotNull(openGeneration)(core))
         node.installAdminRpc(endpoint, connection, NodeAdminExtras(pairing))
         node.start(endpoint, connection)
-        if (control == null) awaitStop() else control(core, endpoint::ticketString)
+        if (control == null) awaitStop() else control(core, if (relay) endpoint::relayTicketString else endpoint::ticketString)
         check(runtime.child?.isAlive == true) { "Managed child exited" }
     } finally {
         withContext(NonCancellable) {

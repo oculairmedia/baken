@@ -6,6 +6,7 @@ import ca.oculair.baken.util.Telemetry
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
+import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.types.choice
@@ -25,6 +26,7 @@ internal class ManagedHostCommand : CliktCommand(name = "app-server-managed-host
     private val node by option("--node").required()
     private val entry by option("--entry").required()
 
+    private val relay by option("--relay", help = "Allow relay fallback").flag()
     private val bind by option("--bind")
     private val shellPort by option("--shell-port").int()
     private val corePort by option("--core-port").int()
@@ -45,7 +47,7 @@ internal class ManagedHostCommand : CliktCommand(name = "app-server-managed-host
             requireInstallerPipe(1)
             runBlocking(Dispatchers.IO) {
                 try {
-                    runManagedHost(this, File(dir), mode == "reopen", File(library), File(node), File(entry), binding) { answer ->
+                    runManagedHost(this, File(dir), mode == "reopen", File(library), File(node), File(entry), binding, relay) { answer ->
                         runManagedHostPipe(System.`in`, { System.out.println(it); System.out.flush() }, answer)
                     }
                 } finally {

@@ -19,7 +19,11 @@ import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
+import ca.oculair.baken.data.node.core.parsePeerAddress
+import ca.oculair.baken.data.node.core.device.JoinDenied
 import kotlinx.coroutines.runBlocking
 
 /** Separate lifecycle: no Desktop grants writer authority to this host. */
@@ -31,6 +35,7 @@ public suspend fun runManagedHost(
     child: File,
     entry: File,
     bind: ManagedHostBind? = null,
+    relay: Boolean = false,
     runControl: suspend (suspend (String) -> String) -> Unit,
 ): Unit = coroutineScope {
     check(!EmbeddedNodePolicy.desktopExplicitlyOff(System.getProperty("baken.coreNode") ?: System.getenv("BAKEN_CORE_NODE")))
@@ -64,15 +69,18 @@ public suspend fun runManagedHost(
         val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
         val join = ManagedJoinService(this)
         lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
-        runManagedNode(scope, dir, library, owner, runtime, pairing, {}, join, bind, control = { running, ticket ->
+        runManagedNode(scope, dir, library, owner, runtime, pairing, {}, join, bind, relay, control = { running, ticket ->
             val handle = running.startedHandle()
             val profiles = ManagedProfileControl(spec.root.toPath(), profileBindings,
                 adopted = { agent -> runBlocking(Dispatchers.IO) { handle.localPlacements().any { it.agentId == agent.value } } },
                 held = { runtime.writer.verifyBackend(runtime.writer.backend); true },
                 busy = { runtime.turns.inFlight(it).isNotEmpty() || runtime.turns.serverBusy(it) })
             val commands = ManagedDeviceControl(generation, handle, profileControl = profiles, connection = {
-                listOf("shellPin=$shell", "corePin=$core", "genesis=${genesis.opId}", "ticket=${ticket()}",
-                    "coreAddress=${checkNotNull(running.peerText())}")
+                val addresses = awaitManagedIdentity(relay, ticket) {
+                    running.peerText()?.takeIf { !relay || parsePeerAddress(it).relay != null }
+                } ?: throw JoinDenied("no relay yet")
+                listOf("shellPin=$shell", "corePin=$core", "genesis=${genesis.opId}",
+                    "ticket=${addresses.first}", "coreAddress=${addresses.second}")
             })
             runControl(commands::answer)
         }) { running ->
@@ -92,5 +100,24 @@ private fun prepareHostDirectory(dir: File, mode: ManagedRootMode) {
     if (mode == ManagedRootMode.PROVISION) Files.createDirectory(path, PosixFilePermissions.asFileAttribute(permissions))
     check(Files.isDirectory(path, NOFOLLOW_LINKS) && Files.getPosixFilePermissions(path, NOFOLLOW_LINKS) == permissions) {
         "Managed host directory must be private"
+    }
+}
+
+internal suspend fun awaitManagedIdentity(
+    relay: Boolean, ticket: () -> String?, core: suspend () -> String?,
+): Pair<String, String>? {
+    suspend fun read(): Pair<String, String>? {
+        val shell = ticket() ?: return null
+        val address = core() ?: return null
+        return shell to address
+    }
+    if (!relay) return read()
+    return withTimeoutOrNull(15_000) {
+        var addresses = read()
+        while (addresses == null) {
+            delay(100)
+            addresses = read()
+        }
+        addresses
     }
 }

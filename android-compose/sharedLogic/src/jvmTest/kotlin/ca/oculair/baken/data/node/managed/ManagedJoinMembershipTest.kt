@@ -149,6 +149,7 @@ internal class ManagedJoinMembershipTest {
             ca.oculair.baken.data.node.scratch.unusedCore() {
             override suspend fun membershipHeads() = core.heads()
             override suspend fun localPlacements() = emptyList<ca.oculair.baken.core.ffi.LocalPlacement>()
+            override fun presenceViews() = kotlinx.coroutines.flow.flowOf(emptyList<ca.oculair.baken.core.ffi.PeerPresence>())
             override suspend fun membership() = ca.oculair.baken.core.ffi.MembershipView(genesis.opId, null, false,
                 core.heads(), listOfNotNull(owner.core, peerCore.takeIf { includePeer }).map {
                     ca.oculair.baken.core.ffi.Member(it, ca.oculair.baken.core.ffi.MemberStatus.ACTIVE, null, null, emptyList())

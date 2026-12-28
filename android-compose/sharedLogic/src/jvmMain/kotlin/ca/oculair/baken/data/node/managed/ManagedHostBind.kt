@@ -15,3 +15,5 @@ public class ManagedHostBind(address: String, shellPort: Int, corePort: Int) {
     internal val shell = "$address:$shellPort"
     internal val core = "$address:$corePort"
 }
+
+public fun managedDefaultBind(relay: Boolean): String = if (relay) "0.0.0.0:0" else "127.0.0.1:0"
