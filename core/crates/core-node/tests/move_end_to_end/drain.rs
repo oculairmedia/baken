@@ -352,7 +352,6 @@ async fn requester_restart_preserves_gate_after_missing_statement() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn remove_checks_subject_and_replays_the_committed_revoke() {
-    use core_membership::{Op, OpHeader, OpPayload, SignedOp};
     use core_node::{DrainRemoval, DrainRemovalRequest};
     let temp = tempfile::tempdir().expect("tempdir");
     let net = InProcessNetwork::new();
@@ -368,30 +367,11 @@ async fn remove_checks_subject_and_replays_the_committed_revoke() {
     else {
         panic!("drained")
     };
-    let revoke = |subject| {
-        SignedOp::sign(
-            &Op {
-                header: OpHeader {
-                    constellation: Some(constellation),
-                    issuer: a.node.id(),
-                    parents: [head].into(),
-                    ts_ms: 3,
-                },
-                payload: OpPayload::Revoke {
-                    subject,
-                    reason: None,
-                },
-                extensions: std::collections::BTreeMap::new(),
-            },
-            &key(1),
-        )
-        .expect("sign")
-    };
     assert_eq!(
         a.node
             .remove_drained(DrainRemovalRequest {
                 member,
-                signed_revoke: revoke(key(9).node_id()),
+                signed_revoke: sign_removal_revoke(constellation, head, key(9).node_id()),
                 expected_head: head,
                 gate_epoch
             },)
@@ -399,7 +379,7 @@ async fn remove_checks_subject_and_replays_the_committed_revoke() {
             .expect("wrong subject"),
         DrainRemoval::Conflict
     );
-    let op = revoke(member);
+    let op = sign_removal_revoke(constellation, head, member);
     assert_eq!(
         a.node
             .remove_drained(DrainRemovalRequest {
@@ -427,4 +407,29 @@ async fn remove_checks_subject_and_replays_the_committed_revoke() {
     assert!(a.node.lift_drain(member).await.is_err());
     a.node.shutdown().await;
     b.node.shutdown().await;
+}
+
+fn sign_removal_revoke(
+    constellation: core_membership::OpId,
+    head: core_membership::OpId,
+    subject: super::NodeId,
+) -> core_membership::SignedOp {
+    use core_membership::{Op, OpHeader, OpPayload, SignedOp};
+    SignedOp::sign(
+        &Op {
+            header: OpHeader {
+                constellation: Some(constellation),
+                issuer: key(1).node_id(),
+                parents: [head].into(),
+                ts_ms: 3,
+            },
+            payload: OpPayload::Revoke {
+                subject,
+                reason: None,
+            },
+            extensions: std::collections::BTreeMap::new(),
+        },
+        &key(1),
+    )
+    .expect("sign")
 }
