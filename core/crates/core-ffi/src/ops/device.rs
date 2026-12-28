@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
-use core_membership::capability::cap_set;
-use core_membership::{MemberStatus, MembershipLog, OpPayload, Preset};
+use core_membership::capability::{CapSet, cap_set};
+use core_membership::{MemberStatus, MembershipLog, OpId, OpPayload, Preset};
+use core_proto::NodeId;
 
 use super::{CoreError, OpPosition, SignedMembershipOp, decode_envelopes, op_id, parse_node_id};
 
@@ -44,59 +45,112 @@ fn verify_device_chain(
     check_envelope_limits(&envelopes, revoked, legacy_import)?;
     let mut log = MembershipLog::new(root);
     let mut head = None;
-    let mut latest = None;
-    let mut active = false;
-    let mut seen = BTreeSet::from([issuer]);
+    let mut members = AlternatingMembers {
+        latest: None,
+        active: false,
+        seen: BTreeSet::from([issuer]),
+    };
     for signed in decode_envelopes(&envelopes)? {
         let op = signed.op();
         if op.header.issuer != issuer || op.header.parents != head.into_iter().collect() {
             return Err(invalid());
         }
         match &op.payload {
-            OpPayload::Genesis { .. } if head.is_none() && signed.id() == root => {}
-            OpPayload::Add { subject, caps, .. } if !active && seen.insert(*subject) => {
-                // Only the original PE-4 member may have wide rights. A carrier may
-                // never accept that member as the active tip, even on first contact.
-                if !add_rights_allowed(
-                    caps == &Preset::DesktopNode.capabilities(),
-                    || *caps == cap_set(RIGHTS),
-                    log.len(),
-                    (legacy_import, envelopes.len()),
-                ) {
-                    return Err(invalid());
-                }
-                latest = Some(*subject);
-                active = true;
-            }
-            OpPayload::Revoke { subject, .. } if active && Some(*subject) == latest => {
-                active = false;
-            }
+            OpPayload::Genesis { .. } => require_first_root(head, signed.id(), root)?,
+            OpPayload::Add { subject, caps, .. } => members.add_new_inactive_member(
+                *subject,
+                caps,
+                log.len(),
+                (legacy_import, envelopes.len()),
+            )?,
+            OpPayload::Revoke { subject, .. } => members.revoke_active_member(*subject)?,
             _ => return Err(invalid()),
         }
         head = Some(signed.id());
         log.insert(signed).map_err(|_| invalid())?;
     }
-    let evaluated = log.evaluate();
-    let status = if revoked {
-        MemberStatus::Revoked
+    members.check_final_view(&log, target, (revoked, legacy_import, envelopes.len()))?;
+    Ok(hex::encode(head.ok_or_else(invalid)?.as_bytes()))
+}
+
+fn require_first_root(head: Option<OpId>, id: OpId, root: OpId) -> Result<(), CoreError> {
+    if head.is_none() && id == root {
+        Ok(())
     } else {
-        MemberStatus::Active
-    };
-    if latest != Some(target) || active == revoked {
-        return Err(invalid());
+        Err(invalid())
     }
-    if log.len() != envelopes.len() || !evaluated.rejections.is_empty() {
-        return Err(invalid());
+}
+
+struct AlternatingMembers {
+    latest: Option<NodeId>,
+    active: bool,
+    seen: BTreeSet<NodeId>,
+}
+
+impl AlternatingMembers {
+    fn add_new_inactive_member(
+        &mut self,
+        subject: NodeId,
+        caps: &CapSet,
+        applied: usize,
+        history: (bool, usize),
+    ) -> Result<(), CoreError> {
+        if self.active || !self.seen.insert(subject) {
+            return Err(invalid());
+        }
+        // Only the original PE-4 member may have wide rights. A carrier may
+        // never accept that member as the active tip, even on first contact.
+        if !add_rights_allowed(
+            caps == &Preset::DesktopNode.capabilities(),
+            || *caps == cap_set(RIGHTS),
+            applied,
+            history,
+        ) {
+            return Err(invalid());
+        }
+        self.latest = Some(subject);
+        self.active = true;
+        Ok(())
     }
-    if evaluated.view.status(&target) != Some(status) {
-        return Err(invalid());
+
+    fn revoke_active_member(&mut self, subject: NodeId) -> Result<(), CoreError> {
+        if !self.active || Some(subject) != self.latest {
+            return Err(invalid());
+        }
+        self.active = false;
+        Ok(())
     }
-    if active && !legacy_import {
+
+    fn check_final_view(
+        &self,
+        log: &MembershipLog,
+        target: NodeId,
+        expected: (bool, bool, usize),
+    ) -> Result<(), CoreError> {
+        let (revoked, legacy_import, count) = expected;
+        let evaluated = log.evaluate();
+        let status = if revoked {
+            MemberStatus::Revoked
+        } else {
+            MemberStatus::Active
+        };
+        if self.latest != Some(target) || self.active == revoked {
+            return Err(invalid());
+        }
+        if log.len() != count || !evaluated.rejections.is_empty() {
+            return Err(invalid());
+        }
+        if evaluated.view.status(&target) != Some(status) {
+            return Err(invalid());
+        }
+        if !self.active || legacy_import {
+            return Ok(());
+        }
         if evaluated.view.capabilities_of(&target) != &cap_set(RIGHTS) {
             return Err(invalid());
         }
+        Ok(())
     }
-    Ok(hex::encode(head.ok_or_else(invalid)?.as_bytes()))
 }
 
 fn check_envelope_limits(
