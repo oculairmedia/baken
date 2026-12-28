@@ -88,7 +88,8 @@ class ChatCanvasNoteKeyboardTest {
         val keyboard = mutableStateOf(0.dp)
         val draft = "\n".repeat(32) + "MMMMMMMMMMMMMMMM"
         val field = openNote(keyboard, draft)
-        field.performTextInputSelection(TextRange(draft.length)).assertIsFocused()
+        field.performTextInputSelection(TextRange(draft.length))
+        field.assertIsFocused()
         field.assertLastLineVisible()
         runOnIdle { keyboard.value = 300.dp }
         assertTrue(field.getUnclippedBoundsInRoot().bottom <= 420.dp)

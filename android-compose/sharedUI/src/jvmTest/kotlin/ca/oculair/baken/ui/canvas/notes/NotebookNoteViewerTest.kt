@@ -103,7 +103,9 @@ class NotebookNoteViewerTest {
         mount(backend, FixedIdentity(NOTEBOOK), layout = TestLayout(LettaHost.Pointer))
         onNodeWithTag(canvasViewerOptionTag(NOTEBOOK_NOTE_VIEWER_ID)).performClick()
         val field = onNodeWithTag(MARKDOWN)
-        field.performClick().performTextReplacement("first").performTextInput("!")
+        field.performClick()
+        field.performTextReplacement("first")
+        field.performTextInput("!")
         field.assertTextContains("first!").undoEdit()
         return field
     }
