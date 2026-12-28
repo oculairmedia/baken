@@ -5,13 +5,14 @@ import ca.oculair.baken.data.storage.sha256Hex
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
 import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -27,7 +28,7 @@ internal class ConversationDiscovery(
     val heldList: HeldListCache?,
     private val decodeId: (String) -> String?,
     private val onPrimed: suspend (String, String?) -> Unit = { _, _ -> },
-    private val retryScope: CoroutineScope = CoroutineScope(Dispatchers.IO),
+    private val retryScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
 ) {
     private val scanning = Mutex()
