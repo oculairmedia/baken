@@ -1,6 +1,14 @@
 package ca.oculair.baken.ui.canvas.notes
 
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -116,9 +124,16 @@ private fun NoteBody(session: NotebookNoteSession, state: NotebookNoteState, mod
             // A different field call site would drop the cursor and focus on resize.
             val compact = LocalViewerBack.current != null
             val hint: @Composable () -> Unit = { Text(stringResource(Res.string.notebook_note_markdown)) }
+            val field = rememberNoteField(session, state.draft)
+            val scroll = rememberScrollState()
+            var focused by remember { mutableStateOf(false) }
+            var layout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
+            if (focused) FollowNoteCursor(field, scroll, layout)
             OutlinedTextField(
-                value = state.draft,
-                onValueChange = session::edit,
+                state = field,
+                scrollState = scroll,
+                onTextLayout = { layout = it },
+                inputTransformation = remember(session) { noteInput(session) },
                 enabled = state.baseline != null,
                 label = if (compact) null else hint,
                 placeholder = if (compact) hint else null,
@@ -129,7 +144,7 @@ private fun NoteBody(session: NotebookNoteSession, state: NotebookNoteState, mod
                     unfocusedBorderColor = Color.Transparent,
                 ) else OutlinedTextFieldDefaults.colors(),
                 textStyle = LettaTextStyles.monoBody,
-                modifier = Modifier.fillMaxSize().testTag("notebook-note-markdown"),
+                modifier = Modifier.fillMaxSize().onFocusChanged { focused = it.isFocused }.testTag("notebook-note-markdown"),
             )
         }
     }
@@ -221,6 +236,41 @@ private fun CompactNoteBar(session: NotebookNoteSession, state: NotebookNoteStat
             LettaMenu(expanded = open, onDismiss = { open = false }) {
                 NoteReloadActions(session, state, scope) { open = false }
                 NotePersistenceAction(session, state, scope)
+            }
+        }
+    }
+}
+
+// Publish edits synchronously so switching viewers immediately after typing saves the latest draft.
+private fun noteInput(session: NotebookNoteSession) = InputTransformation {
+    if (changes.changeCount != 0) session.edit(asCharSequence().toString())
+}
+
+@Composable
+private fun rememberNoteField(session: NotebookNoteSession, draft: String): TextFieldState {
+    val field = remember(session) { TextFieldState(draft, TextRange.Zero) }
+    LaunchedEffect(session, draft) {
+        // Refresh, discard and spelling corrections can replace the draft outside the field.
+        val latest = session.state.value.draft
+        if (field.text.toString() != latest) field.edit { replace(0, length, latest) }
+    }
+    return field
+}
+
+/** A smaller viewport can hide an unchanged cursor. Don't fight deliberate scrolling. */
+@Composable
+private fun FollowNoteCursor(field: TextFieldState, scroll: ScrollState, layout: (() -> TextLayoutResult?)?) {
+    LaunchedEffect(field, scroll, layout) {
+        snapshotFlow { scroll.maxValue }.collect { extent ->
+            if (extent <= 0 || extent == Int.MAX_VALUE) return@collect
+            val text = layout?.invoke() ?: return@collect
+            val cursor = text.getCursorRect(field.selection.end.coerceAtMost(text.layoutInput.text.length))
+            val viewport = text.size.height - extent
+            val top = cursor.top.toInt()
+            val bottom = kotlin.math.ceil(cursor.bottom).toInt()
+            when {
+                top < scroll.value -> scroll.scrollTo(top)
+                bottom > scroll.value + viewport -> scroll.scrollTo(bottom - viewport)
             }
         }
     }
