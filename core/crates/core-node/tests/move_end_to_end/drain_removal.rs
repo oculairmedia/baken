@@ -89,15 +89,21 @@ async fn reopen_at_each_drain_boundary_and_replay_exactly_one_revoke() {
     let temp = tempfile::tempdir().expect("tempdir");
     let network = InProcessNetwork::new();
     let (constellation, ops) = membership(None);
-    let store = Arc::new(MemoryStore::new());
+    let db = temp.path().join("requester.sqlite");
     let start = || {
+        let store = core_store_sqlite::SqliteStore::open(&db).expect("open requester store");
         start_node_with_store(
             1,
             temp.path(),
             &network,
             (constellation, &ops),
-            Arc::clone(&store),
+            Arc::new(store),
         )
+    };
+    // This exercises persisted state across an in-process drop, not OS process-kill durability.
+    let crash = |a: super::TestNode<core_store_sqlite::SqliteStore>| {
+        network.stop(&a.node.id());
+        drop(a);
     };
     let a = start().await;
     let member = key(2).node_id();
@@ -108,7 +114,7 @@ async fn reopen_at_each_drain_boundary_and_replay_exactly_one_revoke() {
             .expect("offline"),
         DrainStatus::Unknown
     );
-    a.node.shutdown().await;
+    crash(a);
     let a = start().await;
     let b = start_node(2, temp.path(), &network, constellation, &ops).await;
     let DrainStatus::Drained { gate_epoch, head } = a
@@ -119,7 +125,7 @@ async fn reopen_at_each_drain_boundary_and_replay_exactly_one_revoke() {
     else {
         panic!("drained")
     };
-    a.node.shutdown().await;
+    crash(a);
     let op = revoke(constellation, head, member);
     for expected in [DrainRemoval::Removed, DrainRemoval::AlreadyRemoved] {
         let a = start().await;
@@ -132,7 +138,7 @@ async fn reopen_at_each_drain_boundary_and_replay_exactly_one_revoke() {
         );
         let log = a.node.membership().ops();
         assert_eq!(log.iter().filter(|op| matches!(&op.op().payload, OpPayload::Revoke { subject, .. } if *subject == member)).count(), 1);
-        a.node.shutdown().await;
+        crash(a);
     }
     b.node.shutdown().await;
 }
