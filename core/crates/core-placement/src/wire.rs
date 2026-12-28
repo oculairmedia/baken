@@ -281,6 +281,14 @@ impl PlaceMessage {
     pub fn to_value(&self) -> Value {
         let mut map = BTreeMap::new();
         map.insert(0, Value::Uint(self.type_number()));
+        self.put_identity_fields(&mut map);
+        self.put_message_fields(&mut |key, value| {
+            map.insert(key, value);
+        });
+        Value::Map(map)
+    }
+
+    fn put_identity_fields(&self, map: &mut BTreeMap<u64, Value>) {
         if let Some(id) = self.move_id() {
             if !matches!(self, Self::Prepare { .. }) {
                 map.insert(6, bytes(id.log_id.as_bytes()));
@@ -288,9 +296,9 @@ impl PlaceMessage {
             }
             map.insert(8, Value::Uint(id.attempt));
         }
-        let mut put = |key: u64, value: Value| {
-            map.insert(key, value);
-        };
+    }
+
+    fn put_message_fields(&self, put: &mut impl FnMut(u64, Value)) {
         match self {
             Self::MoveRequest { log_id, target } => {
                 put(1, bytes(log_id.as_bytes()));
@@ -335,6 +343,12 @@ impl PlaceMessage {
                 put(2, Value::Bool(*refs_mismatch));
             }
             Self::Commit { seal, .. } => put(1, Value::Bytes(seal.clone())),
+            _ => self.put_coordination_fields(put),
+        }
+    }
+
+    fn put_coordination_fields(&self, put: &mut impl FnMut(u64, Value)) {
+        match self {
             Self::ClaimRequest {
                 log_id,
                 epoch,
@@ -353,10 +367,10 @@ impl PlaceMessage {
                 put(3, pos_value(&report.head));
             }
             Self::MoveCheck { .. } | Self::MoveCheckResult { .. } => {
-                self.put_check_fields(&mut put);
+                self.put_check_fields(put);
             }
+            _ => unreachable!("not a coordination message"),
         }
-        Value::Map(map)
     }
 
     /// The fields of the A2 messages (types 13 and 14).
@@ -440,13 +454,6 @@ impl PlaceMessage {
             return Err(PlaceWireError::Field(0));
         };
         let f = Fields(&map);
-        let identity = || -> Result<MoveId, PlaceWireError> {
-            Ok(MoveId {
-                log_id: LogId::from_bytes(f.bytes32(6)?),
-                proposed: f.epoch(7)?,
-                attempt: f.uint(8)?,
-            })
-        };
         Ok(match f.message_kind()? {
             1 => Self::MoveRequest {
                 log_id: LogId::from_bytes(f.bytes32(1)?),
@@ -466,20 +473,20 @@ impl PlaceMessage {
                 runtime_parity: f.text(5)?,
             },
             3 => Self::Prepared {
-                id: identity()?,
+                id: f.move_identity()?,
                 complete: f.pos(1)?,
             },
             4 => Self::Refused {
-                id: identity()?,
+                id: f.move_identity()?,
                 reason: f.text(1)?,
                 detail: f.detail(2)?,
             },
             5 => Self::Verified {
-                id: identity()?,
+                id: f.move_identity()?,
                 checkpoint: f.pos(1)?,
             },
             6 => Self::VerifyFailed {
-                id: identity()?,
+                id: f.move_identity()?,
                 diffs: f.diffs(1)?,
                 refs_mismatch: match map.get(&2) {
                     Some(Value::Bool(b)) => *b,
@@ -492,14 +499,20 @@ impl PlaceMessage {
                     return Err(PlaceWireError::Field(1));
                 }
                 Self::Commit {
-                    id: identity()?,
+                    id: f.move_identity()?,
                     seal,
                 }
             }
             8 => Self::Abort {
-                id: identity()?,
+                id: f.move_identity()?,
                 reason: f.text(1)?,
             },
+            kind => Self::decode_coordination_fields(&f, kind)?,
+        })
+    }
+
+    fn decode_coordination_fields(f: &Fields<'_>, kind: u64) -> Result<Self, PlaceWireError> {
+        Ok(match kind {
             9 => Self::ClaimRequest {
                 log_id: LogId::from_bytes(f.bytes32(1)?),
                 epoch: f.epoch(2)?,
@@ -548,6 +561,14 @@ fn valid_overflow_marker(last: Option<&Value>) -> bool {
 struct Fields<'a>(&'a BTreeMap<u64, Value>);
 
 impl Fields<'_> {
+    fn move_identity(&self) -> Result<MoveId, PlaceWireError> {
+        Ok(MoveId {
+            log_id: LogId::from_bytes(self.bytes32(6)?),
+            proposed: self.epoch(7)?,
+            attempt: self.uint(8)?,
+        })
+    }
+
     fn message_kind(&self) -> Result<u64, PlaceWireError> {
         let kind = self.uint(0)?;
         let allowed: u64 = match kind {
