@@ -2,6 +2,9 @@ package ca.oculair.baken.data.node.control.profile
 
 import ca.oculair.baken.data.controller.node.iroh.AtomicJsonFile
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.core.runtime.RuntimeModelProfiles
+import ca.oculair.baken.data.node.core.runtime.smallJsonObject
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
@@ -13,21 +16,24 @@ import kotlinx.serialization.json.JsonPrimitive
 internal fun assignAgentProfileRecord(
     backend: Path,
     agent: AgentId,
-    profile: ModelProfileOption,
+    profileId: String,
+    profileEnvironment: Map<String, String>,
     heldHere: () -> Boolean,
     busy: () -> Boolean,
 ): AgentProfileUndo {
-    require(isValidProfileId(profile.id))
-    val bound = requireNotNull(profile.localBinding) { "Profile is not bound here" }
+    require(isValidProfileId(profileId))
+    val handle = ModelProfileOption(profileId, profileId, null).qualifiedHandle
+    val bindings = RuntimeModelProfiles.handles(profileEnvironment) { smallJsonObject(File(it)) }
+    val bound = requireNotNull(bindings[handle]) { "Profile $profileId is not bound here" }
     require('/' in bound && !bound.startsWith("profile/"))
     val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(agent.value.encodeToByteArray())
     val record = backend.resolve("agents/$encoded.json")
-    val assigned = JsonPrimitive(profile.qualifiedHandle).toString()
+    val assigned = JsonPrimitive(handle).toString()
     verifyIdleHolding(heldHere, busy)
     val old = replaceModel(record, bound, assigned) { verifyIdleHolding(heldHere, busy) }
     return AgentProfileUndo(bound) {
         verifyIdleHolding(heldHere, busy)
-        replaceModel(record, profile.qualifiedHandle, old) { verifyIdleHolding(heldHere, busy) }
+        replaceModel(record, handle, old) { verifyIdleHolding(heldHere, busy) }
     }
 }
 
@@ -49,7 +55,7 @@ private fun replaceModel(record: Path, expected: String, replacement: String, ve
 }
 
 private fun modelToken(text: String): MatchResult {
-    Json.parseToJsonElement(text)
+    require(Json.parseToJsonElement(text) is kotlinx.serialization.json.JsonObject) { "Agent record is not an object" }
     val tokens = TOKEN.findAll(text).iterator()
     var depth = 0
     var model: MatchResult? = null

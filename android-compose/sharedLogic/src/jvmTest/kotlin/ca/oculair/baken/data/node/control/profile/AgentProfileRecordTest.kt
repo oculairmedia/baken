@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.control.profile
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.core.runtime.RuntimeModelProfiles
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -10,7 +11,7 @@ import kotlin.test.assertFailsWith
 class AgentProfileRecordTest {
     @Test
     fun changesOnlyModelAndRestoresOriginalBytes(): Unit = fixture { backend, record, original ->
-        val undo = assignAgentProfileRecord(backend, AgentId("a"), profile, { true }, { false })
+        val undo = assignAgentProfileRecord(backend, AgentId("a"), "main", bindings(backend), { true }, { false })
         assertEquals("openai/test", undo.oldValue)
         assertEquals(original.replace("openai\\/test", "profile/main"), Files.readString(record))
         undo.restore()
@@ -20,18 +21,22 @@ class AgentProfileRecordTest {
     @Test
     fun refusesMismatchBusyOrRemote(): Unit = fixture { backend, record, original ->
         assertFailsWith<IllegalArgumentException> {
-            assignAgentProfileRecord(backend, AgentId("a"), profile.copy(localBinding = "openai/different"), { true }, { false })
+            assignAgentProfileRecord(backend, AgentId("a"), "main", bindings(backend, "openai/different"), { true }, { false })
         }
         assertFailsWith<IllegalStateException> {
-            assignAgentProfileRecord(backend, AgentId("a"), profile, { true }, { true })
+            assignAgentProfileRecord(backend, AgentId("a"), "main", bindings(backend), { true }, { true })
         }
         assertFailsWith<IllegalStateException> {
-            assignAgentProfileRecord(backend, AgentId("a"), profile, { false }, { false })
+            assignAgentProfileRecord(backend, AgentId("a"), "main", bindings(backend), { false }, { false })
         }
         assertEquals(original, Files.readString(record))
     }
 
-    private val profile = ModelProfileOption("main", "Main", "openai/test")
+    private fun bindings(root: Path, handle: String = "openai/test"): Map<String, String> {
+        val catalog = Files.writeString(root.resolve("catalog.json"), """{"main":{}}""")
+        val bindings = Files.writeString(root.resolve("bindings.json"), """{"main":{"handle":"$handle"}}""")
+        return mapOf(RuntimeModelProfiles.CATALOG_ENV to catalog.toString(), RuntimeModelProfiles.BINDINGS_ENV to bindings.toString())
+    }
 
     private fun fixture(block: (Path, Path, String) -> Unit) {
         val backend = Files.createTempDirectory("agent-profile-test")
