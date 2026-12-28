@@ -316,12 +316,11 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     pub(crate) fn learn_addr(&self, link: &dyn core_carrier::LinkControl) {
-        let Some(addr) = link.remote_addr() else {
-            return;
-        };
+        let peer = link.remote();
+        let Some(id) = peer.node_id() else { return };
         self.membership.while_current(|view| {
-            if view.is_member(&addr.id) {
-                lock(&self.inbound_addrs).observe(link.remote(), addr);
+            if view.is_member(id) {
+                inbound_addrs::observe_sample(&self.inbound_addrs, peer, || link.remote_addr());
             }
         });
     }

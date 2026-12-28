@@ -72,6 +72,7 @@ pub trait LinkControl: Send + Sync {
     fn remote(&self) -> VerifiedPeer;
 
     /// Current dial hints observed on this authenticated transport link, if available.
+    /// Implementations must return a local snapshot without waiting on I/O or calling into core.
     fn remote_addr(&self) -> Option<NodeAddr> {
         None
     }
