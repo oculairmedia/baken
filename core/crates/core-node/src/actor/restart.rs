@@ -252,9 +252,25 @@ impl<S: Store + 'static> Actor<S> {
     /// no open yet, first runs the startup probe; anything else discards stale staging and waits
     /// for replication.
     pub(super) async fn resume(&mut self) {
-        let Some(record) = self.record() else {
-            return;
-        };
+        self.resume_due = None;
+        match self.inner.record(self.log_id) {
+            Ok(Some(record)) => {
+                self.agent.get_or_insert_with(|| record.agent_id.clone());
+                self.resume_record(record).await;
+            }
+            Ok(None) => {}
+            Err(_) => self.defer_resume(),
+        }
+        if self.resume_due.is_none() && self.probe.is_none() {
+            self.inner.finish_recovery(self.log_id);
+        }
+    }
+
+    fn defer_resume(&mut self) {
+        self.resume_due = Some(self.now().saturating_add(1_000));
+    }
+
+    async fn resume_record(&mut self, record: PlacementRecord) {
         let me = self.me();
         // Resume placement first. Background recovery runs after startup on an actor
         // tick; installation always performs its own synchronous check.
@@ -305,6 +321,8 @@ impl<S: Store + 'static> Actor<S> {
             to,
             true,
         ) else {
+            // Re-read placement after the pause: the target may already have opened.
+            self.defer_resume();
             return;
         };
         self.inner.note_move(to.claimant, self.log_id);

@@ -445,3 +445,102 @@ fn assert_open_parent(b: &TestNode, agent: &AgentId, epoch: Epoch, seal: &[u8]) 
 mod move_identity;
 #[path = "seal_delivery/placement_restart.rs"]
 mod placement_restart;
+
+struct FailingAttempts {
+    inner: Arc<core_store::MemoryStore>,
+    failures: std::sync::atomic::AtomicUsize,
+}
+
+impl Store for FailingAttempts {
+    fn read<T, E: From<core_store::StoreError>>(
+        &self,
+        f: impl FnOnce(&dyn core_store::Txn) -> Result<T, E>,
+    ) -> Result<T, E> {
+        self.inner.read(f)
+    }
+    fn write<T, E: From<core_store::StoreError>>(
+        &self,
+        f: impl FnOnce(&mut dyn core_store::Txn) -> Result<T, E>,
+    ) -> Result<T, E> {
+        // Only interrupt the attempt lookup, not startup writes for membership or catalog.
+        if std::any::type_name::<T>() == std::any::type_name::<core_placement::wire::MoveId>()
+            && self
+                .failures
+                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .is_ok()
+        {
+            return Err(core_store::StoreError::Invalid("attempt read unavailable".into()).into());
+        }
+        self.inner.write(f)
+    }
+    fn bindings(&self) -> &dyn core_store::BindingsStore {
+        self.inner.bindings()
+    }
+    fn schema_version(&self) -> u32 {
+        self.inner.schema_version()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sealed_source_retries_attempt_reads_before_ending_recovery() {
+    use core_placement::wire::MoveId;
+    let tmp = tempfile::tempdir().expect("root");
+    let cluster = Cluster::new(tmp.path(), None);
+    let sealed = super::crash_after_seal(&cluster).await;
+    let log = core_log::hashes::log_id(&sealed.agent);
+    let expected = MoveId::for_source(
+        sealed.source.as_ref(),
+        log,
+        Epoch {
+            n: 2,
+            claimant: id(2),
+        },
+        false,
+    )
+    .expect("prior attempt");
+    let store = Arc::new(FailingAttempts {
+        inner: sealed.source,
+        failures: std::sync::atomic::AtomicUsize::new(2),
+    });
+    let b = cluster.start(2, None).await;
+    let (held, mut frames) = mpsc::unbounded_channel();
+    let carrier = Arc::new(HoldPlace {
+        inner: cluster.network.carrier(VerifiedPeer::Node(id(1))),
+        hold_blobs: AtomicBool::new(false),
+        held,
+    });
+    let mut config = super::NodeConfig::new(
+        Arc::new(super::key(1)),
+        cluster.root.join("node1/backend"),
+        cluster.root.join("node1/data"),
+        cluster.constellation,
+        cluster.ops.clone(),
+    );
+    config.tick = Duration::from_millis(50);
+    let node = super::Node::start(
+        config,
+        store.clone(),
+        carrier,
+        Arc::new(FakeHost::default()),
+    )
+    .await
+    .expect("restart");
+    eventually("first failed read", || {
+        store.failures.load(Ordering::SeqCst) < 2
+    })
+    .await;
+    let _ = node.agent(&sealed.agent).flush().await;
+    assert!(node.local_placements().expect("pending")[0].recovering);
+    let body = timeout(WAIT, frames.recv())
+        .await
+        .expect("retry")
+        .expect("frame");
+    let frame = PlaceMessage::decode_body(&body).expect("commit");
+    assert!(matches!(frame,PlaceMessage::Commit{id,..} if id==expected));
+    eventually("restored", || {
+        !node.local_placements().expect("view")[0].recovering
+    })
+    .await;
+    node.shutdown().await;
+    b.node.shutdown().await;
+}

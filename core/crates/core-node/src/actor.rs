@@ -136,6 +136,7 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
         tx: tx.clone(),
         holder: None,
         source: None,
+        resume_due: None,
         target: None,
         probe: None,
         awaiting_install_blob: false,
@@ -191,6 +192,7 @@ struct Actor<S: Store + 'static> {
     tx: mpsc::UnboundedSender<Command>,
     holder: Option<Holder>,
     source: Option<SourceMove>,
+    resume_due: Option<u64>,
     target: Option<TargetMove>,
     probe: Option<Probe>,
     awaiting_install_blob: bool,
@@ -341,12 +343,7 @@ impl<S: Store + 'static> Actor<S> {
             }
             Command::LogChanged => self.on_log_changed().await,
             Command::Place { from, message } => self.on_place(from, message).await,
-            Command::Resume => {
-                self.resume().await;
-                if self.probe.is_none() {
-                    self.inner.finish_recovery(self.log_id);
-                }
-            }
+            Command::Resume => self.resume().await,
             #[cfg(feature = "testing")]
             Command::RuntimeId(reply) => {
                 let _ = reply.send(Ok(tokio::runtime::Handle::current().id()));
@@ -567,6 +564,12 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     async fn on_tick(&mut self) {
+        if let Some(due) = self.resume_due {
+            if self.now() >= due {
+                self.resume().await;
+            }
+            return;
+        }
         self.tick_moves().await;
         self.scan_due_late_writes().await;
         self.retry_report_and_checkpoint().await;
