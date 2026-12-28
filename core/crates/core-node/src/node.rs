@@ -40,6 +40,7 @@ use crate::presence::{Presence, Present};
 use crate::replication::Replication;
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
+mod inbound_addrs;
 mod local_placements;
 mod recovery;
 pub(crate) mod request_move;
@@ -178,7 +179,7 @@ pub(crate) struct Inner<S> {
     actors: Mutex<Option<BTreeMap<LogId, AgentHandle>>>,
     pub(crate) runtime: tokio::runtime::Handle,
     peers: Mutex<BTreeMap<NodeId, NodeAddr>>,
-    inbound_addrs: Mutex<BTreeMap<NodeId, NodeAddr>>,
+    inbound_addrs: Mutex<inbound_addrs::InboundAddrs>,
     activity: crate::LinkActivity,
     heard: Mutex<BTreeMap<NodeId, u64>>,
     pub(crate) startup: startup::Startup,
@@ -301,7 +302,7 @@ impl<S: Store + 'static> Inner<S> {
     pub(crate) fn addr(&self, node: NodeId) -> NodeAddr {
         if let Some(addr) = self.membership.while_current(|view| {
             view.is_member(&node)
-                .then(|| lock(&self.inbound_addrs).get(&node).cloned())
+                .then(|| lock(&self.inbound_addrs).get(node))
                 .flatten()
         }) {
             return addr;
@@ -316,12 +317,9 @@ impl<S: Store + 'static> Inner<S> {
         let Some(addr) = link.remote_addr() else {
             return;
         };
-        if link.remote().node_id() != Some(&addr.id) {
-            return;
-        }
         self.membership.while_current(|view| {
             if view.is_member(&addr.id) {
-                lock(&self.inbound_addrs).insert(addr.id, addr);
+                lock(&self.inbound_addrs).observe(link.remote(), addr);
             }
         });
     }
@@ -644,7 +642,7 @@ impl<S: Store + 'static> Inner<S> {
     fn membership_changed(&self) {
         let view = self.membership.view();
         self.membership.while_current(|current| {
-            lock(&self.inbound_addrs).retain(|id, _| current.is_member(id));
+            lock(&self.inbound_addrs).retain_members(|id| current.is_member(id));
         });
         let current = self.catalog.policy();
         self.catalog.set_policy(CatalogPolicy::new(
@@ -923,7 +921,7 @@ impl<S: Store + 'static> Node<S> {
             actors: Mutex::new(Some(BTreeMap::new())),
             runtime: runtime.handle().clone(),
             peers: Mutex::new(BTreeMap::new()),
-            inbound_addrs: Mutex::new(BTreeMap::new()),
+            inbound_addrs: Mutex::default(),
             activity: crate::LinkActivity::default(),
             heard: Mutex::new(BTreeMap::new()),
             startup: startup::Startup::default(),
