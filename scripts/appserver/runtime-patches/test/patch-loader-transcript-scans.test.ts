@@ -1,0 +1,67 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
+import { resolveDeployedLettaBundle } from "./bundle-fixtures.ts";
+import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
+
+const bundle = process.env.TRANSCRIPT_BUNDLE ?? resolveDeployedLettaBundle();
+const ENTRY = "await init_src5().then(() => exports_src2);";
+const EXPORTS = "init_local_store(); init_local_backend(); export {LocalStore, LocalBackend, listConversationMessagePage, validateUnreadTranscriptHead};";
+
+test("measure unread head revalidation and unknown cursor", { skip: !bundle }, async (t) => {
+  const dir = fs.mkdtempSync(join(tmpdir(), "lcp-transcript-"));
+  const home = process.env.HOME;
+  process.env.HOME = dir;
+  t.after(() => { process.env.HOME = home; fs.rmSync(dir, { recursive: true, force: true }); });
+  fs.symlinkSync(process.env.TRANSCRIPT_NODE_MODULES ?? join(dirname(bundle!), "node_modules"), join(dir, "node_modules"));
+  const patched = patchLettaCodeSourceResultForTest(fs.readFileSync(bundle!, "utf8"));
+  assert.ok(patched.appliedIds.includes("messagePaging"));
+  const source = patched.source.replace(ENTRY, EXPORTS)
+    .replace("readSync as readSync4,", "readSync as readSyncRaw,");
+  assert.notEqual(source, patched.source);
+  const modulePath = join(dir, "patched.mjs");
+  fs.writeFileSync(modulePath, source + `
+export let bytes = 0, reads = 0;
+export function reset() { bytes = reads = 0; }
+function readSync4(...args) { const n = readSyncRaw(...args); bytes += n; reads++; return n; }
+`);
+  const mod = await import(pathToFileURL(modulePath).href);
+  const agent_id = "agent-scan";
+  const storageDir = join(dir, "backend");
+  const seed = new mod.LocalStore(agent_id, { storageDir });
+  const { id } = seed.createConversation({ agent_id });
+  const folder = join(storageDir, "conversations", fs.readdirSync(join(storageDir, "conversations"))[0]);
+  const path = join(folder, "messages.jsonl");
+  const peak = process.env.TRANSCRIPT_LARGE ? 30_870 : 1_200;
+  const fd = fs.openSync(path, "a");
+  for (let i = 0; i < peak; i++) {
+    const timestamp = 1_700_000_000_000 + i * 1000;
+    const text = "x".repeat(i % 2000 === 51 ? 900_000 : 3800);
+    fs.writeSync(fd, JSON.stringify({ type: "message", id: `entry-${i}`, parentId: i ? `entry-${i - 1}` : null,
+      timestamp: new Date(timestamp).toISOString(), message: { id: `message-${i}`, role: "user", timestamp,
+        content: [{ type: "text", text }] } }) + "\n");
+  }
+  fs.closeSync(fd);
+  const fileBytes = fs.statSync(path).size;
+  const measure = async (label: string, action: () => unknown) => {
+    mod.reset();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const start = performance.now();
+    const tick = new Promise<number>((resolve) => setImmediate(() => resolve(performance.now() - start)));
+    const result = await action();
+    t.diagnostic(`${label}: ${mod.bytes}/${fileBytes} bytes, ${mod.reads} reads, ${(await tick).toFixed(1)} ms first tick`);
+    return { result, bytes: mod.bytes };
+  };
+  await measure("A first", () => mod.validateUnreadTranscriptHead(path, fileBytes, storageDir, folder, []));
+  const again = await measure("A repeat", () => mod.validateUnreadTranscriptHead(path, fileBytes, storageDir, folder, []));
+  assert.equal(again.bytes, fileBytes);
+  const store = new mod.LocalStore(agent_id, { storageDir, seedDefaultAgent: false });
+  const backend = Object.create(mod.LocalBackend.prototype);
+  backend.listConversationMessages = (id: string, query: object) => store.listConversationMessages(id, query);
+  const unknown = await measure("B unknown", () => mod.listConversationMessagePage(backend, id, { agent_id, order: "desc", limit: 10, before: "absent" }));
+  assert.ok(unknown.bytes >= fileBytes);
+  t.diagnostic(`unknown cursor: ${unknown.result.messages.length} messages, hasMore=${unknown.result.hasMore}`);
+});
