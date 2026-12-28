@@ -81,7 +81,7 @@ pub(super) fn install_pending<S: Store + 'static>(
     let backend = &inner.config.backend_dir;
     let judge = inner.judge();
     let log = AgentLog::new(log_id, &judge);
-    let displaced = super::late::Displaced::new(
+    let mut displaced = super::late::Displaced::new(
         inner,
         (log_id, &hex::encode(intent.open.as_bytes())),
         &materialized,

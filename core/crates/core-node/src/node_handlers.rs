@@ -56,6 +56,7 @@ impl<S: Store + 'static> Node<S> {
             late_write_scan_failed: self.inner.replication.late_failure(record.log_id),
             late_write_folders: crate::actor::late::folders(
                 &self.inner.config.data_dir,
+                &self.inner.config.backend_dir,
                 record.log_id,
             ),
         }))

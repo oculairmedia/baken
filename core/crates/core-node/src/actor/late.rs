@@ -34,9 +34,19 @@ fn root(data: &Path, id: LogId) -> PathBuf {
     data.join("late-writes").join(hex::encode(id.as_bytes()))
 }
 
-pub(crate) fn folders(data: &Path, id: LogId) -> Vec<String> {
-    let mut dirs: Vec<_> = fs::read_dir(root(data, id))
+// A .baken- directory is node-local housekeeping under projection-v1.
+const LOCAL_RECOVERY: &str = ".baken-late-writes";
+
+fn local_root(backend: &Path, id: LogId) -> PathBuf {
+    backend
+        .join(LOCAL_RECOVERY)
+        .join(hex::encode(id.as_bytes()))
+}
+
+pub(crate) fn folders(data: &Path, backend: &Path, id: LogId) -> Vec<String> {
+    let mut dirs: Vec<_> = [root(data, id), local_root(backend, id)]
         .into_iter()
+        .flat_map(fs::read_dir)
         .flatten()
         .flatten()
         .filter(|entry| {

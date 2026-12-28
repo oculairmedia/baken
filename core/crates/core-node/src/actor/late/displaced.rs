@@ -18,6 +18,7 @@ pub(in crate::actor) struct Displaced {
     canonical: Snapshot,
     known: Objects,
     folder: PathBuf,
+    local: Option<PathBuf>,
 }
 
 impl Displaced {
@@ -46,12 +47,24 @@ impl Displaced {
         for repo in &materialized.repos {
             known.entry(repo.clone()).or_default();
         }
-        Ok(Self::for_open(
+        let mut state = Self::for_open(
             root(&inner.config.data_dir, id).join(format!("displaced-{open}")),
             snapshot,
             canonical,
             known,
-        ))
+        );
+        let local =
+            super::local_root(&inner.config.backend_dir, id).join(format!("displaced-{open}"));
+        let resume = local
+            .try_exists()
+            .map_err(|e| NodeError::Refused(e.to_string()))?;
+        state.local = Some(local);
+        if resume {
+            state
+                .switch_to_local()
+                .map_err(|e| NodeError::Refused(e.to_string()))?;
+        }
+        Ok(state)
     }
 
     fn for_open(
@@ -65,6 +78,7 @@ impl Displaced {
             canonical,
             known,
             folder,
+            local: None,
         }
     }
 
@@ -101,12 +115,12 @@ impl Displaced {
             })
     }
 
-    pub(in crate::actor) fn retire(&self, relative: &str, live: &Path) -> io::Result<bool> {
+    pub(in crate::actor) fn retire(&mut self, relative: &str, live: &Path) -> io::Result<bool> {
         self.retire_with(relative, live, |from, to| fs::rename(from, to))
     }
 
     fn retire_with(
-        &self,
+        &mut self,
         relative: &str,
         live: &Path,
         rename: impl FnOnce(&Path, &Path) -> io::Result<()>,
@@ -122,7 +136,30 @@ impl Displaced {
         if result.is_err() {
             let _ = self.prune_empty();
         }
+        if result
+            .as_ref()
+            .is_err_and(|e| e.kind() == io::ErrorKind::CrossesDevices)
+        {
+            self.switch_to_local()?;
+            return self.retire(relative, live);
+        }
         result.map(|()| true)
+    }
+
+    fn switch_to_local(&mut self) -> io::Result<()> {
+        let local = self.local.take().ok_or(io::ErrorKind::CrossesDevices)?;
+        // Reject redirection through a pre-existing link under the backend.
+        for dir in local.ancestors().take(3) {
+            match dir.symlink_metadata() {
+                Ok(meta) if !meta.is_dir() => {
+                    return Err(io::Error::other("invalid recovery directory"));
+                }
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
+        }
+        self.folder = local;
+        Ok(())
     }
 
     fn version(&self, n: usize) -> PathBuf {
@@ -294,13 +331,43 @@ mod tests {
     }
 
     #[test]
+    fn cross_volume_retirement_uses_backend_volume() {
+        let tmp = tempfile::tempdir().expect("temp");
+        let live = tmp.path().join("record");
+        fs::write(&live, b"late").expect("write");
+        let mut state = attempt(&tmp.path().join("archive"));
+        let local = tmp
+            .path()
+            .join(super::super::LOCAL_RECOVERY)
+            .join("displaced-open");
+        state.local = Some(local.clone());
+        assert!(
+            state
+                .retire_with("agents/a.json", &live, |_, _| Err(
+                    io::ErrorKind::CrossesDevices.into()
+                ))
+                .expect("retry locally")
+        );
+        state.finish().expect("finish");
+        assert_eq!(
+            fs::read(local.join("agents/a.json")).expect("saved"),
+            b"late"
+        );
+        assert!(!live.exists());
+        assert!(matches!(
+            layout::classify_dir(super::super::LOCAL_RECOVERY),
+            layout::DirClass::NodeLocal(_)
+        ));
+    }
+
+    #[test]
     fn three_failed_renames_do_not_publish_empty_folders() {
         let temp = tempfile::tempdir().expect("temp");
         let live = temp.path().join("live");
         let root = temp.path().join("archive");
         fs::write(&live, b"late").expect("write");
         for _ in 0..3 {
-            let state = attempt(&root);
+            let mut state = attempt(&root);
             assert!(
                 state
                     .retire_with("agents/a.json", &live, |_, _| Err(
@@ -310,7 +377,7 @@ mod tests {
             );
             assert!(!state.folder.exists());
         }
-        let state = attempt(&root);
+        let mut state = attempt(&root);
         state.retire("agents/a.json", &live).expect("retire");
         state.finish().expect("finish");
         assert_eq!(
