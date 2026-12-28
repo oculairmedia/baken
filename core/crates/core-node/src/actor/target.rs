@@ -51,42 +51,6 @@ impl<S: Store + 'static> Actor<S> {
             .flatten()
     }
 
-    pub(super) fn check_target(&mut self, from: core_proto::NodeId, p: &Prepare, attempt: u64) {
-        if p.from.claimant != from || p.proposed.claimant != self.me() {
-            return;
-        }
-        let id = MoveId {
-            log_id: p.log_id,
-            proposed: p.proposed,
-            attempt,
-        };
-        let reply = if let Some(t) = self
-            .target
-            .as_ref()
-            .filter(|t| t.source == p.from && t.id == id)
-        {
-            if let TargetPhase::AwaitingCommit { checkpoint } = *t.machine.phase() {
-                PlaceMessage::Verified { id, checkpoint }
-            } else {
-                PlaceMessage::Prepared {
-                    id,
-                    complete: t.complete,
-                }
-            }
-        } else if self
-            .record()
-            .is_some_and(|r| r.epoch == p.from && r.may_append(&from))
-        {
-            PlaceMessage::Abort {
-                id,
-                reason: "not_prepared".into(),
-            }
-        } else {
-            return;
-        };
-        self.inner.send_place(from, &reply);
-    }
-
     pub(super) fn on_prepare(&mut self, from: core_proto::NodeId, prepare: Prepare, attempt: u64) {
         let id = MoveId {
             log_id: self.log_id,
@@ -109,7 +73,7 @@ impl<S: Store + 'static> Actor<S> {
         };
         let view = self.inner.membership.view();
         let checked = check_prepare(&prepare, &view, &self.me(), &facts)
-            .and_then(|complete| self.prepare_receiver(prepare, record.as_ref(), complete, id));
+            .and_then(|complete| self.prepare_receiver(prepare, record.as_ref(), (complete, id)));
         self.inner
             .send_place(from, &Self::prepare_response(checked, id));
     }
@@ -129,23 +93,19 @@ impl<S: Store + 'static> Actor<S> {
         &mut self,
         prepare: Prepare,
         record: Option<&PlacementRecord>,
-        complete: Pos,
-        id: MoveId,
+        incoming: (Pos, MoveId),
     ) -> Result<Pos, PrepareRefusal> {
-        if !record.is_some_and(|r| {
-            r.epoch == prepare.from
-                && r.may_append(&prepare.from.claimant)
-                && r.max_n_seen.checked_add(1) == Some(prepare.proposed.n)
-        }) {
+        let (complete, id) = incoming;
+        if !record_accepts_prepare(record, &prepare) {
             return Err(PrepareRefusal::BadEpoch);
         }
         // A pre-seal retry has the same epoch. A newer attempt replaces stale
         // staging; an exact duplicate must not rewind verification.
         if let Some(target) = &self.target {
-            if target.source != prepare.from
-                || target.proposed != prepare.proposed
-                || id.attempt < target.id.attempt
-            {
+            if target.source != prepare.from || target.proposed != prepare.proposed {
+                return Err(PrepareRefusal::BadEpoch);
+            }
+            if id.attempt < target.id.attempt {
                 return Err(PrepareRefusal::BadEpoch);
             }
             if id == target.id {
@@ -461,4 +421,12 @@ fn staging_failed(error: &NodeError) -> TargetEvent {
     };
     eprintln!("move staging failed before verification: {category}: {error}");
     TargetEvent::Materialized { matches: false }
+}
+
+fn record_accepts_prepare(record: Option<&PlacementRecord>, prepare: &Prepare) -> bool {
+    record.is_some_and(|r| {
+        r.epoch == prepare.from
+            && r.may_append(&prepare.from.claimant)
+            && r.max_n_seen.checked_add(1) == Some(prepare.proposed.n)
+    })
 }

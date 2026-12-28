@@ -15,14 +15,13 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use core_log::payload::{Reason, kind};
+use core_log::payload::kind;
 use core_log::{AgentLog, LogError, Pos, SignedEntry};
 use core_membership::Capability;
 use core_placement::fenced::report_if_fenced;
 use core_placement::pipeline::{
-    MoveOptions, MoveSource, MoveTarget, Prepare, SourceEvent, SourcePhase, TargetEvent,
+    MoveOptions, MoveSource, MoveTarget, SourceEvent, SourcePhase, TargetEvent,
 };
-use core_placement::voter::ClaimRequest;
 use core_placement::{PlaceMessage, PlacementRecord};
 use core_projection::exporter::StreamingExporter;
 
@@ -47,6 +46,7 @@ mod source;
 mod takeover;
 mod target;
 mod target_projection;
+mod transfer;
 
 use quorum::PendingClaim;
 use restart::Probe;
@@ -463,114 +463,6 @@ impl<S: Store + 'static> Actor<S> {
         self.start_move(target, options, reply).await;
     }
 
-    fn matches_transfer(&self, from: core_proto::NodeId, message: &PlaceMessage) -> bool {
-        if let Some(id) = message.move_id()
-            && !matches!(
-                message,
-                PlaceMessage::Prepare { .. } | PlaceMessage::Commit { .. }
-            )
-        {
-            let source = self
-                .source
-                .as_ref()
-                .is_some_and(|s| s.target == from && s.id == id);
-            let target = self
-                .target
-                .as_ref()
-                .is_some_and(|t| t.source.claimant == from && t.id == id);
-            return source || (target && matches!(message, PlaceMessage::Abort { .. }));
-        }
-        true
-    }
-
-    async fn on_place(&mut self, from: core_proto::NodeId, message: PlaceMessage) {
-        if !self.matches_transfer(from, &message) {
-            return;
-        }
-        match message {
-            PlaceMessage::MoveRequest { target, .. } => self.on_move_request(target).await,
-            PlaceMessage::Prepare {
-                probe,
-                attempt,
-                log_id,
-                from: from_epoch,
-                proposed,
-                store_format,
-                runtime_parity,
-            } => {
-                let prepare = Prepare {
-                    log_id,
-                    from: from_epoch,
-                    proposed,
-                    store_format,
-                    runtime_parity,
-                };
-                if probe {
-                    self.check_target(from, &prepare, attempt);
-                } else {
-                    self.on_prepare(from, prepare, attempt);
-                }
-            }
-            PlaceMessage::Prepared { complete, .. } => {
-                self.drive_source(SourceEvent::Prepared { complete }).await;
-            }
-            PlaceMessage::Refused { reason, detail, .. } => {
-                if let Some(source) = &mut self.source
-                    && source.target == from
-                {
-                    source.refusal_detail = detail;
-                    self.drive_source(SourceEvent::Refused(reason)).await;
-                }
-            }
-            PlaceMessage::Verified { checkpoint, .. } => {
-                self.drive_source(SourceEvent::Verified(checkpoint)).await;
-            }
-            PlaceMessage::VerifyFailed {
-                diffs,
-                refs_mismatch,
-                ..
-            } => {
-                if let Some(source) = &mut self.source
-                    && source.target == from
-                {
-                    source.refusal_detail = source::verification_detail(&diffs, refs_mismatch);
-                    self.drive_source(SourceEvent::VerifyFailed).await;
-                }
-            }
-            PlaceMessage::Abort { reason, .. } => self.on_move_abort(reason).await,
-            PlaceMessage::Commit { id, seal } => {
-                if id.proposed.claimant == self.me()
-                    && self.target.as_ref().is_none_or(|t| t.id == id)
-                {
-                    self.on_move_commit(from, &seal).await;
-                }
-            }
-            PlaceMessage::Fenced(report) => self.on_fenced(from, report),
-            PlaceMessage::ClaimRequest {
-                log_id,
-                epoch,
-                parent,
-                reason,
-            } => {
-                let request = ClaimRequest {
-                    log_id,
-                    epoch,
-                    parent,
-                    manual: reason == Reason::Takeover,
-                };
-                if let Some(reply) = self.vote(&request) {
-                    self.inner.send_place(from, &reply);
-                }
-            }
-            PlaceMessage::ClaimVote { vote } => self.on_vote(vote).await,
-            // A refusal only means fewer votes; the claim retries on its schedule.
-            // The read-only move check (placement-v1 A2) is answered at the node and never reaches an actor.
-            PlaceMessage::ClaimRefused { .. }
-            | PlaceMessage::MoveCheck { .. }
-            | PlaceMessage::MoveCheckResult { .. } => {}
-        }
-    }
-
     async fn on_move_abort(&mut self, reason: String) {
         if self.source.is_some() {
             self.drive_source(SourceEvent::PeerAborted(reason.clone()))
@@ -631,28 +523,7 @@ impl<S: Store + 'static> Actor<S> {
 
     async fn tick_moves(&mut self) {
         let now = self.now();
-        if let Some(source) = &mut self.source
-            && matches!(
-                source.machine.phase(),
-                SourcePhase::ToppingUp { .. } | SourcePhase::Verifying { .. }
-            )
-            && now >= source.probe_at
-        {
-            source.probe_at = now.saturating_add(core_placement::pipeline::COMMIT_RESEND_MS);
-            let p = source.machine.prepare();
-            self.inner.send_place(
-                source.target,
-                &PlaceMessage::Prepare {
-                    probe: true,
-                    attempt: source.id.attempt,
-                    log_id: p.log_id,
-                    from: p.from,
-                    proposed: p.proposed,
-                    store_format: p.store_format,
-                    runtime_parity: p.runtime_parity.clone(),
-                },
-            );
-        }
+        self.probe_transfer(now);
         // A failed read may have hidden the only LogChanged that carried the target's open.
         // Check again at the existing resend cadence, without scanning every tick.
         let reconcile = self
