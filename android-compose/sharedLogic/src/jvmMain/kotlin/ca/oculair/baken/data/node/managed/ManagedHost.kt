@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.managed
 
+import ca.oculair.baken.data.node.deviceCarrier
 import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.core.ffi.signGenesisOp
@@ -63,7 +64,7 @@ public suspend fun runManagedHost(
             stageManagedProfiles(spec.root, settings.child, settings.entry) { profileBindings = it },
             command = listOf(settings.child.path, settings.entry.path), hostOnly = true)
         val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
-        val join = ManagedJoinService(this)
+        val join = ManagedJoinService(this, deviceCarrier)
         lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
         runManagedNode(runtime, settings.library, pairing, settings, join, control = { running, ticket ->
             val handle = running.startedHandle()

@@ -1,7 +1,12 @@
 package ca.oculair.baken.data.node.joinwriter.turn
 
+import ca.oculair.baken.data.node.carrier.device.DeviceCarrier
+import ca.oculair.baken.data.node.carrier.device.DeviceDial
+import ca.oculair.baken.data.node.carrier.device.DeviceProtocol
+import ca.oculair.baken.data.node.carrier.device.DeviceProtocols
+import ca.oculair.baken.data.node.core.device.JoiningDevice
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
-import ca.oculair.baken.data.node.carrier.HolderLink
+import ca.oculair.baken.data.node.carrier.device.HolderLink
 import ca.oculair.baken.data.node.carrier.readHolderFrame
 import ca.oculair.baken.data.node.carrier.writeHolderFrame
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
@@ -43,6 +48,32 @@ internal class JoinedProtocols<E, C>(
         exchange: suspend (C, suspend () -> Unit) -> String,
     ): String = bind { endpoint -> join(endpoint, protocol) { exchange(it) { holder(endpoint) } } }
 }
+
+internal fun joinedDeviceDial(
+    carrier: DeviceCarrier<*>,
+    device: JoiningDevice, ticket: String, shell: String, executor: HolderExecutor, active: () -> Boolean,
+): JoinedDial =
+    object : JoinedDial {
+        override suspend fun connect(protocol: String, exchange: suspend (DeviceJoinChannel) -> String): String =
+            connectWithHolder(protocol) { wire, _ -> exchange(wire) }
+
+        override suspend fun connectWithHolder(
+            protocol: String, exchange: suspend (DeviceJoinChannel, (suspend () -> Unit)?) -> String,
+        ): String {
+            val key = device.shellKey()
+            try {
+                return carrier.dial(DeviceDial(key, ticket)) { endpoint ->
+                    val protocols = JoinedProtocols<DeviceProtocols, DeviceJoinChannel>(
+                        join = { bound, alpn, use -> bound.join(DeviceProtocol(alpn), use) },
+                        holder = { bound -> runJoinedHolder(shell, executor, active) { bound.holder(it) } },
+                    )
+                    protocols.connect(protocol, { use -> use(endpoint) }, exchange)
+                }
+            } finally {
+                key.fill(0)
+            }
+        }
+    }
 
 internal suspend fun runJoinedHolder(
     shell: String, executor: HolderExecutor, active: () -> Boolean,

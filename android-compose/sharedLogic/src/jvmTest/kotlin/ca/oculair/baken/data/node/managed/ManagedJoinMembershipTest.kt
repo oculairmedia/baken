@@ -1,7 +1,6 @@
 package ca.oculair.baken.data.node.managed
 
-import ca.oculair.baken.data.node.handlers
-
+import ca.oculair.baken.data.node.deviceCarrier
 import ca.oculair.baken.core.ffi.AddMemberRequest
 import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.MemberPreset
@@ -118,7 +117,7 @@ internal class ManagedJoinMembershipTest {
         val pins = desktop().pins
         host.offer(pins, true, deviceRights)
         runBlocking {
-            val service = ManagedJoinService(this)
+            val service = ManagedJoinService(this, deviceCarrier)
             try {
                 service.start(host)
                 assertEquals("CONFLICT", service.exchange(DEVICE_JOIN, owner.shell) { error("Unknown shell admitted") })
@@ -198,7 +197,7 @@ internal class ManagedJoinMembershipTest {
         val desktop = desktop()
         val host = open()
         runBlocking {
-            val service = ManagedJoinService(this)
+            val service = ManagedJoinService(this, deviceCarrier)
             try {
                 service.start(host)
                 assertTrue(!service.handlers.first().authorize(

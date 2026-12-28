@@ -1,7 +1,6 @@
 package ca.oculair.baken.data.node.managed
 
-import ca.oculair.baken.data.node.handlers
-
+import ca.oculair.baken.data.node.deviceCarrier
 import ca.oculair.baken.data.node.managed.turn.HolderTurnResult
 import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.LocalPlacement
@@ -12,7 +11,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
-import ca.oculair.baken.data.node.carrier.HOLDER_TURNS
+import ca.oculair.baken.data.node.carrier.device.HOLDER_TURNS
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.data.node.core.device.DevicePins
@@ -47,7 +46,7 @@ internal class HolderLinkLoopbackTest {
         val owner = DevicePins(nodeIdOfSecretKey(shell), nodeIdOfSecretKey(key))
         var head = genesis.opId
         val host = GenerationHost(root, owner, genesis, { key }, { 0L }, { head }) { _, op -> head = op.opId }
-        val service = ManagedJoinService(this).also { it.start(host) }
+        val service = ManagedJoinService(this, deviceCarrier).also { it.start(host) }
         try {
             val device = JoiningDevice.create(root.resolve("desktop").apply { mkdir() }, owner, genesis.opId)
             val peer = TransportPeerId(device.pins.shell)

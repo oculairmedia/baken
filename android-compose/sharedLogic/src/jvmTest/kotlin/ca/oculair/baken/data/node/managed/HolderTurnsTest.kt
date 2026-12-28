@@ -7,7 +7,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
-import ca.oculair.baken.data.node.carrier.HolderLink
+import ca.oculair.baken.data.node.carrier.device.HolderLink
 import ca.oculair.baken.data.node.core.CoreNodeId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart

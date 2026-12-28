@@ -1,8 +1,11 @@
 package ca.oculair.baken.data.node.managed
 
+import ca.oculair.baken.data.node.carrier.device.DeviceCarrier
+import ca.oculair.baken.data.node.carrier.device.DeviceProtocol
+import ca.oculair.baken.data.controller.node.iroh.IrohNodeProtocolHandler
 import ca.oculair.baken.data.node.managed.turn.HolderTurns
-import ca.oculair.baken.data.node.carrier.HolderLink
-import ca.oculair.baken.data.node.carrier.HOLDER_TURNS
+import ca.oculair.baken.data.node.carrier.device.HolderLink
+import ca.oculair.baken.data.node.carrier.device.HOLDER_TURNS
 import ca.oculair.baken.data.node.core.device.GenerationHost
 import ca.oculair.baken.data.node.core.device.JournalPhase
 import ca.oculair.baken.data.node.core.device.deviceRights
@@ -18,7 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 
 /** Only the confirmed slot may negotiate; no pairing grant is issued on either ALPN. */
-internal class ManagedJoinService(private val scope: CoroutineScope) {
+internal class ManagedJoinService(private val scope: CoroutineScope, carrier: DeviceCarrier<IrohNodeProtocolHandler>) {
     private val lifetime = SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
     @Volatile private var host: GenerationHost? = null
 
@@ -26,11 +29,19 @@ internal class ManagedJoinService(private val scope: CoroutineScope) {
 
 
     val holderTurns = HolderTurns()
-    suspend fun serveHolder(link: HolderLink) {
-    exchange(HOLDER_TURNS, link.peer) {
-        holderTurns.serve(link)
-        "OK"
-    }
+    val handlers = listOf(joinHandler(carrier, DEVICE_JOIN), joinHandler(carrier, DEVICE_RESUME),
+        carrier.holderHandler({ authorizes(HOLDER_TURNS, it) }, ::serveHolder))
+
+    private fun joinHandler(carrier: DeviceCarrier<IrohNodeProtocolHandler>, protocol: String) =
+        carrier.joinHandler(DeviceProtocol(protocol), protocol == DEVICE_JOIN, { authorizes(protocol, it) }) {
+            serveJoin(protocol, it)
+        }
+
+    private suspend fun serveHolder(link: HolderLink) {
+        exchange(HOLDER_TURNS, link.peer) {
+            holderTurns.serve(link)
+            "OK"
+        }
     }
 
     fun start(generationHost: GenerationHost) {
@@ -46,9 +57,9 @@ internal class ManagedJoinService(private val scope: CoroutineScope) {
         return "path=unknown"
     }
 
-    fun authorizes(protocol: String, shell: String) = authorizedHost(protocol, shell) != null
+    private fun authorizes(protocol: String, shell: String) = authorizedHost(protocol, shell) != null
 
-    suspend fun serveJoin(protocol: String, wire: DeviceJoinChannel): String =
+    private suspend fun serveJoin(protocol: String, wire: DeviceJoinChannel): String =
         exchange(protocol, wire.peer) { active ->
             val generation = if (protocol == DEVICE_JOIN) active.snapshot().generation else null
             serveDeviceJoin(wire, wire.peer, generation, deviceRights, active,
