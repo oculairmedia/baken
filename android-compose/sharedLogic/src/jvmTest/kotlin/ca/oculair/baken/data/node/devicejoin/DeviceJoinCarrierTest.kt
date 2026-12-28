@@ -59,11 +59,16 @@ internal class DeviceJoinCarrierTest {
 
     @Test
     fun dialAndHandshakeShareDeadline(): Unit = runTest {
+        val wire = Channel(protocol = DEVICE_RESUME)
+        wire.receive = {
+            delay(20_000)
+            null
+        }
         val result = withinDeviceJoinAttempt {
             delay(20_000)
-            delay(20_000)
-            "ACTIVE"
+            serveDeviceJoin(wire, shell, null, deviceRights, Host())
         }
+        assertTrue(wire.closed.isCompleted)
         assertEquals("PENDING", result)
         assertEquals(30_000L, testScheduler.currentTime)
     }

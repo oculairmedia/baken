@@ -9,6 +9,7 @@ import kotlin.test.Test
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 
 class JoinedReceiptTest {
