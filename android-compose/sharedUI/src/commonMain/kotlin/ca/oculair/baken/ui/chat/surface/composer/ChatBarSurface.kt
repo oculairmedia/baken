@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalPanelBehindBar
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -96,6 +97,7 @@ internal fun TouchBarSurface(
     val padding = TouchComposerDimens.barPadding to TouchComposerDimens.barPadding
     val shape = barShape(surface)
     val page = LocalBarTravel.current ?: { if (surface.placement == BarPlacement.Card) 0f else 1f }
+    val panel = LocalPanelBehindBar.current
     Surface(
         // Voice mode's outline follows the bar's shape: the bar runs flush to the screen's sides and
         // bottom, so what shows is a glowing top edge and its rounded corners.
@@ -109,7 +111,8 @@ internal fun TouchBarSurface(
     ) {
         Column(Modifier.fillMaxWidth().drawBehind {
             val fill = landing?.value?.let { scheme.landingTone(it) } ?: look.color
-            drawRect(fill, alpha = page())
+            // A panel behind the bar is its fill. As the panel folds away the bar takes over, or the canvas would show.
+            drawRect(fill, alpha = maxOf(page(), 1f - panel()).coerceIn(0f, 1f))
         }.padding(horizontal = TouchComposerDimens.barPadding)) {
             CompositionLocalProvider(LocalKeyboardLanding provides landing) { TouchBarContent(model, padding, content) }
         }
