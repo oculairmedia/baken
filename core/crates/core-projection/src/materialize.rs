@@ -409,8 +409,7 @@ fn install_with_sync(
     mut sync: impl FnMut(&Path) -> io::Result<()>,
 ) -> Result<(), ProjectionError> {
     install_using(
-        staging,
-        live,
+        (staging, live),
         materialized,
         &mut sync,
         |_, from, to, barrier| {
@@ -434,8 +433,7 @@ pub fn install_preserving(
     mut retire: impl FnMut(&str, &Path) -> io::Result<bool>,
 ) -> Result<(), ProjectionError> {
     install_using(
-        staging,
-        live,
+        (staging, live),
         materialized,
         durability::sync,
         |relative, from, to, _| {
@@ -454,22 +452,7 @@ pub fn install_preserving(
 
 fn publish_exclusive(from: &Path, to: &Path) -> io::Result<()> {
     if from.is_dir() {
-        // A crash must not leave a partly copied repository at the live path.
-        // Renaming a directory cannot replace a nonempty directory or a file.
-        if to.try_exists()? {
-            return Err(io::ErrorKind::AlreadyExists.into());
-        }
-        if let Err(error) = std::fs::rename(from, to) {
-            if error.kind() != io::ErrorKind::CrossesDevices {
-                return Err(error);
-            }
-            let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
-            let private = tempfile::tempdir_in(crate::native::directory(parent)?)?;
-            let staged = private.path().join("repository");
-            copy_repository(from, &staged)?;
-            std::fs::rename(staged, to)?;
-        }
-        return Ok(());
+        return publish_repository_exclusive(from, to);
     }
     if std::fs::hard_link(from, to).is_ok() {
         return Ok(());
@@ -484,6 +467,25 @@ fn publish_exclusive(from: &Path, to: &Path) -> io::Result<()> {
         .set_permissions(file.metadata()?.permissions())?;
     tmp.as_file().sync_all()?;
     tmp.persist_noclobber(dest).map_err(|e| e.error)?;
+    Ok(())
+}
+
+fn publish_repository_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    // A crash must not leave a partly copied repository at the live path.
+    // Renaming a directory cannot replace a nonempty directory or a file.
+    if to.try_exists()? {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    if let Err(error) = std::fs::rename(from, to) {
+        if error.kind() != io::ErrorKind::CrossesDevices {
+            return Err(error);
+        }
+        let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+        let private = tempfile::tempdir_in(crate::native::directory(parent)?)?;
+        let staged = private.path().join("repository");
+        copy_repository(from, &staged)?;
+        std::fs::rename(staged, to)?;
+    }
     Ok(())
 }
 
@@ -502,12 +504,12 @@ fn copy_repository(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 fn install_using(
-    staging: &Path,
-    live: &Path,
+    roots: (&Path, &Path),
     materialized: &Materialized,
     mut sync: impl FnMut(&Path) -> io::Result<()>,
     mut publish: impl FnMut(&str, &Path, &Path, &durability::Barrier) -> Result<(), ProjectionError>,
 ) -> Result<(), ProjectionError> {
+    let (staging, live) = roots;
     let blocked = materialized.install_conflicts(staging, live)?;
     if !blocked.is_empty() {
         return Err(ProjectionError::PathConflict(blocked));
@@ -516,9 +518,7 @@ fn install_using(
     for entry in &materialized.manifest {
         let from = layout::to_native(staging, &entry.path);
         let to = layout::to_native(live, &entry.path);
-        if let Some(parent) = to.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
-        }
+        prepare_install_parent(&to)?;
         publish(&entry.path, &from, &to, &barrier)?;
         if layout::is_transcript(&entry.path) {
             restore_transcript_manifest(&to).map_err(|error| ProjectionError::io(&to, &error))?;
@@ -527,12 +527,17 @@ fn install_using(
     for repo in &materialized.repos {
         let from = layout::to_native(staging, repo);
         let to = layout::to_native(live, repo);
-        if let Some(parent) = to.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
-        }
+        prepare_install_parent(&to)?;
         publish(repo, &from, &to, &barrier)?;
     }
     barrier.finish(sync)
+}
+
+fn prepare_install_parent(to: &Path) -> Result<(), ProjectionError> {
+    if let Some(parent) = to.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
+    }
+    Ok(())
 }
 
 /// The pinned runtime treats a nonempty transcript without its format marker as legacy.
