@@ -33,7 +33,7 @@ internal suspend fun serveDeviceJoin(
     membership: DeviceJoinHost,
     onActive: () -> Unit = {},
     onClose: () -> Unit = {},
-): String = runDeviceJoin(wire, shell, onActive, onClose, finish = wire::finish) {
+): String = runDeviceJoin(wire, shell, JoinLifecycle(onActive, onClose, wire::finish)) {
     val session = wire.peer
     val (epoch, proof) = when (wire.protocol) {
         DEVICE_JOIN -> {
@@ -81,7 +81,7 @@ internal suspend fun connectDeviceJoin(
     desktop: DeviceJoinDesktop,
     onActive: () -> Unit,
     onClose: () -> Unit,
-): String = runDeviceJoin(wire, shell, onActive, onClose) {
+): String = runDeviceJoin(wire, shell, JoinLifecycle(onActive, onClose)) {
     val proof = checkedBinding(desktop.binding(wire.peer))
     when (wire.protocol) {
         DEVICE_RESUME -> wire.writeFrame(Json.encodeToString(NodeCoreBinding.serializer(), proof), CONTROL_BYTES)
@@ -104,12 +104,16 @@ internal suspend fun connectDeviceJoin(
     if (wire.readFrame(CONTROL_BYTES) != null) throw JoinDenied("UNSUPPORTED")
 }
 
+private class JoinLifecycle(
+    val onActive: () -> Unit,
+    val onClose: () -> Unit,
+    val finish: suspend () -> Unit = {},
+)
+
 private suspend fun runDeviceJoin(
     wire: DeviceJoinChannel,
     shell: String,
-    onActive: () -> Unit,
-    onClose: () -> Unit,
-    finish: suspend () -> Unit = {},
+    lifecycle: JoinLifecycle,
     negotiate: suspend () -> Unit,
 ): String = coroutineScope {
     if (wire.peer != shell) {
@@ -117,17 +121,7 @@ private suspend fun runDeviceJoin(
         return@coroutineScope "CONFLICT"
     }
     val lost = async { wire.awaitClosed() }
-    val exchange = async {
-        try {
-            negotiate()
-            currentCoroutineContext().ensureActive()
-            null
-        } catch (refusal: JoinDenied) {
-            refusal.outcome
-        } catch (failure: DeviceJoinWireFailure) {
-            if (failure.malformed || failure.oversized) "UNSUPPORTED" else "PENDING"
-        }
-    }
+    val exchange = async { exchangeOutcome(negotiate) }
     try {
         val result = withTimeoutOrNull(ATTEMPT_MS) {
             select {
@@ -138,15 +132,25 @@ private suspend fun runDeviceJoin(
         if (result != "ACTIVE") return@coroutineScope result
         currentCoroutineContext().ensureActive()
         if (lost.isCompleted) return@coroutineScope "PENDING"
-        onActive()
-        try { finish() } catch (_: DeviceJoinWireFailure) { return@coroutineScope DEVICE_DISCONNECTED }
+        lifecycle.onActive()
+        try { lifecycle.finish() } catch (_: DeviceJoinWireFailure) { return@coroutineScope DEVICE_DISCONNECTED }
         lost.await()
         DEVICE_DISCONNECTED
     } finally {
         exchange.cancel()
-        try { onClose() } finally { wire.close() }
+        try { lifecycle.onClose() } finally { wire.close() }
         lost.cancel()
     }
+}
+
+private suspend fun exchangeOutcome(negotiate: suspend () -> Unit): String? = try {
+    negotiate()
+    currentCoroutineContext().ensureActive()
+    null
+} catch (refusal: JoinDenied) {
+    refusal.outcome
+} catch (failure: DeviceJoinWireFailure) {
+    if (failure.malformed || failure.oversized) "UNSUPPORTED" else "PENDING"
 }
 
 internal suspend fun retryPendingDeviceResume(
