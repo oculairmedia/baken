@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.core.runtime
 
+import ca.oculair.baken.data.node.core.device.JoinedReceipt
 import java.io.File
 
 /**
@@ -19,8 +20,8 @@ class HeadlessCoreNetwork(
     internal var joined: JoinedPins? = null
         private set
 
-    internal constructor(key: File, bind: String, receipt: File, pins: JoinedPins, loopback: Boolean) :
-        this(key, bind, loopback, receipt) {
+    internal constructor(key: File, bind: String, pins: JoinedPins, loopback: Boolean) :
+        this(key, bind, loopback, pins.bootstrap) {
         joined = pins
         joinedLoopback = loopback
     }
@@ -37,12 +38,13 @@ class HeadlessCoreNetwork(
     }
 }
 
-internal class JoinedPins(
-    val self: String,
-    val host: String,
-    val current: () -> Boolean,
-    val key: () -> ByteArray,
-) {
+internal class JoinedPins(receipt: JoinedReceipt) {
+    val self = receipt.self
+    val host = receipt.host
+    val bootstrap = receipt.bootstrap
+    val current = receipt.current
+    val key = receipt::key
+
     init {
         val id = Regex("[a-f0-9]{64}")
         require(self != host && id.matches(self) && id.matches(host))

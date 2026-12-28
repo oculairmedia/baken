@@ -46,9 +46,9 @@ internal class JoinedDesktop(
         val receipt = device.committed(root.path.resolve("device").toFile())
         val registry = requireNotNull(bindings.turns as? TurnLedgerRegistry)
         bindings.reserve(reservation(receipt), root.profileEnvironment())
-        val pins = JoinedPins(receipt.self, receipt.host, receipt.current, receipt::key)
+        val pins = JoinedPins(receipt)
         val network = HeadlessCoreNetwork(
-            root.path.resolve("device/keys").toFile(), "0.0.0.0:0", receipt.bootstrap, pins, loopback,
+            root.path.resolve("device/keys").toFile(), "0.0.0.0:0", pins, loopback,
         )
         val signals = PlatformSignals(flowOf(true), emptyFlow())
         core = AlwaysOnCore(scope, bindings, root.store.toFile(), library, signals, network)
