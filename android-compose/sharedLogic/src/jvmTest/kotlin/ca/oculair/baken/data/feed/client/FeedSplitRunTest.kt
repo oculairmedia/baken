@@ -46,12 +46,12 @@ class FeedSplitRunTest {
 
     @Test
     fun onlyVisibleRun() = runTest {
-        assertEquals(1, recover(another = false))
+        assertEquals(2, recover(another = false))
     }
 
     @Test
     fun oldestVisibleRun() = runTest {
-        assertEquals(2, recover(another = true))
+        assertEquals(4, recover(another = true))
     }
 
     @Test
@@ -87,10 +87,11 @@ class FeedSplitRunTest {
     }
 
     private suspend fun TestScope.recover(another: Boolean): Int {
-        val retention = FeedRetention(maxEntriesPerConversation = if (another) 13 else 10)
+        val retention = FeedRetention(maxEntriesPerConversation = if (another) 16 else 12)
         val host = RouterFeedHost(backgroundScope, retention = retention)
         val phone = host.device("phone")
         val run = host.journal.writerFor(conv, TurnName("cm-main"))
+        run.append(prompt("main"))
         run.append(event("reasoning_message", "think") { put("reasoning", "plan") })
         repeat(2) { index ->
             run.append(event("tool_call_message", "call-$index") {
@@ -113,7 +114,7 @@ class FeedSplitRunTest {
         source.start()
         advanceTimeBy(100)
         val before = source.rows.value
-        val messages = before.last().messagesInOrder()
+        val messages = before[before.lastIndex - 1].messagesInOrder()
         assertTrue(messages.any { it.isReasoning })
         assertEquals(listOf("receipt-0", "receipt-1"), messages.flatMap { it.toolCalls.orEmpty() }.map { it.result })
         val generation = (source.presented.value as RoutedFeedRows<*>).generation
@@ -127,9 +128,9 @@ class FeedSplitRunTest {
         phone.restore()
         advanceTimeBy(100)
         val after = source.rows.value
-        assertEquals(before.size + 1, after.size)
-        assertEquals(messages, after.last().messagesInOrder())
-        before.forEachIndexed { index, row -> assertSame(row, after[index + 1]) }
+        assertEquals(before.size + 2, after.size)
+        assertEquals(messages, after[after.lastIndex - 1].messagesInOrder())
+        before.forEachIndexed { index, row -> assertSame(row, after[index + 2]) }
         assertSame(generation, (source.presented.value as RoutedFeedRows<*>).generation)
         checkArchive(after)
         return before.size
@@ -157,7 +158,12 @@ class FeedSplitRunTest {
 
     private fun RouterFeedHost.reply(name: String) {
         val delta = event("assistant_message", name, name) { put("content", name) }
-        write(conv, TurnScript(TurnName("cm-$name"), listOf(delta), Ending.Terminal))
+        write(conv, TurnScript(TurnName("cm-$name"), listOf(prompt(name), delta), Ending.Terminal))
+    }
+
+    private fun prompt(name: String) = event("user_message", "question-$name", name) {
+        put("otid", "cm-$name")
+        put("content", "question-$name")
     }
 
     private fun event(type: String, id: String, run: String = "main", fields: JsonObjectBuilder.() -> Unit) =

@@ -97,7 +97,7 @@ class FeedReloadTest {
         source.start()
         advanceTimeBy(100)
         val before = checkNotNull(frames.last())
-        assertEquals(3, before.live.size)
+        assertEquals(6, before.live.size)
         frames.clear()
         phone.cut()
         runCurrent()
@@ -120,7 +120,7 @@ class FeedReloadTest {
         }
         assertEquals(if (fault == Fault.CompactedAgain) 2 else 1, reasons.distinct().size)
         assertEquals(host.journal.pageOf(conv, null).cursor, source.cursor)
-        assertEquals(4, checkNotNull(frames.last()).live.size)
+        assertEquals(8, checkNotNull(frames.last()).live.size)
         frames.forEach { frame ->
             val current = checkNotNull(frame)
             assertTrue(current.live.size >= before.live.size)
@@ -137,8 +137,12 @@ class FeedReloadTest {
 
     private fun RouterFeedHost.reply(number: Int) {
         val turn = "cm-$number"
+        val prompt = stamped("user_message", "um-$number", number.toString()) {
+            put("otid", turn)
+            put("content", "question-$number")
+        }
         val answer = stamped("assistant_message", "lm-$number", number.toString()) { put("content", "reply-$number") }
-        write(conv, TurnScript(TurnName(turn), listOf(answer, Delta.stopReason()), Ending.Terminal))
+        write(conv, TurnScript(TurnName(turn), listOf(prompt, answer, Delta.stopReason()), Ending.Terminal))
     }
 
     private fun stamped(
