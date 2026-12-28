@@ -48,9 +48,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * One instance per window, owned by its composition ([fromSystemProperty] under `remember`), so the
  * timeline it watches lives and dies with that window rather than with the process.
  */
-class UnattendedPerfRun(private val report: Path?) {
+class UnattendedPerfRun(private val report: Path?, readProperty: (String) -> String? = System::getProperty) {
+    private val diagnostic = report != null && readProperty(DRAW_PROPERTY) == "true"
+    internal val drawCount: Long get() = draws.get()
     private val draws = AtomicLong()
-    val drawProbe: Modifier = if (report == null || System.getProperty(DRAW_PROPERTY) != "true") Modifier else Modifier.drawWithContent {
+    val drawProbe: Modifier = if (!diagnostic) Modifier else Modifier.drawWithContent {
         drawContent()
         draws.incrementAndGet()
     }
@@ -60,9 +62,8 @@ class UnattendedPerfRun(private val report: Path?) {
     /** For LocalTimelineListProbe: null (and nothing composed differently) unless a perf run asked. */
     val timelineProbe: ((LazyListState) -> Unit)? = if (report == null) null else { state -> timeline.value = state }
 
-    private val diagnostic = report != null && System.getProperty(DRAW_PROPERTY) == "true"
     val disabledDrawCandidates = if (diagnostic) {
-        System.getProperty("letta.desktop.perfDrawOff").orEmpty().split(',').map(String::trim).filter(String::isNotEmpty).toSet()
+        readProperty("letta.desktop.perfDrawOff").orEmpty().split(',').map(String::trim).filter(String::isNotEmpty).toSet()
     } else emptySet()
 
     private suspend fun runDrawPhases(output: PerfReport, targets: PerfTargets) {

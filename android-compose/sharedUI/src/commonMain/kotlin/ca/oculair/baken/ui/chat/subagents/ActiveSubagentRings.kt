@@ -199,7 +199,7 @@ private fun ActivityRing(
     // interpolation between updates with zero per-frame allocs.
     val targetSweep = subagent.todoSweep()
 
-    val animatedSweep by animateFloatAsState(
+    val animatedSweep = animateFloatAsState(
         targetValue = targetSweep,
         animationSpec = tween(
             durationMillis = RING_FILL_ANIMATION_MS,
@@ -213,7 +213,7 @@ private fun ActivityRing(
     // its arc length (e.g. 8%↔12%) to signal activity. Respects reduced
     // motion (static sliver). NO rotation — this is a sweep-length pulse,
     // not a spin.
-    val sliverPulseSweep: Float? = if (
+    val sliverPulseSweep = if (
         !subagent.hasDeterminateProgress &&
         subagent.status == ActiveSubagent.Status.RUNNING &&
         !reducedMotion
@@ -230,7 +230,7 @@ private fun ActivityRing(
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "sliverPulseSweep",
-        ).value
+        )
     } else {
         null
     }
@@ -264,7 +264,7 @@ private fun ActivityRing(
             .testTag(ActiveSubagentRingsTags.ring(subagent.id)),
         contentAlignment = Alignment.Center,
     ) {
-        RingCanvas(color = color, sweep = drawSweep, modifier = Modifier.size(ringSize), strokeWidth = strokeWidth)
+        RingCanvas(color = color, sweep = { drawSweep.value }, modifier = Modifier.size(ringSize), strokeWidth = strokeWidth)
     }
 }
 
@@ -277,7 +277,7 @@ internal fun ActiveSubagent.todoSweep(): Float =
  * drawn, not rotated: no graphicsLayer rotation, no allocation beyond the draw.
  */
 @Composable
-private fun RingCanvas(color: Color, sweep: Float, modifier: Modifier, strokeWidth: Dp) {
+private fun RingCanvas(color: Color, sweep: () -> Float, modifier: Modifier, strokeWidth: Dp) {
     Canvas(modifier = modifier) {
         val strokePx = strokeWidth.toPx()
         val inset = strokePx / 2f
@@ -285,7 +285,7 @@ private fun RingCanvas(color: Color, sweep: Float, modifier: Modifier, strokeWid
         val topLeft = Offset(inset, inset)
         val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
         drawArc(color = color.copy(alpha = TRACK_ALPHA), startAngle = 0f, sweepAngle = COMPLETED_SWEEP, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
-        drawArc(color = color, startAngle = TWELVE_O_CLOCK, sweepAngle = sweep, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        drawArc(color = color, startAngle = TWELVE_O_CLOCK, sweepAngle = sweep(), useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
     }
 }
 
