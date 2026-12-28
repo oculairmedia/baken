@@ -14,14 +14,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.growIn
-import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.theme.ChatExpressiveMotion
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
 
 @Composable
 internal fun LeadingPlace(model: ComposerModel, page: () -> Float) {
-    val canvas = !touchStyle() && model.host.openCanvas != null
+    val canvas = !mobileBar() && model.host.openCanvas != null
     val showBack by remember(page) { derivedStateOf { page() < 1f } }
     val showCanvas by remember(page, canvas) { derivedStateOf { canvas && page() > 0f } }
     Box(

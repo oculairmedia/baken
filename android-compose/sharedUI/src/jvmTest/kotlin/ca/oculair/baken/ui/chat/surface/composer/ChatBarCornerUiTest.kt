@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.host.LocalPaneWindowClass
+import ca.oculair.baken.ui.host.PaneWindowClass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -88,6 +90,21 @@ class ChatBarCornerUiTest {
         assertEquals(starts.min(), starts.max(), TOLERANCE, "the text starts in the same place on every host")
     }
 
+    /** With room the desktop's bar is its own rounded island; a small window's bar is the phone's, pixel for pixel. */
+    @Test
+    fun aSmallDesktopWindowHasThePhonesBar() {
+        val images = mutableMapOf<String, IntArray>()
+        everyLook { name, _ ->
+            val image = onRoot().captureToImage().toAwtImage()
+            images[name] = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+        }
+        for (look in looks) {
+            val phone = images.getValue("phone ${look.name}")
+            assertTrue(phone.contentEquals(images.getValue("desktop-small ${look.name}")), "${look.name}: a small window differs from the phone")
+            assertTrue(!phone.contentEquals(images.getValue("desktop ${look.name}")), "${look.name}: the wide bar should float")
+        }
+    }
+
     /** One line down each side: a filled control's edge, a bare glyph and the text. */
     @Test
     fun filledControlsStandOnTheContentLine() {
@@ -101,21 +118,28 @@ class ChatBarCornerUiTest {
         return radius - sqrt((radius - left) * (radius - left) + (radius - top) * (radius - top))
     }
 
-    private var host = LettaHost.Pointer
+    private class Place(val name: String, val host: LettaHost, val window: PaneWindowClass)
 
-    private fun barTag() = if (host == LettaHost.Touch) ComposerTestTags.TOUCH_BAR else ComposerTestTags.CARD
+    private val places = listOf(
+        Place("desktop", LettaHost.Pointer, PaneWindowClass.Wide),
+        Place("desktop-small", LettaHost.Pointer, PaneWindowClass.Compact),
+        Place("phone", LettaHost.Touch, PaneWindowClass.Compact),
+    )
+    private var place = places.first()
+
+    private fun barTag() = if (place.host == LettaHost.Touch) ComposerTestTags.TOUCH_BAR else ComposerTestTags.CARD
 
     private fun everyLook(check: ComposeUiTest.(String, Look) -> Unit) {
-        for ((place, on) in listOf("pointer" to LettaHost.Pointer, "touch" to LettaHost.Touch)) for (look in looks) {
-            host = on
+        for (at in places) for (look in looks) {
+            place = at
             runDesktopComposeUiTest(width = 1120, height = 520) {
                 show(look)
                 if (look.focused) onNodeWithTag(ComposerTestTags.INPUT).requestFocus()
                 waitForIdle()
-                val file = File("build/reports/chat-bar/$place-${look.name}.png")
+                val file = File("build/reports/chat-bar/${at.name}-${look.name}.png")
                 file.parentFile.mkdirs()
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
-                check("$place ${look.name}", look)
+                check("${at.name} ${look.name}", look)
             }
         }
     }
@@ -130,7 +154,12 @@ class ChatBarCornerUiTest {
         )
         CompositionLocalProvider(LocalDensity provides Density(SCALE)) {
             SharedMaterialTheme {
-                CompositionLocalProvider(LocalLettaHost provides host, LocalVoiceMode provides voice, LocalReducedMotion provides true) {
+                CompositionLocalProvider(
+                    LocalLettaHost provides place.host,
+                    LocalPaneWindowClass provides place.window,
+                    LocalVoiceMode provides voice,
+                    LocalReducedMotion provides true,
+                ) {
                     Box(Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp).width(480.dp)) {
                         ChatComposerPanel(
                             ComposerInputs(

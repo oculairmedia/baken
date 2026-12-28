@@ -147,7 +147,8 @@ class CollapsedDockUiTest {
         show(Port(listOf(prompt, reply)))
         val pixels = onNodeWithTag(ComposerTestTags.DOCKED_BAR).captureToImage().toPixelMap()
         val middle = pixels.height / 2
-        val seen = (pixels.width / 4 until pixels.width * 3 / 4).count { pixels[it, middle] == CANVAS }
+        val across = pixels.width / 4 until pixels.width * 3 / 4
+        val seen = across.count { pixels[it, middle] == CANVAS }
         assertEquals(0, seen, "canvas pixels seen through the bar")
     }
 

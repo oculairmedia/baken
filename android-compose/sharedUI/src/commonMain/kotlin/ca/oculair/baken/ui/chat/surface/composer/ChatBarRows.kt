@@ -130,7 +130,7 @@ private fun textStart(): Dp {
 /** A bare glyph at either end stands on the content line; a filled control keeps its even distance to the corner. */
 @Composable
 private fun chatBarShift(model: ComposerModel, page: () -> Float): ChatBarShift {
-    val canvas = !touchStyle() && model.host.openCanvas != null
+    val canvas = !mobileBar() && model.host.openCanvas != null
     val filledLast = model.decisions.action != ComposerAction.Send || model.composer.hasPayload
     val last = animateDpAsState(if (filledLast) 0.dp else TouchComposerDimens.glyphShift, chipSpec(), label = "chatBarTrailing")
     return remember(canvas, page, last) {

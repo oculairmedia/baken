@@ -199,7 +199,7 @@ private const val HIDDEN_ALPHA = 0.001f
 
 @Composable
 internal fun PointerVoiceDock(model: ComposerModel, bar: @Composable () -> Unit) {
-    if (ca.oculair.baken.ui.chat.surface.touchStyle() || model.surface.sendOnly) {
+    if (mobileBar() || model.surface.sendOnly) {
         bar()
     } else {
         VoiceCardDock(model.uiState, bar = bar)

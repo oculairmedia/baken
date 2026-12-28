@@ -78,18 +78,27 @@ internal data class ComposerInputs(
  * (and the floating panel) it is the page's composer, where swipe-up on the prompt card raises
  * [ChatSurfaceIntent.OpenCanvas].
  */
+/**
+ * The one choice between the two bars. With room, a pointer host has the bar that floats, round on all four corners, with
+ * the agent beside it. In a window as narrow as the compact shell, and on Touch at any width, it is the phone's bar in
+ * every respect: attached to the bottom, the agent above it while it works, the canvas in the "+" sheet. Only what the
+ * input device itself decides (the soft keyboard, Enter) stays with [touchStyle].
+ */
+@Composable
+internal fun mobileBar(): Boolean = touchStyle() || currentPaneWindowClass() == PaneWindowClass.Compact
+
 @Composable
 internal fun barPlacement(mini: MinimisedBarLayout?, dock: Boolean) = when {
     mini != null -> BarPlacement.Minimised
     dock -> BarPlacement.Card
-    !touchStyle() && currentPaneWindowClass() == PaneWindowClass.Wide -> BarPlacement.Floating
-    else -> BarPlacement.Flush
+    mobileBar() -> BarPlacement.Flush
+    else -> BarPlacement.Floating
 }
 
 @Composable
 private fun barLeading(back: Boolean, canvas: Boolean) = when {
     back -> BarLeading.Back
-    canvas && !touchStyle() -> BarLeading.Canvas
+    canvas && !mobileBar() -> BarLeading.Canvas
     else -> BarLeading.None
 }
 
@@ -195,7 +204,7 @@ private fun ComposerPanel(model: ComposerModel, attachImage: () -> Unit, modifie
         ) {
             ComposerAboveCard(model, parts)
         }
-        if (touchStyle() && !surface.sendOnly) {
+        if (mobileBar() && !surface.sendOnly) {
             Box(Modifier.pageContribution(surface)) { TouchCompanionSlot(model) }
         }
         ComposerCompanionRow(model) {

@@ -46,7 +46,6 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.surface.composer.actionseat.ActionSeat
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
-import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
 import ca.oculair.baken.ui.components.attached.LettaAttachedStatusFrame
 import ca.oculair.baken.ui.haptics.LettaHapticCue
@@ -268,7 +267,7 @@ internal fun TouchBarContent(
     padding: Pair<Dp, Dp>,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    val voice = LocalVoiceMode.current?.takeIf { touchStyle() && !model.surface.sendOnly }
+    val voice = LocalVoiceMode.current?.takeIf { mobileBar() && !model.surface.sendOnly }
     val state = voice?.state?.collectAsState()?.value
     if (voice != null && state?.active == true) {
         val reply = remember(model.uiState.messages) { latestReplyText(model.uiState) }
@@ -301,7 +300,7 @@ private fun touchVoiceModeSheetItem(): TouchSheetItem? {
 
 @Composable
 private fun BarSurface.needsVoiceSheet(width: Dp): Boolean =
-    touchStyle() && backToChat && touchFieldWidth(width, 4) < TouchComposerDimens.minFieldWidth
+    mobileBar() && backToChat && touchFieldWidth(width, 4) < TouchComposerDimens.minFieldWidth
 
 @Composable
 private fun BarStatuses(model: ComposerModel, content: @Composable () -> Unit) {
