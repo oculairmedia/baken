@@ -1,4 +1,7 @@
-use super::{ByteStream, Bytes, Framed, PlaceMessage, SinkExt, StreamExt, codec};
+use futures::{SinkExt, StreamExt};
+use tokio::io::AsyncWriteExt as _;
+
+use super::{ByteStream, Bytes, Framed, PlaceMessage, codec};
 
 pub(crate) async fn place_round_trip(
     stream: Box<dyn ByteStream>,
@@ -22,5 +25,5 @@ pub(crate) async fn answer_place(
     if let Some(reply) = message.and_then(handle) {
         let _ = framed.send(Bytes::from(reply.encode_body())).await;
     }
-    let _ = framed.close().await;
+    let _ = framed.into_inner().shutdown().await;
 }

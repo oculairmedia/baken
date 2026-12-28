@@ -174,8 +174,9 @@ impl<S: Store + 'static> Actor<S> {
             // The read-only move check (placement-v1 A2) is answered at the node and never reaches an actor.
             PlaceMessage::ClaimRefused { .. }
             | PlaceMessage::MoveCheck { .. }
-            | PlaceMessage::MoveCheckResult { .. } => {}
-            PlaceMessage::DrainRequest { .. } | PlaceMessage::DrainStatement { .. } => {}
+            | PlaceMessage::MoveCheckResult { .. }
+            | PlaceMessage::DrainRequest { .. }
+            | PlaceMessage::DrainStatement { .. } => {}
         }
     }
 }

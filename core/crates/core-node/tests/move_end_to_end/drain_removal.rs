@@ -205,13 +205,13 @@ async fn moves_racing_revoke_leave_the_agent_with_a_holder() {
             gate_epoch,
         );
         let moves = futures::future::join_all((0..6).map(|_| handle.move_to(member, options)));
-        let (removed, moved) = tokio::join!(remove, moves);
+        let (removed, attempts) = tokio::join!(remove, moves);
         let record = a
             .node
             .placement(&agent)
             .expect("placement")
             .expect("known agent");
-        if moved.iter().any(Result::is_ok) {
+        if attempts.iter().any(Result::is_ok) {
             assert_eq!(removed.expect("remove"), DrainRemoval::Blocked);
             assert_eq!(record.holder(), Some(member));
         } else {

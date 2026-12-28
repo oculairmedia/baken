@@ -124,6 +124,7 @@ impl<S: Store + 'static> Actor<S> {
         let entry = self.inner.while_accepting_holdings(|| {
             self.inner
                 .write_as_executor(|txn| log.genesis(txn, &key, open, ts))
+                .map_err(NodeError::from)
         })?;
         self.inner.publish(self.log_id, &[entry]);
         self.agent = Some(agent);
