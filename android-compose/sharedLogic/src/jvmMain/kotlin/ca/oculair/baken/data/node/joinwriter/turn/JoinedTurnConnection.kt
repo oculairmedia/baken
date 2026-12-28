@@ -96,7 +96,8 @@ internal class JoinedTurnConnection(
     }
 
     private companion object {
-        const val FRAME_BACKLOG = 64
+        // Holds what the child streams while the acceptance travels to the server; overflow ends the turn as lost.
+        const val FRAME_BACKLOG = 8_192
         const val ABORT_TIMEOUT_MS = 5_000L
     }
 }
