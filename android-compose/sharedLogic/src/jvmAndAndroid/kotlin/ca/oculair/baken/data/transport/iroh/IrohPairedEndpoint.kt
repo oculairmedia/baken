@@ -25,9 +25,9 @@ internal suspend fun <T : Any> IrohChannelTransport.borrowPairedEndpoint(
     block: suspend (Endpoint, () -> Boolean, JsonObject, suspend () -> Boolean) -> T?,
 ): T? {
     val handle = (states.value as? IrohConnectionState.Ready)?.handle ?: return null
-    val (endpoint, identity) = handle.pairedEndpoint ?: return null
+    val (bound, identity) = handle.pairedEndpoint ?: return null
     return whilePaired(states, handle, primary, identity, agent) { valid, result, reaffirm ->
-        block(endpoint, valid, result, reaffirm)
+        block(bound.endpoint, valid, result, reaffirm)
     }
 }
 
