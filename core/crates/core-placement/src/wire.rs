@@ -343,7 +343,11 @@ impl PlaceMessage {
                 put(2, Value::Bool(*refs_mismatch));
             }
             Self::Commit { seal, .. } => put(1, Value::Bytes(seal.clone())),
-            _ => self.put_coordination_fields(put),
+            Self::ClaimRequest { .. }
+            | Self::ClaimVote { .. }
+            | Self::Fenced(_)
+            | Self::MoveCheck { .. }
+            | Self::MoveCheckResult { .. } => self.put_coordination_fields(put),
         }
     }
 
@@ -369,7 +373,15 @@ impl PlaceMessage {
             Self::MoveCheck { .. } | Self::MoveCheckResult { .. } => {
                 self.put_check_fields(put);
             }
-            _ => unreachable!("not a coordination message"),
+            Self::MoveRequest { .. }
+            | Self::Prepare { .. }
+            | Self::Prepared { .. }
+            | Self::Refused { .. }
+            | Self::Verified { .. }
+            | Self::VerifyFailed { .. }
+            | Self::Commit { .. }
+            | Self::Abort { .. }
+            | Self::ClaimRefused { .. } => unreachable!("encoded by put_message_fields"),
         }
     }
 
