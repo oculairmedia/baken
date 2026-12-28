@@ -31,24 +31,13 @@ impl<S: Store + 'static> Node<S> {
         expected_head: OpId,
         gate_epoch: u64,
     ) -> Result<DrainRemoval, NodeError> {
-        let op = signed_revoke.op();
-        if !matches!(&op.payload, OpPayload::Revoke { subject, .. } if *subject == member) {
-            return Ok(DrainRemoval::Conflict);
-        }
-        if op.header.issuer != self.inner.id || !op.header.parents.iter().eq([&expected_head]) {
+        if !valid_revoke(&signed_revoke, member, expected_head, self.inner.id) {
             return Ok(DrainRemoval::Conflict);
         }
         let rpc = self.inner.drain_lock(member);
         let _rpc = rpc.lock().await;
-        if self.inner.drain_head() == Some(signed_revoke.id()) {
-            return Ok(if self.inner.membership.view().is_member(&member) {
-                DrainRemoval::Conflict
-            } else {
-                DrainRemoval::AlreadyRemoved
-            });
-        }
-        if self.inner.drain_head() != Some(expected_head) {
-            return Ok(DrainRemoval::Conflict);
+        if let Some(outcome) = self.revoke_precondition(member, &signed_revoke, expected_head) {
+            return Ok(outcome);
         }
         let deadline = Instant::now() + std::time::Duration::from_secs(10);
         match self.fresh_drain_status(member, deadline).await? {
@@ -73,4 +62,31 @@ impl<S: Store + 'static> Node<S> {
             HeadInsert::Conflict => DrainRemoval::Conflict,
         })
     }
+
+    fn revoke_precondition(
+        &self,
+        member: NodeId,
+        signed_revoke: &SignedOp,
+        expected_head: OpId,
+    ) -> Option<DrainRemoval> {
+        if self.inner.drain_head() == Some(signed_revoke.id()) {
+            return Some(if self.inner.membership.view().is_member(&member) {
+                DrainRemoval::Conflict
+            } else {
+                DrainRemoval::AlreadyRemoved
+            });
+        }
+        if self.inner.drain_head() != Some(expected_head) {
+            return Some(DrainRemoval::Conflict);
+        }
+        None
+    }
+}
+
+fn valid_revoke(signed: &SignedOp, member: NodeId, expected: OpId, issuer: NodeId) -> bool {
+    let op = signed.op();
+    if !matches!(&op.payload, OpPayload::Revoke { subject, .. } if *subject == member) {
+        return false;
+    }
+    op.header.issuer == issuer && op.header.parents.iter().eq([&expected])
 }

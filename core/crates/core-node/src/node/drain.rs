@@ -132,18 +132,18 @@ impl<S: Store + 'static> Inner<S> {
         if member == self.id && state.owner.is_some() {
             return Err(io::Error::other("remote-owned self drain"));
         }
-        self.persist_drain(member, state, draining, None)
+        self.persist_drain(member, draining, None)
     }
 
     fn persist_drain(
         &self,
         member: NodeId,
-        state: GateState,
         draining: bool,
         owner: Option<NodeId>,
     ) -> io::Result<u64> {
         use std::io::Write as _;
-        if state.closed == draining && (!draining || state.owner == owner) {
+        let state = self.drain_state(member)?;
+        if state.closed == draining && state.owner == owner.filter(|_| draining) {
             return Ok(state.epoch);
         }
         let epoch = state
@@ -271,7 +271,7 @@ impl<S: Store + 'static> Inner<S> {
         if !state.permits(peer, set, owner_active) {
             return None;
         }
-        let gate_epoch = self.persist_drain(self.id, state, set, Some(peer)).ok()?;
+        let gate_epoch = self.persist_drain(self.id, set, Some(peer)).ok()?;
         let Counts {
             held,
             open,
