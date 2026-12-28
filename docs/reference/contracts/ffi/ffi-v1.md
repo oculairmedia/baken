@@ -151,7 +151,9 @@ constellation id and `parents`, the issuer's current heads (`membership_heads()`
 ## 5. Streams and cancellation
 
 - F-15 A stream is `subscribe_x(listener) -> TaskHandle`. The task runs on the node's runtime and calls the listener.
-  `TaskHandle.cancel()` aborts it: no listener call starts after `cancel` returns. Dropping the handle (Kotlin `close()`
+  `TaskHandle.cancel()` requests cancellation, not a synchronous join. A delivery already selected by the
+  runtime can still reach the listener after `cancel` returns, including a concurrent terminal notification.
+  Consumers must discard callbacks for superseded subscriptions. Dropping the handle (Kotlin `close()`
   or garbage collection) cancels too. Cancelling twice, or after the task ended, does nothing. `is_finished()` reports
   whether it ended.
 - F-16 Every stream ends when its node stops (the runtime that runs it shuts down). A broadcast stream whose listener

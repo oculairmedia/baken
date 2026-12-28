@@ -30,7 +30,7 @@ impl TaskHandle {
 
 #[uniffi::export]
 impl TaskHandle {
-    /// Ends the task. No listener call starts after this returns.
+    /// Requests cancellation. A delivery already in progress may still reach the listener.
     pub fn cancel(&self) {
         self.abort.abort();
     }
@@ -78,7 +78,7 @@ pub trait LocalPlacementsListener: Send + Sync {
     fn on_local_placements(&self, placements: Vec<crate::records::LocalPlacement>);
     /// The snapshot is no longer trustworthy. This is the last callback after a read failure.
     fn on_error(&self, error: crate::CoreError);
-    /// The node stopped. Not called after cancellation.
+    /// The node stopped. Cancellation alone does not emit this; concurrent closure can race it.
     fn on_closed(&self);
 }
 
@@ -89,7 +89,7 @@ pub trait LocalPlacementsListener: Send + Sync {
 pub trait ReplicationListener: Send + Sync {
     /// The status changed (or this is the first delivery).
     fn on_status(&self, status: Option<crate::records::ReplicationStatus>);
-    /// The stream ended because the node stopped (R-7). Not called after a cancel.
+    /// The stream ended because the node stopped (R-7). Cancellation alone does not emit this.
     fn on_closed(&self);
 }
 
