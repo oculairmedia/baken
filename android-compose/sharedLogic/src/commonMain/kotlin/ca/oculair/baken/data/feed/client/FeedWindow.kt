@@ -57,7 +57,7 @@ internal class FeedWindow {
         val projected = completeRun(fresh, returns)
         disconnected = false
         if (replaced) {
-            older = if (compacted) prefix(previous, projected) else emptyList()
+            older = if (compacted) prefix(previous, projected, fresh.lastOrNull()) else emptyList()
             disconnected = (older.lastOrNull() ?: projected.lastOrNull())?.key != previous.lastOrNull()?.key
         }
         if (older.isEmpty()) return projected
@@ -92,11 +92,24 @@ internal class FeedWindow {
         4096L + row.messagesInOrder().sumOf { 2L * it.toString().length }
     }
 
-    private fun prefix(previous: List<ChatRenderItem>, projected: List<ChatRenderItem>): List<ChatRenderItem> {
+    private fun hasSplitOverlap(tail: ChatRenderItem?): Boolean {
+        val old = split?.messagesInOrder()?.map { it.id } ?: return false
+        val ids = tail?.messagesInOrder()?.map { it.id } ?: return false
+        val surviving = old.dropWhile { it != ids.first() }
+        return surviving.size >= MIN_OVERLAP && ids.take(surviving.size) == surviving
+    }
+
+    private fun prefix(
+        previous: List<ChatRenderItem>,
+        projected: List<ChatRenderItem>,
+        tail: ChatRenderItem?,
+    ): List<ChatRenderItem> {
         // A positive base can also mean eviction. A single reused key cannot establish continuity.
         val index = previous.indexOfFirst { it.key == projected.lastOrNull()?.key }
         val overlap = index + 1
-        if (overlap < MIN_OVERLAP || previous.take(overlap).map { it.key } != projected.takeLast(overlap).map { it.key }) {
+        // A split run can establish the same overlap through two surviving message identities.
+        if (overlap < MIN_OVERLAP && !hasSplitOverlap(tail)) return emptyList()
+        if (previous.take(overlap).map { it.key } != projected.takeLast(overlap).map { it.key }) {
             return emptyList()
         }
         // An evicted approval is no longer evidence of a pending decision.
