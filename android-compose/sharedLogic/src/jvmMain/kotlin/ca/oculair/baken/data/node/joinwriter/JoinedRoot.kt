@@ -38,15 +38,17 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         check(owned)
         require(permitsJoinedGateway(url))
         require(key.isNotBlank() && key.none { it == '\r' || it == '\n' || it == '\u0000' })
-        val config = path.resolve("gateway")
-        prepareEntry(config, Files.getOwner(path), directory = false, create = true)
-        Files.writeString(config, "$url\n$key\n", WRITE, NOFOLLOW_LINKS)
+        ca.oculair.baken.data.node.core.device.savePrivate(path.resolve("gateway").toFile(), "$url\n$key\n")
     }
 
-    fun ensureGateway(url: String, key: String) {
-        if (Files.notExists(path.resolve("gateway"), NOFOLLOW_LINKS)) return installGateway(url, key)
-        val existing = environment()
-        check(existing["OPENAI_BASE_URL"] == url && existing["OPENAI_API_KEY"] == key)
+    @Synchronized
+    fun updateProfiles(profiles: JoinedProfiles?) {
+        check(owned)
+        if (profiles == null) {
+            Files.deleteIfExists(path.resolve(PROFILES))
+        } else if (!profiles.matches(profileEnvironment())) {
+            installProfiles(profiles.catalog, profiles.handles)
+        }
     }
 
     /** Publish both files together. Already running nodes keep their generation until restart. */

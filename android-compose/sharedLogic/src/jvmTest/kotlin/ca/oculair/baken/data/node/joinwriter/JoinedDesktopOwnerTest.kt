@@ -12,13 +12,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonObject
 
 class JoinedDesktopOwnerTest {
     @Test
     fun startsAndClosesWhileRunBlockingThreadIsBlocked(): Unit = kotlinx.coroutines.runBlocking {
         val active = java.util.concurrent.CountDownLatch(1)
         val stopped = java.util.concurrent.CountDownLatch(1)
-        val handle = launchJoinedOwner(this, {}) { register ->
+        val handle = launchJoinedOwner({}) { register ->
             val connection = launch { active.countDown(); kotlinx.coroutines.awaitCancellation() }
             register { connection.cancelAndJoin(); stopped.countDown() }
         }
@@ -36,11 +37,34 @@ class JoinedDesktopOwnerTest {
     @Test
     fun backgroundFailureDoesNotEscape(): Unit = kotlinx.coroutines.runBlocking {
         val reported = java.util.concurrent.CountDownLatch(1)
-        val handle = launchJoinedOwner(this, { reported.countDown() }) { error("private detail") }
+        val handle = launchJoinedOwner({ reported.countDown() }) { error("private detail") }
         try {
             assertTrue(reported.await(5, java.util.concurrent.TimeUnit.SECONDS))
         } finally {
             handle.close()
+        }
+    }
+
+    @Test
+    fun profileGenerationReuseAndGatewayRotation(): Unit {
+        val dir = Files.createTempDirectory("joined-inputs")
+        try {
+            JoinedRoot.open(dir, create = true).use { root ->
+                val catalog = JsonObject(mapOf("main" to JsonObject(emptyMap())))
+                val profiles = JoinedProfiles(catalog, mapOf("main" to "openai/first"))
+                root.updateProfiles(profiles)
+                val first = root.profileEnvironment()
+                root.updateProfiles(profiles)
+                assertEquals(first, root.profileEnvironment())
+                root.updateProfiles(JoinedProfiles(catalog, mapOf("main" to "openai/second")))
+                assertTrue(first != root.profileEnvironment())
+                root.installGateway("http://127.0.0.1:1234/v1", "first")
+                root.installGateway("http://127.0.0.1:4321/v1", "second")
+                assertEquals("second", root.environment()["OPENAI_API_KEY"])
+                assertEquals("http://127.0.0.1:4321/v1", root.environment()["OPENAI_BASE_URL"])
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
         }
     }
 
@@ -50,7 +74,7 @@ class JoinedDesktopOwnerTest {
         val directory = Files.createTempDirectory("joined-disabled").toFile()
         try {
             val unavailable = directory.resolve("missing")
-            assertNull(startJoinedDesktopOwner(this, null, unavailable, unavailable, unavailable) { messages += it })
+            assertNull(startJoinedDesktopOwner(null, { error("runtime lookup") }, { error("library lookup") }) { messages += it })
             assertFalse(unavailable.exists())
             assertEquals(emptyList(), messages)
         } finally {
@@ -80,7 +104,16 @@ class JoinedDesktopOwnerTest {
             val first = File("ordinary-core").canonicalFile
             System.setProperty(property, first.path)
             val secret = File("private-key-must-not-appear")
-            assertNull(startJoinedDesktopOwner(this, secret, File("node.exe"), secret, secret) { messages += it })
+            val reported = java.util.concurrent.CountDownLatch(1)
+            val handle = startJoinedDesktopOwner(secret, { File("node.exe") to secret }, { secret }) {
+                messages += it
+                reported.countDown()
+            }
+            try {
+                assertTrue(reported.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            } finally {
+                handle?.close()
+            }
             assertEquals(listOf("refused: core library override differs"), messages)
             assertEquals(first.path, System.getProperty(property))
         }

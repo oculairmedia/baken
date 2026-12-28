@@ -39,9 +39,13 @@ internal class JoinedOwner private constructor(
     private var closed = false
     private var closing = false
 
-    internal fun configure(scope: CoroutineScope, entry: File, gateway: List<String>): JoinedRuntimeBindings {
+    internal fun configure(
+        scope: CoroutineScope, entry: File, gateway: List<String>, profiles: JoinedProfiles?,
+    ): JoinedRuntimeBindings {
         require(gateway.size == 2)
-        root.ensureGateway(gateway[0], gateway[1])
+        root.installGateway(gateway[0], gateway[1])
+        root.updateProfiles(profiles)
+        if (profiles == null) status("no model profiles installed")
         val pins = fingerprints
         ca.oculair.baken.data.node.core.device.savePrivate(
             root.path.resolve("fingerprints").toFile(), "shell=${pins.shell}\ncore=${pins.core}\n",
