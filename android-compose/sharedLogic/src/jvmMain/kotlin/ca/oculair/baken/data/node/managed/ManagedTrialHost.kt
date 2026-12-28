@@ -64,7 +64,7 @@ public suspend fun runManagedTrialHost(
             val provisioner = ManagedPairProvisioner(enrollment, spec.root.toPath(), pair.resolve("desktop/managed").toPath())
             ManagedWriterRoot.open(spec, provisioner.authorize(host, desktop, spec)).use { owner ->
                 val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir)
-                runTrialNode(scope, pair, library, owner, runtime, enrollment.pairing, awaitStop)
+                runManagedNode(scope, dir, library, owner, runtime, enrollment.pairing, awaitStop)
                 generation.ensureActive()
                 owner.sealStopped(checkNotNull(runtime.child).toHandle())
             }
@@ -72,13 +72,13 @@ public suspend fun runManagedTrialHost(
     }
 }
 
-private suspend fun runTrialNode(
-    scope: CoroutineScope, pair: File, library: File, owner: ManagedWriterRoot,
+internal suspend fun runManagedNode(
+    scope: CoroutineScope, dir: File, library: File, owner: ManagedWriterRoot,
     runtime: TrialRuntime, pairing: IrohPairingService, awaitStop: suspend () -> Unit,
 ) {
     val writer = runtime.writer
-    val key = pair.resolve("host/shell.key")
-    val node = NodeComposition(NodeConfig(pair.resolve("host/exposure.json").path, 60_000,
+    val key = dir.resolve("shell.key")
+    val node = NodeComposition(NodeConfig(dir.resolve("exposure.json").path, 60_000,
         NodeEndpointConfig("127.0.0.1:0", key.path, IrohRelayConfig.Disabled),
         NodeAdminConfig(localBackendDir = writer.backend.path)), NodePorts(JvmAppServerHttpClients, TrialLog), scope)
     val core = AlwaysOnCore(scope, runtime, writer.store, library,
@@ -107,7 +107,7 @@ private suspend fun runTrialNode(
     }
 }
 
-private class TrialRuntime(
+internal class TrialRuntime(
     scope: CoroutineScope, val writer: ScratchWriter, owner: ManagedWriterRoot,
     private val executable: File, private val entry: File, private val dir: File,
 ) : CoreNodeRuntimeBindings() {
