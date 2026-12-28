@@ -14,7 +14,6 @@ import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.transport.iroh.DirectAppServerDialer
 import ca.oculair.baken.data.transport.iroh.IrohChannelTransport
 import ca.oculair.baken.data.transport.iroh.IrohConnectionHandle
-import ca.oculair.baken.data.transport.iroh.IrohDiagnostics
 import ca.oculair.baken.data.transport.iroh.attachedFeeds
 import ca.oculair.baken.data.transport.iroh.IrohTurnSubmission
 import ca.oculair.baken.runtime.TurnInput
@@ -35,7 +34,7 @@ internal class HolderOrigin(
     val agent: AgentId,
     private val conversation: ConversationId,
 ) {
-    private val signer = handle.pairedEndpoint?.first?.let { TransportPeerId(IrohDiagnostics.endpointIdHex(it.id())) }
+    private val signer = handle.pairedEndpoint?.first?.signer
     private val source = transport.hostNodeId?.let(::TransportPeerId)
     val receipts = signer?.let(confirmations::observe) ?: kotlinx.coroutines.flow.flowOf(emptyMap())
 
@@ -58,7 +57,7 @@ internal class HolderOrigin(
         val serverUrl = "iroh://${destination.dialAddress}"
         check(IrohServerAddress.parse(serverUrl).endpointIdHex == destination.nodeId.value)
         transport.withPairedEndpoint(primary.nodeId.value, agent.value) { endpoint, valid, _, _ ->
-            check(handle.pairedEndpoint?.first === endpoint)
+            check(handle.pairedEndpoint?.first?.endpoint === endpoint)
             fun live() = valid() && current(primary, destination)
             check(live())
             coroutineScope {

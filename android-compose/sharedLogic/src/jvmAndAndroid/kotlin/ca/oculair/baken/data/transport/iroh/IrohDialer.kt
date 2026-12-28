@@ -62,11 +62,13 @@ internal class IrohDialer(
 
     /** One engine and router for every dial of this transport, built on the first. */
     private val transportEngine by lazy { engineFactory(scope) }
-    private var hostEndpoint: Endpoint? = null
+    private var hostEndpoint: BoundEndpoint? = null
     private var hostNotebook: InboundNotebook? = null
 
     /** Bind once for the host lifetime, independently of App Server readiness. */
-    suspend fun startNotebook(): Endpoint? {
+    suspend fun startNotebook(): Endpoint? = notebookEndpoint()?.endpoint
+
+    private suspend fun notebookEndpoint(): BoundEndpoint? {
         if (notebookHandlerFactory == null) return null
         return endpointMutex.withLock {
             hostEndpoint?.let { return@withLock it }
@@ -74,6 +76,7 @@ internal class IrohDialer(
             val endpoint = bindLocalEndpoint(secretKeyStore.loadOrCreate())
             var notebook: InboundNotebook? = null
             try {
+                val bound = BoundEndpoint(endpoint)
                 val notebookScope = scope + SupervisorJob(scope.coroutineContext[Job])
                 try {
                     notebook = notebookHandlerFactory.invoke(endpoint, notebookScope)?.let { handler ->
@@ -90,13 +93,13 @@ internal class IrohDialer(
                 }
                 check(scope.isActive) { "Iroh host scope is closed" }
                 hostNotebook = notebook
-                hostEndpoint = endpoint
+                hostEndpoint = bound
                 scope.coroutineContext[Job]?.invokeOnCompletion {
                     notebook?.close()
                     runCatching { runBlocking { endpoint.shutdown() } }
                     runCatching { endpoint.close() }
                 }
-                endpoint
+                bound
             } catch (error: Throwable) {
                 notebook?.close()
                 endpoint.shutdown()
@@ -113,14 +116,15 @@ internal class IrohDialer(
     ): IrohConnectionHandle {
         val ticket = extractTicket(config, effectiveUrlOverride)
         onConnecting()
-        val sharedEndpoint = startNotebook()
-        val localEndpoint = sharedEndpoint ?: bindLocalEndpoint(secretKeyStore.loadOrCreate())
+        val sharedEndpoint = notebookEndpoint()
+        val localEndpoint = sharedEndpoint?.endpoint ?: bindLocalEndpoint(secretKeyStore.loadOrCreate())
         val ownedEndpoint = localEndpoint.takeIf { sharedEndpoint == null }
         var transport: IrohAppServerTransport? = null
         try {
             remoteSessions?.let { opener ->
+                val bound = sharedEndpoint ?: BoundEndpoint(localEndpoint)
                 val dial = opener.open(localEndpoint, ticket, config, scope)
-                return attachSession(dial, config, ticket, localEndpoint, ownedEndpoint)
+                return attachSession(dial, config, ticket, bound, ownedEndpoint)
             }
             val dialedHandle = AtomicReference<IrohConnectionHandle?>(null)
             val irohTransport = createTransport(localEndpoint, ticket, dialedHandle)
@@ -191,16 +195,17 @@ internal class IrohDialer(
             withContext(NonCancellable) { dial.close("invalid_direct_iroh_address") }
             throw failure
         }
-        return attachSession(dial, config, ticket, endpoint = null, ownedEndpoint = null)
+        return attachSession(dial, config, ticket, bound = null, ownedEndpoint = null)
     }
 
     private suspend fun attachSession(
         dial: DirectAppServerDial,
         config: IrohConnectConfig,
         ticket: String,
-        endpoint: Endpoint?,
+        bound: BoundEndpoint?,
         ownedEndpoint: Endpoint?,
     ): IrohConnectionHandle {
+        val endpoint = bound?.endpoint
         var lossWatch: Job? = null
         val attached = runCatching {
             val ended = dial.connectionState.value as? AppServerConnectionState.Failed
@@ -233,8 +238,8 @@ internal class IrohDialer(
                 attached.close(reason)
             },
         )
-        if (endpoint != null && config.token.isBlank()) {
-            handle.pairedEndpoint = dial.pairedIdentity?.let { endpoint to it }
+        if (bound != null && config.token.isBlank()) {
+            handle.pairedEndpoint = dial.pairedIdentity?.let { bound to it }
         }
         lossWatch = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             val ended = dial.connectionState.first { it is AppServerConnectionState.Failed } as AppServerConnectionState.Failed

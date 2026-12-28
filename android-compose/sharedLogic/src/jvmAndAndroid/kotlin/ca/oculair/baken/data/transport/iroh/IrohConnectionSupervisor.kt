@@ -73,7 +73,7 @@ data class IrohConnectionHandle(
     /** A borrowed local endpoint and the verified remote identity for this exact dial. */
     internal val refusedDraft = kotlinx.coroutines.flow.MutableStateFlow<IrohTurnSubmission?>(null)
 
-    internal var pairedEndpoint: Pair<computer.iroh.Endpoint, StateFlow<(() -> String?)?>>? = null
+    internal var pairedEndpoint: Pair<BoundEndpoint, StateFlow<(() -> String?)?>>? = null
 
     /** The flow the observer ingests: the test override if present, else the live transport's stream. */
     val effectiveObserverStreamFrames: kotlinx.coroutines.flow.Flow<ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame>?
