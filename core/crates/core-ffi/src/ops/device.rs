@@ -41,12 +41,7 @@ fn verify_device_chain(
     let root = op_id("genesis", &genesis)?;
     let issuer = parse_node_id(&owner)?;
     let target = parse_node_id(&core)?;
-    if envelopes.len() > 64 || envelopes.iter().map(Vec::len).sum::<usize>() > 256 * 1024 {
-        return Err(invalid());
-    }
-    if legacy_import && (revoked || envelopes.len() != 2) {
-        return Err(invalid());
-    }
+    check_envelope_limits(&envelopes, revoked, legacy_import)?;
     let mut log = MembershipLog::new(root);
     let mut head = None;
     let mut latest = None;
@@ -62,12 +57,12 @@ fn verify_device_chain(
             OpPayload::Add { subject, caps, .. } if !active && seen.insert(*subject) => {
                 // Only the original PE-4 member may have wide rights. A carrier may
                 // never accept that member as the active tip, even on first contact.
-                let wide = *caps == Preset::DesktopNode.capabilities();
-                if wide {
-                    if log.len() != 1 || (!legacy_import && envelopes.len() == 2) {
-                        return Err(invalid());
-                    }
-                } else if legacy_import || *caps != cap_set(RIGHTS) {
+                if !add_rights_allowed(
+                    caps == &Preset::DesktopNode.capabilities(),
+                    || *caps == cap_set(RIGHTS),
+                    log.len(),
+                    (legacy_import, envelopes.len()),
+                ) {
                     return Err(invalid());
                 }
                 latest = Some(*subject);
@@ -87,14 +82,55 @@ fn verify_device_chain(
     } else {
         MemberStatus::Active
     };
-    if latest != Some(target)
-        || active == revoked
-        || log.len() != envelopes.len()
-        || !evaluated.rejections.is_empty()
-        || evaluated.view.status(&target) != Some(status)
-        || (active && !legacy_import && evaluated.view.capabilities_of(&target) != &cap_set(RIGHTS))
-    {
+    if latest != Some(target) || active == revoked {
         return Err(invalid());
     }
+    if log.len() != envelopes.len() || !evaluated.rejections.is_empty() {
+        return Err(invalid());
+    }
+    if evaluated.view.status(&target) != Some(status) {
+        return Err(invalid());
+    }
+    if active && !legacy_import {
+        if evaluated.view.capabilities_of(&target) != &cap_set(RIGHTS) {
+            return Err(invalid());
+        }
+    }
     Ok(hex::encode(head.ok_or_else(invalid)?.as_bytes()))
+}
+
+fn check_envelope_limits(
+    envelopes: &[Vec<u8>],
+    revoked: bool,
+    legacy_import: bool,
+) -> Result<(), CoreError> {
+    if envelopes.len() > 64 {
+        return Err(invalid());
+    }
+    if envelopes.iter().map(Vec::len).sum::<usize>() > 256 * 1024 {
+        return Err(invalid());
+    }
+    if legacy_import && revoked {
+        return Err(invalid());
+    }
+    if legacy_import && envelopes.len() != 2 {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
+fn add_rights_allowed(
+    wide: bool,
+    narrow: impl FnOnce() -> bool,
+    applied: usize,
+    history: (bool, usize),
+) -> bool {
+    let (legacy_import, envelope_count) = history;
+    if wide {
+        if applied != 1 {
+            return false;
+        }
+        return legacy_import || envelope_count != 2;
+    }
+    !legacy_import && narrow()
 }
