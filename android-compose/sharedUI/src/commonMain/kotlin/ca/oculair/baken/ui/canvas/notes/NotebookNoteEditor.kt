@@ -135,7 +135,7 @@ private fun NoteBody(session: NotebookNoteSession, state: NotebookNoteState, mod
                 onTextLayout = { layout = it },
                 inputTransformation = remember(session) { noteInput(session) },
                 enabled = state.baseline != null,
-                label = if (compact) null else hint,
+                label = if (compact) null else { { hint() } },
                 placeholder = if (compact) hint else null,
                 colors = if (compact) OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
