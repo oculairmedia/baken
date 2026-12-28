@@ -63,12 +63,12 @@ class AgentProfileTransactionTest {
     fun replansNewConversationAndRestoresBoth(): Unit = fixture { root ->
         val txn = transaction(root)
         txn.switch(bindings)
-        write(root, EMPTY, record("a", "openai/main"))
+        write(root, NEW, record("a", "openai/main"))
         txn.switch(bindings)
-        assertEquals(record("a", "profile/main"), read(root, EMPTY))
+        assertEquals(record("a", "profile/main"), read(root, NEW))
         txn.restore()
         assertEquals(record("a", "openai/main"), read(root, AGENT))
-        assertEquals(record("a", "openai/main"), read(root, EMPTY))
+        assertEquals(record("a", "openai/main"), read(root, NEW))
     }
 
     @Test
@@ -91,9 +91,9 @@ class AgentProfileTransactionTest {
         assertEquals(record("a", "profile/other"), read(root, SECOND))
         val txn = transaction(root)
         txn.switch(bindings)
-        write(root, EMPTY, record("a", "openai/main"))
+        write(root, NEW, record("a", "openai/main"))
         txn.switch(bindings)
-        assertEquals(record("a", "profile/main"), read(root, EMPTY))
+        assertEquals(record("a", "profile/main"), read(root, NEW))
     }
 
     @Test
@@ -155,6 +155,7 @@ class AgentProfileTransactionTest {
         const val DEFAULT = "conversations/ZGVmYXVsdDph/conversation.json"
         const val SECOND = "conversations/Y29udmVyc2F0aW9uOnNlY29uZA/conversation.json"
         const val EMPTY = "conversations/Y29udmVyc2F0aW9uOmVtcHR5/conversation.json"
+        const val NEW = "conversations/Y29udmVyc2F0aW9uOm5ldw/conversation.json"
         const val FOREIGN = "conversations/ZGVmYXVsdDpi/conversation.json"
     }
 }

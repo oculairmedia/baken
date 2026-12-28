@@ -10,7 +10,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-/** The caller holds the exclusive idle writer fence; the journal lives in the private managed root. */
+/**
+ * The caller holds the exclusive idle writer fence; the journal lives in the private managed root.
+ * If a record is switched again, restore uses its last direct handle before a switch.
+ */
 internal class AgentProfileTransaction(
     root: Path,
     private val agent: AgentId,
@@ -23,18 +26,21 @@ internal class AgentProfileTransaction(
 
     fun switch(bindings: Map<String, String>, choices: Map<String, String> = emptyMap()): Unit {
         verify()
-        val edits = if (Files.notExists(journal, NOFOLLOW_LINKS)) start(bindings, choices) else readJournal()
-        require(edits.all { bindings[stringValue(it.assigned)] == stringValue(it.old) }) {
+        val previous = if (Files.notExists(journal, NOFOLLOW_LINKS)) ProfileJournal(complete = true) else readJournal()
+        val batch = if (previous.complete) start(previous, bindings, choices) else previous
+        if (batch.complete) return
+        require(batch.pending.all { bindings[stringValue(it.assigned)] == stringValue(it.old) }) {
             "Profile bindings changed since migration began; restore before replanning"
         }
-        val pending = edits.filter(::needsFinish)
+        val pending = batch.pending.filter(::needsFinish)
         pending.forEach { edit -> replaceModel(path(edit), stringValue(edit.old), edit.assigned, ::verify) }
+        writeJournal(ProfileJournal(complete = true, history = batch.restoreEdits()))
     }
 
     fun restore(): Unit {
         verify()
         if (Files.notExists(journal, NOFOLLOW_LINKS)) return
-        readJournal().forEach { edit ->
+        readJournal().restoreEdits().forEach { edit ->
             if (current(edit) == edit.assigned) replaceModel(path(edit), stringValue(edit.assigned), edit.old, ::verify)
         }
         verify()
@@ -42,13 +48,17 @@ internal class AgentProfileTransaction(
         if (AtomicJsonFile.directorySyncSupported) AtomicJsonFile.syncDirectory(journal.parent)
     }
 
-    private fun start(bindings: Map<String, String>, choices: Map<String, String>): List<ProfileEdit> {
+    private fun start(previous: ProfileJournal, bindings: Map<String, String>, choices: Map<String, String>): ProfileJournal {
         val edits = planAgentProfileEdits(backend, agent, encoded, bindings, choices)
-        if (edits.isNotEmpty()) {
-            verify()
-            AtomicJsonFile.write(journal, Json.encodeToString(EDIT_LIST, edits), requireAtomic = true)
-        }
-        return edits
+        val history = previous.history.filter { current(it) == it.assigned }
+        val batch = ProfileJournal(complete = edits.isEmpty(), history = history, pending = edits)
+        if (batch != previous) writeJournal(batch)
+        return batch
+    }
+
+    private fun writeJournal(batch: ProfileJournal) {
+        verify()
+        AtomicJsonFile.write(journal, Json.encodeToString(ProfileJournal.serializer(), batch), requireAtomic = true)
     }
 
     private fun needsFinish(edit: ProfileEdit): Boolean = when (current(edit)) {
@@ -72,12 +82,25 @@ internal class AgentProfileTransaction(
         return file
     }
 
-    private fun readJournal(): List<ProfileEdit> {
+    private fun readJournal(): ProfileJournal {
         require(Files.isRegularFile(journal, NOFOLLOW_LINKS)) { "Invalid profile undo file" }
-        return Json.decodeFromString(EDIT_LIST, Files.readString(journal))
+        val contents = Files.readString(journal)
+        if (contents.trimStart().startsWith('[')) {
+            return ProfileJournal(complete = false, pending = Json.decodeFromString(EDIT_LIST, contents))
+        }
+        return Json.decodeFromString(ProfileJournal.serializer(), contents)
     }
 
     private fun verify() = verifyIdleHolding(heldHere, busy)
+}
+
+@Serializable
+private data class ProfileJournal(
+    val complete: Boolean,
+    val history: List<ProfileEdit> = emptyList(),
+    val pending: List<ProfileEdit> = emptyList(),
+) {
+    fun restoreEdits() = (history + pending).associateBy { it.path }.values.toList()
 }
 
 @Serializable
