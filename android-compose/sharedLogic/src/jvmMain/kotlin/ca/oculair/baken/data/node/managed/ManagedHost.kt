@@ -26,7 +26,15 @@ import ca.oculair.baken.data.node.core.parsePeerAddress
 import ca.oculair.baken.data.node.core.device.JoinDenied
 import kotlinx.coroutines.runBlocking
 
-/** Separate lifecycle: no Desktop grants writer authority to this host. */
+/**
+ * Separate lifecycle: no Desktop grants writer authority to this host.
+ *
+ * After a crash, start it again with [reopen]. It recovers only when no process of the previous run is left, so run it
+ * in its own cgroup v2 service or scope; if a survivor is reported, stop that service and try again. A root whose store
+ * was never created finishes provisioning. A partly created store is refused, because nothing durable identifies it:
+ * keep that root and restore it from a backup, or provision a new one elsewhere if it is known to hold no agent. Never
+ * delete the dirty mark by hand.
+ */
 public suspend fun runManagedHost(
     scope: CoroutineScope,
     dir: File,
