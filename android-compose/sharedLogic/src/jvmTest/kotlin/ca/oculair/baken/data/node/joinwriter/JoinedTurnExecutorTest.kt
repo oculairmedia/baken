@@ -109,6 +109,30 @@ class JoinedTurnExecutorTest {
     fun approvalStopsTheReply() = fixture { f ->
         f.mark("turn-approval")
         assertEquals(listOf(HolderTurnFrame.Accepted(request.id), HolderTurnFrame.Failed(request.id, "approval needed")), f.execute())
+        assertTrue(f.backend.resolve("aborted").exists())
+    }
+
+    @Test
+    fun timeoutAbortsBeforeReportingFailure() = fixture(timeoutMs = 300) { f ->
+        f.mark("hold-turn")
+        assertEquals(HolderTurnFrame.Failed(request.id, "child turn timed out"), f.execute().last())
+        assertTrue(f.backend.resolve("aborted").exists())
+    }
+
+    @Test
+    fun lostReplyRemainsBusyUntilChildFinishes() = fixture { f ->
+        kotlinx.coroutines.coroutineScope {
+            f.mark("hold-turn")
+            val lost = async {
+                runCatching { f.session.turnExecutor.execute(request) { error("reply disconnected") } }
+            }
+            withTimeout(5_000) { while (!f.backend.resolve("submitted").exists()) delay(10) }
+            assertTrue(f.registry.serverBusy(request.agent))
+            assertFalse(lost.isCompleted)
+            f.backend.resolve("hold-turn").delete()
+            lost.await()
+            assertFalse(f.backend.resolve("aborted").exists())
+        }
     }
 
     @Test
@@ -147,7 +171,7 @@ class JoinedTurnExecutorTest {
         }
     }
 
-    private fun fixture(test: suspend (Fixture) -> Unit) {
+    private fun fixture(timeoutMs: Long = 300_000, test: suspend (Fixture) -> Unit) {
         val node = File(System.getProperty("joined.test.node", ""))
         assumeTrue("Requires Windows and -Djoined.test.node=<absolute node.exe>", node.isAbsolute && node.isFile)
         val dir = Files.createTempDirectory("joined turn test")
@@ -157,7 +181,7 @@ class JoinedTurnExecutorTest {
                 script.writeBytes(checkNotNull(javaClass.getResourceAsStream("/joined-server.cjs")).use { it.readBytes() })
                 val registry = TurnLedgerRegistry()
                 val writer = JoinedWriter("fixture", { true }, { true }, { true }) {
-                    JoinedNode(root, node, script).start(emptyMap(), registry)
+                    JoinedNode(root, node, script, timeoutMs).start(emptyMap(), registry)
                 }
                 JoinedSession(writer).use { session ->
                     session.bindPlacements(registry, claimant.hex)

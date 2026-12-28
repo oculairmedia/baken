@@ -27,8 +27,18 @@ internal class JoinedTurnExecutor(private val session: JoinedSession) : HolderEx
         emit: suspend (HolderTurnFrame) -> Unit,
     ) {
         try {
-            val frames = admission.child.runTurn(request) { emit(HolderTurnFrame.Accepted(request.id)) }
+            var linkLost = false
+            val frames = admission.child.runTurn(request) {
+                try {
+                    emit(HolderTurnFrame.Accepted(request.id))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    linkLost = true
+                }
+            }
             val terminal = store(admission.journal, frames.last())
+            if (linkLost) return
             frames.dropLast(1).forEach { emit(it) }
             emit(terminal)
         } finally {

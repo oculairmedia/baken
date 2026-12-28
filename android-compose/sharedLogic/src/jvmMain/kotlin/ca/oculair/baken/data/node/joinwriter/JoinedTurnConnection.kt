@@ -22,7 +22,10 @@ import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 
-internal class JoinedTurnConnection(private val connect: (JoinedSocket) -> CompletableFuture<WebSocket>) {
+internal class JoinedTurnConnection(
+    private val timeoutMs: Long,
+    private val connect: (JoinedSocket) -> CompletableFuture<WebSocket>,
+) {
     suspend fun run(
         request: HolderTurnFrame.Request,
         accepted: suspend () -> Unit,
@@ -33,17 +36,20 @@ internal class JoinedTurnConnection(private val connect: (JoinedSocket) -> Compl
         val socket = JoinedSocket(
             connected = { source, ws -> source.socket = ws; ws.request(1) },
             receive = { _, received ->
-                if (received.frame.runtime?.copy(actingUserId = null) == input.runtime && frames.trySend(received.frame).isFailure) frames.close()
+                val frame = received.frame
+                if (frame.runtime?.copy(actingUserId = null) == input.runtime && frames.trySend(frame).isFailure) frames.close()
             },
             lost = { frames.close() },
             sendReady = {},
         )
         return try {
-            withTimeoutOrNull(TURN_TIMEOUT_MS) {
-                val ws = connect(socket).also { socket.handshake = it }.await()
-                ws.sendText(AppServerProtocol.encodeCommand(input), true).await()
-                collectTurn(request, frames, accepted, redact)
-            } ?: request.failed("child turn timed out")
+            val ws = connect(socket).also { socket.handshake = it }.await()
+            ws.sendText(AppServerProtocol.encodeCommand(input), true).await()
+            val result = withTimeoutOrNull(timeoutMs) { collectTurn(request, frames, accepted, redact) }
+            if (result == null || result == request.failed("approval needed")) {
+                if (!abort(ws, frames, input.runtime)) return request.failed("child abort unconfirmed")
+            }
+            result ?: request.failed("child turn timed out")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -52,6 +58,20 @@ internal class JoinedTurnConnection(private val connect: (JoinedSocket) -> Compl
             frames.cancel()
             socket.close()
         }
+    }
+
+    private suspend fun abort(ws: WebSocket, frames: Channel<AppServerInboundFrame>, scope: AppServerRuntimeScope): Boolean {
+        val id = java.util.UUID.randomUUID().toString()
+        val command = AppServerCommand.AbortMessage(scope, requestId = id)
+        return withTimeoutOrNull(ABORT_TIMEOUT_MS) {
+            ws.sendText(AppServerProtocol.encodeCommand(command), true).await()
+            for (frame in frames) {
+                if (frame is AppServerInboundFrame.AbortMessageResponse && frame.requestId == id) {
+                    return@withTimeoutOrNull frame.success && frame.aborted
+                }
+            }
+            false
+        } ?: false
     }
 
     private suspend fun collectTurn(
@@ -77,7 +97,7 @@ internal class JoinedTurnConnection(private val connect: (JoinedSocket) -> Compl
 
     private companion object {
         const val FRAME_BACKLOG = 64
-        const val TURN_TIMEOUT_MS = 300_000L
+        const val ABORT_TIMEOUT_MS = 5_000L
     }
 }
 

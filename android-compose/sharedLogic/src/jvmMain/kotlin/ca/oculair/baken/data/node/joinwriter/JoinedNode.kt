@@ -13,7 +13,12 @@ import java.nio.file.Files
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
-internal class JoinedNode(private val root: JoinedRoot, private val node: File, private val entry: File) {
+internal class JoinedNode(
+    private val root: JoinedRoot,
+    private val node: File,
+    private val entry: File,
+    private val turnTimeoutMs: Long = 300_000,
+) {
     fun start(environment: Map<String, String>, registry: TurnLedgerRegistry, timeoutMs: Long = 30_000): JoinedChild {
         val port = ServerSocket().use {
             it.bind(InetSocketAddress("127.0.0.1", 0))
@@ -48,7 +53,7 @@ internal class JoinedNode(private val root: JoinedRoot, private val node: File, 
         waitReady(client, job, port, deadline)
         val uri = URI("ws://127.0.0.1:$port/ws")
         val activity = JoinedActivity(root.backend, client, uri, token, job::alive)
-        val turns = JoinedTurnConnection { listener ->
+        val turns = JoinedTurnConnection(turnTimeoutMs) { listener ->
             client.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10))
                 .header("Authorization", "Bearer $token").buildAsync(uri, listener)
         }

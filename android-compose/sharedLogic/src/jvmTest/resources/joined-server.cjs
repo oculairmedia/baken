@@ -70,6 +70,11 @@ function observe(socket) {
     fs.writeFileSync(backend(`answered-${runtime.conversation_id}`), '');
   };
   readCommands(socket, command => {
+    if (command.type === 'abort_message') {
+      fs.writeFileSync(backend('aborted'), '');
+      send('abort_message_response', command.runtime, {request_id:command.request_id, aborted:true, success:true});
+      return;
+    }
     if (command.type === 'input') {
       const {runtime, request_id} = command;
       fs.appendFileSync(backend('submitted-conversations'), `${runtime.conversation_id}\n`);
