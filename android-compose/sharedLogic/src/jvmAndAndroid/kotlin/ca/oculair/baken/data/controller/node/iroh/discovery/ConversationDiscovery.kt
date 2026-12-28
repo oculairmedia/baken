@@ -173,7 +173,7 @@ internal class ConversationDiscovery(
         }
         var malformed = 0
         val candidates = names.mapNotNull { name ->
-            conversationId(name) { malformed++ }?.let { it to File(directory, name) }
+            decodedOrNull(name, decodeId) { malformed++ }?.let { it to File(directory, name) }
         }.toMap()
         if (malformed > 0) {
             warn("conversation_discovery.invalid_names", malformed, false)
@@ -183,13 +183,6 @@ internal class ConversationDiscovery(
 
     private fun isKnown(id: String): Boolean = synchronized(known) { id in known }
 
-    private fun conversationId(name: String, onMalformed: () -> Unit): String? = try {
-        decodeId(name)
-    } catch (_: IllegalArgumentException) {
-        onMalformed()
-        null
-    }
-
     companion object {
         internal const val MAX_PER_PASS = 32
         internal const val MIN_INTERVAL_MS = 5_000L
@@ -198,4 +191,11 @@ internal class ConversationDiscovery(
         private const val RETRIEVE_GRACE_MS = 25L
         private const val FULL_RECHECK_MS = 60_000L
     }
+}
+
+private fun decodedOrNull(name: String, decodeId: (String) -> String?, onMalformed: () -> Unit): String? = try {
+    decodeId(name)
+} catch (_: IllegalArgumentException) {
+    onMalformed()
+    null
 }
