@@ -51,8 +51,8 @@ private suspend fun CoroutineScope.startConfigured(
     register(owner::close)
     runCatching {
         val (node, entry) = installation
-        val bindings = owner.configure(this, entry, settings.gateway, settings.profiles)
-        owner.start(this, node, entry, bindings, library)
+        owner.configure(settings.gateway, settings.profiles)
+        owner.start(this, node, entry, library)
     }.onFailure { owner.close() }.getOrThrow()
 }
 
@@ -66,7 +66,7 @@ internal fun launchJoinedOwner(
     val scope = CoroutineScope(job + Dispatchers.IO + handler)
     var stop: suspend () -> Unit = {}
     val startup = scope.launch { setup(scope) { stop = it } }
-    return JoinedShutdown(report) {
+    val handle = JoinedShutdown(report) {
         try {
             startup.cancelAndJoin()
             stop()
@@ -74,6 +74,7 @@ internal fun launchJoinedOwner(
             job.cancelAndJoin()
         }
     }
+    return closeJoinedOwnerOnShutdown(handle)
 }
 
 private class JoinedShutdown(log: (String) -> Unit, stop: suspend () -> Unit) : AutoCloseable {
@@ -130,3 +131,30 @@ private inline fun <T> attemptValue(log: (String) -> Unit, reason: String, block
         log("refused: $reason")
         null
     }
+
+/** The window loop may not return when shutdown starts outside Compose. */
+internal fun closeJoinedOwnerOnShutdown(owner: AutoCloseable): AutoCloseable {
+    val closeOnce = JoinedOwnerShutdown(owner)
+    val runtime = Runtime.getRuntime()
+    val hook = Thread(closeOnce, "joined-desktop-shutdown")
+    runCatching { runtime.addShutdownHook(hook) }.onFailure { closeOnce.run() }
+    return AutoCloseable {
+        // Keep the hook registered until normal close completes.
+        try {
+            closeOnce.run()
+        } finally {
+            runCatching { runtime.removeShutdownHook(hook) }
+        }
+    }
+}
+
+internal class JoinedOwnerShutdown(private val owner: AutoCloseable) : Runnable {
+    private var closed = false
+
+    @Synchronized
+    override fun run() {
+        if (closed) return
+        closed = true
+        owner.close()
+    }
+}

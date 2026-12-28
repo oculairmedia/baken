@@ -12,12 +12,14 @@ internal class JoinedRuntimeBindings(
     scope: CoroutineScope,
     private val root: JoinedRoot,
     private val entry: File,
+    private val staged: StagedJoinedRuntime,
 ) : CoreNodeRuntimeBindings() {
     override val turns = TurnLedgerRegistry()
     override fun backendDir() = root.backend.toFile()
     override fun lettaEntryPoint() = entry
     override fun launchEnvironment() = root.environment()
-    override fun patchStatusFile() = root.path.resolve("loader.status").toFile()
+    override val runtimeVersion get() = staged.packageVersion
+    override val runtimePatchSummary get() = staged.summary
     override val appServer = LocalAppServerHost(
         launcher = { _, _, _ -> error("Joined child belongs to the placement session") },
         launch = { error("Joined child belongs to the placement session") },

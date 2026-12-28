@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.appserver.observation
 
+import ca.oculair.baken.data.model.SubagentStatus
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
@@ -60,7 +61,7 @@ internal class HostActivity {
                 frame.eventSeq to ((rows as? JsonArray)?.isEmpty() != true)
             }
             is AppServerInboundFrame.UpdateSubagentState -> frame.eventSeq to frame.subagents.any {
-                (it["status"] as? JsonPrimitive)?.content?.lowercase() !in terminal
+                SubagentStatus.normalize((it["status"] as? JsonPrimitive)?.content) !in terminal
             }
             else -> return@synchronized
         }
@@ -68,4 +69,4 @@ internal class HostActivity {
     }
 }
 
-private val terminal = setOf("completed", "failed", "cancelled", "canceled")
+private val terminal = setOf(SubagentStatus.COMPLETED, SubagentStatus.FAILED, SubagentStatus.CANCELLED)
