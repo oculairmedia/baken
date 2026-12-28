@@ -30,6 +30,7 @@ public suspend fun runManagedHost(
     library: File,
     child: File,
     entry: File,
+    bind: ManagedHostBind? = null,
     runControl: suspend (suspend (String) -> String) -> Unit,
 ): Unit = coroutineScope {
     check(!EmbeddedNodePolicy.desktopExplicitlyOff(System.getProperty("baken.coreNode") ?: System.getenv("BAKEN_CORE_NODE")))
@@ -60,7 +61,7 @@ public suspend fun runManagedHost(
         val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
         val join = ManagedJoinService(this)
         lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
-        runManagedNode(scope, dir, library, owner, runtime, pairing, {}, join, control = { running, ticket ->
+        runManagedNode(scope, dir, library, owner, runtime, pairing, {}, join, bind, control = { running, ticket ->
             val commands = ManagedDeviceControl(generation, running.startedHandle(), connection = {
                 listOf("shellPin=$shell", "corePin=$core", "genesis=${genesis.opId}", "ticket=${ticket()}",
                     "coreAddress=${checkNotNull(running.peerText())}")

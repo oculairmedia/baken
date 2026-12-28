@@ -249,7 +249,7 @@ private class HostLaunch(
                 directory,
                 BakenCoreNative(
                     CoreNodeSpec(NodeClass.ALWAYS_ON, "headless", 1u, signals, runtime),
-                    bindAddress = if (network?.joinedLoopback == true) "127.0.0.1:0" else network?.bind ?: "127.0.0.1:0",
+                    bindAddress = if (network?.joinedLoopback == true) "127.0.0.1:0" else network?.managedBind ?: network?.bind ?: "127.0.0.1:0",
                     locateLibrary = { library.takeIf(File::isFile) },
                     relays = if (network?.directOnly == true) listOf("none") else emptyList(),
                     bootstrap = network?.membership,

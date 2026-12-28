@@ -1,5 +1,6 @@
 package ca.oculair.baken.cli.commands.runtime
 
+import ca.oculair.baken.data.node.managed.ManagedHostBind
 import ca.oculair.baken.data.node.managed.runManagedHost
 import ca.oculair.baken.util.Telemetry
 import com.github.ajalt.clikt.core.CliktCommand
@@ -8,6 +9,7 @@ import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.types.choice
+import com.github.ajalt.clikt.parameters.types.int
 import java.io.File
 import java.io.InputStream
 import kotlin.concurrent.thread
@@ -23,6 +25,10 @@ internal class ManagedHostCommand : CliktCommand(name = "app-server-managed-host
     private val node by option("--node").required()
     private val entry by option("--entry").required()
 
+    private val bind by option("--bind")
+    private val shellPort by option("--shell-port").int()
+    private val corePort by option("--core-port").int()
+
     override fun help(context: Context) = "Run a managed test server with private input and output pipes."
 
     override fun run() {
@@ -30,11 +36,16 @@ internal class ManagedHostCommand : CliktCommand(name = "app-server-managed-host
         val previous = console.get()
         console.set(false)
         try {
+            val address = bind
+            val shell = shellPort
+            val core = corePort
+            val binding = if (address == null && shell == null && core == null) null
+                else ManagedHostBind(requireNotNull(address), requireNotNull(shell), requireNotNull(core))
             requireInstallerPipe(0)
             requireInstallerPipe(1)
             runBlocking(Dispatchers.IO) {
                 try {
-                    runManagedHost(this, File(dir), mode == "reopen", File(library), File(node), File(entry)) { answer ->
+                    runManagedHost(this, File(dir), mode == "reopen", File(library), File(node), File(entry), binding) { answer ->
                         runManagedHostPipe(System.`in`, { System.out.println(it); System.out.flush() }, answer)
                     }
                 } finally {

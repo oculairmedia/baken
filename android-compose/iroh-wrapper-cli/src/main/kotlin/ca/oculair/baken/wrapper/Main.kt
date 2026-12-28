@@ -70,7 +70,9 @@ object Main {
                 return
             }
             // Before any command opens host state: data from before the rebrand moves into ~/.baken once.
-            if (args.first() !in setOf("app-server-managed-trial-v1", "managed-pair-install-v1", "managed-pair-host-v1", "managed-pair-desktop-v1")) {
+            val privateCommands = setOf("app-server-managed-host", "app-server-managed-trial-v1",
+                "managed-pair-install-v1", "managed-pair-host-v1", "managed-pair-desktop-v1")
+            if (args.first() !in privateCommands) {
                 ca.oculair.baken.data.bakenhome.BakenHomeMigration.runAtStartup()
             }
             buildIrohWrapperCli().main(args)
