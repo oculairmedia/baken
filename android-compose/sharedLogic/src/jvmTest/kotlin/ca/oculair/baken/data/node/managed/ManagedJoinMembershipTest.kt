@@ -144,13 +144,13 @@ internal class ManagedJoinMembershipTest {
     @Test
     fun privateControlRequiresMatchingConfirmationAndKeepsRunningOnRefusals(): Unit = trial {
         val host = open()
-        val peer = JoiningDevice.create(root.resolve("desktop").apply { mkdir() }, owner, genesis.opId).pins
+        var peerCore: String? = null
         val node = object : ca.oculair.baken.data.node.core.CoreNodeHandle by
             ca.oculair.baken.data.node.scratch.unusedCore() {
             override suspend fun membershipHeads() = core.heads()
             override suspend fun localPlacements() = emptyList<ca.oculair.baken.core.ffi.LocalPlacement>()
             override suspend fun membership() = ca.oculair.baken.core.ffi.MembershipView(genesis.opId, null, false,
-                core.heads(), listOf(owner.core, peer.core).take(if (includePeer) 2 else 1).map {
+                core.heads(), listOfNotNull(owner.core, peerCore.takeIf { includePeer }).map {
                     ca.oculair.baken.core.ffi.Member(it, ca.oculair.baken.core.ffi.MemberStatus.ACTIVE, null, null, emptyList())
                 })
             var includePeer = false
@@ -164,6 +164,9 @@ internal class ManagedJoinMembershipTest {
             val before = host.snapshot()
             assertEquals("ticket=public-ticket\n# Supply your own profilesFile and gatewayFile\nok", control.answer("identity"))
             assertEquals(before, host.snapshot())
+            val desktop = desktop()
+            val peer = desktop.pins
+            peerCore = peer.core
             val fingerprints = "${peer.shell} ${peer.core}"
             assertTrue(control.answer("offer $fingerprints").endsWith("\nok"))
             val initial = host.snapshot()
@@ -176,9 +179,49 @@ internal class ManagedJoinMembershipTest {
             assertEquals("Device may join now\nok", answer)
             val secret = host.secret(host.snapshot().generation, peer.shell)
             assertTrue(secret !in answer && secret !in control.answer("status"))
+            val generation = host.snapshot().generation
+            host.redeem(generation, peer.shell, secret)
+            host.pin(generation, peer.shell, desktop.binding(owner.shell), deviceRights)
+            host.ensureAdd(generation)
+            host.commit(generation)
+            assertEquals("COMMITTED", host.snapshot().phase.name)
             node.includePeer = true
             assertEquals("refused: target_not_ready", control.answer("move agent-123 ${peer.core.take(8)}"))
         }
+    }
+
+    @Test
+    fun preOfferConnectionCloseIsRetryableOnBothEnds(): Unit = trial {
+        val desktop = desktop()
+        val host = open()
+        runBlocking {
+            val service = ManagedJoinService(this)
+            try {
+                service.start(host)
+                assertTrue(!service.handlers.first().authorize(
+                    ca.oculair.baken.data.transport.identity.TransportPeerId(desktop.pins.shell),
+                ))
+                val server = ClosedJoinChannel(desktop.pins.shell)
+                val client = ClosedJoinChannel(owner.shell)
+                assertEquals("EXPIRED", ca.oculair.baken.data.node.devicejoin.serveDeviceJoin(
+                    server, desktop.pins.shell, null, deviceRights, host,
+                ))
+                assertEquals("PENDING", ca.oculair.baken.data.node.devicejoin.connectDeviceJoin(
+                    client, owner.shell, desktop, {}, {},
+                ))
+            } finally {
+                service.shutdown()
+            }
+        }
+    }
+
+    private class ClosedJoinChannel(override val peer: String) : ca.oculair.baken.data.node.carrier.DeviceJoinChannel {
+        override val protocol = DEVICE_JOIN
+        override suspend fun readFrame(limit: Int): String? = null
+        override suspend fun writeFrame(text: String, limit: Int) = error("Closed channel")
+        override suspend fun finish() = Unit
+        override suspend fun awaitClosed(): Unit = awaitCancellation()
+        override fun close() = Unit
     }
 
     private fun trial(test: Trial.() -> Unit) {
