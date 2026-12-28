@@ -28,6 +28,7 @@ internal class JoinedOwner private constructor(
     private val server: JoinedServer,
     private val store: JoinedOwnerStore,
     private val device: JoiningDevice,
+    private val status: (String) -> Unit,
 ) {
     val fingerprints get() = device.pins
     @Volatile var outcome: String? = null
@@ -37,6 +38,17 @@ internal class JoinedOwner private constructor(
     private var runtime: JoinedOwnerRuntime? = null
     private var closed = false
     private var closing = false
+
+    internal fun configure(scope: CoroutineScope, entry: File, gateway: List<String>): JoinedRuntimeBindings {
+        require(gateway.size == 2)
+        root.ensureGateway(gateway[0], gateway[1])
+        val pins = fingerprints
+        ca.oculair.baken.data.node.core.device.savePrivate(
+            root.path.resolve("fingerprints").toFile(), "shell=${pins.shell}\ncore=${pins.core}\n",
+        )
+        status("waiting for confirmation")
+        return JoinedRuntimeBindings(scope, root, entry)
+    }
 
     /** Set [newOffer] only after reconciling the old offer and confirming a fresh host offer. */
     suspend fun start(
@@ -96,6 +108,7 @@ internal class JoinedOwner private constructor(
 
     private suspend fun runConnection(scope: CoroutineScope, desktop: JoinedOwnerRuntime, dial: JoinedDial) {
         var started = false
+        var connected = false
         val joined = JoinedConnection(device, server.pins.shell, dial, store::nextProtocol) {
             local("Joined folder problem", store::beforeRedeem)
         }
@@ -105,9 +118,18 @@ internal class JoinedOwner private constructor(
                     local("Joined folder problem") { device.committed(root.path.resolve("device").toFile()) }
                     local("Core failed to start") { desktop.start(scope, device) }
                     started = true
+                    status("joined")
                 }
-            }, onActive = { local("Runtime refused", desktop::active) }, onClose = {
-                if (started) local("Runtime refused", desktop::disconnected)
+            }, onActive = {
+                local("Runtime refused", desktop::active)
+                connected = true
+                status("connected")
+            }, onClose = {
+                if (connected) {
+                    connected = false
+                    local("Runtime refused", desktop::disconnected)
+                    status("disconnected")
+                }
             })
         }
     }
@@ -117,7 +139,10 @@ internal class JoinedOwner private constructor(
             if (error !is Exception || error is CancellationException) throw error
             if (error is LocalJoinFailure) error.message else failureText("Joined connection failed", error)
         }
-        if (result != null) outcome = result
+        if (result != null) {
+            outcome = result
+            status("refused: $result")
+        }
     }
 
     /** A failed runtime shutdown retains the root lock. Call close again to retry shutdown. */
@@ -131,12 +156,13 @@ internal class JoinedOwner private constructor(
                 local("Runtime refused") { runtime?.close() }
                 local("Joined folder problem", root::close)
                 closed = true
+                status("stopped")
             }
         }
     }
 
     companion object {
-        fun open(home: Path, server: JoinedServer? = null): JoinedOwner {
+        fun open(home: Path, server: JoinedServer? = null, status: (String) -> Unit = {}): JoinedOwner {
             server?.validate()
             val create = Files.notExists(home.resolve(".baken-joined"))
             check(!create || server != null) { "Joined server configuration required" }
@@ -144,7 +170,7 @@ internal class JoinedOwner private constructor(
             return runCatching {
                 val store = JoinedOwnerStore(root)
                 val (saved, device) = store.open(server)
-                JoinedOwner(root, saved, store, device)
+                JoinedOwner(root, saved, store, device, status)
             }.getOrElse { error ->
                 root.close()
                 if (error !is Exception) throw error
@@ -168,7 +194,7 @@ private class DesktopRuntime(
     override suspend fun close() = desktop.close(releaseRoot = false)
 }
 
-private class LocalJoinFailure(message: String) : IllegalStateException(message)
+internal class LocalJoinFailure(message: String) : IllegalStateException(message)
 
 private fun failureText(stage: String, error: Exception) = "$stage (${error.javaClass.simpleName})"
 

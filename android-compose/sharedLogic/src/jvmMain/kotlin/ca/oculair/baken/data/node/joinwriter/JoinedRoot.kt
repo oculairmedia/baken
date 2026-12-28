@@ -43,6 +43,12 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         Files.writeString(config, "$url\n$key\n", WRITE, NOFOLLOW_LINKS)
     }
 
+    fun ensureGateway(url: String, key: String) {
+        if (Files.notExists(path.resolve("gateway"), NOFOLLOW_LINKS)) return installGateway(url, key)
+        val existing = environment()
+        check(existing["OPENAI_BASE_URL"] == url && existing["OPENAI_API_KEY"] == key)
+    }
+
     /** Publish both files together. Already running nodes keep their generation until restart. */
     @Synchronized
     fun installProfiles(catalog: JsonObject, handles: Map<String, String>) {
@@ -184,4 +190,9 @@ private fun verify(file: Path, user: UserPrincipal, directory: Boolean) {
     } else {
         check(mode(directory).containsAll(Files.getPosixFilePermissions(file, NOFOLLOW_LINKS)))
     }
+}
+
+internal fun verifyJoinedInput(file: Path) {
+    val user = file.fileSystem.userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
+    verify(file, user, directory = false)
 }
