@@ -220,9 +220,6 @@ impl<S: Store + 'static> SessionHandler<S> {
                 Err(error) => ControlFrame::Error(ErrorFrame::parse_failure(error.diagnostic())),
                 Ok(ControlFrame::Auth(auth)) => {
                     let response = authenticate_session(&accepted, auth);
-                    if response.success && !authenticated {
-                        self.inner.learn_addr(accepted.link.as_ref());
-                    }
                     authenticated = response.success;
                     ControlFrame::AuthResponse(response)
                 }
@@ -255,6 +252,7 @@ impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
         let VerifiedPeer::Node(id) = accepted.link.remote() else {
             return self.control(accepted).await;
         };
+        self.inner.learn_addr(accepted.link.as_ref());
         // A blocked reader or writer must not keep a revoked session alive.
         let mut members = self.inner.membership.subscribe();
         let link = Arc::clone(&accepted.link);
