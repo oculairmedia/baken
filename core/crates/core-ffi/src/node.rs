@@ -898,6 +898,21 @@ impl CoreNode {
         Ok(epoch.n)
     }
 
+    /// Ask the current holder to move the agent here, and return the observed active epoch.
+    /// The target must be this node. A running turn is not interrupted. Cancellation or timeout
+    /// stops the wait, not the move; the move may still happen.
+    ///
+    /// # Errors
+    /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`], [`CoreError::Refused`] for
+    /// a locally detected refusal, [`CoreError::HolderNotReachable`] when delivery fails,
+    /// or [`CoreError::MoveRequestTimedOut`] when delivery succeeds but no move is observed.
+    pub async fn request_move(&self, agent_id: String, target: String) -> Result<u64, CoreError> {
+        let running = self.current()?;
+        let target = parse_node_id(&target)?;
+        let agent = AgentId::new(agent_id);
+        Ok(hop(&running.runtime, running.node.request_move(&agent, target)).await??)
+    }
+
     /// The read-only move check of `agent_id` against each of `targets` (placement-v1 A2), in order. Only the holder
     /// asks, and only members it sees online with `node.execute` and `store`; the others read unanswered with nothing
     /// sent. Returns within about 2 s. It changes nothing on either node.
