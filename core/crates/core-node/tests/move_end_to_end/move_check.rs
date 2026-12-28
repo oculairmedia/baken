@@ -323,12 +323,34 @@ async fn move_request_cannot_name_a_different_target() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn unreachable_holder_is_reported_at_the_request_deadline() {
+async fn failed_dial_returns_before_the_request_deadline() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, network) = holder_and_member(temp.path()).await;
+    network.stop(&a.node.id());
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        b.node.request_move(&agent, b.node.id()),
+    )
+    .await
+    .expect("definitive failure returns early");
+    assert_eq!(result, Err(core_node::NodeError::HolderNotReachable));
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn observed_request_without_a_move_waits_until_the_deadline() {
     use core_proto::bcbor::Value as Cbor;
     let temp = tempfile::tempdir().expect("tempdir");
     let policy = Cbor::Map(std::collections::BTreeMap::from([(8, Cbor::Uint(100))]));
     let (a, b, agent, network) = holder_and_member_with_policy(temp.path(), Some(policy)).await;
-    network.serve(a.node.id(), Protocols::builder().build());
+    let recorder = Recorder::default();
+    network.serve(
+        a.node.id(),
+        Protocols::builder()
+            .accept_stream(PLACE_ALPN, recorder.clone())
+            .build(),
+    );
     let started = std::time::Instant::now();
     let result = tokio::time::timeout(
         Duration::from_secs(15),
@@ -336,8 +358,16 @@ async fn unreachable_holder_is_reported_at_the_request_deadline() {
     )
     .await
     .expect("request bounded by deadline");
-    assert_eq!(result, Err(core_node::NodeError::HolderNotReachable));
+    assert_eq!(result, Err(core_node::NodeError::MoveRequestTimedOut));
     assert!(started.elapsed() >= Duration::from_millis(10_100));
+    assert!(
+        recorder
+            .0
+            .lock()
+            .expect("frames")
+            .iter()
+            .any(|message| matches!(message, PlaceMessage::MoveRequest { .. }))
+    );
     a.node.shutdown().await;
     b.node.shutdown().await;
 }

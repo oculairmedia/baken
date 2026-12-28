@@ -82,7 +82,7 @@ pub enum NodeError {
     /// The catalog failed (the reason).
     #[error("catalog: {0}")]
     Catalog(String),
-    /// The placement stream to the holder could not deliver the request.
+    /// No placement stream to the holder could be opened.
     #[error("move request holder not reachable")]
     HolderNotReachable,
     /// No target epoch was observed before the deadline; the move may still happen.

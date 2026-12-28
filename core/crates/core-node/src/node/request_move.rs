@@ -12,7 +12,7 @@ impl<S: Store + 'static> Node<S> {
     ///
     /// # Errors
     /// Returns a locally detectable refusal, a store error, `HolderNotReachable` if
-    /// delivery failed, or `MoveRequestTimedOut` if no target epoch was observed.
+    /// the holder could not be dialed, or `MoveRequestTimedOut` if no target epoch was observed.
     pub fn request_move(
         &self,
         agent: &core_proto::AgentId,
@@ -55,20 +55,24 @@ impl<S: Store + 'static> super::Inner<S> {
             .quiesce_timeout_ms
             .saturating_add(PREPARE_TIMEOUT_MS);
         let deadline = Instant::now() + Duration::from_millis(budget);
-        let delivered = if record.may_append(&holder) {
+        if record.may_append(&holder) {
             let body = wire::encode_place(&PlaceMessage::MoveRequest { log_id, target });
             let addr = self.addr(holder);
-            timeout_at(
-                deadline,
-                wire::send_one(&*self.carrier, &addr, wire::PLACE_ALPN, body),
+            let send_deadline =
+                deadline.min(Instant::now() + Duration::from_millis(PREPARE_TIMEOUT_MS));
+            let link = timeout_at(
+                send_deadline,
+                self.carrier.dial_stream(&addr, wire::PLACE_ALPN),
             )
             .await
-            .is_ok_and(|result| result.is_ok())
-        } else if record.holder() == Some(target) {
-            true // A prior move has sealed to us but has not opened yet.
-        } else {
+            .ok()
+            .and_then(Result::ok)
+            .ok_or(NodeError::HolderNotReachable)?;
+            // Once a write is attempted, an error does not prove the peer missed the frame.
+            let _ = timeout_at(send_deadline, wire::exchange_on_stream(link.stream, body)).await;
+        } else if record.holder() != Some(target) {
             return Err(NodeError::Refused("not_holder".into()));
-        };
+        }
         loop {
             if let Some(current) = self.record(log_id)?
                 && current.may_append(&target)
@@ -77,11 +81,7 @@ impl<S: Store + 'static> super::Inner<S> {
             }
             let now = Instant::now();
             if now >= deadline {
-                return Err(if delivered {
-                    NodeError::MoveRequestTimedOut
-                } else {
-                    NodeError::HolderNotReachable
-                });
+                return Err(NodeError::MoveRequestTimedOut);
             }
             sleep_until(deadline.min(now + OBSERVATION_INTERVAL)).await;
         }
