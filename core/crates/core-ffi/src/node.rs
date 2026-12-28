@@ -904,8 +904,8 @@ impl CoreNode {
     ///
     /// # Errors
     /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`], [`CoreError::Refused`] for
-    /// a locally detected refusal, [`CoreError::HolderNotReachable`] when delivery fails,
-    /// or [`CoreError::MoveRequestTimedOut`] when delivery succeeds but no move is observed.
+    /// a locally detected refusal, [`CoreError::HolderNotReachable`] when the holder cannot be dialed,
+    /// or [`CoreError::MoveRequestTimedOut`] when a send was attempted but no move is observed.
     pub async fn request_move(&self, agent_id: String, target: String) -> Result<u64, CoreError> {
         let running = self.current()?;
         let target = parse_node_id(&target)?;
