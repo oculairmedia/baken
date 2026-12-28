@@ -54,8 +54,16 @@ internal class ScratchWriter private constructor(
     fun childEnvironment(directory: File): Map<String, String> {
         verifyBackend(directory)
         check(bound.get() && spawned.compareAndSet(false, true)) { "Scratch launch requires one owned child" }
-        return mapOf("BAKEN_SCRATCH_CRON_SESSION" to generation.value)
+        return sessionEnvironment()
     }
+
+    fun joinedChildEnvironment(directory: File): Map<String, String> {
+        verifyBackend(directory)
+        check(verifyOwner != null && bound.get()) { "Joined launch requires a pinned owner" }
+        return sessionEnvironment()
+    }
+
+    private fun sessionEnvironment() = mapOf("BAKEN_SCRATCH_CRON_SESSION" to generation.value)
 
     fun verifyBackend(directory: File) {
         verifyOwner?.invoke()
