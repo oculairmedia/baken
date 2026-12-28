@@ -24,6 +24,14 @@ use crate::layout::{self, PathClass, classify};
 
 mod durability;
 
+/// Flush a recovery directory with the same platform barrier as installation.
+///
+/// # Errors
+/// Returns the platform open or sync error.
+pub fn sync_directory(path: &Path) -> std::io::Result<()> {
+    durability::sync(path)
+}
+
 /// A materialized store, read back from disk.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Materialized {
@@ -473,10 +481,12 @@ fn publish_marker(
     write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     let dir = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+    let dir = crate::native::directory(dir)?;
+    let destination = dir.join(path.file_name().ok_or(io::ErrorKind::InvalidInput)?);
     let mut temporary = tempfile::NamedTempFile::new_in(dir)?;
     write(temporary.as_file_mut())?;
     temporary.as_file().sync_all()?;
-    match temporary.persist_noclobber(path) {
+    match temporary.persist_noclobber(destination) {
         Ok(_) => Ok(()),
         Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {
             if durability::marker_exists(path)? {
@@ -541,6 +551,7 @@ fn publish_copy(
     let mut source = File::open(from)?;
     let expected = source.metadata()?;
     let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let parent = crate::native::directory(parent)?;
     // On Windows, tempfile marks a new file temporary and persist resets its read-only bit.
     // Use an ordinary exclusive handle there so rename preserves the staged permissions.
     #[cfg(windows)]

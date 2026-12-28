@@ -74,7 +74,7 @@ impl<S: Store + 'static> Actor<S> {
     ) -> Result<(), NodeError> {
         // A live move can reach installation without a restart probe. Capture any
         // inventory that arrives during the install, attach or failed detach.
-        self.inner.startup.watch(self.log_id, self.now());
+        self.inner.watch_recovery(self.log_id, self.now());
         // A live takeover can overtake a parked retry for an earlier epoch.
         // Keep its inventory bounds, but retire the old retry before any install
         // or attach. It must never restart the new writer after a failed detach.
@@ -82,16 +82,31 @@ impl<S: Store + 'static> Actor<S> {
             old.retry = None;
             old
         });
+        let started = std::time::Instant::now();
+        let node = self.inner.id.to_hex();
+        let agent = self.agent.as_ref().map(|id| id.as_str().to_owned());
+        eprintln!(
+            "{}",
+            serde_json::json!({"event":"install_start","node":node,"agent_id":agent,"prepared":prepared.is_some()})
+        );
         let result = self
             .install_and_start(prepared, probe.or(superseded.as_ref()))
             .await;
+        eprintln!(
+            "{}",
+            serde_json::json!({
+                "event": "install_end", "node": node, "agent_id": agent,
+                "elapsed_ms": started.elapsed().as_millis(), "ok": result.is_ok(),
+                "awaiting_blob": self.awaiting_install_blob,
+            })
+        );
         self.end_watch_unless_retrying();
         result
     }
 
     fn end_watch_unless_retrying(&self) {
         if self.probe.is_none() && !self.awaiting_install_blob {
-            self.inner.startup.done(self.log_id);
+            self.inner.finish_recovery(self.log_id);
         }
     }
 
@@ -103,18 +118,36 @@ impl<S: Store + 'static> Actor<S> {
         let staging = self.staging_dir();
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
-        self.awaiting_install_blob = false;
+        self.set_install_wait(false);
+        self.keep_late_writes().await?;
         let subagents = self.subagents.clone();
+        let queued = std::time::Instant::now();
         let installed = self
             .inner
             .backend_jobs
             .spawn(move || {
-                target_projection::install_pending(&inner, log_id, &staging, prepared, &subagents)
+                let started = std::time::Instant::now();
+                let node = inner.id.to_hex();
+                let log = hex::encode(log_id.as_bytes());
+                let event = serde_json::json!({
+                    "event": "backend_install_start", "node": node, "log": log,
+                    "queue_ms": queued.elapsed().as_millis(),
+                });
+                eprintln!("{event}");
+                let result = target_projection::install_pending(
+                    &inner, log_id, &staging, prepared, &subagents,
+                );
+                let event = serde_json::json!({
+                    "event": "backend_install_end", "node": node, "log": log,
+                    "elapsed_ms": started.elapsed().as_millis(), "ok": result.is_ok(),
+                });
+                eprintln!("{event}");
+                result
             })?
             .await
             .map_err(|_| NodeError::Stopped)??;
         if !installed {
-            self.awaiting_install_blob = true;
+            self.set_install_wait(true);
             return Err(NodeError::Refused("install awaiting payload".into()));
         }
         self.start_installed(probe).await
@@ -174,6 +207,13 @@ impl<S: Store + 'static> Actor<S> {
             return;
         };
         let me = self.me();
+        // Resume placement first. Background recovery runs after startup on an actor
+        // tick; installation always performs its own synchronous check.
+        if record.epoch.claimant != me
+            || matches!(record.state, core_store::PlacementState::SealedTo(_))
+        {
+            self.late_retry_ms = Some(self.now().saturating_add(500));
+        }
         match recover_source(&record, &me) {
             SourceRecovery::ResendCommit { to, seal } => {
                 self.resend_commit(&record, to, seal).await;
@@ -228,7 +268,7 @@ impl<S: Store + 'static> Actor<S> {
 
     fn probe_with_retry(&mut self, retry: Option<StartRetry>) {
         let now = self.now();
-        let started_ms = self.inner.startup.watch(self.log_id, now);
+        let started_ms = self.inner.watch_recovery(self.log_id, now);
         let window = u64::try_from(self.inner.config.startup_probe.as_millis()).unwrap_or(u64::MAX);
         self.probe = Some(Probe {
             started_ms,
@@ -322,7 +362,7 @@ impl<S: Store + 'static> Actor<S> {
 
     fn retire_retry(&mut self, record: &PlacementRecord) {
         self.probe = None;
-        self.inner.startup.done(self.log_id);
+        self.inner.finish_recovery(self.log_id);
         if record.may_append(&self.me())
             || matches!(
                 recover_target(record, &self.me()),

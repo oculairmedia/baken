@@ -30,6 +30,7 @@ pub(super) fn dirty_conversation(path: &str) -> Option<&str> {
 pub(super) struct Walker {
     root: PathBuf,
     owners: BTreeMap<String, String>,
+    pub(super) incomplete: bool,
 }
 
 impl Walker {
@@ -37,6 +38,7 @@ impl Walker {
         Self {
             root,
             owners: BTreeMap::new(),
+            incomplete: false,
         }
     }
 
@@ -45,12 +47,15 @@ impl Walker {
     pub(super) fn walk(&mut self, scope: &BTreeSet<String>) -> Walk {
         // Conversation records can change owners or become agent-free between scans.
         self.owners.clear();
+        self.incomplete = false;
         let mut walk = Walk::default();
         let records = scope.iter().map(|agent| layout::agent_record_path(agent));
         let settings = scope.iter().flat_map(|agent| layout::settings_paths(agent));
         for path in records.chain(settings) {
-            if layout::to_native(&self.root, &path).is_file() && !walk.files.contains(&path) {
-                walk.files.push(path);
+            match layout::to_native(&self.root, &path).metadata() {
+                Ok(meta) if meta.is_file() && !walk.files.contains(&path) => walk.files.push(path),
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => self.incomplete = true,
+                _ => {}
             }
         }
         self.walk_dir("", scope, &mut walk);
@@ -68,6 +73,7 @@ impl Walker {
             return Ok(walk);
         }
         self.owners.clear();
+        self.incomplete = false;
         for dir in dirs {
             let relative = format!("{CONVERSATIONS_DIR}/{dir}");
             match parent.join(dir).symlink_metadata() {
@@ -116,25 +122,35 @@ impl Walker {
 
     /// The entries of `dir` as backend-relative paths, sorted, each with whether it is a
     /// directory. An unreadable directory has none.
-    fn children(&self, dir: &str) -> Vec<(String, bool)> {
+    fn children(&mut self, dir: &str) -> Vec<(String, bool)> {
         let native = if dir.is_empty() {
             self.root.clone()
         } else {
             layout::to_native(&self.root, dir)
         };
         let Ok(entries) = std::fs::read_dir(&native) else {
+            self.incomplete = true;
             return Vec::new();
         };
         let mut children: Vec<(String, bool)> = entries
-            .flatten()
-            .map(|entry| {
+            .filter_map(|entry| {
+                let Ok(entry) = entry else {
+                    self.incomplete = true;
+                    return None;
+                };
                 let name = entry.file_name().to_string_lossy().into_owned();
                 let path = if dir.is_empty() {
                     name
                 } else {
                     format!("{dir}/{name}")
                 };
-                (path, entry.file_type().is_ok_and(|kind| kind.is_dir()))
+                let directory = if let Ok(kind) = entry.file_type() {
+                    kind.is_dir()
+                } else {
+                    self.incomplete = true;
+                    false
+                };
+                Some((path, directory))
             })
             .collect();
         children.sort();
@@ -177,8 +193,13 @@ impl Walker {
             .join(CONVERSATIONS_DIR)
             .join(dir)
             .join("conversation.json");
-        let Owner::Agent(owner) = read_owner(&record) else {
-            return None;
+        let owner = match try_owner(&record) {
+            Ok(Owner::Agent(owner)) => owner,
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                self.incomplete = true;
+                return None;
+            }
+            _ => return None,
         };
         self.owners.insert(dir.to_owned(), owner.clone());
         Some(owner)
@@ -208,23 +229,26 @@ enum Owner {
 }
 
 fn read_owner(record: &Path) -> Owner {
-    if !record.symlink_metadata().is_ok_and(|meta| meta.is_file()) {
-        return Owner::Unknown;
+    try_owner(record).unwrap_or(Owner::Unknown)
+}
+
+fn try_owner(record: &Path) -> std::io::Result<Owner> {
+    if !record.symlink_metadata()?.is_file() {
+        return Ok(Owner::Unknown);
     }
-    let Some(record) = std::fs::read(record)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-    else {
-        return Owner::Unknown;
+    let Ok(record) = serde_json::from_slice::<Value>(&std::fs::read(record)?) else {
+        return Ok(Owner::Unknown);
     };
-    match ["agent_id", "agentId"]
-        .iter()
-        .find_map(|key| record.get(key).and_then(Value::as_str))
-    {
-        Some(id) if !id.trim().is_empty() => Owner::Agent(id.to_owned()),
-        None if record.get("agent_free") == Some(&Value::Bool(true)) => Owner::AgentFree,
-        _ => Owner::Unknown,
-    }
+    Ok(
+        match ["agent_id", "agentId"]
+            .iter()
+            .find_map(|key| record.get(key).and_then(Value::as_str))
+        {
+            Some(id) if !id.trim().is_empty() => Owner::Agent(id.to_owned()),
+            None if record.get("agent_free") == Some(&Value::Bool(true)) => Owner::AgentFree,
+            _ => Owner::Unknown,
+        },
+    )
 }
 
 /// Backend-wide orphan findings in path order. Explicitly agent-free records remain node-local.

@@ -53,6 +53,11 @@ impl<S: Store + 'static> Node<S> {
             epoch_n: record.epoch.n,
             local_tip_seq: record.tip.seq,
             behind,
+            late_write_scan_failed: self.inner.replication.late_failure(record.log_id),
+            late_write_folders: crate::actor::late::folders(
+                &self.inner.config.data_dir,
+                record.log_id,
+            ),
         }))
     }
 

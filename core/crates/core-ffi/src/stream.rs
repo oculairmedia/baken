@@ -71,6 +71,17 @@ pub trait HeldAgentsListener: Send + Sync {
     fn on_held_agents(&self, holdings: Vec<CatalogHolding>);
 }
 
+/// Receives complete local placement snapshots. Slow listeners can skip intermediate views.
+#[uniffi::export(foreign)]
+pub trait LocalPlacementsListener: Send + Sync {
+    /// The initial or changed snapshot.
+    fn on_local_placements(&self, placements: Vec<crate::records::LocalPlacement>);
+    /// The snapshot is no longer trustworthy. This is the last callback after a read failure.
+    fn on_error(&self, error: crate::CoreError);
+    /// The node stopped. Not called after cancellation.
+    fn on_closed(&self);
+}
+
 /// Receives one agent's replication status (replication-v1): the status now, then the latest after
 /// each change of its log; none while this node has no log for the agent. [`Self::on_closed`] is
 /// the last call: the node stopped, and no status follows.

@@ -61,6 +61,8 @@ impl BackendWatcher {
         debounce: Duration,
         on_change: impl Fn(Change) + Send + 'static,
     ) -> Result<Self, ProjectionError> {
+        let native =
+            crate::native::directory(root).map_err(|e| ProjectionError::Watch(e.to_string()))?;
         let base = root.to_path_buf();
         let canonical = std::fs::canonicalize(root).unwrap_or_else(|_| base.clone());
         let failed = Arc::new(AtomicBool::new(false));
@@ -98,7 +100,7 @@ impl BackendWatcher {
             new_debouncer(debounce, handler).map_err(|e| ProjectionError::Watch(e.to_string()))?;
         debouncer
             .watcher()
-            .watch(root, RecursiveMode::Recursive)
+            .watch(&native, RecursiveMode::Recursive)
             .map_err(|e| ProjectionError::Watch(e.to_string()))?;
         #[cfg(feature = "testing")]
         register_error(root);

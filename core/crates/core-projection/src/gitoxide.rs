@@ -23,13 +23,13 @@ use crate::git::{GitBackend, GitError, Head, NodeGitConfig, ObjectWalk, RepoRefs
 pub struct Gitoxide;
 
 fn op(error: impl std::fmt::Display) -> GitError {
-    GitError::Operation(error.to_string())
+    GitError::Operation(crate::native::diagnostic(error))
 }
 
 fn open(dir: &Path) -> Result<gix::Repository, GitError> {
-    gix::open(dir).map_err(|error| GitError::Repo {
-        path: dir.display().to_string(),
-        message: error.to_string(),
+    gix::open(crate::native::directory(dir).map_err(op)?).map_err(|error| GitError::Repo {
+        path: crate::native::display(dir),
+        message: crate::native::diagnostic(error),
     })
 }
 
@@ -164,6 +164,55 @@ fn ignored_memory_entry(path: &str, preflight: bool) -> MemoryEntry {
 }
 
 impl Gitoxide {
+    /// Hash the committed files of one local memory tip, without reading its ancestry
+    /// or checking anything out. A missing object allows recovery from the signed log.
+    ///
+    /// # Errors
+    /// Invalid memory paths, unsupported tree entries or an unreadable repository.
+    pub fn memory_hashes(
+        &self,
+        dir: &Path,
+        tip: &[u8],
+    ) -> Result<Option<std::collections::BTreeMap<String, [u8; 32]>>, GitError> {
+        let repo = open(dir)?;
+        let Some(commit) = repo.try_find_object(oid(tip)?).map_err(op)? else {
+            return Ok(None);
+        };
+        if commit.kind != Kind::Commit {
+            return Err(op("invalid memory tip"));
+        }
+        let root = commit.into_commit().tree_id().map_err(op)?.detach();
+        let mut pending = vec![(String::new(), root)];
+        let mut hashes = std::collections::BTreeMap::new();
+        while let Some((path, id)) = pending.pop() {
+            let Some(object) = repo.try_find_object(id).map_err(op)? else {
+                return Ok(None);
+            };
+            match object.kind {
+                Kind::Tree => {
+                    for entry in object.into_tree().iter() {
+                        let entry = entry.map_err(op)?;
+                        let name = std::str::from_utf8(entry.filename()).map_err(op)?;
+                        let file = if path.is_empty() {
+                            name.to_owned()
+                        } else {
+                            format!("{path}/{name}")
+                        };
+                        if !core_log::allowlist::is_well_formed(&file) {
+                            return Err(op("invalid memory path"));
+                        }
+                        pending.push((file, entry.oid().to_owned()));
+                    }
+                }
+                Kind::Blob => {
+                    hashes.insert(path, core_log::hashes::sha256(&object.data));
+                }
+                _ => return Err(op("unsupported memory tree entry")),
+            }
+        }
+        Ok(Some(hashes))
+    }
+
     /// Check the prospective move tree without opening any working-tree memory blobs.
     ///
     /// # Errors
@@ -365,9 +414,11 @@ impl GitBackend for Gitoxide {
 
     fn init(&self, dir: &Path, config: &NodeGitConfig) -> Result<(), GitError> {
         std::fs::create_dir_all(dir).map_err(op)?;
-        let repo = gix::init(dir).map_err(|error| GitError::Repo {
-            path: dir.display().to_string(),
-            message: error.to_string(),
+        let repo = gix::init(crate::native::directory(dir).map_err(op)?).map_err(|error| {
+            GitError::Repo {
+                path: crate::native::display(dir),
+                message: crate::native::diagnostic(error),
+            }
         })?;
         let config_path = repo.git_dir().join("config");
         let mut file = gix::config::File::from_path_no_includes(
@@ -379,8 +430,11 @@ impl GitBackend for Gitoxide {
             .map_err(op)?;
         file.set_raw_value_by("core", None, "logAllRefUpdates", "false")
             .map_err(op)?;
+        #[cfg(windows)]
+        file.set_raw_value_by("core", None, "longpaths", "true")
+            .map_err(op)?;
         if let Some(hooks) = &config.hooks_path {
-            let hooks = hooks.to_string_lossy().replace('\\', "/");
+            let hooks = crate::native::display(hooks).replace('\\', "/");
             file.set_raw_value_by("core", None, "hooksPath", hooks.as_str())
                 .map_err(op)?;
         }

@@ -217,7 +217,7 @@ impl<S: Store + 'static> Actor<S> {
             .await
             .map_err(|_| NodeError::Stopped)??;
         let Some(holder) = holder else {
-            self.awaiting_install_blob = true;
+            self.set_install_wait(true);
             return Err(NodeError::Refused("holder awaiting payload".into()));
         };
         self.activate_holder(holder, &runtime, probe).await

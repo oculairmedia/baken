@@ -2,6 +2,7 @@ package ca.oculair.baken.data.controller.node.iroh
 
 import ca.oculair.baken.core.ffi.CoreException
 import ca.oculair.baken.core.ffi.FailoverSetting
+import ca.oculair.baken.core.ffi.LocalPlacement
 import ca.oculair.baken.core.ffi.MoveCheck
 import ca.oculair.baken.core.ffi.PlacementStatus
 import ca.oculair.baken.core.ffi.TakeoverOutcome
@@ -21,6 +22,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerInputPayload
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import java.io.File
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -69,6 +71,8 @@ class IrohNodeConnectionPlacementGateTest {
 
         override suspend fun moveCheck(agent: AgentId, targets: List<CoreNodeId>): List<MoveCheck> = unused()
         override suspend fun failoverSetting(agent: AgentId): FailoverSetting? = unused()
+        override suspend fun localPlacements(): List<LocalPlacement> = unused()
+        override fun localPlacementViews(): Flow<List<LocalPlacement>> = unused()
 
         private fun unused(): Nothing =
             throw UnsupportedOperationException("the placement gate reads placement only")

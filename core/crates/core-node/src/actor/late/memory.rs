@@ -1,0 +1,268 @@
+//! Compare logical refs and checkout contents, never Git's storage layout.
+use super::{Failure, payload};
+use crate::node::Inner;
+use core_log::hashes::sha256;
+use core_log::payload::{GitObject, Payload, RefEntry};
+use core_projection::{GitBackend, Gitoxide, Head, NodeGitConfig, RepoRefs, layout};
+use core_store::{EntryHash, Store};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use std::io;
+use std::path::Path;
+
+pub(super) struct History<'a, S> {
+    pub(super) inner: &'a Inner<S>,
+    pub(super) batches: Vec<EntryHash>,
+    pub(super) loaded: &'a std::sync::atomic::AtomicUsize,
+}
+
+impl<S: Store + 'static> History<'_, S> {
+    // Release each store transaction and object batch before writing the next.
+    fn visit(
+        &self,
+        name: &str,
+        mut visit: impl FnMut(Vec<GitObject>) -> io::Result<()>,
+    ) -> io::Result<()> {
+        for hash in &self.batches {
+            #[cfg(feature = "testing")]
+            self.inner.late_counts[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let batch = self
+                .inner
+                .store
+                .read(|txn| {
+                    let item = txn.entry(hash)?.ok_or(Failure::Invalid)?;
+                    payload(txn, &item)?.ok_or(Failure::Invalid)
+                })
+                .map_err(io::Error::other)?;
+            if let Payload::GitObjects { repo, objects, .. } = batch
+                && repo == name
+            {
+                self.loaded
+                    .fetch_add(objects.len(), std::sync::atomic::Ordering::Relaxed);
+                visit(objects)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Repositories(BTreeMap<String, Repository>);
+
+#[derive(Default)]
+struct Repository {
+    refs: RepoRefs,
+}
+
+impl Repositories {
+    pub(super) fn record(&mut self, payload: Payload) {
+        if let Payload::GitRef {
+            repo,
+            name,
+            symref,
+            new_oid,
+            ..
+        } = payload
+            && name == "HEAD"
+        {
+            self.0.entry(repo).or_default().refs.head = symref
+                .map(Head::Symbolic)
+                .or_else(|| new_oid.map(Head::Detached));
+        }
+    }
+
+    pub(super) fn set_refs(&mut self, refs: Vec<RefEntry>) {
+        for entry in refs {
+            let refs = &mut self.0.entry(entry.repo).or_default().refs;
+            if entry.name == "HEAD" {
+                refs.head = Some(Head::Detached(entry.oid));
+            } else {
+                refs.refs.push((entry.name, entry.oid));
+            }
+        }
+    }
+
+    pub(super) fn compare(
+        self,
+        history: &History<'_, impl Store + 'static>,
+        scope: &BTreeSet<String>,
+        expected: &mut BTreeMap<String, [u8; 32]>,
+        live: &mut BTreeSet<String>,
+        changes: &mut BTreeMap<String, Value>,
+        bodies: &mut BTreeMap<String, Vec<u8>>,
+    ) -> io::Result<()> {
+        let backend = &history.inner.config.backend_dir;
+        let mut repos = self.0;
+        let mut present = BTreeSet::new();
+        let mut owners = scope.clone();
+        owners.extend(
+            repos
+                .keys()
+                .filter_map(|r| layout::repo_agent(r).map(str::to_owned)),
+        );
+        for owner in owners {
+            if let Some(path) =
+                layout::checked_memory_repo(backend, &owner).map_err(io::Error::other)?
+            {
+                let name = layout::to_relative(backend, &path)
+                    .ok_or_else(|| io::Error::other("invalid memory path"))?;
+                present.insert(name.clone());
+                repos.entry(name).or_default();
+            }
+        }
+        for (name, repo) in repos {
+            if !present.contains(&name) {
+                changes.insert(
+                    name,
+                    json!({"sealed_refs":describe(&repo.refs), "refs":null}),
+                );
+                continue;
+            }
+            let path = layout::to_native(backend, &name);
+            let refs = Gitoxide.refs(&path).map_err(io::Error::other)?;
+            if refs != repo.refs {
+                let mut known = BTreeSet::new();
+                history.visit(&name, |objects| {
+                    known.extend(objects.into_iter().map(|o| o.oid));
+                    Ok(())
+                })?;
+                let delta = repo.delta(&path, &refs, bodies, &known)?;
+                changes.insert(name.clone(), delta);
+            }
+            repo.checkout(&name, &path, history, expected)?;
+            visit(&path, &name, &mut |file, _| {
+                live.insert(file);
+                Ok(())
+            })?;
+            if Gitoxide.refs(&path).map_err(io::Error::other)? != refs {
+                return Err(io::Error::other("memory refs changed during recovery"));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Repository {
+    fn delta(
+        &self,
+        path: &Path,
+        refs: &RepoRefs,
+        bodies: &mut BTreeMap<String, Vec<u8>>,
+        known: &BTreeSet<Vec<u8>>,
+    ) -> io::Result<Value> {
+        let mut tips: Vec<_> = refs.refs.iter().map(|(_, oid)| oid.clone()).collect();
+        if let Some(Head::Detached(id)) = &refs.head {
+            tips.push(id.clone());
+        }
+        let mut objects = BTreeMap::new();
+        for object in Gitoxide
+            .objects_since(path, &tips, &|oid| known.contains(oid))
+            .map_err(io::Error::other)?
+        {
+            let hash = hex::encode(sha256(&object.content));
+            objects.insert(
+                hex::encode(object.oid),
+                json!({"kind":object.kind,"sha256":hash}),
+            );
+            bodies.insert(hash, object.content);
+        }
+        Ok(json!({"sealed_refs":describe(&self.refs),"refs":describe(refs),"objects":objects}))
+    }
+
+    // Reconstruct from signed objects even if GC has discarded the old tip locally.
+    fn checkout(
+        &self,
+        name: &str,
+        path: &Path,
+        history: &History<'_, impl Store + 'static>,
+        expected: &mut BTreeMap<String, [u8; 32]>,
+    ) -> io::Result<()> {
+        let tip = match &self.refs.head {
+            Some(Head::Detached(id)) => Some(id),
+            Some(Head::Symbolic(branch)) => self
+                .refs
+                .refs
+                .iter()
+                .find(|(key, _)| key == branch)
+                .map(|(_, id)| id),
+            None => None,
+        };
+        let Some(tip) = tip else { return Ok(()) };
+        if let Some(files) = Gitoxide
+            .memory_hashes(path, tip)
+            .map_err(io::Error::other)?
+        {
+            expected.extend(
+                files
+                    .into_iter()
+                    .map(|(file, hash)| (format!("{name}/{file}"), hash)),
+            );
+            return Ok(());
+        }
+        #[cfg(feature = "testing")]
+        history.inner.late_counts[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = super::staging(&history.inner.config.data_dir.join("late-checkouts"))?;
+        let dir = tmp.path();
+        Gitoxide
+            .init(dir, &NodeGitConfig::default())
+            .map_err(io::Error::other)?;
+        history.visit(name, |objects| {
+            Gitoxide
+                .write_objects(dir, &objects)
+                .map_err(io::Error::other)
+        })?;
+        Gitoxide
+            .set_refs(dir, &self.refs.refs, self.refs.head.as_ref())
+            .map_err(io::Error::other)?;
+        Gitoxide.checkout_head(dir).map_err(io::Error::other)?;
+        visit(dir, name, &mut |file, path| {
+            expected.insert(file, sha256(&std::fs::read(path)?));
+            Ok(())
+        })
+    }
+}
+
+fn describe(refs: &RepoRefs) -> BTreeMap<String, String> {
+    let mut out: BTreeMap<_, _> = refs
+        .refs
+        .iter()
+        .map(|(name, id)| (name.clone(), hex::encode(id)))
+        .collect();
+    if let Some(head) = &refs.head {
+        out.insert(
+            "HEAD".into(),
+            match head {
+                Head::Symbolic(name) => name.clone(),
+                Head::Detached(id) => hex::encode(id),
+            },
+        );
+    }
+    out
+}
+
+fn visit(
+    dir: &Path,
+    prefix: &str,
+    file: &mut impl FnMut(String, &Path) -> io::Result<()>,
+) -> io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_name() == ".git" {
+            continue;
+        }
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| io::Error::other("invalid memory filename"))?;
+        let relative = format!("{prefix}/{name}");
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            visit(&entry.path(), &relative, file)?;
+        } else if kind.is_file() {
+            file(relative, &entry.path())?;
+        } else {
+            return Err(io::Error::other("special file in memory"));
+        }
+    }
+    Ok(())
+}

@@ -121,7 +121,8 @@ impl StagedBatch {
 
     fn write(&mut self, part: Part, bytes: &[u8]) -> Result<(), ProjectionError> {
         if self.scratch.is_none() {
-            self.scratch = Some(tempfile::tempfile().map_err(io)?);
+            let root = crate::native::directory(&std::env::temp_dir()).map_err(io)?;
+            self.scratch = Some(tempfile::tempfile_in(root).map_err(io)?);
         }
         let file = self
             .scratch

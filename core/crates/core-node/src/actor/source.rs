@@ -162,13 +162,16 @@ impl<S: Store + 'static> Actor<S> {
         let Some(mut source) = self.source.take() else {
             return;
         };
-        self.inner.end_move(&source.target);
+        self.inner.end_move(&source.target, self.log_id);
         self.inner.set_moving(self.log_id, false);
         if source.machine.committed() {
             self.stop_holding().await;
         }
         if let Some(reply) = source.reply.take() {
             let _ = reply.send(outcome);
+        }
+        if source.machine.committed() {
+            let _ = self.keep_late_writes().await;
         }
     }
 
@@ -318,6 +321,29 @@ impl<S: Store + 'static> Actor<S> {
     }
 }
 
+pub(super) fn verification_detail(
+    diffs: &[core_placement::wire::Diff],
+    refs_mismatch: bool,
+) -> Vec<String> {
+    let mut detail = vec![format!(
+        "differing_paths={} refs_mismatch={refs_mismatch}",
+        diffs.len()
+    )];
+    detail.extend(
+        diffs
+            .iter()
+            .map(|(path, _, _)| path)
+            .filter(|path| {
+                core_log::allowlist::is_well_formed(path)
+                    && !path.contains(':')
+                    && !path.chars().any(char::is_control)
+            })
+            .take(3)
+            .map(|path| path.chars().take(160).collect::<String>()),
+    );
+    detail
+}
+
 fn checkpoint_event(result: Result<Pos, NodeError>, detail: &mut Vec<String>) -> SourceEvent {
     match result {
         Ok(pos) => SourceEvent::CheckpointWritten(pos),
@@ -334,6 +360,31 @@ fn checkpoint_event(result: Result<Pos, NodeError>, detail: &mut Vec<String>) ->
 #[cfg(test)]
 mod checkpoint_tests {
     use super::*;
+
+    #[test]
+    fn verification_summary_is_bounded_and_omits_digests() {
+        let diffs = [
+            "../private",
+            "agents/a.json",
+            "agents/b.json",
+            "agents/c.json",
+            "agents/d.json",
+        ]
+        .map(|path| (path.to_owned(), [42; 32], Some([7; 32])));
+        assert_eq!(
+            verification_detail(&diffs, true),
+            [
+                "differing_paths=5 refs_mismatch=true",
+                "agents/a.json",
+                "agents/b.json",
+                "agents/c.json"
+            ]
+        );
+        assert_eq!(
+            verification_detail(&[], false),
+            ["differing_paths=0 refs_mismatch=false"]
+        );
+    }
 
     #[test]
     fn unrelated_io_does_not_expose_the_path_to_the_caller() {

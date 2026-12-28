@@ -152,7 +152,7 @@ fn reject_link(path: &Path) -> Result<(), ProjectionError> {
     }
 }
 
-fn checked_path(root: &Path, relative: &str) -> Result<PathBuf, ProjectionError> {
+pub(super) fn checked_path(root: &Path, relative: &str) -> Result<PathBuf, ProjectionError> {
     let has_drive = cfg!(windows) && relative.contains(':');
     if !core_log::allowlist::is_well_formed(relative) || has_drive {
         return Err(ProjectionError::Io("invalid install path".into()));
