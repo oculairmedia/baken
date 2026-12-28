@@ -97,16 +97,16 @@ async fn local_placement_restart_opened_target_before_serving() {
     let temp = tempfile::tempdir().expect("tempdir");
     let mut cluster = Cluster::new(temp.path(), None);
     cluster.startup_probe = Duration::from_secs(3);
-    let super::SealedMove {
+    let super::super::SealedMove {
         agent,
         source,
         target,
         ..
-    } = super::crash_after_seal(&cluster).await;
+    } = super::super::crash_after_seal(&cluster).await;
     let blocker = temp.path().join("node2/backend/agents");
     std::fs::write(&blocker, b"keep").expect("block installation");
     let b = cluster.start(2, Some(Arc::clone(&target))).await;
-    super::assert_install_blocked(&b, &agent).await;
+    super::super::assert_install_blocked(&b, &agent).await;
     assert_eq!(record(&b, &agent).expect("open").epoch.n, 2);
     cluster.network.stop(&id(2));
     b.node.shutdown().await;
