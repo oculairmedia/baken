@@ -106,6 +106,8 @@ def run_once(launch: PerfLaunch) -> dict:
     created_ms = proc.create_time() * 1000.0
     result: dict = {"frames": {}, "memory": {}, "heap": {}}
     seen = 0
+    draw_starts = {}
+    result["draw"] = {}
     phase_cpu: dict[str, float] = {}
     deadline = time.monotonic() + launch.timeout
     try:
@@ -119,6 +121,13 @@ def run_once(launch: PerfLaunch) -> dict:
                     result["ttff_ms"] = round(float(line.split()[1]) - created_ms, 1)
                 elif word == "begin":
                     phase_cpu[line.split()[1]] = cpu_ms(proc)
+                elif word == "draw-begin":
+                    draw_starts[line.split()[1]] = cpu_ms(proc), time.monotonic()
+                elif word == "draw-end":
+                    _, phase, count, duration = line.split()
+                    start_cpu, start_time = draw_starts[phase]
+                    result["draw"][phase] = ((cpu_ms(proc) - start_cpu) / (time.monotonic() - start_time),
+                                             int(count) * 1e9 / int(duration))
                 elif word == "frames":
                     phase, values = parse_frames(line)
                     if phase in phase_cpu:
@@ -331,6 +340,26 @@ def append_step_summary(table: str) -> None:
             handle.write(table)
 
 
+DRAW_CANDIDATES = ('beam', 'glow', 'mascot', 'timeline', 'sidebar', 'orb', 'aura', 'nowactive', 'rings')
+
+
+def report_draw_attribution(options: argparse.Namespace, exe: pathlib.Path) -> int:
+    phases = ("idle-still", "working-still", "working-scroll")
+    variants = [("all-on", ""), *((name, name) for name in DRAW_CANDIDATES),
+                ("all-off", ",".join(DRAW_CANDIDATES))]
+    print("disabled       " + "   ".join(phases) + " (CPU ms/s, FPS)", flush=True)
+    for label, disabled in variants:
+        samples = []
+        for index in range(options.runs):
+            evidence = options.evidence / label / str(index + 1)
+            extra = [*options.extra, "-Dletta.desktop.perfDraw=true", f"-Dletta.desktop.perfDrawOff={disabled}"]
+            samples.append(run_once(PerfLaunch(exe, evidence, options.timeout, extra, evidence / "home"))["draw"])
+        cells = [", ".join(f"{sum(sample[phase][i] for sample in samples) / len(samples):.1f}" for i in range(2))
+                 for phase in phases]
+        print(f"{label:14} " + "   ".join(cells), flush=True)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("exe", type=pathlib.Path)
@@ -340,12 +369,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--platform", default="windows" if sys.platform == "win32" else "linux")
     parser.add_argument("--extra", action="append", default=[], help="Extra argument passed to the executable.")
     parser.add_argument("--core-identity-ab", action="store_true", help="Compare the two Rust core activation modes.")
+    parser.add_argument("--draw-attribution", action="store_true")
     parser.add_argument("--reference-diagnostic", action="store_true")
     options = parser.parse_args(argv)
     if options.runs < 1:
         parser.error("--runs must be positive")
 
     exe = options.exe.resolve()
+    if options.draw_attribution:
+        return report_draw_attribution(options, exe)
     if options.core_identity_ab:
         return report_core_identity_ab(options, exe)
     runs = measure_runs(options, exe)
