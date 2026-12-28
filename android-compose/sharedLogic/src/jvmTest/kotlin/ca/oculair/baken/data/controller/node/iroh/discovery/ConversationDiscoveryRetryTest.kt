@@ -1,7 +1,9 @@
 package ca.oculair.baken.data.controller.node.iroh.discovery
 
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitCancellation
@@ -14,6 +16,35 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationDiscoveryRetryTest {
+    @Test
+    fun cancellationCannotLoseAcceptedAnnouncement() = runTest {
+        val root = createTempDirectory("discovery-accepted-notice").toFile()
+        val release = CompletableDeferred<Unit>()
+        try {
+            val announcing = CompletableDeferred<Unit>()
+            val announced = mutableListOf<String>()
+            var now = 0L
+            val discovery = ConversationDiscovery(root, null, { it }, onPrimed = { id, _ ->
+                announcing.complete(Unit)
+                release.await()
+                announced += id
+            }) { now }
+            discovery.prime(true, { _, _, _ -> }) { _, _ -> true }
+            File(root, "a").mkdir()
+            check(root.setLastModified(root.lastModified() + 10_000))
+            now = 5_000
+            val prime = launch { discovery.prime(true, { _, _, _ -> }) { _, _ -> true } }
+            announcing.await()
+            prime.cancel()
+            release.complete(Unit)
+            prime.join()
+            assertEquals(listOf("a"), announced)
+        } finally {
+            release.complete(Unit)
+            root.deleteRecursively()
+        }
+    }
+
     @Test
     fun oneSecondRetrieveSucceedsOnBackgroundRetry() = runTest {
         val root = createTempDirectory("discovery-slow-retry").toFile()

@@ -6,6 +6,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
@@ -135,7 +137,7 @@ internal class ConversationDiscovery(
         }
     }
 
-    private suspend fun recordPrimed(id: String) {
+    private suspend fun recordPrimed(id: String) = withContext(NonCancellable) {
         synchronized(known) { known.add(id) }
         heldList?.invalidate()
         if (baseline?.contains(id) != true) onPrimed(id, null)
