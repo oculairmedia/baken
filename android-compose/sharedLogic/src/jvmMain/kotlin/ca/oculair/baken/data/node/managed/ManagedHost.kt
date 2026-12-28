@@ -57,13 +57,19 @@ public suspend fun runManagedHost(
         runBlocking(Dispatchers.IO) { loadCoreKey() }
     }
     ManagedWriterRoot.openHost(spec, admission).use { owner ->
+        var profileBindings = emptyMap<String, String>()
         val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir,
-            stageManagedProfiles(spec.root, child, entry))
+            stageManagedProfiles(spec.root, child, entry) { profileBindings = it })
         val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
         val join = ManagedJoinService(this)
         lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
         runManagedNode(scope, dir, library, owner, runtime, pairing, {}, join, bind, control = { running, ticket ->
-            val commands = ManagedDeviceControl(generation, running.startedHandle(), connection = {
+            val handle = running.startedHandle()
+            val profiles = ManagedProfileControl(spec.root.toPath(), profileBindings,
+                adopted = { agent -> runBlocking(Dispatchers.IO) { handle.localPlacements().any { it.agentId == agent.value } } },
+                held = { runtime.writer.verifyBackend(runtime.writer.backend); true },
+                busy = { runtime.turns.inFlight(it).isNotEmpty() || runtime.turns.serverBusy(it) })
+            val commands = ManagedDeviceControl(generation, handle, profileControl = profiles, connection = {
                 listOf("shellPin=$shell", "corePin=$core", "genesis=${genesis.opId}", "ticket=${ticket()}",
                     "coreAddress=${checkNotNull(running.peerText())}")
             })

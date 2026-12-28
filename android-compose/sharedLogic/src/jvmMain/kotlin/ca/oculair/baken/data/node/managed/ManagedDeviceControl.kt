@@ -18,6 +18,7 @@ internal class ManagedDeviceControl(
     private val core: CoreNodeHandle,
     private val connection: suspend () -> List<String>,
     private val now: () -> Long = System::currentTimeMillis,
+    private val profileControl: ManagedProfileControl? = null,
 ) {
     private var pending: DevicePins? = null
 
@@ -30,6 +31,7 @@ internal class ManagedDeviceControl(
             "offer", "confirm" -> enroll(words)
             "check", "move" -> placement(words)
             "adopt" -> adopt(words)
+            "profiles" -> profiles(words)
             else -> refused("unknown command")
         }
     } catch (failure: JoinDenied) {
@@ -73,6 +75,13 @@ internal class ManagedDeviceControl(
         }
         return ok("phase=${journal.phase} secondsLeft=$seconds held=${held.size} (as known here) " +
             held.mapNotNull { it.agentId?.take(8) }.joinToString(",") + " next=$next")
+    }
+
+    private fun profiles(words: List<String>): String {
+        val agent = words.getOrNull(1)?.takeIf(agentId::matches)
+        val restore = words.size == 3 && words[2] == "restore"
+        if (agent == null || (words.size != 2 && !restore)) return refused("usage: profiles <agent> [restore]")
+        return profileControl?.answer(AgentId(agent), restore) ?: refused("no model profiles installed")
     }
 
     private suspend fun adopt(words: List<String>): String {

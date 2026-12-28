@@ -12,7 +12,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import kotlinx.serialization.json.JsonObject
 
-internal fun stageManagedProfiles(root: File, executable: File, entry: File): Map<String, String> {
+internal fun stageManagedProfiles(root: File, executable: File, entry: File, onBindings: (Map<String, String>) -> Unit = {}): Map<String, String> {
     val catalog = root.resolve(RuntimeProfileFiles.CATALOG_FILE)
     val bindings = root.resolve(RuntimeProfileFiles.BINDINGS_FILE)
     if (listOf(catalog, bindings).all { Files.notExists(it.toPath(), NOFOLLOW_LINKS) }) return emptyMap()
@@ -21,6 +21,7 @@ internal fun stageManagedProfiles(root: File, executable: File, entry: File): Ma
     val sources = mapOf(RuntimeModelProfiles.CATALOG_ENV to catalog.path, RuntimeModelProfiles.BINDINGS_ENV to bindings.path)
     val handles = RuntimeModelProfiles.handles(sources) { if (it == catalog.path) catalogRows else bindingRows }
     validateProfiles(catalogRows, bindingRows, handles)
+    onBindings(handles.toMap())
     val patches = checkNotNull(LettaCodeRuntimePatches.shippedBeside(executable)) { "Managed profiles require bundled runtime patches" }
     val config = root.resolve("profile-config").absoluteFile
     val gateway = gatewayEnvironment(root.resolve("gateway"))
