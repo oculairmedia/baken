@@ -11,14 +11,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.assertNotSame
 
 class HolderOriginLifetimeTest {
     private val confirmations = ConfirmedHostSession()
     private val host = ConfirmedHost(TransportPeerId("a".repeat(64)), "host")
 
+    // The app keeps one key, so a reconnect has the same signer. Receipts belong to that device, not to one connection;
+    // IrohPairedEndpointTest covers that a replaced handle cannot lend its endpoint.
+    private val deviceKey = ByteArray(32) { 7 }
+
     @Test
-    fun closedRouteCanRecomposeButCannotSeeReplacementReceipts() = runBlocking {
+    fun closedRouteCanRecomposeBeforeAndAfterTheSameDeviceReconnects() = runBlocking {
         val transport = IrohChannelTransport()
         fun origin(handle: IrohConnectionHandle) =
             HolderOrigin(transport, handle, confirmations, AgentId("agent"), ConversationId("conversation"))
@@ -32,8 +36,10 @@ class HolderOriginLifetimeTest {
             val stale = origin(old)
             val current = open()
             try {
-                assertTrue(stale.receipts.first().isEmpty())
+                assertEquals(host, stale.receipts.first()[host.nodeId])
+                assertEquals(host, origin(old).receipts.first()[host.nodeId])
                 assertEquals(host, origin(current).receipts.first()[host.nodeId])
+                assertNotSame(old.pairedEndpoint?.first?.endpoint, current.pairedEndpoint?.first?.endpoint)
             } finally {
                 current.close("done")
             }
@@ -43,7 +49,7 @@ class HolderOriginLifetimeTest {
     }
 
     private suspend fun open(): IrohConnectionHandle {
-        val endpoint = bindLoopbackEndpoint()
+        val endpoint = bindLoopbackEndpoint(secretKey = deviceKey)
         val signer = TransportPeerId(IrohDiagnostics.endpointIdHex(endpoint.id()))
         val attempt = confirmations.begin(host.nodeId)
         check(attempt.owns(signer, signer) && attempt.confirm(host))
