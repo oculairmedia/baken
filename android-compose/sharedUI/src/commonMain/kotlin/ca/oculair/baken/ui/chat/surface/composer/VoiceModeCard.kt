@@ -5,13 +5,12 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import ca.oculair.baken.sharedui.resources.voice_mode_state_connecting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -20,8 +19,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -35,11 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ca.oculair.baken.data.voice.session.VoiceModeState
 import ca.oculair.baken.data.voice.session.choice.VoicePipeline
-import ca.oculair.baken.sharedui.resources.voice_settings_pipeline_cascade
-import ca.oculair.baken.sharedui.resources.voice_settings_pipeline_host
-import ca.oculair.baken.ui.components.choice.LettaSegment
-import ca.oculair.baken.ui.components.choice.LettaSegmentedChoice
-import ca.oculair.baken.ui.components.choice.LettaSegmentedControl
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.voice_card_agent
 import ca.oculair.baken.sharedui.resources.voice_card_label
@@ -49,6 +43,9 @@ import ca.oculair.baken.sharedui.resources.voice_card_status_listening
 import ca.oculair.baken.sharedui.resources.voice_card_status_speaking
 import ca.oculair.baken.sharedui.resources.voice_card_status_thinking
 import ca.oculair.baken.sharedui.resources.voice_card_you
+import ca.oculair.baken.sharedui.resources.voice_mode_state_connecting
+import ca.oculair.baken.sharedui.resources.voice_settings_pipeline_cascade
+import ca.oculair.baken.sharedui.resources.voice_settings_pipeline_host
 import ca.oculair.baken.ui.chat.voice.VoiceCardConversation
 import ca.oculair.baken.ui.chat.voice.VoiceCardFeed
 import ca.oculair.baken.ui.chat.voice.VoiceCardSpeaker
@@ -56,9 +53,13 @@ import ca.oculair.baken.ui.chat.voice.VoiceCardTiming
 import ca.oculair.baken.ui.chat.voice.VoiceCardTurn
 import ca.oculair.baken.ui.chat.voice.VoiceModeHandle
 import ca.oculair.baken.ui.chat.voice.VoiceModeTags
+import ca.oculair.baken.ui.components.choice.LettaSegment
+import ca.oculair.baken.ui.components.choice.LettaSegmentedChoice
+import ca.oculair.baken.ui.components.choice.LettaSegmentedControl
 import ca.oculair.baken.ui.components.foundation.LettaPanel
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.TouchComposerDimens
 import ca.oculair.baken.ui.theme.customColors
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -127,7 +128,7 @@ internal fun VoiceModeCard(
                         start = LettaDimens.Space.md,
                         end = LettaDimens.Space.md,
                         top = LettaDimens.Space.sm,
-                        bottom = LettaDimens.Space.sm + LettaDimens.Radius.lg,
+                        bottom = LettaDimens.Space.sm + TouchComposerDimens.corner,
                     ),
                 verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
             ) {

@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import ca.oculair.baken.ui.components.foundation.LettaButtonIcon
 import ca.oculair.baken.ui.components.foundation.LettaIcon
@@ -34,13 +35,13 @@ import ca.oculair.baken.ui.components.foundation.LettaIconStyle
 import ca.oculair.baken.ui.components.foundation.LettaNotice
 import ca.oculair.baken.ui.components.foundation.LettaNoticeAction
 import ca.oculair.baken.ui.components.foundation.color
-import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.components.motion.LettaPanelMotion
-import ca.oculair.baken.ui.theme.tokens.LettaSpaceTokens
-import ca.oculair.baken.ui.theme.tokens.LocalLettaReducedMotion
+import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.theme.tokens.LettaControlTokens
 import ca.oculair.baken.ui.theme.tokens.LettaPanelTone
+import ca.oculair.baken.ui.theme.tokens.LettaSpaceTokens
 import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
+import ca.oculair.baken.ui.theme.tokens.LocalLettaReducedMotion
 
 /** Which edge of the surface it is attached to an [LettaAttachedStatus] rides. */
 internal enum class LettaStatusEdge { Top, Bottom }
@@ -70,7 +71,7 @@ private const val BAND_TINT_ALPHA: Float = 0.2f
  * showing on the band's [LettaAttachedStatus.edge]. The first status is the outermost band. The
  * surface's rounded corners on that edge show the band behind them, so the line reads as part of the
  * surface, not a separate notice. The frame grows and shrinks with the panel motion (LettaPanelMotion) as a status comes
- * and goes (at once under reduced motion). [modifier] goes on the frame.
+ * and goes (at once under reduced motion). [lineInset] is where a line starts; [modifier] goes on the frame.
  *
  * Use it for feedback about one control (a failed send, a nearly-full context window); a note about
  * the page is a LettaInlineNotice, a transient message a snackbar.
@@ -80,6 +81,7 @@ internal fun LettaAttachedStatusFrame(
     statuses: List<LettaAttachedStatus>,
     shape: Shape,
     modifier: Modifier = Modifier,
+    lineInset: Dp = LettaSpaceTokens.md,
     animateSize: Boolean = true,
     content: @Composable () -> Unit,
 ) {
@@ -89,12 +91,12 @@ internal fun LettaAttachedStatusFrame(
     val latest = androidx.compose.runtime.rememberUpdatedState(content)
     val body = androidx.compose.runtime.remember { androidx.compose.runtime.movableContentOf { latest.value() } }
     Column(if (animateSize) modifier.animateContentSize(spec) else modifier) {
-        StatusBands(statuses, shape, body)
+        StatusBands(statuses, shape, lineInset, body)
     }
 }
 
 @Composable
-private fun StatusBands(statuses: List<LettaAttachedStatus>, shape: Shape, content: @Composable () -> Unit) {
+private fun StatusBands(statuses: List<LettaAttachedStatus>, shape: Shape, inset: Dp, content: @Composable () -> Unit) {
     val status = statuses.firstOrNull()
     if (status == null) {
         content()
@@ -103,9 +105,9 @@ private fun StatusBands(statuses: List<LettaAttachedStatus>, shape: Shape, conte
     val accent = status.notice.tone.accent()
     val tint = accent.copy(alpha = BAND_TINT_ALPHA).compositeOver(MaterialTheme.colorScheme.surface)
     Column(Modifier.fillMaxWidth().background(tint, shape).testTag(status.notice.contentTag)) {
-        if (status.edge == LettaStatusEdge.Top) StatusLine(status, accent)
-        StatusBands(statuses.drop(1), shape, content)
-        if (status.edge == LettaStatusEdge.Bottom) StatusLine(status, accent)
+        if (status.edge == LettaStatusEdge.Top) StatusLine(status, accent, inset)
+        StatusBands(statuses.drop(1), shape, inset, content)
+        if (status.edge == LettaStatusEdge.Bottom) StatusLine(status, accent, inset)
     }
 }
 
@@ -114,13 +116,13 @@ private fun StatusBands(statuses: List<LettaAttachedStatus>, shape: Shape, conte
  * the tint in both themes), and the dismiss where there is one; announced politely.
  */
 @Composable
-private fun StatusLine(status: LettaAttachedStatus, accent: Color) {
+private fun StatusLine(status: LettaAttachedStatus, accent: Color, inset: Dp) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Row(
             modifier = status.lineModifier
                 .fillMaxWidth()
                 .heightIn(min = LettaControlTokens.iconButtonSm + LettaSpaceTokens.sm * 2)
-                .padding(start = LettaSpaceTokens.md, end = LettaSpaceTokens.xs)
+                .padding(start = inset, end = LettaSpaceTokens.xs)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             horizontalArrangement = Arrangement.spacedBy(LettaSpaceTokens.sm),
             verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Box
@@ -86,6 +88,9 @@ internal class ComposerFocusHandoff(timeline: InteractionSource? = null) {
     var timeline: InteractionSource? by mutableStateOf(timeline)
     var focused: Boolean by mutableStateOf(false)
     var cardTimeline: InteractionSource? by mutableStateOf(null)
+
+    /** The wheel or the touchpad over a message list ([reportsReaderScroll]); paging and following a reply are none. */
+    val readerScrolls = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     var requester: FocusRequester? = null
 
     fun requestFocus() {

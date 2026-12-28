@@ -9,7 +9,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -67,23 +66,7 @@ internal fun Modifier.lettaField(field: LettaFieldInteraction, state: LettaField
         .semantics { lettaFieldState = state }
 
 /**
- * A text input's border for [state]: `outlineVariant` as a hairline at
- * rest, `outline` under the pointer, `primary` while focused, always [LettaFieldTokens.border] wide so
- * nothing inside moves. The colour eases between looks, at once under reduced motion.
- */
-@Composable
-internal fun lettaFieldBorder(state: LettaFieldState): BorderStroke {
-    val scheme = MaterialTheme.colorScheme
-    val target = when (state) {
-        LettaFieldState.Rest -> scheme.outlineVariant.copy(alpha = LettaFieldTokens.REST_ALPHA)
-        LettaFieldState.Hover -> scheme.outline
-        LettaFieldState.Focus -> scheme.primary
-    }
-    return BorderStroke(LettaFieldTokens.border, easedFieldColor(target))
-}
-
-/**
- * Touch: a field's look is a quiet hairline along its top edge only, never a ring around it. It runs between the
+ * A field's look is a quiet hairline along its top edge only, never a ring around it. It runs between the
  * [corner]s and fades out towards both, a little stronger while the field is focused.
  */
 @Composable
