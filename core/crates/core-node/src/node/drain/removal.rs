@@ -31,6 +31,33 @@ impl<S: Store + 'static> Node<S> {
         expected_head: OpId,
         gate_epoch: u64,
     ) -> Result<DrainRemoval, NodeError> {
+        self.remove_drained_with_hook(member, signed_revoke, expected_head, gate_epoch, || {})
+            .await
+    }
+
+    /// Test seam: change membership after fresh attestation, before guarded insertion.
+    #[cfg(feature = "testing")]
+    #[doc(hidden)]
+    pub async fn remove_drained_after_attestation(
+        &self,
+        member: NodeId,
+        signed_revoke: SignedOp,
+        expected_head: OpId,
+        gate_epoch: u64,
+        hook: impl FnOnce(),
+    ) -> Result<DrainRemoval, NodeError> {
+        self.remove_drained_with_hook(member, signed_revoke, expected_head, gate_epoch, hook)
+            .await
+    }
+
+    async fn remove_drained_with_hook(
+        &self,
+        member: NodeId,
+        signed_revoke: SignedOp,
+        expected_head: OpId,
+        gate_epoch: u64,
+        hook: impl FnOnce(),
+    ) -> Result<DrainRemoval, NodeError> {
         if !valid_revoke(&signed_revoke, member, expected_head, self.inner.id) {
             return Ok(DrainRemoval::Conflict);
         }
@@ -49,6 +76,7 @@ impl<S: Store + 'static> Node<S> {
             DrainStatus::Blocked { .. } => return Ok(DrainRemoval::Blocked),
             DrainStatus::Unknown => return Ok(DrainRemoval::Unknown),
         }
+        hook();
         let _gate = lock(&self.inner.drain_gate);
         if !self.inner.member_draining(member) {
             return Ok(DrainRemoval::Unknown);

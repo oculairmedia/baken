@@ -155,26 +155,29 @@ async fn changed_head_invalidates_a_drain_proof() {
     };
     let change = revoke(constellation, head, key(9).node_id());
     let change_id = change.id();
-    assert!(
-        a.node
-            .add_membership_ops(vec![change])
-            .await
-            .expect("change head")
-    );
+    let mut hook_called = false;
     let result = a
         .node
-        .remove_drained(
+        .remove_drained_after_attestation(
             member,
             revoke(constellation, head, member),
             head,
             gate_epoch,
+            || {
+                hook_called = true;
+                tokio::task::block_in_place(|| {
+                    assert!(
+                        tokio::runtime::Handle::current()
+                            .block_on(a.node.add_membership_ops(vec![change]))
+                            .expect("change head")
+                    );
+                });
+            },
         )
         .await
         .expect("remove");
-    assert!(matches!(
-        result,
-        DrainRemoval::Conflict | DrainRemoval::Unknown
-    ));
+    assert!(hook_called, "fresh attestation was accepted");
+    assert_eq!(result, DrainRemoval::Conflict);
     assert_eq!(a.node.membership().heads(), [change_id]);
     assert!(a.node.membership().view().is_member(&member));
     a.node.shutdown().await;
