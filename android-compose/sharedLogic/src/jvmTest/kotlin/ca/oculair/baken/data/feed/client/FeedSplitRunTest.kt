@@ -54,6 +54,38 @@ class FeedSplitRunTest {
         assertEquals(2, recover(another = true))
     }
 
+    @Test
+    fun undatedPromptAndToolKeepTheirPositionsAndTimes() = runTest {
+        val host = RouterFeedHost(backgroundScope)
+        val phone = host.device("phone")
+        val prompt = event("user_message", "prompt") {
+            put("otid", "cm-main")
+            put("content", "Count")
+        }
+        val call = event("tool_call_message", "call") {
+            put("tool_call", buildJsonObject {
+                put("tool_call_id", "count")
+                put("name", "Count")
+                put("arguments", "{}")
+            })
+        }
+        host.write(conv, TurnScript(TurnName("cm-main"), listOf(prompt, call), Ending.Terminal))
+        val source = FeedTimelineSource(phone, conv.agent, conv.conversation, backgroundScope)
+        source.start()
+        advanceTimeBy(100)
+        val before = source.rows.value
+        assertEquals(2, before.size)
+        assertTrue(before.first().messagesInOrder().any { !it.toolCalls.isNullOrEmpty() })
+        phone.cut()
+        runCurrent()
+        host.restart()
+        phone.restore()
+        advanceTimeBy(100)
+        assertEquals(host.journal.epoch, source.cursor?.epoch)
+        assertEquals(before, source.rows.value)
+        before.forEachIndexed { index, row -> assertSame(row, source.rows.value[index]) }
+    }
+
     private suspend fun TestScope.recover(another: Boolean): Int {
         val retention = FeedRetention(maxEntriesPerConversation = if (another) 13 else 10)
         val host = RouterFeedHost(backgroundScope, retention = retention)
@@ -131,6 +163,7 @@ class FeedSplitRunTest {
     private fun event(type: String, id: String, run: String = "main", fields: JsonObjectBuilder.() -> Unit) =
         Delta(buildJsonObject {
             put("message_type", type)
+            if (type != "tool_call_message" && type != "user_message") put("date", "2026-01-01T00:00:00Z")
             put("id", "srv-$id")
             put("logical_message_id", "lm-$id")
             put("turn_id", "cm-$run")

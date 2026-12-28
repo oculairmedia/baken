@@ -149,6 +149,7 @@ class FeedReloadTest {
     ) = Delta(
         buildJsonObject {
             put("message_type", type)
+            put("date", "2026-01-01T00:00:0${turn}Z")
             put("id", "srv-$logical")
             put("logical_message_id", logical)
             put("turn_id", "cm-$turn")

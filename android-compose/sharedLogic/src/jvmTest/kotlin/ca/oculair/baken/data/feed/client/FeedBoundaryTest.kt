@@ -126,7 +126,7 @@ class FeedBoundaryTest {
             before = boundary
             val start = boundary.substringAfterLast('-').toInt()
             val messages = (start downTo 1).map {
-                AssistantMessage(if (it == start) boundary else "srv-${it.toString().padStart(2, '0')}", JsonPrimitive("row-$it"))
+                AssistantMessage(if (it == start) boundary else "srv-${it.toString().padStart(2, '0')}", JsonPrimitive("row-$it"), date = dateOf(it))
             }
             return TimelineRemotePageAdapter.fromMessages(request, messages, false)
         }
@@ -139,6 +139,7 @@ class FeedBoundaryTest {
     private fun RouterFeedHost.record(number: Int) {
         val message = buildJsonObject {
             put("message_type", "assistant_message")
+            put("date", dateOf(number))
             put("id", "srv-${number.toString().padStart(2, '0')}")
             put("logical_message_id", "lm-$number")
             put("turn_id", "cm-$number")
@@ -149,7 +150,9 @@ class FeedBoundaryTest {
 
     @Test
     fun carriedHistoryIsChargedAndDropsOnlyItsOldestRows() = runTest {
-        val messages = (1..300).map { AssistantMessage("s-$it", JsonPrimitive("row-$it")) }
+        val messages = (1..300).map {
+            AssistantMessage("s-$it", JsonPrimitive("row-${it.toString().padStart(3, '0')}"), date = dateOf(it))
+        }
         val previous = reduceProductionMutation(
             TimelineReducerState(Timeline(conversationId = conv.conversation.value)),
             TimelineMutation.ReconcileSnapshot(1L, messages),
@@ -164,3 +167,5 @@ class FeedBoundaryTest {
         assertEquals(previous.take(258), image.rows)
     }
 }
+
+private fun dateOf(index: Int): String = "2026-01-01T00:00:00.${index.toString().padStart(3, '0')}Z"
