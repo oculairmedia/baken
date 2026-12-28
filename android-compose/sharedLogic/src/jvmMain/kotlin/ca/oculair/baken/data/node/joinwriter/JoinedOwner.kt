@@ -3,7 +3,7 @@ package ca.oculair.baken.data.node.joinwriter
 import ca.oculair.baken.data.node.joinwriter.turn.JoinedDial
 import ca.oculair.baken.data.node.joinwriter.turn.HolderExecutor
 import ca.oculair.baken.data.node.joinwriter.turn.deferredHolderExecutor
-import ca.oculair.baken.data.node.joinwriter.turn.joinedIrohDial
+import ca.oculair.baken.data.node.joinedIrohDial
 import ca.oculair.baken.data.node.core.device.JoiningDevice
 import ca.oculair.baken.data.node.core.runtime.CoreNodeRuntimeBindings
 import java.io.File
