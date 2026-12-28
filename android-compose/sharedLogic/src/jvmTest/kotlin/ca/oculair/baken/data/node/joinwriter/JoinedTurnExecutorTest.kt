@@ -1,10 +1,24 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.core.ffi.LocalPlacement
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
+import ca.oculair.baken.data.node.core.CoreNodeId
+import ca.oculair.baken.data.node.core.TurnLedgerRegistry
+import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import org.junit.Assume.assumeTrue
 import kotlin.test.assertNull
 
 class JoinedTurnExecutorTest {
@@ -18,5 +32,104 @@ class JoinedTurnExecutorTest {
         } finally {
             dir.toFile().deleteRecursively()
         }
+    }
+
+    @Test
+    fun answerAndDuplicate() = fixture { f ->
+        assertEquals(listOf(HolderTurnFrame.Accepted(request.id), HolderTurnFrame.Answer(request.id, "Hello world"),
+            HolderTurnFrame.Completed(request.id)), f.execute())
+        assertEquals(listOf(HolderTurnFrame.Completed(request.id)), f.execute())
+        assertEquals(listOf(request.id.value), f.backend.resolve("submitted").readLines())
+    }
+
+    @Test
+    fun wrongClaimantEpochAndOpenMoveNeverSubmit() = fixture { f ->
+        val refused = listOf(HolderTurnFrame.Refused(request.id, "placement unavailable"))
+        assertEquals(refused, f.execute(request.copy(claimant = CoreNodeId("b".repeat(64)))))
+        assertEquals(refused, f.execute(request.copy(epoch = 3u)))
+        f.session.applyRows(listOf(placement().copy(moveInProgress = true)))
+        assertEquals(refused, f.execute())
+        assertFalse(f.backend.resolve("submitted").exists())
+    }
+
+    @Test
+    fun childExitsBeforeTerminal() = fixture { f ->
+        f.mark("turn-crash")
+        val frames = f.execute()
+        assertEquals(listOf(HolderTurnFrame.Accepted(request.id), HolderTurnFrame.Failed(request.id, "child connection lost")), frames)
+    }
+
+    @Test
+    fun approvalStopsTheReply() = fixture { f ->
+        f.mark("turn-approval")
+        assertEquals(listOf(HolderTurnFrame.Accepted(request.id), HolderTurnFrame.Failed(request.id, "approval needed")), f.execute())
+    }
+
+    @Test
+    fun tokenIsRedacted() = fixture { f ->
+        f.mark("echo-token")
+        assertEquals(listOf(HolderTurnFrame.Accepted(request.id), HolderTurnFrame.Answer(request.id, "Hello [redacted]"),
+            HolderTurnFrame.Completed(request.id)), f.execute())
+    }
+
+    @Test
+    fun moveWaitsAndSecondRequestIsBusy() = fixture { f ->
+        kotlinx.coroutines.coroutineScope {
+            f.mark("hold-turn")
+            val first = async { f.execute() }
+            withTimeout(5_000) { while (!f.backend.resolve("submitted").exists()) delay(10) }
+            val second = request.copy(id = RequestId("second"))
+            assertEquals(listOf(HolderTurnFrame.Refused(second.id, "busy")), f.execute(second))
+            assertTrue(f.registry.serverBusy(request.agent))
+            val move = async(Dispatchers.IO) { f.registry.stopBeforeCheckpoint(request.agent) }
+            withTimeout(5_000) { while (!f.session.moving) delay(10) }
+            assertFalse(move.isCompleted)
+            f.backend.resolve("hold-turn").delete()
+            assertEquals(HolderTurnFrame.Completed(request.id), first.await().last())
+            move.await()
+            assertFalse(f.session.snapshot().childRunning)
+        }
+    }
+
+    private class Fixture(val session: JoinedSession, val registry: TurnLedgerRegistry, val backend: File) {
+        fun mark(name: String) { backend.resolve(name).createNewFile() }
+
+        suspend fun execute(input: HolderTurnFrame.Request = request): List<HolderTurnFrame> {
+            val frames = mutableListOf<HolderTurnFrame>()
+            withTimeout(10_000) { session.turnExecutor.execute(input) { frames.add(it) } }
+            return frames
+        }
+    }
+
+    private fun fixture(test: suspend (Fixture) -> Unit) {
+        val node = File(System.getProperty("joined.test.node", ""))
+        assumeTrue("Requires Windows and -Djoined.test.node=<absolute node.exe>", node.isAbsolute && node.isFile)
+        val dir = Files.createTempDirectory("joined turn test")
+        try {
+            JoinedRoot.open(dir, true).use { root ->
+                val script = dir.resolve("server.cjs").toFile()
+                script.writeBytes(checkNotNull(javaClass.getResourceAsStream("/joined-server.cjs")).use { it.readBytes() })
+                val registry = TurnLedgerRegistry()
+                val writer = JoinedWriter("fixture", { true }, { true }, { true }) {
+                    JoinedNode(root, node, script).start(emptyMap(), registry)
+                }
+                JoinedSession(writer).use { session ->
+                    session.bindPlacements(registry, claimant.hex)
+                    session.applyRows(listOf(placement()))
+                    session.onActive(startImmediately = false)
+                    session.start { true }
+                    runBlocking { test(Fixture(session, registry, root.backend.toFile())) }
+                }
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    private companion object {
+        val claimant = CoreNodeId("a".repeat(64))
+        val request = HolderTurnFrame.Request(RequestId("test"), AgentId("a"), ConversationId("default"), 2u, claimant, "hi")
+
+        fun placement() = LocalPlacement("test", "a", claimant.hex, 2u, claimant.hex, "active", null, "active", false, false)
     }
 }

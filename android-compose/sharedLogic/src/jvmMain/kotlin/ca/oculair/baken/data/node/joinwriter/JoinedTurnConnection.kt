@@ -2,6 +2,7 @@ package ca.oculair.baken.data.node.joinwriter
 
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.carrier.holderTurnAnswer
+import ca.oculair.baken.data.runtime.admitsParentStreamDelta
 import ca.oculair.baken.data.runtime.messageText
 import ca.oculair.baken.data.runtime.stringField
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
@@ -97,7 +98,7 @@ private class JoinedTurnAnswer(private val request: HolderTurnFrame.Request) {
     fun observe(frame: AppServerInboundFrame) {
         if (boundary != AppServerTurnBoundary.Continuing) return
         when (frame) {
-            is AppServerInboundFrame.StreamDelta -> if (frame.subagentId == null) observeDelta(frame.delta as? JsonObject)
+            is AppServerInboundFrame.StreamDelta -> observeDelta(frame)
             is AppServerInboundFrame.TurnFinished -> if (frame.clientMessageIds.isEmpty() || request.id.value in frame.clientMessageIds) {
                 boundary = AppServerStopReason.boundaryOf(frame.stopReason)
             }
@@ -108,8 +109,10 @@ private class JoinedTurnAnswer(private val request: HolderTurnFrame.Request) {
         }
     }
 
-    private fun observeDelta(delta: JsonObject?) {
-        when (delta?.stringField("message_type")) {
+    private fun observeDelta(frame: AppServerInboundFrame.StreamDelta) {
+        val delta = frame.delta as? JsonObject ?: return
+        if (frame.subagentId != null || !admitsParentStreamDelta(delta, frame.runtime)) return
+        when (delta.stringField("message_type")) {
             "assistant_message" -> delta.messageText()?.let(::append)
             "stop_reason" -> boundary = AppServerStopReason.boundaryOf(delta.stringField("stop_reason") ?: delta.stringField("reason"))
             "approval_request_message" -> boundary = AppServerTurnBoundary.AwaitingApproval

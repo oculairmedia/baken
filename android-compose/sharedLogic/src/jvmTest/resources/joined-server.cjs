@@ -76,7 +76,7 @@ function observe(socket) {
       send('input_accepted', runtime, {request_id, accepted:true});
       const delta = value => send('stream_delta', runtime, {delta:value});
       delta({message_type:'assistant_message', content:'Hello '});
-      if (marked('turn-crash')) return socket.destroy();
+      if (marked('turn-crash')) { setTimeout(() => process.exit(2), 50); return; }
       const finish = () => {
         delta({message_type:'assistant_message', content:marked('echo-token') ? token : 'world'});
         delta({message_type:'stop_reason', stop_reason:marked('turn-approval') ? 'requires_approval' : 'end_turn'});

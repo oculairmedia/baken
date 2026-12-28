@@ -6,6 +6,7 @@ import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 internal class JoinedTurnJournal(root: Path) {
