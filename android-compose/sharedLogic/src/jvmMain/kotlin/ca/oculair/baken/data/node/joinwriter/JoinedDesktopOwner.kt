@@ -51,8 +51,8 @@ private suspend fun CoroutineScope.startConfigured(
     register(owner::close)
     runCatching {
         val (node, entry) = installation
-        val bindings = owner.configure(this, entry, settings.gateway, settings.profiles)
-        owner.start(this, node, entry, bindings, library)
+        owner.configure(settings.gateway, settings.profiles)
+        owner.start(this, node, entry, library)
     }.onFailure { owner.close() }.getOrThrow()
 }
 

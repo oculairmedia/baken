@@ -116,10 +116,14 @@ abstract class CoreNodeRuntimeBindings {
     /** Boot summary shipped with the package, or the status file written by the host's loader. */
     protected open fun patchStatusFile(): File? = packageDir?.let { File(it, PATCH_STATUS) }
 
+    internal open val runtimeVersion: String? get() = version
+
+    internal open val runtimePatchSummary: String? get() = patchStatusFile()?.takeIf(File::isFile)?.readText()
+
     /** What the installed letta-code reports to a core node. */
     val info: CoreRuntimeInfo = CoreRuntimeInfo(
-        lettaCodeVersion = { version },
-        patches = RuntimePatchStatusFileSource { patchStatusFile()?.takeIf(File::isFile)?.readText() },
+        lettaCodeVersion = { runtimeVersion },
+        patches = RuntimePatchStatusFileSource { runtimePatchSummary },
         models = { availableProfiles().keys.toList() },
     )
 
