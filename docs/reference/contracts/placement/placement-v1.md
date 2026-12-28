@@ -273,7 +273,7 @@ identity at keys 1, 3 and 8. While topping up or verifying, the source may repea
 | 15 | `drain_request` | `1: nonce, 2: set` |
 | 16 | `drain_statement` | `1: nonce, 2: held, 3: open, 4: unresolved, 5: membership_head, 6: gate_epoch` |
 
-An active `admin.full` member may close or lift the peer's durable gate. The peer answers on the same authenticated stream; closing an open gate increments its epoch.
+An active `admin.full` member may close the peer's durable gate. Only the recorded owner may lift a closed gate. Once that owner is no longer an active administrator, another active `admin.full` member must first take ownership with `set=true` before lifting it. The peer answers on the same authenticated stream; closing an open gate increments its epoch.
 
 ### Amendment A2: the read-only move check (letta-mobile-d0oir.125 stage 2)
 
