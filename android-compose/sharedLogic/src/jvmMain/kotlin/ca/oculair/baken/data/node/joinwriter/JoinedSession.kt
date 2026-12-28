@@ -36,6 +36,9 @@ internal class JoinedSession(
     private var turnWatch: AutoCloseable? = null
     internal val turnExecutor = JoinedTurnExecutor(this)
 
+    @Synchronized
+    internal fun holderActive() = live && !closed && writer.snapshot().receiptCurrent
+
     internal fun turnBusy(agent: AgentId): Boolean = turns.containsKey(agent)
 
     @Synchronized

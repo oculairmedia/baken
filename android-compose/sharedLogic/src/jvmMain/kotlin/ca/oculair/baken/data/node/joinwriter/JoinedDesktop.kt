@@ -111,6 +111,8 @@ internal class JoinedDesktop(
 
     internal fun holderExecutor(): HolderExecutor? = if (::session.isInitialized) session.turnExecutor else null
 
+    internal fun holderActive(): Boolean = ::session.isInitialized && session.holderActive()
+
     fun onActive() = session.onActive(startImmediately = false)
     fun onClose() = session.onClose()
     fun snapshot() = session.snapshot()

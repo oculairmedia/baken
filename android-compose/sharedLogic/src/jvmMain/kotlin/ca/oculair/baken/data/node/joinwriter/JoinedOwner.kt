@@ -65,7 +65,7 @@ internal class JoinedOwner private constructor(
             val bundle = local("Runtime refused") { JoinedBundle.fromInstallation(root, node, entry) }
             val desktop = DesktopRuntime(bundle.desktop(server.coreAddress), bundle.bindings(scope), library)
             val executor = holderExecutor ?: deferredHolderExecutor(desktop::holderExecutor)
-            launchConnection(scope, desktop, joinedIrohDial(device, server.ticket, server.pins.shell, executor))
+            launchConnection(scope, desktop, joinedIrohDial(device, server.ticket, server.pins.shell, executor, desktop::holderActive))
         }
     }
 
@@ -189,6 +189,7 @@ private class DesktopRuntime(
     }
 
     fun holderExecutor() = desktop.holderExecutor()
+    fun holderActive() = desktop.holderActive()
 
     override fun active() = desktop.onActive()
     override fun disconnected() = desktop.onClose()

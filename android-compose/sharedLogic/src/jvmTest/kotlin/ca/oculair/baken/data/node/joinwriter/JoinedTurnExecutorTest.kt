@@ -23,6 +23,16 @@ import kotlin.test.assertNull
 
 class JoinedTurnExecutorTest {
     @Test
+    fun holderReconnectsWithBoundedBackoff() = kotlinx.coroutines.test.runTest {
+        val attempts = mutableListOf<Long>()
+        val executor = HolderExecutor { _, _ -> }
+        withTimeout(24_000) {
+            runJoinedHolder("shell", executor, { attempts.size < 8 }) { attempts += testScheduler.currentTime }
+        }
+        assertEquals(listOf(0L, 250L, 750L, 1_750L, 3_750L, 7_750L, 15_750L), attempts.take(7))
+    }
+
+    @Test
     fun bothProtocolsShareOneBoundEndpoint() = runBlocking {
         val endpoint = Any()
         var binds = 0
