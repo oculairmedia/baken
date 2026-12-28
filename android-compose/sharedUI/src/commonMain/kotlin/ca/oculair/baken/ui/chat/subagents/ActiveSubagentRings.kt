@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.subagents
 
-import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -27,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -39,17 +37,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import ca.oculair.baken.ui.diagnostics.LocalDrawAttributionOff
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.customColors
-import kotlinx.collections.immutable.ImmutableList
 import kotlin.time.Clock
+import kotlinx.collections.immutable.ImmutableList
 
 /**
  *  Circular progress rings stacked on the RIGHT

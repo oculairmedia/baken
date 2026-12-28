@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface.ambient
 
-import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOutCubic
@@ -17,8 +16,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.ProvidableCompositionLocal
-import androidx.compose.runtime.State
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,17 +45,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ca.oculair.baken.ui.ambient.LocalThinkingGlowStyle
-import ca.oculair.baken.ui.ambient.AmbientVoice
-import ca.oculair.baken.ui.ambient.LocalAmbientVoice
-import ca.oculair.baken.ui.ambient.ThinkingGlowStyle
 import ca.oculair.baken.ui.ambient.AmbientBand
 import ca.oculair.baken.ui.ambient.AmbientMotion
 import ca.oculair.baken.ui.ambient.AmbientMotionStatus
+import ca.oculair.baken.ui.ambient.AmbientVoice
+import ca.oculair.baken.ui.ambient.LocalAmbientVoice
+import ca.oculair.baken.ui.ambient.LocalThinkingGlowStyle
+import ca.oculair.baken.ui.ambient.ThinkingGlowStyle
 import ca.oculair.baken.ui.ambient.VisibleAssistantStreamPulseState
 import ca.oculair.baken.ui.ambient.reduceVisibleAssistantStreamPulse
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.surface.timeline.streamingAssistantOf
+import ca.oculair.baken.ui.diagnostics.LocalDrawAttributionOff
 import ca.oculair.baken.ui.theme.ChatMotionTokens
 import ca.oculair.baken.ui.theme.ChatSurfaceDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion

@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface.timeline
 
-import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -28,10 +27,11 @@ import ca.oculair.baken.sharedui.resources.run_status_approval
 import ca.oculair.baken.sharedui.resources.timeline_running_tool
 import ca.oculair.baken.sharedui.resources.timeline_thinking
 import ca.oculair.baken.sharedui.resources.timeline_thinking_elapsed
+import ca.oculair.baken.ui.a11y.politeLiveRegion
 import ca.oculair.baken.ui.chat.surface.timeline.rows.formatElapsedClock
 import ca.oculair.baken.ui.chat.surface.timeline.rows.hasWaitingApproval
 import ca.oculair.baken.ui.chat.surface.timeline.rows.rememberElapsedSeconds
-import ca.oculair.baken.ui.a11y.politeLiveRegion
+import ca.oculair.baken.ui.diagnostics.LocalDrawAttributionOff
 import ca.oculair.baken.ui.theme.ChatRowAlpha
 import ca.oculair.baken.ui.theme.ChatRowSpacing
 import ca.oculair.baken.ui.theme.ChatTimelineDimens

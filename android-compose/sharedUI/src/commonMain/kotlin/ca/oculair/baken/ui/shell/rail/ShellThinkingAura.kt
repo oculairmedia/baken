@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.shell.rail
 
-import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -11,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
@@ -21,16 +21,16 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.lerp
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.Shape
-import ca.oculair.baken.ui.shell.tokens.ShellDimens
 import ca.oculair.baken.ui.chat.AGENT_TILE_OVERSCALE
 import ca.oculair.baken.ui.chat.agentOrbBrush
 import ca.oculair.baken.ui.chat.agentTileStill
+import ca.oculair.baken.ui.diagnostics.LocalDrawAttributionOff
+import ca.oculair.baken.ui.shell.tokens.ShellDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 
 /**

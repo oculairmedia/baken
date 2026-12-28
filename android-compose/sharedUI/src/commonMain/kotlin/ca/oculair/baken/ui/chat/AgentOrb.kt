@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat
 
-import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -13,17 +12,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
-import androidx.compose.material3.MaterialTheme
+import ca.oculair.baken.ui.components.foundation.LettaClickTarget
+import ca.oculair.baken.ui.components.foundation.lettaClickable
+import ca.oculair.baken.ui.diagnostics.LocalDrawAttributionOff
 import ca.oculair.baken.ui.mascot.MascotAvatar
 import ca.oculair.baken.ui.mascot.mascotAtWork
 import ca.oculair.baken.ui.theme.AgentOrbGradients
@@ -32,11 +34,9 @@ import ca.oculair.baken.ui.theme.AgentSphereHighlight
 import ca.oculair.baken.ui.theme.AgentSphereHighlightClear
 import ca.oculair.baken.ui.theme.AgentSphereMid
 import ca.oculair.baken.ui.theme.AgentSphereRim
+import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.agentOrbShape
 import ca.oculair.baken.ui.theme.customColors
-import ca.oculair.baken.ui.theme.LettaDimens
-import ca.oculair.baken.ui.components.foundation.LettaClickTarget
-import ca.oculair.baken.ui.components.foundation.lettaClickable
 
 /**
  * Gradient agent identity orbs, matching the Penpot "App Mockups v2" desktop

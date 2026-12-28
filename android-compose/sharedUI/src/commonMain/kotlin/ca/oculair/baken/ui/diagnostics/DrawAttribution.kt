@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.perf
+package ca.oculair.baken.ui.diagnostics
 
 import androidx.compose.runtime.staticCompositionLocalOf
 

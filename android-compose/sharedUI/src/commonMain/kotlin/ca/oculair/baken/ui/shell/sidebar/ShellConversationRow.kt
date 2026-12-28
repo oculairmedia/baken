@@ -1,15 +1,5 @@
 package ca.oculair.baken.ui.shell.sidebar
 
-import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
-import androidx.compose.ui.semantics.Role
-import ca.oculair.baken.ui.shell.tokens.ShellDimens
-import ca.oculair.baken.ui.icons.LettaIcons
-import ca.oculair.baken.ui.components.foundation.LettaIcon
-import ca.oculair.baken.ui.components.foundation.LettaIconStyle
-import ca.oculair.baken.ui.components.ObjectVerbMenus
-import ca.oculair.baken.ui.components.items
-import ca.oculair.baken.data.objectverbs.ObjectRef
-
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -19,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -33,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,40 +35,48 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import ca.oculair.baken.data.chat.runtime.ConversationDeleteBehavior
+import ca.oculair.baken.data.lanes.ConversationLane
+import ca.oculair.baken.data.lanes.ConversationPurpose
+import ca.oculair.baken.data.lanes.LaneActivity
+import ca.oculair.baken.data.objectverbs.ObjectRef
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.shell_canvas_current
 import ca.oculair.baken.sharedui.resources.shell_canvas_current_device
 import ca.oculair.baken.sharedui.resources.shell_canvas_current_device_state
 import ca.oculair.baken.sharedui.resources.shell_canvas_current_state
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Palette
-import ca.oculair.baken.data.chat.runtime.ConversationDeleteBehavior
 import ca.oculair.baken.ui.chat.branch.ForkNameDialog
-import ca.oculair.baken.ui.components.row.LettaListRowSpec
-import ca.oculair.baken.ui.components.foundation.LettaMenuItem
 import ca.oculair.baken.ui.components.LettaPopupMenu
+import ca.oculair.baken.ui.components.LocalConversationLanes
+import ca.oculair.baken.ui.components.ObjectVerbMenus
+import ca.oculair.baken.ui.components.foundation.LettaIcon
+import ca.oculair.baken.ui.components.foundation.LettaIconStyle
+import ca.oculair.baken.ui.components.foundation.LettaMenuItem
+import ca.oculair.baken.ui.components.foundation.LettaSpinner
+import ca.oculair.baken.ui.components.items
 import ca.oculair.baken.ui.components.list.RosterListRow
 import ca.oculair.baken.ui.components.list.RosterRowSlots
 import ca.oculair.baken.ui.components.list.RosterRowState
+import ca.oculair.baken.ui.components.row.LettaListRowSpec
+import ca.oculair.baken.ui.diagnostics.LocalDrawAttributionOff
 import ca.oculair.baken.ui.host.LettaConfirmPane
 import ca.oculair.baken.ui.host.LettaConfirmRequest
+import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.shell.ShellConversationManageMenu
 import ca.oculair.baken.ui.shell.ShellConversationMenuActions
 import ca.oculair.baken.ui.shell.ShellRowMenus
+import ca.oculair.baken.ui.shell.tokens.ShellDimens
 import ca.oculair.baken.ui.theme.LettaDimens
-import ca.oculair.baken.ui.components.foundation.LettaSpinner
 import ca.oculair.baken.ui.theme.LocalReducedMotion
-import androidx.compose.runtime.collectAsState
-import ca.oculair.baken.data.lanes.ConversationLane
-import ca.oculair.baken.data.lanes.ConversationPurpose
-import ca.oculair.baken.data.lanes.LaneActivity
-import ca.oculair.baken.ui.components.LocalConversationLanes
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Palette
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** What a conversation row can do besides open (the roster's selection opens it); a null rename or pin is one the host does not offer. */
 internal data class ShellConversationRowActions(

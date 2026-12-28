@@ -1,10 +1,8 @@
 package ca.oculair.baken.ui.shell.nowactive
 
-import ca.oculair.baken.ui.perf.LocalDrawAttributionOff
-import ca.oculair.baken.data.chat.stop.ChatStop
-
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -25,21 +23,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.graphics.graphicsLayer
+import ca.oculair.baken.data.chat.runtime.NowActiveStatus
+import ca.oculair.baken.data.chat.stop.ChatStop
+import ca.oculair.baken.data.presence.ActiveTurnPhase
+import ca.oculair.baken.data.presence.ActiveTurnState
 import ca.oculair.baken.ui.components.foundation.LettaButtonIcon
 import ca.oculair.baken.ui.components.foundation.LettaIconButton
 import ca.oculair.baken.ui.components.foundation.LettaIconStyle
 import ca.oculair.baken.ui.components.foundation.LettaStatusDot
-import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
-import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
-import ca.oculair.baken.data.presence.ActiveTurnPhase
-import ca.oculair.baken.data.presence.ActiveTurnState
-import ca.oculair.baken.data.chat.runtime.NowActiveStatus
+import ca.oculair.baken.ui.diagnostics.LocalDrawAttributionOff
 import ca.oculair.baken.ui.mascot.AgentAvatar
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
+import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 
 /**
  * The now-active identity — the conversation the user last prompted
