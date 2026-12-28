@@ -179,26 +179,23 @@ impl Gitoxide {
         };
         let tree = repo.head_tree_id_or_empty().map_err(op)?.detach();
         let baseline = repo.index_from_tree(&tree).map_err(op)?;
-        if index.entries().len() != baseline.entries().len()
-            || index
-                .entries()
-                .iter()
-                .zip(baseline.entries())
-                .any(|(a, b)| {
-                    a.stage_raw() != 0
-                        || a.id != b.id
-                        || a.mode != b.mode
-                        || a.path(&index) != b.path(&baseline)
-                })
+        if index.entries().len() != baseline.entries().len() {
+            return Ok(true);
+        }
+        if index
+            .entries()
+            .iter()
+            .zip(baseline.entries())
+            .any(|(a, b)| {
+                if a.stage_raw() != 0 || a.id != b.id || a.mode != b.mode {
+                    return true;
+                }
+                a.path(&index) != b.path(&baseline)
+            })
         {
             return Ok(true);
         }
-        for id in repo.objects.iter().map_err(op)? {
-            if !known.contains(id.map_err(op)?.as_bytes()) {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        has_unknown_memory_objects(&repo, known)
     }
 
     /// Hash the committed files of one local memory tip, without reading its ancestry
@@ -230,14 +227,7 @@ impl Gitoxide {
                     for entry in object.into_tree().iter() {
                         let entry = entry.map_err(op)?;
                         let name = std::str::from_utf8(entry.filename()).map_err(op)?;
-                        let file = if path.is_empty() {
-                            name.to_owned()
-                        } else {
-                            format!("{path}/{name}")
-                        };
-                        if !core_log::allowlist::is_well_formed(&file) {
-                            return Err(op("invalid memory path"));
-                        }
+                        let file = memory_entry_path(&path, name)?;
                         pending.push((file, entry.oid().to_owned()));
                     }
                 }
@@ -587,4 +577,28 @@ impl GitBackend for Gitoxide {
             .map_err(op)?;
         Ok(())
     }
+}
+
+fn memory_entry_path(path: &str, name: &str) -> Result<String, GitError> {
+    let file = if path.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{path}/{name}")
+    };
+    if !core_log::allowlist::is_well_formed(&file) {
+        return Err(op("invalid memory path"));
+    }
+    Ok(file)
+}
+
+fn has_unknown_memory_objects(
+    repo: &gix::Repository,
+    known: &BTreeSet<Vec<u8>>,
+) -> Result<bool, GitError> {
+    for id in repo.objects.iter().map_err(op)? {
+        if !known.contains(id.map_err(op)?.as_bytes()) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
