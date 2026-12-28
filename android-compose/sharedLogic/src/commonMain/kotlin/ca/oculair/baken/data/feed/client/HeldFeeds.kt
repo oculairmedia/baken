@@ -16,6 +16,7 @@ internal interface FeedBackend {
 }
 
 internal class FeedImage(agent: AgentId, journal: ConversationId) {
+    val window = FeedWindow()
     val follower = FeedFollower()
     val projector = FeedRowProjector(agent, journal)
     val turns = FeedOpenTurns(AppServerRuntimeScope(agent.value, journal.value))
@@ -50,7 +51,7 @@ internal class HeldFeeds(scope: kotlinx.coroutines.CoroutineScope) : Synchronize
     }
 
     fun release(lease: Lease, image: FeedImage) {
-        image.bytes = image.projector.estimatedBytes()
+        image.bytes = image.projector.estimatedBytes() + image.window.estimatedBytes()
         synchronized(this) { store(lease, image) }
     }
 

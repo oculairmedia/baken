@@ -66,7 +66,8 @@ internal class FeedRouteSet(private val journal: FeedJournalStore, private val p
             val page = pageFor(request, context, router)
             Telemetry.event(
                 TAG, "request.answered", "outcome" attr OUTCOME_OK, "mode" attr page.mode, "entries" attr page.entries.size,
-                "hasMore" attr page.hasMore,
+                "hasMore" attr page.hasMore, "resync_reason" attr (page.resyncReason ?: "none"),
+                "cursor_minus_base" attr (request.from?.let { it.seq - page.baseSeq }?.toString() ?: "absent"),
             )
             LettaJson.wire.encodeToJsonElement(FeedPage.serializer(), page)
         }

@@ -11,6 +11,7 @@ import ca.oculair.baken.data.chat.projection.ChatDisplayMode
 import ca.oculair.baken.data.chat.projection.buildChatRenderModel
 import ca.oculair.baken.data.chat.projection.timelineEventToUiMessage
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.SyntheticSkillEnvelopeDetector
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation.Row
 import ca.oculair.baken.data.timeline.presentation.RoutedFeedRows
@@ -99,11 +100,15 @@ private fun nextEmptyPageCount(previous: Int, rows: List<Row>, next: TimelineCon
 
 private fun TimelineRemotePageResult.Page.archiveRows(selection: TimelineEngineSelection, seen: Set<String>): List<Row> {
     val scope = selection.scope
-    val empty = TimelineReducerState(Timeline(conversationId = scope.conversationId))
     val messages = records.map { it.message }.filterNot {
         it.id in seen || it.otid in seen || it.logicalMessageId in seen
     }
-    val state = reduceProductionMutation(empty, TimelineMutation.ReconcileSnapshot(1L, messages)).next
+    // Archive records are already chronological and authoritative, not drafts to merge by text prefix.
+    val events = messages.filterNot(SyntheticSkillEnvelopeDetector::isSyntheticSkillEnvelope)
+        .mapIndexedNotNull { index, message -> message.toTimelineEvent(position = (index + 1).toDouble()) }
+        .filterNot { it.messageType == TimelineMessageType.TOOL_RETURN }
+    val timeline = Timeline(conversationId = scope.conversationId, events = events.toTimelinePersistentList())
+    val state = TimelineReducerState(enrichTimelineFromSnapshot(timeline, messages))
     return state.feedItems(AgentId(requireNotNull(scope.agentId))).map { item ->
         Row(TimelineMessageId(item.key), revision = 0L, item = item)
     }
