@@ -47,7 +47,7 @@ impl Displaced {
             known.entry(repo.clone()).or_default();
         }
         Ok(Self::for_open(
-            root(&inner.config.data_dir, id),
+            &root(&inner.config.data_dir, id),
             open,
             snapshot,
             canonical,
@@ -56,7 +56,7 @@ impl Displaced {
     }
 
     fn for_open(
-        root: PathBuf,
+        root: &Path,
         open: &str,
         snapshot: Option<Snapshot>,
         canonical: Snapshot,
@@ -261,7 +261,7 @@ mod tests {
             sha256: core_log::hashes::sha256(b"new"),
             len: 3,
         });
-        Displaced::for_open(root.to_owned(), "open", None, canonical, BTreeMap::new())
+        Displaced::for_open(root, "open", None, canonical, BTreeMap::new())
     }
 
     #[test]
