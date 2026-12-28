@@ -4,6 +4,7 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
 import java.nio.channels.OverlappingFileLockException
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -25,7 +26,7 @@ internal object AtomicJsonFile {
     ) {
         path.parent?.let(Files::createDirectories)
         val temp = path.resolveSibling(".${path.fileName}.tmp-${java.util.UUID.randomUUID()}")
-        try {
+        withReplacementTemp(temp) {
             // Sync the new contents before making them visible under the durable name.
             FileChannel.open(temp, StandardOpenOption.WRITE, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING).use {
                 channel ->
@@ -38,8 +39,6 @@ internal object AtomicJsonFile {
             path.parent?.takeIf { directorySyncSupported }?.let { parent ->
                 syncDirectoryIfSupported(parent, requireAtomic, syncDirectory)
             }
-        } finally {
-            Files.deleteIfExists(temp)
         }
     }
 
@@ -60,10 +59,10 @@ internal object AtomicJsonFile {
     }
 
     private fun replace(temp: Path, path: Path, requireAtomic: Boolean) {
-        runCatching {
-            Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        }.getOrElse { failure ->
-            if (requireAtomic || failure !is Exception) throw failure
+        try {
+            replaceAtomically(temp, path)
+        } catch (failure: AtomicMoveNotSupportedException) {
+            if (requireAtomic) throw failure
             Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING)
         }
     }
