@@ -48,7 +48,10 @@ internal class ManagedHostCommand : CliktCommand(name = "app-server-managed-host
             runBlocking(Dispatchers.IO) {
                 try {
                     runManagedHost(this, File(dir), mode == "reopen", File(library), File(node), File(entry), binding, relay) { answer ->
-                        runManagedHostPipe(System.`in`, { System.out.println(it); System.out.flush() }, stop = { answer("stop") }, answer = answer)
+                        runManagedHostPipe(
+                            System.`in`, { System.out.println(it); System.out.flush() },
+                            stop = { answer("stop") }, answer = answer,
+                        )
                     }
                 } finally {
                     coroutineContext.cancelChildren()

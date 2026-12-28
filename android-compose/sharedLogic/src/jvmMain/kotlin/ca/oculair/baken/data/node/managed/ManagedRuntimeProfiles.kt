@@ -12,7 +12,9 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import kotlinx.serialization.json.JsonObject
 
-internal fun stageManagedProfiles(root: File, executable: File, entry: File, onBindings: (Map<String, String>) -> Unit = {}): Map<String, String> {
+internal fun stageManagedProfiles(
+    root: File, executable: File, entry: File, onBindings: (Map<String, String>) -> Unit = {},
+): Map<String, String> {
     val catalog = root.resolve(RuntimeProfileFiles.CATALOG_FILE)
     val bindings = root.resolve(RuntimeProfileFiles.BINDINGS_FILE)
     if (listOf(catalog, bindings).all { Files.notExists(it.toPath(), NOFOLLOW_LINKS) }) return emptyMap()

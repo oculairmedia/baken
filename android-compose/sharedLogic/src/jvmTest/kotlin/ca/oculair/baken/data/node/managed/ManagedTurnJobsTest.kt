@@ -54,7 +54,8 @@ class ManagedTurnJobsTest {
     }
 
     private fun core(holder: String = remote, move: () -> ULong) = object : CoreNodeHandle by unusedCore() {
-        override suspend fun placement(agent: AgentId) = PlacementStatus(agent.value, holder, 7uL, holder, "active", null, "not_holder", 1uL)
+        override suspend fun placement(agent: AgentId) =
+            PlacementStatus(agent.value, holder, 7uL, holder, "active", null, "not_holder", 1uL)
         override suspend fun requestMove(agent: AgentId, target: CoreNodeId): ULong {
             assertEquals(this@ManagedTurnJobsTest.agent, agent)
             assertEquals(own, target.hex)
