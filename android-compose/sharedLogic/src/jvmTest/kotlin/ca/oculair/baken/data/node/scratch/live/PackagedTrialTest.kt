@@ -21,7 +21,7 @@ class PackagedTrialTest {
         val root = Files.createTempDirectory("managed-launch-test").toFile()
         val process = kotlinx.coroutines.CompletableDeferred<Process>()
         val release = java.util.concurrent.CountDownLatch(1)
-        val launcher = ca.oculair.baken.data.node.managed.ManagedTrialLauncher {
+        val launcher = ca.oculair.baken.data.node.managed.ManagedTrialLauncher(gated = false) {
             process.complete(it)
             check(release.await(10, TimeUnit.SECONDS))
         }
