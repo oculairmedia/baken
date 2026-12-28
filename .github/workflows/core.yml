@@ -216,7 +216,7 @@ jobs:
           reports = Path("sharedLogic/build/test-results/jvmTest")
           cases = [case for report in reports.glob("TEST-*ManagedHostRecoveryTest.xml")
                    for case in ElementTree.parse(report).iter("testcase")]
-          actual = Counter(case.get("name", "").removesuffix("()") for case in cases)
+          actual = Counter(case.get("name", "").removesuffix("[jvm]").removesuffix("()") for case in cases)
           if actual != Counter(sys.argv[1:]) or any(case.find("skipped") is not None for case in cases):
               raise SystemExit(f"Expected all dedicated cgroup regressions to execute, found {actual}")
           PY
