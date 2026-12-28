@@ -82,18 +82,34 @@ fn readonly_repository_installs_twice() {
         }
         let old = tmp.path().join("retired");
         let original = fs::File::open(objects.join(format!("{:038x}", 0))).expect("open");
-        super::super::super::install_preserving(&stage, &live, &projection, |_, to| {
-            if !super::super::super::needs_republication(to)? {
-                return Ok(false);
-            }
-            fs::rename(to, &old)?;
-            Ok(true)
-        })
-        .expect("install");
+        let install = || {
+            super::super::super::install_preserving(&stage, &live, &projection, |_, to| {
+                if !super::super::super::needs_republication(to)? {
+                    return Ok(false);
+                }
+                fs::rename(to, &old)?;
+                Ok(true)
+            })
+        };
+        // Windows refuses to rename a directory while a file below it is open. The install
+        // must fail without touching the live repository, and succeed once the file is closed.
+        assert!(install().is_err());
+        assert!(!old.exists());
+        assert_eq!(fs::read_dir(&objects).expect("live objects").count(), 17);
         assert!(
             original
                 .metadata()
                 .expect("original")
+                .permissions()
+                .readonly()
+        );
+        drop(original);
+        install().expect("install");
+        let retired = old.join(".git/objects/ef").join(format!("{:038x}", 0));
+        assert!(
+            retired
+                .metadata()
+                .expect("retired")
                 .permissions()
                 .readonly()
         );
@@ -105,7 +121,6 @@ fn readonly_repository_installs_twice() {
                 .permissions()
                 .readonly()
         );
-        drop(original);
         fs::remove_dir_all(old).expect("retired");
     }
 }
