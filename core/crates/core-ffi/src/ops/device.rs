@@ -60,8 +60,7 @@ fn verify_device_chain(
             OpPayload::Add { subject, caps, .. } => members.add_new_inactive_member(
                 *subject,
                 caps,
-                log.len(),
-                (legacy_import, envelopes.len()),
+                (log.len(), legacy_import, envelopes.len()),
             )?,
             OpPayload::Revoke { subject, .. } => members.revoke_active_member(*subject)?,
             _ => return Err(invalid()),
@@ -92,19 +91,19 @@ impl AlternatingMembers {
         &mut self,
         subject: NodeId,
         caps: &CapSet,
-        applied: usize,
-        history: (bool, usize),
+        history: (usize, bool, usize),
     ) -> Result<(), CoreError> {
         if self.active || !self.seen.insert(subject) {
             return Err(invalid());
         }
+        let (applied, legacy_import, count) = history;
         // Only the original PE-4 member may have wide rights. A carrier may
         // never accept that member as the active tip, even on first contact.
         if !add_rights_allowed(
             caps == &Preset::DesktopNode.capabilities(),
             || *caps == cap_set(RIGHTS),
             applied,
-            history,
+            (legacy_import, count),
         ) {
             return Err(invalid());
         }
@@ -134,9 +133,7 @@ impl AlternatingMembers {
         } else {
             MemberStatus::Active
         };
-        if self.latest != Some(target) || self.active == revoked {
-            return Err(invalid());
-        }
+        self.require_expected_tip(target, revoked)?;
         if log.len() != count || !evaluated.rejections.is_empty() {
             return Err(invalid());
         }
@@ -147,6 +144,12 @@ impl AlternatingMembers {
             return Ok(());
         }
         if evaluated.view.capabilities_of(&target) != &cap_set(RIGHTS) {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+    fn require_expected_tip(&self, target: NodeId, revoked: bool) -> Result<(), CoreError> {
+        if self.latest != Some(target) || self.active == revoked {
             return Err(invalid());
         }
         Ok(())
