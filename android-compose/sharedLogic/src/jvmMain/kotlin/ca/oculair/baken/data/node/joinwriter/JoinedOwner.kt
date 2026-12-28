@@ -72,8 +72,9 @@ internal class JoinedOwner private constructor(
                 } finally {
                     key.fill(0)
                 }
-            }, holderExecutor?.let { executor ->
-                suspend { runJoinedHolder(device, server.ticket, server.pins.shell, executor) }
+            }, {
+                val executor = holderExecutor ?: deferredHolderExecutor(desktop::holderExecutor)
+                runJoinedHolder(device, server.ticket, server.pins.shell, executor)
             })
         }
     }
@@ -196,6 +197,8 @@ private class DesktopRuntime(
     override suspend fun start(scope: CoroutineScope, device: JoiningDevice) {
         desktop.start(scope, device, bindings, library)
     }
+
+    fun holderExecutor() = desktop.holderExecutor()
 
     override fun active() = desktop.onActive()
     override fun disconnected() = desktop.onClose()

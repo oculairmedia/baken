@@ -13,8 +13,8 @@ internal sealed interface JoinedTurnAdmission {
 internal fun HolderTurnFrame.Request.refuse(reason: String) =
     JoinedTurnAdmission.Rejected(HolderTurnFrame.Refused(id, reason))
 
-internal class JoinedTurnExecutor(private val session: JoinedSession) {
-    suspend fun execute(request: HolderTurnFrame.Request, emit: suspend (HolderTurnFrame) -> Unit) {
+internal class JoinedTurnExecutor(private val session: JoinedSession) : HolderExecutor {
+    override suspend fun execute(request: HolderTurnFrame.Request, emit: suspend (HolderTurnFrame) -> Unit) {
         when (val admission = session.reserveTurn(request)) {
             is JoinedTurnAdmission.Rejected -> emit(admission.frame)
             is JoinedTurnAdmission.Reserved -> executeReserved(request, admission, emit)

@@ -23,6 +23,17 @@ import kotlin.test.assertNull
 
 class JoinedTurnExecutorTest {
     @Test
+    fun ownerRefusesBeforeExecutorIsAvailable() = runBlocking {
+        var delegate: HolderExecutor? = null
+        val endpoint = deferredHolderExecutor { delegate }
+        val frames = mutableListOf<HolderTurnFrame>()
+        endpoint.execute(request) { frames.add(it) }
+        delegate = HolderExecutor { input, emit -> emit(HolderTurnFrame.Completed(input.id)) }
+        endpoint.execute(request) { frames.add(it) }
+        assertEquals(listOf(HolderTurnFrame.Refused(request.id, "runtime unavailable"), HolderTurnFrame.Completed(request.id)), frames)
+    }
+
+    @Test
     fun interruptedReservationIsNotSubmittedAgain() {
         val dir = Files.createTempDirectory("joined-turn")
         try {

@@ -14,6 +14,12 @@ internal fun interface HolderExecutor {
     suspend fun execute(request: HolderTurnFrame.Request, emit: suspend (HolderTurnFrame) -> Unit)
 }
 
+internal fun deferredHolderExecutor(current: () -> HolderExecutor?): HolderExecutor = HolderExecutor { request, emit ->
+    val executor = current()
+    if (executor == null) emit(HolderTurnFrame.Refused(request.id, "runtime unavailable"))
+    else executor.execute(request, emit)
+}
+
 internal suspend fun runJoinedHolder(device: JoiningDevice, ticket: String, shell: String, executor: HolderExecutor) {
     try {
         val key = device.shellKey()
