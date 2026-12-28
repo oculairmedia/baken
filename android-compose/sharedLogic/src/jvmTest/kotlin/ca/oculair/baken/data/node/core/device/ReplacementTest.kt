@@ -22,12 +22,13 @@ internal class ReplacementTest {
     @BeforeTest
     fun requireLibrary(): Unit {
         assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run this")
+        head = genesis.opId
     }
 
     private val key = randomKey()
     private val genesis by lazy { signGenesisOp(key, GenesisRequest(null, null, ByteArray(16), 0uL)) }
     private val owner by lazy { DevicePins(nodeIdOfSecretKey(randomKey()), nodeIdOfSecretKey(key)) }
-    private var head = genesis.opId
+    private lateinit var head: String
     private var publications = 0
 
     private fun fixture(test: (File) -> Unit) {
