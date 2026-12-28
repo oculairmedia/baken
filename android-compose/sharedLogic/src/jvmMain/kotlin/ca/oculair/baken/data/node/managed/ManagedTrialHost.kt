@@ -124,7 +124,10 @@ internal class TrialRuntime(
     override val turns = TurnLedgerRegistry()
     override fun backendDir() = writer.backend
     override fun lettaEntryPoint() = entry
-    override fun launchEnvironment() = mapOf("PATH" to System.getenv("PATH").orEmpty(), "HOME" to dir.path) + profiles
+    // The child gets no inherited environment, so the pinned Letta Code would update itself without the switch.
+    override fun launchEnvironment() = mapOf(
+        "PATH" to System.getenv("PATH").orEmpty(), "HOME" to dir.path, "DISABLE_AUTOUPDATER" to "1",
+    ) + profiles
     override fun runtimeProfileDirectory() = dir.resolve("runtime-profiles").takeIf { profiles.isEmpty() }
     override fun patchStatusFile() = profiles["LETTA_PATCH_STATUS_FILE"]?.let(::File) ?: dir.resolve("lcp-patches.status")
     @Volatile var child: Process? = null
