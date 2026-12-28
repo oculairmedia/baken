@@ -24,6 +24,7 @@ import ca.oculair.baken.desktop.workspace.DesktopWorkspaceFileViewerHost
 import ca.oculair.baken.ui.canvas.boards.ProvideCanvasHostWithBoards
 import ca.oculair.baken.ui.components.tabs.LettaTab
 import ca.oculair.baken.ui.pairing.journey.FirstOpenGate
+import ca.oculair.baken.ui.perf.DesktopPerfHarness
 import ca.oculair.baken.ui.shell.header.SearchSlot
 import ca.oculair.baken.ui.shell.header.ShellSearchContext
 import ca.oculair.baken.ui.shell.header.rememberShellSearchSlot
@@ -75,7 +76,7 @@ internal fun LettaDesktopApp(
             DesktopWorkspaceFileViewerHost(context.core.chatScope, workingDirectory) {
                 // Boards register where the canvas_* tools look and open by id for canvas modules; the header hoists into the title bar.
                 val header = DesktopShellHeader(rememberDesktopShellHeader(context, frame), onHeaderChromeChange)
-                DesktopPerfHarness(context) { drawProbe ->
+                DesktopPerfHarness(desktopPerfTargets(context)) { drawProbe ->
                     DesktopShellWindowContent(context, frame, header, drawProbe)
                 }
             }
