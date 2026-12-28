@@ -76,6 +76,12 @@ pub enum CoreError {
         /// Bounded, ordered findings supplied by the target. Empty for a local abort.
         detail: Vec<String>,
     },
+    /// The holder could not be reached on the placement stream.
+    #[error("move request holder not reachable")]
+    HolderNotReachable,
+    /// No target epoch was observed by the deadline; the move may still happen.
+    #[error("move request timed out")]
+    MoveRequestTimedOut,
     /// The node's runtime or the agent's actor stopped while the call ran.
     #[error("stopped")]
     Stopped,
@@ -119,6 +125,8 @@ impl From<NodeError> for CoreError {
                 detail: format!("membership log: {detail}"),
             },
             NodeError::Catalog(detail) => Self::Catalog { detail },
+            NodeError::HolderNotReachable => Self::HolderNotReachable,
+            NodeError::MoveRequestTimedOut => Self::MoveRequestTimedOut,
             NodeError::Stopped => Self::Stopped,
         }
     }
