@@ -186,6 +186,17 @@ class CutoverTest {
         }
     }
 
+    @Test
+    @EnabledIfSystemProperty(named = "scratch.root", matches = ".+")
+    fun dirtyTrialRootKeepsRefusingReopen() = withAdmission { pair ->
+        val spec = pair.host.spec(ManagedRootMode.PROVISION)
+        ManagedWriterRoot.open(spec, pair.admission(spec)).use { it.handoff() }
+        val reopen = spec.copy(mode = ManagedRootMode.REOPEN)
+        assertEquals("Previous managed generation did not stop cleanly", assertFailsWith<IllegalStateException> {
+            ManagedWriterRoot.open(reopen, pair.admission(reopen)).close()
+        }.message)
+    }
+
     private fun seal(owner: ManagedWriterRoot, spec: ManagedRootSpec) {
         val writer = owner.handoff()
         owner.admitWork()
