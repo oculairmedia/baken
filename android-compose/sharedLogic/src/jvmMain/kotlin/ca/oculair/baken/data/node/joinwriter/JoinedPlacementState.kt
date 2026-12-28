@@ -10,7 +10,7 @@ internal class JoinedPlacementState {
         private set
     private var rows: List<LocalPlacement>? = null
     val known get() = rows != null
-    val canStart get() = known && held.isNotEmpty()
+    val canStart get() = held.isNotEmpty() && rows?.none(::localMove) == true
     val shouldStop get() = held.isEmpty() && rows?.none(::localMove) == true
 
     fun update(snapshot: List<LocalPlacement>?) {
