@@ -1,12 +1,12 @@
 package ca.oculair.baken.data.node.carrier.iroh
 
 import ca.oculair.baken.data.controller.node.iroh.IrohNodeProtocolHandler
+import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
 import ca.oculair.baken.data.transport.identity.TransportPeerId
 import computer.iroh.Connection
 import computer.iroh.Endpoint
 import computer.iroh.EndpointAddr
 import computer.iroh.IrohException
-import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
 
 internal const val HOLDER_TURNS = "baken/holder-turns/1"
 

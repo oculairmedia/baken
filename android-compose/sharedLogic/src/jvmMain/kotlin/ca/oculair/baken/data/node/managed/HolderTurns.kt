@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.managed
 
 import ca.oculair.baken.data.model.RequestId
+import ca.oculair.baken.data.node.carrier.DeviceJoinWireFailure
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.carrier.iroh.HolderLink
 import ca.oculair.baken.data.node.carrier.readHolderFrame
@@ -58,9 +59,12 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
         } catch (_: InvalidHolderAnswer) {
             link.close()
             refused("invalid holder answer")
+        } catch (failure: DeviceJoinWireFailure) {
+            link.close()
+            if (failure.oversized || failure.malformed) refused("invalid holder answer") else lost(sending)
         } catch (_: Exception) {
             link.close()
-            refused(if (sending) "connection lost, outcome unknown" else "holder not connected")
+            lost(sending)
         }
     }
 }
@@ -72,7 +76,7 @@ internal suspend fun collectHolderAnswer(id: RequestId, read: suspend () -> Hold
     var bytes = 0
     val answer = StringBuilder()
     while (true) {
-        val frame = read() ?: throw ca.oculair.baken.data.node.carrier.DeviceJoinWireFailure()
+        val frame = read() ?: throw DeviceJoinWireFailure()
         if (frame.id != id) throw InvalidHolderAnswer()
         val terminal = when (frame) {
             is HolderTurnFrame.Accepted -> {
@@ -102,3 +106,5 @@ internal suspend fun collectHolderAnswer(id: RequestId, read: suspend () -> Hold
 }
 
 private fun refused(reason: String) = HolderTurnResult.Refused(reason)
+
+private fun lost(sending: Boolean) = refused(if (sending) "connection lost, outcome unknown" else "holder not connected")

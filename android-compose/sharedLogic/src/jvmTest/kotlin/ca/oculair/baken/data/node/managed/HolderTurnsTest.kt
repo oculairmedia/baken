@@ -1,10 +1,20 @@
 package ca.oculair.baken.data.node.managed
 
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
+import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
+import ca.oculair.baken.data.node.carrier.iroh.HolderLink
+import ca.oculair.baken.data.node.core.CoreNodeId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class HolderTurnsTest {
     private val id = RequestId("request")
@@ -15,5 +25,68 @@ class HolderTurnsTest {
         assertEquals(HolderTurnResult.Answer("hello world"), collectHolderAnswer(id) {
             if (frames.hasNext()) frames.next() else null
         })
+    }
+
+    @Test fun rejectsMultipleTerminalsAndForeignIds() = runTest {
+        val accepted = HolderTurnFrame.Accepted(id)
+        val completed = HolderTurnFrame.Completed(id)
+        for (frames in listOf(listOf(accepted, completed, completed), listOf(HolderTurnFrame.Accepted(RequestId("other"))))) {
+            val link = FakeLink(stream = FakeStream(frames))
+            val turns = HolderTurns()
+            launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(link) }
+            assertEquals(HolderTurnResult.Refused("invalid holder answer"), turns.ask(link.peer, request))
+            assertTrue(link.closed.isCompleted)
+        }
+    }
+
+    @Test fun replacementAndLossBeforeOrAfterSend() = runTest {
+        val turns = HolderTurns()
+        val before = FakeLink()
+        val after = FakeLink(stream = FakeStream())
+        launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(before) }
+        assertEquals(HolderTurnResult.Refused("holder not connected"), turns.ask(before.peer, request))
+        val old = FakeLink(stream = FakeStream())
+        launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(old) }
+        launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(after) }
+        assertTrue(old.closed.isCompleted)
+        assertEquals(HolderTurnResult.Refused("connection lost, outcome unknown"), turns.ask(after.peer, request))
+        assertEquals(1, after.stream?.writes)
+        assertEquals(0, old.stream?.writes)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun timesOutAndClosesWithoutRetry() = runTest {
+        val link = FakeLink(stream = FakeStream(wait = true))
+        val turns = HolderTurns()
+        launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(link) }
+        assertEquals(HolderTurnResult.Refused("timed out, outcome unknown"), turns.ask(link.peer, request))
+        assertEquals(120_000L, testScheduler.currentTime)
+        assertEquals(1, link.stream?.writes)
+    }
+
+    private val request = HolderTurnFrame.Request(id, AgentId("agent"), ConversationId("default-agent"),
+        1uL, CoreNodeId("aa".repeat(32)), "hello")
+
+    private class FakeLink(val stream: FakeStream? = null) : HolderLink {
+        override val peer = "device"
+        val closed = CompletableDeferred<Unit>()
+        override suspend fun <T> turn(exchange: suspend (DeviceJoinChannel) -> T): T = exchange(checkNotNull(stream))
+        override suspend fun awaitClosed() = closed.await()
+        override fun close() { closed.complete(Unit) }
+    }
+
+    private class FakeStream(frames: List<HolderTurnFrame> = emptyList(), private val wait: Boolean = false) : DeviceJoinChannel {
+        private val replies = frames.iterator()
+        var writes = 0
+        override val peer = "device"
+        override val protocol = "test"
+        override suspend fun readFrame(limit: Int): String? {
+            if (wait) awaitCancellation()
+            return if (replies.hasNext()) ca.oculair.baken.data.node.carrier.HolderTurnWire.encode(replies.next()).decodeToString() else null
+        }
+        override suspend fun writeFrame(text: String, limit: Int) { writes++ }
+        override suspend fun finish() = Unit
+        override suspend fun awaitClosed() = Unit
+        override fun close() = Unit
     }
 }

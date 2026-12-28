@@ -15,17 +15,19 @@ internal fun interface HolderExecutor {
 }
 
 internal suspend fun runJoinedHolder(device: JoiningDevice, ticket: String, shell: String, executor: HolderExecutor) {
-    val key = device.shellKey()
     try {
-        dialIrohHolderLink(key, ticket) { link ->
-            if (link.peer == shell) serveJoinedHolder(link, executor)
+        val key = device.shellKey()
+        try {
+            dialIrohHolderLink(key, ticket) { link ->
+                if (link.peer == shell) serveJoinedHolder(link, executor)
+            }
+        } finally {
+            key.fill(0)
         }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         // A failed auxiliary channel must not terminate the joined session.
-    } finally {
-        key.fill(0)
     }
 }
 

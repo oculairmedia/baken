@@ -75,7 +75,9 @@ internal class JoinedOwner private constructor(
                 } finally {
                     key.fill(0)
                 }
-            }, holderExecutor?.let { executor -> { runJoinedHolder(device, server.ticket, server.pins.shell, executor) } })
+            }, holderExecutor?.let { executor ->
+                suspend { runJoinedHolder(device, server.ticket, server.pins.shell, executor) }
+            })
         }
     }
 
