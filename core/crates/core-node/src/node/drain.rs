@@ -147,29 +147,13 @@ impl<S: Store + 'static> Inner<S> {
         draining: bool,
         owner: Option<NodeId>,
     ) -> io::Result<u64> {
-        use std::io::Write as _;
-        let state = self.drain_state(member)?;
-        if state.closed == draining && state.owner == owner.filter(|_| draining) {
-            return Ok(state.epoch);
-        }
-        let epoch = state
-            .epoch
-            .checked_add(u64::from(draining))
-            .ok_or_else(|| io::Error::other("drain epoch exhausted"))?;
-        fs::create_dir_all(&self.config.data_dir)?;
-        let marker = self.drain_marker(member);
-        let pending = marker.with_extension("pending");
-        let mut file = File::create(&pending)?;
-        file.write_all(&[u8::from(draining)])?;
-        file.write_all(&epoch.to_be_bytes())?;
-        if let Some(owner) = owner.filter(|_| draining) {
-            file.write_all(owner.as_bytes())?;
-        }
-        file.sync_all()?;
-        drop(file);
-        fs::rename(pending, marker)?;
-        core_projection::materialize::sync_directory(&self.config.data_dir)?;
-        Ok(epoch)
+        persist_gate(
+            &self.config.data_dir,
+            &self.drain_marker(member),
+            draining,
+            owner,
+            core_projection::materialize::sync_directory,
+        )
     }
 
     pub(crate) fn member_draining(&self, member: NodeId) -> bool {
@@ -421,9 +405,72 @@ impl<S: Store + 'static> Node<S> {
     }
 }
 
+fn persist_gate(
+    dir: &std::path::Path,
+    marker: &std::path::Path,
+    draining: bool,
+    owner: Option<NodeId>,
+    sync: impl FnOnce(&std::path::Path) -> io::Result<()>,
+) -> io::Result<u64> {
+    use std::io::Write as _;
+    let (state, exists) = match fs::read(marker) {
+        Ok(bytes) => (GateState::decode(&bytes)?, true),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => (GateState::default(), false),
+        Err(error) => return Err(error),
+    };
+    if state.closed == draining && state.owner == owner.filter(|_| draining) {
+        // A previous rename may be visible even if its directory sync failed.
+        if exists {
+            sync(dir)?;
+        }
+        return Ok(state.epoch);
+    }
+    let epoch = state
+        .epoch
+        .checked_add(u64::from(draining))
+        .ok_or_else(|| io::Error::other("drain epoch exhausted"))?;
+    fs::create_dir_all(dir)?;
+    let pending = marker.with_extension("pending");
+    let mut file = File::create(&pending)?;
+    file.write_all(&[u8::from(draining)])?;
+    file.write_all(&epoch.to_be_bytes())?;
+    if let Some(owner) = owner.filter(|_| draining) {
+        file.write_all(owner.as_bytes())?;
+    }
+    file.sync_all()?;
+    drop(file);
+    fs::rename(pending, marker)?;
+    sync(dir)?;
+    Ok(epoch)
+}
+
 #[cfg(test)]
 mod owner_tests {
     use super::*;
+
+    #[test]
+    fn retry_syncs_visible_gate_after_failed_barrier() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let marker = dir.path().join("gate");
+        let a = NodeId::from_bytes([1; 32]);
+        let b = NodeId::from_bytes([2; 32]);
+        for (closed, owner, epoch) in [(true, Some(a), 1), (true, Some(b), 2), (false, None, 2)] {
+            assert!(
+                persist_gate(dir.path(), &marker, closed, owner, |_| Err(
+                    io::Error::other("sync failed")
+                ))
+                .is_err()
+            );
+            let mut synced = false;
+            let retried = persist_gate(dir.path(), &marker, closed, owner, |_| {
+                synced = true;
+                Ok(())
+            })
+            .expect("retry");
+            assert!(synced, "retry must sync the visible marker");
+            assert_eq!(retried, epoch);
+        }
+    }
 
     #[test]
     fn completing_source_keeps_return_target_obligation() {
