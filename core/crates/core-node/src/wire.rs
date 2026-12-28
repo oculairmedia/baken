@@ -26,6 +26,9 @@ pub const MEMBER_ALPN: &[u8] = b"baken/member/1";
 /// `baken/blob/1`: log payloads fetched by hash (log-v1 §9.8).
 pub const BLOB_ALPN: &[u8] = b"baken/blob/1";
 
+mod drain;
+pub(crate) use drain::{answer_place, place_round_trip};
+
 fn codec() -> LengthDelimitedCodec {
     LengthDelimitedCodec::builder()
         .length_field_length(4)
@@ -80,29 +83,6 @@ pub(crate) async fn exchange_on_stream(
     // Wait for the other end to finish reading (it closes its side).
     let _ = tokio::io::copy(&mut stream, &mut tokio::io::sink()).await;
     Ok(())
-}
-
-pub(crate) async fn place_round_trip(
-    stream: Box<dyn ByteStream>,
-    request: &PlaceMessage,
-) -> Option<PlaceMessage> {
-    let mut framed = Framed::new(stream, codec());
-    framed.send(Bytes::from(request.encode_body())).await.ok()?;
-    PlaceMessage::decode_body(&framed.next().await?.ok()?).ok()
-}
-
-pub(crate) async fn answer_place(
-    stream: Box<dyn ByteStream>,
-    handle: impl FnOnce(PlaceMessage) -> Option<PlaceMessage>,
-) {
-    let mut framed = Framed::new(stream, codec());
-    if let Some(Ok(body)) = framed.next().await
-        && let Ok(message) = PlaceMessage::decode_body(&body)
-        && let Some(reply) = handle(message)
-    {
-        let _ = framed.send(Bytes::from(reply.encode_body())).await;
-    }
-    let _ = framed.close().await;
 }
 
 /// Reads the one framed body of an accepted stream.

@@ -367,6 +367,17 @@ impl PlaceMessage {
                 put(2, Value::Bool(*refs_mismatch));
             }
             Self::Commit { seal, .. } => put(1, Value::Bytes(seal.clone())),
+            Self::DrainRequest { .. } | Self::DrainStatement { .. } => self.put_drain_fields(put),
+            Self::ClaimRequest { .. }
+            | Self::ClaimVote { .. }
+            | Self::Fenced(_)
+            | Self::MoveCheck { .. }
+            | Self::MoveCheckResult { .. } => self.put_coordination_fields(put),
+        }
+    }
+
+    fn put_drain_fields(&self, put: &mut impl FnMut(u64, Value)) {
+        match self {
             Self::DrainRequest { nonce, set } => {
                 put(1, Value::Uint(*nonce));
                 put(2, Value::Bool(*set));
@@ -390,11 +401,7 @@ impl PlaceMessage {
                 }
                 put(5, bytes(membership_head));
             }
-            Self::ClaimRequest { .. }
-            | Self::ClaimVote { .. }
-            | Self::Fenced(_)
-            | Self::MoveCheck { .. }
-            | Self::MoveCheckResult { .. } => self.put_coordination_fields(put),
+            _ => unreachable!("not a drain message"),
         }
     }
 

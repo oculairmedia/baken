@@ -238,6 +238,14 @@ fn claim_messages(e1: Epoch, e2: Epoch) -> Vec<(&'static str, PlaceMessage)> {
                 detail: vec!["profile/default".into()],
             },
         ),
+    ]
+    .into_iter()
+    .chain(drain_messages())
+    .collect()
+}
+
+fn drain_messages() -> [(&'static str, PlaceMessage); 2] {
+    [
         (
             "drain_request",
             PlaceMessage::DrainRequest {

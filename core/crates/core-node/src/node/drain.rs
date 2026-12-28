@@ -111,6 +111,18 @@ impl<S: Store + 'static> Inner<S> {
         self.drain_state(member).map_or(true, |(closed, _)| closed)
     }
 
+    pub(crate) fn admit_new_incoming_move(
+        &self,
+        new: bool,
+        source: NodeId,
+        log: LogId,
+    ) -> Result<(), core_placement::pipeline::PrepareRefusal> {
+        if new && !self.admit_move(self.id, source, log) {
+            return Err(core_placement::pipeline::PrepareRefusal::MemberDraining);
+        }
+        Ok(())
+    }
+
     pub(crate) fn admit_move(&self, target: NodeId, peer: NodeId, log_id: LogId) -> bool {
         let gate = lock(&self.drain_gate);
         if self.member_draining(target) {
@@ -190,11 +202,10 @@ impl<S: Store + 'static> Inner<S> {
         let _gate = lock(&self.drain_gate);
         let head = self.drain_head()?;
         let view = self.membership.view();
-        if !view.is_member(&peer)
-            || !view.has_capability(&peer, Capability::ADMIN_FULL)
-            || !view.is_member(&self.id)
-            || peer == self.id
-        {
+        if !view.is_member(&self.id) || peer == self.id {
+            return None;
+        }
+        if !view.is_member(&peer) || !view.has_capability(&peer, Capability::ADMIN_FULL) {
             return None;
         }
         let gate_epoch = self.persist_drain(self.id, set).ok()?;
@@ -268,10 +279,7 @@ impl<S: Store + 'static> Node<S> {
         };
         let _gate = lock(&self.inner.drain_gate);
         let head = OpId::from_bytes(membership_head);
-        if gate_epoch == 0
-            || !self.inner.member_draining(member)
-            || self.inner.drain_head() != Some(head)
-        {
+        if gate_epoch == 0 || !self.inner.member_draining(member) {
             return Ok(DrainStatus::Unknown);
         }
         let own = self.inner.drain_counts(member)?;

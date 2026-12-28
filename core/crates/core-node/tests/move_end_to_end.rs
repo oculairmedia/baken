@@ -1308,3 +1308,6 @@ mod placement;
 
 #[path = "move_end_to_end/move_request.rs"]
 mod move_request;
+
+#[path = "move_end_to_end/drain.rs"]
+mod drain;
