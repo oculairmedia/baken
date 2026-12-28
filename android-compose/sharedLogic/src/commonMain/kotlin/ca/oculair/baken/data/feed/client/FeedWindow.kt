@@ -34,6 +34,12 @@ private suspend fun FeedPage.completeSnapshot(read: suspend (FeedCursor) -> Feed
     return snapshot.copy(entries = collected, cursor = page.cursor, headSeq = page.headSeq, hasMore = false)
 }
 
+internal class FeedSnapshotFacts(
+    val replaced: Boolean,
+    val compacted: Boolean,
+    val returns: Map<String, ToolReturnMessage> = emptyMap(),
+)
+
 /** Newest first. The archive pager starts strictly before the oldest row in its original window. */
 internal class FeedWindow {
     private companion object {
@@ -49,15 +55,13 @@ internal class FeedWindow {
     fun rows(
         previous: List<ChatRenderItem>,
         fresh: List<ChatRenderItem>,
-        replaced: Boolean,
-        compacted: Boolean,
-        returns: Map<String, ToolReturnMessage> = emptyMap(),
+        snapshot: FeedSnapshotFacts,
     ): List<ChatRenderItem> {
-        if (replaced) split = if (compacted) splitRun(previous, fresh.lastOrNull()) else null
-        val projected = completeRun(fresh, returns)
+        if (snapshot.replaced) split = if (snapshot.compacted) splitRun(previous, fresh.lastOrNull()) else null
+        val projected = completeRun(fresh, snapshot.returns)
         disconnected = false
-        if (replaced) {
-            older = if (compacted) prefix(previous, projected, fresh.lastOrNull()) else emptyList()
+        if (snapshot.replaced) {
+            older = if (snapshot.compacted) prefix(previous, projected, fresh.lastOrNull()) else emptyList()
             disconnected = (older.lastOrNull() ?: projected.lastOrNull())?.key != previous.lastOrNull()?.key
         }
         if (older.isEmpty()) return projected
@@ -74,11 +78,7 @@ internal class FeedWindow {
         val tail = fresh.lastOrNull() ?: return fresh
         val messages = tail.messagesInOrder()
         if (messages.first().runId != block.runId) return fresh
-        val updates = messages.associateBy { it.id }
-        val retained = block.messages.mapNotNull { (old, position) ->
-            val current = updates[old.id] ?: old.takeUnless { it.approvalRequest != null }
-            current?.let { it.withReturns(returns) to position }
-        }
+        val retained = block.retainMessages(messages.associateBy { it.id }, returns)
         val ids = retained.mapTo(HashSet()) { it.first.id }
         val appended = when (tail) {
             is ChatRenderItem.RunBlock -> tail.messages
@@ -133,4 +133,12 @@ private fun UiMessage.withReturns(returns: Map<String, ToolReturnMessage>): UiMe
         val receipt = returns[call.toolCallId]
         if (receipt == null) call else call.copy(result = receipt.toolReturn.funcResponse, status = receipt.status)
     })
+}
+
+private fun ChatRenderItem.RunBlock.retainMessages(
+    updates: Map<String, UiMessage>,
+    returns: Map<String, ToolReturnMessage>,
+) = messages.mapNotNull { (old, position) ->
+    val current = updates[old.id] ?: old.takeUnless { it.approvalRequest != null }
+    current?.let { it.withReturns(returns) to position }
 }

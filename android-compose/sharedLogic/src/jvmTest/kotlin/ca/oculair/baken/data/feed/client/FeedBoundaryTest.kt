@@ -160,7 +160,9 @@ class FeedBoundaryTest {
         ).next.feedItems(conv.agent)
         assertEquals(300, previous.size)
         val image = FeedImage(conv.agent, conv.conversation)
-        image.rows = image.window.rows(previous, previous.take(2), replaced = true, compacted = true)
+        image.rows = image.window.rows(
+            previous, previous.take(2), FeedSnapshotFacts(replaced = true, compacted = true),
+        )
         val feeds = HeldFeeds(backgroundScope)
         feeds.take("host", conv.agent, conv.conversation).first.release(image)
         assertTrue(image.bytes > image.projector.estimatedBytes())

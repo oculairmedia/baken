@@ -288,7 +288,9 @@ class FeedTimelineSource(
     /** Publishes the rows when they changed, keeping every unchanged row's instance. */
     private fun publish(replaced: Boolean, revoked: Boolean = false, compacted: Boolean = false) {
         val previous = mutableRows.value
-        val next = image.window.rows(previous, projector.items(), replaced, compacted, projector.pendingReturns)
+        val next = image.window.rows(
+            previous, projector.items(), FeedSnapshotFacts(replaced, compacted, projector.pendingReturns),
+        )
         if (next == previous && !replaced) return
         val diff = FeedRowIdentity.reconcile(previous, next)
         image.rows = diff.rows
