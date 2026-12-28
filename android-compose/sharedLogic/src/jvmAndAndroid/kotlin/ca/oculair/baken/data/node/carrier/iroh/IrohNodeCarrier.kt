@@ -203,7 +203,7 @@ internal class IrohNodeLink private constructor(
     }
 }
 
-private fun Connection.authenticatedShell(): String = remoteId().use(IrohDiagnostics::endpointIdHex)
+internal fun Connection.authenticatedShell(): String = remoteId().use(IrohDiagnostics::endpointIdHex)
 
 /** Bind the persisted Desktop shell identity, with no listening ALPNs. */
 internal suspend fun dialIrohDeviceJoin(
@@ -211,6 +211,14 @@ internal suspend fun dialIrohDeviceJoin(
     ticket: String,
     protocol: String,
     exchange: suspend (DeviceJoinChannel) -> String,
+): String {
+    return withDeviceEndpoint(key, ticket) { endpoint, remote ->
+        dialIrohDeviceJoin(endpoint, remote, protocol, exchange)
+    }
+}
+
+internal suspend fun withDeviceEndpoint(
+    key: ByteArray, ticket: String, exchange: suspend (Endpoint, EndpointAddr) -> String,
 ): String {
     val remote = runCatching {
         IrohAppServerTransportAdapter.parseIrohAddress(IrohChannelTransport.normalizeIrohAddress(ticket))
@@ -225,7 +233,7 @@ internal suspend fun dialIrohDeviceJoin(
     }
     return endpoint.use {
         try {
-            dialIrohDeviceJoin(endpoint, remote, protocol, exchange)
+            exchange(endpoint, remote)
         } finally {
             endpoint.close()
         }
@@ -281,7 +289,7 @@ internal suspend fun useIrohDeviceJoin(
     }
 }
 
-private class IrohDeviceJoinChannel(
+internal class IrohDeviceJoinChannel(
     private val connection: Connection,
     override val protocol: String,
     private val opensStream: Boolean,
@@ -291,7 +299,7 @@ private class IrohDeviceJoinChannel(
     private var recv: RecvStream? = null
     private var send: SendStream? = null
 
-    private suspend fun stream() = stream ?: (if (opensStream) connection.openBi() else connection.acceptBi()).also { stream = it }
+    internal suspend fun stream() = stream ?: (if (opensStream) connection.openBi() else connection.acceptBi()).also { stream = it }
 
     override suspend fun readFrame(limit: Int): String? = deviceJoinIo {
         val reader = recv ?: stream().recv().also { recv = it }
@@ -322,7 +330,7 @@ private class IrohDeviceJoinChannel(
     }
 }
 
-private fun Connection.endDeviceJoin() {
+internal fun Connection.endDeviceJoin() {
     runCatching { close(0L, byteArrayOf()) }
 }
 
