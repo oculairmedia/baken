@@ -95,7 +95,7 @@ impl<S: Store + 'static> Actor<S> {
             return;
         }
         match message {
-            PlaceMessage::MoveRequest { target, .. } => self.on_move_request(target).await,
+            PlaceMessage::MoveRequest { target, .. } => self.on_move_request(from, target).await,
             PlaceMessage::Prepare {
                 probe,
                 attempt,
