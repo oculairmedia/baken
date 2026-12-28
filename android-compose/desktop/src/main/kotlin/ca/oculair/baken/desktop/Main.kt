@@ -66,6 +66,19 @@ private val DESKTOP_DENSITY_SCALE: Float =
     System.getProperty("letta.desktop.density")?.toFloatOrNull()?.takeIf { it in 0.5f..1.0f } ?: 0.8f
 
 internal const val LETTA_WINDOWS_AUMID = "com.letta.desktop"
+private fun startOptionalJoinedOwner(): AutoCloseable? {
+    val config = System.getProperty("baken.joinedOwner.config") ?: return null
+    return ca.oculair.baken.data.node.joinwriter.startJoinedDesktopOwner(
+        java.io.File(config),
+        runtime = {
+            ca.oculair.baken.desktop.runtime.DesktopLettaCodeRuntimeLocator.locate()?.let {
+                it.nodeExecutable to it.lettaEntryPoint
+            }
+        },
+        library = { ca.oculair.baken.data.node.core.CoreSliceLaunch.fromSystem().library },
+    ) { System.err.println("[JoinedOwner] $it") }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 internal val CrashReportingExceptionHandlerFactory = desktopWindowExceptionHandlerFactory(
     logCrash = DesktopCrashReporter::logCrash,
@@ -98,6 +111,7 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         ca.oculair.baken.data.shell.layout.edit.ShellLayoutRelay.install()
         val platform = DesktopPlatformSignals(NativeDesktopLifecycle.connectivity())
+        val joined = startOptionalJoinedOwner()
         try {
             withCoreIdentity(
                 DesktopIrohIdentity::loadOrCreate, platform.signals, ca.oculair.baken.desktop.core.DesktopCoreRuntime::activate,
@@ -120,6 +134,7 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
                 runDesktopApplication(args, DesktopWindowActivationHandler(), coreIdentity, platform)
             }
         } finally {
+            joined?.close()
             ca.oculair.baken.desktop.runtime.DesktopBundledRuntimeNode.stopAndJoin()
             ca.oculair.baken.desktop.runtime.DesktopLocalRuntimeHost.appServer.close()
         }

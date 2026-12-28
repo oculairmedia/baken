@@ -64,7 +64,7 @@ class BakenCoreNative internal constructor(
     override fun load(): Boolean {
         val locate = locateLibrary ?: return true
         val library = locate() ?: return false
-        System.setProperty(LIBRARY_OVERRIDE, library.absolutePath)
+        claimCoreLibrary(library)
         return true
     }
 
@@ -124,10 +124,19 @@ class BakenCoreNative internal constructor(
         const val MAX_BOOTSTRAP_BYTES = 1024L * 1024
         const val MAX_BOOTSTRAP_LINES = 1025
         const val ID_HEX_LENGTH = 64
-        const val LIBRARY_OVERRIDE = "uniffi.component.baken_core.libraryOverride"
         const val LOOPBACK_BIND = "127.0.0.1:0"
         const val CATALOG_ROOT_BYTES = 16
         const val TICK_MS = 1_000uL
         const val WATCH_DEBOUNCE_MS = 250uL
     }
+}
+
+private const val CORE_LIBRARY_OVERRIDE = "uniffi.component.baken_core.libraryOverride"
+
+@Synchronized
+internal fun claimCoreLibrary(library: File) {
+    val path = library.canonicalFile
+    val current = System.getProperty(CORE_LIBRARY_OVERRIDE)
+    check(current == null || File(current).canonicalFile == path) { "Core library override differs" }
+    if (current == null) System.setProperty(CORE_LIBRARY_OVERRIDE, path.path)
 }

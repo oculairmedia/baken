@@ -38,9 +38,17 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         check(owned)
         require(permitsJoinedGateway(url))
         require(key.isNotBlank() && key.none { it == '\r' || it == '\n' || it == '\u0000' })
-        val config = path.resolve("gateway")
-        prepareEntry(config, Files.getOwner(path), directory = false, create = true)
-        Files.writeString(config, "$url\n$key\n", WRITE, NOFOLLOW_LINKS)
+        ca.oculair.baken.data.node.core.device.savePrivate(path.resolve("gateway").toFile(), "$url\n$key\n")
+    }
+
+    @Synchronized
+    fun updateProfiles(profiles: JoinedProfiles?) {
+        check(owned)
+        if (profiles == null) {
+            Files.deleteIfExists(path.resolve(PROFILES))
+        } else if (!profiles.matches(profileEnvironment())) {
+            installProfiles(profiles.catalog, profiles.handles)
+        }
     }
 
     /** Publish both files together. Already running nodes keep their generation until restart. */
@@ -128,13 +136,15 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
             val parent = home.toRealPath()
             val root = parent.resolve(".baken-joined")
             val user = parent.fileSystem.userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
-            check(owners.add(root))
+            check(owners.add(root)) { "Joined root is already locked" }
             return runCatching {
                 prepare(root, user, create)
                 val file = root.resolve("writer.lock")
                 prepareEntry(file, user, directory = false, create = create)
                 val channel = FileChannel.open(file, WRITE, NOFOLLOW_LINKS)
-                runCatching { JoinedRoot(root, checkNotNull(channel.tryLock())) }.onFailure { channel.close() }.getOrThrow()
+                runCatching {
+                    JoinedRoot(root, checkNotNull(channel.tryLock()) { "Joined root is already locked" })
+                }.onFailure { channel.close() }.getOrThrow()
             }.onFailure { owners.remove(root) }.getOrThrow()
         }
 
@@ -182,4 +192,9 @@ private fun verify(file: Path, user: UserPrincipal, directory: Boolean) {
     } else {
         check(mode(directory).containsAll(Files.getPosixFilePermissions(file, NOFOLLOW_LINKS)))
     }
+}
+
+internal fun verifyJoinedInput(file: Path) {
+    val user = file.fileSystem.userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
+    verify(file, user, directory = false)
 }

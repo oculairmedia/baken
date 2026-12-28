@@ -37,6 +37,8 @@ internal class JoiningDevice private constructor(
         return saved
     }
 
+    internal fun shellKey() = keys().copyOfRange(0, 32)
+
     override fun binding(authenticatedShell: String): NodeCoreBinding {
         demand(authenticatedShell == owner.shell)
         cursor()
@@ -51,6 +53,8 @@ internal class JoiningDevice private constructor(
         val head = checkedHead(bootstrap, genesis, owner, pins, false)
         prior.copy(chain = bootstrap, head = head, phase = JournalPhase.COMMITTED).save(receipt)
     }
+
+    internal fun hasCommittedReceipt(): Boolean = cursor().phase == JournalPhase.COMMITTED
 
     fun committed(expected: File): JoinedReceipt = synchronized(JoiningDevice::class.java) {
         demand(home.canonicalFile == expected.absoluteFile && !Files.isSymbolicLink(home.toPath()))

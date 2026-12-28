@@ -68,7 +68,7 @@ abstract class CoreSliceLauncher {
 
     /** Runs the slice once from [library]; node events forward from [scope]. */
     suspend fun run(library: File, scope: CoroutineScope): CoreNodeSliceReport {
-        System.setProperty(LIBRARY_OVERRIDE, library.absolutePath)
+        claimCoreLibrary(library)
         val config = CoreNodeSliceConfig(dataDir(), NodeClass.DESKTOP, appVersion(), WORKER_THREADS)
         val report = CoreNodeSlice(keys(), host(), signals(), ::monotonicMs).run(config, scope)
         log(report.infoLine())
@@ -96,7 +96,6 @@ abstract class CoreSliceLauncher {
     companion object {
         /** The tag every slice line carries. */
         const val TAG = "BakenCoreSlice"
-        private const val LIBRARY_OVERRIDE = "uniffi.component.baken_core.libraryOverride"
         private const val WORKER_THREADS = 4u
         private const val NANOS_PER_MS = 1_000_000L
 
