@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.devicejoin
 
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
+import ca.oculair.baken.data.node.carrier.withinDeviceJoinAttempt
 import ca.oculair.baken.data.node.core.device.DeviceJoinHost
 import ca.oculair.baken.data.node.core.device.DevicePins
 import ca.oculair.baken.data.node.core.device.JoinDenied
@@ -22,6 +23,17 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class DeviceJoinCarrierTest {
+    @Test
+    fun dialAndHandshakeShareDeadline(): Unit = runTest {
+        val result = withinDeviceJoinAttempt {
+            delay(20_000)
+            delay(20_000)
+            "ACTIVE"
+        }
+        assertEquals("PENDING", result)
+        assertEquals(30_000L, testScheduler.currentTime)
+    }
+
     @Test
     fun wrongPeerAndVersionDoNotConsumeOffer() = runTest {
         val member = Host()
