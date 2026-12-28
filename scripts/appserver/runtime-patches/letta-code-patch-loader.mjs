@@ -4629,10 +4629,40 @@ function __lcpCursorStamp(path) {
 const transcriptContextCount = exactOncePatch("lcp-transcript-context-count", [{
   token: 'function countLocalTranscriptMessagesOutsideContext(path33, messageFormat, inContextMessageIds) {',
   replacement: `const __lcpContextCounts = new Map();
+const __lcpContextFlights = new Map();
 import { fstatSync as __lcpCountStat } from "node:fs";
 async function countLocalTranscriptMessagesOutsideContext(path, format, context) {
   if (!context.length || !existsSync31(path)) return 0;
-  const fd = openSync5(path, "r");
+  let flight = __lcpContextFlights.get(path);
+  if (flight && flight.format !== format) {
+    await flight.promise;
+    return countLocalTranscriptMessagesOutsideContext(path, format, context);
+  }
+  if (!flight) {
+    flight = { format, promise: __lcpScanContext(path, format).finally(() => __lcpContextFlights.delete(path)) };
+    __lcpContextFlights.set(path, flight);
+  }
+  const { ids, partial } = await flight.promise;
+  const active = new Set(context);
+  let count = ids.size;
+  for (const id of active) if (ids.has(id)) count--;
+  if (partial !== undefined && !ids.has(partial) && !active.has(partial)) count++;
+  return count;
+}
+async function __lcpScanContext(path, format) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const snapshot = await __lcpReadContextSnapshot(path, format);
+    if (snapshot) return snapshot;
+    __lcpContextCounts.delete(path);
+  }
+  throw new Error("Transcript changed repeatedly during context count");
+}
+async function __lcpReadContextSnapshot(path, format) {
+  let fd;
+  try { fd = openSync5(path, "r"); } catch (error) {
+    if (error.code === "ENOENT") return { ids: new Set() };
+    throw error;
+  }
   try {
     const stat = __lcpCountStat(fd);
     const old = __lcpContextCounts.get(path);
@@ -4660,9 +4690,10 @@ async function countLocalTranscriptMessagesOutsideContext(path, format, context)
       if (isRecord2(message) && typeof message.id === "string") return message.id;
     };
     let fragments = [];
+    let window = reusable ? old.window : Buffer.alloc(0);
     for (let pos = offset; pos < stat.size;) {
       const chunk = read(pos, Math.min(stat.size - pos, 256 * 1024));
-      if (!chunk) return __lcpStockContextCount(path, format, context);
+      if (!chunk) return;
       let start = 0;
       for (let eol; (eol = chunk.indexOf(10, start)) !== -1; start = eol + 1) {
         const part = chunk.subarray(start, eol);
@@ -4672,22 +4703,30 @@ async function countLocalTranscriptMessagesOutsideContext(path, format, context)
         offset = pos + eol + 1;
       }
       if (start < chunk.length) fragments.push(chunk.subarray(start));
+      if (start > 0) {
+        window = start >= 4096 ? Buffer.from(chunk.subarray(start - 4096, start)) :
+          read(Math.max(0, offset - 4096), Math.min(offset, 4096));
+        if (!window) return;
+      }
       pos += chunk.length;
       await new Promise(resolve => setImmediate(resolve));
     }
+    let current;
+    try { current = statSync12(path); } catch (error) {
+      if (error.code === "ENOENT") return;
+      throw error;
+    }
+    // Count the starting snapshot; leave new bytes for the next count.
+    const grew = current.dev === stat.dev && current.ino === stat.ino && current.size > stat.size &&
+      window.equals(read(offset - window.length, window.length) ?? Buffer.alloc(0));
+    if (!same(stat, current) && !grew) return;
     const partial = fragments.length ? idFrom(Buffer.concat(fragments)) : undefined;
-    const window = reusable && offset === old.offset ? old.window : read(Math.max(0, offset - 4096), Math.min(offset, 4096));
-    if (!window || !same(stat, statSync12(path))) return __lcpStockContextCount(path, format, context);
     __lcpContextCounts.delete(path);
     if (ids.size <= 65536) {
       if (__lcpContextCounts.size >= 8) __lcpContextCounts.delete(__lcpContextCounts.keys().next().value);
       __lcpContextCounts.set(path, { offset, window, ids, stat, format });
     }
-    const active = new Set(context);
-    let count = ids.size;
-    for (const id of active) if (ids.has(id)) count--;
-    if (partial !== undefined && !ids.has(partial) && !active.has(partial)) count++;
-    return count;
+    return { ids, partial };
   } finally { closeSync5(fd); }
 }
 function __lcpStockContextCount(path33, messageFormat, inContextMessageIds) {`,

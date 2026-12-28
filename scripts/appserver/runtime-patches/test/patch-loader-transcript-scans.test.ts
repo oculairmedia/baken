@@ -10,7 +10,7 @@ import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mj
 
 const bundle = process.env.TRANSCRIPT_BUNDLE ?? resolveDeployedLettaBundle();
 const ENTRY = "await init_src5().then(() => exports_src2);";
-const EXPORTS = "init_local_store(); init_local_backend(); export {LocalStore, LocalBackend, listConversationMessagePage, validateUnreadTranscriptHead};";
+const EXPORTS = "init_local_store(); init_local_backend(); export {LocalStore, LocalBackend, listConversationMessagePage, validateUnreadTranscriptHead, countLocalTranscriptMessagesOutsideContext, LOCAL_TRANSCRIPT_MESSAGE_FORMAT};";
 
 test("measure unread head revalidation and unknown cursor", { skip: !bundle }, async (t) => {
   const dir = fs.mkdtempSync(join(tmpdir(), "lcp-transcript-"));
@@ -101,6 +101,37 @@ function readSync4(...args) { const n = readSyncRaw(...args); bytes += n; reads+
   const extra = JSON.stringify({type: "message", id: "new-entry", parentId: `entry-${peak - 1}`,
     timestamp: "2024-01-01T00:00:00.000Z", message: { id: "new-message", role: "user", timestamp: 1704067200000,
       content: [{type: "text", text: "new"}] }}) + "\n";
+  const count = (file: string, context = [`message-${peak - 1}`]) =>
+    mod.countLocalTranscriptMessagesOutsideContext(file, mod.LOCAL_TRANSCRIPT_MESSAGE_FORMAT, context);
+  const growing = join(dir, "growing.jsonl");
+  fs.copyFileSync(path, growing);
+  const growth = await measure("count concurrent append", async () => {
+    const started = count(growing);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    fs.appendFileSync(growing, extra);
+    return started;
+  });
+  assert.equal(growth.result, peak - 1);
+  assert.ok(growth.bytes < fileBytes * 1.15);
+  const next = await measure("count after append", () => count(growing));
+  assert.equal(next.result, peak);
+  assert.ok(next.bytes < 9000);
+  const replacing = join(dir, "replacing.jsonl");
+  fs.copyFileSync(path, replacing);
+  fs.writeFileSync(replacing + ".new", extra);
+  const replacement = await measure("count concurrent replacement", async () => {
+    const started = count(replacing);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    fs.renameSync(replacing + ".new", replacing);
+    return started;
+  });
+  assert.equal(replacement.result, 1);
+  assert.ok(replacement.bytes < fileBytes * 1.15);
+  const shared = join(dir, "shared.jsonl");
+  fs.copyFileSync(path, shared);
+  const concurrent = await measure("count two callers", () => Promise.all([count(shared), count(shared, ["absent"])]));
+  assert.deepEqual(concurrent.result, [peak - 1, peak]);
+  assert.ok(concurrent.bytes < fileBytes * 1.15);
   fs.appendFileSync(path, extra);
   const appended = await measure("A append", () => mod.validateUnreadTranscriptHead(path, fileBytes + Buffer.byteLength(extra), storageDir, folder, []));
   assert.ok(appended.bytes <= 8192 + Buffer.byteLength(extra));
