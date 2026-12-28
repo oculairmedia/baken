@@ -24,28 +24,34 @@ internal class AgentProfileTransaction(
     private val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(agent.value.encodeToByteArray())
     private val journal = root.resolve("profile-undo-$encoded.json")
 
-    fun switch(bindings: Map<String, String>, choices: Map<String, String> = emptyMap()): Unit {
+    fun switch(bindings: Map<String, String>, choices: Map<String, String> = emptyMap()): Int {
         verify()
         val previous = if (Files.notExists(journal, NOFOLLOW_LINKS)) ProfileJournal(complete = true) else readJournal()
         val batch = if (previous.complete) start(previous, bindings, choices) else previous
-        if (batch.complete) return
+        if (batch.complete) return 0
         require(batch.pending.all { bindings[stringValue(it.assigned)] == stringValue(it.old) }) {
             "Profile bindings changed since migration began; restore before replanning"
         }
         val pending = batch.pending.filter(::needsFinish)
         pending.forEach { edit -> replaceModel(path(edit), stringValue(edit.old), edit.assigned, ::verify) }
         writeJournal(ProfileJournal(complete = true, history = batch.restoreEdits()))
+        return pending.size
     }
 
-    fun restore(): Unit {
+    fun restore(): Int {
         verify()
-        if (Files.notExists(journal, NOFOLLOW_LINKS)) return
+        if (Files.notExists(journal, NOFOLLOW_LINKS)) return 0
+        var changed = 0
         readJournal().restoreEdits().forEach { edit ->
-            if (current(edit) == edit.assigned) replaceModel(path(edit), stringValue(edit.assigned), edit.old, ::verify)
+            if (current(edit) == edit.assigned) {
+                replaceModel(path(edit), stringValue(edit.assigned), edit.old, ::verify)
+                changed++
+            }
         }
         verify()
         Files.delete(journal)
         if (AtomicJsonFile.directorySyncSupported) AtomicJsonFile.syncDirectory(journal.parent)
+        return changed
     }
 
     private fun start(previous: ProfileJournal, bindings: Map<String, String>, choices: Map<String, String>): ProfileJournal {

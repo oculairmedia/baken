@@ -23,18 +23,20 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 
 /** Separate lifecycle: no Desktop grants writer authority to this host. */
-internal suspend fun runManagedHost(
+public suspend fun runManagedHost(
     scope: CoroutineScope,
     dir: File,
-    mode: ManagedRootMode,
+    reopen: Boolean,
     library: File,
     child: File,
     entry: File,
-    awaitStop: suspend () -> Unit,
+    bind: ManagedHostBind? = null,
+    runControl: suspend (suspend (String) -> String) -> Unit,
 ): Unit = coroutineScope {
     check(!EmbeddedNodePolicy.desktopExplicitlyOff(System.getProperty("baken.coreNode") ?: System.getenv("BAKEN_CORE_NODE")))
     check(!CoreSliceLaunch.fromSystem().requested)
     System.setProperty("uniffi.component.baken_core.libraryOverride", library.absolutePath)
+    val mode = if (reopen) ManagedRootMode.REOPEN else ManagedRootMode.PROVISION
     prepareHostDirectory(dir, mode)
     val key = dir.resolve("shell.key")
     if (mode == ManagedRootMode.PROVISION) FileIrohSecretKeyStore(key.path).loadOrCreate().fill(0)
@@ -55,12 +57,27 @@ internal suspend fun runManagedHost(
         runBlocking(Dispatchers.IO) { loadCoreKey() }
     }
     ManagedWriterRoot.openHost(spec, admission).use { owner ->
-        val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir, stageManagedProfiles(spec.root, child, entry))
+        var profileBindings = emptyMap<String, String>()
+        val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir,
+            stageManagedProfiles(spec.root, child, entry) { profileBindings = it })
         val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
         val join = ManagedJoinService(this)
-        runManagedNode(scope, dir, library, owner, runtime, pairing, awaitStop, join) { running ->
+        lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
+        runManagedNode(scope, dir, library, owner, runtime, pairing, {}, join, bind, control = { running, ticket ->
+            val handle = running.startedHandle()
+            val profiles = ManagedProfileControl(spec.root.toPath(), profileBindings,
+                adopted = { agent -> runBlocking(Dispatchers.IO) { handle.localPlacements().any { it.agentId == agent.value } } },
+                held = { runtime.writer.verifyBackend(runtime.writer.backend); true },
+                busy = { runtime.turns.inFlight(it).isNotEmpty() || runtime.turns.serverBusy(it) })
+            val commands = ManagedDeviceControl(generation, handle, profileControl = profiles, connection = {
+                listOf("shellPin=$shell", "corePin=$core", "genesis=${genesis.opId}", "ticket=${ticket()}",
+                    "coreAddress=${checkNotNull(running.peerText())}")
+            })
+            runControl(commands::answer)
+        }) { running ->
             ManagedJoinMembership(ManagedJoinHandle(running.startedHandle()), DevicePins(shell, core), genesis.opId,
                 signer = { runBlocking(Dispatchers.IO) { loadCoreKey() } }).openGenerationHost(spec.root)
+                .also { generation = it }
         }
         ensureActive()
         owner.sealStopped(checkNotNull(runtime.child).toHandle())

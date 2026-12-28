@@ -9,6 +9,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+internal class MissingAgentProfiles(val counts: Map<String, Int>) :
+    IllegalArgumentException("Missing profiles: " + counts.toSortedMap().entries.joinToString { "${it.key} (${it.value})" })
+
 internal fun planAgentProfileEdits(
     backend: Path,
     agent: AgentId,
@@ -28,7 +31,7 @@ internal fun planAgentProfileEdits(
         profile.startsWith("profile/") && isValidProfileId(profile.removePrefix("profile/"))
     }.groupBy({ it.value }, { it.key })
     val missing = counts.keys.filterNot(byHandle::containsKey)
-    require(missing.isEmpty()) { "Missing profiles: " + missing.sorted().joinToString { "$it (${counts[it]})" } }
+    if (missing.isNotEmpty()) throw MissingAgentProfiles(counts.filterKeys { it in missing })
     val selected = counts.keys.associateWith { handle -> chooseProfile(handle, byHandle.getValue(handle), choices) }
     return candidates.map { ProfileEdit(it.path, it.token, JsonPrimitive(selected.getValue(it.handle)).toString()) }
 }

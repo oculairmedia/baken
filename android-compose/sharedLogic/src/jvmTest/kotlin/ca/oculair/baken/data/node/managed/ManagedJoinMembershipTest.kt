@@ -141,6 +141,114 @@ internal class ManagedJoinMembershipTest {
         }
     }
 
+    @Test
+    fun privateControlRequiresMatchingConfirmationAndKeepsRunningOnRefusals(): Unit = trial {
+        val host = open()
+        var peerCore: String? = null
+        val node = object : ca.oculair.baken.data.node.core.CoreNodeHandle by
+            ca.oculair.baken.data.node.scratch.unusedCore() {
+            override suspend fun membershipHeads() = core.heads()
+            override suspend fun localPlacements() = emptyList<ca.oculair.baken.core.ffi.LocalPlacement>()
+            override suspend fun membership() = ca.oculair.baken.core.ffi.MembershipView(genesis.opId, null, false,
+                core.heads(), listOfNotNull(owner.core, peerCore.takeIf { includePeer }).map {
+                    ca.oculair.baken.core.ffi.Member(it, ca.oculair.baken.core.ffi.MemberStatus.ACTIVE, null, null, emptyList())
+                })
+            var includePeer = false
+            override suspend fun moveAgent(agent: ca.oculair.baken.data.model.AgentId,
+                target: ca.oculair.baken.data.node.core.CoreNodeId): ULong {
+                throw ca.oculair.baken.core.ffi.CoreException.Refused("target_not_ready")
+            }
+        }
+        runBlocking {
+            val control = ManagedDeviceControl(host, node, { listOf("ticket=public-ticket") })
+            val before = host.snapshot()
+            assertEquals("ticket=public-ticket\n# Supply your own profilesFile and gatewayFile\nok", control.answer("identity"))
+            assertEquals(before, host.snapshot())
+            val desktop = desktop()
+            val peer = desktop.pins
+            peerCore = peer.core
+            val fingerprints = "${peer.shell} ${peer.core}"
+            assertTrue(control.answer("offer $fingerprints").endsWith("\nok"))
+            val initial = host.snapshot()
+            assertEquals("EMPTY", initial.phase.name)
+            assertTrue(control.answer("confirm ${owner.shell} ${peer.core}").startsWith("refused: "))
+            assertEquals("refused: removal is not available yet", control.answer("remove 1 confirm"))
+            assertEquals("refused: unknown command", control.answer("invalid"))
+            assertEquals(initial, host.snapshot())
+            val answer = control.answer("confirm $fingerprints")
+            assertEquals("Device may join now\nok", answer)
+            val secret = host.secret(host.snapshot().generation, peer.shell)
+            assertTrue(secret !in answer && secret !in control.answer("status"))
+            val generation = host.snapshot().generation
+            host.redeem(generation, peer.shell, secret)
+            host.pin(generation, peer.shell, desktop.binding(owner.shell), deviceRights)
+            host.ensureAdd(generation)
+            host.commit(generation)
+            assertEquals("COMMITTED", host.snapshot().phase.name)
+            node.includePeer = true
+            assertEquals("refused: target_not_ready", control.answer("move agent-123 ${peer.core.take(8)}"))
+        }
+    }
+
+    @Test
+    fun preOfferConnectionCloseIsRetryableOnBothEnds(): Unit = trial {
+        val desktop = desktop()
+        val host = open()
+        runBlocking {
+            val service = ManagedJoinService(this)
+            try {
+                service.start(host)
+                assertTrue(!service.handlers.first().authorize(
+                    ca.oculair.baken.data.transport.identity.TransportPeerId(desktop.pins.shell),
+                ))
+                val server = ClosedJoinChannel(desktop.pins.shell)
+                val client = ClosedJoinChannel(owner.shell)
+                assertEquals("EXPIRED", ca.oculair.baken.data.node.devicejoin.serveDeviceJoin(
+                    server, desktop.pins.shell, null, deviceRights, host,
+                ))
+                assertEquals("PENDING", ca.oculair.baken.data.node.devicejoin.connectDeviceJoin(
+                    client, owner.shell, desktop, {}, {},
+                ))
+            } finally {
+                service.shutdown()
+            }
+        }
+    }
+
+    private class ClosedJoinChannel(override val peer: String) : ca.oculair.baken.data.node.carrier.DeviceJoinChannel {
+        override val protocol = DEVICE_JOIN
+        override suspend fun readFrame(limit: Int): String? = null
+        override suspend fun writeFrame(text: String, limit: Int) = error("Closed channel")
+        override suspend fun finish() = Unit
+        override suspend fun awaitClosed(): Unit = awaitCancellation()
+        override fun close() = Unit
+    }
+
+    @Test
+    fun adoptCreatesOnceAndPassesThroughCoreRefusal(): Unit = trial {
+        var creates = 0
+        val node = object : ca.oculair.baken.data.node.core.CoreNodeHandle by
+            ca.oculair.baken.data.node.scratch.unusedCore() {
+            override suspend fun createAgent(agent: ca.oculair.baken.data.model.AgentId) {
+                if (agent.value == "direct") throw ca.oculair.baken.core.ffi.CoreException.Refused("direct_model")
+                assertEquals("agent-copied", agent.value)
+                creates++
+            }
+
+            override suspend fun placement(agent: ca.oculair.baken.data.model.AgentId) =
+                if (creates == 0 || agent.value != "agent-copied") null else ca.oculair.baken.core.ffi.PlacementStatus(
+                    agent.value, owner.core, 7uL, owner.core, "active", null, "active", 1uL,
+                )
+        }
+        runBlocking {
+            val control = ManagedDeviceControl(open(), node, { emptyList() })
+            assertEquals("refused: expected a plain agent id", control.answer("adopt ../agent-copied"))
+            assertEquals("refused: direct_model", control.answer("adopt direct"))
+            repeat(2) { assertEquals("epoch=7\nok", control.answer("adopt agent-copied")) }
+            assertEquals(1, creates)
+        }
+    }
+
     private fun trial(test: Trial.() -> Unit) {
         val root = Files.createTempDirectory("managed-join").toFile()
         try { Trial(root).test() } finally { root.deleteRecursively() }

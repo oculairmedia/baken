@@ -63,7 +63,8 @@ public suspend fun runManagedTrialHost(
             check(host == hostId && desktop == desktopId) { "Managed pair identity mismatch" }
             val provisioner = ManagedPairProvisioner(enrollment, spec.root.toPath(), pair.resolve("desktop/managed").toPath())
             ManagedWriterRoot.open(spec, provisioner.authorize(host, desktop, spec)).use { owner ->
-                val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir, stageManagedProfiles(spec.root, child, entry))
+                val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir,
+                    stageManagedProfiles(spec.root, child, entry))
                 runManagedNode(scope, dir, library, owner, runtime, enrollment.pairing, awaitStop)
                 generation.ensureActive()
                 owner.sealStopped(checkNotNull(runtime.child).toHandle())
@@ -75,15 +76,20 @@ public suspend fun runManagedTrialHost(
 internal suspend fun runManagedNode(
     scope: CoroutineScope, dir: File, library: File, owner: ManagedWriterRoot,
     runtime: TrialRuntime, pairing: IrohPairingService, awaitStop: suspend () -> Unit,
-    join: ManagedJoinService? = null, openGeneration: ((AlwaysOnCore) -> ca.oculair.baken.data.node.core.device.GenerationHost)? = null,
+    join: ManagedJoinService? = null,
+    bind: ManagedHostBind? = null,
+    control: (suspend (AlwaysOnCore, () -> String) -> Unit)? = null,
+    openGeneration: ((AlwaysOnCore) -> ca.oculair.baken.data.node.core.device.GenerationHost)? = null,
 ) {
     val writer = runtime.writer
     val key = dir.resolve("shell.key")
     val node = NodeComposition(NodeConfig(dir.resolve("exposure.json").path, 60_000,
-        NodeEndpointConfig("127.0.0.1:0", key.path, IrohRelayConfig.Disabled),
+        NodeEndpointConfig(bind?.shell ?: "127.0.0.1:0", key.path, IrohRelayConfig.Disabled),
         NodeAdminConfig(localBackendDir = writer.backend.path)), NodePorts(JvmAppServerHttpClients, TrialLog), scope)
+    val network = if (join == null) HeadlessCoreNetwork(key, "0.0.0.0:0", true, writer.membership)
+        else HeadlessCoreNetwork(key, writer.membership, bind?.core ?: "127.0.0.1:0")
     val core = AlwaysOnCore(scope, runtime, writer.store, library,
-        PlatformSignals(flowOf(true), emptyFlow()), HeadlessCoreNetwork(key, "0.0.0.0:0", true, writer.membership))
+        PlatformSignals(flowOf(true), emptyFlow()), network)
     core.installControls(node)
     val endpoint = node.endpoint(NodeEndpointParts(IrohAuthPolicy.PairedPeersOnly, pairing, placement = core.placement,
         protocolHandlers = join?.handlers.orEmpty()))
@@ -97,7 +103,7 @@ internal suspend fun runManagedNode(
         if (join != null) join.start(checkNotNull(openGeneration)(core))
         node.installAdminRpc(endpoint, connection, NodeAdminExtras(pairing))
         node.start(endpoint, connection)
-        awaitStop()
+        if (control == null) awaitStop() else control(core, endpoint::ticketString)
         check(runtime.child?.isAlive == true) { "Managed child exited" }
     } finally {
         withContext(NonCancellable) {
