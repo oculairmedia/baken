@@ -192,16 +192,7 @@ impl Replication {
     }
 
     pub(crate) fn subscribe_local(&self) -> Option<watch::Receiver<u64>> {
-        let mut state = self.lock();
-        if state.closed {
-            return None;
-        }
-        Some(
-            state
-                .local
-                .get_or_insert_with(|| watch::Sender::new(0))
-                .subscribe(),
-        )
+        self.subscribe_to(None)
     }
 
     /// The heads peers announced for `log_id`.
@@ -214,17 +205,22 @@ impl Replication {
     /// coalesced like a watch, and an error once the tracker closed. `None` after [`Self::close`].
     #[must_use]
     pub fn subscribe(&self, log_id: LogId) -> Option<watch::Receiver<u64>> {
+        self.subscribe_to(Some(log_id))
+    }
+
+    fn subscribe_to(&self, log_id: Option<LogId>) -> Option<watch::Receiver<u64>> {
         let mut state = self.lock();
         if state.closed {
             return None;
         }
-        Some(
-            state
+        let sender = match log_id {
+            Some(log_id) => state
                 .wakes
                 .entry(log_id)
-                .or_insert_with(|| watch::Sender::new(0))
-                .subscribe(),
-        )
+                .or_insert_with(|| watch::Sender::new(0)),
+            None => state.local.get_or_insert_with(|| watch::Sender::new(0)),
+        };
+        Some(sender.subscribe())
     }
 
     /// Ends every subscription (the node stops, R-7): each receiver's next wait fails, and no
