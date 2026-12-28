@@ -85,7 +85,7 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         if (!admitsParentStreamDelta(payload, AppServerRuntimeScope(agent.value, conversationId))) return emptyList()
         return messagesOf(entry, payload).also { messages ->
             messages.forEach { message ->
-                reduction = reduction.reduceLive(message, agent.value, previousDates)
+                reduction = reduction.reduceLive(message, agent.value, previousDates.takeUnless { payload.hasServerDate() })
                 rememberToolCalls(entry.turn, message)
             }
         }
@@ -231,5 +231,13 @@ internal object FeedRowIdentity {
             removed = previous.size - kept.size,
             reordered = previous.map { it.key }.filter { it in keptKeys } != kept.map { it.key },
         )
+    }
+}
+
+// The transport mapper fills in the device time when none of these wire fields exists.
+private fun JsonObject.hasServerDate(): Boolean {
+    val delta = this["delta"] as? JsonObject ?: this
+    return listOf(this["emitted_at"], delta["date"], delta["created_at"]).any {
+        (it as? JsonPrimitive)?.contentOrNull != null
     }
 }

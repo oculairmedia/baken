@@ -21,20 +21,20 @@ import kotlinx.collections.immutable.persistentListOf
  */
 internal fun reduceLiveFrame(
     input: TimelineReducerInput,
-    previousDates: Map<String, TimelineInstant> = emptyMap(),
+    undatedReplay: Map<String, TimelineInstant>? = null,
 ): TimelineReducerOutput {
     val message = input.frame
     return when {
         SyntheticSkillEnvelopeDetector.isSyntheticSkillEnvelope(message) -> input.unchanged()
         message is ApprovalResponseMessage -> input.reduceApprovalResponse(message)
         message is ToolReturnMessage -> input.reduceToolReturn(message)
-        else -> input.reduceRowFrame(previousDates)
+        else -> input.reduceRowFrame(undatedReplay)
     }
 }
 
-private fun TimelineReducerInput.reduceRowFrame(previousDates: Map<String, TimelineInstant>): TimelineReducerOutput {
+private fun TimelineReducerInput.reduceRowFrame(undatedReplay: Map<String, TimelineInstant>?): TimelineReducerOutput {
     val row = frame.toTimelineEvent(prev.nextLocalPosition(), agentId) ?: return unchanged()
-    val fallback = if (frame.date.isNullOrBlank()) previousDates[row.logicalId] else null
+    val fallback = undatedReplay?.get(row.logicalId)
     val incoming = if (fallback == null) row else row.copy(date = fallback)
     if (frame.isUnstampedText(incoming)) return dropUnstamped(incoming)
     val existing = prev.findByLogicalId(incoming.logicalId)

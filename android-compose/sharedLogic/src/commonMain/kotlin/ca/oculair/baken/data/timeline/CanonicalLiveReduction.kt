@@ -7,9 +7,9 @@ import ca.oculair.baken.data.model.ToolReturnMessage
 internal fun TimelineReducerState.reduceLive(
     message: LettaMessage,
     agentId: String?,
-    previousDates: Map<String, TimelineInstant> = emptyMap(),
+    undatedReplay: Map<String, TimelineInstant>? = null,
 ): TimelineReducerState {
-    val output = reduceLiveFrame(TimelineReducerInput(timeline, message, pendingToolReturnsByCallId, agentId = agentId), previousDates)
+    val output = reduceLiveFrame(TimelineReducerInput(timeline, message, pendingToolReturnsByCallId, agentId = agentId), undatedReplay)
     return copy(timeline = output.next, pendingToolReturnsByCallId = output.updatedPendingToolReturnsByCallId)
 }
 
