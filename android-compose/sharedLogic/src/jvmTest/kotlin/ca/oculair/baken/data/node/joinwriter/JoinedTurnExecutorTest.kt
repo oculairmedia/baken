@@ -67,6 +67,29 @@ class JoinedTurnExecutorTest {
     }
 
     @Test
+    fun retentionDropsOldCompletedButKeepsRecentUnknown() {
+        val dir = Files.createTempDirectory("joined-retention")
+        try {
+            val pending = RequestId("pending")
+            val oldest = RequestId("oldest")
+            var now = 100L
+            val journal = JoinedTurnJournal(dir, { now }, finishedLimit = 2)
+            assertNull(journal.reserve(pending))
+            for (id in listOf(oldest, RequestId("second"), RequestId("third"))) {
+                now++
+                assertNull(journal.reserve(id))
+                journal.finish(HolderTurnFrame.Completed(id))
+            }
+            assertNull(journal.replay(oldest))
+            assertEquals(HolderTurnFrame.Failed(pending, "unknown outcome"), journal.replay(pending))
+            now += 86_400_001L
+            assertNull(journal.reserve(pending))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun interruptedReservationIsNotSubmittedAgain() {
         val dir = Files.createTempDirectory("joined-turn")
         try {
