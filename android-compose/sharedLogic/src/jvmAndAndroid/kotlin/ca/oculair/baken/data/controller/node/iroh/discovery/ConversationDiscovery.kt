@@ -1,9 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh.discovery
 
 import ca.oculair.baken.data.controller.node.listcache.HeldListCache
-import ca.oculair.baken.data.storage.sha256Hex
-import ca.oculair.baken.util.Telemetry
-import ca.oculair.baken.util.attr
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
@@ -29,15 +26,13 @@ internal class ConversationDiscovery(
     private val decodeId: (String) -> String?,
     private val onPrimed: suspend (String, String?) -> Unit = { _, _ -> },
     private val retryScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val onRetryDeferred: (String, Long) -> Unit = { _, _ -> },
     private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
 ) {
     private val scanning = Mutex()
     private val known = mutableSetOf<String>()
     private val pending = ArrayDeque<String>()
-    private val folders = mutableMapOf<String, File>()
-    private val retries = mutableMapOf<String, Retry>()
-
-    private data class Retry(val due: Long, val pause: Long, val modified: Pair<Long, Long>)
+    private val retries = DiscoveryRetries(clock)
     /** Ids on disk at the first successful directory read; null until that read. */
     private var baseline: Set<String>? = null
     private var lastScanAt: Long? = null
@@ -76,8 +71,8 @@ internal class ConversationDiscovery(
         lastScanAt = now
         refreshPending(now, warn)
         pending.removeAll { isKnown(it) }
-        retries.keys.removeAll { isKnown(it) }
-        val retry = retries.keys.firstOrNull { canRetry(it, now) }
+        retries.forgetKnown(::isKnown)
+        val retry = retries.next(now)
         repeat(minOf(MAX_PER_PASS, pending.size)) {
             val remaining = PASS_BUDGET_MS - (clock() - now)
             if (remaining <= 0) return retry
@@ -99,18 +94,14 @@ internal class ConversationDiscovery(
     private suspend fun retryOne(id: String, retrieve: suspend (String, Long) -> Boolean) {
         if (!scanning.tryLock()) return
         try {
-            if (!isKnown(id) && canRetry(id, clock())) primeOne(id, RETRIEVE_BUDGET_MS, retrieve)
+            if (!isKnown(id) && retries.canRetry(id, clock())) primeOne(id, RETRIEVE_BUDGET_MS, retrieve)
         } finally {
             scanning.unlock()
         }
     }
 
-    private fun canRetry(id: String, now: Long): Boolean = retries[id]?.let {
-        now >= it.due || folderVersion(id) != it.modified
-    } == true
-
     private suspend fun primeOne(id: String, budget: Long, retrieve: suspend (String, Long) -> Boolean) {
-        val version = folderVersion(id)
+        val version = retries.folderVersion(id)
         val loaded = withTimeoutOrNull(budget.milliseconds) {
             retrieve(id, (budget - RETRIEVE_GRACE_MS).coerceAtLeast(1L))
         } == true
@@ -118,24 +109,8 @@ internal class ConversationDiscovery(
             retries.remove(id)
             recordPrimed(id)
         } else {
-            deferRetry(id, version)
+            onRetryDeferred(id, retries.defer(id, version))
         }
-    }
-
-    private fun folderVersion(id: String): Pair<Long, Long> {
-        val folder = folders.getValue(id)
-        return folder.lastModified() to File(folder, "conversation.json").lastModified()
-    }
-
-    private fun deferRetry(id: String, version: Pair<Long, Long>) {
-        val previous = retries[id]?.takeIf { it.modified == version }?.pause
-        val pause = previous?.let { minOf(it * 2, MAX_RETRY_MS) } ?: INITIAL_RETRY_MS
-        retries[id] = Retry(clock() + pause, pause, version)
-        Telemetry.event(
-            "IrohNode", "conversation_discovery.retrieve_failed",
-            "idHash" attr sha256Hex(id.encodeToByteArray()).take(12), "pauseMs" attr pause,
-            level = Telemetry.Level.WARN,
-        )
     }
 
     private suspend fun recordPrimed(id: String) {
@@ -150,22 +125,23 @@ internal class ConversationDiscovery(
             directoryReadAt = null
             pending.clear()
             retries.clear()
-            folders.clear()
             return
         }
         val modified = directory.lastModified()
         if (directoryMtime == modified && directoryReadAt?.let { now - it < FULL_RECHECK_MS } == true) return
         val candidates = readCandidates(warn) ?: return
+        enqueueCandidates(candidates)
+        directoryMtime = modified
+        directoryReadAt = now
+    }
+
+    private fun enqueueCandidates(candidates: Map<String, File>) {
         val ids = candidates.keys
-        folders.clear()
-        folders.putAll(candidates)
-        retries.keys.retainAll(ids)
+        retries.refresh(candidates)
         if (baseline == null) baseline = ids
         pending.retainAll(ids)
         val queued = pending.toSet()
         ids.sorted().filterNot { it in queued || it in retries || isKnown(it) }.forEach(pending::addLast)
-        directoryMtime = modified
-        directoryReadAt = now
     }
 
     private fun readCandidates(warn: (String, Int, Boolean) -> Unit): Map<String, File>? {
@@ -198,8 +174,6 @@ internal class ConversationDiscovery(
         private const val PASS_BUDGET_MS = 1_500L
         private const val RETRIEVE_BUDGET_MS = 500L
         private const val RETRIEVE_GRACE_MS = 25L
-        private const val INITIAL_RETRY_MS = 60_000L
-        private const val MAX_RETRY_MS = 3_600_000L
         private const val FULL_RECHECK_MS = 60_000L
         private const val NANOS_PER_MILLI = 1_000_000L
     }

@@ -116,7 +116,13 @@ class HeadlessConversationDiscoveryTest {
             assertTrue(server.retrieveCalls > 0)
             assertEquals(emptyList(), ids(dispatch(router, emptyMap())))
             if (timeout) assertEquals(1, server.retrieveCalls)
-            val selected = recorder.snapshot().filter {
+            val events = recorder.snapshot()
+            val retry = events.single { it.name == "conversation_discovery.retrieve_failed" }
+            assertEquals(
+                mapOf("idHash" attr "e1450b169be3", "pauseMs" attr 60_000L),
+                retry.attrs,
+            )
+            val selected = events.filter {
                 it.tag == "IrohAdminRoute" && it.name == "selected" &&
                     it.attrs["method"] == ("method" attr "conversation.discovery").second
             }

@@ -141,6 +141,7 @@ object ConversationAdminHandlers {
         val discovery = tiers.localBackendStore?.let {
             ConversationDiscovery(it.conversationsDirectory, heldList, LocalBackendLayout::decodeConversationId,
                 onPrimed = { id, agentId -> tiers.conversationChanges?.notify(id, agentId, ConversationChangeKind.Created) },
+                onRetryDeferred = ::reportDiscoveryRetry,
             )
         }
         registerConversationListRoute(router, nativeClient, hiddenAgents, discovery)
@@ -271,6 +272,14 @@ object ConversationAdminHandlers {
             fetchAll = { listAgentConversations(client)?.also { discovery.remember(it) } },
             fromFull = page,
             fetchOwn = ownVisible,
+        )
+    }
+
+    private fun reportDiscoveryRetry(id: String, pauseMs: Long) {
+        Telemetry.event(
+            "IrohNode", "conversation_discovery.retrieve_failed",
+            "idHash" attr sha256Hex(id).take(12), "pauseMs" attr pauseMs,
+            level = Telemetry.Level.WARN,
         )
     }
 
