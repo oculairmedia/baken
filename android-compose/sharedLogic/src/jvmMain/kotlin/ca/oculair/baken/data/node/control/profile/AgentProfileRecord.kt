@@ -39,12 +39,12 @@ internal fun assignAgentProfileRecord(
 
 internal class AgentProfileUndo(val oldValue: String, val restore: () -> Unit)
 
-private fun verifyIdleHolding(heldHere: () -> Boolean, busy: () -> Boolean) {
+internal fun verifyIdleHolding(heldHere: () -> Boolean, busy: () -> Boolean) {
     check(heldHere()) { "Agent is not held here" }
     check(!busy()) { "Agent is busy" }
 }
 
-private fun replaceModel(record: Path, expected: String, replacement: String, verify: () -> Unit): String {
+internal fun replaceModel(record: Path, expected: String, replacement: String, verify: () -> Unit): String {
     require(Files.isRegularFile(record, NOFOLLOW_LINKS)) { "Agent record is unavailable" }
     val text = Files.readString(record)
     val span = modelToken(text)
@@ -54,7 +54,7 @@ private fun replaceModel(record: Path, expected: String, replacement: String, ve
     return span.value
 }
 
-private fun modelToken(text: String): MatchResult {
+internal fun modelToken(text: String): MatchResult {
     require(Json.parseToJsonElement(text) is kotlinx.serialization.json.JsonObject) { "Agent record is not an object" }
     val tokens = TOKEN.findAll(text).iterator()
     var depth = 0
@@ -77,6 +77,6 @@ private fun isModelKey(text: String, token: MatchResult): Boolean = token.value.
     text.asSequence().drop(token.range.last + 1).firstOrNull { !it.isWhitespace() } == ':' &&
     stringValue(token.value) == "model"
 
-private fun stringValue(text: String): String = (Json.parseToJsonElement(text) as JsonPrimitive).content
+internal fun stringValue(text: String): String = (Json.parseToJsonElement(text) as JsonPrimitive).content
 
 private val TOKEN = Regex(""""(?:[^"\\]|\\.)*"|[{}\[\]]|[^\s,:{}\[\]"]+""")
