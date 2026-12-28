@@ -192,6 +192,8 @@ class ChatSurfaceMorphUiTest {
         val card = onNodeWithTag(BUBBLE_CARD_TAG).fetchSemanticsNode()
         assertEquals(card.size.width.toFloat(), card.boundsInRoot.width, 1f)
         checkInsets(card.boundsInRoot, 1f)
+        val head = onNodeWithTag(TOUCH_HEAD_TAG).fetchSemanticsNode().boundsInRoot
+        assertTrue(card.boundsInRoot.bottom <= head.top, "the card ${card.boundsInRoot} covers the head $head")
     }
 
     private fun ComposeUiTest.checkInsets(card: androidx.compose.ui.geometry.Rect, scale: Float) {
