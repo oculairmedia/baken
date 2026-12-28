@@ -25,6 +25,7 @@ import ca.oculair.baken.ui.canvas.boards.ProvideCanvasHostWithBoards
 import ca.oculair.baken.ui.components.tabs.LettaTab
 import ca.oculair.baken.ui.pairing.journey.FirstOpenGate
 import ca.oculair.baken.ui.perf.DesktopPerfHarness
+import ca.oculair.baken.ui.perf.PerfTargets
 import ca.oculair.baken.ui.shell.header.SearchSlot
 import ca.oculair.baken.ui.shell.header.ShellSearchContext
 import ca.oculair.baken.ui.shell.header.rememberShellSearchSlot
@@ -235,3 +236,10 @@ private fun desktopActiveTitle(destination: DesktopDestination, conversationTitl
     if (destination != DesktopDestination.Conversations) return destination.label
     return conversationTitle ?: DESKTOP_APP_NAME
 }
+
+private fun desktopPerfTargets(context: DesktopShellContext) = PerfTargets(
+    { conversation, messages -> context.core.chatController.presentLocalTranscript(conversation, messages) },
+    { context.navigator.navigate(it) },
+    { context.shell.nucleusApplicationScope.exitApplication() },
+    { context.core.chatController.presentPerfWorkingTurn() },
+)

@@ -21,7 +21,10 @@ fun DesktopPerfHarness(targets: PerfTargets, content: @Composable (Modifier) -> 
             val agent = PerfTranscript.AGENT_ID
             mascotRegistry.update(mapOf(agent to MascotIdentity.seeded(agent)))
         }
-        perfRun.runIfRequested(current.value)
+        perfRun.runIfRequested(PerfTargets(
+            { conversation, messages -> current.value.presentTranscript(conversation, messages) },
+            { current.value.navigate(it) }, { current.value.exit() }, { current.value.setWorking() },
+        ))
     }
     CompositionLocalProvider(
         LocalTimelineListProbe provides perfRun.timelineProbe,
