@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use core_carrier::in_process::InProcessNetwork;
 use core_membership::{Op, OpHeader, OpId, OpPayload, SignedOp};
-use core_node::{DrainRemoval, DrainStatus, NodeError};
+use core_node::{DrainRemoval, DrainRemovalRequest, DrainStatus, NodeError};
 use tokio::time::Instant;
 
 use super::{AgentId, MemoryStore, NodeId, key, membership, start_node, start_node_with_store};
@@ -56,12 +56,12 @@ async fn lift_and_revoke_cannot_both_win() {
         else {
             panic!("drained")
         };
-        let remove = a.node.remove_drained(
+        let remove = a.node.remove_drained(DrainRemovalRequest {
             member,
-            revoke(constellation, head, member),
-            head,
+            signed_revoke: revoke(constellation, head, member),
+            expected_head: head,
             gate_epoch,
-        );
+        });
         let lift = a.node.lift_drain(member);
         let (removed, lifted) = if lift_first {
             let (lifted, removed) = tokio::join!(biased; lift, remove);
@@ -131,7 +131,12 @@ async fn reopen_at_each_drain_boundary_and_replay_exactly_one_revoke() {
         let a = start().await;
         assert_eq!(
             a.node
-                .remove_drained(member, op.clone(), head, gate_epoch)
+                .remove_drained(DrainRemovalRequest {
+                    member,
+                    signed_revoke: op.clone(),
+                    expected_head: head,
+                    gate_epoch
+                },)
                 .await
                 .expect("remove"),
             expected
@@ -165,10 +170,12 @@ async fn changed_head_invalidates_a_drain_proof() {
     let result = a
         .node
         .remove_drained_after_attestation(
-            member,
-            revoke(constellation, head, member),
-            head,
-            gate_epoch,
+            DrainRemovalRequest {
+                member,
+                signed_revoke: revoke(constellation, head, member),
+                expected_head: head,
+                gate_epoch,
+            },
             || {
                 hook_called = true;
                 tokio::task::block_in_place(|| {
@@ -218,12 +225,12 @@ async fn moves_racing_revoke_leave_the_agent_with_a_holder() {
         };
         let removed = a
             .node
-            .remove_drained(
+            .remove_drained(DrainRemovalRequest {
                 member,
-                revoke(constellation, head, member),
-                head,
+                signed_revoke: revoke(constellation, head, member),
+                expected_head: head,
                 gate_epoch,
-            )
+            })
             .await
             .expect("remove");
         let record = a
@@ -275,7 +282,12 @@ async fn revoked_member_rejects_raw_lift_before_and_after_restart() {
     let op = revoke(constellation, head, member);
     assert_eq!(
         a.node
-            .remove_drained(member, op.clone(), head, gate_epoch)
+            .remove_drained(DrainRemovalRequest {
+                member,
+                signed_revoke: op.clone(),
+                expected_head: head,
+                gate_epoch
+            },)
             .await
             .expect("remove"),
         DrainRemoval::Removed

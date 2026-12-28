@@ -236,6 +236,25 @@ async fn foreign_nonce_old_head_wrong_peer_and_late_statement_are_unknown() {
             Err(NodeError::Refused("member_draining".into()))
         );
     }
+    assert_wrong_peer_statement_is_unknown(&net, &a, member, head).await;
+    net.serve(member, b.node.protocols());
+    assert_eq!(
+        a.node
+            .drain_member(member, deadline())
+            .await
+            .expect("repeat"),
+        proof
+    );
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+async fn assert_wrong_peer_statement_is_unknown(
+    net: &InProcessNetwork,
+    a: &super::TestNode,
+    member: super::NodeId,
+    head: [u8; 32],
+) {
     net.serve(
         member,
         Protocols::builder()
@@ -257,16 +276,6 @@ async fn foreign_nonce_old_head_wrong_peer_and_late_statement_are_unknown() {
             .expect("wrong peer"),
         DrainStatus::Unknown
     );
-    net.serve(member, b.node.protocols());
-    assert_eq!(
-        a.node
-            .drain_member(member, deadline())
-            .await
-            .expect("repeat"),
-        proof
-    );
-    a.node.shutdown().await;
-    b.node.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -344,7 +353,7 @@ async fn requester_restart_preserves_gate_after_missing_statement() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn remove_checks_subject_and_replays_the_committed_revoke() {
     use core_membership::{Op, OpHeader, OpPayload, SignedOp};
-    use core_node::DrainRemoval;
+    use core_node::{DrainRemoval, DrainRemovalRequest};
     let temp = tempfile::tempdir().expect("tempdir");
     let net = InProcessNetwork::new();
     let (constellation, ops) = membership(None);
@@ -380,7 +389,12 @@ async fn remove_checks_subject_and_replays_the_committed_revoke() {
     };
     assert_eq!(
         a.node
-            .remove_drained(member, revoke(key(9).node_id()), head, gate_epoch)
+            .remove_drained(DrainRemovalRequest {
+                member,
+                signed_revoke: revoke(key(9).node_id()),
+                expected_head: head,
+                gate_epoch
+            },)
             .await
             .expect("wrong subject"),
         DrainRemoval::Conflict
@@ -388,14 +402,24 @@ async fn remove_checks_subject_and_replays_the_committed_revoke() {
     let op = revoke(member);
     assert_eq!(
         a.node
-            .remove_drained(member, op.clone(), head, gate_epoch)
+            .remove_drained(DrainRemovalRequest {
+                member,
+                signed_revoke: op.clone(),
+                expected_head: head,
+                gate_epoch
+            },)
             .await
             .expect("commit"),
         DrainRemoval::Removed
     );
     assert_eq!(
         a.node
-            .remove_drained(member, op, head, gate_epoch)
+            .remove_drained(DrainRemovalRequest {
+                member,
+                signed_revoke: op,
+                expected_head: head,
+                gate_epoch
+            },)
             .await
             .expect("retry"),
         DrainRemoval::AlreadyRemoved

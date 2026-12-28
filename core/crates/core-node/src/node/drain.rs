@@ -1,5 +1,5 @@
 mod removal;
-pub use removal::DrainRemoval;
+pub use removal::{DrainRemoval, DrainRemovalRequest};
 
 use std::fs::{self, File};
 use std::io;

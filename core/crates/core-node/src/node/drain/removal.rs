@@ -18,6 +18,19 @@ pub enum DrainRemoval {
     Conflict,
 }
 
+/// A signed revoke and the drain proof it must match.
+#[derive(Debug)]
+pub struct DrainRemovalRequest {
+    /// Member being removed.
+    pub member: NodeId,
+    /// Revoke signed by the requesting node.
+    pub signed_revoke: SignedOp,
+    /// Sole membership head attested by the member.
+    pub expected_head: OpId,
+    /// Gate epoch attested by the member.
+    pub gate_epoch: u64,
+}
+
 impl<S: Store + 'static> Node<S> {
     /// Revoke only after a fresh, matching attestation while holding the member's drain lock.
     /// An unavailable member is never removed by this operation.
@@ -26,13 +39,9 @@ impl<S: Store + 'static> Node<S> {
     /// Local placements could not be read or membership could not be persisted.
     pub async fn remove_drained(
         &self,
-        member: NodeId,
-        signed_revoke: SignedOp,
-        expected_head: OpId,
-        gate_epoch: u64,
+        request: DrainRemovalRequest,
     ) -> Result<DrainRemoval, NodeError> {
-        self.remove_drained_with_hook(member, signed_revoke, expected_head, gate_epoch, || {})
-            .await
+        self.remove_drained_with_hook(request, || {}).await
     }
 
     /// Test seam: change membership after fresh attestation, before guarded insertion.
@@ -40,24 +49,23 @@ impl<S: Store + 'static> Node<S> {
     #[doc(hidden)]
     pub async fn remove_drained_after_attestation(
         &self,
-        member: NodeId,
-        signed_revoke: SignedOp,
-        expected_head: OpId,
-        gate_epoch: u64,
+        request: DrainRemovalRequest,
         hook: impl FnOnce(),
     ) -> Result<DrainRemoval, NodeError> {
-        self.remove_drained_with_hook(member, signed_revoke, expected_head, gate_epoch, hook)
-            .await
+        self.remove_drained_with_hook(request, hook).await
     }
 
     async fn remove_drained_with_hook(
         &self,
-        member: NodeId,
-        signed_revoke: SignedOp,
-        expected_head: OpId,
-        gate_epoch: u64,
+        request: DrainRemovalRequest,
         hook: impl FnOnce(),
     ) -> Result<DrainRemoval, NodeError> {
+        let DrainRemovalRequest {
+            member,
+            signed_revoke,
+            expected_head,
+            gate_epoch,
+        } = request;
         if !valid_revoke(&signed_revoke, member, expected_head, self.inner.id) {
             return Ok(DrainRemoval::Conflict);
         }
