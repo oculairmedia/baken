@@ -5,11 +5,6 @@ import ca.oculair.baken.core.ffi.MemberStatus
 import ca.oculair.baken.core.ffi.PeerPresence
 import kotlinx.coroutines.flow.first
 import ca.oculair.baken.data.model.AgentId
-import ca.oculair.baken.data.model.ConversationId
-import ca.oculair.baken.data.model.IdFormats
-import ca.oculair.baken.data.model.RequestId
-import ca.oculair.baken.data.node.carrier.HolderTurnFrame
-import java.util.UUID
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.data.node.core.device.DevicePins
@@ -26,11 +21,15 @@ internal class ManagedDeviceControl(
     private val connection: suspend () -> List<String>,
     private val now: () -> Long = System::currentTimeMillis,
     private val profileControl: ManagedProfileControl? = null,
-    private val holderTurns: HolderTurns? = null,
+    holderTurns: HolderTurns? = null,
+    jobs: ManagedTurnJobs? = null,
 ) {
+    private val turns = ManagedTurnControl(host, core, holderTurns, jobs)
     private var pending: DevicePins? = null
 
-    suspend fun answer(line: String): String = try {
+    suspend fun answer(line: String): String = turns.answer(line) ?: answerLocal(line)
+
+    private suspend fun answerLocal(line: String): String = try {
         val words = line.trim().split(Regex("\\s+"))
         when (words.first()) {
             "remove" -> refused("removal is not available yet")
@@ -38,7 +37,6 @@ internal class ManagedDeviceControl(
             "status" -> if (words.size == 1) status() else refused("usage: status")
             "offer", "confirm" -> enroll(words)
             "check", "move" -> placement(words)
-            "ask" -> ask(line)
             "adopt" -> adopt(words)
             "profiles" -> profiles(words)
             else -> refused("unknown command")
@@ -93,28 +91,6 @@ internal class ManagedDeviceControl(
         val restore = words.size == 3 && words[2] == "restore"
         if (agent == null || (words.size != 2 && !restore)) return refused("usage: profiles <agent> [restore]")
         return profileControl?.answer(AgentId(agent), restore) ?: refused("no model profiles installed")
-    }
-
-    private suspend fun ask(line: String): String {
-        val args = line.takeIf { it.length <= 1024 && it.all { char -> char in ' '..'~' } }
-            ?.trim()?.split(Regex(" +"), limit = 3)
-        val id = args?.getOrNull(1)?.takeIf(agentId::matches)
-        val text = args?.getOrNull(2)
-        if (id == null || text.isNullOrBlank()) return refused("usage: ask <agent> <text>")
-        val agent = AgentId(id)
-        val placement = core.placement(agent) ?: return refused("wrong epoch")
-        if (placement.holderNodeId == host.initial.owner.core) return refused("agent is here")
-        if (placement.state != "active") return refused("wrong epoch")
-        val journal = host.snapshot()
-        val peer = journal.peer?.takeIf { journal.phase == JournalPhase.COMMITTED && it.core == placement.holderNodeId }
-            ?: return refused("holder not connected")
-        val turns = holderTurns ?: return refused("holder not connected")
-        val request = HolderTurnFrame.Request(RequestId(UUID.randomUUID().toString()), agent,
-            ConversationId(IdFormats.DEFAULT_CONVERSATION_ID), placement.epochN, CoreNodeId(placement.epochClaimant), text)
-        return when (val result = turns.ask(peer.shell, request)) {
-            is HolderTurnResult.Answer -> ok(result.text)
-            is HolderTurnResult.Refused -> refused(result.reason)
-        }
     }
 
     private suspend fun adopt(words: List<String>): String {

@@ -75,14 +75,15 @@ public suspend fun runManagedHost(
                 adopted = { agent -> runBlocking(Dispatchers.IO) { handle.localPlacements().any { it.agentId == agent.value } } },
                 held = { runtime.writer.verifyBackend(runtime.writer.backend); true },
                 busy = { runtime.turns.inFlight(it).isNotEmpty() || runtime.turns.serverBusy(it) })
-            val commands = ManagedDeviceControl(generation, handle, profileControl = profiles, holderTurns = join.holderTurns, connection = {
+            val jobs = ManagedTurnJobs(this)
+            val commands = ManagedDeviceControl(generation, handle, profileControl = profiles, holderTurns = join.holderTurns, jobs = jobs, connection = {
                 val addresses = awaitManagedIdentity(relay, ticket) {
                     running.peerText()?.takeIf { !relay || parsePeerAddress(it).relay != null }
                 } ?: throw JoinDenied("no relay yet")
                 listOf("shellPin=$shell", "corePin=$core", "genesis=${genesis.opId}",
                     "ticket=${addresses.first}", "coreAddress=${addresses.second}")
             })
-            runControl(commands::answer)
+            try { runControl(commands::answer) } finally { jobs.stop() }
         }) { running ->
             ManagedJoinMembership(ManagedJoinHandle(running.startedHandle()), DevicePins(shell, core), genesis.opId,
                 signer = { runBlocking(Dispatchers.IO) { loadCoreKey() } }).openGenerationHost(spec.root)

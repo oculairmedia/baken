@@ -48,7 +48,7 @@ internal class ManagedHostCommand : CliktCommand(name = "app-server-managed-host
             runBlocking(Dispatchers.IO) {
                 try {
                     runManagedHost(this, File(dir), mode == "reopen", File(library), File(node), File(entry), binding, relay) { answer ->
-                        runManagedHostPipe(System.`in`, { System.out.println(it); System.out.flush() }, answer)
+                        runManagedHostPipe(System.`in`, { System.out.println(it); System.out.flush() }, stop = { answer("stop") }, answer = answer)
                     }
                 } finally {
                     coroutineContext.cancelChildren()
@@ -62,7 +62,12 @@ internal class ManagedHostCommand : CliktCommand(name = "app-server-managed-host
     }
 }
 
-internal suspend fun runManagedHostPipe(input: InputStream, write: (String) -> Unit, answer: suspend (String) -> String) {
+internal suspend fun runManagedHostPipe(
+    input: InputStream,
+    write: (String) -> Unit,
+    stop: suspend () -> String = { "ok" },
+    answer: suspend (String) -> String,
+) {
     while (true) {
         val next = CompletableDeferred<String?>()
         thread(isDaemon = true, name = "managed-host-control") {
@@ -70,7 +75,7 @@ internal suspend fun runManagedHostPipe(input: InputStream, write: (String) -> U
         }
         val line = next.await() ?: return
         if (line == "stop") {
-            write("ok")
+            write(stop())
             return
         }
         write(answer(line))
