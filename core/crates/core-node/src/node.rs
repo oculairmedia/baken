@@ -300,17 +300,19 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     pub(crate) fn addr(&self, node: NodeId) -> NodeAddr {
-        if let Some(addr) = self.membership.while_current(|view| {
+        let supplied = lock(&self.peers)
+            .get(&node)
+            .cloned()
+            .unwrap_or_else(|| NodeAddr::new(node));
+        let learned = self.membership.while_current(|view| {
             view.is_member(&node)
                 .then(|| lock(&self.inbound_addrs).get(node))
                 .flatten()
-        }) {
-            return addr;
+        });
+        match learned {
+            Some(addr) => inbound_addrs::merge_hints(addr, supplied),
+            None => supplied,
         }
-        lock(&self.peers)
-            .get(&node)
-            .cloned()
-            .unwrap_or_else(|| NodeAddr::new(node))
     }
 
     pub(crate) fn learn_addr(&self, link: &dyn core_carrier::LinkControl) {
