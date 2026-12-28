@@ -59,6 +59,67 @@ class AgentProfileTransactionTest {
         assertEquals(record("a", "profile/main"), read(root, AGENT))
     }
 
+    @Test
+    fun replansNewConversationAndRestoresBoth(): Unit = fixture { root ->
+        val txn = transaction(root)
+        txn.switch(bindings)
+        write(root, EMPTY, record("a", "openai/main"))
+        txn.switch(bindings)
+        assertEquals(record("a", "profile/main"), read(root, EMPTY))
+        txn.restore()
+        assertEquals(record("a", "openai/main"), read(root, AGENT))
+        assertEquals(record("a", "openai/main"), read(root, EMPTY))
+    }
+
+    @Test
+    fun laterEditsDoNotBlockAndRepeatSwitchRestoresLatestHandle(): Unit = fixture { root ->
+        val txn = transaction(root)
+        txn.switch(bindings)
+        write(root, SECOND, record("a", "profile/personal"))
+        write(root, DEFAULT, record("a", "openai/other"))
+        txn.switch(bindings)
+        assertEquals(record("a", "profile/other"), read(root, DEFAULT))
+        txn.restore()
+        assertEquals(record("a", "profile/personal"), read(root, SECOND))
+        assertEquals(record("a", "openai/other"), read(root, DEFAULT))
+    }
+
+    @Test
+    fun resumesAfterLastWriteBeforeCompletionMark(): Unit = fixture { root ->
+        val interrupted = transaction(root) { read(root, SECOND) == record("a", "profile/other") }
+        assertFailsWith<IllegalStateException> { interrupted.switch(bindings) }
+        assertEquals(record("a", "profile/other"), read(root, SECOND))
+        val txn = transaction(root)
+        txn.switch(bindings)
+        write(root, EMPTY, record("a", "openai/main"))
+        txn.switch(bindings)
+        assertEquals(record("a", "profile/main"), read(root, EMPTY))
+    }
+
+    @Test
+    fun preservesEscapedSlashAndCrlfOnRestore(): Unit = fixture { root ->
+        val escaped = record("a", "openai/main").replace("openai/main", "openai\\/main") + "\r\n"
+        write(root, AGENT, escaped)
+        val txn = transaction(root)
+        txn.switch(bindings)
+        assertEquals(escaped.replace("openai\\/main", "profile/main"), read(root, AGENT))
+        txn.restore()
+        assertEquals(escaped, read(root, AGENT))
+    }
+
+    @Test
+    fun refusesMismatchedChoiceBusyAndNotHeld(): Unit = fixture { root ->
+        val original = read(root, AGENT)
+        assertFailsWith<IllegalArgumentException> {
+            transaction(root).switch(bindings, mapOf("openai/main" to "profile/other"))
+        }
+        assertFailsWith<IllegalStateException> { transaction(root) { true }.switch(bindings) }
+        assertFailsWith<IllegalStateException> {
+            AgentProfileTransaction(root, AgentId("a"), heldHere = { false }, busy = { false }).switch(bindings)
+        }
+        assertEquals(original, read(root, AGENT))
+    }
+
     private fun transaction(root: Path, busy: () -> Boolean = { false }) =
         AgentProfileTransaction(root, AgentId("a"), heldHere = { true }, busy = busy)
 
