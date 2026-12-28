@@ -137,3 +137,26 @@ async fn drain_blocks_new_moves_until_lifted() {
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn self_drain_rejects_creation_but_allows_evacuating_a_holder() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    a.node
+        .set_member_draining(a.node.id(), true)
+        .expect("close own gate");
+    assert_eq!(
+        a.node
+            .create_agent(&AgentId::new(String::from("new-while-draining")))
+            .await,
+        Err(core_node::NodeError::Refused("member_draining".into()))
+    );
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(b.node.id(), options)
+        .await
+        .expect("evacuate");
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}

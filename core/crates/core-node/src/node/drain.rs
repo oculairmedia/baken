@@ -106,3 +106,17 @@ impl<S: Store + 'static> Inner<S> {
         true
     }
 }
+
+impl<S: Store + 'static> Inner<S> {
+    /// Serialize writes that can establish a new local holder with self-drain.
+    pub(crate) fn while_accepting_holdings<T>(
+        &self,
+        write: impl FnOnce() -> Result<T, NodeError>,
+    ) -> Result<T, NodeError> {
+        let _gate = lock(&self.drain_gate);
+        if self.member_draining(self.id) {
+            return Err(NodeError::Refused(MEMBER_DRAINING.into()));
+        }
+        write()
+    }
+}

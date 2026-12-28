@@ -74,7 +74,9 @@ impl<S: Store + 'static> Actor<S> {
         record: &PlacementRecord,
         open: &EpochOpen,
     ) -> Result<(), NodeError> {
-        install_intent::claim(&self.inner, self.log_id, open, record.tip)?;
+        self.inner.while_accepting_holdings(|| {
+            install_intent::claim(&self.inner, self.log_id, open, record.tip)
+        })?;
         self.install_pending(None, None).await
     }
 }
