@@ -114,6 +114,7 @@ pub(super) struct LogHandler<S> {
 impl<S: Store + 'static> StreamHandler for LogHandler<S> {
     async fn serve(&self, link: StreamLink) {
         if let Some(peer) = link.control.remote().node_id().copied() {
+            self.inner.learn_addr(link.control.as_ref());
             self.inner.serve_log(peer, link).await;
         }
     }
@@ -251,6 +252,7 @@ impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
         let VerifiedPeer::Node(id) = accepted.link.remote() else {
             return self.control(accepted).await;
         };
+        self.inner.learn_addr(accepted.link.as_ref());
         // A blocked reader or writer must not keep a revoked session alive.
         let mut members = self.inner.membership.subscribe();
         let link = Arc::clone(&accepted.link);

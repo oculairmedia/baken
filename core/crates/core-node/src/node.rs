@@ -40,6 +40,7 @@ use crate::presence::{Presence, Present};
 use crate::replication::Replication;
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
+mod inbound_addrs;
 mod local_placements;
 mod recovery;
 pub(crate) mod request_move;
@@ -178,6 +179,7 @@ pub(crate) struct Inner<S> {
     actors: Mutex<Option<BTreeMap<LogId, AgentHandle>>>,
     pub(crate) runtime: tokio::runtime::Handle,
     peers: Mutex<BTreeMap<NodeId, NodeAddr>>,
+    inbound_addrs: Mutex<inbound_addrs::InboundAddrs>,
     activity: crate::LinkActivity,
     heard: Mutex<BTreeMap<NodeId, u64>>,
     pub(crate) startup: startup::Startup,
@@ -298,10 +300,29 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     pub(crate) fn addr(&self, node: NodeId) -> NodeAddr {
-        lock(&self.peers)
+        let supplied = lock(&self.peers)
             .get(&node)
             .cloned()
-            .unwrap_or_else(|| NodeAddr::new(node))
+            .unwrap_or_else(|| NodeAddr::new(node));
+        let learned = self.membership.while_current(|view| {
+            view.is_member(&node)
+                .then(|| lock(&self.inbound_addrs).get(node))
+                .flatten()
+        });
+        match learned {
+            Some(addr) => inbound_addrs::merge_hints(addr, supplied),
+            None => supplied,
+        }
+    }
+
+    pub(crate) fn learn_addr(&self, link: &dyn core_carrier::LinkControl) {
+        let peer = link.remote();
+        let Some(id) = peer.node_id() else { return };
+        self.membership.while_current(|view| {
+            if view.is_member(id) {
+                inbound_addrs::observe_sample(&self.inbound_addrs, peer, || link.remote_addr());
+            }
+        });
     }
 
     /// Sends one `baken/place/1` message (fire and forget; a failed dial is a dial failure).
@@ -621,6 +642,9 @@ impl<S: Store + 'static> Inner<S> {
     /// Applies a new membership view: the catalog's policy and registry, then every actor.
     fn membership_changed(&self) {
         let view = self.membership.view();
+        self.membership.while_current(|current| {
+            lock(&self.inbound_addrs).retain_members(|id| current.is_member(id));
+        });
         let current = self.catalog.policy();
         self.catalog.set_policy(CatalogPolicy::new(
             (*view).clone(),
@@ -898,6 +922,7 @@ impl<S: Store + 'static> Node<S> {
             actors: Mutex::new(Some(BTreeMap::new())),
             runtime: runtime.handle().clone(),
             peers: Mutex::new(BTreeMap::new()),
+            inbound_addrs: Mutex::default(),
             activity: crate::LinkActivity::default(),
             heard: Mutex::new(BTreeMap::new()),
             startup: startup::Startup::default(),
@@ -1044,7 +1069,9 @@ impl<S: Store + 'static> Node<S> {
         let inner = Arc::clone(&self.inner);
         self.on_node(async move {
             lock(&inner.peers).insert(peer.id, peer.clone());
-            let _ = inner.catalog.dial(Arc::clone(&inner.carrier), peer.clone());
+            let _ = inner
+                .catalog
+                .dial(Arc::clone(&inner.carrier), inner.addr(peer.id));
             let dialer = Arc::clone(&inner);
             tokio::spawn(async move {
                 let schedule = || {
@@ -1062,7 +1089,7 @@ impl<S: Store + 'static> Node<S> {
                     {
                         return;
                     }
-                    if dialer.exchange_with(&peer, &members).await {
+                    if dialer.exchange_with(&dialer.addr(peer.id), &members).await {
                         delays = schedule();
                     }
                     let delay = delays.next().unwrap_or(Duration::from_secs(30));
