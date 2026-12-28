@@ -24,3 +24,6 @@ internal data class BarSurface(
 }
 
 internal val LocalBarTravel = androidx.compose.runtime.compositionLocalOf<(() -> Float)?> { null }
+
+/** How much of a panel is drawn behind a docked bar, 0 to 1; what is missing the bar fills itself. */
+internal val LocalPanelBehindBar = androidx.compose.runtime.compositionLocalOf<() -> Float> { { 1f } }

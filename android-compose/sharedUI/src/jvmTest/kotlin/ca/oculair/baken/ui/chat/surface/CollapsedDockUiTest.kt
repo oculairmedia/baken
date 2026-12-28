@@ -2,6 +2,10 @@
 
 package ca.oculair.baken.ui.chat.surface
 
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -98,7 +102,7 @@ class CollapsedDockUiTest {
                         presentation = ChatSurfacePresentation.CanvasFirst,
                         onIntent = {},
                         host = ChatSurfaceHost(openCanvas = {}, openAgentPane = { harness.agentPaneOpens++ }),
-                        canvas = { _ -> Box(Modifier.fillMaxSize()) },
+                        canvas = { _ -> Box(Modifier.fillMaxSize().background(CANVAS)) },
                         dockGeometry = harness.geometry,
                         onDockGeometryChange = {
                             harness.geometry = it
@@ -135,6 +139,16 @@ class CollapsedDockUiTest {
         // The same seat the composer companion uses, so the agent pane can still fly it over.
         assertNotNull(shell.transport.seat(MascotTransport.SeatKey(agent, MascotStage.COMPOSER_COMPANION)))
         assertEquals(MascotStage.COMPOSER_COMPANION, shell.transport.activeStage(agent))
+    }
+
+    /** There is no panel behind the minimised bar, so it must fill itself or the canvas shows through. */
+    @Test
+    fun theMinimisedBarIsOpaque() = runComposeUiTest {
+        show(Port(listOf(prompt, reply)))
+        val pixels = onNodeWithTag(ComposerTestTags.DOCKED_BAR).captureToImage().toPixelMap()
+        val middle = pixels.height / 2
+        val seen = (pixels.width / 4 until pixels.width * 3 / 4).count { pixels[it, middle] == CANVAS }
+        assertEquals(0, seen, "canvas pixels seen through the bar")
     }
 
     @Test
@@ -284,3 +298,5 @@ class CollapsedDockUiTest {
         const val SETTLE_MILLIS = 2_000L
     }
 }
+
+private val CANVAS = Color.Magenta

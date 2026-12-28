@@ -70,6 +70,7 @@ import ca.oculair.baken.ui.chat.surface.composer.LocalComposerFocusHandoff
 import ca.oculair.baken.ui.chat.surface.composer.LocalComposerImageAttacher
 import ca.oculair.baken.ui.chat.surface.composer.companionIndicatorShowing
 import ca.oculair.baken.ui.chat.surface.composer.rememberComposerImageAttacher
+import ca.oculair.baken.ui.chat.surface.composer.reportsReaderScroll
 import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
 import ca.oculair.baken.ui.chat.surface.sendflight.SendFlightLayer
 import ca.oculair.baken.ui.chat.surface.sendflight.rememberSendFlightActions
@@ -781,7 +782,7 @@ private fun TimelineWithOverlay(frame: ChatSurfaceFrame, modifier: Modifier) {
             capabilities = frame.session.capabilities,
             host = frame.host,
             appearance = frame.appearance,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().reportsReaderScroll(),
             listState = frame.session.listState,
             // The overlay still hangs from the chrome inset; the reserve only lifts the rows (and
             // every other top phase) below the overlay's own band, so a floating top-end launcher

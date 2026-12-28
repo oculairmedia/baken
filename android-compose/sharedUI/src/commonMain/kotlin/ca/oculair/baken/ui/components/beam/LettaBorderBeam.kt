@@ -13,9 +13,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -29,6 +29,7 @@ import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import ca.oculair.baken.ui.theme.shape.CorneredShape
 import ca.oculair.baken.ui.theme.tokens.LettaBeamMotion
 import ca.oculair.baken.ui.theme.tokens.LettaBeamPalette
 import ca.oculair.baken.ui.theme.tokens.LettaBeamTone
@@ -315,12 +316,13 @@ internal class BorderBeamNode(spec: LettaBeamSpec, active: Boolean, private val 
 internal fun cornersFor(shape: Shape, scope: DrawScope, out: FloatArray) {
     val size = scope.size
     val limit = min(size.width, size.height) / 2f
-    val outline = shape.createOutline(size, scope.layoutDirection, scope)
-    if (outline !is Outline.Rounded) {
+    val corners = (shape as? CorneredShape)?.corners(size, scope)
+        ?: (shape.createOutline(size, scope.layoutDirection, scope) as? Outline.Rounded)?.roundRect
+    if (corners == null) {
         out.fill(0f)
         return
     }
-    with(outline.roundRect) {
+    with(corners) {
         out[0] = topRightCornerRadius.circular(limit)
         out[1] = bottomRightCornerRadius.circular(limit)
         out[2] = bottomLeftCornerRadius.circular(limit)

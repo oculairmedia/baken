@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
-import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -19,13 +18,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,28 +37,29 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.AudioLines
-import com.composables.icons.lucide.Lucide
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.composer_actions_open
 import ca.oculair.baken.sharedui.resources.composer_attach_image
 import ca.oculair.baken.sharedui.resources.composer_open_canvas
 import ca.oculair.baken.sharedui.resources.voice_mode_sheet_row
+import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.chat.surface.composer.actionseat.ActionSeat
-import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
 import ca.oculair.baken.ui.chat.surface.touchStyle
+import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
+import ca.oculair.baken.ui.components.attached.LettaAttachedStatusFrame
 import ca.oculair.baken.ui.haptics.LettaHapticCue
 import ca.oculair.baken.ui.haptics.LocalHaptics
-import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.theme.ChatComposerDimens
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
-import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
 import ca.oculair.baken.ui.theme.lettaPageGutter
-import ca.oculair.baken.ui.components.attached.LettaAttachedStatusFrame
+import com.composables.icons.lucide.AudioLines
+import com.composables.icons.lucide.Lucide
 import org.jetbrains.compose.resources.stringResource
 
 /*
@@ -186,7 +185,7 @@ private fun TouchPlusButton(items: List<TouchSheetItem>, single: TouchSheetItem?
     Box(
         modifier = Modifier
             .size(TouchComposerDimens.actionTarget)
-            .clip(CircleShape)
+            .clip(TouchComposerDimens.targetShape)
             .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button) {
                 haptics.play(LettaHapticCue.ContextClick)
                 onClick()
@@ -199,7 +198,7 @@ private fun TouchPlusButton(items: List<TouchSheetItem>, single: TouchSheetItem?
                 scaleX = scale
                 scaleY = scale
             },
-            shape = CircleShape,
+            shape = TouchComposerDimens.controlShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ) {
@@ -286,12 +285,12 @@ internal fun TouchBarContent(
 /**
  * The prompt field's own width in a Touch bar [barWidth] wide with [controls] action targets beside
  * it (the leading control, the "+", the voice-mode button, the trailing Send or mic), each one target
- * and one item gap wide, less the bar's side padding and the field's inner padding.
+ * and one item gap wide, less the bar's side padding and the gap on both sides of the field.
  */
 internal fun touchFieldWidth(barWidth: Dp, controls: Int): Dp =
-    barWidth - TouchComposerDimens.horizontalPadding * 2 -
+    barWidth - TouchComposerDimens.barPadding * 2 -
         (TouchComposerDimens.actionTarget + TouchComposerDimens.itemSpacing) * controls -
-        TouchComposerDimens.fieldPadding * 2
+        LettaDimens.Space.sm * 2
 
 /** Voice mode as a row of the "+" sheet, for a bar too narrow to give it a trailing target. */
 @Composable
@@ -309,8 +308,14 @@ private fun BarStatuses(model: ComposerModel, content: @Composable () -> Unit) {
     val surface = model.surface
     val travel = LocalBarTravel.current
     val statuses = attachedBarStatuses(model, travel)
-    val shape = barShape(surface, TouchComposerDimens.cornerReach)
+    val shape = barShape(surface)
     PointerVoiceDock(model) {
-        LettaAttachedStatusFrame(statuses, shape, animateSize = travel == null, content = content)
+        LettaAttachedStatusFrame(
+            statuses,
+            shape,
+            lineInset = TouchComposerDimens.contentLine,
+            animateSize = travel == null,
+            content = content,
+        )
     }
 }

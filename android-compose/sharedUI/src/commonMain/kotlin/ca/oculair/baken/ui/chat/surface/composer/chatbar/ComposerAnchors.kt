@@ -14,6 +14,9 @@ internal class ComposerAnchors<T : Any> {
     var dock by mutableStateOf<LayoutCoordinates?>(null)
     var mini by mutableStateOf<T?>(null)
 
+    /** How much of the dock's panel is there: it fades away as the dock folds to its bar alone. */
+    var panel by mutableStateOf<() -> Float>({ 1f })
+
     var card by mutableStateOf<LayoutCoordinates?>(null)
     var cardRect by mutableStateOf(androidx.compose.ui.unit.IntRect.Zero)
     var pop by mutableStateOf<CardPop?>(null)
