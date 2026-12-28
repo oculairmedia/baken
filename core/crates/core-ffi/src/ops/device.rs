@@ -59,9 +59,7 @@ fn verify_device_chain(
         }
         match &op.payload {
             OpPayload::Genesis { .. } if head.is_none() && signed.id() == root => {}
-            OpPayload::Add { subject, caps, .. }
-                if !active && seen.insert(*subject) =>
-            {
+            OpPayload::Add { subject, caps, .. } if !active && seen.insert(*subject) => {
                 // Only the original PE-4 member may have wide rights. A carrier may
                 // never accept that member as the active tip, even on first contact.
                 let wide = *caps == Preset::DesktopNode.capabilities();

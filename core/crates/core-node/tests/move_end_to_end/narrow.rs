@@ -119,7 +119,14 @@ async fn three_rights_round_trip() {
     let constellation = ops[0].id();
     let temp = tempfile::tempdir().expect("tempdir");
     // Restart before replication: same roots, keys and signed bootstrap, fresh transport.
-    let first = start_node(2, temp.path(), &InProcessNetwork::new(), constellation, &ops).await;
+    let first = start_node(
+        2,
+        temp.path(),
+        &InProcessNetwork::new(),
+        constellation,
+        &ops,
+    )
+    .await;
     first.node.shutdown().await;
     let network = InProcessNetwork::new();
     let a = start_node(1, temp.path(), &network, constellation, &ops).await;
@@ -196,7 +203,12 @@ async fn three_rights_round_trip() {
             .expect("owner revokes");
         assert!(!node.membership().view().is_member(&b.node.id()));
     }
-    assert!(b.node.create_agent(&AgentId::new("retired".to_owned())).await.is_err());
+    assert!(
+        b.node
+            .create_agent(&AgentId::new("retired".to_owned()))
+            .await
+            .is_err()
+    );
     assert!(b.node.agent(&agent).take_over().await.is_err());
     a.node.shutdown().await;
     b.node.shutdown().await;
