@@ -63,7 +63,7 @@ public suspend fun runManagedTrialHost(
             check(host == hostId && desktop == desktopId) { "Managed pair identity mismatch" }
             val provisioner = ManagedPairProvisioner(enrollment, spec.root.toPath(), pair.resolve("desktop/managed").toPath())
             ManagedWriterRoot.open(spec, provisioner.authorize(host, desktop, spec)).use { owner ->
-                val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir)
+                val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir, stageManagedProfiles(spec.root, child, entry))
                 runTrialNode(scope, pair, library, owner, runtime, enrollment.pairing, awaitStop)
                 generation.ensureActive()
                 owner.sealStopped(checkNotNull(runtime.child).toHandle())
@@ -110,13 +110,14 @@ private suspend fun runTrialNode(
 private class TrialRuntime(
     scope: CoroutineScope, val writer: ScratchWriter, owner: ManagedWriterRoot,
     private val executable: File, private val entry: File, private val dir: File,
+    private val profiles: Map<String, String>,
 ) : CoreNodeRuntimeBindings() {
     override val turns = TurnLedgerRegistry()
     override fun backendDir() = writer.backend
     override fun lettaEntryPoint() = entry
-    override fun launchEnvironment() = mapOf("PATH" to System.getenv("PATH").orEmpty(), "HOME" to dir.path)
-    override fun runtimeProfileDirectory() = dir.resolve("runtime-profiles")
-    override fun patchStatusFile() = dir.resolve("lcp-patches.status")
+    override fun launchEnvironment() = mapOf("PATH" to System.getenv("PATH").orEmpty(), "HOME" to dir.path) + profiles
+    override fun runtimeProfileDirectory() = dir.resolve("runtime-profiles").takeIf { profiles.isEmpty() }
+    override fun patchStatusFile() = profiles["LETTA_PATCH_STATUS_FILE"]?.let(::File) ?: dir.resolve("lcp-patches.status")
     @Volatile var child: Process? = null
         private set
     private val launcher = ManagedTrialLauncher { child = it }
