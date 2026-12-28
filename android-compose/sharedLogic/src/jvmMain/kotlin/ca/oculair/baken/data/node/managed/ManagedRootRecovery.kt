@@ -1,0 +1,80 @@
+package ca.oculair.baken.data.node.managed
+
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.security.MessageDigest
+
+internal class ManagedRootRecovery(private val files: ManagedRootFiles, private val enabled: Boolean) {
+    private val recoveryStore = files.root.resolve("recovery-store-v1")
+    private val recoveryChild = files.root.resolve("recovery-child-v1")
+
+    fun checkpointStart() {
+        if (!enabled) return
+        Files.deleteIfExists(recoveryChild)
+        checkpointStore(allowAbsent = files.spec.mode == ManagedRootMode.PROVISION)
+    }
+
+    fun recover(): Boolean {
+        check(enabled) {
+            "Previous managed generation did not stop cleanly"
+        }
+        recoveryChildIdentity()?.verifyScope()
+        val safe = runCatching {
+            check(files.isOpen())
+            verifyChildStopped()
+            files.read(recoveryStore, MAX_RECORD).decodeToString() == recoveryIdentity(allowAbsent = true)
+        }.getOrDefault(false)
+        check(safe) { "Previous managed generation did not stop cleanly" }
+        Files.deleteIfExists(files.clean)
+        files.sync()
+        return true
+    }
+
+    fun verifyChildStopped() {
+        if (!enabled) return
+        val stopped = runCatching {
+            recoveryChildIdentity()?.isGone() != false
+        }.getOrDefault(false)
+        check(stopped) { "Previous managed generation did not stop cleanly" }
+    }
+
+    private fun recoveryChildIdentity(): ManagedChildIdentity? {
+        if (Files.notExists(recoveryChild, NOFOLLOW_LINKS)) return null
+        return runCatching { ManagedChildIdentity.parse(files.read(recoveryChild, MAX_RECORD).decodeToString()) }
+            .getOrElse { error("Previous managed generation did not stop cleanly") }
+    }
+
+    fun recordChild(child: Process) {
+        if (enabled) replace(recoveryChild, ManagedChildIdentity.capture(child.pid()).encode())
+    }
+
+    fun checkpointStore(allowAbsent: Boolean = false) {
+        if (enabled) replace(recoveryStore, recoveryIdentity(allowAbsent))
+    }
+
+    private fun recoveryIdentity(allowAbsent: Boolean): String {
+        val core = files.root.resolve("core")
+        if (allowAbsent && Files.notExists(core, NOFOLLOW_LINKS)) {
+            val bootstrap = files.read(files.spec.membership.toPath(), MAX_BOOTSTRAP)
+            val digest = MessageDigest.getInstance("SHA-256").digest(bootstrap).toHexString()
+            return "uninitialized\n${files.fileIdentity(files.backend, directory = true)}\n$digest"
+        }
+        return "initialized\n${files.storeIdentity()}"
+    }
+
+    private fun replace(path: Path, value: String) {
+        val staging = path.resolveSibling("${path.fileName}.next")
+        Files.deleteIfExists(staging)
+        files.write(staging, value)
+        Files.move(staging, path, ATOMIC_MOVE, REPLACE_EXISTING)
+        files.sync()
+    }
+
+    private companion object {
+        const val MAX_BOOTSTRAP = 1024L * 1024
+        const val MAX_RECORD = 16L * 1024
+    }
+}

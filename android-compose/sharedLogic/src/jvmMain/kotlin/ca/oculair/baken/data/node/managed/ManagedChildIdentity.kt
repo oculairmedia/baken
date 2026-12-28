@@ -1,8 +1,5 @@
 package ca.oculair.baken.data.node.managed
 
-import java.nio.file.Files
-import java.nio.file.NoSuchFileException
-import java.nio.file.Path
 import java.util.UUID
 
 internal fun managedChildCommand(command: List<String>): List<String> = listOf(
@@ -29,27 +26,25 @@ internal data class ManagedChildIdentity(
     fun encode() = "$pid\n$start\n$boot\n$cgroup\n$namespace"
 
     fun verifyScope() {
-        if (bootId() == boot) {
-            check(runCatching { pidNamespace() == namespace }.getOrDefault(false)) { MANAGED_NAMESPACE_REQUIRED }
-            val clear = runCatching { scopeIsClear(cgroup) }.getOrDefault(false)
+        if (ManagedProc.bootId() == boot) {
+            check(runCatching { ManagedProc.pidNamespace() == namespace }.getOrDefault(false)) { MANAGED_NAMESPACE_REQUIRED }
+            val clear = runCatching { ManagedProc.scopeIsClear(cgroup) }.getOrDefault(false)
             check(clear) { MANAGED_SCOPE_REQUIRED }
         }
     }
 
     fun isGone(): Boolean {
-        if (bootId() != boot) return true
-        val current = stat(proc.resolve(pid.toString()))
-        if (current != null && current.start == start && current.live) return false
-        return Files.newDirectoryStream(proc).use { entries ->
-            entries.asSequence().filter { it.fileName.toString().toLongOrNull() != null }.none {
-                val member = stat(it)
-                member != null && member.session == pid && member.start >= start && member.live
-            }
-        }
+        if (ManagedProc.bootId() != boot) return true
+        val current = ManagedProc.stat(pid)
+        return (current == null || current.start != start || !current.live) &&
+            !ManagedProc.hasLiveSession(pid, start)
     }
 
     companion object {
-        fun capture(pid: Long) = ManagedChildIdentity(pid, checkNotNull(stat(proc.resolve(pid.toString()))).start, bootId(), runCatching { cgroup(proc.resolve("self")) }.getOrNull().orEmpty(), pidNamespace())
+        fun capture(pid: Long) = ManagedChildIdentity(
+            pid, checkNotNull(ManagedProc.stat(pid)).start, ManagedProc.bootId(),
+            runCatching { ManagedProc.currentCgroup() }.getOrNull().orEmpty(), ManagedProc.pidNamespace(),
+        )
 
         fun parse(value: String): ManagedChildIdentity {
             val fields = value.split('\n')
@@ -58,42 +53,3 @@ internal data class ManagedChildIdentity(
         }
     }
 }
-
-private val proc = Path.of("/proc")
-
-private fun bootId() = UUID.fromString(Files.readString(proc.resolve("sys/kernel/random/boot_id")).trim())
-
-private data class ProcStat(val live: Boolean, val session: Long, val start: Long)
-
-private fun stat(process: Path): ProcStat? {
-    val text = try {
-        Files.readString(process.resolve("stat"), Charsets.ISO_8859_1)
-    } catch (_: NoSuchFileException) {
-        return null
-    }
-    val fields = text.substring(text.lastIndexOf(')') + 2).trim().split(' ')
-    return ProcStat(fields[0] != "Z" && fields[0] != "X", fields[3].toLong(), fields[19].toLong())
-}
-
-private fun scopeIsClear(scope: String): Boolean {
-    if (!scope.startsWith('/') || scope == "/" || scope.split('/').any { it == ".." }) return false
-    val current = ProcessHandle.current()
-    val ancestors = generateSequence(current) { it.parent().orElse(null) }.map { it.pid() }.toSet()
-    val family = current.descendants().use { it.toList() }.mapTo(ancestors.toMutableSet()) { it.pid() }
-    return Files.newDirectoryStream(proc).use { entries ->
-        entries.none { entry ->
-            val pid = entry.fileName.toString().toLongOrNull()
-            if (pid == null || pid in family || stat(entry)?.live != true) return@none false
-            val group = cgroup(entry) ?: return@none stat(entry)?.live == true
-            group == scope || group.startsWith("$scope/")
-        }
-    }
-}
-
-private fun cgroup(process: Path): String? = try {
-    Files.readAllLines(process.resolve("cgroup")).singleOrNull { it.startsWith("0::") }?.removePrefix("0::")
-} catch (_: NoSuchFileException) {
-    null
-}
-
-private fun pidNamespace() = Files.readSymbolicLink(proc.resolve("self/ns/pid")).toString()
