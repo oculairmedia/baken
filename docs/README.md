@@ -395,6 +395,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 ### reference/contracts/node
 
+- [Managed device join v1](reference/contracts/node/device-join-v1.md)
 - [Move check v1 and node control methods v1](reference/contracts/node/move-check-v1.md)
 - [Node v1: the composition root \(core-node\)](reference/contracts/node/node-v1.md)
 - [Pairing enrollment v1](reference/contracts/node/pairing-enrollment-v1.md)
