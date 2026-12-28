@@ -22,6 +22,8 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.test.BeforeTest
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -30,6 +32,11 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 internal class ManagedJoinMembershipTest {
+    @BeforeTest
+    fun requireNativeLibrary() {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run managed host contracts")
+    }
+
     @Test
     fun differingAndMultipleHeadsRefuse(): Unit = trial {
         val host = open()

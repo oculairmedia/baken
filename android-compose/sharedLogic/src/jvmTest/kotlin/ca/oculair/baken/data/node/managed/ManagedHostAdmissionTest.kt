@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
+import kotlin.test.BeforeTest
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -17,6 +19,11 @@ import kotlin.test.assertFailsWith
 internal class ManagedHostAdmissionTest {
     @TempDir
     lateinit var directory: File
+
+    @BeforeTest
+    fun requireNativeLibrary() {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run managed host contracts")
+    }
 
     @Test
     fun growthKeepsReservationAndSecondOwnerAndDirtyReopenFail(): Unit {
