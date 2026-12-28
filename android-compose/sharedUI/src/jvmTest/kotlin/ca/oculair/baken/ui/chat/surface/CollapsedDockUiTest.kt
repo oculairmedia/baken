@@ -144,7 +144,7 @@ class CollapsedDockUiTest {
     /** There is no panel behind the minimised bar, so it must fill itself or the canvas shows through. */
     @Test
     fun theMinimisedBarIsOpaque() = runComposeUiTest {
-        show(Port())
+        show(Port(listOf(prompt, reply)))
         val pixels = onNodeWithTag(ComposerTestTags.DOCKED_BAR).captureToImage().toPixelMap()
         val middle = pixels.height / 2
         val seen = (pixels.width / 4 until pixels.width * 3 / 4).count { pixels[it, middle] == CANVAS }
