@@ -14,6 +14,8 @@ import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.transport.iroh.DirectAppServerDialer
 import ca.oculair.baken.data.transport.iroh.IrohChannelTransport
 import ca.oculair.baken.data.transport.iroh.IrohConnectionHandle
+import ca.oculair.baken.data.transport.iroh.endpoint
+import ca.oculair.baken.data.transport.iroh.signer
 import ca.oculair.baken.data.transport.iroh.attachedFeeds
 import ca.oculair.baken.data.transport.iroh.IrohTurnSubmission
 import ca.oculair.baken.runtime.TurnInput

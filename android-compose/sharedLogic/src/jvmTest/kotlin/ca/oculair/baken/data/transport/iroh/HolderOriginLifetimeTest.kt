@@ -6,9 +6,6 @@ import ca.oculair.baken.data.node.control.remote.HolderOrigin
 import ca.oculair.baken.data.pairing.confirmed.ConfirmedHost
 import ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession
 import ca.oculair.baken.data.transport.identity.TransportPeerId
-import computer.iroh.Endpoint
-import computer.iroh.EndpointOptions
-import computer.iroh.RelayMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -46,7 +43,7 @@ class HolderOriginLifetimeTest {
     }
 
     private suspend fun open(): IrohConnectionHandle {
-        val endpoint = Endpoint.bind(EndpointOptions(relayMode = RelayMode.disabled()))
+        val endpoint = bindLoopbackEndpoint()
         val signer = TransportPeerId(IrohDiagnostics.endpointIdHex(endpoint.id()))
         val attempt = confirmations.begin(host.nodeId)
         check(attempt.owns(signer, signer) && attempt.confirm(host))
@@ -55,7 +52,7 @@ class HolderOriginLifetimeTest {
             endpoint.shutdown()
             endpoint.close()
         }).also { handle ->
-            handle.pairedEndpoint = BoundEndpoint(endpoint) to MutableStateFlow<(() -> String?)?>({ host.nodeId.value })
+            handle.pairedEndpoint = endpoint.snapshotIdentity() to MutableStateFlow<(() -> String?)?>({ host.nodeId.value })
         }
     }
 }
