@@ -9,7 +9,6 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.carrier.iroh.HOLDER_TURNS
-import ca.oculair.baken.data.node.carrier.iroh.dialIrohHolderLink
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.data.node.core.device.DevicePins
@@ -19,16 +18,10 @@ import ca.oculair.baken.data.node.core.device.deviceRights
 import ca.oculair.baken.data.node.joinwriter.turn.serveJoinedHolder
 import ca.oculair.baken.data.node.scratch.unusedCore
 import ca.oculair.baken.data.transport.identity.TransportPeerId
-import ca.oculair.baken.data.transport.iroh.bindLoopbackEndpoint
-import ca.oculair.baken.data.transport.iroh.release
-import computer.iroh.EndpointAddr
+import ca.oculair.baken.data.transport.iroh.withHolderLoopback
 import java.nio.file.Files
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.BeforeTest
@@ -63,41 +56,25 @@ internal class HolderLinkLoopbackTest {
             host.commit(generation)
             assertFalse(handler.authorize(TransportPeerId(owner.shell)))
             assertTrue(handler.authorize(peer))
-            val listener = bindLoopbackEndpoint(listOf(handler.alpn), shell)
-            try {
-                val desktop = bindLoopbackEndpoint(secretKey = device.shellKey())
-                try {
-                    withTimeout(15_000) {
-                        val server = async {
-                            val incoming = checkNotNull(listener.acceptNext()).accept()
-                            handler.accept(incoming.connect(), peer)
-                        }
-                        val client = async {
-                            val local = listener.boundSockets().filter { it.startsWith("127.0.0.1:") }
-                            EndpointAddr(listener.id(), null, local).use { address ->
-                                dialIrohHolderLink(desktop, address) { link ->
-                                    serveJoinedHolder(link) { request, emit ->
-                                        emit(HolderTurnFrame.Accepted(request.id))
-                                        emit(HolderTurnFrame.Answer(request.id, "hello "))
-                                        emit(HolderTurnFrame.Answer(request.id, "world"))
-                                        emit(HolderTurnFrame.Completed(request.id))
-                                    }
-                                }
-                            }
-                        }
-                        val request = HolderTurnFrame.Request(RequestId("request"), AgentId("agent"),
-                            ConversationId("default-agent"), 1uL, CoreNodeId(device.pins.core), "hello")
-                        var result = service.holderTurns.ask(peer.value, request)
-                        while (result == HolderTurnResult.Refused("holder not connected")) {
-                            delay(10)
-                            result = service.holderTurns.ask(peer.value, request)
-                        }
-                        assertEquals(HolderTurnResult.Answer("hello world"), result)
-                        client.cancelAndJoin()
-                        server.cancelAndJoin()
+            withTimeout(15_000) {
+                withHolderLoopback(handler, shell, device.shellKey(), peer, serve = { link ->
+                    serveJoinedHolder(link) { request, emit ->
+                        emit(HolderTurnFrame.Accepted(request.id))
+                        emit(HolderTurnFrame.Answer(request.id, "hello "))
+                        emit(HolderTurnFrame.Answer(request.id, "world"))
+                        emit(HolderTurnFrame.Completed(request.id))
                     }
-                } finally { withContext(NonCancellable) { desktop.release() } }
-            } finally { withContext(NonCancellable) { listener.release() } }
+                }) {
+                    val request = HolderTurnFrame.Request(RequestId("request"), AgentId("agent"),
+                        ConversationId("default-agent"), 1uL, CoreNodeId(device.pins.core), "hello")
+                    var result = service.holderTurns.ask(peer.value, request)
+                    while (result == HolderTurnResult.Refused("holder not connected")) {
+                        delay(10)
+                        result = service.holderTurns.ask(peer.value, request)
+                    }
+                    assertEquals(HolderTurnResult.Answer("hello world"), result)
+                }
+            }
         } finally {
             service.shutdown()
             root.deleteRecursively()

@@ -1,20 +1,25 @@
 package ca.oculair.baken.data.node.joinwriter.turn
 
-import ca.oculair.baken.data.node.joinwriter.JoinedDial
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.carrier.iroh.HolderLink
-import ca.oculair.baken.data.node.carrier.iroh.dialIrohHolderLink
+import ca.oculair.baken.data.node.carrier.iroh.IrohDeviceProtocols
+import ca.oculair.baken.data.node.carrier.iroh.withIrohDeviceProtocols
 import ca.oculair.baken.data.node.carrier.readHolderFrame
 import ca.oculair.baken.data.node.carrier.writeHolderFrame
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
-import ca.oculair.baken.data.node.carrier.iroh.dialIrohDeviceJoin
-import ca.oculair.baken.data.node.carrier.iroh.withDeviceEndpoint
 import ca.oculair.baken.data.node.core.device.JoiningDevice
-import computer.iroh.Endpoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
+
+internal fun interface JoinedDial {
+    suspend fun connect(protocol: String, exchange: suspend (DeviceJoinChannel) -> String): String
+
+    suspend fun connectWithHolder(
+        protocol: String, exchange: suspend (DeviceJoinChannel, (suspend () -> Unit)?) -> String,
+    ): String = connect(protocol) { exchange(it, null) }
+}
 
 internal fun interface HolderExecutor {
     suspend fun execute(request: HolderTurnFrame.Request, emit: suspend (HolderTurnFrame) -> Unit)
@@ -48,10 +53,10 @@ internal fun joinedIrohDial(
         ): String {
             val key = device.shellKey()
             try {
-                return withDeviceEndpoint(key, ticket) { endpoint, remote ->
-                    val protocols = JoinedProtocols<Endpoint, DeviceJoinChannel>(
-                        join = { bound, alpn, use -> dialIrohDeviceJoin(bound, remote, alpn, use) },
-                        holder = { bound -> runJoinedHolder(shell, executor, active) { dialIrohHolderLink(bound, remote, it) } },
+                return withIrohDeviceProtocols(key, ticket) { endpoint ->
+                    val protocols = JoinedProtocols<IrohDeviceProtocols, DeviceJoinChannel>(
+                        join = { bound, alpn, use -> bound.join(alpn, use) },
+                        holder = { bound -> runJoinedHolder(shell, executor, active) { bound.holder(it) } },
                     )
                     protocols.connect(protocol, { use -> use(endpoint) }, exchange)
                 }

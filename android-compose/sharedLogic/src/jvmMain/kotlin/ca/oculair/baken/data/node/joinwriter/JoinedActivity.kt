@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.joinwriter.turn.JoinedSocket
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol

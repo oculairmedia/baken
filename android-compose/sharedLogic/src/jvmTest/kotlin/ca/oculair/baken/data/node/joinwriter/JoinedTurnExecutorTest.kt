@@ -1,5 +1,12 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
+import ca.oculair.baken.data.node.carrier.iroh.irohHolderHandler
+import ca.oculair.baken.data.node.joinwriter.turn.serveJoinedHolder
+import ca.oculair.baken.data.node.managed.HolderTurnResult
+import ca.oculair.baken.data.node.managed.HolderTurns
+import ca.oculair.baken.data.transport.identity.TransportPeerId
+import ca.oculair.baken.data.transport.iroh.withHolderLoopback
 import ca.oculair.baken.data.node.joinwriter.turn.HolderExecutor
 import ca.oculair.baken.data.node.joinwriter.turn.deferredHolderExecutor
 import ca.oculair.baken.data.node.joinwriter.turn.JoinedProtocols
@@ -27,6 +34,27 @@ import org.junit.Assume.assumeTrue
 import kotlin.test.assertNull
 
 class JoinedTurnExecutorTest {
+    @Test
+    fun serverAskReturnsMultipleAnswerFramesFromChild() = fixture { f ->
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null)
+        f.mark("long-answer")
+        val clientKey = ByteArray(32) { 7 }
+        val peer = TransportPeerId(nodeIdOfSecretKey(clientKey))
+        val turns = HolderTurns()
+        val handler = irohHolderHandler({ it == peer.value }, turns::serve)
+        withTimeout(15_000) {
+            withHolderLoopback(handler, ByteArray(32) { 9 }, clientKey, peer,
+                serve = { serveJoinedHolder(it, f.session.turnExecutor) }) {
+                var result = turns.ask(peer.value, request)
+                while (result == HolderTurnResult.Refused("holder not connected")) {
+                    delay(10)
+                    result = turns.ask(peer.value, request)
+                }
+                assertEquals(HolderTurnResult.Answer("Hello " + "x".repeat(17_000)), result)
+            }
+        }
+    }
+
     @Test
     fun holderReconnectsWithBoundedBackoff() = kotlinx.coroutines.test.runTest {
         val attempts = mutableListOf<Long>()

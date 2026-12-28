@@ -1563,3 +1563,7 @@ This package implements the internal managed-device enrollment carrier for authe
 # Package ca.oculair.baken.data.node.joinwriter
 
 Isolates joined desktop storage, core activation and managed child supervision.
+
+# Package ca.oculair.baken.data.node.joinwriter.turn
+
+Executes holder turns and relays their results over the joined device connection.

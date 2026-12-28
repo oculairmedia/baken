@@ -82,7 +82,8 @@ class HolderTurnsTest {
         override val protocol = "test"
         override suspend fun readFrame(limit: Int): String? {
             if (wait) awaitCancellation()
-            return if (replies.hasNext()) ca.oculair.baken.data.node.carrier.HolderTurnWire.encode(replies.next()).decodeToString() else null
+            if (!replies.hasNext()) return null
+            return ca.oculair.baken.data.node.carrier.HolderTurnWire.encode(replies.next()).decodeToString()
         }
         override suspend fun writeFrame(text: String, limit: Int) { writes++ }
         override suspend fun finish() = Unit

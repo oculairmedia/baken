@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.joinwriter.turn.JoinedDial
 import ca.oculair.baken.data.node.joinwriter.turn.HolderExecutor
 import ca.oculair.baken.data.node.joinwriter.turn.deferredHolderExecutor
 import ca.oculair.baken.data.node.joinwriter.turn.joinedIrohDial

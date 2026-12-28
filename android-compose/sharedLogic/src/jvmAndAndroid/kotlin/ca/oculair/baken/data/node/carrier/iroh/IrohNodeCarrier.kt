@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.node.carrier.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.IrohNodeProtocolHandler
+import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
 import ca.oculair.baken.data.node.carrier.DeviceJoinWireFailure
 import ca.oculair.baken.data.node.carrier.NodeAddress
@@ -369,4 +371,62 @@ private inline fun <T> deviceJoinIo(block: () -> T): T = try {
     throw DeviceJoinWireFailure()
 } catch (_: IrohFrameCodec.FrameTooLargeException) {
     throw DeviceJoinWireFailure(oversized = true)
+}
+
+internal fun irohHolderHandler(
+    authorized: (String) -> Boolean,
+    serve: suspend (HolderLink) -> Unit,
+): IrohNodeProtocolHandler = object : IrohNodeProtocolHandler {
+    override val alpn = HOLDER_TURNS.encodeToByteArray()
+    override fun authorize(remoteEndpointId: TransportPeerId) = authorized(remoteEndpointId.value)
+
+    override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
+        useHolderLink(connection, opensStream = true, serve)
+    }
+}
+
+internal class IrohDeviceProtocols(private val endpoint: Endpoint, private val remote: EndpointAddr) {
+    suspend fun join(protocol: String, use: suspend (DeviceJoinChannel) -> String) =
+        dialIrohDeviceJoin(endpoint, remote, protocol, use)
+
+    suspend fun holder(serve: suspend (HolderLink) -> Unit) = dialIrohHolderLink(endpoint, remote, serve)
+}
+
+internal suspend fun withIrohDeviceProtocols(
+    key: ByteArray, ticket: String, use: suspend (IrohDeviceProtocols) -> String,
+): String = withDeviceEndpoint(key, ticket) { endpoint, remote -> use(IrohDeviceProtocols(endpoint, remote)) }
+
+internal suspend fun dialIrohHolderLink(endpoint: Endpoint, remote: EndpointAddr, serve: suspend (HolderLink) -> Unit) {
+    val connection = try {
+        connectWithin(null, { it.endDeviceJoin(); it.close() }) { endpoint.connect(remote, HOLDER_TURNS.encodeToByteArray()) }
+    } catch (_: IrohException) {
+        null
+    } ?: return
+    useHolderLink(connection, opensStream = false, serve)
+}
+
+private suspend fun useHolderLink(connection: Connection, opensStream: Boolean, serve: suspend (HolderLink) -> Unit) {
+    connection.use {
+        try { serve(IrohHolderLink(connection, opensStream)) } finally { connection.endDeviceJoin() }
+    }
+}
+
+private class IrohHolderLink(private val connection: Connection, private val opensStream: Boolean) : HolderLink {
+    override val peer = connection.authenticatedShell()
+
+    override suspend fun <T> turn(exchange: suspend (DeviceJoinChannel) -> T): T {
+        val stream = IrohDeviceJoinChannel(connection, HOLDER_TURNS, opensStream)
+        return try {
+            stream.stream()
+            exchange(stream)
+        } finally {
+            stream.release()
+        }
+    }
+
+    override suspend fun awaitClosed() {
+        try { connection.closed() } catch (_: IrohException) { return }
+    }
+
+    override fun close() = connection.endDeviceJoin()
 }

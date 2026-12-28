@@ -37,7 +37,7 @@ internal class JoinedSession(
 
     private val turns = ConcurrentHashMap<AgentId, CountDownLatch>()
     private var turnWatch: AutoCloseable? = null
-    internal val turnExecutor = JoinedTurnExecutor(this)
+    internal val turnExecutor = JoinedTurnExecutor(::reserveTurn, ::releaseTurn)
 
     @Synchronized
     internal fun holderActive() = live && !closed && writer.snapshot().receiptCurrent
@@ -54,7 +54,7 @@ internal class JoinedSession(
             if (request.agent in turns) return request.refuse("busy")
             journal.reserve(request.id)?.let { return JoinedTurnAdmission.Rejected(it) }
             turns[request.agent] = CountDownLatch(1)
-            JoinedTurnAdmission.Reserved(child, journal)
+            JoinedTurnAdmission.Reserved(child::runTurn, journal)
         } catch (_: Exception) {
             request.refuse("request store unavailable")
         }

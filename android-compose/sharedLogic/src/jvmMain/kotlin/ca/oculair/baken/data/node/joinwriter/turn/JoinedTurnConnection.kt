@@ -1,6 +1,5 @@
 package ca.oculair.baken.data.node.joinwriter.turn
 
-import ca.oculair.baken.data.node.joinwriter.JoinedSocket
 import ca.oculair.baken.data.model.IdFormats
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.carrier.holderTurnAnswer

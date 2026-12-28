@@ -84,7 +84,7 @@ function observe(socket) {
       delta({message_type:'assistant_message', content:'Hello '});
       if (marked('turn-crash')) { setTimeout(() => process.exit(2), 50); return; }
       const finish = () => {
-        delta({message_type:'assistant_message', content:marked('echo-token') ? token : 'world'});
+        delta({message_type:'assistant_message', content:marked('echo-token') ? token : marked('long-answer') ? 'x'.repeat(17000) : 'world'});
         delta({message_type:'stop_reason', stop_reason:marked('turn-approval') ? 'requires_approval' : 'end_turn'});
       };
       if (!marked('hold-turn')) return finish();

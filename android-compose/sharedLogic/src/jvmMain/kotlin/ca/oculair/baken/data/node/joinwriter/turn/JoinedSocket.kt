@@ -1,4 +1,4 @@
-package ca.oculair.baken.data.node.joinwriter
+package ca.oculair.baken.data.node.joinwriter.turn
 
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol
