@@ -20,7 +20,7 @@ internal data class ManagedChildIdentity(val pid: Long, val start: Long, val boo
     fun isGone(): Boolean {
         if (bootId() != boot) return true
         val current = stat(proc.resolve(pid.toString()))
-        if (current?.start == start && current.live) return false
+        if (current != null && current.start == start && current.live) return false
         return Files.newDirectoryStream(proc).use { entries ->
             entries.asSequence().filter { it.fileName.toString().toLongOrNull() != null }.none {
                 val member = stat(it)

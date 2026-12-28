@@ -1,0 +1,163 @@
+package ca.oculair.baken.data.node.managed
+
+import ca.oculair.baken.core.ffi.GenesisRequest
+import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
+import ca.oculair.baken.core.ffi.signGenesisOp
+import ca.oculair.baken.data.node.core.device.DevicePins
+import java.io.File
+import java.net.URLClassLoader
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.api.io.TempDir
+
+@EnabledOnOs(OS.LINUX)
+internal class ManagedHostRecoveryTest {
+    @TempDir lateinit var directory: File
+
+    @BeforeEach fun requireNativeLibrary() {
+        assumeTrue(System.getProperty("bakenCore.libraryDir") != null)
+    }
+
+    @Test fun crashBeforeChildAndDuringRecovery() {
+        val fixture = RecoveryFixture(directory)
+        withPeer("before") {
+            assertFailsWith<IllegalStateException> { fixture.open(false) }
+        }
+        withPeer("recovery") {}
+        fixture.open(false).close()
+    }
+
+    @Test fun refusesLiveChildThenRecoversAfterItExits() {
+        val fixture = RecoveryFixture(directory)
+        var child: ProcessHandle? = null
+        var identity: ManagedChildIdentity? = null
+        try {
+            withPeer("child") { child = ProcessHandle.of(it.toLong()).orElseThrow() }
+            identity = ManagedChildIdentity.capture(checkNotNull(child).pid())
+            assertTrue(checkNotNull(child).isAlive)
+            assertRefused(fixture)
+        } finally {
+            child?.destroyForcibly()
+        }
+        val recorded = checkNotNull(identity)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (!recorded.isGone() && System.nanoTime() < deadline) Thread.sleep(10)
+        fixture.open(false).close()
+    }
+
+    @Test fun recoversAfterChildStoppedButBeforeSeal() {
+        val fixture = RecoveryFixture(directory)
+        withPeer("stopping") {}
+        fixture.open(false).close()
+    }
+
+    @Test fun samePidWithDifferentStartIsNotTheOldChild() {
+        val fixture = RecoveryFixture(directory)
+        withPeer("before") {}
+        val process = ProcessBuilder("/bin/sleep", "60").start()
+        try {
+            val identity = ManagedChildIdentity.capture(process.pid())
+            fixture.root.resolve("recovery-child-v1").writeText(identity.copy(start = identity.start + 1).encode())
+            fixture.open(false).close()
+            assertTrue(process.isAlive)
+        } finally {
+            process.destroyForcibly()
+        }
+    }
+
+    @Test fun rejectsReplacedStore() {
+        val fixture = RecoveryFixture(directory)
+        withPeer("stopping") {}
+        val db = fixture.storage.resolve("node.sqlite")
+        check(db.renameTo(db.resolveSibling("old.sqlite")))
+        db.writeText("replacement")
+        assertRefused(fixture)
+    }
+
+    private fun assertRefused(fixture: RecoveryFixture) {
+        assertEquals("Previous managed generation did not stop cleanly", assertFailsWith<IllegalStateException> {
+            fixture.open(false).close()
+        }.message)
+    }
+
+    private fun withPeer(stage: String, action: (String) -> Unit) {
+        val java = File(System.getProperty("java.home"), "bin/java")
+        val native = listOf("bakenCore.libraryDir", "java.library.path", "jna.library.path").mapNotNull { key ->
+            System.getProperty(key)?.let { "-D$key=$it" }
+        }
+        val cls = ManagedHostRecoveryPeer::class.java
+        val urls = generateSequence(cls.classLoader) { it.parent }.filterIsInstance<URLClassLoader>()
+            .flatMap { it.urLs.asSequence() }.filter { it.protocol == "file" }.map { File(it.toURI()).absolutePath }
+        val classpath = (urls + System.getProperty("java.class.path").split(File.pathSeparator).asSequence())
+            .distinct().joinToString(File.pathSeparator)
+        val command = listOf(java.path) + native + listOf("-cp", classpath, cls.name, directory.canonicalPath, stage)
+        val peer = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        try {
+            val line = CompletableFuture.supplyAsync { peer.inputReader().readLine() }
+                .get(15, TimeUnit.SECONDS)
+            action(checkNotNull(line))
+        } finally {
+            peer.destroyForcibly()
+            assertTrue(peer.waitFor(10, TimeUnit.SECONDS))
+        }
+    }
+}
+
+internal object ManagedHostRecoveryPeer {
+    @JvmStatic fun main(args: Array<String>) {
+        val fixture = RecoveryFixture(File(args[0]))
+        val stage = args[1]
+        fixture.open(stage != "recovery").use { owner ->
+            owner.handoff()
+            val result = when (stage) {
+                "child", "stopping" -> spawn(fixture, owner, stage == "stopping")
+                else -> "locked"
+            }
+            println(result)
+            System.out.flush()
+            Thread.sleep(60_000)
+        }
+    }
+
+    private fun spawn(fixture: RecoveryFixture, owner: ManagedWriterRoot, stop: Boolean): String {
+        check(fixture.storage.mkdirs())
+        fixture.storage.resolve("node.sqlite").writeText("test store")
+        fixture.storage.resolve("genesis-v1.txt").writeText("test genesis")
+        owner.checkpointStore()
+        val child = ProcessBuilder(managedChildCommand(listOf("/bin/sleep", "60"))).start()
+        owner.recordChild(child)
+        child.outputStream.write("start\n".encodeToByteArray())
+        child.outputStream.flush()
+        if (stop) {
+            owner.admitWork()
+            child.destroyForcibly()
+            check(child.waitFor(10, TimeUnit.SECONDS))
+        }
+        return child.pid().toString()
+    }
+}
+
+private class RecoveryFixture(directory: File) {
+    private val key = ByteArray(32) { 7 }
+    private val genesis = signGenesisOp(key, GenesisRequest(null, null, ByteArray(16), 0uL))
+    private val owner = DevicePins("ab".repeat(32), nodeIdOfSecretKey(key))
+    private val bootstrap = directory.resolve("membership").apply {
+        if (!exists()) writeText("${genesis.opId}\n${genesis.envelope.toHexString()}")
+    }
+    val root = directory.resolve("managed")
+    val storage = root.resolve("core/${owner.core}")
+
+    fun open(provision: Boolean): ManagedWriterRoot {
+        val mode = if (provision) ManagedRootMode.PROVISION else ManagedRootMode.REOPEN
+        val spec = ManagedRootSpec(root, bootstrap, owner.core, mode, ManagedPairMember.HOST)
+        return ManagedWriterRoot.openHost(spec, ManagedHostAdmission(spec, owner, genesis) { key.copyOf() })
+    }
+}
