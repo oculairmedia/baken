@@ -51,7 +51,7 @@ internal class JoinedSession(
         val journal = child.holderTurns ?: return request.refuse("child unavailable")
         return try {
             journal.replay(request.id)?.let { return JoinedTurnAdmission.Rejected(it) }
-            if (request.agent in turns) return request.refuse("busy")
+            if (turnBusy(request.agent)) return request.refuse("busy")
             journal.reserve(request.id)?.let { return JoinedTurnAdmission.Rejected(it) }
             turns[request.agent] = CountDownLatch(1)
             JoinedTurnAdmission.Reserved(child::runTurn, journal)
