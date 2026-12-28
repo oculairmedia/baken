@@ -18,6 +18,13 @@ use core_projection::testing::FixtureStore;
 
 /// A holder (A) and an online member (B) that replicates A's line, idle (no turn in flight).
 async fn holder_and_member(root: &Path) -> (TestNode, TestNode, AgentId, InProcessNetwork) {
+    holder_and_member_with_policy(root, None).await
+}
+
+async fn holder_and_member_with_policy(
+    root: &Path,
+    policy: Option<core_proto::bcbor::Value>,
+) -> (TestNode, TestNode, AgentId, InProcessNetwork) {
     let fixture: Value = serde_json::from_str(
         &std::fs::read_to_string(contract_path("projection/projection-v1-store.json"))
             .expect("fixture"),
@@ -26,7 +33,7 @@ async fn holder_and_member(root: &Path) -> (TestNode, TestNode, AgentId, InProce
     let store = FixtureStore::from_json(&fixture);
     let agent = AgentId::new(store.agent.clone());
     let network = InProcessNetwork::new();
-    let (constellation, ops) = membership(None);
+    let (constellation, ops) = membership(policy);
     let a = start_node(1, root, &network, constellation, &ops).await;
     let b = start_node(2, root, &network, constellation, &ops).await;
     store.write(&Gitoxide, &a.backend).expect("fixture store");
@@ -311,6 +318,26 @@ async fn move_request_cannot_name_a_different_target() {
     .expect("delivered");
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unreachable_holder_is_reported_at_the_request_deadline() {
+    use core_proto::bcbor::Value as Cbor;
+    let temp = tempfile::tempdir().expect("tempdir");
+    let policy = Cbor::Map(std::collections::BTreeMap::from([(8, Cbor::Uint(100))]));
+    let (a, b, agent, network) = holder_and_member_with_policy(temp.path(), Some(policy)).await;
+    network.serve(a.node.id(), Protocols::builder().build());
+    let started = std::time::Instant::now();
+    let result = tokio::time::timeout(
+        Duration::from_secs(15),
+        b.node.request_move(&agent, b.node.id()),
+    )
+    .await
+    .expect("request bounded by deadline");
+    assert_eq!(result, Err(core_node::NodeError::HolderNotReachable));
+    assert!(started.elapsed() >= Duration::from_millis(10_100));
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
