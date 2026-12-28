@@ -1,5 +1,9 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
+import ca.oculair.baken.data.node.carrier.iroh.dialIrohDeviceJoin
+import ca.oculair.baken.data.node.carrier.iroh.useIrohDeviceJoin
+import ca.oculair.baken.data.node.devicejoin.DEVICE_RESUME
 import ca.oculair.baken.data.controller.node.IrohRelayConfig
 import ca.oculair.baken.data.controller.node.iroh.IrohEndpointBinding
 import computer.iroh.Endpoint
@@ -75,3 +79,29 @@ internal suspend fun Endpoint.release() {
 
 internal fun directTestTicket(identity: ByteArray, directAddress: String): String =
     EndpointTicket.fromAddr(EndpointAddr(EndpointId.fromBytes(identity), null, listOf(directAddress))).toString()
+
+/** Test-only native boundary: callers see public tickets and channel interfaces. */
+internal class JoinLoopback private constructor(private val endpoint: Endpoint) {
+    fun ticket(): String = EndpointAddr(endpoint.id(), null, endpoint.boundSockets().filter { it.startsWith("127.0.0.1:") })
+        .use { EndpointTicket.fromAddr(it).toString() }
+
+    suspend fun accept(exchange: suspend (DeviceJoinChannel) -> String): String {
+        val accepting = checkNotNull(endpoint.acceptNext()).accept()
+        val protocol = accepting.alpn().decodeToString()
+        return useIrohDeviceJoin(accepting.connect(), protocol, protocol != DEVICE_RESUME, exchange)
+    }
+
+    suspend fun dial(ticket: String, protocol: String, exchange: suspend (DeviceJoinChannel) -> String): String =
+        EndpointTicket.fromString(ticket).endpointAddr().use { address ->
+            check(address.relayUrl() == null && address.directAddresses().isNotEmpty())
+            check(address.directAddresses().all { it.startsWith("127.0.0.1:") })
+            dialIrohDeviceJoin(endpoint, address, protocol, exchange)
+        }
+
+    companion object {
+        suspend fun <T> bind(seed: ByteArray, protocols: List<String> = emptyList(), block: suspend (JoinLoopback) -> T): T {
+            val endpoint = bindLoopbackEndpoint(protocols.map { it.encodeToByteArray() }, seed)
+            return try { block(JoinLoopback(endpoint)) } finally { withContext(NonCancellable) { endpoint.release() } }
+        }
+    }
+}

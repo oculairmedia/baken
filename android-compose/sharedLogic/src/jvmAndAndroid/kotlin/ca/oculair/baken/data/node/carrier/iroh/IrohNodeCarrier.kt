@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.node.carrier.iroh
 
+import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
+import ca.oculair.baken.data.node.carrier.DeviceJoinWireFailure
 import ca.oculair.baken.data.node.carrier.NodeAddress
 import ca.oculair.baken.data.node.carrier.NodeCallLane
 import ca.oculair.baken.data.node.carrier.NodeCarrier
@@ -21,9 +23,12 @@ import computer.iroh.BiStream
 import computer.iroh.Connection
 import computer.iroh.Endpoint
 import computer.iroh.EndpointAddr
+import computer.iroh.IrohException
+import computer.iroh.RecvStream
 import computer.iroh.SendStream
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import ca.oculair.baken.data.node.carrier.withinDeviceJoinAttempt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
@@ -108,18 +113,19 @@ internal class IrohNodeCarrier(
 
 /** A late native result still belongs to this dial until the timeout scope hands it back. */
 internal suspend fun connectWithin(
-    timeout: Duration,
+    timeout: Duration?,
     abandon: (Connection) -> Unit,
     connect: suspend () -> Connection,
 ): Connection? {
     var pending: Connection? = null
     try {
-        val opened = withTimeoutOrNull(timeout) {
+        val open: suspend () -> Connection = {
             connect().also {
                 pending = it
                 currentCoroutineContext().ensureActive()
             }
-        } ?: return null
+        }
+        val opened = if (timeout == null) open() else withTimeoutOrNull(timeout) { open() } ?: return null
         currentCoroutineContext().ensureActive()
         pending = null
         return opened
@@ -154,7 +160,7 @@ internal class IrohNodeLink private constructor(
         core.observeOutbound(connection)
     }
 
-    override val node: NodePeerIdentity = NodePeerIdentity(IrohDiagnostics.endpointIdHex(connection.remoteId()))
+    override val node: NodePeerIdentity = NodePeerIdentity(connection.authenticatedShell())
 
     override val inbound: Flow<NodeInbound> = merge(
         controlFrames.receiveAsFlow().map { NodeInbound(NodeLane.CONTROL, it) },
@@ -193,4 +199,118 @@ internal class IrohNodeLink private constructor(
             return IrohNodeLink(connection, IrohLinkCore(connection, scope), control, push)
         }
     }
+}
+
+private fun Connection.authenticatedShell(): String = remoteId().use(IrohDiagnostics::endpointIdHex)
+
+/** Dedicated ALPN dial; native failures are untyped and do not imply unsupported protocol. */
+internal suspend fun dialIrohDeviceJoin(
+    endpoint: Endpoint,
+    remote: EndpointAddr,
+    protocol: String,
+    exchange: suspend (DeviceJoinChannel) -> String,
+): String = withinDeviceJoinAttempt {
+    val connection = try {
+        connectWithin(null, { it.endDeviceJoin(); it.close() }) { endpoint.connect(remote, protocol.encodeToByteArray()) }
+    } catch (_: IrohException) {
+        null
+    } ?: return@withinDeviceJoinAttempt "PENDING"
+    useIrohDeviceJoin(connection, protocol, opensStream = protocol == "baken/device-resume/1", exchange)
+}
+
+/** Dispatch hands off a fully authenticated connection, with its negotiated ALPN. */
+internal suspend fun useIrohDeviceJoin(
+    connection: Connection,
+    protocol: String,
+    opensStream: Boolean,
+    exchange: suspend (DeviceJoinChannel) -> String,
+): String = connection.use {
+    val channel = IrohDeviceJoinChannel(connection, protocol, opensStream)
+    try {
+        exchange(channel)
+    } finally {
+        try { channel.close() } finally { channel.release() }
+    }
+}
+
+private class IrohDeviceJoinChannel(
+    private val connection: Connection,
+    override val protocol: String,
+    private val opensStream: Boolean,
+) : DeviceJoinChannel {
+    override val peer = connection.authenticatedShell()
+    private var stream: BiStream? = null
+    private var recv: RecvStream? = null
+    private var send: SendStream? = null
+
+    private suspend fun stream() = stream ?: (if (opensStream) connection.openBi() else connection.acceptBi()).also { stream = it }
+
+    override suspend fun readFrame(limit: Int): String? = deviceJoinIo {
+        val reader = recv ?: stream().recv().also { recv = it }
+        val length = reader.joinFrameLength(limit) ?: return@deviceJoinIo null
+        decodeJoinText(checkNotNull(reader.joinBytes(length)))
+    }
+
+    override suspend fun writeFrame(text: String, limit: Int) = deviceJoinIo {
+        val writer = send ?: stream().send().also { send = it }
+        IrohFrameCodec.write(writer, text, limit)
+    }
+
+    override suspend fun finish() = deviceJoinIo {
+        val writer = send ?: stream().send().also { send = it }
+        writer.finish()
+    }
+
+    override suspend fun awaitClosed() {
+        try { connection.closed() } catch (_: IrohException) { return }
+    }
+
+    override fun close() = connection.endDeviceJoin()
+
+    fun release() {
+        recv?.close()
+        send?.close()
+        stream?.close()
+    }
+}
+
+private fun Connection.endDeviceJoin() {
+    runCatching { close(0L, byteArrayOf()) }
+}
+
+private suspend fun RecvStream.joinFrameLength(limit: Int): Int? {
+    val header = joinBytes(4, allowEof = true) ?: return null
+    val length = header.fold(0L) { value, byte -> (value shl 8) or (byte.toLong() and 255) }
+    if (length > limit) throw DeviceJoinWireFailure(oversized = true)
+    if (length == 0L) throw DeviceJoinWireFailure(malformed = true)
+    return length.toInt()
+}
+
+private fun decodeJoinText(bytes: ByteArray): String = try {
+    bytes.decodeToString(throwOnInvalidSequence = true)
+} catch (_: CharacterCodingException) {
+    throw DeviceJoinWireFailure(malformed = true)
+}
+
+private suspend fun RecvStream.joinBytes(length: Int, allowEof: Boolean = false): ByteArray? {
+    val bytes = ByteArray(length)
+    var offset = 0
+    while (offset < length) {
+        val chunk = read(minOf(8192, length - offset).toUInt())
+        if (chunk.isEmpty()) {
+            if (offset == 0 && allowEof) return null
+            throw DeviceJoinWireFailure()
+        }
+        chunk.copyInto(bytes, offset)
+        offset += chunk.size
+    }
+    return bytes
+}
+
+private inline fun <T> deviceJoinIo(block: () -> T): T = try {
+    block()
+} catch (_: IrohException) {
+    throw DeviceJoinWireFailure()
+} catch (_: IrohFrameCodec.FrameTooLargeException) {
+    throw DeviceJoinWireFailure(oversized = true)
 }
