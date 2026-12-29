@@ -14,6 +14,9 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.chat.branch.ConversationHolder
 import ca.oculair.baken.data.chat.branch.HolderPrompt
+import ca.oculair.baken.ui.chat.render.AppSelectionState
+import ca.oculair.baken.ui.chat.render.visibleAppPrompt
+import ca.oculair.baken.ui.chat.render.withAppContext
 import ca.oculair.baken.ui.chat.session.ChatActions
 
 @Composable
@@ -28,44 +31,52 @@ internal fun rememberConversationHolder(session: ChatSurfaceSession, conversatio
 }
 
 @Composable
-internal fun holderActions(session: ChatSurfaceSession, holder: ConversationHolder?): ChatActions {
+internal fun holderActions(
+    session: ChatSurfaceSession,
+    holder: ConversationHolder?,
+    selection: AppSelectionState? = null,
+): ChatActions {
     val actions = session.port.actions
     val binding = holder ?: return actions
     val state by binding.state.collectAsState()
     val prompt = state ?: return actions
     LaunchedEffect(binding, prompt.refusedDraft) {
         val draft = prompt.refusedDraft ?: return@LaunchedEffect
-        if (session.composer.text.isEmpty()) actions.updateComposerText(draft)
+        if (session.composer.text.isEmpty()) actions.updateComposerText(visibleAppPrompt(draft))
     }
     Column {
         HolderOptions(prompt, binding)
         if (prompt.selected != null) {
             TextButton(
                 enabled = !prompt.busy && session.composer.canSend && !session.uiState.isRunInFlight,
-                onClick = { submitDraft(session, binding) },
+                onClick = { submitDraft(session, binding, selection) },
             ) { Text("Send draft to verified holder") }
         }
     }
-    return remember(session, binding) {
+    return remember(session, binding, selection) {
         object : ChatActions by actions {
-            override fun send(appContext: String) = submitDraft(session, binding, appContext)
+            override fun send(appContext: String): Boolean {
+                submitDraft(session, binding, selection)
+                return false // Taken only once the paired device confirms it, see [submitDraft].
+            }
         }
     }
 }
 
-private fun submitDraft(session: ChatSurfaceSession, holder: ConversationHolder, appContext: String): Boolean {
+/** Sends the draft with what is selected in the open app. The draft and that selection go once the holder confirmed them. */
+private fun submitDraft(session: ChatSurfaceSession, holder: ConversationHolder, selection: AppSelectionState?) {
     val draft = session.composer
+    val selected = selection?.selection
+    val context = if (selected == null) "" else selection.markedContext()
     val actions = session.port.actions
-    var accepted = false
     when {
         holder.state.value?.selected == null -> actions.reportComposerError("Choose the paired holder before sending.")
         draft.attachments.isNotEmpty() -> actions.reportComposerError("Only text can be sent from this attachment.")
-        draft.canSend && !session.uiState.isRunInFlight -> holder.send(ca.oculair.baken.ui.chat.render.withAppContext(draft.text, appContext)) {
-            accepted = true
+        draft.canSend && !session.uiState.isRunInFlight -> holder.send(withAppContext(draft.text, context)) {
+            if (selection?.selection == selected) selection?.clear()
             if (session.port.composer.value.text == draft.text) actions.updateComposerText("")
         }
     }
-    return accepted
 }
 
 @Composable
