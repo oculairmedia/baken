@@ -44,7 +44,7 @@ class BakenApps(private val host: PluginHostRuntime, private val trusted: Set<St
             require(input.size == 1) { "list takes only action" }
             val state = host.state.value
             return state.apps.entries.joinToString("\n") { (id, history) ->
-                "$id owner=${history.owner} ${state[PluginId(id)]?.version ?: "removed"}"
+                "${id.removePrefix("app.")} owner=${history.owner} ${state[PluginId(id)]?.version ?: "removed"}"
             }.ifEmpty { "No apps" }
         }
         val key = text(input["id"], "id")

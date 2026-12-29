@@ -72,13 +72,13 @@ data class PluginHealthSnapshot(
  */
 class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineScope) {
     private val store = PluginPackageStore(config.pluginsDir)
-    internal val apps = ca.oculair.baken.data.plugin.transactions.AppTransactions(store, { registry.value }, ::commit, config.nowMs)
-    internal val transactionLock get() = mutex
     private val reader = ZipPluginPackageReader()
     private val mutex = Mutex()
     private val registry = MutableStateFlow(PluginRegistryState())
 
     /** The installed plugins' element kinds, for the canvas backend's validator. */
+    internal val apps = ca.oculair.baken.data.plugin.transactions.AppTransactions(store, { registry.value }, ::commit, config.nowMs)
+    internal val transactionLock get() = mutex
     val kinds = PluginRegistryKinds { registry.value }
 
     /** Every plugin's asset bytes of the trailing day, kept at `<pluginsDir>/asset-quota.json` across restarts. */
@@ -243,9 +243,11 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         refusal.also { PluginHostEvents.refused(event, pluginId, it.message) }
 
     private suspend fun commit(next: PluginRegistryState) {
-        withContext(Dispatchers.IO) { store.save(next) }
-        registry.value = next
-        publishTools()
+        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+            store.save(next)
+            registry.value = next
+            publishTools()
+        }
     }
 
     private fun publishTools() = PluginActionTools.publish(toolSource, registry.value, invoker)
