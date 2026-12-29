@@ -128,7 +128,19 @@ class PluginsPageController(
         scope.launch { call { catalog.cancelInstall(sheet.request.id) } }
     }
 
-    override fun setEnabled(id: PluginId, on: Boolean) = launchCall { if (on) catalog.enable(id) else catalog.disable(id) }
+    override fun setEnabled(id: PluginId, on: Boolean) {
+        val pending = catalog.plugins.value.firstOrNull { on && it.id == id && it.needsAppConsent }
+        val manifest = pending?.manifest
+        if (pending != null && manifest != null) {
+            val request = PluginInstallRequest(
+                id, pending.name, pending.version, manifest.publisher, pending.changes.last().sha256, "pages",
+                capabilities = manifest.capabilities, pages = manifest.pages.keys.toList(),
+            )
+            send(PluginsPageEvent.Staged(request))
+        } else {
+            launchCall { if (on) catalog.enable(id) else catalog.disable(id) }
+        }
+    }
 
     override fun askRemove(id: PluginId?) = send(PluginsPageEvent.RemoveAsked(id))
 

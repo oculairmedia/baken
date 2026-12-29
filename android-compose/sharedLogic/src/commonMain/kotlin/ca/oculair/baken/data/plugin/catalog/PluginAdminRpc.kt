@@ -61,7 +61,9 @@ internal data class PluginSummaryWire(
     val manifest: PluginManifest? = null,
     val changes: List<ca.oculair.baken.data.plugin.app.AppChange> = emptyList(),
 ) {
-    fun toSummary(): PluginSummary = PluginSummary(PluginId(id), name, version, state, health, lastFault, manifest, changes)
+    fun toSummary(): PluginSummary = PluginSummary(
+        PluginId(id), name, version, state, health, lastFault, manifest, changes, changes.isNotEmpty() && !consented,
+    )
 }
 
 /** What an installed version asks the owner to consent to, from its manifest. */
