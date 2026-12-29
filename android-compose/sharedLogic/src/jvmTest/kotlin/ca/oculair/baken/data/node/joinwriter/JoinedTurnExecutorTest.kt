@@ -145,6 +145,43 @@ class JoinedTurnExecutorTest {
     }
 
     @Test
+    fun cancelledLinkDuringAnswer() = fixture { f ->
+        kotlinx.coroutines.coroutineScope {
+            f.mark("hold-turn")
+            val accepted = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val job = async { f.session.turnExecutor.execute(request) { accepted.complete(Unit) } }
+            withTimeout(5_000) { accepted.await() }
+            job.cancel()
+            delay(100)
+            f.backend.resolve("hold-turn").delete()
+            job.join()
+            assertEquals(HolderTurnFrame.Completed(request.id), f.execute().last())
+        }
+    }
+
+    @Test
+    fun linkCancelledAtChildCompletion() = runBlocking {
+        val dir = Files.createTempDirectory("joined-cancel")
+        try {
+            val journal = JoinedTurnJournal(dir)
+            assertNull(journal.reserve(request.id))
+            val job = async {
+                val link = coroutineContext[kotlinx.coroutines.Job]!!
+                val admission = ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnAdmission.Reserved({ input, accepted ->
+                    accepted()
+                    link.cancel()
+                    listOf(HolderTurnFrame.Completed(input.id))
+                }, journal)
+                ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnExecutor({ admission }, {}).execute(request) {}
+            }
+            job.join()
+            assertEquals(HolderTurnFrame.Completed(request.id), journal.replay(request.id))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun answerAndDuplicate() = fixture { f ->
         assertEquals(listOf(HolderTurnFrame.Accepted(request.id), HolderTurnFrame.Answer(request.id, "Hello world"),
             HolderTurnFrame.Completed(request.id)), f.execute())

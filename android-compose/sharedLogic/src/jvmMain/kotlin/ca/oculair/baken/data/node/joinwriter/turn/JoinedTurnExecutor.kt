@@ -4,6 +4,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 internal sealed interface JoinedTurnAdmission {
@@ -34,23 +35,30 @@ internal class JoinedTurnExecutor(
         emit: suspend (HolderTurnFrame) -> Unit,
     ) {
         try {
-            var linkLost = false
-            val frames = admission.run(request) {
-                try {
-                    emit(HolderTurnFrame.Accepted(request.id))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    linkLost = true
-                }
-            }
-            val terminal = store(admission.journal, frames.last())
-            if (linkLost) return
-            frames.dropLast(1).forEach { emit(it) }
-            emit(terminal)
+            // The child has its own timeout. The transport no longer owns its lifetime.
+            withContext(NonCancellable) { runToJournal(request, admission, emit) }
         } finally {
             release(request.agent)
         }
+    }
+
+    private suspend fun runToJournal(
+        request: HolderTurnFrame.Request,
+        admission: JoinedTurnAdmission.Reserved,
+        emit: suspend (HolderTurnFrame) -> Unit,
+    ) {
+        var linkLost = false
+        val frames = admission.run(request) {
+            // A cancelled stream is not cancellation of the admitted turn.
+            runCatching { emit(HolderTurnFrame.Accepted(request.id)) }.onFailure { failure ->
+                if (failure !is Exception) throw failure
+                linkLost = true
+            }
+        }
+        val terminal = store(admission.journal, frames.last())
+        if (linkLost) return
+        frames.dropLast(1).forEach { emit(it) }
+        emit(terminal)
     }
 
     private suspend fun store(journal: JoinedTurnJournal, terminal: HolderTurnFrame): HolderTurnFrame = try {
