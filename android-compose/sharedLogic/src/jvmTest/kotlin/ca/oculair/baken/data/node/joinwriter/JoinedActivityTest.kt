@@ -120,6 +120,15 @@ class JoinedActivityTest {
         await { !busy("a") }
     }
 
+    @Test
+    fun returnsOwnedChildWhenTokenDeletionFails(): Unit = fixture { root, node, script ->
+        val registry = TurnLedgerRegistry()
+        val joined = JoinedNode(root, node, script, deleteToken = {
+            throw java.nio.file.AccessDeniedException(it.toString())
+        })
+        joined.start(emptyMap(), registry).use { assertTrue(it.isAlive) }
+    }
+
     private fun observe(
         setup: File.() -> Unit = {}, scanClockNanos: () -> Long = System::nanoTime, test: (File, (String) -> Boolean) -> Unit,
     ): Unit =

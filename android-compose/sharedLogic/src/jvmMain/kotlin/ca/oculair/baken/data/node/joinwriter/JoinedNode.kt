@@ -4,6 +4,8 @@ import ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnConnection
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.core.TurnLedgerRegistry
 import java.io.File
+import java.io.IOException
+import java.nio.file.Path
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URI
@@ -20,6 +22,7 @@ internal class JoinedNode(
     private val entry: File,
     private val turnTimeoutMs: Long = 300_000,
     private val scanClockNanos: () -> Long = System::nanoTime,
+    private val deleteToken: (Path) -> Unit = { Files.deleteIfExists(it) },
 ) {
     fun start(environment: Map<String, String>, registry: TurnLedgerRegistry, timeoutMs: Long = 30_000): JoinedChild {
         val port = ServerSocket().use {
@@ -33,7 +36,18 @@ internal class JoinedNode(
                 "--ws-auth", "capability-token", "--ws-token-file", file.toString())
             val job = WindowsWriterJob.start(node.toPath(), args, root.home, environment + isolated())
             runCatching { attach(job, port, token, registry, timeoutMs) }.onFailure { job.close() }.getOrThrow()
-        }.onFailure { Files.deleteIfExists(file) }.getOrThrow().also { Files.deleteIfExists(file) }
+        }.onFailure { failure ->
+            runCatching { deleteToken(file) }.exceptionOrNull()?.let(failure::addSuppressed)
+        }.getOrThrow().also {
+            try {
+                deleteToken(file)
+            } catch (_: IOException) {
+                // The token remains private. Return ownership so shutdown still stops the job.
+                System.err.println("Joined App Server token file could not be removed")
+            } catch (_: SecurityException) {
+                System.err.println("Joined App Server token file could not be removed")
+            }
+        }
     }
 
     private fun isolated(): Map<String, String> {
