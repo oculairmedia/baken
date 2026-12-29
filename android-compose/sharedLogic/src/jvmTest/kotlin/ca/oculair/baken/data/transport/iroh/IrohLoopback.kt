@@ -1,5 +1,9 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.IrohNodeProtocolHandler
+import ca.oculair.baken.data.node.carrier.device.HolderLink
+import ca.oculair.baken.data.node.carrier.iroh.dialIrohHolderLink
+import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
 import ca.oculair.baken.data.node.carrier.iroh.dialIrohDeviceJoin
 import ca.oculair.baken.data.node.carrier.iroh.useIrohDeviceJoin
@@ -104,4 +108,18 @@ internal class JoinLoopback private constructor(private val endpoint: Endpoint) 
             return try { block(JoinLoopback(endpoint)) } finally { withContext(NonCancellable) { endpoint.release() } }
         }
     }
+}
+
+internal suspend fun Endpoint.acceptHolder(handler: IrohNodeProtocolHandler, peer: TransportPeerId) {
+    handler.accept(checkNotNull(acceptNext()).accept().connect(), peer)
+}
+
+internal suspend fun Endpoint.dialHolder(server: Endpoint, serve: suspend (HolderLink) -> Unit) {
+    val direct = server.boundSockets().filter { it.startsWith("127.0.0.1:") }
+    EndpointAddr(server.id(), null, direct).use { dialIrohHolderLink(this, it, serve) }
+}
+
+internal suspend fun withLoopbackEndpoint(alpns: List<ByteArray>, key: ByteArray, block: suspend (Endpoint) -> Unit) {
+    val endpoint = bindLoopbackEndpoint(alpns, key)
+    try { block(endpoint) } finally { withContext(NonCancellable) { endpoint.release() } }
 }

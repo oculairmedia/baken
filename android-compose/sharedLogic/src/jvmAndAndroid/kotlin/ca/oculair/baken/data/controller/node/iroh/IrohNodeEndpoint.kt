@@ -347,6 +347,12 @@ class IrohNodeEndpoint(
      * (node ID + relay URL + direct addresses). This can be parsed back into an
      * EndpointAddr for dialing.
      */
+    internal fun relayTicketString(): String? {
+        val address = addr()
+        if (address.relayUrl() == null || address.directAddresses().isEmpty()) return null
+        return EndpointTicket.fromAddr(address).toString()
+    }
+
     fun ticketString(): String {
         val endpointAddr = addr()
         val ticket = EndpointTicket.fromAddr(endpointAddr)
@@ -361,7 +367,7 @@ class IrohNodeEndpoint(
     suspend fun create() = createWithRelayWait(bounded = false)
 
     /** Embedded hosts retry offline binds without pinning a generation to an unavailable relay. */
-    internal suspend fun createWithRelayWait(bounded: Boolean) {
+    internal suspend fun createWithRelayWait(bounded: Boolean, waitForRelay: Boolean = true) {
         require(endpoint == null) { "IrohNodeEndpoint already created" }
         val relayMode = IrohRelayConfigMapper.toRelayMode(relayConfig)
         val ep = Endpoint.bind(
@@ -382,7 +388,7 @@ class IrohNodeEndpoint(
         var dialable = false
         try {
             announceExternal(announce, ep::addExternalAddr)
-            awaitDialable(ep, bounded)
+            if (waitForRelay || relayConfig is IrohRelayConfig.Disabled) awaitDialable(ep, bounded)
             dialable = true
         } finally {
             if (!dialable) {
@@ -484,6 +490,7 @@ class IrohNodeEndpoint(
      * Creates this endpoint generation's [NodeTurnHost] and starts its relay of the turns the App Server starts by
      * itself, so they reach the feed and the conversation's viewers like a client's turn.
      */
+
     internal fun startTurnHost(controller: AppServerController): NodeTurnHost {
         val host = NodeTurnHost.childOf(scope, turnJournal, placementRefusal)
         turnHost = host

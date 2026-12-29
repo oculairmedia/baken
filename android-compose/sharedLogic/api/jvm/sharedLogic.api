@@ -33094,6 +33094,42 @@ public final class ca/oculair/baken/data/node/managed/ManagedFirstEnrollmentKt {
 	public static final fun enrollManagedHost (Ljava/io/File;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/data/node/managed/ManagedHostBind {
+	public fun <init> (Ljava/lang/String;II)V
+}
+
+public final class ca/oculair/baken/data/node/managed/ManagedHostBindKt {
+	public static final fun managedDefaultBind (Z)Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/node/managed/ManagedHostKt {
+	public static final fun runManagedHost (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/node/managed/ManagedHostSettings;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/node/managed/ManagedHostSettings {
+	public fun <init> (Ljava/io/File;ZLjava/io/File;Ljava/io/File;Ljava/io/File;Lca/oculair/baken/data/node/managed/ManagedHostBind;Z)V
+	public synthetic fun <init> (Ljava/io/File;ZLjava/io/File;Ljava/io/File;Ljava/io/File;Lca/oculair/baken/data/node/managed/ManagedHostBind;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/io/File;
+	public final fun component2 ()Z
+	public final fun component3 ()Ljava/io/File;
+	public final fun component4 ()Ljava/io/File;
+	public final fun component5 ()Ljava/io/File;
+	public final fun component6 ()Lca/oculair/baken/data/node/managed/ManagedHostBind;
+	public final fun component7 ()Z
+	public final fun copy (Ljava/io/File;ZLjava/io/File;Ljava/io/File;Ljava/io/File;Lca/oculair/baken/data/node/managed/ManagedHostBind;Z)Lca/oculair/baken/data/node/managed/ManagedHostSettings;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/node/managed/ManagedHostSettings;Ljava/io/File;ZLjava/io/File;Ljava/io/File;Ljava/io/File;Lca/oculair/baken/data/node/managed/ManagedHostBind;ZILjava/lang/Object;)Lca/oculair/baken/data/node/managed/ManagedHostSettings;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBind ()Lca/oculair/baken/data/node/managed/ManagedHostBind;
+	public final fun getChild ()Ljava/io/File;
+	public final fun getDir ()Ljava/io/File;
+	public final fun getEntry ()Ljava/io/File;
+	public final fun getLibrary ()Ljava/io/File;
+	public final fun getRelay ()Z
+	public final fun getReopen ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/data/node/managed/ManagedTrialHostKt {
 	public static final fun runManagedTrialHost (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/node/managed/ManagedTrialHostLaunch;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

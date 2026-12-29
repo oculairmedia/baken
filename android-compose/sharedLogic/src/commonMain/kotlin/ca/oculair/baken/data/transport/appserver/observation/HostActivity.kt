@@ -22,9 +22,23 @@ internal class HostActivity {
         workers.keys.toList().forEach { workers[it] = Long.MIN_VALUE to true }
     }
 
-    fun busy(agent: String): Boolean = synchronized(lock) {
-        turns.running.value.any { (scope, state) -> scope.agentId == agent && state != ServerTurnState.Idle } ||
-            workers.any { (key, status) -> key.first.agentId == agent && status.second }
+    fun busy(agent: String): Boolean = busyMatching { it.agentId == agent }
+
+    fun busy(scope: AppServerRuntimeScope): Boolean = busyMatching { it == scope }
+
+    private fun busyMatching(matches: (AppServerRuntimeScope) -> Boolean): Boolean = synchronized(lock) {
+        turns.running.value.any { (scope, state) -> matches(scope) && state != ServerTurnState.Idle } ||
+            workers.any { (key, status) -> matches(key.first) && status.second }
+    }
+
+    fun hasRunningTurn(scope: AppServerRuntimeScope): Boolean = synchronized(lock) {
+        turns.hasUnsettledTurn(scope)
+    }
+
+    fun forget(scope: AppServerRuntimeScope): Unit = synchronized(lock) {
+        turns.forget(scope)
+        workers.remove(scope to "processes")
+        workers.remove(scope to "subagents")
     }
 
     fun observe(received: AppServerReceivedFrame) = synchronized(lock) {

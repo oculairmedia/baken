@@ -157,6 +157,8 @@ class AlwaysOnCore internal constructor(
         activate()
     }
 
+    internal fun startedHandle() = checkNotNull(activation.node.value)
+
     internal suspend fun startJoined(): ca.oculair.baken.data.node.core.CoreNodeHandle {
         check(network?.joined != null && ledger == null)
         activate()
@@ -237,8 +239,7 @@ private class HostLaunch(
             runtime.deferJoinedStart()
         }
         runtime.scratch?.let { writer ->
-            require(network?.membership == writer.membership && (network.directOnly || network.joined != null) &&
-                directory == writer.store)
+            require(network?.allowsScratch(writer.membership) == true && directory == writer.store)
         }
         return CoreNodeActivation(
             scope,
@@ -247,7 +248,7 @@ private class HostLaunch(
                 directory,
                 BakenCoreNative(
                     CoreNodeSpec(NodeClass.ALWAYS_ON, "headless", 1u, signals, runtime),
-                    bindAddress = if (network?.joinedLoopback == true) "127.0.0.1:0" else network?.bind ?: "127.0.0.1:0",
+                    bindAddress = network?.hostBindAddress() ?: "127.0.0.1:0",
                     locateLibrary = { library.takeIf(File::isFile) },
                     relays = if (network?.directOnly == true) listOf("none") else emptyList(),
                     bootstrap = network?.membership,

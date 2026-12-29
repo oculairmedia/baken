@@ -1579,3 +1579,19 @@ Host-only app commands. Verified tool callers own their app namespace entries an
 # Package ca.oculair.baken.data.plugin.transactions
 
 Serializes app changes under the plugin host lock. Versioned directories are staged before committing ownership and rollback metadata to the registry.
+
+# Package ca.oculair.baken.data.node.joinwriter.turn
+
+Executes holder turns and relays their results over the joined device connection.
+
+# Package ca.oculair.baken.data.node.managed.turn
+
+Holds the exchange of questions and answers with the device that holds an agent.
+
+# Package ca.oculair.baken.data.node.managed.routing
+
+Resolves the active placement and connected holder for a managed question.
+
+# Package ca.oculair.baken.data.node.carrier.device
+
+Defines device enrollment and holder protocol operations independently of the transport binding.

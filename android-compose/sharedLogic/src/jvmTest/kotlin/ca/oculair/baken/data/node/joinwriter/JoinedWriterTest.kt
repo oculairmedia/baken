@@ -22,7 +22,11 @@ class JoinedWriterTest {
                 assertFails { root.environment() }
                 val config = root.path.resolve("gateway")
                 root.installGateway("http://127.0.0.1:1234/v1", "fake")
-                assertFails { root.installGateway("https://example.org", "other") }
+                assertFails { root.installGateway("https://example.org", " ") }
+                assertEquals("http://127.0.0.1:1234/v1", root.environment()["OPENAI_BASE_URL"])
+                root.installGateway("https://example.org", "other")
+                assertEquals("other", root.environment()["OPENAI_API_KEY"])
+                root.installGateway("http://127.0.0.1:1234/v1", "fake")
                 val user = home.fileSystem.userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
                 listOf(root.path, root.store, root.backend, config, root.path.resolve("writer.lock")).forEach {
                     assertEquals(user, Files.getOwner(it))

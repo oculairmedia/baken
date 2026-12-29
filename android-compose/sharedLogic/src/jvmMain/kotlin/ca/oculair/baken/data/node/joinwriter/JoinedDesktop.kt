@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.joinwriter.turn.HolderExecutor
 import ca.oculair.baken.core.ffi.MemberStatus
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.MANAGED_WRITER_RESERVATION
@@ -109,16 +110,26 @@ internal class JoinedDesktop(
         }
     }
 
+    internal fun holderExecutor(): HolderExecutor? = if (::session.isInitialized) session.turnExecutor else null
+
+    internal fun holderActive(): Boolean = ::session.isInitialized && session.reservations.holderActive()
+
     fun onActive() = session.onActive(startImmediately = false)
     fun onClose() = session.onClose()
     fun snapshot() = session.snapshot()
     internal fun heldAgents() = session.heldAgents
 
-    suspend fun close() {
-        if (::session.isInitialized) session.close()
-        watches.forEach { it.cancelAndJoin() }
-        if (::core.isInitialized) core.shutdown()
-        root.close()
+    suspend fun close(releaseRoot: Boolean = true) {
+        try {
+            if (::session.isInitialized) session.close()
+        } finally {
+            try {
+                watches.forEach { it.cancelAndJoin() }
+            } finally {
+                if (::core.isInitialized) core.shutdown()
+            }
+        }
+        if (releaseRoot) root.close()
     }
 }
 

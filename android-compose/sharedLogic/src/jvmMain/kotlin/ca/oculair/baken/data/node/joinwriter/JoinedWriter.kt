@@ -1,10 +1,15 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnJournal
+import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.MILLISECONDS
 
 internal interface JoinedChild : AutoCloseable {
     val isAlive: Boolean
+    val holderTurns: JoinedTurnJournal? get() = null
+    suspend fun runTurn(request: HolderTurnFrame.Request, accepted: suspend () -> Unit): List<HolderTurnFrame> =
+        listOf(HolderTurnFrame.Failed(request.id, "child unavailable"))
 }
 
 internal class JoinedWriter(
@@ -35,6 +40,8 @@ internal class JoinedWriter(
     @Volatile private var retired = false
     private val shutdown = Any()
     @Volatile private var needsStop = false
+
+    fun turnChild(): JoinedChild? = (child as? JoinedChild)?.takeIf { !needsStop && it.isAlive }
 
     fun snapshot(): Facts {
         val process = child
@@ -95,7 +102,7 @@ internal class JoinedWriter(
     fun cancelStart(): Start? = starting?.also { it.cancelled = true }
 
     fun publishedStop(): (() -> Unit)? = child?.let { process ->
-        { synchronized(shutdown) { if (child === process) stopChild(process) } }
+        { synchronized(shutdown) { if (child === process) published.stopChild(process) } }
     }
 
     fun start(held: () -> Boolean) {
@@ -106,23 +113,29 @@ internal class JoinedWriter(
         check(accepted)
     }
 
-    fun reapExited(onExit: () -> Unit) = synchronized(shutdown) {
-        val process = child ?: return@synchronized
-        val exited = (process as? JoinedChild)?.isAlive == false
-        if (!needsStop && !exited) return@synchronized
-        val wasPending = needsStop
-        stopChild(process)
-        if (!wasPending) onExit()
-    }
+    private val published = PublishedChild()
+    val reapExited = published::reapExited
+    val stopPublished = published::stopPublished
 
-    fun stopPublished() = synchronized(shutdown) { child?.let(::stopChild); Unit }
+    private inner class PublishedChild {
+        fun reapExited(onExit: () -> Unit) = synchronized(shutdown) {
+            val process = child ?: return@synchronized
+            val exited = (process as? JoinedChild)?.isAlive == false
+            if (!needsStop && !exited) return@synchronized
+            val wasPending = needsStop
+            stopChild(process)
+            if (!wasPending) onExit()
+        }
 
-    private fun stopChild(process: AutoCloseable) {
-        needsStop = true
-        process.close()
-        synchronized(this) {
-            needsStop = false
-            child = null
+        fun stopPublished() = synchronized(shutdown) { child?.let(::stopChild); Unit }
+
+        fun stopChild(process: AutoCloseable) {
+            needsStop = true
+            process.close()
+            synchronized(this@JoinedWriter) {
+                needsStop = false
+                child = null
+            }
         }
     }
 
