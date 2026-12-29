@@ -25,7 +25,7 @@ internal class JoinedTurnJournal(
     @Synchronized
     fun reserve(id: RequestId): HolderTurnFrame? {
         val now = clock()
-        val rows = retain(read(), now)
+        val rows = retain(read())
         rows[id.value]?.let { return frame(id, it) }
         if (rows.size >= MAX_IDS) return HolderTurnFrame.Refused(id, "request store full")
         write(rows + (id.value to Entry(now)))
@@ -33,7 +33,7 @@ internal class JoinedTurnJournal(
     }
 
     @Synchronized
-    fun replay(id: RequestId): HolderTurnFrame? = retain(read(), clock())[id.value]?.let { frame(id, it) }
+    fun replay(id: RequestId): HolderTurnFrame? = retain(read())[id.value]?.let { frame(id, it) }
 
     private fun frame(id: RequestId, entry: Entry): HolderTurnFrame = when (val reason = entry.terminal) {
         null -> HolderTurnFrame.Failed(id, "unknown outcome")
@@ -49,13 +49,13 @@ internal class JoinedTurnJournal(
             else -> error("Expected turn terminal")
         }
         val now = clock()
-        write(retain(read() + (terminal.id.value to Entry(now, reason)), now))
+        write(retain(read() + (terminal.id.value to Entry(now, reason))))
     }
 
-    private fun retain(rows: Map<String, Entry>, now: Long): Map<String, Entry> {
-        val expired = rows.filterValues { it.terminal == null && now - it.at >= UNKNOWN_RETENTION_MS }.keys
-        val finished = rows.filterValues { it.terminal != null }.entries.sortedByDescending { it.value.at }
-        return rows - expired - finished.drop(finishedLimit).map { it.key }.toSet()
+    private fun retain(rows: Map<String, Entry>): Map<String, Entry> {
+        val finished = rows.entries.filter { it.value.terminal != null && it.value.terminal != EXPIRED }
+            .sortedByDescending { it.value.at }
+        return rows + finished.drop(finishedLimit).associate { it.key to Entry(0, EXPIRED) }
     }
 
     private fun read(): Map<String, Entry> {
@@ -71,6 +71,6 @@ internal class JoinedTurnJournal(
 
     private companion object {
         const val MAX_IDS = 4096
-        const val UNKNOWN_RETENTION_MS = 86_400_000L
+        const val EXPIRED = "outcome expired"
     }
 }

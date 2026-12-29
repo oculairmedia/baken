@@ -95,7 +95,7 @@ class JoinedTurnExecutorTest {
     }
 
     @Test
-    fun retentionDropsOldCompletedButKeepsRecentUnknown() {
+    fun retentionNeverMakesAnAcceptedIdExecutableAgain() {
         val dir = Files.createTempDirectory("joined-retention")
         try {
             val pending = RequestId("pending")
@@ -108,10 +108,10 @@ class JoinedTurnExecutorTest {
                 assertNull(journal.reserve(id))
                 journal.finish(HolderTurnFrame.Completed(id))
             }
-            assertNull(journal.replay(oldest))
+            assertEquals(HolderTurnFrame.Failed(oldest, "outcome expired"), JoinedTurnJournal(dir, { now }, 2).reserve(oldest))
             assertEquals(HolderTurnFrame.Failed(pending, "unknown outcome"), journal.replay(pending))
             now += 86_400_001L
-            assertNull(journal.reserve(pending))
+            assertEquals(HolderTurnFrame.Failed(pending, "unknown outcome"), JoinedTurnJournal(dir, { now }, 2).reserve(pending))
         } finally {
             dir.toFile().deleteRecursively()
         }
