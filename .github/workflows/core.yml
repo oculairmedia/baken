@@ -197,6 +197,7 @@ jobs:
             recoversAfterChildStoppedButBeforeSeal
             samePidWithDifferentStartIsNotTheOldChild
             detachedDescendantBlocksRecoveryUntilItDies
+            detachedDescendantBlocksCleanSeal
             detachedUnrelatedProcessBlocksRecovery
             rejectsReplacedStore
           )

@@ -33,8 +33,9 @@ internal class ManagedRootRecovery(private val files: ManagedRootFiles, private 
         return true
     }
 
-    fun verifyChildStopped() {
+    fun verifyChildStopped(sealing: Boolean = false) {
         if (!enabled) return
+        if (sealing) recoveryChildIdentity()?.verifyScope()
         val stopped = runCatching {
             recoveryChildIdentity()?.isGone() != false
         }.getOrDefault(false)

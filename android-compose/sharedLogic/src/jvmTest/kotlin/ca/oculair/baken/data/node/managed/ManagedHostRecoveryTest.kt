@@ -95,10 +95,21 @@ internal class ManagedHostRecoveryTest {
     }
 
     @Test fun detachedDescendantBlocksRecoveryUntilItDies() {
+        detachedDescendantBlocksReopen("detached")
+    }
+
+    @Test fun detachedDescendantBlocksCleanSeal() {
+        detachedDescendantBlocksReopen("seal-detached")
+    }
+
+    private fun detachedDescendantBlocksReopen(stage: String) {
         requireDedicatedScope()
         var survivor: ProcessHandle? = null
         try {
-            withPeer("detached") { survivor = ProcessHandle.of(it.toLong()).orElseThrow() }
+            withPeer(stage) { result ->
+                survivor = ProcessHandle.of(result.substringBefore(' ').toLong()).orElseThrow()
+                if (stage == "seal-detached") assertEquals(MANAGED_SCOPE_REQUIRED, result.substringAfter(' '))
+            }
             assertEquals(MANAGED_SCOPE_REQUIRED, assertFailsWith<IllegalStateException> { withRecoveryProbe() }.message)
         } finally {
             val child = checkNotNull(survivor)
@@ -211,7 +222,7 @@ internal object ManagedHostRecoveryPeer {
                 journal.snapshot().copy(phase = JournalPhase.valueOf(stage.substringAfter(':'))).save(journal.file)
             }
             val result = when (stage) {
-                "child", "stopping", "detached" -> spawn(fixture, owner, stage)
+                "child", "stopping", "detached", "seal-detached" -> spawn(fixture, owner, stage)
                 else -> "locked"
             }
             println(result)
@@ -225,18 +236,23 @@ internal object ManagedHostRecoveryPeer {
         fixture.storage.resolve("node.sqlite").writeText("test store")
         fixture.storage.resolve("genesis-v1.txt").writeText("test genesis")
         owner.checkpointStore()
-        val command = if (stage == "detached") {
+        val detached = stage.endsWith("detached")
+        val command = if (detached) {
             listOf("/bin/sh", "-c", "'/usr/bin/setsid' /bin/sleep 60 & printf '%s\\n' \"\$!\"; wait")
         } else listOf("/bin/sleep", "60")
         val child = ProcessBuilder(managedChildCommand(command)).start()
         owner.recordChild(child)
         child.outputStream.write("start\n".encodeToByteArray())
         child.outputStream.flush()
-        val pid = if (stage == "detached") checkNotNull(child.inputReader().readLine()) else child.pid().toString()
+        val pid = if (detached) checkNotNull(child.inputReader().readLine()) else child.pid().toString()
         if (stage != "child") {
             owner.admitWork()
             child.destroyForcibly()
             check(child.waitFor(10, TimeUnit.SECONDS))
+        }
+        if (stage == "seal-detached") {
+            val seal = runCatching { owner.sealStopped(child.toHandle()) }
+            return "$pid ${seal.exceptionOrNull()?.message ?: "sealed"}"
         }
         return pid
     }
