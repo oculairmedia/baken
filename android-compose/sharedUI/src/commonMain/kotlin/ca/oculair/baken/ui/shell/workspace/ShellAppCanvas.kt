@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
@@ -104,8 +101,8 @@ fun ShellAppCanvas(app: ShellApp, topInset: Dp) {
         }
         FilledTonalIconButton(
             onClick = app.close,
-            modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = topInset, end = 8.dp),
+            // The top inset already holds the status bar and the floating header.
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = topInset, end = 8.dp),
         ) {
             Icon(LettaIcons.Close, contentDescription = "Close app")
         }
