@@ -1595,3 +1595,7 @@ Resolves the active placement and connected holder for a managed question.
 # Package ca.oculair.baken.data.node.carrier.device
 
 Defines device enrollment and holder protocol operations independently of the transport binding.
+
+# Package ca.oculair.baken.data.controller.node.iroh.lifecycle
+
+Orders host connection generations and rejects stale lifecycle frames after a disconnect.

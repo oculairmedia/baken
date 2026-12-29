@@ -91,8 +91,6 @@ class FeedJournalStore internal constructor(
 
     internal val holderRecordSink: HolderRecordSink get() = imports
 
-    internal fun watermark(key: HolderRecordKey): Long = imports.watermark(key)
-    internal fun import(key: HolderRecordKey, records: List<HolderRecord>): HolderImport = imports.import(key, records)
     internal fun closeRemovedHolderTurns(agent: AgentId, conversation: ConversationId) =
         imports.closeRemovedHolderTurns(agent, conversation)
 

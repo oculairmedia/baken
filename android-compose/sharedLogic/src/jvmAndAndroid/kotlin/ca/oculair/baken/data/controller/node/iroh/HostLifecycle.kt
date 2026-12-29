@@ -2,6 +2,7 @@ package ca.oculair.baken.data.controller.node.iroh
 
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
 import ca.oculair.baken.data.controller.AppServerController
+import ca.oculair.baken.data.controller.node.iroh.lifecycle.ConnectionGeneration
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycle
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.controller.AppServerControllerState
@@ -80,9 +81,7 @@ internal class HostLifecycle(
     private val awaitingEnd = mutableMapOf<AppServerRuntimeScope, LifecycleLease>()
     private val syncing = mutableMapOf<AppServerRuntimeScope, CompletableDeferred<Unit>>()
     private val retry = mutableSetOf<AppServerRuntimeScope>()
-    private var disconnected = false
-    private var failedGeneration = Long.MIN_VALUE
-    private var generation: Long? = null
+    private val connection = ConnectionGeneration()
     var requestSync: (suspend (AppServerRuntimeScope) -> Unit)? = null
     val refresh: suspend (AppServerRuntimeScope) -> Boolean = { key ->
         lock.withLock {
@@ -98,9 +97,11 @@ internal class HostLifecycle(
             source.state.collect { status ->
                 lock.withLock {
                     if (status == AppServerControllerState.Connected) {
-                        disconnected = false
+                        connection.disconnected = false
                         refreshFollowed()
-                    } else resetDisconnected((status as? AppServerControllerState.Disconnected)?.failedGeneration)
+                    } else if (connection.failed((status as? AppServerControllerState.Disconnected)?.failedGeneration)) {
+                        reset(false)
+                    }
                 }
             }
         }
@@ -145,7 +146,7 @@ internal class HostLifecycle(
         target: TurnFanoutDelivery,
         accepted: (AppServerTurnId?) -> Unit = {},
     ): Boolean = lock.withLock {
-        if (!advance(received.connectionGeneration)) return@withLock false
+        if (!connection.advance(received.connectionGeneration) { reset(true) }) return@withLock false
         delivery = target
         if (heldAway(key)) return@withLock !received.frame.isLifecycle()
         val frame = received.frame
@@ -176,32 +177,16 @@ internal class HostLifecycle(
         return lock.holdLifecycle(key, holders, tails) { lifecycleHolder(knownTurn(key), input) }
     }
 
-    private suspend fun advance(next: Long?): Boolean {
-        if (next == null) return !disconnected
-        val previous = generation
-        if (!next.followsGeneration(previous, failedGeneration)) return false
-        disconnected = false
-        generation = next
-        if (advancesWithoutDisconnect(reconnecting, previous, next)) reset(true)
-        reconnecting = false
-        return true
-    }
-
-    private var reconnecting = false
-    suspend fun disconnected() = lock.withLock { resetDisconnected(generation) }
-
-    private suspend fun resetDisconnected(failed: Long?) {
-        if (failed != null) failedGeneration = maxOf(failedGeneration, failed)
-        if (failed == null || (generation ?: failed) <= failed) reset(false)
+    suspend fun disconnected() = lock.withLock {
+        if (connection.failed()) reset(false)
     }
 
     private suspend fun reset(refresh: Boolean) {
         // Drain accepted work before invalidating the state it published.
-        disconnected = true
+        connection.disconnected = true
         wave.cancel()
         holders.keys.toList().forEach { tails.drainHeld(it, holders) }
-        disconnected = !refresh
-        reconnecting = !refresh
+        connection.disconnected = !refresh
         wave = SupervisorJob(scope.coroutineContext[Job])
         leases.clear()
         awaitingEnd.clear()
@@ -278,7 +263,7 @@ internal class HostLifecycle(
 
     private suspend fun sync(key: AppServerRuntimeScope) {
         val source = requestSync ?: return
-        if (key in syncing || disconnected) return
+        if (key in syncing || connection.disconnected) return
         if (heldAway(key)) return
         val answer = CompletableDeferred<Unit>()
         syncing[key] = answer
@@ -314,6 +299,3 @@ internal class HostLifecycle(
         (viewers - owners).forEach { writes.lifecycleFrame(it, key, fields, delivery) }
     }
 }
-
-private fun advancesWithoutDisconnect(reconnecting: Boolean, previous: Long?, next: Long): Boolean =
-    !reconnecting && previous != null && next > previous
