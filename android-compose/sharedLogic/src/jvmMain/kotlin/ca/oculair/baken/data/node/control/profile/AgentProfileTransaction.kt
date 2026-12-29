@@ -59,7 +59,7 @@ internal class AgentProfileTransaction(
 
     private fun start(previous: ProfileJournal, bindings: Map<String, String>, choices: Map<String, String>): ProfileJournal {
         val edits = planAgentProfileEdits(backend, agent, encoded, bindings, choices)
-        val history = previous.history.filter { current(it) == it.assigned }
+        val history = previous.history.filter { current(it) == it.assigned || unreadable(it) }
         val batch = ProfileJournal(complete = edits.isEmpty(), history = history, pending = edits)
         if (batch != previous) writeJournal(batch)
         return batch

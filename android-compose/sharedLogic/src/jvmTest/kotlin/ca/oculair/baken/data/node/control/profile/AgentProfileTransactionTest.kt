@@ -60,6 +60,7 @@ class AgentProfileTransactionTest {
         txn.switch(bindings)
         val switched = read(root, SECOND)
         write(root, SECOND, "{")
+        txn.switch(bindings)
         assertFailsWith<IllegalStateException> { txn.restore() }
         assertEquals(record("a", "profile/main"), read(root, AGENT), "nothing is restored halfway")
         write(root, SECOND, switched)
