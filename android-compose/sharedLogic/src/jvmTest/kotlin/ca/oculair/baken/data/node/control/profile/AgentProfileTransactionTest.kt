@@ -55,6 +55,18 @@ class AgentProfileTransactionTest {
     }
 
     @Test
+    fun retriesRestoreAfterRecordBecomesReadable(): Unit = fixture { root ->
+        val txn = transaction(root)
+        txn.switch(bindings)
+        val path = root.resolve("backend/$AGENT")
+        val backup = Files.move(path, path.resolveSibling("backup"))
+        assertFailsWith<IllegalStateException> { txn.restore() }
+        Files.move(backup, path)
+        txn.restore()
+        assertEquals(record("a", "openai/main"), read(root, AGENT))
+    }
+
+    @Test
     fun unreadableDefaultBlocksOnlyItsOwner(): Unit = fixture { root ->
         write(root, "conversations/Y29udmVyc2F0aW9uOnVua25vd24/conversation.json", "{")
         write(root, DEFAULT, "{")

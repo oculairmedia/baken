@@ -43,7 +43,8 @@ internal class AgentProfileTransaction(
         if (Files.notExists(journal, NOFOLLOW_LINKS)) return 0
         var changed = 0
         readJournal().restoreEdits().forEach { edit ->
-            if (current(edit) == edit.assigned) {
+            val model = checkNotNull(current(edit)) { "Cannot read profile record: ${edit.path}" }
+            if (model == edit.assigned) {
                 replaceModel(path(edit), stringValue(edit.assigned), edit.old, ::verify)
                 changed++
             }
