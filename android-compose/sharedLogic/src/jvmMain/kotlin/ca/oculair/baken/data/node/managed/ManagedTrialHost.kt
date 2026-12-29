@@ -109,7 +109,12 @@ internal suspend fun runManagedNode(
         core.start(connection.controller)
         owner.checkpointStore()
         owner.admitWork()
-        if (join != null) join.start(checkNotNull(openGeneration)(core))
+        if (join != null) {
+            node.feedJournal.bindHolderLifecycle(endpoint)
+            join.attachRecords(core.startedHandle(), node.feedJournal.holderRecordSink)
+            join.start(checkNotNull(openGeneration)(core))
+            endpoint.remoteInput = join.remoteInput(core.startedHandle())
+        }
         node.installAdminRpc(endpoint, connection, NodeAdminExtras(pairing))
         node.start(endpoint, connection)
         owner.reportRecovery()
