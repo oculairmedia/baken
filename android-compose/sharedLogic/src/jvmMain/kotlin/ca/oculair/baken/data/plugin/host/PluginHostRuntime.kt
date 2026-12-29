@@ -72,6 +72,8 @@ data class PluginHealthSnapshot(
  */
 class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineScope) {
     private val store = PluginPackageStore(config.pluginsDir)
+    internal val apps = AppTransactions(store, { registry.value }, ::commit, config.nowMs)
+    internal val transactionLock get() = mutex
     private val reader = ZipPluginPackageReader()
     private val mutex = Mutex()
     private val registry = MutableStateFlow(PluginRegistryState())
@@ -108,6 +110,7 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         }
         val problems = PluginManifestRules.check(pkg.manifest).joinToString("; ") { "${it.path}: ${it.message}" }
         if (problems.isNotEmpty()) return refused(PluginHostEvent.INSTALL, pkg.manifest.pluginId, PluginHostResult.Refused(problems))
+        if (pkg.manifest.id in registry.value.apps) return PluginHostResult.Refused("agent-owned app")
         val installed = registry.value[pkg.manifest.pluginId]
         when {
             installed == null -> installNew(pkg)
@@ -135,6 +138,10 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
 
     /** Disables [pluginId], then deletes its packages and its registry entry. */
     suspend fun remove(pluginId: PluginId): PluginHostResult = mutex.withLock {
+        if (pluginId.value in registry.value.apps) {
+            apps.remove(pluginId, null)
+            return PluginHostResult.Done(null)
+        }
         drivers.stop(pluginId)
         apply(PluginHostEvent.REMOVE, PluginCommand.Remove(pluginId)).also {
             if (it is PluginHostResult.Done) withContext(Dispatchers.IO) { store.delete(pluginId) }
@@ -236,8 +243,8 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         refusal.also { PluginHostEvents.refused(event, pluginId, it.message) }
 
     private suspend fun commit(next: PluginRegistryState) {
-        registry.value = next
         withContext(Dispatchers.IO) { store.save(next) }
+        registry.value = next
         publishTools()
     }
 

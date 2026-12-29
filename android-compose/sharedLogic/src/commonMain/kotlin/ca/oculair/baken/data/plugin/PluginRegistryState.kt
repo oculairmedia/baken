@@ -122,7 +122,10 @@ data class InstalledPlugin(
 
 /** The whole registry: every installed plugin by id, in install order. */
 @Serializable
-data class PluginRegistryState(val plugins: List<InstalledPlugin> = emptyList()) : RuntimeViewBindings {
+data class PluginRegistryState(
+    val plugins: List<InstalledPlugin> = emptyList(),
+    val apps: Map<String, ca.oculair.baken.data.plugin.app.AppHistory> = emptyMap(),
+) : RuntimeViewBindings {
     operator fun get(pluginId: PluginId): InstalledPlugin? = plugins.firstOrNull { it.pluginId == pluginId }
 
     /** A unique mount selection. Ambiguous persisted selections fail closed as unbound. */
