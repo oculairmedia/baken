@@ -31,7 +31,7 @@
               "name": "Contract",
               "version": "1.0.1",
               "state": {
-                "type": "installed"
+                "kind": "installed"
               },
               "manifest": {
                 "manifestVersion": 1,
