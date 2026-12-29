@@ -48,7 +48,7 @@ internal class PairedActions(
         event?.takeIf { it.agent == selected }
     }.transformLatest { event ->
         if (event?.moving == true) {
-            emit(latest.copy(placement = latest.placement?.copy(state = "moving"), canMove = false))
+            emit(latest.copy(placement = latest.placement?.copy(state = "moving"), movingTo = event.target, canMove = false))
         } else {
             offered.value = null
             offer = null
@@ -85,14 +85,15 @@ internal class PairedActions(
         if (placement.confirmsHolder(selected, epoch)) {
             val targets = host.targets(selected, epoch)
             offer = targets
-            return inputFor(selected, epoch, targets, null)
+            return inputFor(selected, epoch, targets, host.deviceName(epoch.claimant, null))
         }
         check(placement.redirectedEpoch(selected) == epoch)
         val preview = runCatchingCancellable { host.returnOffer(selected, epoch) }
         offer = preview.getOrNull()
         val refused = preview.exceptionOrNull() as? MoveRefusedException
         val reason = refused?.code?.let(::refusalText)
-        return inputFor(selected, epoch, offer, event?.name?.takeIf { event.target.hex == epoch.claimant })
+        val name = event?.name?.takeIf { event.target.hex == epoch.claimant }
+        return inputFor(selected, epoch, offer, host.deviceName(epoch.claimant, name))
             .copy(returnUnavailable = reason)
     }
 
@@ -129,8 +130,6 @@ internal class PairedActions(
 
     override fun refresh(agent: AgentId) = retries.update { it + 1 }
 
-    override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> =
-        Result.failure(UnsupportedOperationException("No temporary placement"))
 }
 
 private const val MAX_MOVING_READS = 6

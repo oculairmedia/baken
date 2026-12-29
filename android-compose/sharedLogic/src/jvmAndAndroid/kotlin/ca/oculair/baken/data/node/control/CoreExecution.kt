@@ -64,16 +64,13 @@ internal class CoreExecution(
     private val reachesPeers: Boolean,
     private val moveScope: CoroutineScope,
 ) : ExecutionPickerFactory, ExecutionPickerActions {
-    private val moves = MutableStateFlow<Set<AgentId>>(emptySet())
+    private val moves = MutableStateFlow<Map<AgentId, CoreNodeId>>(emptyMap())
     private val retries = MutableStateFlow(0)
 
     /** What the core said straight after a move ended, shown until the next read of placement replaces it. */
     private val afterMove = MutableStateFlow<Map<AgentId, Result<AgentPlacement?>>>(emptyMap())
 
     override fun create(agent: AgentId, scope: CoroutineScope): ExecutionPicker = ExecutionPicker(agent, input(agent), this, scope)
-
-    override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> =
-        Result.failure(UnsupportedOperationException("No seam runs one turn on a node that does not hold the agent"))
 
     override fun refresh(agent: AgentId) = retries.update { it + 1 }
 
@@ -83,7 +80,7 @@ internal class CoreExecution(
      * is refused `busy` (NC-2, NC-5), and a caller that goes away cancels only its own wait.
      */
     override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> {
-        val tracked = begin(agent)
+        val tracked = begin(agent, target)
         try {
             val request = MoveRequest(agent.value, target.hex)
             return runCatchingCancellable { coreMoves.join(node, request, moveScope) { node.moveAgent(agent, target) } }
@@ -101,11 +98,11 @@ internal class CoreExecution(
         }
     }
 
-    private fun begin(agent: AgentId): Boolean {
+    private fun begin(agent: AgentId, target: CoreNodeId): Boolean {
         while (true) {
             val running = moves.value
             if (agent in running) return false
-            if (moves.compareAndSet(running, running + agent)) return true
+            if (moves.compareAndSet(running, running + (agent to target))) return true
         }
     }
 
@@ -118,7 +115,7 @@ internal class CoreExecution(
             val canMove = !unknown && canMove(read.roster, placement)
             ExecutionPickerInput(
                 agent, read.roster, shown, read.targets?.takeIf { canMove },
-                canMove = canMove, placementUnknown = unknown,
+                canMove = canMove, movingTo = running[agent], placementUnknown = unknown,
             )
         }
 

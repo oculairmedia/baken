@@ -3,19 +3,9 @@ package ca.oculair.baken.data.node.control
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.core.CoreNodeId
 
-/**
- * The two things a person can do with an execution target. They are different acts and never share
- * a button: [RUN_NEXT_TURN] borrows a node for one turn and leaves the agent where it lives, and
- * [MOVE_NOW] changes where the agent lives (the epoch-fenced move of placement-v1).
- *
- * @property label the words on the action's button.
- */
-enum class ExecutionAction(val label: String) {
-    /** Run only the next turn on the target; placement does not change. */
-    RUN_NEXT_TURN("Run the next turn there"),
-
+enum class ExecutionAction {
     /** Move the agent to the target now; the target becomes its holder. */
-    MOVE_NOW("Move now"),
+    MOVE_NOW,
 }
 
 /**
@@ -32,7 +22,7 @@ enum class ExecutionBlock(val text: String) {
     ROTATED("Moved to a new key"),
 
     /** No confirmed authenticated session to the device right now. */
-    OFFLINE("Not reachable right now"),
+    OFFLINE("Offline"),
 
     /** The holder does not list the device as a move target (node.move.targets MT-3), or this device is not the holder. */
     MOVE_UNSUPPORTED("Can't take over an agent"),
@@ -52,20 +42,11 @@ enum class ExecutionBlock(val text: String) {
     /** The core could not say where the agent lives (a store or log error), so nothing is known about its holder. */
     PLACEMENT_UNKNOWN("Can't tell where this agent runs right now. Try again"),
 
-    /**
-     * No seam runs one turn on a node that does not hold the agent: the placement gate refuses an `input`
-     * with `not_holder`, and the turn engine retries only against the client that refused it.
-     */
-    TURN_ROUTING_MISSING("Not available yet. A turn runs only where the agent lives; use Move now to change that"),
-
     /** The host bound no way to start a move from this device. */
     MOVE_NOT_BOUND("Moving isn't available from this device"),
 
     /** A move was started and the host reported a failure before it committed, with no refusal code. */
     MOVE_FAILED("Couldn't start the move. Try again"),
-
-    /** One turn was sent to the target and the host reported a failure. */
-    RUN_FAILED("Couldn't run the turn there. Try again"),
 }
 
 /** One action on one target: whether it is offered now, and the reason when it is not. */
@@ -82,7 +63,7 @@ data class ExecutionActionState(val action: ExecutionAction, val blockedBy: Exec
  * @property isThisDevice whether this is the device showing the picker.
  * @property isCurrentExecutor whether placement says this node holds the agent now.
  * @property unavailable why the target cannot be used at all; null when it can.
- * @property actions both actions, [ExecutionAction.RUN_NEXT_TURN] then [ExecutionAction.MOVE_NOW].
+ * @property actions move eligibility.
  * @property refusal the words for why this target refuses a move (its move check's P-31 code, MT-5), shown beside a
  *   Move now blocked by [ExecutionBlock.MOVE_REFUSED]; null otherwise.
  */
@@ -95,6 +76,7 @@ data class ExecutionTarget(
     val actions: List<ExecutionActionState>,
     val refusal: String? = null,
     val refusalCode: String? = null,
+    val movingHere: Boolean = false,
 ) {
     /** Whether the target can be used at all. */
     val available: Boolean get() = unavailable == null

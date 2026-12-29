@@ -290,7 +290,6 @@ class ShellComposerHostTest {
             scope = scope,
         )
 
-        override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> = Result.success(Unit)
         override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> = Result.success(Unit)
     }
 }

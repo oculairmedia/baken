@@ -77,11 +77,16 @@ internal class PairedRoute(
         val move = event?.takeIf { it.agent == agent }
         if (move?.moving == true) return@mapLatest AgentReplication(ReplicationIndicator.Moving, null)
         runCatchingCancellable {
-            val placement = host().placement(agent)
+            val host = host()
+            val placement = host.placement(agent)
             val epoch = placement.placement?.epoch ?: return@runCatchingCancellable null
             check(placement.confirmsHolder(agent, epoch) || placement.redirectedEpoch(agent) == epoch)
-            val name = move?.name?.takeIf { epoch.claimant == move.target.hex } ?: "Device ${epoch.claimant.take(8)}"
+            val known = move?.name?.takeIf { epoch.claimant == move.target.hex }
+            val name = host.deviceName(epoch.claimant, known)
             AgentReplication(ReplicationIndicator.RemoteHolder, name)
         }.getOrNull()
     }
 }
+
+internal fun PairedHost.deviceName(id: String, known: String?): String =
+    known?.takeIf { it.isNotBlank() } ?: if (id == core.hex) "Server" else "Device"

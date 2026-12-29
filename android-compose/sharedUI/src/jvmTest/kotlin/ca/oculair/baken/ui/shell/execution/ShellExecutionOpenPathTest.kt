@@ -116,7 +116,6 @@ class ShellExecutionOpenPathTest {
             return ExecutionPicker(agent, flowOf(input(agent)), this, scope)
         }
 
-        override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> = error("no turn routing exists")
 
         override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> {
             moves += agent to target

@@ -95,7 +95,6 @@ class ShellExecutionProfileSheetTest {
             scope = scope,
         )
 
-        override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId) = Result.success(Unit)
         override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> {
             moved += target
             return Result.success(Unit)

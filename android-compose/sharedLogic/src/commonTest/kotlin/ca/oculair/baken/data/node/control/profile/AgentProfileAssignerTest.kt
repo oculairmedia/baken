@@ -79,7 +79,6 @@ class AgentProfileAssignerTest {
         var shouldRefuse = true
         val moved = mutableListOf<CoreNodeId>()
         val actions = object : ExecutionPickerActions {
-            override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId) = Result.success(Unit)
             override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> {
                 moved += target
                 return if (shouldRefuse) Result.failure(MoveRefusedException(MISSING_PROFILES_CODE)) else Result.success(Unit)

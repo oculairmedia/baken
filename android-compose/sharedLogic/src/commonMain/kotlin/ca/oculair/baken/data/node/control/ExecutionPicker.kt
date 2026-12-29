@@ -16,13 +16,10 @@ import kotlinx.coroutines.launch
 
 /**
  * What the host does when the person picks an action on a target. The host owns the answer: it
- * decides whether the turn runs or the move starts, and the picker keeps no lock, timer or retry of its own.
+ * decides whether the move starts, and the picker keeps no lock, timer or retry of its own.
  * A host that cannot do one of them says so in [ExecutionPickerInput] and is never asked.
  */
 interface ExecutionPickerActions {
-    /** Runs [agent]'s next turn on [target], leaving its placement as it is. */
-    suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit>
-
     /** Starts the epoch-fenced move of [agent] to [target]; the target becomes its holder once the host confirms it. */
     suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit>
 
@@ -74,7 +71,7 @@ class ExecutionPicker(
             val outcome = actions.moveNow(agent, node)
             outcome.exceptionOrNull()?.let { cause ->
                 if (cause is CancellationException) throw cause
-                failed(node, ExecutionAction.MOVE_NOW, cause, scopeAtChoice)
+                failed(node, cause, scopeAtChoice)
             }
         }
     }
@@ -90,13 +87,10 @@ class ExecutionPicker(
         refusals.update { it.cleared() }
         val scopeAtChoice = latest.value?.moveTargets?.scope(node)
         scope.launch {
-            val outcome = when (action) {
-                ExecutionAction.RUN_NEXT_TURN -> actions.runNextTurn(agent, node)
-                ExecutionAction.MOVE_NOW -> actions.moveNow(agent, node)
-            }
+            val outcome = actions.moveNow(agent, node)
             outcome.exceptionOrNull()?.let { cause ->
                 if (cause is CancellationException) throw cause
-                failed(node, action, cause, scopeAtChoice)
+                failed(node, cause, scopeAtChoice)
             }
         }
     }
@@ -112,15 +106,15 @@ class ExecutionPicker(
         val scopeAtChoice = latest.value?.moveTargets?.scope(node)
         val cause = actions.moveNow(agent, node).exceptionOrNull() ?: return null
         if (cause is CancellationException) throw cause
-        failed(node, ExecutionAction.MOVE_NOW, cause, scopeAtChoice)
+        failed(node, cause, scopeAtChoice)
         return (cause as? MoveRefusedException)?.let { refusalText(it.code) } ?: ExecutionBlock.MOVE_FAILED.text
     }
 
     /** A refused move keeps its code (and blocks its row while [scope] holds); any other failure is generic. */
-    private fun failed(node: CoreNodeId, action: ExecutionAction, cause: Throwable, scope: MoveScope?) {
-        val refused = (cause as? MoveRefusedException)?.takeIf { action == ExecutionAction.MOVE_NOW }
+    private fun failed(node: CoreNodeId, cause: Throwable, scope: MoveScope?) {
+        val refused = (cause as? MoveRefusedException)
         if (refused != null) refusals.update { it.with(node, scope, refused.code) }
-        failure.value = if (action == ExecutionAction.MOVE_NOW) ExecutionBlock.MOVE_FAILED else ExecutionBlock.RUN_FAILED
+        failure.value = ExecutionBlock.MOVE_FAILED
     }
 
     private fun loading() = ExecutionPickerInput(agent, roster = null, placement = null).toState()
