@@ -466,6 +466,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [Placement v1: placement, handoff and failover \(X1/X6\)](reference/contracts/placement/placement-v1.md)
 
+### reference/contracts/plugins.undo
+
+- [Plugin undo v1](reference/contracts/plugins.undo/plugins-v1.md)
+
 ### reference/contracts/presence
 
 - [Presence v1: which members a node is in contact with now \(core-node, core-ffi\)](reference/contracts/presence/presence-v1.md)

@@ -26,7 +26,7 @@ The upstream source commit is distinct from the Git blob identities below. Hashe
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 834c64902e863f4f55f53c6f6b8e0ee4db8d92049b784ff5260ef576bef30402 | 2b6893d0a7ce7c96582632d8106a8a4ceea2d130 |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | 1a6c860ba9559d7f4ec0aada961c460ffd198b98fcb62325b06ebf5c671af4d1 | 6a58417bf2009475fce3df3cf51c9ec396194896 |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | ebb7a18090549ef7f66965b74856242f41f878be11d96b6d4f7a2c3542d346f7 | 6bd602f8ec7878e81352fb23756b850cb99307c8 |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | a26ff6ed9f90eda757df8f414b7179bda60f33be880e3b286d62d325879e044b | bca407c5d6c27cbbeeefb2dd20f7fd4e097336ad |
 
 Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json), [admin ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json) and [contract matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json). These source files may contain dated annotations; this generator does not upgrade their evidence dates.
@@ -299,7 +299,7 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 | write&#95;file&#95;response |
 | write&#95;memory&#95;file&#95;response |
 
-## Admin ownership (211 methods)
+## Admin ownership (212 methods)
 
 These are declared ownership decisions, not newly observed production execution. Method-registration parity remains enforced by [IrohAdminOwnershipMatrixTest](../../android-compose/sharedLogic/src/jvmTest/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohAdminOwnershipMatrixTest.kt); the generator does not parse Kotlin or replace that test.
 
@@ -310,13 +310,13 @@ These are declared ownership decisions, not newly observed production execution.
 | capability&#95;gated&#95;unsupported | 17 |
 | controller&#95;native | 83 |
 | local&#95;backend&#95;store | 9 |
-| plugin&#95;host | 10 |
+| plugin&#95;host | 11 |
 | vibesync&#95;service | 8 |
 
 | Fallback | Method count |
 | --- | --- |
 | deny&#95;fail&#95;closed | 93 |
-| none | 118 |
+| none | 119 |
 
 | Method | Owner | Fallback | Authorization | Handler | Public contract |
 | --- | --- | --- | --- | --- | --- |
