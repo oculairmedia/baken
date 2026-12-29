@@ -43,17 +43,23 @@ internal class JoinedSession(
         fun holderActive() = synchronized(this@JoinedSession) { live && !closed && writer.snapshot().receiptCurrent }
 
         private val turns = ConcurrentHashMap<AgentId, CountDownLatch>()
+        private val acceptedChats = mutableSetOf<AgentId>()
         private val activeRequests = mutableMapOf<AgentId, ca.oculair.baken.data.model.RequestId>()
 
         fun turnBusy(agent: AgentId): Boolean = turns.containsKey(agent)
 
         fun reserveTurn(request: HolderTurnFrame.Request): JoinedTurnAdmission = synchronized(this@JoinedSession) {
             if (activeRequests[request.agent] == request.id) {
-                return@synchronized request.refuse("busy")
+                return@synchronized duplicate(request)
             }
             if (!eligible || !placement.authorizes(request)) return@synchronized request.refuse("placement unavailable")
             val child = writer.turnChild() ?: return@synchronized request.refuse("child unavailable")
             reserveChildTurn(child, request)
+        }
+
+        private fun duplicate(request: HolderTurnFrame.Request): JoinedTurnAdmission {
+            if (request.clientMessageId == null || request.agent !in acceptedChats) return request.refuse("busy")
+            return JoinedTurnAdmission.Rejected(HolderTurnFrame.Accepted(request.id))
         }
 
         private fun reserveChildTurn(child: JoinedChild, request: HolderTurnFrame.Request): JoinedTurnAdmission {
@@ -65,13 +71,16 @@ internal class JoinedSession(
                 if (replay != null) return JoinedTurnAdmission.Replay(journal.response(replay))
                 activeRequests[request.agent] = request.id
                 turns[request.agent] = CountDownLatch(1)
-                JoinedTurnAdmission.Reserved(child::runTurn, journal)
+                JoinedTurnAdmission.Reserved(child::runTurn, journal) {
+                    if (request.clientMessageId != null) synchronized(this@JoinedSession) { acceptedChats.add(request.agent) }
+                }
             } catch (_: Exception) {
                 request.refuse("request store unavailable")
             }
         }
 
         fun releaseTurn(agent: AgentId) = synchronized(this@JoinedSession) {
+            acceptedChats.remove(agent)
             activeRequests.remove(agent)
             turns.remove(agent)?.countDown()
             Unit

@@ -285,11 +285,13 @@ internal class JoinedTurnRecoveryTest : JoinedTurnFixture() {
     fun simultaneousDuplicatesDuringReservation() = fixture { f ->
         val chat = request.copy(clientMessageId = RequestId("client"))
         val reservations = f.session.reservations
-        reservations.reserveTurn(chat)
+        val held = reservations.reserveTurn(chat) as ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnAdmission.Reserved
         try {
             kotlinx.coroutines.coroutineScope {
                 val duplicates = List(2) { async(Dispatchers.Default) { f.execute(chat) } }
                 duplicates.forEach { assertEquals(listOf(HolderTurnFrame.Refused(chat.id, "busy")), it.await()) }
+                held.accepted()
+                assertEquals(listOf(HolderTurnFrame.Accepted(chat.id)), f.execute(chat))
             }
         } finally {
             reservations.releaseTurn(chat.agent)

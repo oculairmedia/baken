@@ -13,6 +13,7 @@ internal sealed interface JoinedTurnAdmission {
     data class Reserved(
         val run: suspend (HolderTurnFrame.Request, suspend () -> Unit) -> List<HolderTurnFrame>,
         val journal: JoinedTurnJournal,
+        val accepted: () -> Unit = {},
     ) : JoinedTurnAdmission
 }
 
@@ -51,6 +52,7 @@ internal class JoinedTurnExecutor(
     ) {
         var linkLost = false
         val frames = admission.run(request) {
+            admission.accepted()
             // A cancelled stream is not cancellation of the admitted turn.
             runCatching { emit(HolderTurnFrame.Accepted(request.id)) }.onFailure { failure ->
                 if (failure !is Exception) throw failure
