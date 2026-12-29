@@ -76,7 +76,9 @@ internal class ManagedWriterRoot private constructor(
         check(started) { "Managed generation never accepted work" }
         check(!child.isAlive) { "Managed App Server is still running" }
         files.recovery.verifyChildStopped(sealing = true)
-        files.write(files.clean, files.storeIdentity())
+        val identity = files.storeIdentity()
+        files.recovery.verifyStore(identity)
+        files.write(files.clean, identity)
         Files.delete(files.dirty)
         files.sync()
     }

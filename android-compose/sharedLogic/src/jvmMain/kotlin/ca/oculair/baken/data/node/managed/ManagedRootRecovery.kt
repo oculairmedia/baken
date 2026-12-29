@@ -14,7 +14,7 @@ internal class ManagedRootRecovery(private val files: ManagedRootFiles, private 
     fun checkpointStart() {
         if (!enabled) return
         Files.deleteIfExists(recoveryChild)
-        checkpointStore(allowAbsent = files.spec.mode == ManagedRootMode.PROVISION)
+        replace(recoveryStore, recoveryIdentity(allowAbsent = files.spec.mode == ManagedRootMode.PROVISION))
     }
 
     fun recover(): Boolean {
@@ -52,8 +52,23 @@ internal class ManagedRootRecovery(private val files: ManagedRootFiles, private 
         if (enabled) replace(recoveryChild, ManagedChildIdentity.capture(child.pid()).encode())
     }
 
-    fun checkpointStore(allowAbsent: Boolean = false) {
-        if (enabled) replace(recoveryStore, recoveryIdentity(allowAbsent))
+    fun checkpointStore() {
+        if (!enabled) return
+        val previous = files.read(recoveryStore, MAX_RECORD).decodeToString()
+        val current = recoveryIdentity(allowAbsent = false)
+        if (previous == current) return
+        check(files.spec.mode == ManagedRootMode.PROVISION && previous.startsWith("uninitialized\n")) {
+            "Managed store was replaced"
+        }
+        replace(recoveryStore, current)
+    }
+
+    fun verifyStore(identity: String) {
+        // Roots without recovery have no checkpoint; keep sealing their current store identity.
+        if (!enabled) return
+        check(files.read(recoveryStore, MAX_RECORD).decodeToString() == "initialized\n$identity") {
+            "Managed store was replaced"
+        }
     }
 
     private fun recoveryIdentity(allowAbsent: Boolean): String {

@@ -53,12 +53,13 @@ internal class ManagedHostAdmissionTest {
         val reopen = spec.copy(mode = ManagedRootMode.REOPEN)
         fixture.open(spec).use { owner ->
             val writer = owner.handoff()
-            owner.admitWork()
             writer.store.resolve(spec.identity).apply {
                 check(mkdirs())
                 resolve("node.sqlite").writeText("test store")
                 resolve("genesis-v1.txt").writeText("test genesis marker")
             }
+            owner.checkpointStore()
+            owner.admitWork()
             seal(owner)
         }
         val reservation = spec.root.resolve("owner-v3")
@@ -85,6 +86,7 @@ internal class ManagedHostAdmissionTest {
                 resolve("node.sqlite").writeText("test store")
                 resolve("genesis-v1.txt").writeText("test genesis marker")
             }
+            owner.checkpointStore()
             owner.admitWork()
             seal(owner)
         }
@@ -99,6 +101,23 @@ internal class ManagedHostAdmissionTest {
                 owner.admitWork()
                 seal(owner)
             }
+        }
+    }
+
+    @Test
+    fun replacedStoreCannotBeSealed() {
+        val fixture = Fixture(directory.canonicalFile)
+        val spec = fixture.provision
+        fixture.open(spec).use { owner ->
+            val storage = owner.handoff().store.resolve(spec.identity)
+            check(storage.mkdirs())
+            val db = storage.resolve("node.sqlite").apply { writeText("original") }
+            storage.resolve("genesis-v1.txt").writeText("test genesis")
+            owner.checkpointStore()
+            owner.admitWork()
+            check(db.renameTo(storage.resolve("old.sqlite")))
+            db.writeText("replacement")
+            assertEquals("Managed store was replaced", assertFailsWith<IllegalStateException> { seal(owner) }.message)
         }
     }
 
