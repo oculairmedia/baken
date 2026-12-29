@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import ca.oculair.baken.ui.chat.render.appcontext.withAppSelection
 import ca.oculair.baken.ui.icons.LettaIcons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,15 +78,7 @@ internal fun AppContextChip(state: AppSelectionState?) {
 @Composable
 internal fun appComposerActions(actions: ChatActions, state: AppSelectionState?): ChatActions {
     if (state == null) return actions
-    return remember(actions, state) { AppChatActions(actions, state) }
-}
-
-/** Sends what is selected in the open app along; the selection goes once a message took it. */
-private class AppChatActions(private val actions: ChatActions, private val state: AppSelectionState) : ChatActions by actions {
-    override fun send(appContext: String): Boolean {
-        val context = if (state.selection == null) appContext else state.markedContext()
-        return actions.send(context).also { if (it) state.clear() }
-    }
+    return remember(actions, state) { actions.withAppSelection(state) }
 }
 
 internal fun Modifier.foldAppCardOnEscape(app: Boolean, bubble: CanvasBubbleState?): Modifier {
