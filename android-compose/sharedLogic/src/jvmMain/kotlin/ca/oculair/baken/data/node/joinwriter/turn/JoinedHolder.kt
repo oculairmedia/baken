@@ -105,13 +105,29 @@ internal suspend fun serveJoinedHolder(link: HolderLink, executor: HolderExecuto
                     val request = stream.readHolderFrame() as? HolderTurnFrame.Request ?: error("expected holder request")
                     check(stream.readHolderFrame() == null)
                     ready.complete(Unit)
-                    executor.execute(request, stream::writeHolderFrame)
-                    stream.finish()
+                    if (request.clientMessageId == null) {
+                        executor.execute(request, stream::writeHolderFrame)
+                        stream.finish()
+                    } else {
+                        executor.acknowledgeChat(request, stream)
+                    }
                 }
             } finally {
                 ready.complete(Unit)
             }
         }
         ready.await()
+    }
+}
+
+private suspend fun HolderExecutor.acknowledgeChat(request: HolderTurnFrame.Request, stream: DeviceJoinChannel) {
+    var sent = false
+    execute(request) { frame ->
+        if (!sent) {
+            sent = true
+            val reply = if (frame is HolderTurnFrame.Failed) HolderTurnFrame.Refused(frame.id, frame.reason) else frame
+            stream.writeHolderFrame(reply)
+            stream.finish()
+        }
     }
 }

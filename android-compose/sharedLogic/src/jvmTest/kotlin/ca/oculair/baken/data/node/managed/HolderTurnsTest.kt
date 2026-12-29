@@ -22,6 +22,15 @@ import kotlin.test.assertTrue
 class HolderTurnsTest {
     private val id = RequestId("request")
 
+    @Test fun chatEndsAtAcceptance() = runTest {
+        val turns = HolderTurns()
+        val link = FakeLink(FakeStream(listOf(HolderTurnFrame.Accepted(id))))
+        launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(link) }
+        val chat = request.copy(clientMessageId = RequestId("client"))
+        assertEquals(HolderTurnResult.Answer(""), turns.ask(link.peer, chat))
+        link.close()
+    }
+
     @Test fun collectsAnswerChunks() = runTest {
         val frames = listOf(HolderTurnFrame.Accepted(id), HolderTurnFrame.Answer(id, "hello "),
             HolderTurnFrame.Answer(id, "world"), HolderTurnFrame.Completed(id)).iterator()
