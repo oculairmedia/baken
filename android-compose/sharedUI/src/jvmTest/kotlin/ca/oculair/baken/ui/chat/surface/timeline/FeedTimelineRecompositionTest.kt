@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -35,6 +36,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +78,50 @@ class FeedTimelineRecompositionTest {
         assertEquals(tokens.size, alone.size)
         assertTrue(alone.all { it > 0 }, "each token redraws the growing row: $alone")
         assertEquals(alone, withNeighbours, "a token never redraws a neighbour: alone=$alone, six neighbours=$withNeighbours")
+    }
+
+    @Test
+    fun legacyOpenDoesNotDrawLoaderWithin80Ms() = runComposeUiTest {
+        show(null, loading = true)
+        assertNoEarlyLoader("legacy phase")
+    }
+
+    @Test
+    fun missingFeedFrameDoesNotDrawLoaderWithin80Ms() = checkPagedOpening(feedPublished = false)
+
+    @Test
+    fun pendingPagingRefreshDoesNotDrawLoaderWithin80Ms() = checkPagedOpening(feedPublished = true)
+
+    private fun checkPagedOpening(feedPublished: Boolean) = runComposeUiTest {
+        val scope = TimelineScope("feed-backend", "feed-conversation", "agent")
+        val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val archive = Proxy.newProxyInstance(
+            TimelineTransport::class.java.classLoader, arrayOf(TimelineTransport::class.java),
+        ) { _, method, args ->
+            val request = args.first() as TimelineRemotePageRequest
+            check(method.name == "listConversationMessagePage")
+            TimelineRemotePageResult.Page(request.requestId, request.selectionGeneration, emptyList(), null, false, 0)
+        } as TimelineTransport
+        val coordinator = CanonicalTimelineCoordinator(UiFrameTimelineStore(), archive)
+        val feed = MutableStateFlow<List<ChatRenderItem>?>(if (feedPublished) emptyList() else null)
+        val presentation = runBlocking { CanonicalTimelinePresentation.open(coordinator, coordinator.acquire(scope), ui, feed = { feed }) }
+        try {
+            if (feedPublished) runBlocking { withTimeout(5_000) { checkNotNull(presentation.feedFrame).filterNotNull().first() } }
+            show(presentation)
+            assertNoEarlyLoader(if (feedPublished) "paged refresh" else "feed frame")
+        } finally {
+            runBlocking { presentation.close() }
+            ui.cancel()
+        }
+    }
+
+    private fun ComposeUiTest.assertNoEarlyLoader(stage: String) {
+        mainClock.autoAdvance = false
+        val draws = (0..5).map { frame ->
+            if (frame > 0) mainClock.advanceTimeByFrame()
+            onAllNodesWithTag(ChatTimelineTags.SKELETON).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(draws.none { it }, "$stage drew a loader inside the first 80 ms: $draws")
     }
 
     /** Row compositions per token while the feed grows its newest row above [settledRows]. */
@@ -120,13 +168,13 @@ class FeedTimelineRecompositionTest {
         return perToken
     }
 
-    private fun ComposeUiTest.show(presentation: CanonicalTimelinePresentation) {
+    private fun ComposeUiTest.show(presentation: CanonicalTimelinePresentation?, loading: Boolean = false) {
         setContent {
             MaterialTheme {
                 Box(Modifier.size(width = 420.dp, height = 1600.dp)) {
                     ChatTimeline(
                         state = ChatUiState(
-                            conversationState = ConversationState.Ready("feed-conversation"), isLoadingMessages = false,
+                            conversationState = ConversationState.Ready("feed-conversation"), isLoadingMessages = loading,
                         ),
                         pagedTimeline = presentation,
                         actions = RecordingChatActions(),
