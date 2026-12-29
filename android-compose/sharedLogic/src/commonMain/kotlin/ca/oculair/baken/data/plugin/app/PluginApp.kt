@@ -1,7 +1,10 @@
-package ca.oculair.baken.data.plugin.view
+package ca.oculair.baken.data.plugin.app
 
 import ca.oculair.baken.data.plugin.InstalledPlugin
 import ca.oculair.baken.data.plugin.PluginState
+import ca.oculair.baken.data.plugin.view.PluginViewCsp
+import ca.oculair.baken.data.plugin.view.PluginViewPageRef
+import ca.oculair.baken.data.plugin.view.PluginViewTransport
 import kotlinx.serialization.Serializable
 
 @Serializable

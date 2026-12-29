@@ -38,7 +38,7 @@ data class PluginManifest(
     val toolPresenters: Map<String, ToolPresenterSpec> = emptyMap(),
     /** How the CLI commands it knows read when a shell tool runs them, by presenter name. */
     val commandPresenters: Map<String, CommandPresenterSpec> = emptyMap(),
-    val app: ca.oculair.baken.data.plugin.view.PluginApp? = null,
+    val app: ca.oculair.baken.data.plugin.app.PluginApp? = null,
 ) {
     /** [id] typed: what the registry, its commands and the kind catalog are keyed by. */
     val pluginId: PluginId get() = PluginId(id)
