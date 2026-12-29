@@ -31,16 +31,13 @@ internal class JoinedTurnConnection(
             recording.begin()
             val ws = connect(socket).also { socket.handshake = it }.await()
             ws.sendText(AppServerProtocol.encodeCommand(input), true).await()
-            val result = try {
-                withTimeoutOrNull(timeoutMs) { collectJoinedTurn(request, inbox, accepted, redact, recording) }
-            } catch (full: HolderRecordCapacity) {
-                abortJoinedTurn(ws, inbox, input.runtime)
-                throw full
+            val result = collectOrAbort(ws, inbox, input.runtime) {
+                collectJoinedTurn(inbox, accepted, redact, recording)
             }
-            if (result == null || result == request.failed("approval needed")) {
+            if (request.needsAbort(result)) {
                 if (!abortJoinedTurn(ws, inbox, input.runtime)) return request.failed("child abort unconfirmed")
             }
-            result ?: request.failed("child turn timed out")
+            request.completedOrTimeout(result)
         } catch (_: HolderRecordCapacity) {
             RECORD_LOG.warning("Joined holder record capacity reached")
             request.failed("holder record capacity reached")
@@ -53,6 +50,18 @@ internal class JoinedTurnConnection(
             socket.close()
             recording.close()
         }
+    }
+
+    private suspend fun collectOrAbort(
+        ws: WebSocket,
+        inbox: JoinedTurnInbox,
+        runtime: AppServerRuntimeScope,
+        collect: suspend () -> List<HolderTurnFrame>,
+    ) = try {
+        withTimeoutOrNull(timeoutMs) { collect() }
+    } catch (full: HolderRecordCapacity) {
+        abortJoinedTurn(ws, inbox, runtime)
+        throw full
     }
 
     private companion object {
@@ -74,3 +83,9 @@ private fun HolderTurnFrame.Request.childConversation(): String =
     if (IdFormats.isDefaultConversation(conversation.value)) IdFormats.DEFAULT_CONVERSATION_ID else conversation.value
 
 internal fun HolderTurnFrame.Request.failed(reason: String) = listOf(HolderTurnFrame.Failed(id, reason))
+
+private fun HolderTurnFrame.Request.needsAbort(result: List<HolderTurnFrame>?) =
+    result == null || result == failed("approval needed")
+
+private fun HolderTurnFrame.Request.completedOrTimeout(result: List<HolderTurnFrame>?) =
+    result ?: failed("child turn timed out")

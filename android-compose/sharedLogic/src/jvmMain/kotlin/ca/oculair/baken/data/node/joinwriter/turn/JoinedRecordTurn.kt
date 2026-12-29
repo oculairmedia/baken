@@ -19,7 +19,7 @@ import kotlinx.serialization.json.jsonObject
 
 internal class JoinedRecordTurn(
     private val source: DiskHolderRecords,
-    private val request: HolderTurnFrame.Request,
+    val request: HolderTurnFrame.Request,
     private val redact: (String) -> String,
 ) {
     private val key = HolderRecordKey(request.agent, request.conversation, request.epoch)

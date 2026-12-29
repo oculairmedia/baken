@@ -30,11 +30,11 @@ class HolderLifecycleTest {
         )
         val lifecycle = host.lifecycle
         lifecycle.delivery = TurnFanoutDelivery(viewersFor = { setOf(viewer) })
-        lifecycle.holderChanged(key) { _, _ -> true }
-        lifecycle.holderAccepted(input, { _, _ -> true }) {
+        lifecycle.holder.holderChanged(key) { _, _ -> true }
+        lifecycle.holder.holderAccepted(input, { _, _ -> true }) {
             host.observerWrites.enqueue(viewer) { viewer.allFrames += "input_accepted" }
         }
-        lifecycle.holderChanged(key) { _, _ -> true }
+        lifecycle.holder.holderChanged(key) { _, _ -> true }
         testScheduler.runCurrent()
         assertEquals(3, viewer.allFrames.size)
         assertTrue("PROCESSING_API_RESPONSE" in viewer.allFrames.first())
@@ -52,7 +52,7 @@ class HolderLifecycleTest {
         lifecycle.delivery = TurnFanoutDelivery(viewersFor = { setOf(viewer) })
         lifecycle.openHolders = { listOf(HolderLifecycleTurn("one", "client")) }
         host.replayLoopStatus(ServerStartedTurnFixtures.CONVERSATION, viewer)
-        lifecycle.holderChanged(key) { _, id -> id == "one" }
+        lifecycle.holder.holderChanged(key) { _, id -> id == "one" }
         testScheduler.runCurrent()
         assertEquals(2, viewer.allFrames.size)
         assertTrue("PROCESSING_API_RESPONSE" in viewer.allFrames.first())

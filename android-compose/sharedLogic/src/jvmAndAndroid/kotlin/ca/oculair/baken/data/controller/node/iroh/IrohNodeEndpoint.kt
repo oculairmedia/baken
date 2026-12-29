@@ -502,7 +502,7 @@ class IrohNodeEndpoint(
 
     internal fun holderChanged(key: AppServerRuntimeScope) {
         val endOf = holderEnd ?: return
-        turnHost?.let { host -> host.scope.launch { host.lifecycle.holderChanged(key, endOf) } }
+        turnHost?.let { host -> host.scope.launch { host.lifecycle.holder.holderChanged(key, endOf) } }
     }
 
     internal fun startTurnHost(controller: AppServerController): NodeTurnHost {

@@ -794,7 +794,7 @@ class IrohNodeConnection internal constructor(
                 }
             }
             else -> {
-                turnHost.lifecycle.localInput(input.runtime)
+                turnHost.lifecycle.holder.localInput(input.runtime)
                 launchInputJob(input, push, activeTurnJobs, activeTurnJobsMutex, reservation)
                 null
             }

@@ -83,3 +83,9 @@ internal fun FeedLog.openHolderTurns(): List<HolderLifecycleTurn> =
             val echo = entries.firstOrNull { it.turn == turn && it.isUserEcho }?.payload
             HolderLifecycleTurn(turn.value, echo?.let { echoId(it, turn) } ?: turn.value)
         }
+
+internal fun FeedLog.rejectStale(epoch: ULong, records: List<HolderRecord>): HolderImport.Rejected? {
+    val newest = newestHolderEpoch() ?: return null
+    if (epoch >= newest) return null
+    return HolderImport.Rejected(records.firstOrNull()?.seq ?: 0, "stale holder epoch")
+}

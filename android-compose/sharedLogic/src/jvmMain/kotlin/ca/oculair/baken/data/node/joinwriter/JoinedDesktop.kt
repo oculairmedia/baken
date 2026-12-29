@@ -89,16 +89,7 @@ internal class JoinedDesktop(
                 // A coalesced stream row cannot prove that it was read after the move fence, so the
                 // stream only wakes this read. One read derives every log: poll only during a move.
                 session.refreshPlacements {
-                    node.localPlacementsOrNull()?.also { rows ->
-                        rows.forEach { row ->
-                            val agent = row.agentId
-                            val epoch = row.epochN
-                            val settled = row.state == "active" && !row.moveInProgress && !row.recovering
-                            if (agent != null && epoch != null && settled) {
-                                root.holderRecords.retireBefore(AgentId(agent), epoch)
-                            }
-                        }
-                    }
+                    node.localPlacementsOrNull()?.also { rows -> rows.forEach(::retireSettled) }
                 }
                 withTimeoutOrNull(if (session.moving) MOVE_POLL_MS else IDLE_POLL_MS) { changed.receive() }
             }
@@ -110,6 +101,13 @@ internal class JoinedDesktop(
             }
         }
         return node
+    }
+
+    private fun retireSettled(row: ca.oculair.baken.core.ffi.LocalPlacement) {
+        val agent = row.agentId ?: return
+        val epoch = row.epochN ?: return
+        if (row.state != "active") return
+        if (!row.moveInProgress && !row.recovering) root.holderRecords.retireBefore(AgentId(agent), epoch)
     }
 
     private fun reservation(receipt: JoinedReceipt): ScratchWriter {

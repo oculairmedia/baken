@@ -82,23 +82,12 @@ class FeedJournalStore internal constructor(
 
     private val imports = HolderImports()
     internal fun bindHolderLifecycle(endpoint: ca.oculair.baken.data.controller.node.iroh.IrohNodeEndpoint) {
-        endpoint.holderEnd = ::holderEnd
-        endpoint.openHolders = ::openHolders
+        endpoint.holderEnd = imports::holderEnd
+        endpoint.openHolders = imports::openHolders
         onHolderChanged = endpoint::holderChanged
     }
 
     @Volatile internal var onHolderChanged: (AppServerRuntimeScope) -> Unit = {}
-
-    private fun openHolders(runtime: AppServerRuntimeScope): List<HolderLifecycleTurn> = synchronized(lock) {
-        val key = JournalKey.of(AgentId(runtime.agentId), ConversationId(runtime.conversationId))
-        val log = existingLog(key) ?: return@synchronized emptyList()
-        log.openHolderTurns()
-    }
-
-    internal fun holderEnd(runtime: AppServerRuntimeScope, turn: String): Boolean? = synchronized(lock) {
-        val key = JournalKey.of(AgentId(runtime.agentId), ConversationId(runtime.conversationId))
-        existingLog(key)?.turns?.get(journalTurn(turn))?.takeIf { it.closed }?.terminalObserved
-    }
 
     internal val holderRecordSink: HolderRecordSink get() = imports
 
@@ -108,6 +97,17 @@ class FeedJournalStore internal constructor(
         imports.closeRemovedHolderTurns(agent, conversation)
 
     private inner class HolderImports : HolderRecordSink {
+        fun openHolders(runtime: AppServerRuntimeScope): List<HolderLifecycleTurn> = synchronized(lock) {
+            val key = JournalKey.of(AgentId(runtime.agentId), ConversationId(runtime.conversationId))
+            val log = existingLog(key) ?: return@synchronized emptyList()
+            log.openHolderTurns()
+        }
+
+        internal fun holderEnd(runtime: AppServerRuntimeScope, turn: String): Boolean? = synchronized(lock) {
+            val key = JournalKey.of(AgentId(runtime.agentId), ConversationId(runtime.conversationId))
+            existingLog(key)?.turns?.get(journalTurn(turn))?.takeIf { it.closed }?.terminalObserved
+        }
+
         private val importEditor = FeedLogEditor(FeedLogFiles(null, 0), retention, FeedEpoch(epoch))
 
         override fun watermark(key: HolderRecordKey): Long = synchronized(lock) {
@@ -138,8 +138,7 @@ class FeedJournalStore internal constructor(
             val live = logFor(feed)
             if (live.file == null || live.degraded) return HolderImport.Unavailable
             val source = key.source()
-            val newest = live.newestHolderEpoch()
-            if (newest != null && key.epoch < newest) return HolderImport.Rejected(records.firstOrNull()?.seq ?: 0, "stale holder epoch")
+            live.rejectStale(key.epoch, records)?.let { return it }
             val (stage, result, sparse) = planImport(live, key, records)
             persistPlannedImport(live, stage, key.epoch, sparse)?.let(appended)
             if ((live.holderMarks[source] ?: 0) > 0 && result !is HolderImport.Gap) files.checkedImports.syncImport(live)

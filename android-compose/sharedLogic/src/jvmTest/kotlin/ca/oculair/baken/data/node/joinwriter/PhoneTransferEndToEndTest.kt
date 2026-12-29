@@ -127,33 +127,7 @@ class PhoneTransferEndToEndTest {
                                     picker().state.also { it.launchIn(pickerScope) }
                                 }
                             } else {
-                                val moved = currentPicker.state.awaitPicker {
-                                    it.target(pc)?.isCurrentExecutor == true && it.canMove(rig.hostId)
-                                }
-                                assertTrue(moved.canMove(rig.hostId), "Picker: joined device holds agent and offers fetch")
-                                if (away != null) transport.turn(away, "B", listOf("A", "B"))
-                                if (scenario == Scenario.OFFLINE) {
-                                    rig.pc.stop()
-                                    withTimeout(15_000) {
-                                        rig.host.presenceViews().first { peers -> peers.none { it.nodeId == pc.hex && it.online } }
-                                    }
-                                    currentPicker.retryPlacement()
-                                    val refused = currentPicker.state.awaitPicker { it.refusal?.contains("not reachable") == true }
-                                    assertTrue(refused.target(pc)?.isCurrentExecutor == true && !refused.canMove(rig.hostId),
-                                        "Offline fetch: agent stays on PC and no return is offered: $refused")
-                                } else {
-                                    currentPicker.choose(rig.hostId, ExecutionAction.MOVE_NOW)
-                                    val returned = currentPicker.state.awaitPicker { it.target(rig.hostId)?.isCurrentExecutor == true }
-                                    assertEquals(rig.hostId, returned.target(rig.hostId)?.node, "Fetch: agent returned to host")
-                                    if (home != null) {
-                                        val labels = listOf("A", "B", "C")
-                                        transport.turn(home, "C", labels, local)
-                                        transport.disconnect()
-                                        transport.connect(url, "", "phone", "test")
-                                        transport.readyHandle.first { it != null }
-                                        assertEquals(history(labels), transport.feed(), "Reconnect: ordered history, exactly once")
-                                    }
-                                }
+                                verifyReturn(currentPicker, rig, transport, url, home, away, local)
                             }
                         } finally {
                             pickerScope.cancel()
@@ -163,6 +137,45 @@ class PhoneTransferEndToEndTest {
             }
         } finally {
             withContext(NonCancellable) { rig.close() }
+        }
+    }
+
+    private suspend fun verifyReturn(
+        currentPicker: ca.oculair.baken.data.node.control.ExecutionPicker,
+        rig: JoinedDesktopMoveTest.Rig,
+        transport: IrohChannelTransport,
+        url: String,
+        home: WholePathRig?,
+        away: WholePathRig?,
+        local: StepServer,
+    ) {
+        val pc = CoreNodeId(rig.pc.address().nodeId)
+        val moved = currentPicker.state.awaitPicker {
+            it.target(pc)?.isCurrentExecutor == true && it.canMove(rig.hostId)
+        }
+        assertTrue(moved.canMove(rig.hostId), "Picker: joined device holds agent and offers fetch")
+        if (away != null) transport.turn(away, "B", listOf("A", "B"))
+        if (home == null) {
+            rig.pc.stop()
+            withTimeout(15_000) {
+                rig.host.presenceViews().first { peers -> peers.none { it.nodeId == pc.hex && it.online } }
+            }
+            currentPicker.retryPlacement()
+            val refused = currentPicker.state.awaitPicker { it.refusal?.contains("not reachable") == true }
+            assertTrue(refused.target(pc)?.isCurrentExecutor == true && !refused.canMove(rig.hostId),
+                "Offline fetch: agent stays on PC and no return is offered: $refused")
+        } else {
+            currentPicker.choose(rig.hostId, ExecutionAction.MOVE_NOW)
+            val returned = currentPicker.state.awaitPicker { it.target(rig.hostId)?.isCurrentExecutor == true }
+            assertEquals(rig.hostId, returned.target(rig.hostId)?.node, "Fetch: agent returned to host")
+            run {
+                val labels = listOf("A", "B", "C")
+                transport.turn(home, "C", labels, local)
+                transport.disconnect()
+                transport.connect(url, "", "phone", "test")
+                transport.readyHandle.first { it != null }
+                assertEquals(history(labels), transport.feed(), "Reconnect: ordered history, exactly once")
+            }
         }
     }
 

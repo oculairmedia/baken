@@ -36,7 +36,8 @@ internal suspend fun fetch(node: CoreNodeHandle, input: FetchInput, current: () 
     val heads = node.membership().heads.sorted()
     val row = node.placement(agent) ?: adminError("scope_changed")
     current()
-    if (row.agentId != agent.value || row.gate != "not_holder" || row.state != "active" || row.holderNodeId == self ||
+    if (row.agentId != agent.value || row.gate != "not_holder" || row.state != "active") adminError("scope_changed")
+    if (row.holderNodeId == self ||
         row.holderNodeId != input.epoch.claimant || FetchEpoch(row.epochN, row.epochClaimant) != input.epoch
     ) adminError("scope_changed")
     if (input.heads == null) {
