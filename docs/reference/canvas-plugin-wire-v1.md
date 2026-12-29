@@ -194,7 +194,7 @@ refusal carries `data.reason` and is counted per plugin.
 
 ## App pages v1 (manifest v1 extension)
 
-[Shared example](app-page-v1.json). A manifest may omit `runtime` only with
+[Shared example](../../android-compose/sharedLogic/src/commonTest/resources/canvas/plugin/v1/app-page-v1.json). A manifest may omit `runtime` only with
 nonempty pages, no element kinds or actions and only `ui:pages` capability.
 No driver starts. Optional `app` names one declared `page`, a `title` and an
 `icon` name. Resolve the enabled version as an immutable document, using the

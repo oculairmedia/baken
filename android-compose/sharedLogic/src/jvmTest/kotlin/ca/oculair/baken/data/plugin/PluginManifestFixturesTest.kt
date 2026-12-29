@@ -21,6 +21,15 @@ class PluginManifestFixturesTest {
         checkNotNull(javaClass.getResource("$DIR/$name")) { "missing fixture $name" }.readText()
 
     @Test
+    fun standalonePageRequiresDeclaredEntry() {
+        val source = fixture("app-page-v1.json")
+        val manifest = assertIs<PluginManifestResult.Parsed>(PluginManifestParser.parse(source)).manifest
+        assertEquals("main", manifest.app?.page)
+        assertEquals(null, manifest.runtime)
+        assertIs<PluginManifestResult.Refused>(PluginManifestParser.parse(source.replace("main\":", "other\":")))
+    }
+
+    @Test
     fun theThreeRuntimeExamplesParse() {
         val runtimes = listOf("manifest-example.json", "manifest-example-process.json", "manifest-example-service.json").map { name ->
             val parsed = assertIs<PluginManifestResult.Parsed>(PluginManifestParser.parse(fixture(name)), name)

@@ -196,6 +196,10 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     }
 
     private suspend fun launch(plugin: InstalledPlugin) {
+        if (plugin.manifest.runtime == null) {
+            apply(PluginHostEvent.ACTIVE, PluginCommand.Activated(plugin.pluginId))
+            return
+        }
         val state = drivers.launch(plugin, store.dirOf(plugin.manifest)) { driver, state ->
             mutex.withLock { if (drivers.owns(plugin.pluginId, driver)) onDriverState(plugin.pluginId, state) }
         }
