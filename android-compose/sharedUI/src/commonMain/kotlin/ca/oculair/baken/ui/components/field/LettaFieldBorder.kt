@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -81,9 +81,8 @@ internal fun Modifier.lettaFieldTopLine(
     val engaged = scheme.primary.copy(alpha = LettaFieldTokens.TOP_LINE_FOCUS_ALPHA)
     val rest = scheme.outlineVariant.copy(alpha = LettaFieldTokens.REST_ALPHA)
     val fallback = androidx.compose.runtime.key(tracking) { easedFieldColor(if (focused) engaged else rest) }
-    return drawWithContent {
+    return drawWithCache {
         val color = landing?.value?.let { androidx.compose.ui.graphics.lerp(rest, engaged, it) } ?: fallback
-        drawContent()
         val height = LettaFieldTokens.border.toPx()
         val inset = corner().toPx().coerceAtMost(size.width / 2)
         val line = Brush.horizontalGradient(
@@ -91,7 +90,10 @@ internal fun Modifier.lettaFieldTopLine(
             startX = inset,
             endX = size.width - inset,
         )
-        drawRect(line, topLeft = Offset(inset, 0f), size = Size(size.width - 2 * inset, height))
+        onDrawWithContent {
+            drawContent()
+            drawRect(line, topLeft = Offset(inset, 0f), size = Size(size.width - 2 * inset, height))
+        }
     }
 }
 
