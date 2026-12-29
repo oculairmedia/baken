@@ -26,7 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import ca.oculair.baken.ui.theme.shape.squircleFill
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
+import ca.oculair.baken.ui.theme.shape.squirclePath
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -165,12 +168,19 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+            }.drawWithCache {
+                val side = TouchComposerDimens.attachButton.roundToPx().toFloat()
+                val visual = Size(minOf(side, size.width), minOf(side, size.height))
+                val left = ((size.width - visual.width) / 2f).toInt().toFloat()
+                val top = ((size.height - visual.height) / 2f).toInt().toFloat()
+                val path = squirclePath(TouchComposerDimens.controlShape.corners(visual, this))
+                onDrawBehind { translate(left, top) { drawPath(path, colors.first) } }
             },
         shape = TouchComposerDimens.controlShape,
         color = Color.Transparent,
         contentColor = colors.second,
     ) {
-        Box(Modifier.squircleFill(TouchComposerDimens.controlShape, { colors.first }), contentAlignment = Alignment.Center) {
+        Box(contentAlignment = Alignment.Center) {
             ComposerActionIcon(stops = stops, stopping = model.decisions.stopping)
         }
     }
