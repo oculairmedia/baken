@@ -83,6 +83,7 @@ import javax.inject.Inject
 import ca.oculair.baken.feature.chat.coordination.AdminChatAgentSelectionCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatA2uiCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatComposerCoordinator
+import ca.oculair.baken.feature.chat.coordination.AppContextSend
 import ca.oculair.baken.feature.chat.coordination.AdminChatGoalCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatModelCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatScreenLifecycleCoordinator
@@ -905,10 +906,8 @@ internal class AdminChatViewModel @Inject constructor(
         slashCommandsCoordinator.uninstallSlashCommand(command)
     fun submitComposer(
         text: String = composerCoordinator.state.value.inputText,
-        appContext: String = "",
-        onContextAccepted: () -> Unit = {},
-    ): ChatComposerEffect? = if (replacingSendRuntime || !focusCanSend) null else
-        composerCoordinator.submitComposer(text, appContext, onContextAccepted)
+        app: AppContextSend = AppContextSend.None,
+    ): ChatComposerEffect? = if (replacingSendRuntime || !focusCanSend) null else composerCoordinator.submitComposer(text, app)
     fun sendMessage(text: String) {
         if (!focusCanSend) return
         if (!replacingSendRuntime) composerCoordinator.sendMessage(text)

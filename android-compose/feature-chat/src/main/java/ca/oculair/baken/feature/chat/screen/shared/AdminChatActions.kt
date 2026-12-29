@@ -3,6 +3,7 @@ package ca.oculair.baken.feature.chat.screen.shared
 import ca.oculair.baken.data.chat.branch.BranchSlashCommand
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.UiMessage
+import ca.oculair.baken.feature.chat.coordination.AppContextSend
 import ca.oculair.baken.feature.chat.coordination.ChatComposerEffect
 import ca.oculair.baken.feature.chat.coordination.ChatConversationBranching
 import ca.oculair.baken.feature.chat.screen.AdminChatViewModel
@@ -43,7 +44,7 @@ internal class AdminChatActions(
         val text = viewModel.composerState.value.inputText
         if (runBranchCommand(text)) return false
         var accepted = false
-        forward(viewModel.submitComposer(text, appContext) { accepted = true })
+        forward(viewModel.submitComposer(text, AppContextSend(appContext) { accepted = true }))
         return accepted
     }
 

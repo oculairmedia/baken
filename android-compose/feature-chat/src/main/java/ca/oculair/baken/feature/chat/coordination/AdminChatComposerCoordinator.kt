@@ -84,8 +84,7 @@ internal class AdminChatComposerCoordinator(
 
     fun submitComposer(
         text: String = state.value.inputText,
-        appContext: String = "",
-        onContextAccepted: () -> Unit = {},
+        app: AppContextSend = AppContextSend.None,
     ): ChatComposerEffect? {
         val trimmed = text.trim()
         val firstToken = trimmed.substringBefore(' ').substringBefore('\n')
@@ -121,7 +120,7 @@ internal class AdminChatComposerCoordinator(
                     // "no free-form steering during an active run" convention.
                     composerController.setError(STOPPING_SEND_BLOCKED_MESSAGE)
                 } else {
-                    if (sendMessage(text, appContext)) onContextAccepted()
+                    sendMessage(text, app)
                 }
                 null
             }
@@ -139,7 +138,7 @@ internal class AdminChatComposerCoordinator(
         )
     }
 
-    fun sendMessage(text: String) { sendMessage(text, "") }
+    fun sendMessage(text: String) = sendMessage(text, AppContextSend.None)
 
     /** Whether a send can go out now; otherwise says why not. */
     private fun canSendNow(): Boolean {
@@ -158,17 +157,17 @@ internal class AdminChatComposerCoordinator(
         return false
     }
 
-    private fun sendMessage(text: String, appContext: String): Boolean {
-        if (!canSendNow()) return false
-        val draft = composerController.payloadForSend(text) ?: return false
-        val payload = draft.copy(text = ca.oculair.baken.ui.chat.render.withAppContext(draft.text, appContext))
+    private fun sendMessage(text: String, app: AppContextSend) {
+        if (!canSendNow()) return
+        val draft = composerController.payloadForSend(text) ?: return
+        val payload = draft.copy(text = app.wire(draft.text))
         // letta-mobile-1n5py / by4vm.110.6: every backend's channel route queues a send made during a turn.
         if (isStreaming()) {
             queueMessagePayload(payload)
         } else {
             sendMessagePayload(payload.text, payload.attachments)
         }
-        return appContext.isEmpty() || payload.text != draft.text
+        app.sent(draft.text)
     }
 
     /**
