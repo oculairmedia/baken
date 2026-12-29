@@ -5,6 +5,7 @@ import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import android.content.Context
 import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.node.core.ProcessPlatformSignals
+import ca.oculair.baken.ui.chat.render.appcontext.AppContextSend
 import kotlinx.coroutines.flow.collectLatest
 import ca.oculair.baken.data.push.policy.needsLiveReplyDelivery
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -83,7 +84,6 @@ import javax.inject.Inject
 import ca.oculair.baken.feature.chat.coordination.AdminChatAgentSelectionCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatA2uiCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatComposerCoordinator
-import ca.oculair.baken.feature.chat.coordination.AppContextSend
 import ca.oculair.baken.feature.chat.coordination.AdminChatGoalCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatModelCoordinator
 import ca.oculair.baken.feature.chat.coordination.AdminChatScreenLifecycleCoordinator

@@ -3,10 +3,10 @@ package ca.oculair.baken.feature.chat.screen.shared
 import ca.oculair.baken.data.chat.branch.BranchSlashCommand
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.UiMessage
-import ca.oculair.baken.feature.chat.coordination.AppContextSend
 import ca.oculair.baken.feature.chat.coordination.ChatComposerEffect
 import ca.oculair.baken.feature.chat.coordination.ChatConversationBranching
 import ca.oculair.baken.feature.chat.screen.AdminChatViewModel
+import ca.oculair.baken.ui.chat.render.appcontext.AppContextSend
 import ca.oculair.baken.ui.chat.session.A2uiSnackbarId
 import ca.oculair.baken.ui.chat.session.A2uiSurfaceId
 import ca.oculair.baken.ui.chat.session.ChatApprovalAnswer
