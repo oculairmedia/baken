@@ -59,9 +59,9 @@ internal class JoinedSession(
         private fun reserveChildTurn(child: JoinedChild, request: HolderTurnFrame.Request): JoinedTurnAdmission {
             val journal = child.holderTurns ?: return request.refuse("child unavailable")
             return try {
-                val prior = journal.replay(request.id)
+                val prior = journal.replay(request.id, request.createdAtMillis)
                 if (prior == null && turnBusy(request.agent)) return request.refuse("busy")
-                val replay = prior ?: journal.reserve(request.id)
+                val replay = prior ?: journal.reserve(request.id, request.createdAtMillis)
                 if (replay != null) return JoinedTurnAdmission.Replay(journal.response(replay))
                 activeRequests[request.agent] = request.id
                 turns[request.agent] = CountDownLatch(1)

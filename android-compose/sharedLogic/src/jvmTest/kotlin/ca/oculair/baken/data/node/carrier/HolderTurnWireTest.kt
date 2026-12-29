@@ -15,7 +15,7 @@ internal class HolderTurnWireTest {
     fun chatRequestPreservesConversationAndClientEchoId(): Unit {
         val request = HolderTurnFrame.Request(
             RequestId("stable"), AgentId("agent"), ConversationId("default"), 1uL,
-            CoreNodeId("ab".repeat(32)), "hello\nthere", RequestId("client-1"),
+            CoreNodeId("ab".repeat(32)), "hello\nthere", 100L, RequestId("client-1"),
         )
         assertEquals(request, HolderTurnWire.decode(HolderTurnWire.encode(request)))
     }
@@ -36,7 +36,7 @@ internal class HolderTurnWireTest {
     fun roundTripsEveryFrame(): Unit {
         val id = RequestId("a-1")
         val frames = listOf(
-            HolderTurnFrame.Request(id, AgentId("agent-a"), ConversationId("default"), 7uL, CoreNodeId("ab".repeat(32)), "Hi\nthere"),
+            HolderTurnFrame.Request(id, AgentId("agent-a"), ConversationId("default"), 7uL, CoreNodeId("ab".repeat(32)), "Hi\nthere", 123L),
             HolderTurnFrame.Accepted(id), HolderTurnFrame.Answer(id, "Hello\nback"),
             HolderTurnFrame.Completed(id), HolderTurnFrame.Failed(id, "failed"),
             HolderTurnFrame.Refused(id, "wrong epoch"),

@@ -68,7 +68,7 @@ class HolderTurnsTest {
     }
 
     private val request = HolderTurnFrame.Request(id, AgentId("agent"), ConversationId("default-agent"),
-        1uL, CoreNodeId("aa".repeat(32)), "hello")
+        1uL, CoreNodeId("aa".repeat(32)), "hello", System.currentTimeMillis())
 
     private class FakeLink(val stream: FakeStream? = null) : HolderLink {
         override val peer = "device"

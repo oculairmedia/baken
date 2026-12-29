@@ -61,7 +61,7 @@ internal class ManagedTurnControl(
         if (target !is HolderRoute.Remote) return refused(target.reason())
         val turns = holderTurns ?: return refused("holder not connected")
         val request = HolderTurnFrame.Request(RequestId(UUID.randomUUID().toString()), agent,
-            ConversationId(IdFormats.DEFAULT_CONVERSATION_ID), target.epoch, target.claimant, text)
+            ConversationId(IdFormats.DEFAULT_CONVERSATION_ID), target.epoch, target.claimant, text, System.currentTimeMillis())
         return when (val result = turns.ask(target.shell, request) { resolver.resolve(agent) == target }) {
             is HolderTurnResult.Answer -> ok(result.text)
             is HolderTurnResult.Refused -> refused(result.reason)

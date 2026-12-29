@@ -9,13 +9,12 @@ import java.nio.file.Path
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
 
 internal class JoinedTurnJournal(
     root: Path,
     private val clock: () -> Long = System::currentTimeMillis,
     private val finishedLimit: Int = 1024,
+    private val capacity: Int = 4096,
     private val answerBudget: Int = 4 * 1024 * 1024,
 ) {
     @Serializable
@@ -24,17 +23,25 @@ internal class JoinedTurnJournal(
     private val file = root.resolve("holder-turns.json")
 
     @Synchronized
-    fun reserve(id: RequestId): HolderTurnFrame? {
+    fun reserve(id: RequestId, created: Long): HolderTurnFrame? {
         val now = clock()
-        val rows = retain(read())
+        expired(id, created, now)?.let { return it }
+        val rows = read().filterValues { it.at >= now - DAY }
         rows[id.value]?.let { return frame(id, it) }
-        if (rows.size >= MAX_IDS) return HolderTurnFrame.Refused(id, "request store full")
-        write(rows + (id.value to Entry(now)))
+        if (rows.size >= capacity) {
+            val retry = java.time.Instant.ofEpochMilli(rows.values.minOf { it.at } + DAY + 1)
+            return HolderTurnFrame.Refused(id, "request store full; retry at $retry")
+        }
+        write(rows + (id.value to Entry(created)))
         return null
     }
 
+    private fun expired(id: RequestId, created: Long, now: Long): HolderTurnFrame? =
+        if (created in (now - DAY)..(now + FUTURE_SKEW)) null else HolderTurnFrame.Refused(id, "request expired")
+
     @Synchronized
-    fun replay(id: RequestId): HolderTurnFrame? = retain(read())[id.value]?.let { frame(id, it) }
+    fun replay(id: RequestId, created: Long): HolderTurnFrame? =
+        expired(id, created, clock()) ?: read()[id.value]?.let { frame(id, it) }
 
     @Synchronized
     fun response(frame: HolderTurnFrame): List<HolderTurnFrame> {
@@ -56,8 +63,10 @@ internal class JoinedTurnJournal(
             is HolderTurnFrame.Failed -> terminal.reason
             else -> error("Expected turn terminal")
         }
-        val now = clock()
-        write(retain(read() + (terminal.id.value to Entry(now, reason, chunks))))
+        val rows = read()
+        val key = terminal.id.value
+        val reservation = rows[key] ?: return
+        write(retain(rows + (key to reservation.copy(terminal = reason, chunks = chunks))))
     }
 
     private fun retain(rows: Map<String, Entry>): Map<String, Entry> {
@@ -77,17 +86,14 @@ internal class JoinedTurnJournal(
 
     private fun read(): Map<String, Entry> {
         if (Files.notExists(file, NOFOLLOW_LINKS)) return emptyMap()
-        val legacyTime = Files.getLastModifiedTime(file, NOFOLLOW_LINKS).toMillis()
-        return Json.parseToJsonElement(Files.readString(file)).jsonObject.mapValues { (_, value) ->
-            if (value is JsonPrimitive) Entry(legacyTime, value.content.takeUnless { it == "unknown outcome" })
-            else Json.decodeFromJsonElement(Entry.serializer(), value)
-        }
+        return Json.decodeFromString(Files.readString(file))
     }
 
     private fun write(rows: Map<String, Entry>) = AtomicJsonFile.write(file, Json.encodeToString(rows), requireAtomic = true)
 
     private companion object {
-        const val MAX_IDS = 4096
+        const val DAY = 86_400_000L
+        const val FUTURE_SKEW = 300_000L
         const val EXPIRED = "answer dropped for space"
     }
 }

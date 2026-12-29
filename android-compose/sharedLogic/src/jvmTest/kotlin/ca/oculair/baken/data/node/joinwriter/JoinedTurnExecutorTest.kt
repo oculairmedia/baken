@@ -33,7 +33,52 @@ import kotlin.test.assertTrue
 import org.junit.Assume.assumeTrue
 import kotlin.test.assertNull
 
-class JoinedTurnExecutorTest {
+internal abstract class JoinedTurnFixture {
+    protected class Fixture(val session: JoinedSession, val registry: TurnLedgerRegistry, val backend: File) {
+        fun mark(name: String) { backend.resolve(name).createNewFile() }
+
+        suspend fun execute(input: HolderTurnFrame.Request = request): List<HolderTurnFrame> {
+            val frames = mutableListOf<HolderTurnFrame>()
+            withTimeout(10_000) { session.turnExecutor.execute(input) { frames.add(it) } }
+            return frames
+        }
+    }
+
+    protected fun fixture(timeoutMs: Long = 300_000, test: suspend (Fixture) -> Unit) {
+        val node = File(System.getProperty("joined.test.node", ""))
+        assumeTrue("Requires Windows and -Djoined.test.node=<absolute node.exe>", node.isAbsolute && node.isFile)
+        val dir = Files.createTempDirectory("joined turn test")
+        try {
+            JoinedRoot.open(dir, true).use { root ->
+                val script = dir.resolve("server.cjs").toFile()
+                script.writeBytes(checkNotNull(javaClass.getResourceAsStream("/joined-server.cjs")).use { it.readBytes() })
+                val registry = TurnLedgerRegistry()
+                val writer = JoinedWriter("fixture", { true }, { true }, { true }) {
+                    JoinedNode(root, node, script, timeoutMs).start(emptyMap(), registry)
+                }
+                runBlocking { JoinedSession(writer).use { session ->
+                    session.bindPlacements(registry, claimant.hex)
+                    session.applyRows(listOf(placement()))
+                    session.onActive(startImmediately = false)
+                    session.start { true }
+                    test(Fixture(session, registry, root.backend.toFile()))
+                } }
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    companion object {
+        val claimant = CoreNodeId("a".repeat(64))
+        val request = HolderTurnFrame.Request(RequestId("test"), AgentId("a"), ConversationId("default"), 2u, claimant, "hi",
+            System.currentTimeMillis())
+
+        fun placement() = LocalPlacement("test", "a", claimant.hex, 2u, claimant.hex, "active", null, "active", false, false)
+    }
+}
+
+internal class JoinedTurnExecutorTest : JoinedTurnFixture() {
     @Test
     fun serverAskReturnsMultipleAnswerFramesFromChild() = fixture { f ->
         assumeTrue(System.getProperty("bakenCore.libraryDir") != null)
@@ -93,93 +138,6 @@ class JoinedTurnExecutorTest {
         delegate = HolderExecutor { input, emit -> emit(HolderTurnFrame.Completed(input.id)) }
         endpoint.execute(request) { frames.add(it) }
         assertEquals(listOf(HolderTurnFrame.Refused(request.id, "runtime unavailable"), HolderTurnFrame.Completed(request.id)), frames)
-    }
-
-    @Test
-    fun retentionNeverMakesAnAcceptedIdExecutableAgain() {
-        val dir = Files.createTempDirectory("joined-retention")
-        try {
-            val pending = RequestId("pending")
-            val oldest = RequestId("oldest")
-            var now = 100L
-            val journal = JoinedTurnJournal(dir, { now }, finishedLimit = 2)
-            assertNull(journal.reserve(pending))
-            for (id in listOf(oldest, RequestId("second"), RequestId("third"))) {
-                now++
-                assertNull(journal.reserve(id))
-                journal.finish(HolderTurnFrame.Completed(id))
-            }
-            assertEquals(HolderTurnFrame.Failed(oldest, "answer dropped for space"), JoinedTurnJournal(dir, { now }, 2).reserve(oldest))
-            assertEquals(HolderTurnFrame.Failed(pending, "unknown outcome"), journal.replay(pending))
-            now += 86_400_001L
-            assertEquals(HolderTurnFrame.Failed(pending, "unknown outcome"), JoinedTurnJournal(dir, { now }, 2).reserve(pending))
-        } finally {
-            dir.toFile().deleteRecursively()
-        }
-    }
-
-    @Test
-    fun interruptedReservationIsNotSubmittedAgain() {
-        val dir = Files.createTempDirectory("joined-turn")
-        try {
-            val id = RequestId("interrupted")
-            assertNull(JoinedTurnJournal(dir).reserve(id))
-            assertEquals(HolderTurnFrame.Failed(id, "unknown outcome"), JoinedTurnJournal(dir).reserve(id))
-        } finally {
-            dir.toFile().deleteRecursively()
-        }
-    }
-
-    @Test
-    fun simultaneousDuplicatesDuringReservation() = fixture { f ->
-        val chat = request.copy(clientMessageId = RequestId("client"))
-        val reservations = f.session.reservations
-        reservations.reserveTurn(chat)
-        try {
-            kotlinx.coroutines.coroutineScope {
-                val duplicates = List(2) { async(Dispatchers.Default) { f.execute(chat) } }
-                duplicates.forEach { assertEquals(listOf(HolderTurnFrame.Refused(chat.id, "busy")), it.await()) }
-            }
-        } finally {
-            reservations.releaseTurn(chat.agent)
-        }
-    }
-
-    @Test
-    fun cancelledLinkDuringAnswer() = fixture { f ->
-        kotlinx.coroutines.coroutineScope {
-            f.mark("hold-turn")
-            val accepted = kotlinx.coroutines.CompletableDeferred<Unit>()
-            val job = async { f.session.turnExecutor.execute(request) { accepted.complete(Unit) } }
-            withTimeout(5_000) { accepted.await() }
-            job.cancel()
-            delay(100)
-            f.backend.resolve("hold-turn").delete()
-            job.join()
-            assertEquals(HolderTurnFrame.Completed(request.id), f.execute().last())
-        }
-    }
-
-    @Test
-    fun linkCancelledAtChildCompletion() = runBlocking {
-        val dir = Files.createTempDirectory("joined-cancel")
-        try {
-            val journal = JoinedTurnJournal(dir)
-            assertNull(journal.reserve(request.id))
-            val job = async {
-                val link = coroutineContext[kotlinx.coroutines.Job]!!
-                val admission = ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnAdmission.Reserved({ input, accepted ->
-                    accepted()
-                    link.cancel()
-                    listOf(HolderTurnFrame.Completed(input.id))
-                }, journal)
-                ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnExecutor({ admission }, {}).execute(request) {}
-            }
-            job.join()
-            assertEquals(HolderTurnFrame.Completed(request.id), journal.replay(request.id))
-        } finally {
-            dir.toFile().deleteRecursively()
-        }
     }
 
     @Test
@@ -278,46 +236,124 @@ class JoinedTurnExecutorTest {
             assertFalse(f.session.snapshot().childRunning)
         }
     }
+}
 
-    private class Fixture(val session: JoinedSession, val registry: TurnLedgerRegistry, val backend: File) {
-        fun mark(name: String) { backend.resolve(name).createNewFile() }
-
-        suspend fun execute(input: HolderTurnFrame.Request = request): List<HolderTurnFrame> {
-            val frames = mutableListOf<HolderTurnFrame>()
-            withTimeout(10_000) { session.turnExecutor.execute(input) { frames.add(it) } }
-            return frames
-        }
+internal class JoinedTurnRecoveryTest : JoinedTurnFixture() {
+    @Test
+    fun staleRequestNeverSubmitted() = fixture { f ->
+        val stale = request.copy(createdAtMillis = 100)
+        assertEquals(listOf(HolderTurnFrame.Refused(stale.id, "request expired")), f.execute(stale))
     }
 
-    private fun fixture(timeoutMs: Long = 300_000, test: suspend (Fixture) -> Unit) {
-        val node = File(System.getProperty("joined.test.node", ""))
-        assumeTrue("Requires Windows and -Djoined.test.node=<absolute node.exe>", node.isAbsolute && node.isFile)
-        val dir = Files.createTempDirectory("joined turn test")
+    @Test
+    fun skewSpaceAndExpiry() {
+        val dir = Files.createTempDirectory("joined-skew")
         try {
-            JoinedRoot.open(dir, true).use { root ->
-                val script = dir.resolve("server.cjs").toFile()
-                script.writeBytes(checkNotNull(javaClass.getResourceAsStream("/joined-server.cjs")).use { it.readBytes() })
-                val registry = TurnLedgerRegistry()
-                val writer = JoinedWriter("fixture", { true }, { true }, { true }) {
-                    JoinedNode(root, node, script, timeoutMs).start(emptyMap(), registry)
-                }
-                runBlocking { JoinedSession(writer).use { session ->
-                    session.bindPlacements(registry, claimant.hex)
-                    session.applyRows(listOf(placement()))
-                    session.onActive(startImmediately = false)
-                    session.start { true }
-                    test(Fixture(session, registry, root.backend.toFile()))
-                } }
-            }
+            var now = 100_000_000L
+            val journal = JoinedTurnJournal(dir, { now }, capacity = 1, answerBudget = 4)
+            val id = request.id
+            val created = now - 600_000
+            assertEquals(HolderTurnFrame.Refused(id, "request expired"), journal.reserve(id, now + 600_000))
+            assertNull(journal.reserve(id, created))
+            journal.finish(HolderTurnFrame.Completed(id), listOf("hello"))
+            assertEquals(HolderTurnFrame.Failed(id, "answer dropped for space"), journal.reserve(id, created))
+            val other = RequestId("other")
+            now = created + 86_400_000
+            val full = journal.reserve(other, now) as HolderTurnFrame.Refused
+            assertTrue(full.reason.contains(java.time.Instant.ofEpochMilli(now + 1).toString()))
+            now++
+            assertNull(journal.reserve(other, now))
+            assertEquals(HolderTurnFrame.Refused(id, "request expired"), journal.reserve(id, created))
         } finally {
             dir.toFile().deleteRecursively()
         }
     }
 
-    private companion object {
-        val claimant = CoreNodeId("a".repeat(64))
-        val request = HolderTurnFrame.Request(RequestId("test"), AgentId("a"), ConversationId("default"), 2u, claimant, "hi")
+    @Test
+    fun interruptedReservationIsNotSubmittedAgain() {
+        val dir = Files.createTempDirectory("joined-turn")
+        try {
+            val id = RequestId("interrupted")
+            assertNull(JoinedTurnJournal(dir).reserve(id, System.currentTimeMillis()))
+            assertEquals(HolderTurnFrame.Failed(id, "unknown outcome"), JoinedTurnJournal(dir).reserve(id, System.currentTimeMillis()))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
 
-        fun placement() = LocalPlacement("test", "a", claimant.hex, 2u, claimant.hex, "active", null, "active", false, false)
+    @Test
+    fun simultaneousDuplicatesDuringReservation() = fixture { f ->
+        val chat = request.copy(clientMessageId = RequestId("client"))
+        val reservations = f.session.reservations
+        reservations.reserveTurn(chat)
+        try {
+            kotlinx.coroutines.coroutineScope {
+                val duplicates = List(2) { async(Dispatchers.Default) { f.execute(chat) } }
+                duplicates.forEach { assertEquals(listOf(HolderTurnFrame.Refused(chat.id, "busy")), it.await()) }
+            }
+        } finally {
+            reservations.releaseTurn(chat.agent)
+        }
+    }
+
+    @Test
+    fun cancelledLinkDuringAnswer() = fixture { f ->
+        kotlinx.coroutines.coroutineScope {
+            f.mark("hold-turn")
+            val accepted = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val job = async { f.session.turnExecutor.execute(request) { accepted.complete(Unit) } }
+            withTimeout(5_000) { accepted.await() }
+            job.cancel()
+            delay(100)
+            f.backend.resolve("hold-turn").delete()
+            job.join()
+            assertEquals(HolderTurnFrame.Completed(request.id), f.execute().last())
+        }
+    }
+
+    @Test
+    fun linkCancelledAtChildCompletion() = runBlocking {
+        val dir = Files.createTempDirectory("joined-cancel")
+        try {
+            val journal = JoinedTurnJournal(dir)
+            assertNull(journal.reserve(request.id, request.createdAtMillis))
+            val job = async {
+                val link = coroutineContext[kotlinx.coroutines.Job]!!
+                val admission = ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnAdmission.Reserved({ input, accepted ->
+                    accepted()
+                    link.cancel()
+                    listOf(HolderTurnFrame.Completed(input.id))
+                }, journal)
+                ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnExecutor({ admission }, {}).execute(request) {}
+            }
+            job.join()
+            assertEquals(HolderTurnFrame.Completed(request.id), journal.replay(request.id, request.createdAtMillis))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun retentionNeverMakesAnAcceptedIdExecutableAgain() {
+        val dir = Files.createTempDirectory("joined-retention")
+        try {
+            val pending = RequestId("pending")
+            val oldest = RequestId("oldest")
+            var now = 100L
+            val journal = JoinedTurnJournal(dir, { now }, finishedLimit = 2)
+            assertNull(journal.reserve(pending, 100))
+            for (id in listOf(oldest, RequestId("second"), RequestId("third"))) {
+                now++
+                assertNull(journal.reserve(id, now))
+                journal.finish(HolderTurnFrame.Completed(id))
+            }
+            assertEquals(HolderTurnFrame.Failed(oldest, "answer dropped for space"),
+                JoinedTurnJournal(dir, { now }, 2).reserve(oldest, 101))
+            assertEquals(HolderTurnFrame.Failed(pending, "unknown outcome"), journal.replay(pending, 100))
+            now += 86_400_001L
+            assertEquals(HolderTurnFrame.Refused(pending, "request expired"), JoinedTurnJournal(dir, { now }, 2).reserve(pending, 100))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
     }
 }

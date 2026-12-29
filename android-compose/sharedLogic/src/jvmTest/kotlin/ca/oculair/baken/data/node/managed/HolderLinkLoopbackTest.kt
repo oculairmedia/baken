@@ -75,7 +75,7 @@ internal class HolderLinkLoopbackTest {
                     }
                 }) {
                     val request = HolderTurnFrame.Request(RequestId("request"), AgentId("agent"),
-                        ConversationId("default-agent"), 1uL, CoreNodeId(device.pins.core), "hello")
+                        ConversationId("default-agent"), 1uL, CoreNodeId(device.pins.core), "hello", System.currentTimeMillis())
                     var result = service.holderTurns.ask(peer.value, request)
                     while (result == HolderTurnResult.Refused("holder not connected")) {
                         delay(10)

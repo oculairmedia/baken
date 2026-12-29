@@ -15,6 +15,7 @@ internal sealed interface HolderTurnFrame {
         val epoch: ULong,
         val claimant: CoreNodeId,
         val text: String,
+        val createdAtMillis: Long,
         val clientMessageId: RequestId? = null,
     ) : HolderTurnFrame
 
