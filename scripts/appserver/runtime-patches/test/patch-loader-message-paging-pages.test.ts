@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as fs from "node:fs";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -112,4 +113,90 @@ test("every page equals the stock result, with fewer store reads", { skip: !bund
   assert.ok((await walk(50)).length > all.length, "an append between pages is seen");
   fs.writeFileSync(file, transcript(20));
   assert.ok((await walk(50)).length < all.length, "a shortened file is read again");
+});
+
+test("completed active suffix matches stock pages without scanning archived rows", { skip: !bundle }, async (t) => {
+  const dir = fs.mkdtempSync(join(tmpdir(), "lcp-active-pages-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const modules = await loadBoth(dir);
+  const storageDir = join(dir, "backend");
+  const agent_id = "agent-active";
+  const seed = new modules[0].LocalStore(agent_id, { storageDir });
+  const { id } = seed.createConversation({ agent_id });
+  const folder = seed.conversationDirForKey(seed.conversationKey(id, agent_id));
+  const file = join(folder, "messages.jsonl");
+  const recordPath = join(folder, "conversation.json");
+  const manifestPath = join(folder, "manifest.json");
+  const record = JSON.parse(fs.readFileSync(recordPath, "utf8"));
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  const rows = Array.from({ length: 800 }, (_, i) => {
+    const timestamp = 1e12 + i * 1000;
+    return { type: "message", id: `entry-${i}`, parentId: i ? `entry-${i - 1}` : null,
+      timestamp: new Date(timestamp).toISOString(), message: {
+        id: `message-${i}`, role: "user", timestamp, content: [{ type: "text", text: `${i} ${"x".repeat(2048)}` }],
+      } };
+  });
+  const jsonl = (items: object[]) => items.map(row => JSON.stringify(row) + "\n").join("");
+  fs.writeFileSync(file, jsonl(rows));
+  const { openSync, closeSync, readSync } = fs;
+  const fds = new Set<number>();
+  let bytes = 0;
+  fs.openSync = ((path, ...args) => {
+    const fd = openSync(path, ...args);
+    if (path === file) fds.add(fd);
+    return fd;
+  }) as typeof openSync;
+  fs.closeSync = fd => { fds.delete(fd); return closeSync(fd); };
+  fs.readSync = ((fd, ...args) => {
+    const n = Reflect.apply(readSync, fs, [fd, ...args]);
+    if (fds.has(fd)) bytes += n;
+    return n;
+  }) as typeof readSync;
+  syncBuiltinESMExports();
+  t.after(() => { Object.assign(fs, { openSync, closeSync, readSync }); syncBuiltinESMExports(); });
+
+  const same = async (query: object, short: boolean | "either") => {
+    const results = [];
+    for (const module of modules) {
+      const store = new module.LocalStore(agent_id, { storageDir });
+      const backend = Object.create(module.LocalBackend.prototype);
+      backend.listConversationMessages = (id: string, query: object) => store.listConversationMessages(id, query);
+      bytes = 0;
+      const page = await module.listConversationMessagePage(backend, id, { agent_id, ...query });
+      results.push({ page, bytes });
+    }
+    assert.deepEqual(results[1].page, results[0].page, JSON.stringify(query));
+    const size = fs.statSync(file).size;
+    if (short === true) {
+      assert.ok(results[0].bytes >= size, "stock scans archived rows");
+      assert.ok(results[1].bytes < size * 0.6, `patched read ${results[1].bytes} of ${size} bytes`);
+    } else if (short === false) assert.ok(results[1].bytes >= size, "fallback still scans the whole file");
+    return results[1].page;
+  };
+  const activate = (count: number, extras: string[] = []) => fs.writeFileSync(recordPath, JSON.stringify({
+    ...record, in_context_message_ids: [...rows.slice(rows.length - count).map(row => row.message.id), ...extras],
+  }));
+  for (const count of [16, 49, 60, 200]) {
+    activate(count);
+    await same({ order: "desc", limit: count + 1 }, true);
+    const exact = await same({ order: "desc", limit: count }, "either"); // Exact page need not scan in stock.
+    assert.equal(exact.hasMore, false);
+    for (const before of ["unknown", "message-799", "message-0"]) {
+      await same({ order: "desc", limit: count, before }, true);
+    }
+    await same({ order: "asc", limit: 50 }, false);
+  }
+  activate(16, ["missing-active-id"]);
+  await same({ order: "desc", limit: 50 }, false);
+  activate(0);
+  await same({ order: "desc", limit: 50, before: "unknown" }, false);
+  activate(16);
+  const last = rows.at(-1)!;
+  fs.appendFileSync(file, jsonl([{ ...last, id: "duplicate-entry", parentId: last.id,
+    message: { ...last.message, content: [{ type: "text", text: "latest duplicate" }] } }]));
+  const updated = await same({ order: "desc", limit: 50 }, true);
+  assert.match(JSON.stringify(updated.messages[0]), /latest duplicate/);
+  fs.writeFileSync(file, jsonl(rows.map(row => row.message)));
+  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, schema_version: 1, message_format: "pi-ai-message-jsonl" }));
+  await same({ order: "desc", limit: 50 }, false);
 });

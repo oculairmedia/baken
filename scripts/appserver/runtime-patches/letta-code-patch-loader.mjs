@@ -4624,6 +4624,23 @@ function __lcpCursorStamp(path) {
       if (((cursorFound || (knownMissing && tail.stable && stamp === __lcpCursorStamp(metadata.messagesPath))) && items.length >= limit4) || tail.reachedStart) {`,
 }], "original cursor search and fallback remain active");
 
+// Once the latest row for every active ID is in a stable suffix, older rows
+// cannot change the selected messages, their source indexes, or the page probe.
+const completeActiveMessagePage = exactOncePatch("lcp-complete-active-message-page", [{
+  token: '      const { transcript: transcript2, messages: normalizedMessages } = localTranscriptTailMessages(tail.items, metadata.messageFormat, conversation?.in_context_message_ids ?? [], this.storageDir ?? "", metadata.conversationDir);\n      const persistedIds',
+  replacement: `      const { transcript: transcript2, messages: normalizedMessages } = localTranscriptTailMessages(tail.items, metadata.messageFormat, conversation?.in_context_message_ids ?? [], this.storageDir ?? "", metadata.conversationDir);
+      const activeCount = conversation?.in_context_message_ids?.length ?? 0;
+      const completeActivePage = tail.stable && metadata.messageFormat === LOCAL_TRANSCRIPT_MESSAGE_FORMAT &&
+        activeCount > 0 && transcript2.messages.length === activeCount;
+      const persistedIds`,
+}, {
+  token: '      if (((cursorFound || (knownMissing && tail.stable && stamp === __lcpCursorStamp(metadata.messagesPath))) && items.length >= limit4) || tail.reachedStart) {',
+  replacement: '      if (((cursorFound || (knownMissing && tail.stable && stamp === __lcpCursorStamp(metadata.messagesPath))) && items.length >= limit4) || tail.reachedStart || completeActivePage) {',
+}, {
+  token: '            if (earlierProbeHits.has(id) || probe.length || tail.reachedStart) {\n              paging.hasMore = earlierProbeHits.has(id) || probe.length > 0;',
+  replacement: '            if (earlierProbeHits.has(id) || probe.length || tail.reachedStart || completeActivePage) {\n              paging.hasMore = (!completeActivePage && earlierProbeHits.has(id)) || probe.length > 0;',
+}], "original page widening remains active");
+
 // Prompt compilation can await this callback (and memfs-v2 never calls it).
 // Keep IDs only, bounded to eight transcripts of up to 64K IDs each.
 const transcriptContextCount = exactOncePatch("lcp-transcript-context-count", [{
@@ -4744,6 +4761,7 @@ const PATCH_STEPS = {
   messagePaging,
   unreadTranscriptCheckpoint,
   missingTranscriptCursor,
+  completeActiveMessagePage,
   transcriptContextCount,
   agentTaskStatus,
   retryOtid,
