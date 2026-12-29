@@ -8,11 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import ca.oculair.baken.sharedui.resources.voice_mode_state_connecting
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,44 +29,46 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
-import com.composables.icons.lucide.AudioLines
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.MicOff
-import com.composables.icons.lucide.Volume2
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.VoiceUserAction
 import ca.oculair.baken.data.voice.session.VoiceModeState
-import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
-import ca.oculair.baken.ui.chat.render.ChatUiState
-import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
-import ca.oculair.baken.ui.chat.voice.VoiceModeHandle
-import ca.oculair.baken.ui.components.LettaInlineNotice
-import ca.oculair.baken.ui.chat.voice.VoiceModeTags
-import ca.oculair.baken.ui.chat.voice.voiceErrorText
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.voice_action_dismiss
-import ca.oculair.baken.sharedui.resources.voice_mode_state_moved_device
-import ca.oculair.baken.sharedui.resources.voice_status_moved_device
 import ca.oculair.baken.sharedui.resources.voice_action_notice_close
 import ca.oculair.baken.sharedui.resources.voice_action_retry
 import ca.oculair.baken.sharedui.resources.voice_action_setup
 import ca.oculair.baken.sharedui.resources.voice_error_no_conversation
+import ca.oculair.baken.sharedui.resources.voice_mode_interrupt
 import ca.oculair.baken.sharedui.resources.voice_mode_start
+import ca.oculair.baken.sharedui.resources.voice_mode_state_connecting
 import ca.oculair.baken.sharedui.resources.voice_mode_state_error
 import ca.oculair.baken.sharedui.resources.voice_mode_state_hearing
 import ca.oculair.baken.sharedui.resources.voice_mode_state_listening
+import ca.oculair.baken.sharedui.resources.voice_mode_state_moved_device
 import ca.oculair.baken.sharedui.resources.voice_mode_state_off
 import ca.oculair.baken.sharedui.resources.voice_mode_state_permission
 import ca.oculair.baken.sharedui.resources.voice_mode_state_setup
 import ca.oculair.baken.sharedui.resources.voice_mode_state_speaking
 import ca.oculair.baken.sharedui.resources.voice_mode_state_thinking
-import ca.oculair.baken.sharedui.resources.voice_mode_interrupt
 import ca.oculair.baken.sharedui.resources.voice_mode_stop
 import ca.oculair.baken.sharedui.resources.voice_notice_handover
+import ca.oculair.baken.sharedui.resources.voice_status_moved_device
 import ca.oculair.baken.sharedui.resources.voice_status_permission
 import ca.oculair.baken.sharedui.resources.voice_status_setup
+import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
+import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
+import ca.oculair.baken.ui.chat.voice.VoiceModeHandle
+import ca.oculair.baken.ui.chat.voice.VoiceModeTags
+import ca.oculair.baken.ui.chat.voice.voiceErrorText
+import ca.oculair.baken.ui.components.LettaInlineNotice
 import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.TouchComposerDimens
+import com.composables.icons.lucide.AudioLines
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MicOff
+import com.composables.icons.lucide.Volume2
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -90,7 +90,7 @@ internal fun VoiceModeButton(handle: VoiceModeHandle, size: Dp, iconSize: Dp, on
     Box(
         modifier = Modifier
             .size(size)
-            .clip(CircleShape)
+            .clip(TouchComposerDimens.targetShape)
             .background(container)
             .toggleable(value = state.active, role = Role.Button, onValueChange = { onPress() })
             .semantics {

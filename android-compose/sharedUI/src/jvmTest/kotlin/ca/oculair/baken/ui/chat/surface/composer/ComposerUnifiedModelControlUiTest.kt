@@ -40,6 +40,7 @@ import ca.oculair.baken.ui.modelcontrol.RecordedPicks
 import ca.oculair.baken.ui.modelcontrol.pickerModel
 import ca.oculair.baken.ui.modelcontrol.testModelPicker
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.TouchComposerDimens
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -202,7 +203,7 @@ class ComposerUnifiedModelControlUiTest {
             val mode = onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).getUnclippedBoundsInRoot()
             assertTrue(mode.top >= card.top && mode.bottom <= card.bottom, "mode line $mode is not inside the card $card at $width")
             assertTrue(mode.left >= card.left && mode.right <= card.right, "mode line $mode overflows $card at $width")
-            assertTrue(mode.bottom - mode.top == LettaDimens.Control.iconButton, "mode line $mode is more than one line at $width")
+            assertTrue(mode.bottom - mode.top == TouchComposerDimens.attachButton, "mode line $mode is more than one line at $width")
             val controls = onAllNodesWithTag(ComposerTestTags.PERMISSION_MODE_LINE).fetchSemanticsNodes()
             assertEquals(1, controls.size)
             val inCard = hasTestTag(ComposerTestTags.PERMISSION_MODE_LINE) and hasAnyAncestor(hasTestTag(ComposerTestTags.CARD))
@@ -232,7 +233,7 @@ class ComposerUnifiedModelControlUiTest {
         )
         scene(360.dp, LettaInput.Pointer, long) {
             val mode = onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).getUnclippedBoundsInRoot()
-            assertEquals(LettaDimens.Control.iconButton, mode.bottom - mode.top)
+            assertEquals(TouchComposerDimens.attachButton, mode.bottom - mode.top)
             val semantics = onNodeWithTag(ComposerTestTags.PERMISSION_MODE_LINE).fetchSemanticsNode().config
             assertEquals("Accept edits (unconfirmed)", semantics.getOrNull(SemanticsProperties.StateDescription))
         }

@@ -74,7 +74,7 @@ class PromptMarginPixelTest {
         assertEquals(72f, bar.fetchSemanticsNode().boundsInRoot.height)
         onNodeWithTag(ComposerTestTags.INPUT).performClick()
         waitForIdle()
-        assertEquals(104f, bar.fetchSemanticsNode().boundsInRoot.height)
+        assertEquals(112f, bar.fetchSemanticsNode().boundsInRoot.height)
         val body = onNodeWithTag(ChatRowTestTags.AGENT_TEXT, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue(body.height > 32f)
         assertEquals(16f, body.left)

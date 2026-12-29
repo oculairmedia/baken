@@ -85,6 +85,26 @@ class TouchComposerBarUiTest {
         onNodeWithTag(ComposerTestTags.CONTROLS).assertDoesNotExist()
     }
 
+    /** The wheel rests the bar but not the prompt: the next key still lands in it. */
+    @Test
+    fun theWheelRestsAnEmptyBarAndKeepsTheFocus() = runComposeUiTest {
+        val handoff = ComposerFocusHandoff(MutableInteractionSource())
+        setContent {
+            CompositionLocalProvider(LocalComposerFocusHandoff provides handoff) {
+                TouchPanel(ComposerInputs(composer = ready(""), actions = RecordingChatActions(), inChat = true))
+            }
+        }
+        onNodeWithTag(ComposerTestTags.INPUT).performClick()
+        onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
+        runOnIdle { assertTrue(handoff.readerScrolls.tryEmit(Unit)) }
+        waitForIdle()
+        onNodeWithTag(ComposerTestTags.CONTROLS).assertDoesNotExist()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        onNodeWithTag(ComposerTestTags.INPUT).performClick()
+        waitForIdle()
+        onNodeWithTag(ComposerTestTags.CONTROLS).assertExists()
+    }
+
     /** Another conversation brings another message list; the bar keeps its focus and follows the new list. */
     @Test
     fun anotherListKeepsTheFocusAndRestsTheBarToo() = runComposeUiTest {

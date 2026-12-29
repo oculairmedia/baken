@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
-import ca.oculair.baken.ui.chat.surface.touchStyle
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -29,7 +28,7 @@ internal val LocalMinimisedBarLayout = compositionLocalOf<MinimisedBarLayout?> {
 @Composable
 internal fun composerBarMaxWidth(): Dp =
     // Touch: the bar runs from edge to edge, also on a phone held sideways.
-    if (touchStyle() || LocalMinimisedBarLayout.current != null) Dp.Infinity else ChatColumnMaxWidth
+    if (mobileBar() || LocalMinimisedBarLayout.current != null) Dp.Infinity else ChatColumnMaxWidth
 
 /** The docked bar's field: one line, or a box of [fieldHeight] the person dragged open. */
 internal fun dockedFieldStyle(base: ComposerFieldStyle, fieldHeight: Dp?, page: () -> Float): ComposerFieldStyle {
