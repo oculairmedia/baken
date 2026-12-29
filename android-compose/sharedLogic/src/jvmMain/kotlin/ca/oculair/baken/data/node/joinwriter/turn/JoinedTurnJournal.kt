@@ -27,9 +27,10 @@ internal class JoinedTurnJournal(
         val now = clock()
         expired(id, created, now)?.let { return it }
         val rows = read().filterValues { it.at >= now - DAY }
-        rows[id.value]?.let { return frame(id, it) }
-        if (rows.size >= capacity) {
-            val retry = java.time.Instant.ofEpochMilli(rows.values.minOf { it.at } + DAY + 1)
+        lookup(rows, id, created)?.let { return it }
+        val requests = rows - FENCE
+        if (requests.size >= capacity) {
+            val retry = java.time.Instant.ofEpochMilli(requests.values.minOf { it.at } + DAY + 1)
             return HolderTurnFrame.Refused(id, "full: request store full; retry at $retry")
         }
         write(rows + (id.value to Entry(created)))
@@ -41,7 +42,13 @@ internal class JoinedTurnJournal(
 
     @Synchronized
     fun replay(id: RequestId, created: Long): HolderTurnFrame? =
-        expired(id, created, clock()) ?: read()[id.value]?.let { frame(id, it) }
+        expired(id, created, clock()) ?: lookup(read(), id, created)
+
+    private fun lookup(rows: Map<String, Entry>, id: RequestId, created: Long): HolderTurnFrame? {
+        val fence = rows[FENCE]
+        if (fence != null && created <= fence.at) return HolderTurnFrame.Refused(id, "recovering: unknown prior outcome")
+        return rows[id.value]?.let { frame(id, it) }
+    }
 
     @Synchronized
     fun response(frame: HolderTurnFrame): List<HolderTurnFrame> {
@@ -86,12 +93,22 @@ internal class JoinedTurnJournal(
 
     private fun read(): Map<String, Entry> {
         if (Files.notExists(file, NOFOLLOW_LINKS)) return emptyMap()
-        return Json.decodeFromString(Files.readString(file))
+        return try {
+            Json.decodeFromString(Files.readString(file))
+        } catch (_: kotlinx.serialization.SerializationException) {
+            recover()
+        } catch (_: java.nio.charset.MalformedInputException) {
+            recover()
+        }
     }
+
+    // No previously admissible request can have a creation time beyond this fence.
+    private fun recover(): Map<String, Entry> = mapOf(FENCE to Entry(clock() + FUTURE_SKEW)).also(::write)
 
     private fun write(rows: Map<String, Entry>) = AtomicJsonFile.write(file, Json.encodeToString(rows), requireAtomic = true)
 
     private companion object {
+        const val FENCE = "" // Not a wire request ID.
         const val DAY = 86_400_000L
         const val FUTURE_SKEW = 300_000L
         const val EXPIRED = "answer dropped for space"

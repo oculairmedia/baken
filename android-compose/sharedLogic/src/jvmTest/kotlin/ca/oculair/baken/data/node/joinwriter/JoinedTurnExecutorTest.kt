@@ -246,6 +246,25 @@ internal class JoinedTurnRecoveryTest : JoinedTurnFixture() {
     }
 
     @Test
+    fun unreadableJournalFencesOldRequestsAcrossRestart() {
+        val dir = Files.createTempDirectory("joined-recover")
+        try {
+            for (bad in listOf("{", "{\"test\":\"unknown outcome\"}")) {
+                Files.writeString(dir.resolve("holder-turns.json"), bad)
+                val old = request.id
+                val denied = HolderTurnFrame.Refused(old, "recovering: unknown prior outcome")
+                assertEquals(denied, JoinedTurnJournal(dir, { 100L }).reserve(old, 100L))
+                val restarted = JoinedTurnJournal(dir, { 300_101L }, capacity = 1)
+                assertEquals(denied, restarted.reserve(old, 300_100L))
+                assertNull(restarted.reserve(RequestId("new"), 300_101L))
+                assertEquals(denied, restarted.reserve(old, 100L))
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun skewSpaceAndExpiry() {
         val dir = Files.createTempDirectory("joined-skew")
         try {
@@ -374,7 +393,8 @@ internal class JoinedTurnRecoveryTest : JoinedTurnFixture() {
                 JoinedTurnJournal(dir, { now }, 2).reserve(oldest, 101))
             assertEquals(HolderTurnFrame.Failed(pending, "unknown outcome"), journal.replay(pending, 100))
             now += 86_400_001L
-            assertEquals(HolderTurnFrame.Refused(pending, "expired: request outside time window"), JoinedTurnJournal(dir, { now }, 2).reserve(pending, 100))
+            assertEquals(HolderTurnFrame.Refused(pending, "expired: request outside time window"),
+                JoinedTurnJournal(dir, { now }, 2).reserve(pending, 100))
         } finally {
             dir.toFile().deleteRecursively()
         }
