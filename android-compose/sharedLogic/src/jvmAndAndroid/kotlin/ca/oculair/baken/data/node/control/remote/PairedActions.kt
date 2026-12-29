@@ -73,7 +73,14 @@ internal class PairedActions(
             if (!adopting.value) offered.value = host.core
             return unknown(selected).copy(placementUnknown = false)
         }
-        placement.movingInput(selected)?.let { return it }
+        return placement.movingInput(selected) ?: loadSettled(host, placement, event)
+    }
+
+    private suspend fun loadSettled(
+        host: PairedHost,
+        placement: ca.oculair.baken.data.node.control.PlacementResponse,
+        event: MoveUpdate?,
+    ): ExecutionPickerInput {
         val epoch = checkNotNull(placement.placement).epoch
         if (placement.confirmsHolder(selected, epoch)) {
             val targets = host.targets(selected, epoch)
