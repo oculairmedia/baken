@@ -13,7 +13,7 @@ internal object PluginRuntimeRules {
 
     fun check(manifest: PluginManifest): List<SchemaProblem> = when (val runtime = manifest.runtime) {
         null -> listOfNotNull(
-            PluginManifestProblem.UNKNOWN_PAGE.at(RUNTIME, "without runtime declare pages, no elements or actions and only ui:pages").takeUnless {
+            PluginManifestProblem.UNKNOWN_PAGE.at(RUNTIME, "without runtime: pages, no elements or actions, only ui:pages").takeUnless {
                 manifest.pages.isNotEmpty() && manifest.actions.isEmpty() && manifest.elements.isEmpty() &&
                     manifest.capabilities == listOf(PluginCapability.UI_PAGES)
             },

@@ -1563,3 +1563,7 @@ This package implements the internal managed-device enrollment carrier for authe
 # Package ca.oculair.baken.data.node.joinwriter
 
 Isolates joined desktop storage, core activation and managed child supervision.
+
+# Package ca.oculair.baken.data.plugin.app
+
+Standalone page declarations and versioned documents for enabled plugins. Resolve HTML through the page transport and apply its CSP in an isolated page host without a canvas bridge.
