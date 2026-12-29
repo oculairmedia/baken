@@ -100,24 +100,6 @@ internal object ShellLayoutReceipts {
     fun summary(changes: List<ShellLayoutLaneChange>): String =
         appReplacementPrefix(changes) + changes.joinToString("; ", transform = ::laneSummary)
 
-    private fun laneSummary(change: ShellLayoutLaneChange): String {
-        val label = ShellLayoutCatalog.lane(change.lane)?.label ?: change.lane
-        val removed = change.before - change.after.toSet()
-        val added = change.after - change.before.toSet()
-        val kept = change.before.filter { it in change.after }
-        val parts = listOfNotNull(
-            added.takeIf { it.isNotEmpty() }?.let { "added ${names(change.lane, it)}" },
-            removed.takeIf { it.isNotEmpty() }?.let { "removed ${names(change.lane, it)}" },
-            "reordered".takeIf { kept != change.after.filter { it in change.before } },
-        )
-        return "$label: ${parts.joinToString(", ")}"
-    }
-
-    private fun names(lane: String, slots: List<ModuleSlot>): String = slots.joinToString { slot ->
-        val label = ShellLayoutCatalog.label(lane, slot)
-        slot.objectRef?.let { "$label $it" } ?: label
-    }
-
     private fun success(action: ShellLayoutAction, body: JsonObjectBuilder.() -> Unit): ExternalToolResult =
         ExternalToolResult.Success(
             buildJsonObject {

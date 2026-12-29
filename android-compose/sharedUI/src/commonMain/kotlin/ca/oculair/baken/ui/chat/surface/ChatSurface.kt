@@ -175,8 +175,7 @@ fun ChatSurface(
     // Settled markdown parses live as long as the scroll position does: the full page, the docked
     // panel and its collapsed bubble all draw the same rows, so expanding or docking reuses them.
     val markdownParses = remember(conversationId, pagedTimeline) { SettledMarkdownParses() }
-    val appDock = appSelection != null && !touchStyle()
-    val dock = rememberSurfaceDock(appDock, dockGeometry, onDockGeometryChange)
+    val dock = rememberSurfaceDock(appSelection != null && !touchStyle(), dockGeometry, onDockGeometryChange)
     // Picked images encode in the page's scope: a mode switch composes a different composer
     // panel, and the encode must outlive the one that started it.
     val imageAttacher = rememberComposerImageAttacher()
@@ -193,7 +192,7 @@ fun ChatSurface(
         platform = stablePlatform,
         companionAnchors = remember { CompanionSeatAnchors() },
         appSelection = appSelection,
-        dock = dock.takeIf { appDock || dockGeometry != null },
+        dock = dock.takeIf { dockGeometry != null || appSelection != null },
         recents = recents,
     )
     BindChatMoves(session, frame.holder, conversation)

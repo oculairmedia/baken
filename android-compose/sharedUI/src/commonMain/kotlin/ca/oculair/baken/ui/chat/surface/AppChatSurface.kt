@@ -41,8 +41,9 @@ internal fun rememberSurfaceDock(
 internal fun PointerCanvasFrame(frame: ChatSurfaceFrame, content: @Composable (Modifier) -> Unit) {
     val app = frame.appSelection != null
     val dock = frame.dock
+    val cardOpen = app && frame.mode == ca.oculair.baken.ui.chat.session.ChatSurfaceMode.Docked
     val closeCard = Modifier.onKeyEvent { event ->
-        if (app && frame.mode == ca.oculair.baken.ui.chat.session.ChatSurfaceMode.Docked && dock?.geometry?.collapsed == false &&
+        if (cardOpen && dock?.geometry?.collapsed == false &&
             event.key == Key.Escape && event.type == KeyEventType.KeyDown
         ) {
             dock.toggleCollapsed()

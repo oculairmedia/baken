@@ -7,6 +7,7 @@ import ca.oculair.baken.data.model.MessageContentPart
  */
 
 /** [ChatActions] over a [TimelineChatSessionPort]; the extension points answer the rest. */
+@Suppress("TooManyFunctions") // The session adapter implements the shared action contract.
 internal class TimelineChatActions(
     private val port: TimelineChatSessionPort,
     options: TimelineChatSessionOptions,

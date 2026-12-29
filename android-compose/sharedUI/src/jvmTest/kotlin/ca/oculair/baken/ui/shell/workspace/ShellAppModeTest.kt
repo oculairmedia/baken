@@ -21,7 +21,6 @@ import ca.oculair.baken.ui.host.LettaHost
 import ca.oculair.baken.ui.host.ProvideLettaHost
 import ca.oculair.baken.ui.host.desktopPointer
 import kotlinx.coroutines.flow.MutableStateFlow
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
