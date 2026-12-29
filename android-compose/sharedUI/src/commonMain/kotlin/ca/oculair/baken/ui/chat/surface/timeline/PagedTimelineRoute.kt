@@ -33,7 +33,7 @@ private fun PagedTimelineContent(params: PagedTimelineParams, modifier: Modifier
     val frame by frames.collectForChatSurface()
     val ready = frame
     if (ready == null) {
-        TimelineLoading(params.state.agentId, modifier.fillMaxSize().padding(top = params.topReserve))
+        TimelineOpeningPlaceholder(params.state.agentId, modifier.fillMaxSize().padding(top = params.topReserve), loading = true) {}
     } else {
         key(ready.settled) {
             PagedTimelineFrame(params, modifier, ready.live, ready.settled.collectAsPagedTimelineItems())

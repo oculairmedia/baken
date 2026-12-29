@@ -5,6 +5,8 @@ package ca.oculair.baken.ui.chat.surface.timeline
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -25,8 +27,10 @@ import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.render.ConversationState
 import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
+import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.surface.ChatSurfaceAppearance
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
+import ca.oculair.baken.ui.chat.surface.rememberSurfaceMorphLayers
 import ca.oculair.baken.ui.common.GroupPosition
 import java.lang.reflect.Proxy
 import kotlin.test.AfterTest
@@ -92,7 +96,28 @@ class FeedTimelineRecompositionTest {
     @Test
     fun pendingPagingRefreshDoesNotDrawLoaderWithin80Ms() = checkPagedOpening(feedPublished = true)
 
-    private fun checkPagedOpening(feedPublished: Boolean) = runComposeUiTest {
+    @Test
+    fun fullScreenConversationSwitchDoesNotMorph() = runComposeUiTest {
+        val target = mutableStateOf("first")
+        val fractions = mutableListOf<Pair<String, Float>>()
+        setContent {
+            val id = target.value
+            val morph = rememberSurfaceMorphLayers(ChatSurfaceMode.FullScreen).morph
+            SideEffect {
+                check(!morph.morphing)
+                fractions += id to morph.fraction()
+            }
+        }
+        mainClock.autoAdvance = false
+        runOnIdle { target.value = "second" }
+        mainClock.advanceTimeBy(400)
+        runOnIdle { assertEquals(listOf("first" to 1f, "second" to 1f), fractions) }
+    }
+
+    @Test
+    fun residentFeedPageDrawsOnFirstFrame() = checkPagedOpening(feedPublished = true, resident = true)
+
+    private fun checkPagedOpening(feedPublished: Boolean, resident: Boolean = false) = runComposeUiTest {
         val scope = TimelineScope("feed-backend", "feed-conversation", "agent")
         val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val archive = Proxy.newProxyInstance(
@@ -103,12 +128,21 @@ class FeedTimelineRecompositionTest {
             TimelineRemotePageResult.Page(request.requestId, request.selectionGeneration, emptyList(), null, false, 0)
         } as TimelineTransport
         val coordinator = CanonicalTimelineCoordinator(UiFrameTimelineStore(), archive)
-        val feed = MutableStateFlow<List<ChatRenderItem>?>(if (feedPublished) emptyList() else null)
+        val feed = MutableStateFlow<List<ChatRenderItem>?>(when {
+            resident -> listOf(row("cached", "user", "Third question", 4))
+            feedPublished -> emptyList()
+            else -> null
+        })
         val presentation = runBlocking { CanonicalTimelinePresentation.open(coordinator, coordinator.acquire(scope), ui, feed = { feed }) }
         try {
             if (feedPublished) runBlocking { withTimeout(5_000) { checkNotNull(presentation.feedFrame).filterNotNull().first() } }
+            mainClock.autoAdvance = false
             show(presentation)
-            assertNoEarlyLoader(if (feedPublished) "paged refresh" else "feed frame")
+            if (resident) {
+                assertTrue(onAllNodesWithText("Third question").fetchSemanticsNodes().isNotEmpty())
+            } else {
+                assertNoEarlyLoader(if (feedPublished) "paged refresh" else "feed frame")
+            }
         } finally {
             runBlocking { presentation.close() }
             ui.cancel()

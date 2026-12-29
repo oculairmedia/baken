@@ -97,6 +97,7 @@ class ChatTimelineUiTest {
     @Test
     fun loadingShowsTheSkeleton() = runComposeUiTest {
         show(ChatUiState(), RecordingChatActions())
+        mainClock.advanceTimeBy(320)
         onNodeWithTag(ChatTimelineTags.SKELETON).assertExists()
         onNodeWithTag(ChatTimelineTags.LIST).assertDoesNotExist()
     }
@@ -104,6 +105,7 @@ class ChatTimelineUiTest {
     @Test
     fun pendingHistoryDoesNotFlashWelcomeBeforeConversationSelection() = runComposeUiTest {
         show(ready.copy(conversationState = ConversationState.NoConversation, isLoadingMessages = true), RecordingChatActions())
+        mainClock.advanceTimeBy(320)
         onNodeWithTag(ChatTimelineTags.SKELETON).assertExists()
         onNodeWithTag(ChatTimelineTags.WELCOME).assertDoesNotExist()
     }
