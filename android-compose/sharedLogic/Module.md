@@ -1233,10 +1233,6 @@ Portable status-to-motion and shader inputs for ambient agent effects. Android/S
 
 Chat render models, timeline projection/presentation helpers and streaming-text smoothing. These are UI-facing transformations; composable row painting belongs to sharedUI. Keep composable painting and durable timeline writes outside presentation; bind transport inputs through [ChatTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.render/-chat-transport/index.html) and derive state through [ChatTimelinePresenter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.render/-chat-timeline-presenter/index.html) and `ChatTimelineProjector`.
 
-# Package ca.oculair.baken.ui.chat.render.appcontext
-
-Takes what is selected in an open app along with one message.
-
 # Package ca.oculair.baken.ui.chat.session
 
 Chat session ports and action contracts consumed by shared surfaces. Hosts bind models, composer state, timelines and effects without importing platform ViewModels into product UI. Keep platform ViewModels and screen lifecycle APIs outside session contracts; provide behavior through [ChatSessionPort](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.session/-chat-session-port/index.html) and optional resources through [ChatModelSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.session/-chat-model-source/index.html) and [ChatWorkingDirectorySource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.session/-chat-working-directory-source/index.html).

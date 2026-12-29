@@ -6,7 +6,7 @@ import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.feature.chat.coordination.ChatComposerEffect
 import ca.oculair.baken.feature.chat.coordination.ChatConversationBranching
 import ca.oculair.baken.feature.chat.screen.AdminChatViewModel
-import ca.oculair.baken.ui.chat.render.appcontext.AppContextSend
+import ca.oculair.baken.ui.chat.render.AppContextSend
 import ca.oculair.baken.ui.chat.session.A2uiSnackbarId
 import ca.oculair.baken.ui.chat.session.A2uiSurfaceId
 import ca.oculair.baken.ui.chat.session.ChatApprovalAnswer

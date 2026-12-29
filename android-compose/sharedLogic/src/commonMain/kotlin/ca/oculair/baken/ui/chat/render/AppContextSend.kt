@@ -1,6 +1,4 @@
-package ca.oculair.baken.ui.chat.render.appcontext
-
-import ca.oculair.baken.ui.chat.render.withAppContext
+package ca.oculair.baken.ui.chat.render
 
 /** The marked [context] of an open app for one send; [accepted] runs once a message really took it along. */
 class AppContextSend(private val context: String, private val accepted: () -> Unit) {

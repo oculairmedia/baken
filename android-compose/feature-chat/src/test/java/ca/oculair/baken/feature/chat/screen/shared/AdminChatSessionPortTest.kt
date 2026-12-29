@@ -18,7 +18,7 @@ import ca.oculair.baken.feature.chat.screen.openedChatViewModel
 import ca.oculair.baken.testutil.TestData
 import ca.oculair.baken.data.repository.modelcontrol.ConversationModelChoices
 import ca.oculair.baken.feature.chat.coordination.ChatConversationBranching
-import ca.oculair.baken.ui.chat.render.appcontext.AppContextSend
+import ca.oculair.baken.ui.chat.render.AppContextSend
 import ca.oculair.baken.ui.chat.session.ChatBranchSupport
 import ca.oculair.baken.ui.chat.session.ChatBranchView
 import ca.oculair.baken.ui.chat.session.ChatComposerCommand

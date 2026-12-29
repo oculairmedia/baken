@@ -1,6 +1,6 @@
 package ca.oculair.baken.feature.chat.coordination
 
-import ca.oculair.baken.ui.chat.render.appcontext.AppContextSend
+import ca.oculair.baken.ui.chat.render.AppContextSend
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.AskUserQuestion
