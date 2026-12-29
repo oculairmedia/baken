@@ -120,11 +120,19 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
 
     private fun summaries(): List<PluginSummaryWire> {
         val drivers = runtime.health().associate { it.pluginId to it.driver }
-        return runtime.state.value.plugins.map { plugin ->
+        val snapshot = runtime.state.value
+        val removed = snapshot.apps.mapNotNull { (id, history) ->
+            if (snapshot[PluginId(id)] != null) return@mapNotNull null
+            PluginSummaryWire(
+                id, history.previous?.manifest?.name ?: id, "1.0.${history.revision}", PluginState.Installed,
+                changes = history.changes, removed = true,
+            )
+        }
+        return removed + snapshot.plugins.map { plugin ->
             PluginSummaryWire(
                 plugin.id, plugin.manifest.name, plugin.version, plugin.state, healthOf(plugin, drivers[plugin.id]),
                 plugin.consented, plugin.lastFault, plugin.manifest,
-                runtime.state.value.apps[plugin.id]?.changes.orEmpty(),
+                snapshot.apps[plugin.id]?.changes.orEmpty(),
             )
         }
     }

@@ -60,9 +60,11 @@ internal data class PluginSummaryWire(
     /** The installed version's manifest, so a client knows its element kinds and pages. */
     val manifest: PluginManifest? = null,
     val changes: List<ca.oculair.baken.data.plugin.app.AppChange> = emptyList(),
+    val removed: Boolean = false,
 ) {
     fun toSummary(): PluginSummary = PluginSummary(
-        PluginId(id), name, version, state, health, lastFault, manifest, changes, changes.isNotEmpty() && !consented,
+        PluginId(id), name, version, state, health, lastFault, manifest, changes,
+        needsAppConsent = !removed && changes.isNotEmpty() && !consented, removed = removed,
     )
 }
 

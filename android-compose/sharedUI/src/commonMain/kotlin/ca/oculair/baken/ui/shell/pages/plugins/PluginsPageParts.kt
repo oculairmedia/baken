@@ -104,9 +104,9 @@ internal fun PluginsList(state: PluginsPageState, actions: PluginsPageActions, m
         modifier = modifier,
     ) { plugin, row ->
         RosterListRow(
-            LettaListRowSpec(title = plugin.name, subtitle = plugin.subtitle, trailing = plugin.health.label),
+            LettaListRowSpec(title = plugin.name, subtitle = plugin.subtitle, trailing = plugin.statusLabel),
             row,
-            RosterRowSlots(end = { PluginRowEnd(plugin, state.busy, actions) }),
+            RosterRowSlots(end = { if (!plugin.removed) PluginRowEnd(plugin, state.busy, actions) }),
         )
     }
 }
@@ -181,8 +181,11 @@ internal fun RemoveConfirm(name: String, actions: PluginsPageActions) {
 }
 
 /** The id and version, then why it is faulted or else its state. */
+private val PluginSummary.statusLabel: String
+    get() = if (removed) "Removed" else health.label
+
 private val PluginSummary.subtitle: String
-    get() = "$id · $version · " + (faultReason?.let { "$FAULT: $it" } ?: state.label) +
+    get() = "$id · $version" + (if (removed) "" else " · " + (faultReason?.let { "$FAULT: $it" } ?: state.label)) +
         changes.lastOrNull()?.let {
             " · ${it.action} by ${it.agent} at ${it.timeMs} ms · ${it.permissions.joinToString()} · ${it.sha256}"
         }.orEmpty()
