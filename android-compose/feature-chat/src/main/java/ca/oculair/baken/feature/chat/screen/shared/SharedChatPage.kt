@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -205,7 +206,7 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
                         presentation = presentation,
                         onIntent = onIntent,
                         host = host,
-                        modifier = parentModifier.fillMaxSize(),
+                        modifier = parentModifier.fillMaxSize().onKeyEvent { app?.escape(it) == true },
                         appearance = appearance,
                         platform = platform,
                         pagedTimeline = params.pagedTimeline,

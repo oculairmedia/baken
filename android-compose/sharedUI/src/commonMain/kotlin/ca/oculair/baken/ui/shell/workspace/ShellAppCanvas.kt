@@ -51,7 +51,7 @@ class ShellApp internal constructor(val url: String?, val close: () -> Unit) {
         }
     }
 
-    internal fun escape(event: KeyEvent): Boolean {
+    fun escape(event: KeyEvent): Boolean {
         if (event.key != Key.Escape || event.type != KeyEventType.KeyDown) return false
         back()
         return true

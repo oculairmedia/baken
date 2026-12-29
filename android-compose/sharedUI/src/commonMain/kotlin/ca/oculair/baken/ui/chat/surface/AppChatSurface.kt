@@ -8,6 +8,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import ca.oculair.baken.ui.chat.render.AppSelectionState
 import ca.oculair.baken.ui.chat.session.ChatActions
 import ca.oculair.baken.ui.chat.session.ChatDockGeometry
@@ -49,3 +54,13 @@ internal fun appComposerActions(actions: ChatActions, state: AppSelectionState?)
         }
     }
 }
+
+internal fun Modifier.foldAppCardOnEscape(app: Boolean, bubble: CanvasBubbleState?): Modifier =
+    if (!app || bubble == null) this else onKeyEvent { event ->
+        if (bubble.expanded && event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
+            bubble.back()
+            true
+        } else {
+            false
+        }
+    }

@@ -447,7 +447,7 @@ private fun TouchCanvasWithChat(frame: ChatSurfaceFrame, canvas: (@Composable ()
     // as long as the page, so the card is as it was left on the way back from the full chat.
     val bubble = if (canvas != null) rememberCanvasBubbleState() else null
     val density = LocalDensity.current
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().foldAppCardOnEscape(frame.appSelection != null, bubble)) {
         if (canvas != null) {
             // Laid out above the bar but for its rounded top, which the board runs on under so the
             // bar's corners show the board, as on the full page they show the page. The bar is the
