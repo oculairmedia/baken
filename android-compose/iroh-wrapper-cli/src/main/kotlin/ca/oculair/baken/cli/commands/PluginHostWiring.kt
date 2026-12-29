@@ -19,6 +19,9 @@ import kotlinx.coroutines.CoroutineScope
 
 /** The serve-iroh plugin flags (letta-mobile-cdgpr.6): `--plugins=on|off` and `--plugins-dir`. */
 internal data class PluginHostFlags(val mode: String = ON, val dir: String? = null, val appAgents: String? = null) {
+    val allowedAgents: Set<String> = appAgents?.split(',')?.toSet()?.takeIf { ids ->
+        ids.all { it.matches(Regex("[a-zA-Z0-9_-]+")) }
+    }.orEmpty()
     val off: Boolean get() = mode.equals(OFF, ignoreCase = true)
 
     /** `--plugins-dir`, else `~/.baken/plugins`. */
@@ -57,8 +60,7 @@ internal suspend fun startPluginHost(
     val runtime = PluginHostRuntime(PluginHostConfig(root, canvas.backend, canvas.assets, providers), scope)
     canvas.kinds.target = runtime.kinds
     registry.addSource(runtime.toolSource)
-    val agents = flags.appAgents?.split(',')?.toSet()?.takeIf { ids -> ids.all { it.matches(Regex("[a-zA-Z0-9_-]+")) } }.orEmpty()
-    registry.addSource(ToolSource.static("baken-apps", listOf(BakenApps(runtime, agents))))
+    registry.addSource(ToolSource.static("baken-apps", listOf(BakenApps(runtime, flags.allowedAgents))))
     runtime.start()
     val health = runtime.health()
     println("[iroh-app-server] Plugins: ON (dir: $root, installed: ${health.size}, running: ${health.count { it.driver != null }})")
