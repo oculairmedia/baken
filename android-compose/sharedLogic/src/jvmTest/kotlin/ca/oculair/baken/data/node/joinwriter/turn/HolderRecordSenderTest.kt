@@ -1,0 +1,67 @@
+package ca.oculair.baken.data.node.joinwriter.turn
+
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.model.RequestId
+import ca.oculair.baken.data.node.carrier.turn.HolderImport
+import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
+import org.junit.jupiter.api.io.TempDir
+
+internal class HolderRecordSenderTest {
+    @TempDir lateinit var directory: Path
+
+    @Test
+    fun durableAppendWakesIdleSenderAndRetryDoesNotAcknowledge() = runTest {
+        val source = DiskHolderRecords(directory.resolve("records"))
+        val key = HolderRecordKey(AgentId("agent"), ConversationId("chat"), 1u)
+        val sender = backgroundScope.launch {
+            var attempts = 0
+            sendPendingHolderRecords(source) { actual, next ->
+                assertEquals(key, actual)
+                val record = next(0).single()
+                if (attempts++ == 0) HolderImport.Unavailable else HolderImport.Committed(record.seq)
+            }
+        }
+        yield()
+        val record = source.append(key, RequestId("turn"), "{}")
+        testScheduler.runCurrent()
+        assertEquals(listOf(record), source.after(key, 0, 1))
+        testScheduler.advanceTimeBy(251)
+        testScheduler.runCurrent()
+        assertEquals(emptyList(), source.after(key, 0, 1))
+        sender.cancel()
+    }
+
+    @Test
+    fun restoredStoreRefusesOnlyTheKeyWithAnImpossibleWatermark() = runTest {
+        val source = DiskHolderRecords(directory.resolve("records"))
+        val bad = HolderRecordKey(AgentId("agent"), ConversationId("bad"), 1u)
+        val good = bad.copy(conversation = ConversationId("good"))
+        val turn = RequestId("turn")
+        val retained = source.append(bad, turn, "{}")
+        source.append(good, turn, "{}")
+        backgroundScope.launch {
+            sendPendingHolderRecords(source) { key, _ -> HolderImport.Committed(if (key == bad) 2 else 1) }
+        }
+        testScheduler.runCurrent()
+        assertEquals(emptyList(), source.pendingKeys())
+        assertEquals(listOf(retained), source.after(bad, 0, 1))
+        assertEquals(emptyList(), source.after(good, 0, 1))
+    }
+
+    @Test
+    fun checkpointWaitsForClosedRecordAndTimesOutWithoutCommit() = runTest {
+        val source = DiskHolderRecords(directory.resolve("records"))
+        val key = HolderRecordKey(AgentId("agent"), ConversationId("chat"), 1u)
+        val closed = source.close(key, RequestId("turn"), true)
+        assertEquals(false, source.awaitCommitted(key.agent, 10))
+        launch { source.acknowledged(key, closed.seq) }
+        assertEquals(true, source.awaitCommitted(key.agent, 100))
+    }
+}
