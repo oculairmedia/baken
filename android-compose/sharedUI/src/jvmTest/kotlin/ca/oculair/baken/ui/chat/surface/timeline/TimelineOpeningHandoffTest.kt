@@ -4,6 +4,7 @@ package ca.oculair.baken.ui.chat.surface.timeline
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
@@ -63,9 +64,11 @@ class TimelineOpeningHandoffTest {
         setContent {
             val phase = opening.value
             MaterialTheme {
-                TimelineOpeningScope(null, phase.target, null) {
-                    TimelineOpeningPlaceholder(null, Modifier, loading = phase.loading) {
-                        Text(checkNotNull(phase.target))
+                TimelineOpeningScope(phase.target) {
+                    key(phase.target, phase.loading) {
+                        TimelineOpeningPlaceholder(null, Modifier, loading = phase.loading) {
+                            Text(checkNotNull(phase.target))
+                        }
                     }
                 }
             }

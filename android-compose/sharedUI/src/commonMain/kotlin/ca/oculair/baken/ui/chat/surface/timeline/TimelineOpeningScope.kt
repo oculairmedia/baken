@@ -7,8 +7,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation
-
+import ca.oculair.baken.ui.chat.surface.timeline.placeholder.OpeningLifetime
 import ca.oculair.baken.ui.chat.surface.timeline.placeholder.OpeningTimer
 
 private val LocalTimelineOpening = staticCompositionLocalOf<OpeningTimer> { error("Missing timeline opening scope") }
@@ -16,12 +15,12 @@ private val LocalTimelineOpening = staticCompositionLocalOf<OpeningTimer> { erro
 /** One timer across the legacy, feed-frame, and Paging opening branches. */
 @Composable
 internal fun TimelineOpeningScope(
-    agent: String?,
     conversation: String?,
-    presentation: CanonicalTimelinePresentation?,
     content: @Composable () -> Unit,
 ) {
-    val opening = remember(agent, conversation, presentation) { OpeningTimer() }
+    val lifetime = remember { OpeningLifetime() }
+    val opening = lifetime.timerFor(conversation)
+    SideEffect { lifetime.commit(conversation, opening) }
     LaunchedEffect(opening) { opening.run() }
     LaunchedEffect(opening) { opening.hold() }
     CompositionLocalProvider(LocalTimelineOpening provides opening, content = content)

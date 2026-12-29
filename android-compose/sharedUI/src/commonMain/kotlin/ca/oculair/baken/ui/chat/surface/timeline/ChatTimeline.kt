@@ -225,7 +225,7 @@ private fun BoxScope.TimelineImageViewerOverlay(
 private fun TimelineBody(params: TimelineBodyParams, modifier: Modifier) {
     val state = params.state
     val target = (state.conversationState as? ConversationState.Ready)?.conversationId
-    TimelineOpeningScope(state.agentId, target, params.pagedTimeline) { TimelineBodyContent(params, modifier) }
+    TimelineOpeningScope(target) { TimelineBodyContent(params, modifier) }
 }
 
 @Composable
