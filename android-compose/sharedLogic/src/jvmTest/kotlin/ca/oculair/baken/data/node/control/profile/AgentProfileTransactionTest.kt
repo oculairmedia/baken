@@ -70,6 +70,26 @@ class AgentProfileTransactionTest {
     }
 
     @Test
+    fun keepsUndoWhenRecordBecomesUnreadableDuringRestore(): Unit = fixture { root ->
+        transaction(root).switch(bindings)
+        val switched = read(root, SECOND)
+        val journal = root.resolve("profile-undo-YQ.json")
+        var checks = 0
+        val restoring = transaction(root) {
+            if (++checks == 2) write(root, SECOND, "{")
+            false
+        }
+
+        assertFailsWith<IllegalStateException> { restoring.restore() }
+        assertTrue(Files.exists(journal))
+        assertEquals(record("a", "openai/main"), read(root, AGENT))
+        write(root, SECOND, switched)
+        assertEquals(1, transaction(root).restore())
+        assertEquals(record("a", "openai/other"), read(root, SECOND))
+        assertTrue(Files.notExists(journal))
+    }
+
+    @Test
     fun aDeletedConversationDoesNotBlockTheOthers(): Unit = fixture { root ->
         val txn = transaction(root)
         txn.switch(bindings)

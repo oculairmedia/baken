@@ -4,11 +4,14 @@ import ca.oculair.baken.data.controller.node.iroh.AtomicJsonFile
 import ca.oculair.baken.data.model.AgentId
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.Base64
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 /**
  * The caller holds the exclusive idle writer fence; the journal lives in the private managed root.
@@ -41,25 +44,39 @@ internal class AgentProfileTransaction(
     fun restore(): Int {
         verify()
         if (Files.notExists(journal, NOFOLLOW_LINKS)) return 0
-        var changed = 0
         val edits = readJournal().restoreEdits()
-        val unreadable = edits.filter(::unreadable)
-        if (unreadable.isNotEmpty()) throw ProfileUndoKept(unreadable.size)
-        edits.forEach { edit ->
-            if (current(edit) == edit.assigned) {
-                replaceModel(path(edit), stringValue(edit.assigned), edit.old, ::verify)
-                changed++
-            }
-        }
+        val blocked = edits.count(::unreadable)
+        if (blocked != 0) throw ProfileUndoKept(blocked)
+        val changed = restoreEdits(edits)
         verify()
         Files.delete(journal)
         if (AtomicJsonFile.directorySyncSupported) AtomicJsonFile.syncDirectory(journal.parent)
         return changed
     }
 
+    private fun restoreEdits(edits: List<ProfileEdit>): Int {
+        var changed = 0
+        var blocked = 0
+        edits.forEach { edit ->
+            verify()
+            when (val record = snapshot(edit)) {
+                is ProfileSnapshot.Model -> if (record.restore(path(edit), edit)) changed++
+                ProfileSnapshot.Unreadable -> blocked++
+                else -> Unit
+            }
+        }
+        if (blocked != 0) throw ProfileUndoKept(blocked)
+        return changed
+    }
+
     private fun start(previous: ProfileJournal, bindings: Map<String, String>, choices: Map<String, String>): ProfileJournal {
         val edits = planAgentProfileEdits(backend, agent, encoded, bindings, choices)
-        val history = previous.history.filter { current(it) == it.assigned || unreadable(it) }
+        val history = previous.history.filter { edit ->
+            when (val record = snapshot(edit)) {
+                is ProfileSnapshot.Model -> record.token.value == edit.assigned
+                else -> record == ProfileSnapshot.Unreadable
+            }
+        }
         val batch = ProfileJournal(complete = edits.isEmpty(), history = history, pending = edits)
         if (batch != previous) writeJournal(batch)
         return batch
@@ -76,25 +93,30 @@ internal class AgentProfileTransaction(
         else -> throw RestoreProfilesFirst("An agent model changed since profile migration began")
     }
 
-    /** A record that is there but cannot be read now. One that was deleted, or whose model was changed, needs no undo. */
-    private fun unreadable(edit: ProfileEdit): Boolean = runCatching {
-        check(Files.isDirectory(backend, NOFOLLOW_LINKS))
-        val file = backend.resolve(edit.path)
-        !Files.notExists(file, NOFOLLOW_LINKS) && readProfileObject(file) == null
-    }.getOrDefault(true)
+    private fun unreadable(edit: ProfileEdit) = snapshot(edit) == ProfileSnapshot.Unreadable
 
-    private fun current(edit: ProfileEdit): String? = runCatching {
-        val file = path(edit)
-        val record = readProfileObject(file) ?: return null
-        if (edit.path.startsWith("conversations/") && conversationOwner(record) != agent.value) return null
-        directOrProfileModel(record)?.let { modelToken(Files.readString(file)).value }
-    }.getOrNull()
+    private fun current(edit: ProfileEdit) = (snapshot(edit) as? ProfileSnapshot.Model)?.token?.value
 
-    private fun path(edit: ProfileEdit): Path {
+    private fun snapshot(edit: ProfileEdit): ProfileSnapshot = try {
+        val file = path(edit, allowMissing = true)
+        require(Files.readAttributes(file, BasicFileAttributes::class.java, NOFOLLOW_LINKS).isRegularFile)
+        val text = Files.newInputStream(file, NOFOLLOW_LINKS).use { it.readBytes() }.decodeToString(throwOnInvalidSequence = true)
+        val record = Json.parseToJsonElement(text) as JsonObject
+        val foreign = edit.path.startsWith("conversations/") && conversationOwner(record) != agent.value
+        if (foreign || directOrProfileModel(record) == null) ProfileSnapshot.Changed
+        else ProfileSnapshot.Model(text, modelToken(text))
+    } catch (_: NoSuchFileException) {
+        ProfileSnapshot.Deleted
+    } catch (_: Exception) {
+        ProfileSnapshot.Unreadable
+    }
+
+    private fun path(edit: ProfileEdit, allowMissing: Boolean = false): Path {
         require(edit.path == "agents/$encoded.json" || CONVERSATION_PATH.matches(edit.path)) { "Invalid profile undo path" }
         val file = backend.resolve(edit.path)
-        require(Files.isDirectory(backend, NOFOLLOW_LINKS) && Files.isDirectory(file.parent, NOFOLLOW_LINKS))
-        if (edit.path.startsWith("conversations/")) require(Files.isDirectory(file.parent.parent, NOFOLLOW_LINKS))
+        require(Files.isDirectory(backend, NOFOLLOW_LINKS))
+        if (edit.path.startsWith("conversations/")) requireProfileDirectory(file.parent.parent, allowMissing)
+        requireProfileDirectory(file.parent, allowMissing)
         return file
     }
 
@@ -108,6 +130,24 @@ internal class AgentProfileTransaction(
     }
 
     private fun verify() = verifyIdleHolding(heldHere, busy)
+}
+
+private sealed interface ProfileSnapshot {
+    data class Model(val text: String, val token: MatchResult) : ProfileSnapshot {
+        fun restore(file: Path, edit: ProfileEdit): Boolean {
+            if (token.value != edit.assigned) return false
+            AtomicJsonFile.write(file, text.replaceRange(token.range, edit.old), requireAtomic = true)
+            return true
+        }
+    }
+    data object Changed : ProfileSnapshot
+    data object Deleted : ProfileSnapshot
+    data object Unreadable : ProfileSnapshot
+}
+
+private fun requireProfileDirectory(path: Path, allowMissing: Boolean) {
+    if (allowMissing && Files.notExists(path, NOFOLLOW_LINKS)) throw NoSuchFileException(path.toString())
+    require(Files.isDirectory(path, NOFOLLOW_LINKS))
 }
 
 @Serializable
