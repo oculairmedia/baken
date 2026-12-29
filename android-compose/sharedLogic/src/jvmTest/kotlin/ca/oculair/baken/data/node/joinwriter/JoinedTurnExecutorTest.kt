@@ -300,6 +300,26 @@ internal class JoinedTurnRecoveryTest : JoinedTurnFixture() {
     }
 
     @Test
+    fun closingChildEndsAdmittedTurn() = fixture { f ->
+        kotlinx.coroutines.coroutineScope {
+            f.mark("hold-turn")
+            val accepted = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val job = async {
+                val frames = mutableListOf<HolderTurnFrame>()
+                f.session.turnExecutor.execute(request) {
+                    frames.add(it)
+                    if (it is HolderTurnFrame.Accepted) accepted.complete(Unit)
+                }
+                frames.last()
+            }
+            withTimeout(5_000) { accepted.await() }
+            f.session.close()
+            assertTrue(withTimeout(5_000) { job.await() } is HolderTurnFrame.Failed)
+            assertFalse(f.session.turnBusy(request.agent))
+        }
+    }
+
+    @Test
     fun cancelledLinkDuringAnswer() = fixture { f ->
         kotlinx.coroutines.coroutineScope {
             f.mark("hold-turn")
