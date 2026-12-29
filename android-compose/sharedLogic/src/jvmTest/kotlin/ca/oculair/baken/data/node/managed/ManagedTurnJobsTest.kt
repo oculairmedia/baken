@@ -41,7 +41,10 @@ class ManagedTurnJobsTest {
         testScheduler.runCurrent()
         assertEquals("hello\nok", jobs.result(1))
         assertEquals("refused: unknown result", jobs.result(1))
+        assertEquals("started 3\nok", jobs.start(ManagedOperation.ASK) { "kept\nok" })
+        testScheduler.runCurrent()
         assertEquals("stopped waiting; remote requests are not cancelled\nok", jobs.stop())
+        assertEquals("kept\nok", jobs.result(3))
         assertTrue(fetchEnded.isCompleted)
     }
 

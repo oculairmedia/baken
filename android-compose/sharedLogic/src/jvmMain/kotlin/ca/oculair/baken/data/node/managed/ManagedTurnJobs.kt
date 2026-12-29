@@ -43,8 +43,9 @@ internal class ManagedTurnJobs(private val scope: CoroutineScope) {
     }
 
     suspend fun stop(): String {
-        val waiting = entries.values.map { it.reply }.filterNot { it.isCompleted }
-        entries.clear()
+        val running = entries.filterValues { !it.reply.isCompleted }
+        entries.keys.removeAll(running.keys)
+        val waiting = running.values.map { it.reply }
         waiting.forEach { it.cancel() }
         waiting.joinAll()
         return if (waiting.isEmpty()) "ok" else "stopped waiting; remote requests are not cancelled\nok"
