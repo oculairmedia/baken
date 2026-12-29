@@ -15,17 +15,58 @@ tag="NativeProbe"
 
 [[ -f "$apk" ]] || { echo "error: missing APK: $apk" >&2; exit 2; }
 
+# Join the focused window token to its metadata without emitting window titles.
+window_focus_snapshot() {
+  adb shell dumpsys window | awk '
+    /mCurrentFocus=Window[{]/ {
+      focus=$0; sub(/^.*mCurrentFocus=Window[{]/, "", focus); sub(/[[:space:]}].*$/, "", focus)
+    }
+    /mFocusedApp=ActivityRecord[{]/ {
+      for (i=1; i<=NF; i++) if ($i ~ /^[a-zA-Z0-9_.]+\//) {
+        split($i, component, "/"); app=component[1]; break
+      }
+    }
+    /^[[:space:]]*Window #[0-9]+ Window[{]/ {
+      id=$0; sub(/^.*Window[{]/, "", id); sub(/[[:space:]}].*$/, "", id)
+      if ($0 ~ /Application Not Responding:/) anr[id]=1
+      if ($0 ~ /Application Error:/) crash[id]=1
+    }
+    id && /mOwnerUid=.* package=/ {
+      owner=$0; sub(/^.* package=/, "", owner); sub(/[[:space:]\r].*$/, "", owner)
+      if (owner ~ /^[a-zA-Z0-9_]+([.][a-zA-Z0-9_]+)+$/ || owner == "android") packages[id]=owner
+    }
+    id && /mAttrs=.* ty=/ {
+      type=$0; sub(/^.* ty=/, "", type); sub(/[[:space:]\r].*$/, "", type)
+      if (type ~ /^[A-Z_0-9]+$/) types[id]=type
+    }
+    END {
+      for (w in anr) has_anr=1
+      for (w in crash) has_crash=1
+      printf "mCurrentFocus package=%s type=%s error-dialog=%s\n", (packages[focus] ? packages[focus] : "unknown"), (types[focus] ? types[focus] : "unknown"), (anr[focus] || crash[focus] ? "yes" : "no")
+      printf "mFocusedApp package=%s type=%s\n", (app ? app : "unknown"), (app ? "activity-record" : "unknown")
+      printf "ANR dialog=%s crash dialog=%s\n", (has_anr ? "yes" : "no"), (has_crash ? "yes" : "no")
+    }'
+}
+
 # The emulator can still be showing the keyguard after dismiss-keyguard returns. Never
 # echo window titles. The activity measures its own focus before touching the clipboard.
 emulator_foreground_ready() {
   adb shell dumpsys window | awk '
-    /mCurrentFocus=Window/ && !/com.android.systemui|Keyguard/ { focused=1 }
+    /mCurrentFocus=Window/ && !/com.android.systemui|Keyguard|Application Not Responding:|Application Error:/ { focused=1 }
     /mShowingLockscreen=true|mKeyguardShowing=true/ { locked=1 }
     END { exit !(focused && !locked) }'
 }
 
 prepare_emulator_foreground() {
   local attempt
+  # Error dialogs can take focus from a resumed activity on the throwaway emulator.
+  if [[ "$(adb shell settings get global hide_error_dialogs | tr -d '\r')" != 1 ]]; then
+    if adb shell settings put global hide_error_dialogs 1 >/dev/null; then
+      echo "emulator foreground: disabled system error dialogs"
+    else
+      echo "warning: could not disable emulator system error dialogs" >&2
+    fi
+  fi
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell wm dismiss-keyguard
   for ((attempt=0; attempt<5; attempt++)); do
@@ -57,14 +98,26 @@ adb shell am start -W -n "$package/$activity"
 deadline=$((SECONDS + timeout_s))
 report=""
 reader_ended=0
+clipboard_snapshot=""
 while (( SECONDS < deadline )); do
   kill -0 "$reader" 2>/dev/null || reader_ended=1
   # A configuration change can recreate the activity during emulator startup.
   report="$(awk '/^begin$/ { lines=""; next } /^(start |pass |fail |done$)/ { lines=lines $0 "\n" } END { printf "%s", lines }' "$trace")"
   if grep -qx 'done' <<<"$report" || (( reader_ended )); then break; fi
+  if grep -qx 'start clipboard-text' <<<"$report" && ! grep -Eq '^(pass|fail) clipboard-text ' <<<"$report"; then
+    if snapshot="$(window_focus_snapshot 2>/dev/null)"; then clipboard_snapshot="$snapshot"; fi
+  fi
   sleep 3
 done
 
+if grep -q '^fail clipboard-text ' <<<"$report"; then
+  if [[ -n "$clipboard_snapshot" ]]; then
+    printf 'Last window focus sample while clipboard was pending:\n%s\n' "$clipboard_snapshot" >&2
+  else
+    echo 'Window focus after clipboard failure (no pending sample):' >&2
+    window_focus_snapshot >&2 || true
+  fi
+fi
 echo "$report"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   { echo "## Android release native probes"; echo; echo '```'; echo "$report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -77,7 +130,7 @@ if ! grep -qx 'done' <<<"$report"; then
   fi
   echo "error: the probes did not finish within ${timeout_s}s; app log follows" >&2
   adb shell pidof "$package" || true
-  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mShowingLockscreen' >&2 || true
+  window_focus_snapshot >&2 || true
   adb logcat -d -v brief | grep -E "AndroidRuntime|$tag|FATAL|UnsatisfiedLink|NoClassDefFound|NoSuchField|NoSuchMethod" | tail -n 80 >&2 || true
   exit 1
 fi
