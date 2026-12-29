@@ -5,6 +5,7 @@ import ca.oculair.baken.core.ffi.CoreException
 import ca.oculair.baken.core.ffi.MemberStatus
 import ca.oculair.baken.core.ffi.PeerPresence
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.CoreNodeId
@@ -127,7 +128,9 @@ internal class ManagedDeviceControl(
     private suspend fun move(agent: AgentId, targets: List<String>, prefix: String): String {
         if (prefix.length !in setOf(8, 64)) return refused("unknown or ambiguous target")
         val target = targets.singleOrNull { it.startsWith(prefix) } ?: return refused("unknown or ambiguous target")
-        return ok("epoch=${core.moveAgent(agent, CoreNodeId(target))}")
+        val epoch = withTimeoutOrNull(MOVE_WAIT_MS) { core.moveAgent(agent, CoreNodeId(target)) }
+            ?: return refused("move may still complete")
+        return ok("epoch=$epoch")
     }
 
     private suspend fun check(agent: AgentId, targets: List<String>): String {
@@ -148,6 +151,7 @@ internal class ManagedDeviceControl(
     }
 
     private companion object {
+        const val MOVE_WAIT_MS = 10_000L
         val agentId = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
         val fingerprint = Regex("[a-f0-9]{64}")
         fun ok(body: String) = "$body\nok"

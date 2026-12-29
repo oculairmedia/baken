@@ -156,8 +156,10 @@ internal class ManagedJoinMembershipTest {
                     ca.oculair.baken.core.ffi.Member(it, ca.oculair.baken.core.ffi.MemberStatus.ACTIVE, null, null, emptyList())
                 })
             var includePeer = false
+            var waitForPeer = false
             override suspend fun moveAgent(agent: ca.oculair.baken.data.model.AgentId,
                 target: ca.oculair.baken.data.node.core.CoreNodeId): ULong {
+                if (waitForPeer) kotlinx.coroutines.awaitCancellation()
                 throw ca.oculair.baken.core.ffi.CoreException.Refused("target_not_ready")
             }
         }
@@ -188,7 +190,13 @@ internal class ManagedJoinMembershipTest {
             host.commit(generation)
             assertEquals("COMMITTED", host.snapshot().phase.name)
             node.includePeer = true
-            assertEquals("refused: target_not_ready", control.answer("move agent-123 ${peer.core.take(8)}"))
+            val move = "move agent-123 ${peer.core.take(8)}"
+            assertEquals("refused: target_not_ready", control.answer(move))
+            node.waitForPeer = true
+            kotlinx.coroutines.test.runTest {
+                assertEquals("refused: move may still complete", control.answer(move))
+                assertTrue(control.answer("status").endsWith("\nok"))
+            }
         }
     }
 
