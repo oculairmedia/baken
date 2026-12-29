@@ -14,6 +14,7 @@ import ca.oculair.baken.data.runtime.delivery.INPUT_NOT_ENQUEUED_MARKER
  */
 internal fun terminalReasonKind(reason: String?): String? {
     if (reason.isNullOrBlank()) return null
+    DeliveryFailureNotices.holderRefusalKind(reason)?.let { return it }
     val r = reason.lowercase()
     return TERMINAL_REASON_FAMILIES.firstOrNull { r.isIn(it) }?.kind ?: "other"
 }

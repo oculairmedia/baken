@@ -18,7 +18,19 @@ class JoinedNodeTest {
         try {
             JoinedRoot.open(home, true).use { root ->
                 val bundle = JoinedBundle(root, dir.resolve("node.exe"), dir.resolve("node_modules/@letta-ai/letta-code/letta.js"))
-                bundle.launch(emptyMap(), TurnLedgerRegistry()).use { assertTrue(it.isAlive) }
+                val agent = AgentId("agent-local-11111111-1111-4111-8111-111111111111")
+                val key = java.util.Base64.getUrlEncoder().withoutPadding()
+                val agents = Files.createDirectories(root.backend.resolve("agents"))
+                val agentFile = key.encodeToString(agent.value.toByteArray()) + ".json"
+                Files.writeString(agents.resolve(agentFile), """{"id":"${agent.value}","name":"Smoke"}""")
+                val folder = key.encodeToString("default:${agent.value}".toByteArray())
+                val conversation = Files.createDirectories(root.backend.resolve("conversations").resolve(folder))
+                Files.writeString(conversation.resolve("conversation.json"), """{"id":"default","agent_id":"${agent.value}"}""")
+                val registry = TurnLedgerRegistry()
+                bundle.launch(emptyMap(), registry).use {
+                    assertTrue(it.isAlive)
+                    waitUntil { !registry.serverBusy(agent) }
+                }
             }
         } finally {
             home.toFile().deleteRecursively()

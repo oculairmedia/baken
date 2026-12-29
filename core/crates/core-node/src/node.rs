@@ -203,6 +203,7 @@ pub(crate) struct Inner<S> {
     pub(crate) pending_catalog: Mutex<BTreeSet<LogId>>,
     /// Move checks this node sent and awaits, by nonce (placement-v1 A2-5).
     pub(crate) checks: crate::move_check::Checks,
+    pub(crate) prepare_refusals: tokio::sync::broadcast::Sender<(LogId, Epoch, &'static str)>,
     /// A move check's target facts per (log, canonical tip) (A2-7).
     pub(crate) facts_cache: crate::move_check::FactsCache,
     pub(crate) backend_jobs: BackendJobs,
@@ -942,6 +943,7 @@ impl<S: Store + 'static> Node<S> {
             agent_doc_creation: tokio::sync::Mutex::new(()),
             pending_catalog: Mutex::new(BTreeSet::new()),
             checks: crate::move_check::Checks::default(),
+            prepare_refusals: tokio::sync::broadcast::channel(64).0,
             facts_cache: crate::move_check::FactsCache::default(),
             backend_jobs: backend_lease.jobs(),
             late_scans: tokio::sync::Semaphore::new(1),

@@ -37,6 +37,8 @@ internal class HolderRecordStreamLoopbackTest {
                 assertEquals("record", stream.readFrame(64))
                 stream.writeFrame("committed", 64)
                 stream.finish()
+                // Returning closes the link, and that drops a reply still on its way. The real server keeps reading.
+                stream.awaitClosed()
             }
         }
         withTimeout(15_000) {
