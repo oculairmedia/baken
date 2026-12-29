@@ -10,6 +10,12 @@ import kotlin.test.assertTrue
 
 class AgentProfileTransactionTest {
     @Test
+    fun scansLongProfileRecords(): Unit {
+        val prompt = "x".repeat(100_000)
+        assertEquals("openai/main", stringValue(modelToken("""{"prompt":"$prompt","model":"openai/main"}""").value))
+    }
+
+    @Test
     fun switchesOwnedModelsOnly(): Unit = fixture { root ->
         val txn = transaction(root)
         txn.switch(bindings)

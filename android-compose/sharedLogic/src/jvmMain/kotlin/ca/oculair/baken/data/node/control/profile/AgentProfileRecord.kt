@@ -47,4 +47,4 @@ private fun isModelKey(text: String, token: MatchResult): Boolean = token.value.
 
 internal fun stringValue(text: String): String = (Json.parseToJsonElement(text) as JsonPrimitive).content
 
-private val TOKEN = Regex(""""(?:[^"\\]|\\.)*"|[{}\[\]]|[^\s,:{}\[\]"]+""")
+private val TOKEN = Regex(""""[^"\\]*(?:\\.[^"\\]*)*+"|[{}\[\]]|[^\s,:{}\[\]"]+""")
