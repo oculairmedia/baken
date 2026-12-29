@@ -667,6 +667,10 @@ Runtime view bindings live on `InstalledPlugin` and change through `PluginRegist
 
 Plugin catalog ports and management-page state. Controllers expose inspection and consent workflows while the connected host remains authoritative for installed state. Keep locally inferred installation authority outside catalog state; supply host-backed inventory through [HostPluginCatalog](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.catalog/-host-plugin-catalog/index.html) and mutations through [PluginsPageActions](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.catalog/-plugins-page-actions/index.html).
 
+# Package ca.oculair.baken.data.plugin.catalog.actions
+
+Actions scoped to a single installed plugin, including undo and removal confirmation.
+
 # Package ca.oculair.baken.data.plugin.host
 
 JVM host-side plugin lifecycle, process drivers, placement, quotas and telemetry. Launch/environment policy and capability checks apply at the host boundary rather than executing plugins inside product UI. Keep product rendering outside JVM plugin lifecycle management; bind execution through [PluginDriver](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.host/-plugin-driver/index.html), confinement through [ProcessConfinementSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.host/-process-confinement-source/index.html) and canvas access through [PluginCanvasAccess](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.host/-plugin-canvas-access/index.html).
