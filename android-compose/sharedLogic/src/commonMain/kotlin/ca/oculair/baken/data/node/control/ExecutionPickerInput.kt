@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.control
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.data.node.membership.ConstellationMember
 import ca.oculair.baken.data.node.membership.ConstellationRoster
 import ca.oculair.baken.data.node.membership.MemberPresence
@@ -21,8 +22,6 @@ import ca.oculair.baken.data.node.placement.AgentPlacement
  * @property executionUnavailable whether an authenticated remote host answered `node.info` without an execution-core
  *   binding. This is a known unavailable capability, not a failed placement read, so it offers no retry or targets.
  * @property returnUnavailable read-only reason why the current holder cannot return the agent.
- * @property canRunNextTurn whether the host bound a way to run one turn on a node that does not hold the agent.
- *   No such seam exists yet (see [ExecutionBlock.TURN_ROUTING_MISSING]), so hosts pass false.
  */
 data class ExecutionPickerInput(
     val agent: AgentId,
@@ -30,7 +29,7 @@ data class ExecutionPickerInput(
     val placement: AgentPlacement?,
     val moveTargets: MoveTargets? = null,
     val canMove: Boolean = false,
-    val canRunNextTurn: Boolean = false,
+    val movingTo: CoreNodeId? = null,
     val placementUnknown: Boolean = false,
     val executionUnavailable: Boolean = false,
     val returnUnavailable: String? = null,
@@ -70,6 +69,14 @@ private val ORDER = compareBy<ExecutionTarget>(
     { it.node.hex },
 )
 
+private fun List<ConstellationMember>.executionNames(): Map<CoreNodeId, String> {
+    val names = associate { it.id to (it.name?.trim()?.ifEmpty { null } ?: "Device") }
+    val counts = names.values.groupingBy { it.lowercase() }.eachCount()
+    return names.mapValues { (id, name) ->
+        if (counts.getValue(name.lowercase()) == 1) name else "$name ${id.hex.take(SHORT_ID)}"
+    }
+}
+
 private class Evaluation(
     private val input: ExecutionPickerInput,
     private val roster: ConstellationRoster,
@@ -81,7 +88,10 @@ private class Evaluation(
     /** The node that holds the agent now. While a move is running the holder is not certain, so there is none. */
     private val holder: String? = placement?.takeIf { it.state == ACTIVE }?.holderNodeId
 
-    fun targets(): List<ExecutionTarget> = roster.members.filter(::listed).map(::target).sortedWith(ORDER)
+    private val members = roster.members.filter(::listed)
+    private val names = members.executionNames()
+
+    fun targets(): List<ExecutionTarget> = members.map(::target).sortedWith(ORDER)
 
     /**
      * Only a member that can take an agent over is a target: it runs agents (`node.execute`) and stores their logs
@@ -102,20 +112,19 @@ private class Evaluation(
             unavailable, inFlight(), alreadyHere(holds), placementUnknown(), noHolder(), moveUnbound(), notATarget(member, self),
             refused(member),
         )
-        val run = listOfNotNull(unavailable, inFlight(), alreadyHere(holds), turnRoutingMissing())
         val refusalCode = refusalCode(member)
         return ExecutionTarget(
             node = member.id,
-            name = member.name ?: "Device ${member.id.hex.take(SHORT_ID)}",
+            name = names.getValue(member.id),
             isThisDevice = self,
             isCurrentExecutor = holds,
             unavailable = unavailable,
             actions = listOf(
-                ExecutionActionState(ExecutionAction.RUN_NEXT_TURN, run.firstOrNull()),
                 ExecutionActionState(ExecutionAction.MOVE_NOW, move.firstOrNull()),
             ),
             refusal = refusalCode?.let(::refusalText),
             refusalCode = refusalCode,
+            movingHere = moving && input.movingTo == member.id,
         )
     }
 
@@ -166,5 +175,4 @@ private class Evaluation(
         return refusals.blockFor(member.id, scope)
     }
 
-    private fun turnRoutingMissing(): ExecutionBlock? = ExecutionBlock.TURN_ROUTING_MISSING.takeIf { !input.canRunNextTurn }
 }

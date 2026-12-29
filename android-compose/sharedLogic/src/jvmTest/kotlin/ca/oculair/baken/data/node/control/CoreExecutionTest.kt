@@ -58,8 +58,6 @@ class CoreExecutionTest {
         assertEquals(listOf(CoreNodeId(SELF), CoreNodeId(SERVER)), state.targets.map { it.node })
         assertTrue(state.target(CoreNodeId(SELF))!!.isCurrentExecutor && state.target(CoreNodeId(SELF))!!.isThisDevice)
         assertNull(state.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW).blockedBy)
-        val run = state.target(CoreNodeId(SERVER))!!.action(ExecutionAction.RUN_NEXT_TURN)
-        assertEquals(ExecutionBlock.TURN_ROUTING_MISSING, run.blockedBy)
         assertNull(state.target(CoreNodeId(BROWSER)), "a member without node.execute is not a target")
     }
 

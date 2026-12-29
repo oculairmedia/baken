@@ -44,7 +44,7 @@ class ExecutionPickerStateTest {
     private fun targets(online: Set<CoreNodeId> = setOf(laptop, server), heads: Set<String> = setOf("h1"), epoch: Long = 3) =
         MoveTargets(epoch, phone.hex, heads, listOf(laptop, server).associateWith { it in online })
 
-    /** The holder (phone) can move; set `canMove` / `canRunNextTurn` with `copy` where a test needs otherwise. */
+    /** The holder (phone) can move; set `canMove` with `copy` where a test needs otherwise. */
     private fun input(
         placement: AgentPlacement? = held(phone),
         moveTargets: MoveTargets? = targets(),
@@ -203,25 +203,6 @@ class ExecutionPickerStateTest {
     }
 
     @Test
-    fun runningTheNextTurnThereIsDisabledWithTheMissingSeamStatedUntilTheHostBindsIt() {
-        val row = input().toState().of(server)
-        assertEquals(ExecutionBlock.TURN_ROUTING_MISSING, row.action(ExecutionAction.RUN_NEXT_TURN).blockedBy)
-        assertTrue(ExecutionBlock.TURN_ROUTING_MISSING.text.startsWith("Not available yet"))
-        assertTrue(input().copy(canRunNextTurn = true).toState().of(server).action(ExecutionAction.RUN_NEXT_TURN).enabled)
-    }
-
-    @Test
-    fun theTwoActionsAreDistinctWithTheirOwnWordsAndTheirOwnState() {
-        assertNotEquals(ExecutionAction.RUN_NEXT_TURN, ExecutionAction.MOVE_NOW)
-        assertEquals("Run the next turn there", ExecutionAction.RUN_NEXT_TURN.label)
-        assertEquals("Move now", ExecutionAction.MOVE_NOW.label)
-        val row = input().copy(canRunNextTurn = true, canMove = false).toState().of(server)
-        assertEquals(listOf(ExecutionAction.RUN_NEXT_TURN, ExecutionAction.MOVE_NOW), row.actions.map { it.action })
-        assertTrue(row.action(ExecutionAction.RUN_NEXT_TURN).enabled, "one turn there does not need a move")
-        assertEquals(ExecutionBlock.MOVE_NOT_BOUND, row.action(ExecutionAction.MOVE_NOW).blockedBy)
-    }
-
-    @Test
     fun theExecutorOffersNeitherActionBecauseTheAgentAlreadyRunsThere() {
         val here = input().toState().of(phone)
         assertTrue(here.isCurrentExecutor)
@@ -240,18 +221,21 @@ class ExecutionPickerStateTest {
     }
 
     @Test
-    fun anAgentNobodyHoldsCannotBeMovedFromAnywhereButTheTurnReasonStaysTheMissingSeam() {
+    fun anAgentNobodyHoldsCannotBeMovedFromAnywhere() {
         val placeless = AgentPlacement(agent, null, 1, laptop.hex, "placeless", null)
         val row = input(placement = placeless).toState().of(server)
         assertEquals(ExecutionBlock.NO_HOLDER, row.action(ExecutionAction.MOVE_NOW).blockedBy)
-        assertEquals(ExecutionBlock.TURN_ROUTING_MISSING, row.action(ExecutionAction.RUN_NEXT_TURN).blockedBy)
         assertEquals(ExecutionBlock.NO_HOLDER, input(placement = null).toState().of(server).action(ExecutionAction.MOVE_NOW).blockedBy)
     }
 
     @Test
-    fun anUnnamedMemberShowsAShortIdAndNeverAnEmptyName() {
+    fun anUnnamedMemberShowsAShortIdOnlyForCollisions() {
         val unnamed = everyone.map { if (it.id == server) it.copy(name = null) else it }
-        assertEquals("Device cccccccc", input(members = unnamed).toState().of(server).name)
+        assertEquals("Device", input(members = unnamed).toState().of(server).name)
+        val duplicates = unnamed.map { if (it.id == laptop) it.copy(name = "Device") else it }
+        val state = input(members = duplicates).toState()
+        assertEquals("Device cccccccc", state.of(server).name)
+        assertEquals("Device bbbbbbbb", state.of(laptop).name)
     }
 
     @Test

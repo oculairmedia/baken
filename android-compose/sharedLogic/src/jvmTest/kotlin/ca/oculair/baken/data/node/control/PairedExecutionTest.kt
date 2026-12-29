@@ -108,6 +108,9 @@ class PairedExecutionTest {
         val indicators = mutableListOf<AgentReplication?>()
         host.execution.replication.of(AGENT).onEach { indicators.add(it) }.launchIn(backgroundScope)
         runCurrent()
+        val holder = picker.state.value.targets.single { it.isCurrentExecutor }
+        assertEquals("Server", holder.name)
+        assertEquals(holder.name, indicators.last()?.holderName)
         val row = checkNotNull(picker.state.value.target(TARGET))
         assertEquals("Windows", row.name)
         assertTrue(row.action(ExecutionAction.MOVE_NOW).enabled)

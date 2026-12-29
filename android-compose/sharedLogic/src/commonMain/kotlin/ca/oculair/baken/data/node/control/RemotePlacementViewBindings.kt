@@ -46,7 +46,7 @@ class RemotePlacementViewBindings(private val client: RemotePlacementViewClient)
         }
     }
 
-    /** Read-only execution picker source (`canMove = false`, `canRunNextTurn = false`). */
+    /** Read-only execution picker source (`canMove = false`). */
     val executionPickers: ExecutionPickerSource = ExecutionPickerSource(flowOf(ReadOnlyPickerFactory()))
 
     private inner class ReadOnlyPickerFactory : ExecutionPickerFactory, ExecutionPickerActions {
@@ -60,9 +60,6 @@ class RemotePlacementViewBindings(private val client: RemotePlacementViewClient)
             }
             return ExecutionPicker(agent, inputs, this, scope)
         }
-
-        override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> =
-            Result.failure(UnsupportedOperationException("Read-only web view"))
 
         override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> =
             Result.failure(UnsupportedOperationException("Read-only web view"))
@@ -127,7 +124,6 @@ internal fun RemotePlacementViewResponse.toReadOnlyPickerInput(agent: AgentId): 
         placement = agentPlacement,
         moveTargets = moveTargets,
         canMove = false,
-        canRunNextTurn = false,
     )
 }
 
@@ -136,7 +132,6 @@ private fun emptyPickerInput(agent: AgentId): ExecutionPickerInput = ExecutionPi
     roster = ConstellationRoster("", CoreNodeId("0".repeat(NODE_ID_HEX_LENGTH)), emptyList()),
     placement = null,
     canMove = false,
-    canRunNextTurn = false,
 )
 
 private const val SHORT_ID = 8

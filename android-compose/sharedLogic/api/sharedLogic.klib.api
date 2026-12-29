@@ -2122,12 +2122,9 @@ final enum class ca.oculair.baken.data.node.carrier/NodeLane : kotlin/Enum<ca.oc
 
 final enum class ca.oculair.baken.data.node.control/ExecutionAction : kotlin/Enum<ca.oculair.baken.data.node.control/ExecutionAction> { // ca.oculair.baken.data.node.control/ExecutionAction|null[0]
     enum entry MOVE_NOW // ca.oculair.baken.data.node.control/ExecutionAction.MOVE_NOW|null[0]
-    enum entry RUN_NEXT_TURN // ca.oculair.baken.data.node.control/ExecutionAction.RUN_NEXT_TURN|null[0]
 
     final val entries // ca.oculair.baken.data.node.control/ExecutionAction.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<ca.oculair.baken.data.node.control/ExecutionAction> // ca.oculair.baken.data.node.control/ExecutionAction.entries.<get-entries>|<get-entries>#static(){}[0]
-    final val label // ca.oculair.baken.data.node.control/ExecutionAction.label|{}label[0]
-        final fun <get-label>(): kotlin/String // ca.oculair.baken.data.node.control/ExecutionAction.label.<get-label>|<get-label>(){}[0]
 
     final fun valueOf(kotlin/String): ca.oculair.baken.data.node.control/ExecutionAction // ca.oculair.baken.data.node.control/ExecutionAction.valueOf|valueOf#static(kotlin.String){}[0]
     final fun values(): kotlin/Array<ca.oculair.baken.data.node.control/ExecutionAction> // ca.oculair.baken.data.node.control/ExecutionAction.values|values#static(){}[0]
@@ -2145,8 +2142,6 @@ final enum class ca.oculair.baken.data.node.control/ExecutionBlock : kotlin/Enum
     enum entry PLACEMENT_UNKNOWN // ca.oculair.baken.data.node.control/ExecutionBlock.PLACEMENT_UNKNOWN|null[0]
     enum entry REVOKED // ca.oculair.baken.data.node.control/ExecutionBlock.REVOKED|null[0]
     enum entry ROTATED // ca.oculair.baken.data.node.control/ExecutionBlock.ROTATED|null[0]
-    enum entry RUN_FAILED // ca.oculair.baken.data.node.control/ExecutionBlock.RUN_FAILED|null[0]
-    enum entry TURN_ROUTING_MISSING // ca.oculair.baken.data.node.control/ExecutionBlock.TURN_ROUTING_MISSING|null[0]
 
     final val entries // ca.oculair.baken.data.node.control/ExecutionBlock.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<ca.oculair.baken.data.node.control/ExecutionBlock> // ca.oculair.baken.data.node.control/ExecutionBlock.entries.<get-entries>|<get-entries>#static(){}[0]
@@ -6604,7 +6599,6 @@ abstract interface ca.oculair.baken.data.node.control/AgentAdoption { // ca.ocul
 
 abstract interface ca.oculair.baken.data.node.control/ExecutionPickerActions { // ca.oculair.baken.data.node.control/ExecutionPickerActions|null[0]
     abstract suspend fun moveNow(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.core/CoreNodeId): kotlin/Result<kotlin/Unit> // ca.oculair.baken.data.node.control/ExecutionPickerActions.moveNow|moveNow(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.core.CoreNodeId){}[0]
-    abstract suspend fun runNextTurn(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.core/CoreNodeId): kotlin/Result<kotlin/Unit> // ca.oculair.baken.data.node.control/ExecutionPickerActions.runNextTurn|runNextTurn(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.core.CoreNodeId){}[0]
     open fun refresh(ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.node.control/ExecutionPickerActions.refresh|refresh(ca.oculair.baken.data.model.AgentId){}[0]
 }
 
@@ -47283,18 +47277,18 @@ final class ca.oculair.baken.data.node.control/ExecutionPicker { // ca.oculair.b
 }
 
 final class ca.oculair.baken.data.node.control/ExecutionPickerInput { // ca.oculair.baken.data.node.control/ExecutionPickerInput|null[0]
-    constructor <init>(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.membership/ConstellationRoster?, ca.oculair.baken.data.node.placement/AgentPlacement?, ca.oculair.baken.data.node.control/MoveTargets? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...) // ca.oculair.baken.data.node.control/ExecutionPickerInput.<init>|<init>(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.membership.ConstellationRoster?;ca.oculair.baken.data.node.placement.AgentPlacement?;ca.oculair.baken.data.node.control.MoveTargets?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
+    constructor <init>(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.membership/ConstellationRoster?, ca.oculair.baken.data.node.placement/AgentPlacement?, ca.oculair.baken.data.node.control/MoveTargets? = ..., kotlin/Boolean = ..., ca.oculair.baken.data.node.core/CoreNodeId? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...) // ca.oculair.baken.data.node.control/ExecutionPickerInput.<init>|<init>(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.membership.ConstellationRoster?;ca.oculair.baken.data.node.placement.AgentPlacement?;ca.oculair.baken.data.node.control.MoveTargets?;kotlin.Boolean;ca.oculair.baken.data.node.core.CoreNodeId?;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
 
     final val agent // ca.oculair.baken.data.node.control/ExecutionPickerInput.agent|{}agent[0]
         final fun <get-agent>(): ca.oculair.baken.data.model/AgentId // ca.oculair.baken.data.node.control/ExecutionPickerInput.agent.<get-agent>|<get-agent>(){}[0]
     final val canMove // ca.oculair.baken.data.node.control/ExecutionPickerInput.canMove|{}canMove[0]
         final fun <get-canMove>(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.canMove.<get-canMove>|<get-canMove>(){}[0]
-    final val canRunNextTurn // ca.oculair.baken.data.node.control/ExecutionPickerInput.canRunNextTurn|{}canRunNextTurn[0]
-        final fun <get-canRunNextTurn>(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.canRunNextTurn.<get-canRunNextTurn>|<get-canRunNextTurn>(){}[0]
     final val executionUnavailable // ca.oculair.baken.data.node.control/ExecutionPickerInput.executionUnavailable|{}executionUnavailable[0]
         final fun <get-executionUnavailable>(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.executionUnavailable.<get-executionUnavailable>|<get-executionUnavailable>(){}[0]
     final val moveTargets // ca.oculair.baken.data.node.control/ExecutionPickerInput.moveTargets|{}moveTargets[0]
         final fun <get-moveTargets>(): ca.oculair.baken.data.node.control/MoveTargets? // ca.oculair.baken.data.node.control/ExecutionPickerInput.moveTargets.<get-moveTargets>|<get-moveTargets>(){}[0]
+    final val movingTo // ca.oculair.baken.data.node.control/ExecutionPickerInput.movingTo|{}movingTo[0]
+        final fun <get-movingTo>(): ca.oculair.baken.data.node.core/CoreNodeId? // ca.oculair.baken.data.node.control/ExecutionPickerInput.movingTo.<get-movingTo>|<get-movingTo>(){}[0]
     final val placement // ca.oculair.baken.data.node.control/ExecutionPickerInput.placement|{}placement[0]
         final fun <get-placement>(): ca.oculair.baken.data.node.placement/AgentPlacement? // ca.oculair.baken.data.node.control/ExecutionPickerInput.placement.<get-placement>|<get-placement>(){}[0]
     final val placementUnknown // ca.oculair.baken.data.node.control/ExecutionPickerInput.placementUnknown|{}placementUnknown[0]
@@ -47309,11 +47303,11 @@ final class ca.oculair.baken.data.node.control/ExecutionPickerInput { // ca.ocul
     final fun component3(): ca.oculair.baken.data.node.placement/AgentPlacement? // ca.oculair.baken.data.node.control/ExecutionPickerInput.component3|component3(){}[0]
     final fun component4(): ca.oculair.baken.data.node.control/MoveTargets? // ca.oculair.baken.data.node.control/ExecutionPickerInput.component4|component4(){}[0]
     final fun component5(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.component5|component5(){}[0]
-    final fun component6(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.component6|component6(){}[0]
+    final fun component6(): ca.oculair.baken.data.node.core/CoreNodeId? // ca.oculair.baken.data.node.control/ExecutionPickerInput.component6|component6(){}[0]
     final fun component7(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.component7|component7(){}[0]
     final fun component8(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.component8|component8(){}[0]
     final fun component9(): kotlin/String? // ca.oculair.baken.data.node.control/ExecutionPickerInput.component9|component9(){}[0]
-    final fun copy(ca.oculair.baken.data.model/AgentId = ..., ca.oculair.baken.data.node.membership/ConstellationRoster? = ..., ca.oculair.baken.data.node.placement/AgentPlacement? = ..., ca.oculair.baken.data.node.control/MoveTargets? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...): ca.oculair.baken.data.node.control/ExecutionPickerInput // ca.oculair.baken.data.node.control/ExecutionPickerInput.copy|copy(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.membership.ConstellationRoster?;ca.oculair.baken.data.node.placement.AgentPlacement?;ca.oculair.baken.data.node.control.MoveTargets?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
+    final fun copy(ca.oculair.baken.data.model/AgentId = ..., ca.oculair.baken.data.node.membership/ConstellationRoster? = ..., ca.oculair.baken.data.node.placement/AgentPlacement? = ..., ca.oculair.baken.data.node.control/MoveTargets? = ..., kotlin/Boolean = ..., ca.oculair.baken.data.node.core/CoreNodeId? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...): ca.oculair.baken.data.node.control/ExecutionPickerInput // ca.oculair.baken.data.node.control/ExecutionPickerInput.copy|copy(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.membership.ConstellationRoster?;ca.oculair.baken.data.node.placement.AgentPlacement?;ca.oculair.baken.data.node.control.MoveTargets?;kotlin.Boolean;ca.oculair.baken.data.node.core.CoreNodeId?;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.control/ExecutionPickerInput.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.node.control/ExecutionPickerInput.toString|toString(){}[0]
@@ -47362,7 +47356,7 @@ final class ca.oculair.baken.data.node.control/ExecutionPickerState { // ca.ocul
 }
 
 final class ca.oculair.baken.data.node.control/ExecutionTarget { // ca.oculair.baken.data.node.control/ExecutionTarget|null[0]
-    constructor <init>(ca.oculair.baken.data.node.core/CoreNodeId, kotlin/String, kotlin/Boolean, kotlin/Boolean, ca.oculair.baken.data.node.control/ExecutionBlock?, kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState>, kotlin/String? = ..., kotlin/String? = ...) // ca.oculair.baken.data.node.control/ExecutionTarget.<init>|<init>(ca.oculair.baken.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;ca.oculair.baken.data.node.control.ExecutionBlock?;kotlin.collections.List<ca.oculair.baken.data.node.control.ExecutionActionState>;kotlin.String?;kotlin.String?){}[0]
+    constructor <init>(ca.oculair.baken.data.node.core/CoreNodeId, kotlin/String, kotlin/Boolean, kotlin/Boolean, ca.oculair.baken.data.node.control/ExecutionBlock?, kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState>, kotlin/String? = ..., kotlin/String? = ..., kotlin/Boolean = ...) // ca.oculair.baken.data.node.control/ExecutionTarget.<init>|<init>(ca.oculair.baken.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;ca.oculair.baken.data.node.control.ExecutionBlock?;kotlin.collections.List<ca.oculair.baken.data.node.control.ExecutionActionState>;kotlin.String?;kotlin.String?;kotlin.Boolean){}[0]
 
     final val actions // ca.oculair.baken.data.node.control/ExecutionTarget.actions|{}actions[0]
         final fun <get-actions>(): kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState> // ca.oculair.baken.data.node.control/ExecutionTarget.actions.<get-actions>|<get-actions>(){}[0]
@@ -47372,6 +47366,8 @@ final class ca.oculair.baken.data.node.control/ExecutionTarget { // ca.oculair.b
         final fun <get-isCurrentExecutor>(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionTarget.isCurrentExecutor.<get-isCurrentExecutor>|<get-isCurrentExecutor>(){}[0]
     final val isThisDevice // ca.oculair.baken.data.node.control/ExecutionTarget.isThisDevice|{}isThisDevice[0]
         final fun <get-isThisDevice>(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionTarget.isThisDevice.<get-isThisDevice>|<get-isThisDevice>(){}[0]
+    final val movingHere // ca.oculair.baken.data.node.control/ExecutionTarget.movingHere|{}movingHere[0]
+        final fun <get-movingHere>(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionTarget.movingHere.<get-movingHere>|<get-movingHere>(){}[0]
     final val name // ca.oculair.baken.data.node.control/ExecutionTarget.name|{}name[0]
         final fun <get-name>(): kotlin/String // ca.oculair.baken.data.node.control/ExecutionTarget.name.<get-name>|<get-name>(){}[0]
     final val needsProfile // ca.oculair.baken.data.node.control/ExecutionTarget.needsProfile|{}needsProfile[0]
@@ -47394,7 +47390,8 @@ final class ca.oculair.baken.data.node.control/ExecutionTarget { // ca.oculair.b
     final fun component6(): kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState> // ca.oculair.baken.data.node.control/ExecutionTarget.component6|component6(){}[0]
     final fun component7(): kotlin/String? // ca.oculair.baken.data.node.control/ExecutionTarget.component7|component7(){}[0]
     final fun component8(): kotlin/String? // ca.oculair.baken.data.node.control/ExecutionTarget.component8|component8(){}[0]
-    final fun copy(ca.oculair.baken.data.node.core/CoreNodeId = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., ca.oculair.baken.data.node.control/ExecutionBlock? = ..., kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState> = ..., kotlin/String? = ..., kotlin/String? = ...): ca.oculair.baken.data.node.control/ExecutionTarget // ca.oculair.baken.data.node.control/ExecutionTarget.copy|copy(ca.oculair.baken.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;ca.oculair.baken.data.node.control.ExecutionBlock?;kotlin.collections.List<ca.oculair.baken.data.node.control.ExecutionActionState>;kotlin.String?;kotlin.String?){}[0]
+    final fun component9(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionTarget.component9|component9(){}[0]
+    final fun copy(ca.oculair.baken.data.node.core/CoreNodeId = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., ca.oculair.baken.data.node.control/ExecutionBlock? = ..., kotlin.collections/List<ca.oculair.baken.data.node.control/ExecutionActionState> = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/Boolean = ...): ca.oculair.baken.data.node.control/ExecutionTarget // ca.oculair.baken.data.node.control/ExecutionTarget.copy|copy(ca.oculair.baken.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;ca.oculair.baken.data.node.control.ExecutionBlock?;kotlin.collections.List<ca.oculair.baken.data.node.control.ExecutionActionState>;kotlin.String?;kotlin.String?;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionTarget.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.control/ExecutionTarget.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.node.control/ExecutionTarget.toString|toString(){}[0]

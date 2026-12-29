@@ -32,13 +32,7 @@ class ExecutionPickerTest {
     private val targets = MoveTargets(1, phone.hex, setOf("h"), mapOf(server to true))
 
     private class Host(var moved: Result<Unit> = Result.success(Unit)) : ExecutionPickerActions {
-        val turns = mutableListOf<CoreNodeId>()
         val moves = mutableListOf<CoreNodeId>()
-
-        override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> {
-            turns += target
-            return Result.success(Unit)
-        }
 
         override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> {
             moves += target
@@ -52,8 +46,8 @@ class ExecutionPickerTest {
         }
     }
 
-    private fun input(canRun: Boolean = false) =
-        ExecutionPickerInput(agent, roster, held, targets, canMove = true, canRunNextTurn = canRun)
+    private fun input() =
+        ExecutionPickerInput(agent, roster, held, targets, canMove = true)
 
     @Test
     fun theStateIsReadOnlyWhileSomethingObservesItAndFollowsTheHostsFlow() = runTest {
@@ -78,35 +72,28 @@ class ExecutionPickerTest {
     }
 
     @Test
-    fun moveNowCallsOnlyTheMoveAndRunTheNextTurnCallsOnlyTheTurn() = runTest {
+    fun moveNowCallsOnlyTheMove() = runTest {
         val host = Host()
-        val picker = ExecutionPicker(agent, MutableStateFlow(input(canRun = true)), host, backgroundScope)
+        val picker = ExecutionPicker(agent, MutableStateFlow(input()), host, backgroundScope)
         picker.state.launchIn(backgroundScope)
         runCurrent()
 
         picker.choose(server, ExecutionAction.MOVE_NOW)
         runCurrent()
         assertEquals(listOf(server), host.moves)
-        assertTrue(host.turns.isEmpty(), "a move is not a one-turn run")
-
-        picker.choose(server, ExecutionAction.RUN_NEXT_TURN)
-        runCurrent()
-        assertEquals(listOf(server), host.turns)
-        assertEquals(1, host.moves.size, "a one-turn run is not a move")
     }
 
     @Test
     fun anActionTheStateDoesNotOfferSendsNothingToTheHost() = runTest {
         val host = Host()
-        val picker = ExecutionPicker(agent, MutableStateFlow(input(canRun = false)), host, backgroundScope)
+        val picker = ExecutionPicker(agent, MutableStateFlow(input()), host, backgroundScope)
         picker.state.launchIn(backgroundScope)
         runCurrent()
 
-        picker.choose(server, ExecutionAction.RUN_NEXT_TURN)
         picker.choose(phone, ExecutionAction.MOVE_NOW)
         picker.choose(CoreNodeId("9".repeat(HEX)), ExecutionAction.MOVE_NOW)
         runCurrent()
-        assertTrue(host.turns.isEmpty() && host.moves.isEmpty())
+        assertTrue(host.moves.isEmpty())
     }
 
     @Test
