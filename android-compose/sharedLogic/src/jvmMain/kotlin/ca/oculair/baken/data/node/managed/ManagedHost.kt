@@ -62,7 +62,7 @@ public suspend fun runManagedHost(
         var profileBindings = emptyMap<String, String>()
         val runtime = TrialRuntime(scope, owner.handoff(), owner, settings.child, settings.entry, dir,
             stageManagedProfiles(spec.root, settings.child, settings.entry) { profileBindings = it },
-            command = listOf(settings.child.path, settings.entry.path), hostOnly = true)
+            command = managedHostCommand(settings.child, settings.entry), hostOnly = true)
         val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
         val join = ManagedJoinService(this, deviceCarrier)
         lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
@@ -92,6 +92,8 @@ public suspend fun runManagedHost(
         owner.sealStopped(checkNotNull(runtime.child).toHandle())
     }
 }
+
+internal fun managedHostCommand(child: File, entry: File) = listOf(child.path, entry.absolutePath)
 
 private fun loadManagedHostGenesis(dir: File, mode: ManagedRootMode, loadCoreKey: suspend () -> ByteArray) =
     CoreGenesisFile(dir).loadOrCreate {

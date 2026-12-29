@@ -15,6 +15,12 @@ internal class ManagedProfileControlTest {
     }
 
     @Test
+    fun managedCommandResolvesEntryBeforeChangingDirectory() {
+        val entry = java.io.File("./server.js")
+        assertEquals(entry.absolutePath, managedHostCommand(java.io.File("node"), entry)[1])
+    }
+
+    @Test
     fun relayIdentityWaitsForBothAddresses(): Unit = runTest {
         assertEquals(null, awaitManagedIdentity(true, { null }, { "core" }))
         var attempts = 0
