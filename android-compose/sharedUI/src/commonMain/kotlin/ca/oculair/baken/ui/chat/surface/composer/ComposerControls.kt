@@ -165,12 +165,12 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-            }.squircleFill(TouchComposerDimens.controlShape, { colors.first }),
+            },
         shape = TouchComposerDimens.controlShape,
         color = Color.Transparent,
         contentColor = colors.second,
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(Modifier.squircleFill(TouchComposerDimens.controlShape, { colors.first }), contentAlignment = Alignment.Center) {
             ComposerActionIcon(stops = stops, stopping = model.decisions.stopping)
         }
     }
