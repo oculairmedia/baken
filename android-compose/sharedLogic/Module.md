@@ -373,6 +373,10 @@ Full App Server lists the host holds and reuses while the files they are built f
 
 The seam under each connection the JVM/Android node serves. `NodeConnectionWire` is what the node's protocol code reads frames from and writes frames to: an accepted Iroh QUIC connection or a carrier's node end. Auth, capability gates, the admin router, turns and the feed are the same code over either; a wire never interprets, rewrites or authenticates a frame, and its peer id is the identity the transport verified. Keep protocol handling in the node packages; this package holds only the transport seam.
 
+# Package ca.oculair.baken.data.controller.node.iroh.holder
+
+Tracks holder turns and ownership within the host lifecycle mutex without depending on transport framing.
+
 # Package ca.oculair.baken.data.controller.node.iroh
 
 JVM/Android Iroh controller hosting: authentication, pairing, viewer fanout and explicit admin-RPC handlers. Native App Server commands and read-only local storage are separate ownership tiers; sensitive workspace/plugin operations use dedicated handlers. Keep product UI and direct backend-file mutation outside protocol handling; add routes through [AdminRpcRoutes](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.node.iroh/-admin-rpc-routes/index.html) and inject trust/storage policy through [IrohAuthPolicy](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.node.iroh.auth/-iroh-auth-policy/index.html) and [PairedPeerStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.node.iroh/-paired-peer-store/index.html).
@@ -549,6 +553,10 @@ One Baken node composed from configuration and ports: the runtime controller ove
 
 The node carrier SPI and the one client stack on top of it. A carrier (`NodeCarrier`, `NodeLink`, `NodePeerLink`) moves node protocol frames on three lanes (control, push, one per admin_rpc call) between a shell and a node and reports the verified identity of the other end; it never authenticates or interprets frames. `NodeSession` speaks the node protocol over any carrier: auth and capability negotiation, control requests, admin_rpc and feed resume, with close as a detach. Contract: `docs/reference/contracts/node-carrier/node-carrier-v1.md`. No Iroh types and no in-process object references belong here.
 
+# Package ca.oculair.baken.data.node.carrier.turn
+
+Carrier-neutral holder turn requests and durable record exchange contracts for transferring chat history between devices.
+
 # Package ca.oculair.baken.data.node.control
 
 Shared requests, responses and failure details for the admin-only placement, adoption and move methods in `docs/reference/contracts/node/move-check-v1.md`. Treat a future gate or state as unknown. Never derive local execution permission from it.
@@ -556,6 +564,10 @@ Shared requests, responses and failure details for the admin-only placement, ado
 The execution picker's host binding (`ExecutionPickerSource`, `executionPickerSource`): a host publishes its core node and gets the picker factory of the open agent. The roster is the node's own membership stream with its own presence, placement is read when a picker starts being observed, after each membership, presence or replicated placement change (not on tip or lag alone) and once after each local move, and Move now is `CoreNodeHandle.moveAgent`, the placement-v1 §5 move; nothing polls. The holder's move targets (`MoveTargets`, the `node.move.targets` answer) decide who Move now is offered to: active members with `node.execute` and `store`, reachable by the holder's own presence; teleport probes are not read. A refused move keeps its code (`MoveRefusedException`) and blocks only that row until the epoch, membership heads or that member's presence change (`MoveRefusals`). A loopback node offers no move.
 
 Manual takeover and the failover setting (`node.agent.takeover`, `docs/reference/contracts/placement/placement-v1.md` P-45 and P-46): `CoreNodeHandle.takeOverAgent` takes an agent over by hand and lists the tool calls the old holder left unfinished, `failoverSetting` reads whether another device takes over by itself or only on request, and `TakeoverText` is the one set of plain words for both, so every host says the same thing. Strings and a model only; no screen is built here.
+
+# Package ca.oculair.baken.data.node.control.fetch
+
+Host-side return previews and requests for the current remote holder.
 
 # Package ca.oculair.baken.data.node.control.profile
 
@@ -738,6 +750,10 @@ Parent Agent-tool dispatch/return correlation keyed by tool-call identity. The r
 # Package ca.oculair.baken.data.runs
 
 Run-monitor controller state and run/step formatting. Sources provide execution records; inspection does not transfer ownership of the execution engine. Keep platform detail widgets outside run monitoring; hosts drive [RunMonitorController](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-monitor-controller/index.html) and consume [RunSummary](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-summary/index.html), [RunDetail](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-detail/index.html) and `RunFilter` values.
+
+# Package ca.oculair.baken.data.runtime.routing
+
+Runtime input dispatch boundary for turns owned by another node.
 
 # Package ca.oculair.baken.data.runtime
 
@@ -1579,3 +1595,7 @@ Resolves the active placement and connected holder for a managed question.
 # Package ca.oculair.baken.data.node.carrier.device
 
 Defines device enrollment and holder protocol operations independently of the transport binding.
+
+# Package ca.oculair.baken.data.controller.node.iroh.lifecycle
+
+Orders host connection generations and rejects stale lifecycle frames after a disconnect.

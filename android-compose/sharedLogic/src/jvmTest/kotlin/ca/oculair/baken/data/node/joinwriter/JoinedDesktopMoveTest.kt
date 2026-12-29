@@ -73,6 +73,12 @@ class JoinedDesktopMoveTest {
     }
 
     @Test
+    fun freshDesktopAnswersReadyBeforeLaunchingChild(): Unit = scenario {
+        seedHostAgent(agent)
+        assertFreshMoveReady()
+    }
+
+    @Test
     fun roundTripCheckpointsTheJoinedWriter(): Unit = scenario {
         moveToPc()
         write(1)
@@ -217,8 +223,11 @@ class JoinedDesktopMoveTest {
         }
     }
 
-    private class Rig(private val scope: CoroutineScope, private val dir: Path) {
-        val agent = AgentId("agent-joined-move")
+    internal class Rig(
+        private val scope: CoroutineScope,
+        private val dir: Path,
+        val agent: AgentId = AgentId("agent-joined-move"),
+    ) {
         private val key = ByteArray(32) { 7 }
         val hostId = CoreNodeId(nodeIdOfSecretKey(key))
         private val owner = DevicePins("ab".repeat(32), hostId.hex)
@@ -231,10 +240,8 @@ class JoinedDesktopMoveTest {
             private set
         private val library = File(System.getProperty("bakenCore.libraryDir"), System.mapLibraryName("baken_core"))
         private val home = Files.createDirectory(dir.resolve("pc"))
-        private val pkg = Files.createDirectory(dir.resolve("package")).toFile().apply {
-            resolve("package.json").writeText("""{"version":"1.2.3"}""")
-            resolve("lcp-patches.status").writeText("lcp-patches applied=1 skipped=0 ids_sha256=${"a".repeat(64)}")
-        }
+        private val installation = StagedJoinedFixture(dir.toFile())
+        private val pkg = installation.entry.parentFile
         val hostBackend = dir.resolve("host-backend").toFile().apply { mkdir() }
         val pcBackend = home.resolve(".baken-joined/backend").toFile()
         lateinit var host: CoreNodeHandle
@@ -308,7 +315,7 @@ class JoinedDesktopMoveTest {
 
         private suspend fun startDesktop() {
             desktop = JoinedDesktop(checkNotNull(root), pkg, ::launch, peer, loopback = true)
-            val bindings = bindings(pcBackend)
+            val bindings = installation.bundle(checkNotNull(root)).bindings(scope)
             registry = bindings.turns
             pc = desktop.start(scope, device, bindings, library)
             desktop.onActive()
@@ -360,6 +367,13 @@ class JoinedDesktopMoveTest {
             memory.resolve("fixture.md").writeText("fixture")
             host.createAgent(agent)
             eventually { pc.placement(agent)?.holderNodeId == hostId.hex }
+        }
+
+        suspend fun assertFreshMoveReady() {
+            assertFalse(desktop.snapshot().childRunning)
+            val targets = listOf(CoreNodeId(device.pins.core))
+            eventually { host.moveCheck(agent, targets).single().let { it.answered && it.reason == null } }
+            assertFalse(desktop.snapshot().childRunning)
         }
 
         suspend fun moveToPreparedPc(agent: AgentId = this.agent) {
@@ -421,7 +435,7 @@ class JoinedDesktopMoveTest {
                 hostCheckpoint?.let {
                     it.entered.complete(Unit)
                     it.release.await()
-                    throw HostException.Failed("fixture: target restarted before seal")
+                    if (it.refuse) throw HostException.Failed("fixture: target restarted before seal")
                 }
                 stop(agent)
             }
@@ -462,7 +476,7 @@ class JoinedDesktopMoveTest {
         }
     }
 
-    private class CheckpointBarrier {
+    internal class CheckpointBarrier(val refuse: Boolean = true) {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
     }

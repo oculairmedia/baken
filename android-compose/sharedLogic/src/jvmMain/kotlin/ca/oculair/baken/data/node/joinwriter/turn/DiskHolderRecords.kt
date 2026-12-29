@@ -1,0 +1,218 @@
+package ca.oculair.baken.data.node.joinwriter.turn
+
+import ca.oculair.baken.data.controller.node.iroh.AtomicJsonFile
+import ca.oculair.baken.data.controller.node.iroh.deltaEndsRun
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.RequestId
+import ca.oculair.baken.data.node.carrier.turn.HolderRecord
+import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
+import ca.oculair.baken.data.node.carrier.turn.HolderRecordSource
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+
+internal class HolderRecordCapacity : IllegalStateException("holder record capacity reached")
+
+internal class DiskHolderRecords(
+    private val file: Path,
+    private val maxBytes: Long = 32L * 1024 * 1024,
+    private val closedLimit: Int = 1024,
+) : HolderRecordSource {
+    private val states = mutableMapOf<HolderRecordKey, HolderRecordState>()
+    internal var appendForces = 0L
+        private set
+    internal val revision = MutableStateFlow(0L)
+    private val refused = mutableSetOf<HolderRecordKey>()
+    private var size = 0L
+    private var reserved = 0L
+
+    private val storage = RecordFile()
+
+    init {
+        storage.recover()
+        states.forEach { (key, state) ->
+            val terminalTurns = state.records.filterIsInstance<HolderRecord.Delta>().filter { hasTerminal(it.json) }.map { it.turn }.toSet()
+            state.open.keys.toList().forEach { close(key, it, it in terminalTurns) }
+        }
+    }
+
+    @Synchronized
+    fun begin(key: HolderRecordKey, turn: RequestId) {
+        val state = states.getOrPut(key, { HolderRecordState(closedLimit) })
+        check(turn !in state.closed && turn !in state.open)
+        val marker = HolderRecordRow.start(key, turn)
+        val room = marker.closure(Long.MAX_VALUE, false).line().size.toLong()
+        storage.persist(marker, room)
+        state.open[turn] = room
+        reserved += room
+    }
+
+    @Synchronized
+    override fun append(key: HolderRecordKey, turn: RequestId, json: String): HolderRecord {
+        val state = states.getOrPut(key, { HolderRecordState(closedLimit) })
+        if (turn !in state.open) begin(key, turn)
+        val row = HolderRecordRow.delta(key, turn, state.next, json)
+        storage.persist(row)
+        return state.add(row).also { changed() }
+    }
+
+    @Synchronized
+    override fun close(key: HolderRecordKey, turn: RequestId, terminalObserved: Boolean): HolderRecord {
+        val state = states.getOrPut(key, { HolderRecordState(closedLimit) })
+        state.closed[turn]?.let { return it }
+        val row = HolderRecordRow.start(key, turn).closure(state.next, terminalObserved)
+        val room = state.open[turn] ?: 0L
+        storage.persist(row, -room)
+        reserved -= room
+        state.open.remove(turn)
+        return state.add(row).also { changed() }
+    }
+
+    @Synchronized
+    override fun after(key: HolderRecordKey, seq: Long, limit: Int): List<HolderRecord> {
+        require(limit >= 0)
+        return states[key]?.records?.asSequence()?.filter { it.seq > seq }?.take(limit)?.toList().orEmpty()
+    }
+
+    @Synchronized
+    override fun acknowledged(key: HolderRecordKey, seq: Long) {
+        val state = states[key] ?: return
+        if (seq <= state.watermark) return
+        require(seq < state.next)
+        val marker = HolderRecordRow.watermark(key, seq).copy(advance = true)
+        val bytes = marker.line().size.toLong()
+        try {
+            storage.persist(marker)
+        } catch (_: HolderRecordCapacity) {
+            storage.compact(key, seq)
+            state.acknowledge(key, seq, 0)
+            states.values.forEach { it.resetGarbage() }
+            changed()
+            return
+        }
+        state.acknowledge(key, seq, bytes)
+        if (states.values.sumOf { it.garbageBytes } > size / 2) storage.compact()
+        changed()
+    }
+
+    @Synchronized
+    fun acceptCommit(key: HolderRecordKey, seq: Long): Boolean {
+        val state = states[key] ?: return seq == 0L
+        if (seq >= state.next) return false
+        acknowledged(key, seq)
+        return true
+    }
+
+    @Synchronized
+    fun pendingKeys(): List<HolderRecordKey> = states.keys.filter { it !in refused && states.getValue(it).records.isNotEmpty() }
+
+    @Synchronized
+    fun refuse(key: HolderRecordKey): Boolean = refused.add(key)
+
+    private fun changed() { revision.value++ }
+
+    @Synchronized
+    private fun commitProgress(agent: AgentId): CommitProgress {
+        val belonging = states.filterKeys { it.agent == agent }.values
+        return CommitProgress(
+            belonging.sumOf { it.watermark },
+            belonging.none { it.open.isNotEmpty() || it.records.isNotEmpty() },
+        )
+    }
+
+    suspend fun awaitCommitted(agent: AgentId, timeoutMs: Long, idleMs: Long = COMMIT_IDLE_MS): Boolean {
+        if (commitProgress(agent).settled) return true
+        return withTimeoutOrNull(timeoutMs) { awaitProgress(agent, idleMs) } ?: false
+    }
+
+    private suspend fun awaitProgress(agent: AgentId, idleMs: Long): Boolean {
+        var current = commitProgress(agent)
+        while (!current.settled) {
+            val previous = current
+            withTimeoutOrNull(idleMs) {
+                revision.first {
+                    current = commitProgress(agent)
+                    current.settled || current.watermark > previous.watermark
+                }
+            } ?: return false
+        }
+        return true
+    }
+
+    @Synchronized
+    fun retireBefore(agent: AgentId, epoch: ULong) {
+        val retired = states.filter { (key, state) ->
+            key.agent == agent && key.epoch < epoch && state.open.isEmpty() && state.records.isEmpty()
+        }.keys
+        if (retired.isEmpty()) return
+        storage.compact(excluding = retired)
+        states.keys.removeAll(retired)
+    }
+
+    internal var compactions = 0
+        private set
+
+    private inner class RecordFile {
+        fun compact(advancing: HolderRecordKey? = null, watermark: Long = 0, excluding: Set<HolderRecordKey> = emptySet()) {
+            val text = buildString {
+                states.forEach { (key, state) ->
+                    if (key in excluding) return@forEach
+                    val floor = if (key == advancing) watermark else state.watermark
+                    state.compacted(key, floor).forEach { append(it.line().decodeToString()) }
+                }
+            }
+            AtomicJsonFile.write(file, text, requireAtomic = true)
+            size = text.encodeToByteArray().size.toLong()
+            states.values.forEach { it.resetGarbage() }
+            compactions++
+        }
+
+        fun persist(row: HolderRecordRow, reservation: Long = 0) {
+            val bytes = row.line()
+            if (size + bytes.size + reserved + reservation > maxBytes) throw HolderRecordCapacity()
+            val fresh = Files.notExists(file)
+            FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
+                channel.position(size)
+                val buffer = ByteBuffer.wrap(bytes)
+                while (buffer.hasRemaining()) channel.write(buffer)
+                channel.force(true)
+                appendForces++
+            }
+            if (fresh && AtomicJsonFile.directorySyncSupported) AtomicJsonFile.syncDirectory(file.toAbsolutePath().parent)
+            size += bytes.size
+        }
+
+        fun recover() {
+            if (Files.notExists(file)) return
+            check(Files.size(file) <= maxBytes)
+            val bytes = Files.readAllBytes(file)
+            val end = bytes.indexOfLast { it == '\n'.code.toByte() } + 1
+            bytes.decodeToString(endIndex = end, throwOnInvalidSequence = true).lineSequence().filter(String::isNotEmpty).forEach {
+                val row = Json.decodeFromString<HolderRecordRow>(it)
+                val state = states.getOrPut(row.key(), { HolderRecordState(closedLimit) })
+                reserved += state.recover(row)
+            }
+            if (end != bytes.size) FileChannel.open(file, StandardOpenOption.WRITE).use { it.truncate(end.toLong()).force(true) }
+            size = end.toLong()
+        }
+    }
+
+}
+
+internal fun HolderRecordRow.line(): ByteArray = (Json.encodeToString(this) + "\n").encodeToByteArray()
+
+private fun hasTerminal(json: String): Boolean {
+    val body = runCatching { Json.parseToJsonElement(json) }.getOrNull() as? JsonObject ?: return false
+    return deltaEndsRun(body)
+}
+
+private data class CommitProgress(val watermark: Long, val settled: Boolean)
+internal const val COMMIT_IDLE_MS = 10_000L

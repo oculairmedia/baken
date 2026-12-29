@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.controller.node.iroh.ingress.InputAdmission
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RunId
@@ -148,6 +149,9 @@ class NodeTurnHost internal constructor(
      * here is served even while draining or [placementRefused] (the core's gate is closed, as while the agent moves);
      * a new input then gets 0 (draining) or 3 (refused by placement).
      */
+    internal var holderEnd: ((AppServerRuntimeScope, String) -> Boolean?)? = null
+    internal var remoteInput: RemoteInputDispatcher? = null
+
     internal fun admitInput(
         admission: InputAdmission,
         placementRefused: Boolean = false,
@@ -234,7 +238,9 @@ class NodeTurnHost internal constructor(
     internal fun clientSent(conversation: ConversationId, clientMessageIds: Collection<String>): Boolean =
         clientTurns[conversation]?.any { it.clientMessageId in clientMessageIds } == true
 
-    internal val lifecycle = HostLifecycle(scope, observerWrites) { runtime ->
+    internal val lifecycle = HostLifecycle(scope, observerWrites, heldAway = {
+        placementRefusal(AgentId(it.agentId))?.namesAnotherHolder() == true
+    }) { runtime ->
         clientTurns[ConversationId(runtime.conversationId)].orEmpty()
             .filter { it.agentId.value == runtime.agentId }
     }

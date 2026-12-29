@@ -37,3 +37,12 @@ internal class JoinedTurnInbox(runtime: AppServerRuntimeScope) : AutoCloseable {
 
     override fun close() = frames.cancel()
 }
+
+internal suspend fun JoinedTurnInbox.nextRecorded(recording: JoinedRecordTurn):
+    ChannelResult<AppServerReceivedFrame> {
+    while (true) {
+        recording.flushDue()
+        val wait = recording.waitMs() ?: return next()
+        nextBefore(wait)?.let { return it }
+    }
+}

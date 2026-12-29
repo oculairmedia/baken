@@ -1,6 +1,10 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
 import ca.oculair.baken.data.controller.AppServerController
+import ca.oculair.baken.data.controller.node.iroh.lifecycle.ConnectionGeneration
+import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycle
+import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.controller.AppServerControllerState
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.MessageId
@@ -26,8 +30,46 @@ import kotlinx.serialization.json.JsonObject
 internal class HostLifecycle(
     private val scope: CoroutineScope,
     private val writes: ObserverWriteQueue,
+    private val heldAway: suspend (AppServerRuntimeScope) -> Boolean = { false },
     private val initiators: (AppServerRuntimeScope) -> List<NodeTurn> = { emptyList() },
 ) {
+    /** Reads durable holder state lazily when a phone follows a conversation after restart. */
+    var openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn> = { emptyList() }
+    private val remote = HolderLifecycle<AppServerRuntimeScope>()
+
+    suspend fun holderAccepted(
+        input: AppServerCommand.Input,
+        endOf: (AppServerRuntimeScope, String) -> Boolean?,
+        enqueueReply: () -> Unit,
+    ) = lock.withLock {
+        val turn = input.holderLifecycleTurn() ?: return@withLock enqueueReply()
+        val key = input.runtime.copy(actingUserId = null)
+        if (!remote.start(key, turn)) return@withLock enqueueReply()
+        syncing.remove(key)?.cancel()
+        leases.remove(key)
+        awaitingEnd.remove(key)
+        if (remote.active(key) == turn) publish(key, turn.running())
+        enqueueReply()
+        settleHolder(key, endOf)
+    }
+
+    val holderChanged: suspend (AppServerRuntimeScope, (AppServerRuntimeScope, String) -> Boolean?) -> Unit = { key, endOf ->
+        lock.withLock { settleHolder(key, endOf) }
+    }
+
+    val localInput: suspend (AppServerRuntimeScope) -> Unit = { runtime ->
+        val key = runtime.copy(actingUserId = null)
+        lock.withLock { if (remote.remove(key)) invalidate(key) }
+    }
+
+    private val settleHolder: suspend (AppServerRuntimeScope, (AppServerRuntimeScope, String) -> Boolean?) -> Unit = { key, endOf ->
+        remote.drain(key, endOf) { turn, end ->
+            publish(key, turn.ended(key, end))
+            state[key] = IDLE
+            remote.active(key)?.let { publish(key, it.running()) }
+        }
+    }
+
     private val lock = Mutex()
     private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
     private val tails = mutableMapOf<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>()
@@ -39,9 +81,7 @@ internal class HostLifecycle(
     private val awaitingEnd = mutableMapOf<AppServerRuntimeScope, LifecycleLease>()
     private val syncing = mutableMapOf<AppServerRuntimeScope, CompletableDeferred<Unit>>()
     private val retry = mutableSetOf<AppServerRuntimeScope>()
-    private var disconnected = false
-    private var failedGeneration = Long.MIN_VALUE
-    private var generation: Long? = null
+    private val connection = ConnectionGeneration()
     var requestSync: (suspend (AppServerRuntimeScope) -> Unit)? = null
     val refresh: suspend (AppServerRuntimeScope) -> Boolean = { key ->
         lock.withLock {
@@ -57,9 +97,11 @@ internal class HostLifecycle(
             source.state.collect { status ->
                 lock.withLock {
                     if (status == AppServerControllerState.Connected) {
-                        disconnected = false
+                        connection.disconnected = false
                         refreshFollowed()
-                    } else resetDisconnected((status as? AppServerControllerState.Disconnected)?.failedGeneration)
+                    } else if (connection.failed((status as? AppServerControllerState.Disconnected)?.failedGeneration)) {
+                        reset(false)
+                    }
                 }
             }
         }
@@ -85,9 +127,13 @@ internal class HostLifecycle(
         }
     }
 
-    private fun replay(conversation: ConversationId, viewer: ViewerHandle, agent: String?): Boolean {
+    private suspend fun replay(conversation: ConversationId, viewer: ViewerHandle, agent: String?): Boolean {
         val key = agent?.let { AppServerRuntimeScope(it, conversation.value) }
             ?: state.keys.singleOrNull { it.conversationId == conversation.value } ?: return false
+        if (key !in state && heldAway(key)) {
+            openHolders(key).forEach { remote.start(key, it) }
+            state[key] = remote.active(key)?.running() ?: IDLE
+        }
         val fields = state.getOrPut(key) { UNKNOWN }
         send(viewer, key, fields)
         if (fields == UNKNOWN) sync(key)
@@ -100,8 +146,9 @@ internal class HostLifecycle(
         target: TurnFanoutDelivery,
         accepted: (AppServerTurnId?) -> Unit = {},
     ): Boolean = lock.withLock {
-        if (!advance(received.connectionGeneration)) return@withLock false
+        if (!connection.advance(received.connectionGeneration) { reset(true) }) return@withLock false
         delivery = target
+        if (heldAway(key)) return@withLock !received.frame.isLifecycle()
         val frame = received.frame
         if (frame !is AppServerInboundFrame.UpdateLoopStatus && retry.remove(key)) sync(key)
         // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
@@ -130,39 +177,23 @@ internal class HostLifecycle(
         return lock.holdLifecycle(key, holders, tails) { lifecycleHolder(knownTurn(key), input) }
     }
 
-    private suspend fun advance(next: Long?): Boolean {
-        if (next == null) return !disconnected
-        val previous = generation
-        if (!next.followsGeneration(previous, failedGeneration)) return false
-        disconnected = false
-        generation = next
-        if (advancesWithoutDisconnect(reconnecting, previous, next)) reset(true)
-        reconnecting = false
-        return true
-    }
-
-    private var reconnecting = false
-    suspend fun disconnected() = lock.withLock { resetDisconnected(generation) }
-
-    private suspend fun resetDisconnected(failed: Long?) {
-        if (failed != null) failedGeneration = maxOf(failedGeneration, failed)
-        if (failed == null || (generation ?: failed) <= failed) reset(false)
+    suspend fun disconnected() = lock.withLock {
+        if (connection.failed()) reset(false)
     }
 
     private suspend fun reset(refresh: Boolean) {
         // Drain accepted work before invalidating the state it published.
-        disconnected = true
+        connection.disconnected = true
         wave.cancel()
         holders.keys.toList().forEach { tails.drainHeld(it, holders) }
-        disconnected = !refresh
-        reconnecting = !refresh
+        connection.disconnected = !refresh
         wave = SupervisorJob(scope.coroutineContext[Job])
         leases.clear()
         awaitingEnd.clear()
         syncing.values.forEach { it.cancel() }
         syncing.clear()
         retry.clear()
-        state.keys.toList().forEach { publish(it, UNKNOWN) }
+        state.keys.filterNot { heldAway(it) }.forEach { publish(it, UNKNOWN) }
         if (refresh) refreshFollowed()
     }
 
@@ -230,9 +261,10 @@ internal class HostLifecycle(
         sync(key)
     }
 
-    private fun sync(key: AppServerRuntimeScope) {
+    private suspend fun sync(key: AppServerRuntimeScope) {
         val source = requestSync ?: return
-        if (key in syncing || disconnected) return
+        if (key in syncing || connection.disconnected) return
+        if (heldAway(key)) return
         val answer = CompletableDeferred<Unit>()
         syncing[key] = answer
         scope.launch(wave) {
@@ -267,6 +299,3 @@ internal class HostLifecycle(
         (viewers - owners).forEach { writes.lifecycleFrame(it, key, fields, delivery) }
     }
 }
-
-private fun advancesWithoutDisconnect(reconnecting: Boolean, previous: Long?, next: Long): Boolean =
-    !reconnecting && previous != null && next > previous
