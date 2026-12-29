@@ -66470,18 +66470,6 @@ final class ca.oculair.baken.ui.ambient/VisibleAssistantStreamPulseState { // ca
     final fun toString(): kotlin/String // ca.oculair.baken.ui.ambient/VisibleAssistantStreamPulseState.toString|toString(){}[0]
 }
 
-final class ca.oculair.baken.ui.chat.render.appcontext/AppContextSend { // ca.oculair.baken.ui.chat.render.appcontext/AppContextSend|null[0]
-    constructor <init>(kotlin/String, kotlin/Function0<kotlin/Unit>) // ca.oculair.baken.ui.chat.render.appcontext/AppContextSend.<init>|<init>(kotlin.String;kotlin.Function0<kotlin.Unit>){}[0]
-
-    final fun sent(kotlin/String) // ca.oculair.baken.ui.chat.render.appcontext/AppContextSend.sent|sent(kotlin.String){}[0]
-    final fun wire(kotlin/String): kotlin/String // ca.oculair.baken.ui.chat.render.appcontext/AppContextSend.wire|wire(kotlin.String){}[0]
-
-    final object Companion { // ca.oculair.baken.ui.chat.render.appcontext/AppContextSend.Companion|null[0]
-        final val None // ca.oculair.baken.ui.chat.render.appcontext/AppContextSend.Companion.None|{}None[0]
-            final fun <get-None>(): ca.oculair.baken.ui.chat.render.appcontext/AppContextSend // ca.oculair.baken.ui.chat.render.appcontext/AppContextSend.Companion.None.<get-None>|<get-None>(){}[0]
-    }
-}
-
 final class ca.oculair.baken.ui.chat.render/A2uiActionSnackbarUi { // ca.oculair.baken.ui.chat.render/A2uiActionSnackbarUi|null[0]
     constructor <init>(kotlin/Long, kotlin/String, kotlin/String? = ..., ca.oculair.baken.ui.chat.render/ChatSnackbarDuration = ..., ca.oculair.baken.data.a2ui/A2uiAction? = ...) // ca.oculair.baken.ui.chat.render/A2uiActionSnackbarUi.<init>|<init>(kotlin.Long;kotlin.String;kotlin.String?;ca.oculair.baken.ui.chat.render.ChatSnackbarDuration;ca.oculair.baken.data.a2ui.A2uiAction?){}[0]
 
@@ -66505,6 +66493,18 @@ final class ca.oculair.baken.ui.chat.render/A2uiActionSnackbarUi { // ca.oculair
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.ui.chat.render/A2uiActionSnackbarUi.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.ui.chat.render/A2uiActionSnackbarUi.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.ui.chat.render/A2uiActionSnackbarUi.toString|toString(){}[0]
+}
+
+final class ca.oculair.baken.ui.chat.render/AppContextSend { // ca.oculair.baken.ui.chat.render/AppContextSend|null[0]
+    constructor <init>(kotlin/String, kotlin/Function0<kotlin/Unit>) // ca.oculair.baken.ui.chat.render/AppContextSend.<init>|<init>(kotlin.String;kotlin.Function0<kotlin.Unit>){}[0]
+
+    final fun sent(kotlin/String) // ca.oculair.baken.ui.chat.render/AppContextSend.sent|sent(kotlin.String){}[0]
+    final fun wire(kotlin/String): kotlin/String // ca.oculair.baken.ui.chat.render/AppContextSend.wire|wire(kotlin.String){}[0]
+
+    final object Companion { // ca.oculair.baken.ui.chat.render/AppContextSend.Companion|null[0]
+        final val None // ca.oculair.baken.ui.chat.render/AppContextSend.Companion.None|{}None[0]
+            final fun <get-None>(): ca.oculair.baken.ui.chat.render/AppContextSend // ca.oculair.baken.ui.chat.render/AppContextSend.Companion.None.<get-None>|<get-None>(){}[0]
+    }
 }
 
 final class ca.oculair.baken.ui.chat.render/AppSelection { // ca.oculair.baken.ui.chat.render/AppSelection|null[0]

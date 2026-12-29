@@ -71866,6 +71866,17 @@ public final class ca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/ui/chat/render/AppContextSend {
+	public static final field Companion Lca/oculair/baken/ui/chat/render/AppContextSend$Companion;
+	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public final fun sent (Ljava/lang/String;)V
+	public final fun wire (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/ui/chat/render/AppContextSend$Companion {
+	public final fun getNone ()Lca/oculair/baken/ui/chat/render/AppContextSend;
+}
+
 public final class ca/oculair/baken/ui/chat/render/AppSelection {
 	public static final field Companion Lca/oculair/baken/ui/chat/render/AppSelection$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
@@ -72318,17 +72329,6 @@ public final class ca/oculair/baken/ui/chat/render/ToolOutputConstantsKt {
 	public static final field ToolOutputMaxHighlightSpans I
 	public static final field ToolOutputMaxRenderedChars I
 	public static final field ToolOutputMaxRenderedLines I
-}
-
-public final class ca/oculair/baken/ui/chat/render/appcontext/AppContextSend {
-	public static final field Companion Lca/oculair/baken/ui/chat/render/appcontext/AppContextSend$Companion;
-	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
-	public final fun sent (Ljava/lang/String;)V
-	public final fun wire (Ljava/lang/String;)Ljava/lang/String;
-}
-
-public final class ca/oculair/baken/ui/chat/render/appcontext/AppContextSend$Companion {
-	public final fun getNone ()Lca/oculair/baken/ui/chat/render/appcontext/AppContextSend;
 }
 
 public final class ca/oculair/baken/ui/chat/session/A2uiSnackbarId {
