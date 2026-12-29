@@ -97,7 +97,14 @@ internal object ShellLayoutReceipts {
     /**
      * What [changes] did, a lane at a time: "Home: reordered; Side menu: removed New chat".
      */
-    fun summary(changes: List<ShellLayoutLaneChange>): String = changes.joinToString("; ") { change ->
+    fun summary(changes: List<ShellLayoutLaneChange>): String {
+        val removed = changes.flatMap { it.before - it.after.toSet() }.firstOrNull { it.view == ShellViews.APP }
+        val added = changes.flatMap { it.after - it.before.toSet() }.firstOrNull { it.view == ShellViews.APP }
+        val details = changes.joinToString("; ", transform = ::laneSummary)
+        return if (removed != null && added != null && removed != added) "Replaced app; $details" else details
+    }
+
+    private fun laneSummary(change: ShellLayoutLaneChange): String {
         val label = ShellLayoutCatalog.lane(change.lane)?.label ?: change.lane
         val removed = change.before - change.after.toSet()
         val added = change.after - change.before.toSet()
@@ -107,7 +114,7 @@ internal object ShellLayoutReceipts {
             removed.takeIf { it.isNotEmpty() }?.let { "removed ${names(change.lane, it)}" },
             "reordered".takeIf { kept != change.after.filter { it in change.before } },
         )
-        "$label: ${parts.joinToString(", ")}"
+        return "$label: ${parts.joinToString(", ")}"
     }
 
     private fun names(lane: String, slots: List<ModuleSlot>): String = slots.joinToString { slot ->

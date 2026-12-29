@@ -3,7 +3,15 @@ package ca.oculair.baken.ui.chat.surface
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.InputChip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import ca.oculair.baken.ui.icons.LettaIcons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -42,7 +50,14 @@ internal fun PointerCanvasFrame(app: Boolean, content: @Composable (Modifier) ->
 @Composable
 internal fun AppContextChip(state: AppSelectionState?) {
     val selection = state?.selection ?: return
-    InputChip(selected = false, onClick = state::clear, label = { Text("Remove app context: ${selection.title}") })
+    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(selection.title, modifier = Modifier.weight(1f, fill = false), maxLines = 1)
+            IconButton(onClick = state::clear, modifier = Modifier.size(32.dp)) {
+                Icon(LettaIcons.Close, contentDescription = "Don't include ${selection.title}", modifier = Modifier.size(14.dp))
+            }
+        }
+    }
 }
 
 @Composable

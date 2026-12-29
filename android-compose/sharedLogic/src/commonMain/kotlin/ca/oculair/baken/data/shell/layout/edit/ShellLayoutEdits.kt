@@ -96,12 +96,28 @@ private class Draft(private var base: ShellLayoutConfig) {
 
     private fun add(op: ShellLayoutOp.Add): List<Problem> {
         val spec = ShellLayoutCatalog.lane(op.lane) ?: return listOf(unknownLane(op.lane))
+        if (op.slot.view == ShellViews.APP) return addApp(spec, op)
         val current = slots(spec)
         val problem = slotProblem(spec, op.slot)
             ?: duplicate(op.slot, spec).takeIf { op.slot in current }
             ?: elsewhere(spec, op.slot)
             ?: indexProblem(op.index, current)
         return applied(problem) { write(spec, current.inserted(op.slot, op.index)) }
+    }
+
+    private fun addApp(spec: ShellLayoutLaneSpec, op: ShellLayoutOp.Add): List<Problem> {
+        val current = slots(spec)
+        val existingIndex = current.indexOfFirst { it.view == ShellViews.APP }
+        val index = op.index ?: existingIndex.takeIf { it >= 0 }
+        val problem = slotProblem(spec, op.slot) ?: indexProblem(index, current)
+        return applied(problem) {
+            ShellLayoutCatalog.lanes.forEach { lane ->
+                val old = slots(lane)
+                val remaining = old.filterNot { it.view == ShellViews.APP }
+                if (lane == spec) write(lane, remaining.inserted(op.slot, index?.coerceAtMost(remaining.size)))
+                else if (old != remaining) write(lane, remaining)
+            }
+        }
     }
 
     private fun remove(op: ShellLayoutOp.Remove): List<Problem> {

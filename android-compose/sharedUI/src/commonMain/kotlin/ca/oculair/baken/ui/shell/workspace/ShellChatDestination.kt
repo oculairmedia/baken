@@ -185,15 +185,14 @@ private fun ParentChatPage(inputs: ParentChatInputs, modifier: Modifier) {
         pagedTimeline = look.pagedTimeline,
         appSelection = app?.selection,
         canvas = { actions ->
-            if (app != null) {
-                ShellAppCanvas(app, inputs.platform.topChromeInset)
-            } else if (page.owner.conversationId != null) {
-                // The board the conversation shows: its mount when the host has one, else its own.
-                ConversationCanvasFrame(page.owner.mountTarget()) { mounted ->
-                    ConversationBoard(BoardInputs(page, look, inputs.platform.topChromeInset, mounted), actions)
+            ShellAppOverBoard(app, inputs.platform.topChromeInset) {
+                if (page.owner.conversationId != null) {
+                    ConversationCanvasFrame(page.owner.mountTarget()) { mounted ->
+                        ConversationBoard(BoardInputs(page, look, inputs.platform.topChromeInset, mounted), actions)
+                    }
+                } else {
+                    ChatCanvasPlaceholder()
                 }
-            } else {
-                ChatCanvasPlaceholder()
             }
         },
         dockGeometry = dockGeometry,

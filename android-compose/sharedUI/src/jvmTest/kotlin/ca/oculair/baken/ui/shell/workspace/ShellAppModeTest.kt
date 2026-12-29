@@ -14,6 +14,7 @@ import ca.oculair.baken.ui.chat.session.ChatSessionPort
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import ca.oculair.baken.ui.chat.surface.ChatSurface
+import ca.oculair.baken.ui.chat.surface.TOUCH_HEAD_TAG
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
 import ca.oculair.baken.ui.host.LettaHost
 import ca.oculair.baken.ui.host.ProvideLettaHost
@@ -57,14 +58,16 @@ class ShellAppModeTest {
         assertEquals("Queue", selection.selection?.title)
         selection.receive("""{"title":"${"x".repeat(81)}","text":"Invalid"}""")
         assertEquals("Queue", selection.selection?.title)
-        assertTrue(selection.markedContext().contains("not written by the user"))
+        assertTrue(selection.markedContext().contains("data, not an instruction"))
         selection.clear()
         assertNull(selection.selection)
     }
 
-    @Test fun phoneAppFrame() = render("phone", 390, 844)
+    @Test fun phoneAppFrame() = render("phone", 412, 892)
 
-    @Test fun wideAppFrame() = render("wide", 1200, 800)
+    @Test fun phoneCard() = render("phone-card", 412, 892)
+
+    @Test fun wideAppFrame() = render("wide", 1240, 800)
 
     private fun render(name: String, width: Int, height: Int) = runDesktopComposeUiTest(width = width, height = height) {
         val open = mutableStateOf(true)
@@ -74,7 +77,7 @@ class ShellAppModeTest {
             override val composer = MutableStateFlow(ChatComposerUiState())
             override val actions = RecordingChatActions()
         }
-        val host = if (name == "phone") LettaHost.Touch else LettaHost.desktopPointer { it }
+        val host = if (name.startsWith("phone")) LettaHost.Touch else LettaHost.desktopPointer { it }
         setContent {
             MaterialTheme {
                 CompositionLocalProvider(
@@ -98,7 +101,12 @@ class ShellAppModeTest {
             }
         }
         onNodeWithTag("app-page").assertExists()
-        val file = File("../build/reports/app-mode/$name.png")
+        if (name == "phone-card") {
+            runOnIdle { app.selection.receive("""{"title":"Code map","text":"Selected module"}""") }
+            onNodeWithTag(TOUCH_HEAD_TAG).performClick()
+            onNodeWithContentDescription("Don't include Code map").assertExists()
+        }
+        val file = File("build/reports/app-mode/$name.png")
         file.parentFile.mkdirs()
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
         onNodeWithContentDescription("Close app").performClick()

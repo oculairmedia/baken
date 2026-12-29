@@ -1,15 +1,25 @@
 package ca.oculair.baken.ui.shell.workspace
 
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import ca.oculair.baken.ui.chat.surface.LocalChatCanvasOnBoard
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -69,7 +79,7 @@ fun rememberShellApp(): ShellApp? {
 
 @Composable
 fun ShellAppCanvas(app: ShellApp, topInset: Dp) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val url = app.url
         if (url != null && LocalBrowserSupport.current()) {
             if (constraints.maxHeight > 0 && constraints.maxWidth > 0) {
@@ -80,8 +90,25 @@ fun ShellAppCanvas(app: ShellApp, topInset: Dp) {
         } else {
             LettaInlineNotice(notice = LettaNotice("Browser unavailable"), modifier = Modifier.padding(top = topInset))
         }
-        FilledTonalIconButton(onClick = app.close, modifier = Modifier.align(Alignment.TopEnd).padding(top = topInset)) {
+        FilledTonalIconButton(
+            onClick = app.close,
+            modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = topInset, end = 8.dp),
+        ) {
             Icon(LettaIcons.Close, contentDescription = "Close app")
         }
+    }
+}
+
+/** Keep the conversation board mounted while the app covers it. */
+@Composable
+fun ShellAppOverBoard(app: ShellApp?, topInset: Dp, board: @Composable () -> Unit) {
+    val boardVisible = app == null && LocalChatCanvasOnBoard.current
+    Box(Modifier.fillMaxSize()) {
+        val boardModifier = if (app == null) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}
+        Box(Modifier.fillMaxSize().then(boardModifier)) {
+            CompositionLocalProvider(LocalChatCanvasOnBoard provides boardVisible, content = board)
+        }
+        if (app != null) ShellAppCanvas(app, topInset)
     }
 }

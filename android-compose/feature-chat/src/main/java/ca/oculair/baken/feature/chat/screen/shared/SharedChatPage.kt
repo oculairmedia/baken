@@ -46,7 +46,7 @@ import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import ca.oculair.baken.ui.chat.surface.ChatCanvasActions
 import ca.oculair.baken.ui.chat.surface.ChatImageActions
 import ca.oculair.baken.ui.chat.surface.ChatSurface
-import ca.oculair.baken.ui.shell.workspace.ShellAppCanvas
+import ca.oculair.baken.ui.shell.workspace.ShellAppOverBoard
 import ca.oculair.baken.ui.shell.workspace.rememberShellApp
 import ca.oculair.baken.ui.chat.surface.ChatSurfaceAppearance
 import ca.oculair.baken.ui.chat.surface.ChatSurfacePlatform
@@ -178,11 +178,10 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
         report = params.onHostHeaderHiddenChange,
         headerHidden = (app != null || hasCanvasSlot) && presentation.mode != ChatSurfaceMode.FullScreen,
     )
-    val canvas: (@Composable (ChatCanvasActions) -> Unit)? = if (app != null) {
-        { ShellAppCanvas(app, params.topChromeInset) }
-    } else {
-        canvasContent(canvasSlot, target, params.topChromeInset)
-    }
+    val boardCanvas = canvasContent(canvasSlot, target, params.topChromeInset)
+    val canvas: (@Composable (ChatCanvasActions) -> Unit)? = if (app != null || boardCanvas != null) {
+        { actions -> ShellAppOverBoard(app, params.topChromeInset) { boardCanvas?.invoke(actions) } }
+    } else null
     val appearance = rememberSharedChatAppearance(params, rememberSharedChatDisplayOptions())
     val platform = rememberAndroidChatSurfacePlatform(
         pageBackground = params.pageBackground,
