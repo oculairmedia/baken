@@ -1,4 +1,6 @@
-package ca.oculair.baken.data.plugin.app
+package ca.oculair.baken.data.plugin.tools
+
+import ca.oculair.baken.data.plugin.app.AppPackage
 
 import ca.oculair.baken.data.controller.capability.Capability
 import ca.oculair.baken.data.controller.extras.ExternalToolCaller
@@ -17,7 +19,7 @@ import kotlinx.serialization.json.jsonObject
 class BakenApps(private val host: PluginHostRuntime, private val trusted: Set<String>) : HostExternalTool {
     override val name = "baken_apps"
     override val capability = Capability.ImageHydration
-    override val description = "List, install/update, remove or undo a app. Supply pages/index.html and optional pages/name.js, 2 MiB total."
+    override val description = "List, install/update, remove or undo an app. Supply pages/index.html and optional pages/name.js, 2 MiB total."
     override val inputSchema = Json.parseToJsonElement(
         """{"type":"object","additionalProperties":false,"required":["action"],"properties":{
         "action":{"type":"string","enum":["list","install","remove","undo"]},"id":{"type":"string","pattern":"^[a-z0-9]{1,40}$"},
@@ -25,7 +27,7 @@ class BakenApps(private val host: PluginHostRuntime, private val trusted: Set<St
         "permissions":{"type":"array","maxItems":0}}}""",
     ).jsonObject
 
-    override suspend fun invoke(input: JsonObject, agentId: String?) = ExternalToolResult.Error(UNVERIFIED)
+    override suspend fun invoke(input: JsonObject, agent: String?) = ExternalToolResult.Error(UNVERIFIED)
 
     override suspend fun invoke(input: JsonObject, caller: ExternalToolCaller): ExternalToolResult {
         val agent = caller.agentId?.takeIf { caller.isVerified && it.isNotBlank() } ?: return ExternalToolResult.Error(UNVERIFIED)

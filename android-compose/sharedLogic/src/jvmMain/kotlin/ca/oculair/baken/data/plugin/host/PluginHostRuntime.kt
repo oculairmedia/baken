@@ -72,7 +72,7 @@ data class PluginHealthSnapshot(
  */
 class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineScope) {
     private val store = PluginPackageStore(config.pluginsDir)
-    internal val apps = AppTransactions(store, { registry.value }, ::commit, config.nowMs)
+    internal val apps = ca.oculair.baken.data.plugin.transactions.AppTransactions(store, { registry.value }, ::commit, config.nowMs)
     internal val transactionLock get() = mutex
     private val reader = ZipPluginPackageReader()
     private val mutex = Mutex()

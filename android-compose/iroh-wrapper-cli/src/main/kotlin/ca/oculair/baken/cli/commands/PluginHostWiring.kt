@@ -3,7 +3,7 @@ package ca.oculair.baken.cli.commands
 import ca.oculair.baken.data.canvas.HostCanvasBackend
 import ca.oculair.baken.data.controller.extras.ExternalToolRegistry
 import ca.oculair.baken.data.controller.extras.ToolSource
-import ca.oculair.baken.data.plugin.app.BakenApps
+import ca.oculair.baken.data.plugin.tools.BakenApps
 import ca.oculair.baken.data.plugin.host.LateBoundPluginKinds
 import ca.oculair.baken.data.plugin.host.PluginDriverProviders
 import ca.oculair.baken.data.plugin.host.PluginHostConfig

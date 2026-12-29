@@ -5,7 +5,7 @@ import ca.oculair.baken.data.controller.extras.identity.ToolCallScope
 import ca.oculair.baken.data.controller.extras.verifiedToolCaller
 import ca.oculair.baken.data.model.PluginId
 import ca.oculair.baken.data.plugin.app.AppPackage
-import ca.oculair.baken.data.plugin.app.BakenApps
+import ca.oculair.baken.data.plugin.tools.BakenApps
 import ca.oculair.baken.data.plugin.app.appDocument
 import ca.oculair.baken.data.plugin.view.PluginViewPageRef
 import ca.oculair.baken.data.plugin.view.PluginViewTransport

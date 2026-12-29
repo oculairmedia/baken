@@ -1,4 +1,6 @@
-package ca.oculair.baken.data.plugin.host
+package ca.oculair.baken.data.plugin.transactions
+
+import ca.oculair.baken.data.plugin.host.PluginPackageStore
 
 import ca.oculair.baken.data.model.PluginId
 import ca.oculair.baken.data.plugin.InstalledPlugin
