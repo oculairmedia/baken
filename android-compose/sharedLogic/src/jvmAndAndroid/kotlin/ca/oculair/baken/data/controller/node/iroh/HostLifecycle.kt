@@ -1,6 +1,9 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
 import ca.oculair.baken.data.controller.AppServerController
+import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycle
+import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.controller.AppServerControllerState
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.MessageId
@@ -26,8 +29,45 @@ import kotlinx.serialization.json.JsonObject
 internal class HostLifecycle(
     private val scope: CoroutineScope,
     private val writes: ObserverWriteQueue,
+    private val heldAway: suspend (AppServerRuntimeScope) -> Boolean = { false },
     private val initiators: (AppServerRuntimeScope) -> List<NodeTurn> = { emptyList() },
 ) {
+    /** Reads durable holder state lazily when a phone follows a conversation after restart. */
+    var openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn> = { emptyList() }
+    private val remote = HolderLifecycle<AppServerRuntimeScope>()
+
+    suspend fun holderAccepted(
+        input: AppServerCommand.Input,
+        endOf: (AppServerRuntimeScope, String) -> Boolean?,
+        enqueueReply: () -> Unit,
+    ) = lock.withLock {
+        val turn = input.holderLifecycleTurn() ?: return@withLock enqueueReply()
+        val key = input.runtime.copy(actingUserId = null)
+        if (!remote.start(key, turn)) return@withLock enqueueReply()
+        syncing.remove(key)?.cancel()
+        leases.remove(key)
+        awaitingEnd.remove(key)
+        if (remote.active(key) == turn) publish(key, turn.running())
+        enqueueReply()
+        settleHolder(key, endOf)
+    }
+
+    suspend fun holderChanged(key: AppServerRuntimeScope, endOf: (AppServerRuntimeScope, String) -> Boolean?) = lock.withLock {
+        settleHolder(key, endOf)
+    }
+
+    suspend fun localInput(key: AppServerRuntimeScope) = lock.withLock {
+        if (remote.remove(key.copy(actingUserId = null))) invalidate(key.copy(actingUserId = null))
+    }
+
+    private suspend fun settleHolder(key: AppServerRuntimeScope, endOf: (AppServerRuntimeScope, String) -> Boolean?) {
+        remote.drain(key, endOf) { turn, end ->
+            publish(key, turn.ended(key, end))
+            state[key] = IDLE
+            remote.active(key)?.let { publish(key, it.running()) }
+        }
+    }
+
     private val lock = Mutex()
     private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
     private val tails = mutableMapOf<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>()
@@ -85,9 +125,13 @@ internal class HostLifecycle(
         }
     }
 
-    private fun replay(conversation: ConversationId, viewer: ViewerHandle, agent: String?): Boolean {
+    private suspend fun replay(conversation: ConversationId, viewer: ViewerHandle, agent: String?): Boolean {
         val key = agent?.let { AppServerRuntimeScope(it, conversation.value) }
             ?: state.keys.singleOrNull { it.conversationId == conversation.value } ?: return false
+        if (key !in state && heldAway(key)) {
+            openHolders(key).forEach { remote.start(key, it) }
+            state[key] = remote.active(key)?.running() ?: IDLE
+        }
         val fields = state.getOrPut(key) { UNKNOWN }
         send(viewer, key, fields)
         if (fields == UNKNOWN) sync(key)
@@ -102,6 +146,7 @@ internal class HostLifecycle(
     ): Boolean = lock.withLock {
         if (!advance(received.connectionGeneration)) return@withLock false
         delivery = target
+        if (heldAway(key)) return@withLock !received.frame.isLifecycle()
         val frame = received.frame
         if (frame !is AppServerInboundFrame.UpdateLoopStatus && retry.remove(key)) sync(key)
         // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
@@ -162,7 +207,7 @@ internal class HostLifecycle(
         syncing.values.forEach { it.cancel() }
         syncing.clear()
         retry.clear()
-        state.keys.toList().forEach { publish(it, UNKNOWN) }
+        state.keys.filterNot { heldAway(it) }.forEach { publish(it, UNKNOWN) }
         if (refresh) refreshFollowed()
     }
 
@@ -230,9 +275,10 @@ internal class HostLifecycle(
         sync(key)
     }
 
-    private fun sync(key: AppServerRuntimeScope) {
+    private suspend fun sync(key: AppServerRuntimeScope) {
         val source = requestSync ?: return
         if (key in syncing || disconnected) return
+        if (heldAway(key)) return
         val answer = CompletableDeferred<Unit>()
         syncing[key] = answer
         scope.launch(wave) {

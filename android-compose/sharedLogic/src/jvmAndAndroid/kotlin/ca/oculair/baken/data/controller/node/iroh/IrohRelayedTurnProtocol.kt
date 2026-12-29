@@ -1,11 +1,13 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.runtime.TurnInput
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.runtime.TurnInputAcknowledgement
 import ca.oculair.baken.data.runtime.TurnInputAcknowledgementListener
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
@@ -320,3 +322,30 @@ internal class RelayedInputTurn(
     val protocol: IrohRelayedTurnProtocol,
     val journal: TurnJournalWriter,
 )
+
+internal suspend fun remoteInputReply(
+    host: NodeTurnHost,
+    input: AppServerCommand.Input,
+    refusal: JsonObject,
+    enqueueReply: (String) -> Unit,
+): String? {
+    val remote = host.remoteInput?.send(input)
+    val id = input.requestId ?: return null
+    if (remote?.accepted == true) host.holderEnd?.let { endOf ->
+        host.lifecycle.holderAccepted(input, endOf) { enqueueReply(inputAcceptedFrame(id, input.runtime, remote)) }
+        return null
+    }
+    return if (remote == null) placementRefusalFrame(JsonPrimitive(id), input.runtime, refusal)
+    else inputAcceptedFrame(id, input.runtime, remote)
+}
+
+internal suspend fun NodeTurnHost.inputRefusal(input: AppServerCommand.Input, agent: AgentId): JsonObject? =
+    placementRefusal(agent) ?: if (remoteInput?.handles(input) == true) JsonObject(emptyMap()) else null
+
+internal suspend fun remoteStopRefusal(host: NodeTurnHost, abort: AppServerCommand.AbortMessage, requestId: String) =
+    if (host.remoteInput?.refusesStop(AgentId(abort.runtime.agentId)) == true) {
+        AppServerInboundFrame.AbortMessageResponse(requestId, abort.runtime, aborted = false, success = false, error = "not supported yet")
+    } else null
+
+internal typealias RemoteInputDispatcher =
+    ca.oculair.baken.data.runtime.routing.RemoteInputDispatcher<AppServerCommand.Input, TurnInputAcknowledgement, AgentId>
