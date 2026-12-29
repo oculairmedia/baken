@@ -42,9 +42,11 @@ internal class AgentProfileTransaction(
         verify()
         if (Files.notExists(journal, NOFOLLOW_LINKS)) return 0
         var changed = 0
-        readJournal().restoreEdits().forEach { edit ->
-            val model = checkNotNull(current(edit)) { "Cannot read profile record: ${edit.path}" }
-            if (model == edit.assigned) {
+        val edits = readJournal().restoreEdits()
+        val unreadable = edits.filter(::unreadable)
+        check(unreadable.isEmpty()) { "Cannot read ${unreadable.size} profile records; the undo data is kept" }
+        edits.forEach { edit ->
+            if (current(edit) == edit.assigned) {
                 replaceModel(path(edit), stringValue(edit.assigned), edit.old, ::verify)
                 changed++
             }
@@ -73,6 +75,13 @@ internal class AgentProfileTransaction(
         edit.assigned -> false
         else -> error("An agent model changed since profile migration began; restore before replanning")
     }
+
+    /** A record that is there but cannot be read now. One that was deleted, or whose model was changed, needs no undo. */
+    private fun unreadable(edit: ProfileEdit): Boolean = runCatching {
+        check(Files.isDirectory(backend, NOFOLLOW_LINKS))
+        val file = backend.resolve(edit.path)
+        !Files.notExists(file, NOFOLLOW_LINKS) && readProfileObject(file) == null
+    }.getOrDefault(true)
 
     private fun current(edit: ProfileEdit): String? = runCatching {
         val file = path(edit)

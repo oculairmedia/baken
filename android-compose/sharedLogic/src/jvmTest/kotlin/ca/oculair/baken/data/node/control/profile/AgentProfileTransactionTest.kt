@@ -58,10 +58,21 @@ class AgentProfileTransactionTest {
     fun retriesRestoreAfterRecordBecomesReadable(): Unit = fixture { root ->
         val txn = transaction(root)
         txn.switch(bindings)
-        val path = root.resolve("backend/$AGENT")
-        val backup = Files.move(path, path.resolveSibling("backup"))
+        val switched = read(root, SECOND)
+        write(root, SECOND, "{")
         assertFailsWith<IllegalStateException> { txn.restore() }
-        Files.move(backup, path)
+        assertEquals(record("a", "profile/main"), read(root, AGENT), "nothing is restored halfway")
+        write(root, SECOND, switched)
+        txn.restore()
+        assertEquals(record("a", "openai/main"), read(root, AGENT))
+        assertEquals(record("a", "openai/other"), read(root, SECOND))
+    }
+
+    @Test
+    fun aDeletedConversationDoesNotBlockTheOthers(): Unit = fixture { root ->
+        val txn = transaction(root)
+        txn.switch(bindings)
+        root.resolve("backend/$SECOND").parent.toFile().deleteRecursively()
         txn.restore()
         assertEquals(record("a", "openai/main"), read(root, AGENT))
     }
