@@ -449,6 +449,7 @@ These are declared ownership decisions, not newly observed production execution.
 | plugins.list | plugin&#95;host | none | admin&#95;read | PluginAdminHandlers.kt | plugins.list |
 | plugins.page.read | plugin&#95;host | none | admin&#95;read | PluginAdminHandlers.kt | plugins.page.read |
 | plugins.remove | plugin&#95;host | none | admin&#95;write | PluginAdminHandlers.kt | plugins.remove |
+| plugins.undo | plugin&#95;host | none | admin&#95;write | PluginAdminHandlers.kt | plugins.undo |
 | plugins.view.action | plugin&#95;host | none | runtime&#95;write | PluginAdminHandlers.kt | plugins.view.action |
 | project.archive | vibesync&#95;service | none | admin&#95;write | ProjectAdminHandlers.kt | injected VibeSync project service: archive |
 | project.beadsRemoteStatus | vibesync&#95;service | none | admin&#95;read | ProjectAdminHandlers.kt | injected VibeSync project service: beads remote status |

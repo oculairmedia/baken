@@ -84,6 +84,8 @@ class AdminRpcPluginCatalog(private val link: PluginAdminLink, private val uploa
 
     override suspend fun disable(id: PluginId) = listed(link.call(PluginAdminRpc.DISABLE, idParams(id)))
 
+    override suspend fun undo(id: PluginId) = listed(link.call(PluginAdminRpc.UNDO, idParams(id)))
+
     override suspend fun remove(id: PluginId) = listed(link.call(PluginAdminRpc.REMOVE, idParams(id)))
 
     override suspend fun disableAll() = listed(link.call(PluginAdminRpc.DISABLE_ALL))

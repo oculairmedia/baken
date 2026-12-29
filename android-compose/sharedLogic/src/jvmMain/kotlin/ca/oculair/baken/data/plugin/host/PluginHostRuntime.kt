@@ -148,7 +148,13 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         }
     }
 
-    /** Disables every plugin: the runtime kill switch. */
+    suspend fun undo(pluginId: PluginId): PluginHostResult = mutex.withLock {
+        val history = registry.value.apps[pluginId.value]
+        if (history == null || history.changes.lastOrNull()?.action == "undo") return PluginHostResult.Refused("nothing to undo")
+        apps.rollback(pluginId, null, trusted = true)
+        PluginHostResult.Done(registry.value[pluginId])
+    }
+
     suspend fun disableAll() = mutex.withLock {
         val on = registry.value.plugins.filter { it.state.advertises || drivers.live(it.pluginId) != null }
         on.forEach { disableLocked(it.pluginId) }
@@ -229,7 +235,14 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     private suspend fun apply(event: PluginHostEvent, command: PluginCommand): PluginHostResult = when (val decided = decide(command)) {
         is PluginTransition.Refused -> refused(event, command.pluginId, refusalOf(decided))
         is PluginTransition.Applied -> {
-            commit(decided.state)
+            val next = decided.state
+            val id = command.pluginId
+            val history = next.apps[id.value]
+            if (command is PluginCommand.RecordConsent && history?.requiresConsent == true && next[id]?.consented == true) {
+                commit(next.copy(apps = next.apps + (id.value to history.copy(requiresConsent = false))))
+            } else {
+                commit(next)
+            }
             PluginHostEvents.record(event, command.pluginId)
             PluginHostResult.Done(decided.state[command.pluginId])
         }

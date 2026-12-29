@@ -19,7 +19,8 @@ import kotlinx.serialization.json.jsonObject
 class BakenApps(private val host: PluginHostRuntime, private val trusted: Set<String>) : HostExternalTool {
     override val name = "baken_apps"
     override val capability = Capability.ImageHydration
-    override val description = "List, install/update, remove or undo an app. Use pages/index.html and pages/name.js, 2 MiB total."
+    override val description = "List, install/update, remove or undo an app. Undo applies once to the last change only; no redo. " +
+        "Send pages/index.html plus optional .js, .css and .json files under pages/, 2 MiB total."
     override val inputSchema = Json.parseToJsonElement(
         """{"type":"object","additionalProperties":false,"required":["action"],"properties":{
         "action":{"type":"string","enum":["list","install","remove","undo"]},"id":{"type":"string","pattern":"^[a-z0-9]{1,40}$"},
@@ -58,6 +59,10 @@ class BakenApps(private val host: PluginHostRuntime, private val trusted: Set<St
             else -> throw IllegalArgumentException("unknown action: $action")
         }
         val plugin = host.state.value[id]
+        if (action == "undo") {
+            val restored = plugin?.let { "back to ${it.version}" + if (it.consented) "" else " awaiting consent" } ?: "removed"
+            return "${id.value}: $restored. Undo cannot be undone."
+        }
         return "$action ${id.value}: " +
             (plugin?.let { "${it.version} ${if (it.consented) it.state else "awaiting consent"}" } ?: "removed")
     }

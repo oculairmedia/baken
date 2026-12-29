@@ -28,6 +28,7 @@ interface PluginsPageActions {
     fun installConsented() = Unit
     fun cancelConsent() = Unit
     fun setEnabled(id: PluginId, on: Boolean) = Unit
+    fun undo(id: PluginId) = Unit
     fun askRemove(id: PluginId?) = Unit
     fun confirmRemove() = Unit
     fun askDisableAll(open: Boolean) = Unit
@@ -141,6 +142,8 @@ class PluginsPageController(
             launchCall { if (on) catalog.enable(id) else catalog.disable(id) }
         }
     }
+
+    override fun undo(id: PluginId) = launchCall { catalog.undo(id) }
 
     override fun askRemove(id: PluginId?) = send(PluginsPageEvent.RemoveAsked(id))
 

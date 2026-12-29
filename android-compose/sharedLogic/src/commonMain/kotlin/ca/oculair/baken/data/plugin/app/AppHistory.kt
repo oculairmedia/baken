@@ -12,4 +12,5 @@ data class AppHistory(
     val revision: Int,
     val previous: InstalledPlugin?,
     val changes: List<AppChange>,
+    val requiresConsent: Boolean = false,
 )

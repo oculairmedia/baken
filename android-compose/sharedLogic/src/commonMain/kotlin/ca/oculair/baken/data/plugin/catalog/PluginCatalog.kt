@@ -36,6 +36,7 @@ interface PluginCatalog {
 
     suspend fun disable(id: PluginId): PluginCatalogResult<Unit>
 
+    suspend fun undo(id: PluginId): PluginCatalogResult<Unit> = PluginCatalogResult.Refused("Undo not available")
     suspend fun remove(id: PluginId): PluginCatalogResult<Unit>
 
     /** The host-wide kill switch: every plugin off at once. */

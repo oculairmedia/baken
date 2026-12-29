@@ -25,9 +25,10 @@ internal class AppTransactions(
         require(history?.owner == agent || history == null && old == null) { "id belongs to another owner" }
         val revision = (history?.revision ?: 0) + 1
         val pkg = app.build(id.value, revision)
-        val consent = if (trusted) PluginConsent.forManifest(pkg.manifest, clock()) else PluginConsent.none()
+        val activate = trusted && history?.requiresConsent != true
+        val consent = if (activate) PluginConsent.forManifest(pkg.manifest, clock()) else PluginConsent.none()
         val record = PluginVersionRecord(pkg.manifest, pkg.ref.sha256, consent, clock())
-        val next = InstalledPlugin(record, if (trusted) PluginState.Active else PluginState.Installed)
+        val next = InstalledPlugin(record, if (activate) PluginState.Active else PluginState.Installed)
         store.unpack(pkg)
         save(id, agent, if (old == null) "install" else "update", next, revision)
     }
@@ -38,13 +39,14 @@ internal class AppTransactions(
         save(id, agent ?: "person", "remove", null, history.revision)
     }
 
-    suspend fun rollback(id: PluginId, agent: String, trusted: Boolean) {
+    suspend fun rollback(id: PluginId, agent: String?, trusted: Boolean) {
         val history = owned(id, agent)
         require(history.changes.last().action != "undo") { "nothing to undo" }
         val previous = history.previous?.let {
-            if (trusted) it else it.copy(state = PluginState.Installed, current = it.current.copy(consent = PluginConsent.none()))
+            if (agent == null || trusted && !history.requiresConsent) it
+            else it.copy(state = PluginState.Installed, current = it.current.copy(consent = PluginConsent.none()))
         }
-        save(id, agent, "undo", previous, history.revision)
+        save(id, agent ?: "person", "undo", previous, history.revision)
     }
 
     private fun owned(id: PluginId, agent: String?): AppHistory {
@@ -60,7 +62,10 @@ internal class AppTransactions(
         val history = registry.apps[id.value]
         val change = AppChange(action, agent, clock(), version.packageSha256, version.manifest.capabilities.map { it.wire })
         val undo = old.takeUnless { action == "undo" }
-        val updated = AppHistory(history?.owner ?: agent, revision, undo, history?.changes.orEmpty() + change)
+        val updated = AppHistory(
+            history?.owner ?: agent, revision, undo, (history?.changes.orEmpty() + change).takeLast(MAX_CHANGES),
+            requiresConsent = agent == "person" || history?.requiresConsent == true,
+        )
         val result = if (next == null) registry.without(id) else registry.with(next)
         commit(result.copy(apps = registry.apps + (id.value to updated)))
         val keep = listOfNotNull(next?.version, undo?.version)
@@ -69,3 +74,5 @@ internal class AppTransactions(
         }
     }
 }
+
+private const val MAX_CHANGES = 20
