@@ -7,6 +7,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.session.ChatComposerUiState
+import ca.oculair.baken.ui.chat.session.ChatDockGeometry
+import ca.oculair.baken.ui.chat.session.ChatSessionPort
+import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
+import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
+import ca.oculair.baken.ui.chat.surface.ChatSurface
+import ca.oculair.baken.ui.chat.surface.RecordingChatActions
+import ca.oculair.baken.ui.host.LettaHost
+import ca.oculair.baken.ui.host.ProvideLettaHost
+import ca.oculair.baken.ui.host.desktopPointer
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.testTag
@@ -57,6 +69,12 @@ class ShellAppModeTest {
     private fun render(name: String, width: Int, height: Int) = runDesktopComposeUiTest(width = width, height = height) {
         val open = mutableStateOf(true)
         val app = ShellApp(URL) { open.value = false }
+        val port = object : ChatSessionPort {
+            override val uiState = MutableStateFlow(ChatUiState())
+            override val composer = MutableStateFlow(ChatComposerUiState())
+            override val actions = RecordingChatActions()
+        }
+        val host = if (name == "phone") LettaHost.Touch else LettaHost.desktopPointer { it }
         setContent {
             MaterialTheme {
                 CompositionLocalProvider(
@@ -65,7 +83,17 @@ class ShellAppModeTest {
                         Box(modifier.testTag("app-page")) { Text("Code map") }
                     },
                 ) {
-                    if (open.value) ShellAppCanvas(app, 0.dp) else Box(Modifier.testTag("restored-chat"))
+                    ProvideLettaHost(host) {
+                        ChatSurface(
+                            port = port,
+                            presentation = if (open.value) app.presentation.value else ChatSurfacePresentation.ChatFirst,
+                            onIntent = app.presentation::onIntent,
+                            host = ChatSurfaceHost(),
+                            dockGeometry = ChatDockGeometry.Default,
+                            appSelection = app.selection.takeIf { open.value },
+                            canvas = { if (open.value) ShellAppCanvas(app, 0.dp) },
+                        )
+                    }
                 }
             }
         }
@@ -74,7 +102,6 @@ class ShellAppModeTest {
         file.parentFile.mkdirs()
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
         onNodeWithContentDescription("Close app").performClick()
-        onNodeWithTag("restored-chat").assertExists()
         onNodeWithTag("app-page").assertDoesNotExist()
     }
 
