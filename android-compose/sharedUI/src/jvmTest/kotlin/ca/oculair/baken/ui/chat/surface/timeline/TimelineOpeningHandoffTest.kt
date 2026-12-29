@@ -33,6 +33,21 @@ class TimelineOpeningHandoffTest {
         onNodeWithTag(ChatTimelineTags.SKELETON).assertExists()
     }
 
+    /** From one chat to another whose id is only known a moment later. */
+    @Test
+    fun visibleLoaderSurvivesASwitchThroughAnUnknownChat() = runComposeUiTest {
+        val opening = mountOpening(Opening("first", loading = false))
+        mainClock.advanceTimeByFrame()
+        opening.value = Opening(null, loading = true)
+        mainClock.advanceTimeBy(400)
+        onNodeWithTag(ChatTimelineTags.SKELETON).assertExists()
+        opening.value = Opening("second", loading = true)
+        repeat(25) {
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag(ChatTimelineTags.SKELETON).assertExists()
+        }
+    }
+
     @Test
     fun cachedSecondChatBypassesFirstChatsMinimum() = runComposeUiTest {
         val opening = mountOpening(Opening("first", loading = true))
