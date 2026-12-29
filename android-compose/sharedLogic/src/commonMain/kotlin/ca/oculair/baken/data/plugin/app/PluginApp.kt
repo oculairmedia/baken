@@ -5,6 +5,7 @@ import ca.oculair.baken.data.plugin.PluginState
 import ca.oculair.baken.data.plugin.view.PluginViewCsp
 import ca.oculair.baken.data.plugin.view.PluginViewPageRef
 import ca.oculair.baken.data.plugin.view.PluginViewTransport
+import ca.oculair.baken.data.plugin.view.PluginViewUnavailableException
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -17,5 +18,9 @@ suspend fun InstalledPlugin.appDocument(transport: PluginViewTransport): AppDocu
     val app = manifest.app ?: return null
     val page = manifest.pages[app.page] ?: return null
     val ref = PluginViewPageRef(id, version, app.page)
-    return AppDocument(ref, transport.readPage(ref).decodeToString(), PluginViewCsp.header(page))
+    return try {
+        AppDocument(ref, transport.readPage(ref).decodeToString(), PluginViewCsp.header(page))
+    } catch (_: PluginViewUnavailableException) {
+        null
+    }
 }

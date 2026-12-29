@@ -8,6 +8,7 @@ import ca.oculair.baken.data.plugin.PluginPackage
 import ca.oculair.baken.data.plugin.PluginPackageResult
 import ca.oculair.baken.data.plugin.PluginPage
 import ca.oculair.baken.data.plugin.ZipPluginPackageReader
+import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -41,24 +42,41 @@ internal data class AppPackage(val title: String, val icon: String, val files: M
         require(files.size <= MAX_FILES) { "at most $MAX_FILES files" }
         var remaining = MAX_BYTES
         for ((path, text) in files) {
-            require(path == INDEX || SCRIPT.matches(path)) { "expected $INDEX or pages/<name>.js, got $path" }
+            require(path == INDEX || SCRIPT.matches(path)) { "expected $INDEX or pages/<name>.js, .css or .json, got $path" }
             require(text.length <= remaining && text.encodeToByteArray().size <= remaining) { "files exceed $MAX_BYTES bytes" }
             remaining -= text.encodeToByteArray().size
         }
-        var html = requireNotNull(files[INDEX]) { "missing $INDEX" }
-        for ((path, script) in files.toSortedMap() - INDEX) {
-            val tag = """<script src="${path.removePrefix("pages/")}"></script>"""
-            require(html.indexOf(tag) >= 0 && html.indexOf(tag) == html.lastIndexOf(tag)) { "expected exactly one $tag" }
-            require(!script.contains("</script", ignoreCase = true)) { "$path contains a closing script tag" }
-            html = html.replaceFirst(tag, "<script>$script</script>")
+        val html = requireNotNull(files[INDEX]) { "missing $INDEX" }
+        val replacements = (files - INDEX).map { (path, body) ->
+            val (tag, value) = inlineAsset(path.removePrefix("pages/"), body)
+            val start = html.indexOf(tag)
+            require(start >= 0 && start == html.lastIndexOf(tag)) { "expected exactly one $tag" }
+            (start until start + tag.length) to value
         }
-        return html
+        return replacements.sortedByDescending { it.first.first }.fold(html) { result, (range, value) ->
+            result.replaceRange(range, value)
+        }
+    }
+
+    private fun inlineAsset(name: String, text: String): Pair<String, String> {
+        val end = if (name.endsWith(".css")) "style" else "script"
+        require(!text.contains("</$end", ignoreCase = true)) { "$name contains a closing $end tag" }
+        val tag = """<script src="$name"></script>"""
+        return when (name.substringAfterLast('.')) {
+            "css" -> """<link rel="stylesheet" href="$name">""" to "<style>$text</style>"
+            "json" -> {
+                Json.parseToJsonElement(text)
+                val key = name.substringBeforeLast('.')
+                tag to """<script type="application/json" id="$key">$text</script>"""
+            }
+            else -> tag to "<script>$text</script>"
+        }
     }
 
     private companion object {
         const val INDEX = "pages/index.html"
         const val MAX_FILES = 32
         const val MAX_BYTES = 2 * 1024 * 1024
-        val SCRIPT = Regex("pages/[a-zA-Z0-9_-]+[.]js")
+        val SCRIPT = Regex("pages/[a-zA-Z0-9_-]+[.](js|css|json)")
     }
 }
