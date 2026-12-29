@@ -30,7 +30,7 @@ internal data class SquircleShape(private val corner: Dp) : CorneredShape {
         with(density) { squircleCorners(size, corner.toPx(), corner.toPx()) }
 
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Generic(squirclePath(corners(size, density)))
+        Outline.Rounded(corners(size, density))
 }
 
 /** The corner of something [inset] inside a surface with corner [outer], so that both curves run side by side. */

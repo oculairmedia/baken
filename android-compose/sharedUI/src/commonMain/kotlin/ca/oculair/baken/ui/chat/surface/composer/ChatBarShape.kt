@@ -14,7 +14,6 @@ import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
 import ca.oculair.baken.ui.theme.TouchComposerDimens
 import ca.oculair.baken.ui.theme.shape.CorneredShape
 import ca.oculair.baken.ui.theme.shape.squircleCorners
-import ca.oculair.baken.ui.theme.shape.squirclePath
 
 /** The bar's squircle; on a flush host its foot squares off as the card travels to the page's bottom edge. */
 @Composable
@@ -30,7 +29,7 @@ internal fun barShape(surface: BarSurface): Shape {
             }
 
             override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-                Outline.Generic(squirclePath(corners(size, density)))
+                Outline.Rounded(corners(size, density))
         }
     }
 }
