@@ -90,6 +90,16 @@ class AgentProfileTransactionTest {
     }
 
     @Test
+    fun aRewrittenSpellingOfTheSameModelIsRestored(): Unit = fixture { root ->
+        val txn = transaction(root)
+        txn.switch(bindings)
+        write(root, AGENT, read(root, AGENT).replace("profile/main", "profile\\/main"))
+        txn.switch(bindings)
+        assertEquals(3, txn.restore())
+        assertEquals(record("a", "openai/main"), read(root, AGENT))
+    }
+
+    @Test
     fun aDeletedConversationDoesNotBlockTheOthers(): Unit = fixture { root ->
         val txn = transaction(root)
         txn.switch(bindings)

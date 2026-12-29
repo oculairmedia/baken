@@ -73,7 +73,7 @@ internal class AgentProfileTransaction(
         val edits = planAgentProfileEdits(backend, agent, encoded, bindings, choices)
         val history = previous.history.filter { edit ->
             when (val record = snapshot(edit)) {
-                is ProfileSnapshot.Model -> record.token.value == edit.assigned
+                is ProfileSnapshot.Model -> sameModel(record.token.value, edit.assigned)
                 else -> record == ProfileSnapshot.Unreadable
             }
         }
@@ -87,10 +87,13 @@ internal class AgentProfileTransaction(
         AtomicJsonFile.write(journal, Json.encodeToString(ProfileJournal.serializer(), batch), requireAtomic = true)
     }
 
-    private fun needsFinish(edit: ProfileEdit): Boolean = when (current(edit)) {
-        edit.old -> true
-        edit.assigned -> false
-        else -> throw RestoreProfilesFirst("An agent model changed since profile migration began")
+    private fun needsFinish(edit: ProfileEdit): Boolean {
+        val model = current(edit)
+        return when {
+            model != null && sameModel(model, edit.old) -> true
+            model != null && sameModel(model, edit.assigned) -> false
+            else -> throw RestoreProfilesFirst("An agent model changed since profile migration began")
+        }
     }
 
     private fun unreadable(edit: ProfileEdit) = snapshot(edit) == ProfileSnapshot.Unreadable
@@ -132,10 +135,13 @@ internal class AgentProfileTransaction(
     private fun verify() = verifyIdleHolding(heldHere, busy)
 }
 
+/** Two JSON strings can spell one model differently, for example with an escaped slash. */
+private fun sameModel(token: String, other: String): Boolean = stringValue(token) == stringValue(other)
+
 private sealed interface ProfileSnapshot {
     data class Model(val text: String, val token: MatchResult) : ProfileSnapshot {
         fun restore(file: Path, edit: ProfileEdit): Boolean {
-            if (token.value != edit.assigned) return false
+            if (!sameModel(token.value, edit.assigned)) return false
             AtomicJsonFile.write(file, text.replaceRange(token.range, edit.old), requireAtomic = true)
             return true
         }
