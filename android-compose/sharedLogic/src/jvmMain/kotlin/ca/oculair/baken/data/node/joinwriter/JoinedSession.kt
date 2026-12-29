@@ -48,8 +48,8 @@ internal class JoinedSession(
         fun turnBusy(agent: AgentId): Boolean = turns.containsKey(agent)
 
         fun reserveTurn(request: HolderTurnFrame.Request): JoinedTurnAdmission = synchronized(this@JoinedSession) {
-            if (request.clientMessageId != null && activeRequests[request.agent] == request.id) {
-                return@synchronized JoinedTurnAdmission.Rejected(HolderTurnFrame.Accepted(request.id))
+            if (activeRequests[request.agent] == request.id) {
+                return@synchronized request.refuse("busy")
             }
             if (!eligible || !placement.authorizes(request)) return@synchronized request.refuse("placement unavailable")
             val child = writer.turnChild() ?: return@synchronized request.refuse("child unavailable")

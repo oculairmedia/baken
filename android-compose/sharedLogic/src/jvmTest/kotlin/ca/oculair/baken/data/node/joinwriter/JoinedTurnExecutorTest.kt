@@ -130,6 +130,21 @@ class JoinedTurnExecutorTest {
     }
 
     @Test
+    fun simultaneousDuplicatesDuringReservation() = fixture { f ->
+        val chat = request.copy(clientMessageId = RequestId("client"))
+        val reservations = f.session.reservations
+        reservations.reserveTurn(chat)
+        try {
+            kotlinx.coroutines.coroutineScope {
+                val duplicates = List(2) { async(Dispatchers.Default) { f.execute(chat) } }
+                duplicates.forEach { assertEquals(listOf(HolderTurnFrame.Refused(chat.id, "busy")), it.await()) }
+            }
+        } finally {
+            reservations.releaseTurn(chat.agent)
+        }
+    }
+
+    @Test
     fun answerAndDuplicate() = fixture { f ->
         assertEquals(listOf(HolderTurnFrame.Accepted(request.id), HolderTurnFrame.Answer(request.id, "Hello world"),
             HolderTurnFrame.Completed(request.id)), f.execute())
