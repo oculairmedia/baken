@@ -14,6 +14,10 @@ import androidx.compose.ui.unit.dp
 import ca.oculair.baken.ui.icons.LettaIcons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
+import ca.oculair.baken.ui.chat.surface.composer.ComposerFocusHandoff
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -90,3 +94,21 @@ internal fun Modifier.foldAppCardOnEscape(app: Boolean, bubble: CanvasBubbleStat
             false
         }
     }
+
+@Composable
+internal fun RestoreComposerAfterApp(appOpen: Boolean, focus: ComposerFocusHandoff) {
+    val restore = remember(focus) { booleanArrayOf(false, false) }
+    SideEffect {
+        if (!appOpen && !restore[0]) restore[1] = focus.focused
+        if (appOpen) restore[0] = true
+    }
+    LaunchedEffect(appOpen, focus) {
+        if (!appOpen && restore[0]) {
+            if (restore[1]) {
+                withFrameNanos { }
+                focus.requestFocus()
+            }
+            restore[0] = false
+        }
+    }
+}

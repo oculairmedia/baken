@@ -196,7 +196,7 @@ fun ChatSurface(
         recents = recents,
     )
     BindChatMoves(session, frame.holder, conversation)
-    val focusHandoff = rememberFocusHandoff(listState.interactionSource)
+    val focusHandoff = rememberFocusHandoff(listState.interactionSource, appSelection != null)
     // The thinking glow's shader, compiled once for the page rather than at every run's start.
     val glowShaders = rememberAmbientGlowShaders()
     // letta-mobile-ckmub.3.15 (S13): the page's messages go to the window's overlay queue (its own
@@ -226,10 +226,11 @@ fun ChatSurface(
 
 /** The page's one focus handoff, following whichever list the conversation shows, and bound to the shortcuts. */
 @Composable
-private fun rememberFocusHandoff(timeline: InteractionSource): ComposerFocusHandoff {
+private fun rememberFocusHandoff(timeline: InteractionSource, appOpen: Boolean): ComposerFocusHandoff {
     val handoff = remember { ComposerFocusHandoff(timeline) }
     SideEffect { handoff.timeline = timeline }
     BindComposerShortcuts(handoff)
+    RestoreComposerAfterApp(appOpen, handoff)
     return handoff
 }
 
