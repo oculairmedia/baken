@@ -232,6 +232,10 @@ class ExecutionPickerStateTest {
     fun anUnnamedMemberShowsAShortIdOnlyForCollisions() {
         val unnamed = everyone.map { if (it.id == server) it.copy(name = null) else it }
         assertEquals("Device", input(members = unnamed).toState().of(server).name)
+        val duplicates = unnamed.map { if (it.id == laptop) it.copy(name = "Device") else it }
+        val state = input(members = duplicates).toState()
+        assertEquals("Device cccccccc", state.of(server).name)
+        assertEquals("Device bbbbbbbb", state.of(laptop).name)
     }
 
     @Test

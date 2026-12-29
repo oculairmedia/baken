@@ -92,8 +92,7 @@ private const val LongName = "A phone with a rather long device name to wrap"
 
 /**
  * The execution picker is one shared module, placed like the members and pairing modules. At every checked width it
- * takes its place, every target card and every action stays inside it, the two actions are two separate buttons that
- * never overlap, an unavailable target says why, and a browser is not listed.
+ * takes its place, every card and its action stay inside it, and a browser is not listed.
  */
 class ShellExecutionModuleTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

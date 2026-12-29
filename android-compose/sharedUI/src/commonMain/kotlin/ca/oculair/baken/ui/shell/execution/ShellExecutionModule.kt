@@ -82,8 +82,7 @@ internal val LocalShellExecution = staticCompositionLocalOf<ExecutionPicker?> { 
 
 /**
  * Where the open agent runs, as a shell module at whatever size its place gives it: this device and the constellation's
- * nodes from [LocalShellExecution], each with whether it can be used and why not, and two separate actions, "Run the
- * next turn there" and "Move now". It is an object view the person opens, never fixed chrome; a host without a
+ * nodes from [LocalShellExecution], each with one status and at most one action. A host without a
  * picker shows the shell's unavailable module.
  */
 @Composable

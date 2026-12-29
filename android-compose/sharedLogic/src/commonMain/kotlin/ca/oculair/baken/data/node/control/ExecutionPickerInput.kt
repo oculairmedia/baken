@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.control
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.data.node.membership.ConstellationMember
 import ca.oculair.baken.data.node.membership.ConstellationRoster
 import ca.oculair.baken.data.node.membership.MemberPresence
