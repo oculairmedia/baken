@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation
 import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.render.ConversationState
 import ca.oculair.baken.ui.chat.session.ChatActions
 import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
@@ -223,6 +224,13 @@ private fun BoxScope.TimelineImageViewerOverlay(
 @Composable
 private fun TimelineBody(params: TimelineBodyParams, modifier: Modifier) {
     val state = params.state
+    val target = (state.conversationState as? ConversationState.Ready)?.conversationId
+    TimelineOpeningScope(target) { TimelineBodyContent(params, modifier) }
+}
+
+@Composable
+private fun TimelineBodyContent(params: TimelineBodyParams, modifier: Modifier) {
+    val state = params.state
     // As Android's legacy page pads its loading, failure and starter phases (ChatScreenLayout).
     val resting = modifier.padding(top = params.topReserve)
     when (val phase = chatTimelinePhaseOf(
@@ -230,21 +238,18 @@ private fun TimelineBody(params: TimelineBodyParams, modifier: Modifier) {
         paged = params.pagedTimeline != null,
         canSendStarterPrompts = params.canSendStarterPrompts,
     )) {
-        ChatTimelinePhase.Loading -> TimelineLoading(state.agentId, resting)
-        is ChatTimelinePhase.Failed -> TimelineStatusPanel(phase.message, params.actions::retryLoad, resting)
-        is ChatTimelinePhase.Empty -> when {
-            phase.waiting -> TimelineWaitingState(resting)
-            phase.showWelcome -> TimelineWelcome(
-                state.agentName,
-                phase.hasConversation,
-                params.actions::sendText,
-                resting,
-                state.agentId,
-                params.editAgent,
-            )
-            else -> TimelineEmptyState(resting)
+        ChatTimelinePhase.Loading -> TimelineOpeningPlaceholder(state.agentId, resting, loading = true) {}
+        is ChatTimelinePhase.Failed -> TimelineOpeningPlaceholder(state.agentId, resting, failed = true) {
+            TimelineStatusPanel(phase.message, params.actions::retryLoad, resting)
         }
-        ChatTimelinePhase.Ready -> TimelineList(params, modifier)
+        is ChatTimelinePhase.Empty -> TimelineOpeningPlaceholder(state.agentId, resting) {
+            TimelineEmptyContent(params, resting)
+        }
+        ChatTimelinePhase.Ready -> if (params.pagedTimeline == null) {
+            TimelineOpeningPlaceholder(state.agentId, resting) { TimelineList(params, modifier) }
+        } else {
+            TimelineList(params, modifier)
+        }
     }
 }
 
@@ -301,21 +306,22 @@ private fun TimelineLists(params: TimelineBodyParams, modifier: Modifier) {
 }
 
 @Composable
-private fun TimelineEmptyContent(params: TimelineBodyParams) {
+private fun TimelineEmptyContent(params: TimelineBodyParams, modifier: Modifier = Modifier) {
     when (val phase = chatTimelineEmptyPhaseOf(params.state, params.canSendStarterPrompts)) {
-        ChatTimelinePhase.Loading -> TimelineLoading(params.state.agentId)
+        ChatTimelinePhase.Loading -> Unit
         is ChatTimelinePhase.Failed -> TimelineStatusPanel(phase.message, params.actions::retryLoad)
         is ChatTimelinePhase.Empty -> when {
-            phase.waiting -> TimelineWaitingState()
+            phase.waiting -> TimelineWaitingState(modifier)
             phase.showWelcome -> TimelineWelcome(
                 params.state.agentName,
                 phase.hasConversation,
                 params.actions::sendText,
+                modifier = modifier,
                 agentId = params.state.agentId,
                 onEditAgent = params.editAgent,
             )
-            else -> TimelineEmptyState()
+            else -> TimelineEmptyState(modifier)
         }
-        ChatTimelinePhase.Ready -> TimelineEmptyState()
+        ChatTimelinePhase.Ready -> TimelineEmptyState(modifier)
     }
 }

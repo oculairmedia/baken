@@ -50,6 +50,7 @@ import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.theme.ChatTimelineDimens
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.components.foundation.LettaSpinner
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -69,19 +70,7 @@ internal fun TimelineLoadingSkeleton(modifier: Modifier = Modifier) {
 
 @Composable
 private fun SkeletonBubble(isUser: Boolean, index: Int) {
-    val transition = rememberInfiniteTransition(label = "timelineSkeleton")
-    val pulse = transition.animateFloat(
-        initialValue = ChatTimelineDimens.Alpha.skeletonPulseLow,
-        targetValue = ChatTimelineDimens.Alpha.skeletonPulseHigh,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = ChatTimelineDimens.skeletonPulseMillis,
-                delayMillis = index * ChatTimelineDimens.skeletonStaggerMillis,
-            ),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "timelineSkeletonPulse$index",
-    )
+    val pulse = if (LocalReducedMotion.current) null else skeletonPulse(index)
     val maxWidth = if (isUser) ChatTimelineDimens.skeletonUserBubbleMaxWidth else ChatTimelineDimens.skeletonAgentBubbleMaxWidth
     val lines = if (isUser) listOf(1f, 0.8f) else listOf(1f, 0.8f, 0.6f)
     Row(
@@ -93,7 +82,7 @@ private fun SkeletonBubble(isUser: Boolean, index: Int) {
                 .widthIn(max = maxWidth)
                 .clip(ChatRowCardShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .graphicsLayer { alpha = pulse.value }
+                .graphicsLayer { alpha = pulse?.value ?: 1f }
                 .padding(LettaDimens.Space.md),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         ) {
@@ -101,6 +90,20 @@ private fun SkeletonBubble(isUser: Boolean, index: Int) {
         }
     }
 }
+
+@Composable
+private fun skeletonPulse(index: Int) = rememberInfiniteTransition(label = "timelineSkeleton").animateFloat(
+    initialValue = ChatTimelineDimens.Alpha.skeletonPulseLow,
+    targetValue = ChatTimelineDimens.Alpha.skeletonPulseHigh,
+    animationSpec = infiniteRepeatable(
+        animation = tween(
+            durationMillis = ChatTimelineDimens.skeletonPulseMillis,
+            delayMillis = index * ChatTimelineDimens.skeletonStaggerMillis,
+        ),
+        repeatMode = RepeatMode.Reverse,
+    ),
+    label = "timelineSkeletonPulse$index",
+)
 
 @Composable
 private fun SkeletonLine(fraction: Float) {

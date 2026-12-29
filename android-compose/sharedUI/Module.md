@@ -543,3 +543,7 @@ Presentation slots for scoped task rows supplied to the shared composer.
 # Package ca.oculair.baken.ui.mailbox
 
 Shared mailbox views let people browse their inbox, sent items and messages awaiting replies from any supported shell surface.
+
+# Package ca.oculair.baken.ui.chat.surface.timeline.placeholder
+
+Keeps the delay and minimum display time for the shared timeline loading placeholder independent of the timeline sources. The timer runs in the calling composition and stops when that conversation leaves the surface.

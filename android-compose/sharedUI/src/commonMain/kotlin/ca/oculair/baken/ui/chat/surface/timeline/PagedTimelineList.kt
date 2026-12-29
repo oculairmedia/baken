@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.render.ConversationState
 import androidx.paging.CombinedLoadStates
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -95,10 +96,20 @@ internal fun PagedTimelineFrame(
         residentReport(settled.itemSnapshotList.items, settled.loadState.refresh)
     }
 
-    when (pagedOpeningOf(settled.loadState, rows.size - rows.leading)) {
-        PagedOpening.Loading -> TimelineLoading(params.state.agentId, modifier.fillMaxSize().padding(top = params.topReserve))
-        PagedOpening.Empty -> Box(modifier.padding(top = params.topReserve)) { params.emptyContent() }
-        PagedOpening.Ready -> PagedTimelineBody(params, settled, rows, modifier)
+    val opening = pagedOpeningOf(settled.loadState, rows.size - rows.leading)
+    val waitingForEmpty = opening == PagedOpening.Empty &&
+        (params.state.isLoadingMessages || params.state.conversationState is ConversationState.Loading)
+    TimelineOpeningPlaceholder(
+        params.state.agentId,
+        modifier.fillMaxSize().padding(top = params.topReserve),
+        loading = opening == PagedOpening.Loading || waitingForEmpty,
+        failed = settled.loadState.refresh is LoadState.Error,
+    ) {
+        when (opening) {
+            PagedOpening.Loading -> Unit
+            PagedOpening.Empty -> Box(modifier.padding(top = params.topReserve)) { params.emptyContent() }
+            PagedOpening.Ready -> PagedTimelineBody(params, settled, rows, modifier)
+        }
     }
 }
 

@@ -55,6 +55,44 @@ import org.junit.runner.RunWith
  * Gradle's `connectedBenchmarkAndroidTest` uninstalls the test APK afterwards, so on a shared device
  * install the benchmark APK once and use `am instrument` as above.
  *
+ * # Pixel 2 XL chat-to-chat benchmark
+ *
+ * Use identically signed dev builds of `4196a51cfd` and the fix, in that order.
+ * Use the **same** benchmark APK built from the fix for both. From `android-compose`:
+ *
+ * ```bash
+ * ./gradlew :macrobenchmark:assembleBenchmark
+ * adb -s 711KPAE0914240 install -r macrobenchmark/build/outputs/apk/benchmark/macrobenchmark-benchmark.apk
+ * ```
+ *
+ * Pick two existing chats in the same agent so the target is visible in the
+ * source chat's navigation drawer without going Home. Use a unique short plain
+ * message visible at the tail of each. Set `SRC_AGENT`, `SRC_CHAT`, `DST_TITLE`,
+ * `SRC_MESSAGE` and `DST_MESSAGE` to those values, and set `BEFORE_APK` and
+ * `AFTER_APK` to the corresponding GitHub dev APKs. Do not uninstall or clear data.
+ * Only run after the owner unlocks the Pixel and approves replacing the app:
+ *
+ * ```bash
+ * run_switch() {
+ *   adb -s 711KPAE0914240 install -r "$1" || return
+ *   adb -s 711KPAE0914240 shell am instrument -w \
+ *     -e class 'ca.oculair.baken.macrobenchmark.TimelineOpenBenchmark#switchFromChat' \
+ *     -e androidx.benchmark.suppressErrors DEBUGGABLE,EMULATOR \
+ *     -e targetPackage ca.oculair.baken.dev \
+ *     -e sourceAgentId "$SRC_AGENT" -e sourceConversationId "$SRC_CHAT" \
+ *     -e conversationTitle "'$DST_TITLE'" \
+ *     -e sourceMessage "'$SRC_MESSAGE'" -e targetMessage "'$DST_MESSAGE'" \
+ *     ca.oculair.baken.macrobenchmark/androidx.test.runner.AndroidJUnitRunner | tee "$2"
+ * }
+ * run_switch "$BEFORE_APK" chat-switch-before.txt
+ * run_switch "$AFTER_APK" chat-switch-after.txt
+ * ```
+ *
+ * Compare `timelineOpen_first_frame_with_rowsMs` (10 samples expected). It measures
+ * app open-request to drawn rows, not physical touch delivery or per-glyph paint;
+ * the benchmark separately requires readable target text before ending each sample.
+ * Use frame-stepped screen recordings for literal tap-to-readable timing.
+ *
  * Needs a signed-in account with that real conversation: there is no fixture, and a missing
  * conversation fails the run instead of measuring nothing.
  */
@@ -89,6 +127,43 @@ class TimelineOpenBenchmark {
                 it.putExtra("notification_conversation_id", benchmarkArgument("conversationId"))
             }
             awaitOpenSettled()
+        }
+    }
+
+    @Test
+    fun switchFromChat() {
+        val title = benchmarkArgument("conversationTitle")
+        val sourceMarker = benchmarkArgument("sourceMessage")
+        val targetMarker = benchmarkArgument("targetMessage")
+        require(sourceMarker != targetMarker) { "Use distinct messages visible at the tail of each chat" }
+        benchmarkRule.measureRepeated(
+            packageName = targetPackage(),
+            metrics = listOf(StageMetric()),
+            iterations = DEFAULT_ITERATIONS,
+            compilationMode = CompilationMode.Ignore(),
+            setupBlock = {
+                enableOpenTrace()
+                startMainActivity {
+                    it.putExtra("notification_agent_id", benchmarkArgument("sourceAgentId"))
+                    it.putExtra("notification_conversation_id", benchmarkArgument("sourceConversationId"))
+                }
+                awaitMessage(sourceMarker)
+                checkNotNull(device.wait(Until.findObject(By.desc(LIST_OPENER_DESC)), LIST_WAIT_MS)).click()
+                check(device.wait(Until.hasObject(By.text(title)), LIST_WAIT_MS)) {
+                    "Target conversation must be visible in the drawer without going Home"
+                }
+            },
+        ) {
+            armTraceSections()
+            checkNotNull(device.findObject(By.text(title))).click()
+            awaitMessage(targetMarker)
+            awaitOpenSettled()
+        }
+    }
+
+    private fun MacrobenchmarkScope.awaitMessage(message: String) {
+        check(device.wait(Until.hasObject(By.text(message)), CONVERSATION_WAIT_MS)) {
+            "Expected conversation message was not readable"
         }
     }
 

@@ -102,6 +102,7 @@ class ChatSurfaceMascotSeatsTest {
     @Test
     fun theFirstLoadShowsMascotLoading() = runComposeUiTest {
         showPage(FakeMascotShell(agent), ChatUiState(agentId = agent, agentName = "Meridian"))
+        mainClock.advanceTimeBy(320)
         onNodeWithTag(TimelineMascotTags.LOADING).assertExists()
     }
 

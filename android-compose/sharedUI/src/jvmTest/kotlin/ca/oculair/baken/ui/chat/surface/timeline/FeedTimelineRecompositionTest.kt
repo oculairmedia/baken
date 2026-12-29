@@ -5,8 +5,11 @@ package ca.oculair.baken.ui.chat.surface.timeline
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -24,8 +27,10 @@ import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.render.ConversationState
 import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
+import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.surface.ChatSurfaceAppearance
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
+import ca.oculair.baken.ui.chat.surface.rememberSurfaceMorphLayers
 import ca.oculair.baken.ui.common.GroupPosition
 import java.lang.reflect.Proxy
 import kotlin.test.AfterTest
@@ -35,6 +40,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +82,80 @@ class FeedTimelineRecompositionTest {
         assertEquals(tokens.size, alone.size)
         assertTrue(alone.all { it > 0 }, "each token redraws the growing row: $alone")
         assertEquals(alone, withNeighbours, "a token never redraws a neighbour: alone=$alone, six neighbours=$withNeighbours")
+    }
+
+    @Test
+    fun legacyOpenDoesNotDrawLoaderWithin80Ms() = runComposeUiTest {
+        show(null, loading = true)
+        assertNoEarlyLoader("legacy phase")
+    }
+
+    @Test
+    fun missingFeedFrameDoesNotDrawLoaderWithin80Ms() = checkPagedOpening(feedPublished = false)
+
+    @Test
+    fun pendingPagingRefreshDoesNotDrawLoaderWithin80Ms() = checkPagedOpening(feedPublished = true)
+
+    @Test
+    fun fullScreenConversationSwitchDoesNotMorph() = runComposeUiTest {
+        val target = mutableStateOf("first")
+        val fractions = mutableListOf<Pair<String, Float>>()
+        setContent {
+            val id = target.value
+            val morph = rememberSurfaceMorphLayers(ChatSurfaceMode.FullScreen).morph
+            SideEffect {
+                check(!morph.morphing)
+                fractions += id to morph.fraction()
+            }
+        }
+        mainClock.autoAdvance = false
+        runOnIdle { target.value = "second" }
+        mainClock.advanceTimeBy(400)
+        runOnIdle { assertEquals(listOf("first" to 1f, "second" to 1f), fractions) }
+    }
+
+    @Test
+    fun residentFeedPageDrawsOnFirstFrame() = checkPagedOpening(feedPublished = true, resident = true)
+
+    private fun checkPagedOpening(feedPublished: Boolean, resident: Boolean = false) = runComposeUiTest {
+        val scope = TimelineScope("feed-backend", "feed-conversation", "agent")
+        val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val archive = Proxy.newProxyInstance(
+            TimelineTransport::class.java.classLoader, arrayOf(TimelineTransport::class.java),
+        ) { _, method, args ->
+            val request = args.first() as TimelineRemotePageRequest
+            check(method.name == "listConversationMessagePage")
+            TimelineRemotePageResult.Page(request.requestId, request.selectionGeneration, emptyList(), null, false, 0)
+        } as TimelineTransport
+        val coordinator = CanonicalTimelineCoordinator(UiFrameTimelineStore(), archive)
+        val feed = MutableStateFlow<List<ChatRenderItem>?>(when {
+            resident -> listOf(row("cached", "user", "Third question", 4))
+            feedPublished -> emptyList()
+            else -> null
+        })
+        val presentation = runBlocking { CanonicalTimelinePresentation.open(coordinator, coordinator.acquire(scope), ui, feed = { feed }) }
+        try {
+            if (feedPublished) runBlocking { withTimeout(5_000) { checkNotNull(presentation.feedFrame).filterNotNull().first() } }
+            mainClock.autoAdvance = false
+            show(presentation)
+            if (resident) {
+                assertTrue(onAllNodesWithText("Third question").fetchSemanticsNodes().isNotEmpty())
+            } else {
+                assertNoEarlyLoader(if (feedPublished) "paged refresh" else "feed frame")
+            }
+        } finally {
+            runBlocking { presentation.close() }
+            ui.cancel()
+        }
+    }
+
+    private fun ComposeUiTest.assertNoEarlyLoader(stage: String) {
+        mainClock.autoAdvance = false
+        val draws = (0..5).map { frame ->
+            if (frame > 0) mainClock.advanceTimeByFrame()
+            onAllNodesWithTag(ChatTimelineTags.SKELETON).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(draws.none { it }, "$stage drew a loader inside the first 80 ms: $draws")
     }
 
     /** Row compositions per token while the feed grows its newest row above [settledRows]. */
@@ -120,13 +202,13 @@ class FeedTimelineRecompositionTest {
         return perToken
     }
 
-    private fun ComposeUiTest.show(presentation: CanonicalTimelinePresentation) {
+    private fun ComposeUiTest.show(presentation: CanonicalTimelinePresentation?, loading: Boolean = false) {
         setContent {
             MaterialTheme {
                 Box(Modifier.size(width = 420.dp, height = 1600.dp)) {
                     ChatTimeline(
                         state = ChatUiState(
-                            conversationState = ConversationState.Ready("feed-conversation"), isLoadingMessages = false,
+                            conversationState = ConversationState.Ready("feed-conversation"), isLoadingMessages = loading,
                         ),
                         pagedTimeline = presentation,
                         actions = RecordingChatActions(),
