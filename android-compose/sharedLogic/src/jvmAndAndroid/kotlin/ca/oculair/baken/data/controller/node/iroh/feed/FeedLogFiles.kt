@@ -224,7 +224,7 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
 
     /** Deletes [file], first telling [onEvicted] which journal it held and how far it had issued. True when it is gone. */
     private fun evict(file: Path, onEvicted: (JournalKey, FeedSeq) -> Unit): Boolean {
-        val text = runCatching { Files.readString(file) }.getOrNull()
+        val text = runCatching { String(Files.readAllBytes(file), Charsets.UTF_8) }.getOrNull()
         val held = text?.let(FeedLogCodec::headOf)
         if (text != null && held != null) {
             if (text.substringBefore('\n').contains("\"holder_marks\":")) return compactEvicted(file, text, held.first, onEvicted)
