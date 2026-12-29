@@ -66,6 +66,10 @@ class ExecutionPicker(
      */
     fun retryMove(node: CoreNodeId) {
         clearMoveFailure(node)
+        launchMove(node)
+    }
+
+    private fun launchMove(node: CoreNodeId) {
         val scopeAtChoice = latest.value?.moveTargets?.scope(node)
         scope.launch {
             val outcome = actions.moveNow(agent, node)
@@ -85,14 +89,7 @@ class ExecutionPicker(
         if (!offered) return
         failure.value = null
         refusals.update { it.cleared() }
-        val scopeAtChoice = latest.value?.moveTargets?.scope(node)
-        scope.launch {
-            val outcome = actions.moveNow(agent, node)
-            outcome.exceptionOrNull()?.let { cause ->
-                if (cause is CancellationException) throw cause
-                failed(node, cause, scopeAtChoice)
-            }
-        }
+        launchMove(node)
     }
 
     private fun clearMoveFailure(node: CoreNodeId) {
