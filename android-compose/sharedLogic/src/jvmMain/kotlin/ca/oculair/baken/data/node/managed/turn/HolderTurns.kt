@@ -66,8 +66,7 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
                 sending = true
                 stream.writeHolderFrame(request)
                 stream.finish()
-                if (request.clientMessageId == null) collectHolderAnswer(request.id, accepted, false, stream::readHolderFrame)
-                else readChatReply(request, accepted, stream::readHolderFrame)
+                collectHolderAnswer(request.id, accepted, false, stream::readHolderFrame)
             }
         } catch (cancelled: CancellationException) {
             if (request.clientMessageId == null) link.close()
@@ -88,19 +87,3 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
 private fun refused(reason: String) = HolderTurnResult.Refused(reason)
 
 private fun lost(sending: Boolean) = refused(if (sending) "connection lost, outcome unknown" else "holder not connected")
-
-private fun validateChatReply(valid: Boolean) {
-    if (!valid) throw InvalidHolderAnswer()
-}
-
-private suspend fun readChatReply(
-    request: HolderTurnFrame.Request, accepted: () -> Unit, read: suspend () -> HolderTurnFrame?,
-): HolderTurnResult {
-    val reply = read() ?: throw DeviceJoinWireFailure()
-    validateChatReply(reply.id == request.id && read() == null)
-    return when (reply) {
-        is HolderTurnFrame.Accepted -> HolderTurnResult.Answer("").also { accepted() }
-        is HolderTurnFrame.Refused -> refused(reply.reason)
-        else -> throw InvalidHolderAnswer()
-    }
-}

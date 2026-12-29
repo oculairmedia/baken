@@ -51,6 +51,7 @@ class JoinedTurnExecutorTest {
                     result = turns.ask(peer.value, request)
                 }
                 assertEquals(HolderTurnResult.Answer("Hello " + "x".repeat(17_000)), result)
+                assertEquals(result, turns.ask(peer.value, request))
             }
         }
     }
@@ -108,7 +109,7 @@ class JoinedTurnExecutorTest {
                 assertNull(journal.reserve(id))
                 journal.finish(HolderTurnFrame.Completed(id))
             }
-            assertEquals(HolderTurnFrame.Failed(oldest, "outcome expired"), JoinedTurnJournal(dir, { now }, 2).reserve(oldest))
+            assertEquals(HolderTurnFrame.Failed(oldest, "answer dropped for space"), JoinedTurnJournal(dir, { now }, 2).reserve(oldest))
             assertEquals(HolderTurnFrame.Failed(pending, "unknown outcome"), journal.replay(pending))
             now += 86_400_001L
             assertEquals(HolderTurnFrame.Failed(pending, "unknown outcome"), JoinedTurnJournal(dir, { now }, 2).reserve(pending))
@@ -185,7 +186,8 @@ class JoinedTurnExecutorTest {
     fun answerAndDuplicate() = fixture { f ->
         assertEquals(listOf(HolderTurnFrame.Accepted(request.id), HolderTurnFrame.Answer(request.id, "Hello world"),
             HolderTurnFrame.Completed(request.id)), f.execute())
-        assertEquals(listOf(HolderTurnFrame.Completed(request.id)), f.execute())
+        assertEquals(listOf(HolderTurnFrame.Accepted(request.id), HolderTurnFrame.Answer(request.id, "Hello world"),
+            HolderTurnFrame.Completed(request.id)), f.execute())
         assertEquals(listOf(request.id.value), f.backend.resolve("submitted").readLines())
         assertFalse(f.backend.resolve("aborted").exists())
     }
