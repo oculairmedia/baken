@@ -167,8 +167,8 @@ private fun ParentChatPage(inputs: ParentChatInputs, modifier: Modifier) {
     val app = rememberShellApp()
     ChatSurface(
         port = page.port,
-        presentation = app?.presentation?.value ?: presentation.value,
-        onIntent = app?.presentation?.let { it::onIntent } ?: presentation::onIntent,
+        presentation = app.presentationOr(presentation.value),
+        onIntent = app.intentsOr(presentation::onIntent),
         host = page.host,
         modifier = modifier
             .fillMaxSize()

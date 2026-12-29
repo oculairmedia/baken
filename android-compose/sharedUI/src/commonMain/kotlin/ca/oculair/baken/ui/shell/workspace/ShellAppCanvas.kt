@@ -68,6 +68,18 @@ class ShellApp internal constructor(val url: String?, val close: () -> Unit) {
     }
 }
 
+/** How the page shows its chat: an open app has a presentation of its own and leaves the [board]'s alone. */
+fun ShellApp?.presentationOr(board: ChatSurfacePresentation): ChatSurfacePresentation {
+    if (this == null) return board
+    return presentation.value
+}
+
+/** Who takes the page's intents, see [presentationOr]. */
+fun ShellApp?.intentsOr(board: (ChatSurfaceIntent) -> Unit): (ChatSurfaceIntent) -> Unit {
+    if (this == null) return board
+    return presentation::onIntent
+}
+
 @Composable
 fun rememberShellApp(): ShellApp? {
     val slot = LocalShellAppSlot.current ?: return null

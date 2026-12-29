@@ -46,7 +46,10 @@ import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import ca.oculair.baken.ui.chat.surface.ChatCanvasActions
 import ca.oculair.baken.ui.chat.surface.ChatImageActions
 import ca.oculair.baken.ui.chat.surface.ChatSurface
+import ca.oculair.baken.ui.shell.workspace.ShellApp
 import ca.oculair.baken.ui.shell.workspace.ShellAppOverBoard
+import ca.oculair.baken.ui.shell.workspace.intentsOr
+import ca.oculair.baken.ui.shell.workspace.presentationOr
 import ca.oculair.baken.ui.shell.workspace.rememberShellApp
 import ca.oculair.baken.ui.chat.surface.ChatSurfaceAppearance
 import ca.oculair.baken.ui.chat.surface.ChatSurfacePlatform
@@ -134,7 +137,7 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
         mutableStateOf(ChatSurfacePresentation.initial(params.openOnCanvas, hasCanvas = canvasSlot != null))
     }
     val app = rememberShellApp()
-    val presentation = app?.presentation?.value ?: presentationState.value
+    val presentation = app.presentationOr(presentationState.value)
     val target = params.session.target
     // Whether the person has been on the canvas: only then does Back from the full page return to it.
     // Keyed by the conversation — the scaffold keeps one composition across conversation switches, so
@@ -166,22 +169,22 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     }
     val hasCanvasSlot = canvasSlot != null
     val boardIntent = rememberSurfaceIntentHandler(presentationState, hasCanvasSlot, host)
-    val onIntent: (ChatSurfaceIntent) -> Unit = app?.presentation?.let { it::onIntent } ?: boardIntent
+    val onIntent = app.intentsOr(boardIntent)
     LaunchedEffect(presentationState.value.canvasVisible) {
         if (presentationState.value.canvasVisible) canvasSeen.value = true
     }
     // Back from the full-screen page returns to the canvas the person came from; otherwise the host takes it.
-    BackHandler(enabled = app != null || hasCanvasSlot && backCollapsesToCanvas(presentation.mode, canvasSeen.value)) {
-        if (app != null) app.back() else onIntent(ChatSurfaceIntent.Collapse)
+    BackHandler(enabled = hasCanvasSlot && backCollapsesToCanvas(presentation.mode, canvasSeen.value)) {
+        onIntent(ChatSurfaceIntent.Collapse)
     }
+    // Registered last, so an open app takes Back first.
+    BackHandler(enabled = app != null) { app?.back() }
+    val boardCanvas = canvasContent(canvasSlot, target, params.topChromeInset)
+    val canvas = canvasWithApp(app, boardCanvas, params.topChromeInset)
     ReportHostHeaderHidden(
         report = params.onHostHeaderHiddenChange,
-        headerHidden = (app != null || hasCanvasSlot) && presentation.mode != ChatSurfaceMode.FullScreen,
+        headerHidden = canvas != null && presentation.mode != ChatSurfaceMode.FullScreen,
     )
-    val boardCanvas = canvasContent(canvasSlot, target, params.topChromeInset)
-    val canvas: (@Composable (ChatCanvasActions) -> Unit)? = if (app != null || boardCanvas != null) {
-        { actions -> ShellAppOverBoard(app, params.topChromeInset) { boardCanvas?.invoke(actions) } }
-    } else null
     val appearance = rememberSharedChatAppearance(params, rememberSharedChatDisplayOptions())
     val platform = rememberAndroidChatSurfacePlatform(
         pageBackground = params.pageBackground,
@@ -308,6 +311,16 @@ private fun rememberSharedChatDisplayOptions(): ChatDisplayOptions {
  */
 internal fun backCollapsesToCanvas(mode: ChatSurfaceMode, canvasSeen: Boolean): Boolean =
     mode == ChatSurfaceMode.FullScreen && canvasSeen
+
+/** The board with an open [app] on top; null when the page has neither. */
+private fun canvasWithApp(
+    app: ShellApp?,
+    board: (@Composable (ChatCanvasActions) -> Unit)?,
+    topInset: Dp,
+): (@Composable (ChatCanvasActions) -> Unit)? {
+    if (app == null && board == null) return null
+    return { actions -> ShellAppOverBoard(app, topInset) { board?.invoke(actions) } }
+}
 
 /** Full-screen "open canvas" leaves for the canvas screen until the docked mode ships. */
 internal fun routesToCanvasNavigation(

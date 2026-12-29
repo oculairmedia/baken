@@ -35,10 +35,9 @@ internal fun rememberSurfaceDock(
     appDock: Boolean,
     geometry: ChatDockGeometry?,
     onChange: (ChatDockGeometry) -> Unit,
-): ChatDockState = if (appDock) {
-    rememberChatDockState(ChatDockGeometry(anchorX = 1f, widthDp = LettaDimens.Pane.sidePanelWidth.value)) {}
-} else {
-    rememberChatDockState(geometry ?: ChatDockGeometry.Default, onChange)
+): ChatDockState {
+    if (appDock) return rememberChatDockState(ChatDockGeometry(anchorX = 1f, widthDp = LettaDimens.Pane.sidePanelWidth.value)) {}
+    return rememberChatDockState(geometry ?: ChatDockGeometry.Default, onChange)
 }
 
 @Composable
@@ -76,24 +75,27 @@ internal fun AppContextChip(state: AppSelectionState?) {
 }
 
 @Composable
-internal fun appComposerActions(actions: ChatActions, state: AppSelectionState?): ChatActions = remember(actions, state) {
-    if (state == null) actions else object : ChatActions by actions {
-        override fun send(appContext: String): Boolean {
-            val context = if (state.selection == null) appContext else state.markedContext()
-            return actions.send(context).also { if (it) state.clear() }
-        }
+internal fun appComposerActions(actions: ChatActions, state: AppSelectionState?): ChatActions {
+    if (state == null) return actions
+    return remember(actions, state) { AppChatActions(actions, state) }
+}
+
+/** Sends what is selected in the open app along; the selection goes once a message took it. */
+private class AppChatActions(private val actions: ChatActions, private val state: AppSelectionState) : ChatActions by actions {
+    override fun send(appContext: String): Boolean {
+        val context = if (state.selection == null) appContext else state.markedContext()
+        return actions.send(context).also { if (it) state.clear() }
     }
 }
 
-internal fun Modifier.foldAppCardOnEscape(app: Boolean, bubble: CanvasBubbleState?): Modifier =
-    if (!app || bubble == null) this else onKeyEvent { event ->
-        if (bubble.expanded && event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
-            bubble.back()
-            true
-        } else {
-            false
-        }
+internal fun Modifier.foldAppCardOnEscape(app: Boolean, bubble: CanvasBubbleState?): Modifier {
+    if (!app || bubble == null) return this
+    return onKeyEvent { event ->
+        val folds = bubble.expanded && event.key == Key.Escape && event.type == KeyEventType.KeyDown
+        if (folds) bubble.back()
+        folds
     }
+}
 
 @Composable
 internal fun RestoreComposerAfterApp(appOpen: Boolean, focus: ComposerFocusHandoff) {
