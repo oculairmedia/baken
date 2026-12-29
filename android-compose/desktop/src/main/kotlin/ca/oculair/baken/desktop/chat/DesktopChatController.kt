@@ -46,6 +46,7 @@ import ca.oculair.baken.ui.chat.render.ChatPresenceSignals
 import ca.oculair.baken.ui.chat.render.ChatTimelinePresenter
 import ca.oculair.baken.ui.chat.render.TimelineProjection
 import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.render.visibleAppPrompt
 import ca.oculair.baken.data.chat.send.QueueConversationId
 import ca.oculair.baken.ui.chat.session.ChatApprovalAnswer
 import ca.oculair.baken.ui.chat.session.ChatSendQueueSource
@@ -299,7 +300,9 @@ class DesktopChatController(
         _thinkingConversationId.compareAndSet(attempt.conversationId, null)
         runPhases.publish(attempt.conversationId, RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Failed, errorMessage))
         _state.update {
-            val failed = ChatSessionReducer.sendFailed(it.runtimeState, attempt.text, attempt.attachments, errorMessage)
+            // The marked context of an open app travels with the message, never back into what the person edits.
+            val typed = visibleAppPrompt(attempt.text)
+            val failed = ChatSessionReducer.sendFailed(it.runtimeState, typed, attempt.attachments, errorMessage)
             it.withRuntimeState(failed)
         }
     }
