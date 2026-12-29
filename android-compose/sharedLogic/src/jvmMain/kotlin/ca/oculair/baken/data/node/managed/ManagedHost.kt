@@ -93,7 +93,8 @@ public suspend fun runManagedHost(
     }
 }
 
-internal fun managedHostCommand(child: File, entry: File) = listOf(child.path, entry.absolutePath)
+internal fun managedHostCommand(child: File, entry: File) =
+    listOf(if (child.isAbsolute || child.parent != null) child.absolutePath else child.path, entry.absolutePath)
 
 private fun loadManagedHostGenesis(dir: File, mode: ManagedRootMode, loadCoreKey: suspend () -> ByteArray) =
     CoreGenesisFile(dir).loadOrCreate {

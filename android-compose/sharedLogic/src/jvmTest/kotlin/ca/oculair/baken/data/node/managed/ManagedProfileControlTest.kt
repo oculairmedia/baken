@@ -17,7 +17,9 @@ internal class ManagedProfileControlTest {
     @Test
     fun managedCommandResolvesEntryBeforeChangingDirectory() {
         val entry = java.io.File("./server.js")
-        assertEquals(entry.absolutePath, managedHostCommand(java.io.File("node"), entry)[1])
+        assertEquals(listOf("node", entry.absolutePath), managedHostCommand(java.io.File("node"), entry))
+        val relative = java.io.File("tools/node")
+        assertEquals(listOf(relative.absolutePath, entry.absolutePath), managedHostCommand(relative, entry))
     }
 
     @Test
