@@ -18,6 +18,9 @@ tag="NativeProbe"
 # Join the focused window token to its metadata without emitting window titles.
 window_focus_snapshot() {
   adb shell dumpsys window | awk '
+    # Windows saved with the last ANR come first; a live section starts over.
+    /^WINDOW MANAGER / { saved=($0 ~ /LAST ANR/); id="" }
+    saved { next }
     /mCurrentFocus=Window[{]/ {
       focus=$0; sub(/^.*mCurrentFocus=Window[{]/, "", focus); sub(/[[:space:]}].*$/, "", focus)
     }
@@ -99,19 +102,23 @@ deadline=$((SECONDS + timeout_s))
 report=""
 reader_ended=0
 clipboard_snapshot=""
+snapshot_run=""
+report_run=""
 while (( SECONDS < deadline )); do
   kill -0 "$reader" 2>/dev/null || reader_ended=1
   # A configuration change can recreate the activity during emulator startup.
-  report="$(awk '/^begin$/ { lines=""; next } /^(start |pass |fail |done$)/ { lines=lines $0 "\n" } END { printf "%s", lines }' "$trace")"
+  parsed="$(awk '/^begin$/ { lines=""; run++; next } /^(start |pass |fail |done$)/ { lines=lines $0 "\n" } END { printf "%d\n%s", run, lines }' "$trace")"
+  report_run="${parsed%%$'\n'*}"
+  report="${parsed#*$'\n'}"
   if grep -qx 'done' <<<"$report" || (( reader_ended )); then break; fi
   if grep -qx 'start clipboard-text' <<<"$report" && ! grep -Eq '^(pass|fail) clipboard-text ' <<<"$report"; then
-    if snapshot="$(window_focus_snapshot 2>/dev/null)"; then clipboard_snapshot="$snapshot"; fi
+    if snapshot="$(window_focus_snapshot 2>/dev/null)"; then clipboard_snapshot="$snapshot"; snapshot_run="$report_run"; fi
   fi
   sleep 3
 done
 
 if grep -q '^fail clipboard-text ' <<<"$report"; then
-  if [[ -n "$clipboard_snapshot" ]]; then
+  if [[ -n "$clipboard_snapshot" && "$snapshot_run" == "$report_run" ]]; then
     printf 'Last window focus sample while clipboard was pending:\n%s\n' "$clipboard_snapshot" >&2
   else
     echo 'Window focus after clipboard failure (no pending sample):' >&2

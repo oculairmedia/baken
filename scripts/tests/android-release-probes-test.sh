@@ -64,14 +64,24 @@ run_case() {
     echo "pass iroh-ready verified"
     echo 'done'
   } > "$dir/report"
+  if [[ "$name" == focus-recreated ]]; then
+    { echo begin; echo 'start clipboard-text'; cat "$dir/report"; } > "$dir/second" && mv "$dir/second" "$dir/report"
+  fi
   if [[ "$name" == focus-* ]]; then
     local owner type title=hidden-window-title
     case "$name" in
       focus-dialog) owner=android; type=SYSTEM_ERROR; title="Application Not Responding: $title" ;;
-      focus-launcher) owner=com.google.android.apps.nexuslauncher; type=BASE_APPLICATION ;;
+      focus-launcher | focus-recreated | focus-old-anr) owner=com.google.android.apps.nexuslauncher; type=BASE_APPLICATION ;;
       focus-probe) owner=ca.oculair.baken.benchmark; type=BASE_APPLICATION ;;
     esac
     printf '  mCurrentFocus=Window{abc u0 %s}\n  mFocusedApp=ActivityRecord{def u0 ca.oculair.baken.benchmark/.Probe t1}\n  Window #0 Window{abc u0 %s}:\n    mOwnerUid=1000 showForAllUsers=true package=%s appop=NONE\n    mAttrs={(0,0) ty=%s fl=0}\n' "$title" "$title" "$owner" "$type" > "$dir/focus"
+    if [[ "$name" == focus-old-anr ]]; then
+      {
+        printf 'WINDOW MANAGER LAST ANR (dumpsys window lastanr)\n  Window #0 Window{old u0 Application Not Responding: %s}:\n' "$title"
+        printf '    mOwnerUid=1000 showForAllUsers=true package=android appop=NONE\nWINDOW MANAGER WINDOWS (dumpsys window windows)\n'
+        cat "$dir/focus"
+      } > "$dir/live" && mv "$dir/live" "$dir/focus"
+    fi
   fi
   CASE_DIR="$dir" IS_EMULATOR="$emulator" GITHUB_STEP_SUMMARY="$dir/summary" \
     bash "$root/scripts/android/release-probes.sh" "$work/fixture.apk" 10 > "$dir/output" 2>&1 || rc=$?
@@ -102,6 +112,19 @@ grep -q 'mCurrentFocus package=android type=SYSTEM_ERROR error-dialog=yes' "$wor
 grep -q 'ANR dialog=yes crash dialog=no' "$work/focus-dialog/output"
 grep -q 'mCurrentFocus package=com.google.android.apps.nexuslauncher type=BASE_APPLICATION error-dialog=no' "$work/focus-launcher/output"
 grep -q 'mCurrentFocus package=ca.oculair.baken.benchmark type=BASE_APPLICATION error-dialog=no' "$work/focus-probe/output"
+
+# An error dialog saved with an earlier ANR is not an open one.
+run_case focus-old-anr 1 0
+grep -q 'ANR dialog=no crash dialog=no' "$work/focus-old-anr/output"
+grep -q 'mCurrentFocus package=com.google.android.apps.nexuslauncher' "$work/focus-old-anr/output"
+
+# The activity was recreated: the sample of the run before must not explain this failure.
+run_case focus-recreated 1 0
+grep -q 'Window focus after clipboard failure (no pending sample):' "$work/focus-recreated/output"
+if grep -q 'Last window focus sample' "$work/focus-recreated/output"; then
+  echo 'a sample of an earlier run explained a later failure' >&2
+  exit 1
+fi
 
 run_case missing-clipboard 1 0
 grep -q 'missing the clipboard-text probe' "$work/missing-clipboard/output"
