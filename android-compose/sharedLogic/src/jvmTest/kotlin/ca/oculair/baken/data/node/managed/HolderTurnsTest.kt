@@ -31,6 +31,19 @@ class HolderTurnsTest {
         link.close()
     }
 
+    /** A failure comes from a turn the holder had taken; only a refusal says that nothing ran. */
+    @Test fun aFailedTurnIsUnknownNotRefused() = runTest {
+        for (client in listOf(null, RequestId("client"))) {
+            val turns = HolderTurns()
+            val accepted = HolderTurnFrame.Accepted(id).takeIf { client == null }
+            val frames = listOfNotNull(accepted, HolderTurnFrame.Failed(id, "unknown outcome"))
+            val link = FakeLink(FakeStream(frames))
+            launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(link) }
+            assertEquals(HolderTurnResult.Unknown("unknown outcome"), turns.ask(link.peer, request.copy(clientMessageId = client)))
+            link.close()
+        }
+    }
+
     @Test fun senderPreservesRefusalReasons() = runTest {
         for (reason in listOf("expired: request outside time window", "busy", "full: request store full; retry at noon")) {
             val turns = HolderTurns()

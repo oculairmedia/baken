@@ -33,7 +33,8 @@ internal suspend fun collectHolderAnswer(
                 HolderTurnResult.Answer(answer.toString())
             }
             is HolderTurnFrame.Refused -> refused(frame.reason)
-            is HolderTurnFrame.Failed -> refused(frame.reason)
+            // The holder had taken the question, so nobody can say that nothing ran.
+            is HolderTurnFrame.Failed -> HolderTurnResult.Unknown(frame.reason)
             is HolderTurnFrame.Request -> throw InvalidHolderAnswer()
         }
         if (terminal != null) {

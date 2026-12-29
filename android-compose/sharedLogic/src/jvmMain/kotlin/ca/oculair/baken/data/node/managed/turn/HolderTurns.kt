@@ -103,6 +103,7 @@ private suspend fun readChatReply(
     return when (reply) {
         is HolderTurnFrame.Accepted -> HolderTurnResult.Answer("").also { accepted() }
         is HolderTurnFrame.Refused -> refused(reply.reason)
+        is HolderTurnFrame.Failed -> HolderTurnResult.Unknown(reply.reason)
         else -> throw InvalidHolderAnswer()
     }
 }

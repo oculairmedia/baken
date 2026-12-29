@@ -125,8 +125,7 @@ private suspend fun HolderExecutor.acknowledgeChat(request: HolderTurnFrame.Requ
     execute(request) { frame ->
         if (!sent) {
             sent = true
-            val reply = if (frame is HolderTurnFrame.Failed) HolderTurnFrame.Refused(frame.id, frame.reason) else frame
-            stream.writeHolderFrame(reply)
+            stream.writeHolderFrame(frame)
             stream.finish()
         }
     }
