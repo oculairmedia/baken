@@ -9,9 +9,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation
 
-import ca.oculair.baken.ui.chat.surface.timeline.opening.TimelineOpening
+import ca.oculair.baken.ui.chat.surface.timeline.placeholder.OpeningTimer
 
-private val LocalTimelineOpening = staticCompositionLocalOf<TimelineOpening> { error("Missing timeline opening scope") }
+private val LocalTimelineOpening = staticCompositionLocalOf<OpeningTimer> { error("Missing timeline opening scope") }
 
 /** One timer across the legacy, feed-frame, and Paging opening branches. */
 @Composable
@@ -21,7 +21,7 @@ internal fun TimelineOpeningScope(
     presentation: CanonicalTimelinePresentation?,
     content: @Composable () -> Unit,
 ) {
-    val opening = remember(agentId, conversationId, presentation) { TimelineOpening() }
+    val opening = remember(agentId, conversationId, presentation) { OpeningTimer() }
     LaunchedEffect(opening) { opening.run() }
     LaunchedEffect(opening) { opening.hold() }
     CompositionLocalProvider(LocalTimelineOpening provides opening, content = content)
