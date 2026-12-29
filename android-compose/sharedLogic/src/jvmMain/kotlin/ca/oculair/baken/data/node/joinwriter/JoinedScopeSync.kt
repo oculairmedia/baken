@@ -26,7 +26,7 @@ internal class ScopeSync(private var discoveredOnStream: Boolean = false) {
         } else if (discoveredOnStream) {
             misses = (misses + 1).coerceAtMost(2)
         }
-        present = onDisk || running || (discoveredOnStream && (misses < 2 || busy || observedBusy))
+        present = onDisk || running || observedBusy || (discoveredOnStream && (misses < 2 || busy))
     }
 
     fun newGeneration() = ScopeSync(discoveredOnStream).also {
