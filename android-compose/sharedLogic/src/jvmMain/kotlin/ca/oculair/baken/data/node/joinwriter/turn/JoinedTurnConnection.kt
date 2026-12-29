@@ -15,6 +15,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal class JoinedTurnConnection(
     private val timeoutMs: Long,
+    private val source: DiskHolderRecords,
     private val connect: (JoinedSocket) -> CompletableFuture<WebSocket>,
 ) {
     suspend fun run(
@@ -23,16 +24,26 @@ internal class JoinedTurnConnection(
         redact: (String) -> String,
     ): List<HolderTurnFrame> {
         val input = request.input()
+        val recording = JoinedRecordTurn(source, request, redact)
         val inbox = JoinedTurnInbox(input.runtime)
         val socket = inbox.socket
         return try {
+            recording.begin()
             val ws = connect(socket).also { socket.handshake = it }.await()
             ws.sendText(AppServerProtocol.encodeCommand(input), true).await()
-            val result = withTimeoutOrNull(timeoutMs) { collectJoinedTurn(request, inbox, accepted, redact) }
+            val result = try {
+                withTimeoutOrNull(timeoutMs) { collectJoinedTurn(request, inbox, accepted, redact, recording) }
+            } catch (full: HolderRecordCapacity) {
+                abortJoinedTurn(ws, inbox, input.runtime)
+                throw full
+            }
             if (result == null || result == request.failed("approval needed")) {
                 if (!abortJoinedTurn(ws, inbox, input.runtime)) return request.failed("child abort unconfirmed")
             }
             result ?: request.failed("child turn timed out")
+        } catch (_: HolderRecordCapacity) {
+            RECORD_LOG.warning("Joined holder record capacity reached")
+            request.failed("holder record capacity reached")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -40,9 +51,13 @@ internal class JoinedTurnConnection(
         } finally {
             inbox.close()
             socket.close()
+            recording.close()
         }
     }
 
+    private companion object {
+        val RECORD_LOG: java.util.logging.Logger = java.util.logging.Logger.getLogger(JoinedTurnConnection::class.java.name)
+    }
 }
 
 private fun HolderTurnFrame.Request.input() = AppServerCommand.Input(

@@ -69,7 +69,7 @@ internal class JoinedNode(
         waitReady(client, job, port, deadline)
         val uri = URI("ws://127.0.0.1:$port/ws")
         val activity = JoinedActivity(root.backend, client, uri, token, job::alive, scanClockNanos)
-        val turns = JoinedTurnConnection(turnTimeoutMs) { listener ->
+        val turns = JoinedTurnConnection(turnTimeoutMs, root.holderRecords) { listener ->
             client.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10))
                 .header("Authorization", "Bearer $token").buildAsync(uri, listener)
         }

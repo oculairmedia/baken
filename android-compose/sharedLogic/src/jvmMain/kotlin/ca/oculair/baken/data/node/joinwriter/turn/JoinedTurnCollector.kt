@@ -15,19 +15,26 @@ internal suspend fun collectJoinedTurn(
     inbox: JoinedTurnInbox,
     accepted: suspend () -> Unit,
     redact: (String) -> String,
+    recording: JoinedRecordTurn,
 ): List<HolderTurnFrame> {
     var acknowledged = false
     val answer = JoinedTurnAnswer(request)
     while (true) {
-        val received = inbox.next().getOrNull() ?: return request.failed("child connection lost")
+        recording.flushDue()
+        val wait = recording.waitMs()
+        val next = if (wait == null) inbox.next() else inbox.nextBefore(wait)
+        if (next == null) continue
+        val received = next.getOrNull() ?: return request.failed("child connection lost")
         val frame = received.frame
         if (frame is AppServerInboundFrame.InputAccepted && frame.requestId == request.id.value) {
             if (!frame.accepted) return request.failed("child refused input")
             if (!acknowledged) {
+                recording.accepted()
                 accepted()
             }
             acknowledged = true
         } else {
+            recording.observe(received)
             answer.observe(frame)
         }
         if (acknowledged) answer.result(redact)?.let { return it }

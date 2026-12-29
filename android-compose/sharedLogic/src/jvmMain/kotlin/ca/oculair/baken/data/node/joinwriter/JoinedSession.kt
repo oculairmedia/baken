@@ -1,6 +1,8 @@
 package ca.oculair.baken.data.node.joinwriter
 
 import ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnExecutor
+import ca.oculair.baken.data.node.joinwriter.turn.COMMIT_IDLE_MS
+import ca.oculair.baken.data.node.joinwriter.turn.DiskHolderRecords
 import ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnAdmission
 import ca.oculair.baken.data.node.joinwriter.turn.refuse
 import ca.oculair.baken.core.ffi.LocalPlacement
@@ -27,6 +29,9 @@ internal fun joinedRuntime(packageDir: File, summary: String? = null): String {
 /** Transport liveness authorizes new work, not revocation of an existing placement. */
 internal class JoinedSession(
     private val writer: JoinedWriter,
+    private val records: DiskHolderRecords? = null,
+    ownerScope: kotlinx.coroutines.CoroutineScope? = null,
+    private val commitIdleMs: Long = COMMIT_IDLE_MS,
     clockMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : AutoCloseable {
     private var live = false
@@ -37,7 +42,8 @@ internal class JoinedSession(
 
     internal val reservations = TurnReservations()
     private var turnWatch: AutoCloseable? = null
-    internal val turnExecutor = JoinedTurnExecutor(reservations::reserveTurn, reservations::releaseTurn)
+    private val turnJob = ownerScope?.let { kotlinx.coroutines.SupervisorJob(it.coroutineContext[kotlinx.coroutines.Job]) }
+    internal val turnExecutor = JoinedTurnExecutor(reservations::reserveTurn, reservations::releaseTurn, ownerScope, turnJob)
 
     internal inner class TurnReservations {
         fun holderActive() = synchronized(this@JoinedSession) { live && !closed && writer.snapshot().receiptCurrent }
@@ -190,6 +196,10 @@ internal class JoinedSession(
                 check(it.await(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) { "joined turn did not finish before checkpoint" }
             }
             val remainingMs = { TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()).coerceAtLeast(0) }
+            val source = records
+            if (source != null && !kotlinx.coroutines.runBlocking { source.awaitCommitted(agent, remainingMs(), commitIdleMs) }) {
+                error("joined holder records not committed before checkpoint")
+            }
             writer.drain(pending, remainingMs())
             drained = true
         } finally {
@@ -254,6 +264,7 @@ internal class JoinedSession(
             writer.cancelStart()
         }
         try {
+            turnJob?.cancel()
             writer.close()
         } finally {
             turnWatch?.close()

@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.joinwriter.turn.HolderExecutor
 import ca.oculair.baken.core.ffi.MemberStatus
 import ca.oculair.baken.data.node.core.CoreNodeHandle
@@ -70,7 +71,7 @@ internal class JoinedDesktop(
             core.connectMember(peer, null)
             node to writer
         }
-        session = JoinedSession(writer)
+        session = JoinedSession(writer, records = root.holderRecords, ownerScope = scope)
         session.bindPlacements(registry, receipt.self)
         watches += scope.launch {
             node.membershipViews().collect { view ->
@@ -87,7 +88,18 @@ internal class JoinedDesktop(
             while (isActive) {
                 // A coalesced stream row cannot prove that it was read after the move fence, so the
                 // stream only wakes this read. One read derives every log: poll only during a move.
-                session.refreshPlacements { node.localPlacementsOrNull() }
+                session.refreshPlacements {
+                    node.localPlacementsOrNull()?.also { rows ->
+                        rows.forEach { row ->
+                            val agent = row.agentId
+                            val epoch = row.epochN
+                            val settled = row.state == "active" && !row.moveInProgress && !row.recovering
+                            if (agent != null && epoch != null && settled) {
+                                root.holderRecords.retireBefore(AgentId(agent), epoch)
+                            }
+                        }
+                    }
+                }
                 withTimeoutOrNull(if (session.moving) MOVE_POLL_MS else IDLE_POLL_MS) { changed.receive() }
             }
         }
