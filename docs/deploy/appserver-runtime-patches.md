@@ -78,7 +78,7 @@ LETTA_CLI_PATH_REAL=/root/letta-code-<version>/node_modules/@letta-ai/letta-code
 ## Live turn identity and conditional stop
 
 The 0.34.98 pin with this patch set reports `applied=59 skipped=0` and
-`ids_sha256=767c5e5e30b481e922ce65a9be80a7f9752c7a8169359641737ed6e3026f8100`.
+`ids_sha256=ae36439cd67f49c1203042089c8ce436ac880b088f060911a881ad612ded0a46`.
 
 On the 0.34.98 pin, `lcp-turn-identity` exposes the current lifecycle lease UUID as
 `loop_status.turn_id` (including the loop snapshot emitted during `sync`) and as the
