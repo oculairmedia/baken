@@ -11,6 +11,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal sealed interface HolderTurnResult {
     data class Answer(val text: String) : HolderTurnResult
+    data class Unknown(val reason: String) : HolderTurnResult
     data class Refused(val reason: String) : HolderTurnResult
 }
 
@@ -45,12 +46,12 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
         val channel = synchronized(channels) { channels[peer] } ?: return refused("holder not connected")
         if (request.clientMessageId != null) {
             return withTimeoutOrNull(timeoutMillis) { exchange(channel.link, request, current, accepted) }
-                ?: refused("timed out, outcome unknown")
+                ?: HolderTurnResult.Unknown("timed out, outcome unknown")
         }
         if (!channel.turn.tryLock()) return refused("busy")
         return try {
             withTimeoutOrNull(timeoutMillis) { exchange(channel.link, request, current, accepted) }
-                ?: refused("timed out, outcome unknown")
+                ?: HolderTurnResult.Unknown("timed out, outcome unknown")
         } finally {
             channel.turn.unlock()
         }
@@ -87,7 +88,8 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
 
 private fun refused(reason: String) = HolderTurnResult.Refused(reason)
 
-private fun lost(sending: Boolean) = refused(if (sending) "connection lost, outcome unknown" else "holder not connected")
+private fun lost(sending: Boolean) = 
+    if (sending) HolderTurnResult.Unknown("connection lost, outcome unknown") else refused("holder not connected")
 
 private fun validateChatReply(valid: Boolean) {
     if (!valid) throw InvalidHolderAnswer()

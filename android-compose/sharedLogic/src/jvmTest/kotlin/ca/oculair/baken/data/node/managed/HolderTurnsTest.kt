@@ -71,7 +71,7 @@ class HolderTurnsTest {
         launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(old) }
         launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(after) }
         assertTrue(old.closed.isCompleted)
-        assertEquals(HolderTurnResult.Refused("connection lost, outcome unknown"), turns.ask(after.peer, request))
+        assertEquals(HolderTurnResult.Unknown("connection lost, outcome unknown"), turns.ask(after.peer, request))
         assertEquals(1, after.stream?.writes)
         assertEquals(0, old.stream?.writes)
     }
@@ -81,7 +81,7 @@ class HolderTurnsTest {
         val link = FakeLink(stream = FakeStream(wait = true))
         val turns = HolderTurns()
         launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(link) }
-        assertEquals(HolderTurnResult.Refused("timed out, outcome unknown"), turns.ask(link.peer, request))
+        assertEquals(HolderTurnResult.Unknown("timed out, outcome unknown"), turns.ask(link.peer, request))
         assertEquals(120_000L, testScheduler.currentTime)
         assertEquals(1, link.stream?.writes)
     }

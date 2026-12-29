@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.managed
 
+import ca.oculair.baken.data.node.managed.turn.HolderTurnResult
 import ca.oculair.baken.data.node.managed.turn.HolderTurns
 import ca.oculair.baken.core.ffi.CoreException
 import ca.oculair.baken.core.ffi.MemberStatus
@@ -129,7 +130,7 @@ internal class ManagedDeviceControl(
         if (prefix.length !in setOf(8, 64)) return refused("unknown or ambiguous target")
         val target = targets.singleOrNull { it.startsWith(prefix) } ?: return refused("unknown or ambiguous target")
         val epoch = withTimeoutOrNull(MOVE_WAIT_MS) { core.moveAgent(agent, CoreNodeId(target)) }
-            ?: return refused("move may still complete")
+            ?: return managedReply(HolderTurnResult.Unknown("move may still complete"))
         return ok("epoch=$epoch")
     }
 

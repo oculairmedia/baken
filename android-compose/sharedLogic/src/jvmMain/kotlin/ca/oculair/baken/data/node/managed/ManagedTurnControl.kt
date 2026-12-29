@@ -62,10 +62,7 @@ internal class ManagedTurnControl(
         val turns = holderTurns ?: return refused("holder not connected")
         val request = HolderTurnFrame.Request(RequestId(UUID.randomUUID().toString()), agent,
             ConversationId(IdFormats.DEFAULT_CONVERSATION_ID), target.epoch, target.claimant, text, System.currentTimeMillis())
-        return when (val result = turns.ask(target.shell, request) { resolver.resolve(agent) == target }) {
-            is HolderTurnResult.Answer -> ok(result.text)
-            is HolderTurnResult.Refused -> refused(result.reason)
-        }
+        return managedReply(turns.ask(target.shell, request) { resolver.resolve(agent) == target })
     }
 
     private companion object {
@@ -83,7 +80,7 @@ internal suspend fun managedTurnReply(action: suspend () -> String): String = tr
 } catch (_: CoreException.HolderNotReachable) {
     refused("holder not reachable")
 } catch (_: CoreException.MoveRequestTimedOut) {
-    refused("timed out, the move may still happen")
+    managedReply(HolderTurnResult.Unknown("timed out, the move may still happen"))
 } catch (failure: CoreException.Refused) {
     refused(failure.reason)
 } catch (_: CoreException) {
@@ -93,7 +90,15 @@ internal suspend fun managedTurnReply(action: suspend () -> String): String = tr
 }
 
 private fun ok(body: String) = "$body\nok"
-private fun refused(reason: String) = "refused: ${reason.filterNot(Char::isISOControl).take(240)}"
+private fun refused(reason: String) = managedReply(HolderTurnResult.Refused(reason))
+
+internal fun managedReply(result: HolderTurnResult): String = when (result) {
+    is HolderTurnResult.Answer -> ok(result.text)
+    is HolderTurnResult.Refused -> "refused: ${safeReason(result.reason)}"
+    is HolderTurnResult.Unknown -> "unknown: ${safeReason(result.reason)}"
+}
+
+private fun safeReason(reason: String) = reason.filterNot(Char::isISOControl).take(240)
 
 internal fun holderResolver(core: CoreNodeHandle, host: () -> GenerationHost?, turns: () -> HolderTurns?) =
     HolderResolver(core::placement, { host()?.initial?.owner?.core }) { coreId ->

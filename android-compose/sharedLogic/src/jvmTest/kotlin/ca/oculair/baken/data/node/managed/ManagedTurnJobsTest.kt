@@ -21,7 +21,7 @@ class ManagedTurnJobsTest {
         assertEquals("refused: agent is here", fetchManagedAgent(core(own) { error("must not send") }, own, agent))
         assertEquals("epoch=8\nok", fetchManagedAgent(core { 8uL }, own, agent))
         assertEquals("refused: holder not reachable", fetchManagedAgent(core { throw CoreException.HolderNotReachable() }, own, agent))
-        assertEquals("refused: timed out, the move may still happen",
+        assertEquals("unknown: timed out, the move may still happen",
             fetchManagedAgent(core { throw CoreException.MoveRequestTimedOut() }, own, agent))
         assertEquals("refused: wrong epoch", fetchManagedAgent(core { throw CoreException.Refused("wrong epoch") }, own, agent))
     }
@@ -52,7 +52,7 @@ class ManagedTurnJobsTest {
         val jobs = ManagedTurnJobs(this)
         jobs.start(ManagedOperation.ASK) { error("private detail") }
         testScheduler.runCurrent()
-        assertEquals("refused: operation failed, outcome unknown", jobs.result(1))
+        assertEquals("unknown: operation failed, outcome unknown", jobs.result(1))
         assertEquals("started 2\nok", jobs.start(ManagedOperation.ASK) { "later\nok" })
     }
 

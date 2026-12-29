@@ -194,7 +194,7 @@ internal class ManagedJoinMembershipTest {
             assertEquals("refused: target_not_ready", control.answer(move))
             node.waitForPeer = true
             kotlinx.coroutines.test.runTest {
-                assertEquals("refused: move may still complete", control.answer(move))
+                assertEquals("unknown: move may still complete", control.answer(move))
                 assertTrue(control.answer("status").endsWith("\nok"))
             }
         }

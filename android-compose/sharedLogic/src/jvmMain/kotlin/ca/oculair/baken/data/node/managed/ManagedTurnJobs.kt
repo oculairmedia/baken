@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.managed
 
+import ca.oculair.baken.data.node.managed.turn.HolderTurnResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -32,7 +33,7 @@ internal class ManagedTurnJobs(private val scope: CoroutineScope) {
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
-        "refused: operation failed, outcome unknown"
+        managedReply(HolderTurnResult.Unknown("operation failed, outcome unknown"))
     }
 
     suspend fun result(number: Long): String {
