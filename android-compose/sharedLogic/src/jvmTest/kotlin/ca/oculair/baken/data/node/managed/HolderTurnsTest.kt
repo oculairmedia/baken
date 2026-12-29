@@ -31,6 +31,16 @@ class HolderTurnsTest {
         link.close()
     }
 
+    @Test fun senderPreservesRefusalReasons() = runTest {
+        for (reason in listOf("expired: request outside time window", "busy", "full: request store full; retry at noon")) {
+            val turns = HolderTurns()
+            val link = FakeLink(FakeStream(listOf(HolderTurnFrame.Refused(id, reason))))
+            launch(start = CoroutineStart.UNDISPATCHED) { turns.serve(link) }
+            assertEquals(HolderTurnResult.Refused(reason), turns.ask(link.peer, request))
+            link.close()
+        }
+    }
+
     @Test fun collectsAnswerChunks() = runTest {
         val frames = listOf(HolderTurnFrame.Accepted(id), HolderTurnFrame.Answer(id, "hello "),
             HolderTurnFrame.Answer(id, "world"), HolderTurnFrame.Completed(id)).iterator()

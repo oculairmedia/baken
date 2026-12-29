@@ -242,7 +242,7 @@ internal class JoinedTurnRecoveryTest : JoinedTurnFixture() {
     @Test
     fun staleRequestNeverSubmitted() = fixture { f ->
         val stale = request.copy(createdAtMillis = 100)
-        assertEquals(listOf(HolderTurnFrame.Refused(stale.id, "request expired")), f.execute(stale))
+        assertEquals(listOf(HolderTurnFrame.Refused(stale.id, "expired: request outside time window")), f.execute(stale))
     }
 
     @Test
@@ -253,17 +253,18 @@ internal class JoinedTurnRecoveryTest : JoinedTurnFixture() {
             val journal = JoinedTurnJournal(dir, { now }, capacity = 1, answerBudget = 4)
             val id = request.id
             val created = now - 600_000
-            assertEquals(HolderTurnFrame.Refused(id, "request expired"), journal.reserve(id, now + 600_000))
+            assertEquals(HolderTurnFrame.Refused(id, "expired: request outside time window"), journal.reserve(id, now + 600_000))
             assertNull(journal.reserve(id, created))
             journal.finish(HolderTurnFrame.Completed(id), listOf("hello"))
             assertEquals(HolderTurnFrame.Failed(id, "answer dropped for space"), journal.reserve(id, created))
             val other = RequestId("other")
             now = created + 86_400_000
             val full = journal.reserve(other, now) as HolderTurnFrame.Refused
+            assertTrue(full.reason.startsWith("full:"))
             assertTrue(full.reason.contains(java.time.Instant.ofEpochMilli(now + 1).toString()))
             now++
             assertNull(journal.reserve(other, now))
-            assertEquals(HolderTurnFrame.Refused(id, "request expired"), journal.reserve(id, created))
+            assertEquals(HolderTurnFrame.Refused(id, "expired: request outside time window"), journal.reserve(id, created))
         } finally {
             dir.toFile().deleteRecursively()
         }
@@ -353,7 +354,7 @@ internal class JoinedTurnRecoveryTest : JoinedTurnFixture() {
                 JoinedTurnJournal(dir, { now }, 2).reserve(oldest, 101))
             assertEquals(HolderTurnFrame.Failed(pending, "unknown outcome"), journal.replay(pending, 100))
             now += 86_400_001L
-            assertEquals(HolderTurnFrame.Refused(pending, "request expired"), JoinedTurnJournal(dir, { now }, 2).reserve(pending, 100))
+            assertEquals(HolderTurnFrame.Refused(pending, "expired: request outside time window"), JoinedTurnJournal(dir, { now }, 2).reserve(pending, 100))
         } finally {
             dir.toFile().deleteRecursively()
         }

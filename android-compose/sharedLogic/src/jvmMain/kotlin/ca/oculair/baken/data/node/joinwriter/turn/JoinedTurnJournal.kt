@@ -30,14 +30,14 @@ internal class JoinedTurnJournal(
         rows[id.value]?.let { return frame(id, it) }
         if (rows.size >= capacity) {
             val retry = java.time.Instant.ofEpochMilli(rows.values.minOf { it.at } + DAY + 1)
-            return HolderTurnFrame.Refused(id, "request store full; retry at $retry")
+            return HolderTurnFrame.Refused(id, "full: request store full; retry at $retry")
         }
         write(rows + (id.value to Entry(created)))
         return null
     }
 
     private fun expired(id: RequestId, created: Long, now: Long): HolderTurnFrame? =
-        if (created in (now - DAY)..(now + FUTURE_SKEW)) null else HolderTurnFrame.Refused(id, "request expired")
+        if (created in (now - DAY)..(now + FUTURE_SKEW)) null else HolderTurnFrame.Refused(id, "expired: request outside time window")
 
     @Synchronized
     fun replay(id: RequestId, created: Long): HolderTurnFrame? =
