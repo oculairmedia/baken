@@ -231,6 +231,12 @@ class AppServerServeIrohCommand : CliktCommand(
         help = "Directory of the host's installed plugins and their registry plugins.json (default ~/.baken/plugins).",
     )
 
+    private val appAgents by option(
+        "--app-agents",
+        envvar = "BAKEN_APP_AGENTS",
+        help = "Comma-separated verified agent ids allowed to activate static apps without consent (default none).",
+    )
+
     private val pluginsMode by option(
         "--plugins",
         envvar = "LETTA_PLUGINS",
@@ -446,7 +452,7 @@ class AppServerServeIrohCommand : CliktCommand(
         // A plug-in may receive tools before the core supplies its writer gate.
         if (coreOptions.enabled) a2a?.wakePlacement?.gate = AgentPlacementGate { InputAdmission.Unavailable }
         val registry = buildProductionExternalToolRegistry(a2a)
-        pluginHost = startPluginHost(PluginHostFlags(pluginsMode, pluginsDir), pluginCanvas, registry, scope)
+        pluginHost = startPluginHost(PluginHostFlags(pluginsMode, pluginsDir, appAgents), pluginCanvas, registry, scope)
         val node = NodeComposition(
             config = nodeConfig(mailboxStore = a2a?.mailboxStore),
             ports = nodePorts(registry),
