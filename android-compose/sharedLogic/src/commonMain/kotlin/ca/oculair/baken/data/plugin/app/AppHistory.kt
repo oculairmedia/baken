@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 data class AppChange(val action: String, val agent: String, val timeMs: Long, val sha256: String, val permissions: List<String>)
 
 @Serializable
-data class AppHistory(
+internal data class AppHistory(
     val owner: String,
     val revision: Int,
     val previous: InstalledPlugin?,

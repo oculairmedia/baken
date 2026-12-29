@@ -7,6 +7,7 @@ import ca.oculair.baken.data.plugin.catalog.PluginsPageEvent.Done
 import ca.oculair.baken.data.plugin.catalog.PluginsPageEvent.Failed
 import ca.oculair.baken.data.plugin.catalog.PluginsPageEvent.InstallRefused
 import ca.oculair.baken.data.plugin.catalog.PluginsPageEvent.Started
+import ca.oculair.baken.data.plugin.catalog.actions.InstalledPluginActions
 import ca.oculair.baken.data.settings.SettingValue
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
 /** What the Plugins page asks for; [PluginsPageController] answers over a [PluginCatalog]. */
-interface PluginsPageActions {
+interface PluginsPageActions : InstalledPluginActions<PluginId> {
     /** The host's file picker hands over the chosen package; its sha256 is shown before anything is uploaded. */
     fun pick(file: PluginPackageFile) = Unit
     fun discardPicked() = Unit
@@ -27,10 +28,6 @@ interface PluginsPageActions {
     fun decide(item: PluginConsentItem, allow: Boolean) = Unit
     fun installConsented() = Unit
     fun cancelConsent() = Unit
-    fun setEnabled(id: PluginId, on: Boolean) = Unit
-    fun undo(id: PluginId) = Unit
-    fun askRemove(id: PluginId?) = Unit
-    fun confirmRemove() = Unit
     fun askDisableAll(open: Boolean) = Unit
     fun confirmDisableAll() = Unit
     fun checkHealth(id: PluginId) = Unit

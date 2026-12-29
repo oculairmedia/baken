@@ -148,7 +148,7 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         }
     }
 
-    suspend fun undo(pluginId: PluginId): PluginHostResult = mutex.withLock {
+    internal suspend fun undo(pluginId: PluginId): PluginHostResult = mutex.withLock {
         val history = registry.value.apps[pluginId.value]
         if (history == null || history.changes.lastOrNull()?.action == "undo") return PluginHostResult.Refused("nothing to undo")
         apps.rollback(pluginId, null, trusted = true)

@@ -32,7 +32,7 @@ object PluginAdminRpc {
     const val CONSENT = "plugins.consent"
     const val ENABLE = "plugins.enable"
     const val DISABLE = "plugins.disable"
-    const val UNDO = "plugins.undo"
+    internal const val UNDO = "plugins.undo"
     const val REMOVE = "plugins.remove"
     const val DISABLE_ALL = "plugins.disableAll"
     const val PAGE_READ = "plugins.page.read"

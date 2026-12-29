@@ -11,9 +11,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class PluginApp(val page: String, val title: String, val icon: String)
 
-data class AppDocument(val id: PluginViewPageRef, val html: String, val csp: String)
+internal data class AppDocument(val id: PluginViewPageRef, val html: String, val csp: String)
 
-suspend fun InstalledPlugin.appDocument(transport: PluginViewTransport): AppDocument? {
+internal suspend fun InstalledPlugin.appDocument(transport: PluginViewTransport): AppDocument? {
     if (state != PluginState.Active) return null
     val app = manifest.app ?: return null
     val page = manifest.pages[app.page] ?: return null
