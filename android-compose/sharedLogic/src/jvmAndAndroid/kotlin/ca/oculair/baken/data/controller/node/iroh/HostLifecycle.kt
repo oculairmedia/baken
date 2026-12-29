@@ -36,40 +36,36 @@ internal class HostLifecycle(
     var openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn> = { emptyList() }
     private val remote = HolderLifecycle<AppServerRuntimeScope>()
 
-    val holder = HolderEvents()
+    suspend fun holderAccepted(
+        input: AppServerCommand.Input,
+        endOf: (AppServerRuntimeScope, String) -> Boolean?,
+        enqueueReply: () -> Unit,
+    ) = lock.withLock {
+        val turn = input.holderLifecycleTurn() ?: return@withLock enqueueReply()
+        val key = input.runtime.copy(actingUserId = null)
+        if (!remote.start(key, turn)) return@withLock enqueueReply()
+        syncing.remove(key)?.cancel()
+        leases.remove(key)
+        awaitingEnd.remove(key)
+        if (remote.active(key) == turn) publish(key, turn.running())
+        enqueueReply()
+        settleHolder(key, endOf)
+    }
 
-    /** All callbacks enter the same host lifecycle mutex, including journal notifications. */
-    inner class HolderEvents {
-        suspend fun holderAccepted(
-            input: AppServerCommand.Input,
-            endOf: (AppServerRuntimeScope, String) -> Boolean?,
-            enqueueReply: () -> Unit,
-        ) = lock.withLock {
-            val turn = input.holderLifecycleTurn() ?: return@withLock enqueueReply()
-            val key = input.runtime.copy(actingUserId = null)
-            if (!remote.start(key, turn)) return@withLock enqueueReply()
-            syncing.remove(key)?.cancel()
-            leases.remove(key)
-            awaitingEnd.remove(key)
-            if (remote.active(key) == turn) publish(key, turn.running())
-            enqueueReply()
-            settleHolder(key, endOf)
-        }
+    val holderChanged: suspend (AppServerRuntimeScope, (AppServerRuntimeScope, String) -> Boolean?) -> Unit = { key, endOf ->
+        lock.withLock { settleHolder(key, endOf) }
+    }
 
-        suspend fun holderChanged(key: AppServerRuntimeScope, endOf: (AppServerRuntimeScope, String) -> Boolean?) = lock.withLock {
-            settleHolder(key, endOf)
-        }
+    val localInput: suspend (AppServerRuntimeScope) -> Unit = { runtime ->
+        val key = runtime.copy(actingUserId = null)
+        lock.withLock { if (remote.remove(key)) invalidate(key) }
+    }
 
-        suspend fun localInput(key: AppServerRuntimeScope) = lock.withLock {
-            if (remote.remove(key.copy(actingUserId = null))) invalidate(key.copy(actingUserId = null))
-        }
-
-        private suspend fun settleHolder(key: AppServerRuntimeScope, endOf: (AppServerRuntimeScope, String) -> Boolean?) {
-            remote.drain(key, endOf) { turn, end ->
-                publish(key, turn.ended(key, end))
-                state[key] = IDLE
-                remote.active(key)?.let { publish(key, it.running()) }
-            }
+    private val settleHolder: suspend (AppServerRuntimeScope, (AppServerRuntimeScope, String) -> Boolean?) -> Unit = { key, endOf ->
+        remote.drain(key, endOf) { turn, end ->
+            publish(key, turn.ended(key, end))
+            state[key] = IDLE
+            remote.active(key)?.let { publish(key, it.running()) }
         }
     }
 

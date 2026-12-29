@@ -332,7 +332,7 @@ internal suspend fun remoteInputReply(
     val remote = host.remoteInput?.send(input)
     val id = input.requestId ?: return null
     if (remote?.accepted == true) host.holderEnd?.let { endOf ->
-        host.lifecycle.holder.holderAccepted(input, endOf) { enqueueReply(inputAcceptedFrame(id, input.runtime, remote)) }
+        host.lifecycle.holderAccepted(input, endOf) { enqueueReply(inputAcceptedFrame(id, input.runtime, remote)) }
         return null
     }
     return if (remote == null) placementRefusalFrame(JsonPrimitive(id), input.runtime, refusal)
