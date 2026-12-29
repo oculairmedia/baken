@@ -30,23 +30,21 @@ internal class AppTransactions(
         val record = PluginVersionRecord(pkg.manifest, pkg.ref.sha256, consent, clock())
         val next = InstalledPlugin(record, if (activate) PluginState.Active else PluginState.Installed)
         store.unpack(pkg)
-        save(id, agent, if (old == null) "install" else "update", next, revision)
+        save(id, agent, AppStep(if (old == null) "install" else "update", next, revision))
     }
 
     suspend fun remove(id: PluginId, agent: String?) {
         val history = owned(id, agent)
         require(state()[id] != null) { "app not installed" }
-        save(id, agent ?: "person", "remove", null, history.revision)
+        save(id, agent ?: PERSON, AppStep("remove", null, history.revision))
     }
 
     suspend fun rollback(id: PluginId, agent: String?, trusted: Boolean) {
         val history = owned(id, agent)
         require(history.changes.last().action != "undo") { "nothing to undo" }
-        val previous = history.previous?.let {
-            if (agent == null || trusted && !history.requiresConsent) it
-            else it.copy(state = PluginState.Installed, current = it.current.copy(consent = PluginConsent.none()))
-        }
-        save(id, agent ?: "person", "undo", previous, history.revision)
+        val mayActivate = if (agent == null) true else trusted && !history.requiresConsent
+        val previous = history.previous?.let { if (mayActivate) it else it.withoutConsent() }
+        save(id, agent ?: PERSON, AppStep("undo", previous, history.revision))
     }
 
     private fun owned(id: PluginId, agent: String?): AppHistory {
@@ -55,24 +53,40 @@ internal class AppTransactions(
         return history
     }
 
-    private suspend fun save(id: PluginId, agent: String, action: String, next: InstalledPlugin?, revision: Int) {
+    private fun InstalledPlugin.withoutConsent() =
+        copy(state = PluginState.Installed, current = current.copy(consent = PluginConsent.none()))
+
+    private suspend fun save(id: PluginId, agent: String, step: AppStep) {
         val registry = state()
         val old = registry[id]
-        val version = requireNotNull(next ?: old)
         val history = registry.apps[id.value]
-        val change = AppChange(action, agent, clock(), version.packageSha256, version.manifest.capabilities.map { it.wire })
-        val undo = old.takeUnless { action == "undo" }
-        val updated = AppHistory(
-            history?.owner ?: agent, revision, undo, (history?.changes.orEmpty() + change).takeLast(MAX_CHANGES),
-            requiresConsent = agent == "person" || history?.requiresConsent == true,
-        )
-        val result = if (next == null) registry.without(id) else registry.with(next)
+        val undo = old.takeUnless { step.action == "undo" }
+        val change = change(agent, step.action, requireNotNull(step.next ?: old))
+        val updated = history.after(change, step.revision, undo)
+        val result = if (step.next == null) registry.without(id) else registry.with(step.next)
         commit(result.copy(apps = registry.apps + (id.value to updated)))
-        val keep = listOfNotNull(next?.version, undo?.version)
+        val keep = listOfNotNull(step.next?.version, undo?.version)
         listOfNotNull(old, history?.previous).filterNot { it.version in keep }.forEach {
             store.dirOf(it.manifest).toFile().deleteRecursively()
         }
     }
+
+    private fun change(agent: String, action: String, version: InstalledPlugin) =
+        AppChange(action, agent, clock(), version.packageSha256, version.manifest.capabilities.map { it.wire })
+
+    /** The history with [change] added. Once a person stepped in, an agent needs consent from then on. */
+    private fun AppHistory?.after(change: AppChange, revision: Int, undo: InstalledPlugin?) = AppHistory(
+        this?.owner ?: change.agent, revision, undo, (this?.changes.orEmpty() + change).takeLast(MAX_CHANGES),
+        requiresConsent = change.agent == PERSON || this?.requiresConsent == true,
+    )
+
+    private companion object {
+        /** Recorded instead of an agent id when a person acts. */
+        const val PERSON = "person"
+    }
 }
+
+/** What one transaction does: [next] is the installed version afterwards, null when the app is gone. */
+private class AppStep(val action: String, val next: InstalledPlugin?, val revision: Int)
 
 private const val MAX_CHANGES = 20

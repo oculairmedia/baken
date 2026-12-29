@@ -43,10 +43,7 @@ class BakenApps(private val host: PluginHostRuntime, private val trusted: Set<St
         val action = text(input["action"], "action")
         if (action == "list") {
             require(input.size == 1) { "list takes only action" }
-            val state = host.state.value
-            return state.apps.entries.joinToString("\n") { (id, history) ->
-                "${id.removePrefix("app.")} owner=${history.owner} ${state[PluginId(id)]?.version ?: "removed"}"
-            }.ifEmpty { "No apps" }
+            return list()
         }
         val key = text(input["id"], "id")
         require(key.matches(Regex("[a-z0-9]{1,40}"))) { "id: expected 1-40 lowercase letters or digits" }
@@ -58,6 +55,17 @@ class BakenApps(private val host: PluginHostRuntime, private val trusted: Set<St
             "undo" -> host.apps.rollback(id, agent, agent in trusted)
             else -> throw IllegalArgumentException("unknown action: $action")
         }
+        return receipt(action, id)
+    }
+
+    private fun list(): String {
+        val state = host.state.value
+        return state.apps.entries.joinToString("\n") { (id, history) ->
+            "${id.removePrefix("app.")} owner=${history.owner} ${state[PluginId(id)]?.version ?: "removed"}"
+        }.ifEmpty { "No apps" }
+    }
+
+    private fun receipt(action: String, id: PluginId): String {
         val plugin = host.state.value[id]
         if (action == "undo") {
             val restored = plugin?.let { "back to ${it.version}" + if (it.consented) "" else " awaiting consent" } ?: "removed"
