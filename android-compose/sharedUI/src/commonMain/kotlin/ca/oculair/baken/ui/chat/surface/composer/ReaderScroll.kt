@@ -2,6 +2,7 @@ package ca.oculair.baken.ui.chat.surface.composer
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isCtrlPressed
@@ -16,10 +17,15 @@ internal fun Modifier.reportsReaderScroll(): Modifier {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                val zooms = event.keyboardModifiers.isCtrlPressed || event.keyboardModifiers.isMetaPressed
-                val moves = event.changes.any { it.scrollDelta.y != 0f }
-                if (event.type == PointerEventType.Scroll && moves && !zooms) handoff.readerScrolls.tryEmit(Unit)
+                if (event.scrollsMessages()) handoff.readerScrolls.tryEmit(Unit)
             }
         }
     }
+}
+
+/** A vertical scroll; with Ctrl or Cmd held it zooms instead. */
+private fun PointerEvent.scrollsMessages(): Boolean {
+    if (type != PointerEventType.Scroll) return false
+    if (keyboardModifiers.isCtrlPressed || keyboardModifiers.isMetaPressed) return false
+    return changes.any { it.scrollDelta.y != 0f }
 }
