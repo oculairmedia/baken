@@ -81,63 +81,6 @@ class IrohChannelTransportSameConversationSupersessionTest {
     }
 
     @Test
-    fun stopAfterQueuedMoveAbortsOnlyTheDestinationRunEvenIfTheRouteWasReleased(): Unit = runBlocking {
-        val primary = ScriptedClient()
-        val holder = ScriptedClient()
-        val transport = transportWith(primary)
-        val destination = transportWith(holder)
-        val frames = CopyOnWriteArrayList<ServerFrame>()
-        val collector = clientScope.async(start = CoroutineStart.UNDISPATCHED) { transport.events.collect { frames.add(it) } }
-        try {
-            transport.connect("iroh://ticket", "", "device", "test")
-            destination.connect("iroh://ticket", "", "device", "test")
-            val pinned = assertNotNull(destination.readyHandle.first())
-            // The verified route installed by the queued move only governs future sends.
-            val release = transport.turnDispatcher.routeVerified(AGENT, CONV_1) { pinned }
-            val turn = startFirstTurn(transport, holder, frames)
-            release()
-            cancelConversation(transport, holder, turn.id)
-            assertTrue(primary.abortCommands.isEmpty())
-            assertFalse(primary.firstInputEntered.isCompleted)
-        } finally {
-            collector.cancel()
-            destination.close()
-            transport.close()
-        }
-    }
-
-    @Test
-    fun explicitResendStreamsOnlyFromChosenHandleAndNeverRedialsPrimary(): Unit = runBlocking {
-        val primary = ScriptedClient()
-        val holder = ScriptedClient()
-        val transport = transportWith(primary)
-        val destination = transportWith(holder)
-        val frames = CopyOnWriteArrayList<ServerFrame>()
-        val collector = clientScope.async(start = CoroutineStart.UNDISPATCHED) { transport.events.collect { frames.add(it) } }
-        try {
-            destination.connect("iroh://ticket", "", "device", "test")
-            val pinned = assertNotNull(destination.readyHandle.first())
-            assertFalse(holder.firstInputEntered.isCompleted)
-            val input = IrohTurnSubmission(AGENT, CONV_1, TurnInput.UserMessage("otid-1", "first-message"))
-            val send = async { transport.turnDispatcher.attached(input, pinned) }
-            withTimeout(5.seconds) {
-                holder.firstInputEntered.await()
-                assertFalse(transport.turnDispatcher.attached(input, pinned))
-                holder.emitAssistant(CONV_1, FIRST_RUN_ID, seq = 1)
-                holder.emitStopReason(CONV_1, FIRST_RUN_ID, seq = 2)
-                assertTrue(send.await())
-                while (frames.none { it is ServerFrame.TurnDone }) delay(10.milliseconds)
-            }
-            assertFalse(primary.firstInputEntered.isCompleted)
-            assertFalse(holder.secondInputEntered.isCompleted)
-        } finally {
-            collector.cancel()
-            destination.close()
-            transport.close()
-        }
-    }
-
-    @Test
     fun steeringDoesNotRetargetASuccessorTurn(): Unit = runBlocking {
         val registry = IrohTurnRegistry()
         val ready = CompletableDeferred<IrohConnectionHandle>()

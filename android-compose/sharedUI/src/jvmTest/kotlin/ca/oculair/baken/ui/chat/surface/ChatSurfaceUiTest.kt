@@ -12,15 +12,20 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import ca.oculair.baken.data.a2ui.A2uiSurfaceState
 import ca.oculair.baken.data.model.UiMessage
+import ca.oculair.baken.ui.chat.placement.ChatExecution
+import ca.oculair.baken.ui.chat.placement.ChatMoves
+import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.render.ConversationState
 import ca.oculair.baken.ui.chat.session.ChatActions
@@ -83,6 +88,32 @@ class ChatSurfaceUiTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun remoteHolderUsesTheNormalComposerSend() = runComposeUiTest {
+        val port = TestPort(
+            ready.copy(agentId = "agent-1"),
+            ChatComposerUiState(text = "Send to Desktop", canSend = true),
+        )
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalChatExecution provides ChatExecution("Desktop", null, null, null, ChatMoves()),
+                ) {
+                    ChatSurface(
+                        port = port,
+                        presentation = ChatSurfacePresentation.ChatFirst,
+                        onIntent = {},
+                        host = ChatSurfaceHost(),
+                    )
+                }
+            }
+        }
+        onNodeWithTag(ComposerTestTags.SEND).performClick()
+        runOnIdle { assertEquals(1, port.recording.calls.count { it == "send" }) }
+        onNodeWithText("Choose the paired holder before sending.").assertDoesNotExist()
+        onNodeWithText("Verify").assertDoesNotExist()
     }
 
     @Test

@@ -39,6 +39,23 @@ internal object DeliveryFailureNotices {
     /** The host refused to enqueue the message; the copy names the host's error. */
     const val ENQUEUE_FAILED_KIND: String = "enqueue_failed"
 
+    private val holderRefusals = mapOf(
+        "device offline; not sent" to "The agent's device is offline; your message was not sent.",
+        "moving; not sent" to "The agent is moving; your message was not sent.",
+        "busy" to "The agent is busy. Wait a moment and try again.",
+        "not supported yet" to "This input is not supported yet when the agent runs on another device.",
+    )
+    private const val NOT_HOLDER_COPY = "This server does not hold the agent; your message was not sent."
+
+    internal fun holderRefusalKind(reason: String): String? {
+        val error = reason.removePrefix(INPUT_NOT_ENQUEUED_MARKER)
+        return when {
+            error == "delivery unknown" -> DELIVERY_UNCONFIRMED_KIND
+            error in holderRefusals || error == "not_holder" || error.startsWith("not_holder: ") -> ENQUEUE_FAILED_KIND
+            else -> null
+        }
+    }
+
     /** Copy for [DELIVERY_UNCONFIRMED_KIND] (the reference desktop client's wording). */
     const val DELIVERY_UNCONFIRMED_MESSAGE: String =
         "Message delivery could not be confirmed. Refresh to check before sending it again."
@@ -76,14 +93,17 @@ internal object DeliveryFailureNotices {
 
     /** The delivery family whose copy [text] is, or null. Enqueue copy varies with the error, so it is matched by shape. */
     internal fun kindForCopy(text: String): String? = when {
-        isEnqueueFailedCopy(text) -> ENQUEUE_FAILED_KIND
+        isEnqueueFailedCopy(text) || text in holderRefusals.values || text == NOT_HOLDER_COPY -> ENQUEUE_FAILED_KIND
         text == DELIVERY_UNCONFIRMED_MESSAGE -> DELIVERY_UNCONFIRMED_KIND
         else -> null
     }
 
     private fun enqueueFailureCopy(reason: String?): String {
         val text = reason?.trim().orEmpty()
-        if (isEnqueueFailedCopy(text)) return text
+        if (isEnqueueFailedCopy(text) || text in holderRefusals.values || text == NOT_HOLDER_COPY) return text
+        val error = text.removePrefix(INPUT_NOT_ENQUEUED_MARKER)
+        holderRefusals[error]?.let { return it }
+        if (error == "not_holder" || error.startsWith("not_holder: ")) return NOT_HOLDER_COPY
         return enqueueFailedMessage(text.substringAfter(INPUT_NOT_ENQUEUED_MARKER.trim()))
     }
 
