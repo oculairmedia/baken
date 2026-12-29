@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.future.await
 
 /** Unlike the legacy launcher, an installer trial never inherits the operator's credentials. */
-internal class ManagedTrialLauncher(private val spawned: (Process) -> Unit) : LocalAppServerLauncher {
+internal class ManagedTrialLauncher(private val gated: Boolean, private val spawned: (Process) -> Unit) : LocalAppServerLauncher {
     private var owned: ManagedTrialChild? = null
     private var closed = false
 
@@ -29,15 +29,24 @@ internal class ManagedTrialLauncher(private val spawned: (Process) -> Unit) : Lo
     @Synchronized override fun start(launch: LocalAppServerLaunch, tokenFile: String, token: String): LocalAppServerChild {
         check(!closed)
         IrohSecretKeyStores.writeOwnerOnly(File(tokenFile).toPath(), token)
-        val process = ProcessBuilder(launch.command).apply {
+        val command = if (gated) managedChildCommand(launch.command) else launch.command
+        val process = ProcessBuilder(command).apply {
             environment().clear()
             environment().putAll(launch.environment)
             launch.workingDirectory?.let { directory(File(it)) }
         }.start()
         val child = ManagedTrialChild(process)
         owned = child
-        spawned(process)
-        return child
+        return runCatching {
+            spawned(process)
+            if (gated) {
+                process.outputStream.write("start\n".encodeToByteArray())
+                process.outputStream.flush()
+            }
+            child
+        }.onFailure { failure ->
+            runCatching { child.kill() }.onFailure(failure::addSuppressed)
+        }.getOrThrow()
     }
 }
 

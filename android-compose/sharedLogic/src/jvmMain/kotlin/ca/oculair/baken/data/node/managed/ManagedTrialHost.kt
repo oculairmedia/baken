@@ -63,8 +63,9 @@ public suspend fun runManagedTrialHost(
             check(host == hostId && desktop == desktopId) { "Managed pair identity mismatch" }
             val provisioner = ManagedPairProvisioner(enrollment, spec.root.toPath(), pair.resolve("desktop/managed").toPath())
             ManagedWriterRoot.open(spec, provisioner.authorize(host, desktop, spec)).use { owner ->
-                val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir)
-                runTrialNode(scope, pair, library, owner, runtime, enrollment.pairing, awaitStop)
+                val runtime = TrialRuntime(scope, owner.handoff(), owner, child, entry, dir,
+                    stageManagedProfiles(spec.root, child, entry))
+                runManagedNode(runtime, library, enrollment.pairing, control = { _, _ -> awaitStop() })
                 generation.ensureActive()
                 owner.sealStopped(checkNotNull(runtime.child).toHandle())
             }
@@ -72,33 +73,51 @@ public suspend fun runManagedTrialHost(
     }
 }
 
-private suspend fun runTrialNode(
-    scope: CoroutineScope, pair: File, library: File, owner: ManagedWriterRoot,
-    runtime: TrialRuntime, pairing: IrohPairingService, awaitStop: suspend () -> Unit,
+internal suspend fun runManagedNode(
+    runtime: TrialRuntime,
+    library: File,
+    pairing: IrohPairingService,
+    settings: ManagedHostSettings? = null,
+    join: ManagedJoinService? = null,
+    control: suspend (AlwaysOnCore, () -> String?) -> Unit,
+    openGeneration: ((AlwaysOnCore) -> ca.oculair.baken.data.node.core.device.GenerationHost)? = null,
 ) {
+    val dir = runtime.directory
+    val scope = runtime.scope
+    val owner = runtime.owner
+    val bind = settings?.bind
+    val relay = settings?.relay == true
     val writer = runtime.writer
-    val key = pair.resolve("host/shell.key")
-    val node = NodeComposition(NodeConfig(pair.resolve("host/exposure.json").path, 60_000,
-        NodeEndpointConfig("127.0.0.1:0", key.path, IrohRelayConfig.Disabled),
+    val key = dir.resolve("shell.key")
+    val fallback = managedDefaultBind(relay)
+    val node = NodeComposition(NodeConfig(dir.resolve("exposure.json").path, 60_000,
+        NodeEndpointConfig(bind?.shell ?: fallback, key.path,
+            if (relay) IrohRelayConfig.Default else IrohRelayConfig.Disabled),
         NodeAdminConfig(localBackendDir = writer.backend.path)), NodePorts(JvmAppServerHttpClients, TrialLog), scope)
+    val network = if (join == null) HeadlessCoreNetwork(key, "0.0.0.0:0", true, writer.membership)
+        else HeadlessCoreNetwork(key, writer.membership, bind?.core ?: fallback, relay)
     val core = AlwaysOnCore(scope, runtime, writer.store, library,
-        PlatformSignals(flowOf(true), emptyFlow()), HeadlessCoreNetwork(key, "0.0.0.0:0", true, writer.membership))
+        PlatformSignals(flowOf(true), emptyFlow()), network)
     core.installControls(node)
-    val endpoint = node.endpoint(NodeEndpointParts(IrohAuthPolicy.PairedPeersOnly, pairing, placement = core.placement))
+    val endpoint = node.endpoint(NodeEndpointParts(IrohAuthPolicy.PairedPeersOnly, pairing, placement = core.placement,
+        protocolHandlers = join?.handlers.orEmpty()))
     var lease: LocalAppServerLease? = null
     try {
-        endpoint.create()
+        endpoint.createWithRelayWait(bounded = false, waitForRelay = !relay)
         val acquired = runtime.appServer.acquire().also { lease = it }
         val connection = node.connect(acquired, ExternalToolRegistry.factoryDefault())
         core.start(connection.controller)
+        owner.checkpointStore()
         owner.admitWork()
+        if (join != null) join.start(checkNotNull(openGeneration)(core))
         node.installAdminRpc(endpoint, connection, NodeAdminExtras(pairing))
         node.start(endpoint, connection)
-        awaitStop()
+        owner.reportRecovery()
+        control(core, if (relay) endpoint::relayTicketString else endpoint::ticketString)
         check(runtime.child?.isAlive == true) { "Managed child exited" }
     } finally {
         withContext(NonCancellable) {
-            try { core.shutdown() } finally {
+            try { try { join?.shutdown() } finally { core.shutdown() } } finally {
                 try { endpoint.shutdown() } finally {
                     try { runtime.stop() } finally { lease?.close() }
                 }
@@ -107,19 +126,30 @@ private suspend fun runTrialNode(
     }
 }
 
-private class TrialRuntime(
-    scope: CoroutineScope, val writer: ScratchWriter, owner: ManagedWriterRoot,
+internal class TrialRuntime(
+    val scope: CoroutineScope, val writer: ScratchWriter, val owner: ManagedWriterRoot,
     private val executable: File, private val entry: File, private val dir: File,
+    private val profiles: Map<String, String>,
+    /** The trial's child is a launcher of its own; the managed host starts Node, which needs the entry script. */
+    private val command: List<String> = listOf(executable.path),
+    hostOnly: Boolean = false,
 ) : CoreNodeRuntimeBindings() {
+    val directory: File get() = dir
     override val turns = TurnLedgerRegistry()
     override fun backendDir() = writer.backend
     override fun lettaEntryPoint() = entry
-    override fun launchEnvironment() = mapOf("PATH" to System.getenv("PATH").orEmpty(), "HOME" to dir.path)
-    override fun runtimeProfileDirectory() = dir.resolve("runtime-profiles")
-    override fun patchStatusFile() = dir.resolve("lcp-patches.status")
+    // The child gets no inherited environment, so the pinned Letta Code would update itself without the switch.
+    override fun launchEnvironment() = mapOf(
+        "PATH" to System.getenv("PATH").orEmpty(), "HOME" to dir.path, "DISABLE_AUTOUPDATER" to "1",
+    ) + profiles
+    override fun runtimeProfileDirectory() = dir.resolve("runtime-profiles").takeIf { profiles.isEmpty() }
+    override fun patchStatusFile() = profiles["LETTA_PATCH_STATUS_FILE"]?.let(::File) ?: dir.resolve("lcp-patches.status")
     @Volatile var child: Process? = null
         private set
-    private val launcher = ManagedTrialLauncher { child = it }
+    private val launcher = ManagedTrialLauncher(hostOnly) {
+        child = it
+        owner.recordChild(it)
+    }
     private val admitted = object : LocalAppServerLauncher by launcher {
         override fun start(launch: LocalAppServerLaunch, tokenFile: String, token: String) = owner.duringStartup {
             launcher.start(launch, tokenFile, token)
@@ -127,7 +157,7 @@ private class TrialRuntime(
     }
     override val appServer = LocalAppServerHost(
         launcher = admitted,
-        launch = { LocalAppServerLaunch(command = listOf(executable.path), backendDir = writer.backend.path,
+        launch = { LocalAppServerLaunch(command = command, backendDir = writer.backend.path,
             environment = launchEnvironment() + profileLaunchEnvironment(), workingDirectory = dir.path) },
         readyz = AppServerDiscovery(JvmHttpClients.create())::readyz,
         scope = scope, logLine = {},

@@ -28,17 +28,17 @@ internal class ManagedPairProvisioner(
         private val enrollment: DesktopEnrollment,
         private val pair: LiveDesktopPair,
         private val bound: ManagedRootSpec,
-    ) {
+    ) : ManagedRootAdmission {
         private val issued = System.nanoTime()
         private val used = AtomicBoolean()
 
-        fun <T : Any> acquire(spec: ManagedRootSpec, use: (String) -> T): T = current(spec) { bytes ->
+        override fun <T : Any> acquire(spec: ManagedRootSpec, use: (String) -> T): T = current(spec) { bytes ->
             check(used.compareAndSet(false, true)) { "Managed admission already used" }
             use(bytes)
         }
 
         /** Run only bounded, non-suspending admission steps while the slot and route are held. */
-        fun <T : Any> current(spec: ManagedRootSpec, use: (String) -> T): T {
+        override fun <T : Any> current(spec: ManagedRootSpec, use: (String) -> T): T {
             check(spec == bound) { "Managed admission does not match the root attempt" }
             return checkNotNull(enrollment.withLivePair(pair.desktop) { live ->
                 check(live == pair && System.nanoTime() - issued < MAX_AGE_NANOS) { "Stale managed admission" }

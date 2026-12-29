@@ -52,6 +52,13 @@ internal class GenerationHost(
     }
 
     @Synchronized
+    internal fun canOffer(): Boolean {
+        val state = snapshot()
+        return state.phase in offerablePhases ||
+            (state.phase == JournalPhase.OFFERED && (invite == null || clock() - state.issued >= 300_000L))
+    }
+
+    @Synchronized
     override fun offer(peer: DevicePins, approved: Boolean, rights: Set<String>): Long {
         demand(approved, "CONSENT_REQUIRED")
         demand(rights == deviceRights, "RESTRICTED")

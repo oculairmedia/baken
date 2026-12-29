@@ -14,6 +14,19 @@ class HeadlessCoreNetwork(
     internal val directOnly: Boolean,
     internal val membership: File? = null,
 ) {
+    internal fun allowsScratch(bootstrap: File): Boolean =
+        membership == bootstrap && (directOnly || joined != null || managedBind != null)
+
+    internal fun hostBindAddress(): String = if (joinedLoopback) "127.0.0.1:0" else managedBind ?: bind
+
+    internal var managedBind: String? = null
+        private set
+
+    internal constructor(key: File, membership: File, managedBind: String, relay: Boolean = false) :
+        this(key, "0.0.0.0:0", !relay, membership) {
+        this.managedBind = managedBind
+    }
+
     internal var joinedLoopback = false
         private set
 
