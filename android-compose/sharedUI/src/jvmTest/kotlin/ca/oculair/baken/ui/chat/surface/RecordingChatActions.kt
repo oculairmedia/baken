@@ -73,7 +73,7 @@ internal class RecordingChatActions(private val onText: (String) -> Unit = {}) :
         onText(text)
     }
 
-    override fun send() = record("send")
+    override fun send(appContext: String) = true.also { record("send") }
 
     override fun sendText(text: String) {
         record("sendText")

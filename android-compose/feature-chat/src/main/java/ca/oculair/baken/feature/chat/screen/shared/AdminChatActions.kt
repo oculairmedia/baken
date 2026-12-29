@@ -39,9 +39,12 @@ internal class AdminChatActions(
     // Composer
     override fun updateComposerText(text: String) = forward(viewModel.handleComposerTextChanged(text))
 
-    override fun send() {
+    override fun send(appContext: String): Boolean {
         val text = viewModel.composerState.value.inputText
-        if (!runBranchCommand(text)) forward(viewModel.submitComposer(text))
+        if (runBranchCommand(text)) return false
+        var accepted = false
+        forward(viewModel.submitComposer(text, appContext) { accepted = true })
+        return accepted
     }
 
     /**

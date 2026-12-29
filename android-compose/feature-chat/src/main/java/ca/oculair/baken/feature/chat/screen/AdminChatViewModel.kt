@@ -903,8 +903,12 @@ internal class AdminChatViewModel @Inject constructor(
         slashCommandsCoordinator.selectSlashCommand(command)
     fun uninstallSlashCommand(command: SlashCommand) =
         slashCommandsCoordinator.uninstallSlashCommand(command)
-    fun submitComposer(text: String = composerCoordinator.state.value.inputText): ChatComposerEffect? =
-        if (replacingSendRuntime || !focusCanSend) null else composerCoordinator.submitComposer(text)
+    fun submitComposer(
+        text: String = composerCoordinator.state.value.inputText,
+        appContext: String = "",
+        onContextAccepted: () -> Unit = {},
+    ): ChatComposerEffect? = if (replacingSendRuntime || !focusCanSend) null else
+        composerCoordinator.submitComposer(text, appContext, onContextAccepted)
     fun sendMessage(text: String) {
         if (!focusCanSend) return
         if (!replacingSendRuntime) composerCoordinator.sendMessage(text)

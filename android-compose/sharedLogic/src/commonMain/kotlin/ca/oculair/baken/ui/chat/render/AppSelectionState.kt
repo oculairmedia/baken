@@ -33,3 +33,11 @@ class AppSelectionState {
         const val MAX_TEXT = 1000
     }
 }
+
+/** Keep slash command input and visible drafts separate from the wire envelope. */
+fun withAppContext(text: String, context: String): String =
+    if (context.isEmpty() || text.trimStart().startsWith('/')) text else "$context\n$text"
+
+/** The editable and displayed text of a draft or queued send. */
+fun visibleAppPrompt(text: String): String =
+    ca.oculair.baken.data.timeline.stripEnvelopeRemindersForApp(text)

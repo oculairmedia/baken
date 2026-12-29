@@ -105,7 +105,7 @@ class TimelineChatSessionPortTest {
             selection.receive("""{"title":"$title","text":"Selected"}""")
             val envelope = selection.markedContext()
             port.actions.updateComposerText(title)
-            assertTrue(port.actions.sendWithAppContext(envelope))
+            assertTrue(port.actions.send(envelope))
             "$envelope\n$title"
         }
         selection.clear()

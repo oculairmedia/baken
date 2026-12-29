@@ -161,13 +161,25 @@ class AdminChatSessionPortTest {
     }
 
     @Test
+    fun appContextReachesTheAndroidViewModelExactlyOnce() {
+        val vm = mockViewModel(ChatComposerState(inputText = "draft"))
+        val context = "<system-reminder>web data</system-reminder>"
+        every { vm.submitComposer("draft", context, any()) } answers {
+            thirdArg<() -> Unit>()()
+            null
+        }
+        assertTrue(actions(vm).send(context))
+        verify(exactly = 1) { vm.submitComposer("draft", context, any()) }
+    }
+
+    @Test
     fun `send submits the current draft through submitComposer`() {
         val vm = mockViewModel(ChatComposerState(inputText = "draft"))
-        every { vm.submitComposer(any()) } returns null
+        every { vm.submitComposer(any(), any(), any()) } returns null
 
         actions(vm).send()
 
-        verify(exactly = 1) { vm.submitComposer("draft") }
+        verify(exactly = 1) { vm.submitComposer("draft", "", any()) }
         verify(exactly = 0) { vm.sendMessage(any()) }
     }
 
@@ -187,7 +199,7 @@ class AdminChatSessionPortTest {
     @Test
     fun `bug report effect from the composer reaches the host`() {
         val vm = mockViewModel(ChatComposerState(inputText = "/bug"))
-        every { vm.submitComposer(any()) } returns ChatComposerEffect.OpenBugReport
+        every { vm.submitComposer(any(), any(), any()) } returns ChatComposerEffect.OpenBugReport
         var opened = 0
 
         actions(vm, onOpenBugReport = { opened++ }).send()
@@ -235,7 +247,7 @@ class AdminChatSessionPortTest {
         actions.send()
 
         verify(exactly = 1) { branching.forkConversation("Plan B", any()) }
-        verify(exactly = 0) { vm.submitComposer(any()) }
+        verify(exactly = 0) { vm.submitComposer(any(), any(), any()) }
     }
 
     @Test

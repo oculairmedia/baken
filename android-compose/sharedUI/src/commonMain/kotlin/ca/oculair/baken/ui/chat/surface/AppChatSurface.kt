@@ -78,9 +78,9 @@ internal fun AppContextChip(state: AppSelectionState?) {
 @Composable
 internal fun appComposerActions(actions: ChatActions, state: AppSelectionState?): ChatActions = remember(actions, state) {
     if (state == null) actions else object : ChatActions by actions {
-        override fun send() {
-            if (state.selection == null) actions.send()
-            else if (actions.sendWithAppContext(state.markedContext())) state.clear()
+        override fun send(appContext: String): Boolean {
+            val context = if (state.selection == null) appContext else state.markedContext()
+            return actions.send(context).also { if (it) state.clear() }
         }
     }
 }
@@ -111,4 +111,12 @@ internal fun RestoreComposerAfterApp(appOpen: Boolean, focus: ComposerFocusHando
             restore[0] = false
         }
     }
+}
+
+internal fun visibleQueuedPrompts(state: ca.oculair.baken.ui.chat.render.ChatUiState): ca.oculair.baken.ui.chat.render.ChatUiState {
+    val queue = state.sendQueue
+    if (queue.items.none { it.text.startsWith("<system-reminder>") }) return state
+    return state.copy(sendQueue = queue.copy(items = queue.items.map {
+        it.copy(text = ca.oculair.baken.ui.chat.render.visibleAppPrompt(it.text))
+    }))
 }

@@ -856,7 +856,7 @@ internal fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modif
                 composer = frame.session.composer.let {
                     if (frame.appearance.displayOptions.showTokenUsage) it else it.copy(contextUsage = null)
                 },
-                uiState = frame.session.uiState,
+                uiState = visibleQueuedPrompts(frame.session.uiState),
                 stop = frame.session.port.stop?.collectAsState()?.value,
                 actions = rememberSendFlightActions(actions, frame.session.composer.text),
                 capabilities = frame.session.capabilities,

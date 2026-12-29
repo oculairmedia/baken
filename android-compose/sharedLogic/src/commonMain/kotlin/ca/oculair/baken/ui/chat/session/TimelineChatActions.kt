@@ -7,7 +7,6 @@ import ca.oculair.baken.data.model.MessageContentPart
  */
 
 /** [ChatActions] over a [TimelineChatSessionPort]; the extension points answer the rest. */
-@Suppress("TooManyFunctions") // The session adapter implements the shared action contract.
 internal class TimelineChatActions(
     private val port: TimelineChatSessionPort,
     options: TimelineChatSessionOptions,
@@ -15,9 +14,7 @@ internal class TimelineChatActions(
 ) : ChatExtensionActions(options, state) {
     override fun updateComposerText(text: String) = port.updateDraft { it.withText(text) }
 
-    override fun send() { port.sendDraft() }
-
-    override fun sendWithAppContext(context: String): Boolean = port.sendDraft(context)
+    override fun send(appContext: String): Boolean = port.sendDraft(appContext)
 
     override fun sendText(text: String) = port.sendDirect(TimelineSend(text.trim(), emptyList()))
 

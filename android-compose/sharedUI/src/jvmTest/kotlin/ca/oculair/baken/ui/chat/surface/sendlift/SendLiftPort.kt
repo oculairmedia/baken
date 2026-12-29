@@ -35,11 +35,12 @@ internal class SendLiftPort(
     )
     override val composer = MutableStateFlow(ChatComposerUiState(text = draft, canSend = true))
     override val actions: ChatActions = object : ChatActions by recorded {
-        override fun send() {
+        override fun send(appContext: String): Boolean {
             recorded.send()
             val prompt = pendingPrompt(composer.value.text)
             if (onSend != null) onSend.invoke(prompt.content, otid) else append(prompt)
             composer.value = composer.value.copy(text = "")
+            return true
         }
     }
 

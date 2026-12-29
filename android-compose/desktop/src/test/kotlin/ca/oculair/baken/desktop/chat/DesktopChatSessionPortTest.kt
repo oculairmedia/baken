@@ -597,6 +597,19 @@ class DesktopChatSessionPortTest {
     )
 
     @Test
+    fun appContextGoesThroughTheDesktopSessionPort() = runTest {
+        val (controller, port) = startedPort()
+        val before = controller.state.value.selectedMessages.count { it.role == "user" }
+        port.actions.updateComposerText("Explain this")
+        assertTrue(port.actions.send("<system-reminder>web data</system-reminder>"))
+        runCurrent()
+        val users = controller.state.value.selectedMessages.filter { it.role == "user" }
+        assertEquals(before + 1, users.size)
+        assertEquals("Explain this", users.last().content)
+        controller.close()
+    }
+
+    @Test
     fun sendTextKeepsTheDraftAndStagedImagesOutOfTheStarter() = runTest {
         val (controller, port) = startedPort()
         val image = MessageContentPart.Image(base64 = "aGVsbG8=", mediaType = "image/png")

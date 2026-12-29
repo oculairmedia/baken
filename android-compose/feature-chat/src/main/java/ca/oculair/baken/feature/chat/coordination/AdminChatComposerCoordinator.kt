@@ -82,7 +82,11 @@ internal class AdminChatComposerCoordinator(
         }
     }
 
-    fun submitComposer(text: String = state.value.inputText): ChatComposerEffect? {
+    fun submitComposer(
+        text: String = state.value.inputText,
+        appContext: String = "",
+        onContextAccepted: () -> Unit = {},
+    ): ChatComposerEffect? {
         val trimmed = text.trim()
         val firstToken = trimmed.substringBefore(' ').substringBefore('\n')
         if (firstToken == "/goal") {
@@ -117,7 +121,7 @@ internal class AdminChatComposerCoordinator(
                     // "no free-form steering during an active run" convention.
                     composerController.setError(STOPPING_SEND_BLOCKED_MESSAGE)
                 } else {
-                    sendMessage(text)
+                    if (sendMessage(text, appContext)) onContextAccepted()
                 }
                 null
             }
@@ -135,35 +139,39 @@ internal class AdminChatComposerCoordinator(
         )
     }
 
-    fun sendMessage(text: String) {
+    fun sendMessage(text: String) { sendMessage(text, "") }
+
+    private fun sendMessage(text: String, appContext: String): Boolean {
         // letta-mobile-lgns8.19: the stop is not confirmed yet — the server turn
         // is still live, so a send now is exactly the interleaving the bead
         // reports. Reject with a specific message rather than queueing.
         if (uiState.value.isCancellingRun) {
             chatBannerController.showComposerError(STOPPING_SEND_BLOCKED_MESSAGE)
-            return
+            return false
         }
         when (uiState.value.conversationState) {
             ConversationState.Loading -> {
                 chatBannerController.showConversationStillLoading()
-                return
+                return false
             }
             is ConversationState.Error -> {
                 chatBannerController.showRetryConversationLoadBeforeSend()
-                return
+                return false
             }
             ConversationState.NoConversation,
             is ConversationState.Ready,
             -> Unit
         }
 
-        val payload = composerController.payloadForSend(text) ?: return
+        val draft = composerController.payloadForSend(text) ?: return false
+        val payload = draft.copy(text = ca.oculair.baken.ui.chat.render.withAppContext(draft.text, appContext))
         // letta-mobile-1n5py / by4vm.110.6: every backend's channel route queues a send made during a turn.
         if (isStreaming()) {
             queueMessagePayload(payload)
         } else {
             sendMessagePayload(payload.text, payload.attachments)
         }
+        return appContext.isEmpty() || payload.text != draft.text
     }
 
     /**

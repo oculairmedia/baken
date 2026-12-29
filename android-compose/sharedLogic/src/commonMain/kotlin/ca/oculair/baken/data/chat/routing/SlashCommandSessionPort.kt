@@ -46,7 +46,12 @@ class SlashCommandSessionPort(
     }.stateIn(scope, SharingStarted.WhileSubscribed(), delegate.liveStatus.value)
 
     override val actions: ChatActions = object : ChatActions by delegate.actions {
-        override fun send() = submit(delegate.composer.value.text, clearDraft = true)
+        override fun send(appContext: String): Boolean {
+            val text = delegate.composer.value.text
+            if (!text.trimStart().startsWith('/')) return delegate.actions.send(appContext)
+            submit(text, clearDraft = true)
+            return false
+        }
         override fun sendText(text: String) = submit(text, clearDraft = false)
     }
 

@@ -333,9 +333,9 @@ class TimelineChatSessionPort(
         val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return false
         draft.value = TimelineComposerDraft(sendDraft.nextState)
         val onDelivered = draftClearOnDelivery()
-        val text = if (appContext.isEmpty()) sendDraft.text else "$appContext\n${sendDraft.text}"
+        val text = ca.oculair.baken.ui.chat.render.withAppContext(sendDraft.text, appContext)
         launchSend(TimelineSend(text, sendDraft.attachments), queued = gate.runInFlight, onDelivered = onDelivered)
-        return true
+        return text != sendDraft.text || appContext.isEmpty()
     }
 
     /** What clears the host's saved draft once the send that just took it went out; nothing without an autosave. */

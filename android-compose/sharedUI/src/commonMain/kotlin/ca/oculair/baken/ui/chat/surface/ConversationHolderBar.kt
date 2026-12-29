@@ -48,21 +48,24 @@ internal fun holderActions(session: ChatSurfaceSession, holder: ConversationHold
     }
     return remember(session, binding) {
         object : ChatActions by actions {
-            override fun send() = submitDraft(session, binding)
+            override fun send(appContext: String) = submitDraft(session, binding, appContext)
         }
     }
 }
 
-private fun submitDraft(session: ChatSurfaceSession, holder: ConversationHolder) {
+private fun submitDraft(session: ChatSurfaceSession, holder: ConversationHolder, appContext: String): Boolean {
     val draft = session.composer
     val actions = session.port.actions
+    var accepted = false
     when {
         holder.state.value?.selected == null -> actions.reportComposerError("Choose the paired holder before sending.")
         draft.attachments.isNotEmpty() -> actions.reportComposerError("Only text can be sent from this attachment.")
-        draft.canSend && !session.uiState.isRunInFlight -> holder.send(draft.text) {
+        draft.canSend && !session.uiState.isRunInFlight -> holder.send(ca.oculair.baken.ui.chat.render.withAppContext(draft.text, appContext)) {
+            accepted = true
             if (session.port.composer.value.text == draft.text) actions.updateComposerText("")
         }
     }
+    return accepted
 }
 
 @Composable

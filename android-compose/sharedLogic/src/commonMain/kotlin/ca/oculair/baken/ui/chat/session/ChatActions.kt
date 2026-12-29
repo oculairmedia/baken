@@ -70,10 +70,7 @@ interface ChatComposerActions {
     fun updateComposerText(text: String)
 
     /** Sends (or queues, during a run) the current draft. */
-    fun send()
-
-    /** Sends the draft with separately supplied app context, if the host supports it. */
-    fun sendWithAppContext(context: String): Boolean = false
+    fun send(appContext: String = ""): Boolean
 
     /** Sends [text] directly without touching the draft (starter prompts, "send again"). */
     fun sendText(text: String)
