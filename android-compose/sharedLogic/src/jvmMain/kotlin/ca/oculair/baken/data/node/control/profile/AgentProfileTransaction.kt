@@ -29,8 +29,8 @@ internal class AgentProfileTransaction(
         val previous = if (Files.notExists(journal, NOFOLLOW_LINKS)) ProfileJournal(complete = true) else readJournal()
         val batch = if (previous.complete) start(previous, bindings, choices) else previous
         if (batch.complete) return 0
-        require(batch.pending.all { bindings[stringValue(it.assigned)] == stringValue(it.old) }) {
-            "Profile bindings changed since migration began; restore before replanning"
+        if (batch.pending.any { bindings[stringValue(it.assigned)] != stringValue(it.old) }) {
+            throw RestoreProfilesFirst("Profile bindings changed since migration began")
         }
         val pending = batch.pending.filter(::needsFinish)
         pending.forEach { edit -> replaceModel(path(edit), stringValue(edit.old), edit.assigned, ::verify) }
@@ -44,7 +44,7 @@ internal class AgentProfileTransaction(
         var changed = 0
         val edits = readJournal().restoreEdits()
         val unreadable = edits.filter(::unreadable)
-        check(unreadable.isEmpty()) { "Cannot read ${unreadable.size} profile records; the undo data is kept" }
+        if (unreadable.isNotEmpty()) throw ProfileUndoKept(unreadable.size)
         edits.forEach { edit ->
             if (current(edit) == edit.assigned) {
                 replaceModel(path(edit), stringValue(edit.assigned), edit.old, ::verify)
@@ -73,7 +73,7 @@ internal class AgentProfileTransaction(
     private fun needsFinish(edit: ProfileEdit): Boolean = when (current(edit)) {
         edit.old -> true
         edit.assigned -> false
-        else -> error("An agent model changed since profile migration began; restore before replanning")
+        else -> throw RestoreProfilesFirst("An agent model changed since profile migration began")
     }
 
     /** A record that is there but cannot be read now. One that was deleted, or whose model was changed, needs no undo. */
@@ -124,3 +124,7 @@ internal data class ProfileEdit(val path: String, val old: String, val assigned:
 
 private val EDIT_LIST = ListSerializer(ProfileEdit.serializer())
 private val CONVERSATION_PATH = Regex("conversations/[A-Za-z0-9_-]+/conversation\\.json")
+
+internal class RestoreProfilesFirst(reason: String) : IllegalArgumentException(reason)
+
+internal class ProfileUndoKept(val count: Int) : IllegalStateException()

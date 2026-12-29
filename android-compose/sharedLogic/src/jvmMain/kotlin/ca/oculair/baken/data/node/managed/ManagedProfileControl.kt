@@ -3,6 +3,8 @@ package ca.oculair.baken.data.node.managed
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.control.profile.AgentProfileTransaction
 import ca.oculair.baken.data.node.control.profile.MissingAgentProfiles
+import ca.oculair.baken.data.node.control.profile.ProfileUndoKept
+import ca.oculair.baken.data.node.control.profile.RestoreProfilesFirst
 import java.io.IOException
 import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
@@ -25,6 +27,10 @@ internal class ManagedProfileControl(
         throw cancelled
     } catch (missing: MissingAgentProfiles) {
         "refused: ${missing.message.orEmpty().filterNot(Char::isISOControl)}"
+    } catch (failure: RestoreProfilesFirst) {
+        "refused: ${failure.message}; run profiles ${agent.value} restore before replanning"
+    } catch (failure: ProfileUndoKept) {
+        "refused: Cannot read ${failure.count} profile records; the undo data is kept; retry restore when readable"
     } catch (_: IOException) {
         "refused: profile records unavailable"
     } catch (_: IllegalStateException) {

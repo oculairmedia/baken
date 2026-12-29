@@ -48,6 +48,11 @@ internal class ManagedProfileControlTest {
                 control(mapOf("profile/other" to "openai/other")).answer(agent, false))
             val profiles = control(mapOf("profile/main" to "openai/main"))
             assertEquals("changed=1\nok", profiles.answer(agent, false))
+            val switched = record.readText()
+            record.writeText("{")
+            assertEquals("refused: Cannot read 1 profile records; the undo data is kept; retry restore when readable",
+                control(emptyMap()).answer(agent, true))
+            record.writeText(switched)
             assertEquals("changed=1\nok", control(emptyMap()).answer(agent, true))
             assertEquals(original, record.readText())
             adopted = true
