@@ -38,8 +38,18 @@ internal fun rememberSurfaceDock(
 }
 
 @Composable
-internal fun PointerCanvasFrame(app: Boolean, content: @Composable (Modifier) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+internal fun PointerCanvasFrame(frame: ChatSurfaceFrame, content: @Composable (Modifier) -> Unit) {
+    val app = frame.appSelection != null
+    val dock = frame.dock
+    val closeCard = Modifier.onKeyEvent { event ->
+        if (app && frame.mode == ca.oculair.baken.ui.chat.session.ChatSurfaceMode.Docked && dock?.geometry?.collapsed == false &&
+            event.key == Key.Escape && event.type == KeyEventType.KeyDown
+        ) {
+            dock.toggleCollapsed()
+            true
+        } else false
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().then(closeCard)) {
         val dockWidth = LettaDimens.Pane.sidePanelWidth
         val split = app && maxWidth >= dockWidth * 2
         val canvasBounds = if (split) Modifier.fillMaxSize().padding(end = dockWidth) else Modifier.fillMaxSize()

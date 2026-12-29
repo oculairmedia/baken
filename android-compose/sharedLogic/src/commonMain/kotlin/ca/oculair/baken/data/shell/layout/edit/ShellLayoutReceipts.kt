@@ -97,12 +97,8 @@ internal object ShellLayoutReceipts {
     /**
      * What [changes] did, a lane at a time: "Home: reordered; Side menu: removed New chat".
      */
-    fun summary(changes: List<ShellLayoutLaneChange>): String {
-        val removed = changes.flatMap { it.before - it.after.toSet() }.firstOrNull { it.view == ShellViews.APP }
-        val added = changes.flatMap { it.after - it.before.toSet() }.firstOrNull { it.view == ShellViews.APP }
-        val details = changes.joinToString("; ", transform = ::laneSummary)
-        return if (removed != null && added != null && removed != added) "Replaced app; $details" else details
-    }
+    fun summary(changes: List<ShellLayoutLaneChange>): String =
+        appReplacementPrefix(changes) + changes.joinToString("; ", transform = ::laneSummary)
 
     private fun laneSummary(change: ShellLayoutLaneChange): String {
         val label = ShellLayoutCatalog.lane(change.lane)?.label ?: change.lane

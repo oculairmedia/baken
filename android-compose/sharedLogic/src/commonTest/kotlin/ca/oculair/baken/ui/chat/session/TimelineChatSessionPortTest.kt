@@ -94,6 +94,26 @@ class TimelineChatSessionPortTest {
     }
 
     @Test
+    fun queuedDraftsKeepTheirOwnAppContext() = runTest {
+        val session = FakeTimelineChatSession()
+        val port = port(session, sendQueue = FakeSendQueue())
+        session.timeline.value = timelineWith(pendingPrompt("running"))
+        runCurrent()
+        assertTrue(port.uiState.value.isRunInFlight)
+        val selection = ca.oculair.baken.ui.chat.render.AppSelectionState()
+        val expected = listOf("first", "second").map { title ->
+            selection.receive("""{"title":"$title","text":"Selected"}""")
+            val envelope = selection.markedContext()
+            port.actions.updateComposerText(title)
+            assertTrue(port.actions.sendWithAppContext(envelope))
+            "$envelope\n$title"
+        }
+        selection.clear()
+        runCurrent()
+        assertEquals(expected, session.sends.map { it.first })
+    }
+
+    @Test
     fun aHostQueueTakesASendDuringARunAndShowsWhatWaits() = runTest {
         val session = FakeTimelineChatSession()
         val queue = FakeSendQueue()

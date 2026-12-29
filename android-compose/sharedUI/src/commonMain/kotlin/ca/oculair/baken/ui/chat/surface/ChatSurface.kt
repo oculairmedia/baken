@@ -387,7 +387,7 @@ internal data class ChatSurfaceFrame(
 @Composable
 private fun CanvasWithChat(frame: ChatSurfaceFrame, canvas: @Composable () -> Unit) {
     val layers = rememberSurfaceMorphLayers(frame.mode)
-    PointerCanvasFrame(frame.appSelection != null) { canvasBounds ->
+    PointerCanvasFrame(frame) { canvasBounds ->
         // Hidden from accessibility while the page covers it; it stays composed for its state.
         Box(coveredByPage(frame, canvasBounds)) { canvas() }
         TravellingComposer(frame, layers.morph) { CanvasChatLayers(frame, layers) }

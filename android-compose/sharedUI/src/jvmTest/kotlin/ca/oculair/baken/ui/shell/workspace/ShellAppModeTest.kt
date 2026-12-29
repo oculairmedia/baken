@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.session.ChatComposerUiState
 import ca.oculair.baken.ui.chat.session.ChatDockGeometry
@@ -72,6 +73,8 @@ class ShellAppModeTest {
     private fun render(name: String, width: Int, height: Int) = runDesktopComposeUiTest(width = width, height = height) {
         val open = mutableStateOf(true)
         val app = ShellApp(URL) { open.value = false }
+        var boardMounts = 0
+        var boardDisposals = 0
         val port = object : ChatSessionPort {
             override val uiState = MutableStateFlow(ChatUiState())
             override val composer = MutableStateFlow(ChatComposerUiState())
@@ -94,7 +97,14 @@ class ShellAppModeTest {
                             host = ChatSurfaceHost(),
                             dockGeometry = ChatDockGeometry.Default,
                             appSelection = app.selection.takeIf { open.value },
-                            canvas = { if (open.value) ShellAppCanvas(app, 0.dp) },
+                            canvas = {
+                                ShellAppOverBoard(app.takeIf { open.value }, 0.dp) {
+                                    DisposableEffect(Unit) {
+                                        boardMounts++
+                                        onDispose { boardDisposals++ }
+                                    }
+                                }
+                            },
                         )
                     }
                 }
@@ -111,6 +121,10 @@ class ShellAppModeTest {
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
         onNodeWithContentDescription("Close app").performClick()
         onNodeWithTag("app-page").assertDoesNotExist()
+        runOnIdle {
+            assertEquals(1, boardMounts)
+            assertEquals(0, boardDisposals)
+        }
     }
 
     private companion object {
