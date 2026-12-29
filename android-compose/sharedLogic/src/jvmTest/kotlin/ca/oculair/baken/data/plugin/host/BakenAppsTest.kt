@@ -7,6 +7,7 @@ import ca.oculair.baken.data.model.PluginId
 import ca.oculair.baken.data.plugin.app.AppPackage
 import ca.oculair.baken.data.plugin.tools.BakenApps
 import ca.oculair.baken.data.plugin.app.appDocument
+import ca.oculair.baken.data.plugin.view.PluginViewUnavailableException
 import ca.oculair.baken.data.plugin.view.PluginViewPageRef
 import ca.oculair.baken.data.plugin.view.PluginViewTransport
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +92,75 @@ class BakenAppsTest {
         }
         val large = mapOf("pages/index.html" to "x".repeat(2097153))
         assertFailsWith<IllegalArgumentException> { AppPackage("Code", "map", large).build(id.value, 1) }
+    }
+
+    @Test
+    fun ownerVeto() = fixture { rig ->
+        val host = rig.runtime()
+        val tool = BakenApps(host, setOf("agent-1"))
+        repeat(3) { assertIs<ExternalToolResult.Success>(tool.invoke(request("install"), owner)) }
+        assertIs<PluginHostResult.Done>(host.undo(id))
+        assertEquals("1.0.2", host.state.value[id]?.version)
+        assertIs<PluginHostResult.Refused>(host.undo(id))
+        assertIs<ExternalToolResult.Error>(tool.invoke(request("undo"), owner))
+        for (remove in listOf(false, true)) {
+            if (remove) host.remove(id)
+            tool.invoke(request("install"), owner)
+            val plugin = requireNotNull(host.state.value[id])
+            assertFalse(plugin.consented)
+            host.consent(id, plugin.manifest.capabilities.toSet(), emptySet())
+            tool.invoke(request("install"), owner)
+            assertTrue(requireNotNull(host.state.value[id]).consented)
+        }
+        host.close()
+    }
+
+    @Test
+    fun literalAssets() {
+        val html = """<script src="a.js"></script><script src="b.js"></script>""" +
+            """<link rel="stylesheet" href="c.css"><script src="data.json"></script>"""
+        val script = "const s = '\\$1\\\\';"
+        val files = mapOf(
+            "pages/index.html" to html, "pages/a.js" to script, "pages/b.js" to "ok",
+            "pages/c.css" to "p{}", "pages/data.json" to "{}",
+        )
+        val pkg = AppPackage("Code", "map", files).build(id.value, 1)
+        val output = requireNotNull(pkg.file("pages/index.html")).decodeToString()
+        assertTrue(output.contains(script))
+        assertTrue(output.contains("<style>p{}</style>"))
+        assertTrue(output.contains("""<script type="application/json" id="data">{}</script>"""))
+        val nested = files + ("pages/a.js" to """const s = '<script src="b.js"></script>';""")
+        assertFailsWith<IllegalArgumentException> { AppPackage("Code", "map", nested).build(id.value, 1) }
+    }
+
+    @Test
+    fun stalePage() = fixture { rig ->
+        val host = rig.runtime()
+        val tool = BakenApps(host, setOf("agent-1"))
+        tool.invoke(request("install"), owner)
+        val old = requireNotNull(host.state.value[id])
+        val transport = object : PluginViewTransport by PluginViewTransport.Unavailable {
+            override suspend fun readPage(page: PluginViewPageRef): ByteArray {
+                tool.invoke(request("install"), owner)
+                assertTrue(page.version != host.state.value[id]?.version)
+                throw PluginViewUnavailableException("stale version")
+            }
+        }
+        assertEquals(null, old.appDocument(transport))
+        host.close()
+    }
+
+    @Test
+    fun legacyAndCollision() = fixture { rig ->
+        val store = PluginPackageStore(rig.pluginsDir)
+        store.registryFile.toFile().writeText("""{"plugins":[]}""")
+        val host = rig.runtime()
+        host.start()
+        assertTrue(host.state.value.apps.isEmpty())
+        val tool = BakenApps(host, setOf("agent-1"))
+        assertIs<ExternalToolResult.Success>(tool.invoke(request("install"), owner))
+        assertIs<PluginHostResult.Refused>(host.install(PluginHostFixture.pkg(id = id.value)))
+        host.close()
     }
 
     private fun request(action: String, files: Map<String, String> = mapOf("pages/index.html" to "new")) = buildJsonObject {

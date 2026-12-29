@@ -195,8 +195,9 @@ private val PluginSummary.subtitle: String
     get() = "$id · $version" + (if (removed) "" else " · " + (faultReason?.let { "$FAULT: $it" } ?: state.label)) +
         changes.lastOrNull()?.let {
             val at = Instant.fromEpochMilliseconds(it.timeMs).toLocalDateTime(TimeZone.currentSystemDefault())
-            val extra = it.permissions.filterNot { permission -> permission == "ui:pages" }.joinToString().ifEmpty { "no extra permissions" }
-            val who = it.agent.removePrefix("agent-").take(8)
+            val extra = it.permissions.filterNot { permission -> permission == "ui:pages" }
+                .joinToString().ifEmpty { "no extra permissions" }
+            val who = it.agent.substringAfter('-').take(8)
             " · ${it.action} by $who at ${at.date} ${at.time.toString().take(5)} · $extra"
         }.orEmpty()
 
