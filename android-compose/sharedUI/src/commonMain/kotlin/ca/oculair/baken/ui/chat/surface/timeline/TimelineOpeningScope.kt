@@ -16,12 +16,12 @@ private val LocalTimelineOpening = staticCompositionLocalOf<OpeningTimer> { erro
 /** One timer across the legacy, feed-frame, and Paging opening branches. */
 @Composable
 internal fun TimelineOpeningScope(
-    agentId: String?,
-    conversationId: String?,
+    agent: String?,
+    conversation: String?,
     presentation: CanonicalTimelinePresentation?,
     content: @Composable () -> Unit,
 ) {
-    val opening = remember(agentId, conversationId, presentation) { OpeningTimer() }
+    val opening = remember(agent, conversation, presentation) { OpeningTimer() }
     LaunchedEffect(opening) { opening.run() }
     LaunchedEffect(opening) { opening.hold() }
     CompositionLocalProvider(LocalTimelineOpening provides opening, content = content)
@@ -29,7 +29,7 @@ internal fun TimelineOpeningScope(
 
 @Composable
 internal fun TimelineOpeningPlaceholder(
-    agentId: String?,
+    agent: String?,
     modifier: Modifier,
     loading: Boolean = false,
     failed: Boolean = false,
@@ -39,7 +39,7 @@ internal fun TimelineOpeningPlaceholder(
     SideEffect { opening.loading = loading && !failed }
     when {
         failed -> content()
-        opening.visible && (loading || opening.holding) -> TimelineLoading(agentId, modifier)
+        opening.visible && (loading || opening.holding) -> TimelineLoading(agent, modifier)
         !loading -> content()
     }
 }
