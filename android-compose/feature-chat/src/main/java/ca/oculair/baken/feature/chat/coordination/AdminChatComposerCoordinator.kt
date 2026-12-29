@@ -141,7 +141,8 @@ internal class AdminChatComposerCoordinator(
 
     fun sendMessage(text: String) { sendMessage(text, "") }
 
-    private fun sendMessage(text: String, appContext: String): Boolean {
+    /** Whether a send can go out now; otherwise says why not. */
+    private fun canSendNow(): Boolean {
         // letta-mobile-lgns8.19: the stop is not confirmed yet — the server turn
         // is still live, so a send now is exactly the interleaving the bead
         // reports. Reject with a specific message rather than queueing.
@@ -150,19 +151,15 @@ internal class AdminChatComposerCoordinator(
             return false
         }
         when (uiState.value.conversationState) {
-            ConversationState.Loading -> {
-                chatBannerController.showConversationStillLoading()
-                return false
-            }
-            is ConversationState.Error -> {
-                chatBannerController.showRetryConversationLoadBeforeSend()
-                return false
-            }
-            ConversationState.NoConversation,
-            is ConversationState.Ready,
-            -> Unit
+            ConversationState.Loading -> chatBannerController.showConversationStillLoading()
+            is ConversationState.Error -> chatBannerController.showRetryConversationLoadBeforeSend()
+            ConversationState.NoConversation, is ConversationState.Ready -> return true
         }
+        return false
+    }
 
+    private fun sendMessage(text: String, appContext: String): Boolean {
+        if (!canSendNow()) return false
         val draft = composerController.payloadForSend(text) ?: return false
         val payload = draft.copy(text = ca.oculair.baken.ui.chat.render.withAppContext(draft.text, appContext))
         // letta-mobile-1n5py / by4vm.110.6: every backend's channel route queues a send made during a turn.

@@ -74,7 +74,7 @@ class DesktopSharedChatKeybindingTest {
                 val next = args[0] as String
                 composerState.value = composerState.value.copy(text = next, canSend = next.isNotBlank())
             }
-            null
+            if (method.returnType == Boolean::class.javaPrimitiveType) true else null
         } as ChatActions
 
         fun count(name: String) = calls.count { it == name }
