@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.translate
@@ -109,8 +110,7 @@ import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
 import ca.oculair.baken.ui.theme.headAnchoredShape
-import ca.oculair.baken.ui.theme.shape.squircleCorners
-import ca.oculair.baken.ui.theme.shape.squirclePath
+import ca.oculair.baken.ui.theme.shape.barCorners
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import kotlin.math.roundToInt
@@ -191,8 +191,8 @@ internal fun TouchDockLayer(
                     val top = (size.height - bar.heightPx) * (1f - f)
                     // The bar's rounded top, squaring off as it reaches the page's top edge.
                     val corner = TouchComposerDimens.corner.toPx() * (1f - f)
-                    val surface = squirclePath(squircleCorners(Size(size.width, size.height - top), corner, foot = 0f))
-                    translate(top = top) { drawPath(surface, lerp(from, to, f)) }
+                    val surface = barCorners(Size(size.width, size.height - top), corner, foot = 0f)
+                    translate(top = top) { drawPath(Path().apply { addRoundRect(surface) }, lerp(from, to, f)) }
                 },
             )
         }
