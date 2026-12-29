@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -11,11 +12,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -89,9 +93,51 @@ private fun Path.easedCorner(tip: Offset, heading: Offset, radius: Float, limit:
     curve(at(reach, reach - 3 * third), at(reach, reach - 2 * third), at(reach, reach))
 }
 
-/** Paint the eased outline without clipping the content to it. */
+/**
+ * Paint the eased outline without clipping the content to it. Only the corners are drawn as a path; the rest is plain
+ * rectangles, so a frame in which only the list behind the bar moved does not rasterize a path as wide as the bar.
+ */
 internal fun Modifier.squircleFill(shape: CorneredShape, color: () -> Color, alpha: () -> Float = { 1f }): Modifier =
     drawWithCache {
-        val path = squirclePath(shape.corners(size, this))
-        onDrawBehind { drawPath(path, color(), alpha = alpha()) }
+        val corners = shape.corners(size, this)
+        val path = squirclePath(corners)
+        val tiles = squircleTiles(corners)
+        onDrawBehind {
+            val paint = color()
+            val share = alpha()
+            for (part in tiles.body) drawRect(paint, part.topLeft, part.size, alpha = share)
+            for (part in tiles.curves) clipRect(part.left, part.top, part.right, part.bottom) { drawPath(path, paint, alpha = share) }
+        }
     }
+
+/** Where a squircle needs its path ([curves]) and where a rectangle does ([body]). */
+internal class SquircleTiles(val curves: List<Rect>, val body: List<Rect>)
+
+/** The tiles meet on whole pixels, so no seam shows. A shape too low for separate corners is one curve. */
+internal fun squircleTiles(rect: RoundRect): SquircleTiles {
+    val head = rect.reach(rect.topLeftCornerRadius.x)
+    val foot = rect.reach(rect.bottomLeftCornerRadius.x)
+    if (head + foot > rect.height || 2 * max(head, foot) > rect.width) {
+        return SquircleTiles(listOf(Rect(rect.left, rect.top, rect.right, rect.bottom)), emptyList())
+    }
+    val low = rect.bottom - foot
+    val curves = listOf(
+        Rect(rect.left, rect.top, rect.left + head, rect.top + head),
+        Rect(rect.right - head, rect.top, rect.right, rect.top + head),
+        Rect(rect.left, low, rect.left + foot, rect.bottom),
+        Rect(rect.right - foot, low, rect.right, rect.bottom),
+    )
+    val body = listOf(
+        Rect(rect.left + head, rect.top, rect.right - head, rect.top + head),
+        Rect(rect.left, rect.top + head, rect.right, low),
+        Rect(rect.left + foot, low, rect.right - foot, rect.bottom),
+    )
+    return SquircleTiles(curves.filterNot(Rect::isEmpty), body.filterNot(Rect::isEmpty))
+}
+
+/** Whole pixels from a side to where its eased corner has ended. */
+private fun RoundRect.reach(radius: Float): Float {
+    if (radius <= 0f) return 0f
+    val smoothing = (min(width, height) / 2f / radius - 1f).coerceIn(0f, SQUIRCLE_SMOOTHING)
+    return ceil(radius * (1f + smoothing))
+}
