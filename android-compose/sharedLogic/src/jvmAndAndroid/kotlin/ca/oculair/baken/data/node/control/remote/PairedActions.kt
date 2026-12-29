@@ -1,6 +1,8 @@
 package ca.oculair.baken.data.node.control.remote
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.control.MoveRefusedException
+import ca.oculair.baken.data.node.control.refusalText
 import ca.oculair.baken.data.node.control.AgentAdoption
 import ca.oculair.baken.data.node.control.ControlGate
 import ca.oculair.baken.data.node.control.ExecutionPickerActions
@@ -17,7 +19,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 
 internal data class MoveUpdate(val agent: AgentId, val target: CoreNodeId, val name: String?, val moving: Boolean)
@@ -43,13 +46,20 @@ internal class PairedActions(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun input(): Flow<ExecutionPickerInput> = combine(route.update, retries) { event, _ ->
         event?.takeIf { it.agent == selected }
-    }.mapLatest { event ->
+    }.transformLatest { event ->
         if (event?.moving == true) {
-            latest.copy(placement = latest.placement?.copy(state = "moving"), canMove = false)
+            emit(latest.copy(placement = latest.placement?.copy(state = "moving"), canMove = false))
         } else {
             offered.value = null
             offer = null
-            runCatchingCancellable { load(event) }.getOrElse { unknown(selected) }.also { latest = it }
+            // Paired phones have no placement subscription. Only a moving answer can request another read.
+            repeat(MAX_MOVING_READS) { attempt ->
+                latest = runCatchingCancellable { load(event) }.getOrElse { unknown(selected) }
+                emit(latest)
+                val hint = latest.placement?.retryAfterMs ?: return@transformLatest
+                if (hint !in 1L..MAX_RETRY_MS || attempt == MAX_MOVING_READS - 1) return@transformLatest
+                delay(hint)
+            }
         }
     }
 
@@ -63,6 +73,7 @@ internal class PairedActions(
             if (!adopting.value) offered.value = host.core
             return unknown(selected).copy(placementUnknown = false)
         }
+        placement.movingInput(selected)?.let { return it }
         val epoch = checkNotNull(placement.placement).epoch
         if (placement.confirmsHolder(selected, epoch)) {
             val targets = host.targets(selected, epoch)
@@ -70,7 +81,12 @@ internal class PairedActions(
             return inputFor(selected, epoch, targets, null)
         }
         check(placement.redirectedEpoch(selected) == epoch)
-        return inputFor(selected, epoch, null, event?.name?.takeIf { event.target.hex == epoch.claimant })
+        val preview = runCatchingCancellable { host.returnOffer(selected, epoch) }
+        offer = preview.getOrNull()
+        val refused = preview.exceptionOrNull() as? MoveRefusedException
+        val reason = refused?.code?.let(::refusalText)
+        return inputFor(selected, epoch, offer, event?.name?.takeIf { event.target.hex == epoch.claimant })
+            .copy(returnUnavailable = reason)
     }
 
     override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> = runCatchingCancellable {
@@ -109,3 +125,6 @@ internal class PairedActions(
     override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> =
         Result.failure(UnsupportedOperationException("No temporary placement"))
 }
+
+private const val MAX_MOVING_READS = 6
+private const val MAX_RETRY_MS = 5_000L

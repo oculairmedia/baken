@@ -11,6 +11,9 @@ import ca.oculair.baken.data.node.membership.ConstellationMember
 import ca.oculair.baken.data.node.membership.ConstellationRoster
 import ca.oculair.baken.data.node.membership.MemberPresence
 import ca.oculair.baken.data.node.membership.MemberState
+import ca.oculair.baken.data.node.control.ControlGate
+import ca.oculair.baken.data.node.control.ControlState
+import ca.oculair.baken.data.node.control.PlacementResponse
 import ca.oculair.baken.data.node.placement.AgentPlacement
 
 // A remote controller is not a member. No target can be labelled as this device by guessing from its endpoint.
@@ -44,3 +47,12 @@ private fun MoveTargetsResponse.offers() = MoveTargets(
     targets.associate { CoreNodeId(it.nodeId) to it.online },
     targets.mapNotNull { row -> row.check?.let { CoreNodeId(row.nodeId) to TargetCheck(it.reason, it.detail) } }.toMap(),
 )
+
+/** A sealed move can name the target before its epoch opens. Neither node is actionable. */
+internal fun PlacementResponse.movingInput(agent: AgentId): ExecutionPickerInput? {
+    val row = placement ?: return null
+    if (row.state != ControlState.Moving && gate != ControlGate.Moving) return null
+    check(row.agentId == agent.value && row.epoch.n <= Long.MAX_VALUE.toULong())
+    val pending = AgentPlacement(agent, row.holderNodeId, row.epoch.n.toLong(), row.epoch.claimant, "moving", row.retryAfterMs)
+    return ExecutionPickerInput(agent, viewer, pending, canMove = false)
+}
