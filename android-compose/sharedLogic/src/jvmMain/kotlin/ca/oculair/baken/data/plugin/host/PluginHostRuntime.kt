@@ -77,7 +77,9 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     private val registry = MutableStateFlow(PluginRegistryState())
 
     /** The installed plugins' element kinds, for the canvas backend's validator. */
-    internal val apps = ca.oculair.baken.data.plugin.transactions.AppTransactions(store, { registry.value }, ::commit, config.nowMs)
+    internal val apps = ca.oculair.baken.data.plugin.transactions.AppTransactions(
+        store, { registry.value }, ::commit, config.nowMs,
+    )
     internal val transactionLock get() = mutex
     val kinds = PluginRegistryKinds { registry.value }
 
@@ -150,7 +152,9 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
 
     internal suspend fun undo(pluginId: PluginId): PluginHostResult = mutex.withLock {
         val history = registry.value.apps[pluginId.value]
-        if (history == null || history.changes.lastOrNull()?.action == "undo") return PluginHostResult.Refused("nothing to undo")
+        if (history == null || history.changes.lastOrNull()?.action == "undo") {
+            return PluginHostResult.Refused("nothing to undo")
+        }
         apps.rollback(pluginId, null, trusted = true)
         PluginHostResult.Done(registry.value[pluginId])
     }
@@ -238,7 +242,9 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
             val next = decided.state
             val id = command.pluginId
             val history = next.apps[id.value]
-            if (command is PluginCommand.RecordConsent && history?.requiresConsent == true && next[id]?.consented == true) {
+            if (command is PluginCommand.RecordConsent && history?.requiresConsent == true &&
+                next[id]?.consented == true
+            ) {
                 commit(next.copy(apps = next.apps + (id.value to history.copy(requiresConsent = false))))
             } else {
                 commit(next)

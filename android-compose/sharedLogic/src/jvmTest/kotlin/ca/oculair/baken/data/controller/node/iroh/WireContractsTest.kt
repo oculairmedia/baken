@@ -99,7 +99,8 @@ class WireContractsTest {
                     "controller_state", "conversations", "hidden_agent_ids", "visibility_index",
                     "reflection_settings", "monitor_success", "turn_stop",
                     "toolset_response", "cron_control", "execute_command_response", "voice",
-                    "pins", "app_undo_state", "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
+                    "pins", "app_undo_state",
+                    "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
                     "messages", "subagent_stop", "web_push_enrolled", "pairing_ready", "block_agents", "cron_calls",
                 )
                 require(host.keys.all { it in known }) { "Unsupported host_state for ${fixture.method}/$name: ${host.keys}" }
