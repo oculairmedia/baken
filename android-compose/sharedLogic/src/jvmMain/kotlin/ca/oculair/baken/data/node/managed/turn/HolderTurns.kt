@@ -88,7 +88,7 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
 
 private fun refused(reason: String) = HolderTurnResult.Refused(reason)
 
-private fun lost(sending: Boolean) = 
+private fun lost(sending: Boolean) =
     if (sending) HolderTurnResult.Unknown("connection lost, outcome unknown") else refused("holder not connected")
 
 private fun validateChatReply(valid: Boolean) {

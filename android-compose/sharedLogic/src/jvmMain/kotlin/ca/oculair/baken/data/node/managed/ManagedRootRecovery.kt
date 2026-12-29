@@ -57,7 +57,8 @@ internal class ManagedRootRecovery(private val files: ManagedRootFiles, private 
         val previous = files.read(recoveryStore, MAX_RECORD).decodeToString()
         val current = recoveryIdentity(allowAbsent = false)
         if (previous == current) return
-        check(files.spec.mode == ManagedRootMode.PROVISION && previous.startsWith("uninitialized\n")) {
+        // REOPEN can resume a genesis checkpoint after a crash before the store existed.
+        check(previous.startsWith("uninitialized\n")) {
             "Managed store was replaced"
         }
         replace(recoveryStore, current)
