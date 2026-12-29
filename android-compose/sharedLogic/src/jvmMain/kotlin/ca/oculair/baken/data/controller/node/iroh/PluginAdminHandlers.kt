@@ -124,6 +124,7 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
             PluginSummaryWire(
                 plugin.id, plugin.manifest.name, plugin.version, plugin.state, healthOf(plugin, drivers[plugin.id]),
                 plugin.consented, plugin.lastFault, plugin.manifest,
+                runtime.state.value.apps[plugin.id]?.changes.orEmpty(),
             )
         }
     }

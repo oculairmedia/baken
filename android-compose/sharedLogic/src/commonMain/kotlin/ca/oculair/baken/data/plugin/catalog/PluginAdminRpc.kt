@@ -59,8 +59,9 @@ internal data class PluginSummaryWire(
     @SerialName("last_fault") val lastFault: String? = null,
     /** The installed version's manifest, so a client knows its element kinds and pages. */
     val manifest: PluginManifest? = null,
+    val changes: List<ca.oculair.baken.data.plugin.app.AppChange> = emptyList(),
 ) {
-    fun toSummary(): PluginSummary = PluginSummary(PluginId(id), name, version, state, health, lastFault, manifest)
+    fun toSummary(): PluginSummary = PluginSummary(PluginId(id), name, version, state, health, lastFault, manifest, changes)
 }
 
 /** What an installed version asks the owner to consent to, from its manifest. */

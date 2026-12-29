@@ -67,6 +67,7 @@ data class PluginSummary(
     val lastFault: String? = null,
     /** The installed version's manifest, when the host sent it: its element kinds and pages. */
     val manifest: PluginManifest? = null,
+    val changes: List<ca.oculair.baken.data.plugin.app.AppChange> = emptyList(),
 ) {
     /** Whether the plugin is switched on (its tools advertised). */
     val enabled: Boolean get() = state.advertises

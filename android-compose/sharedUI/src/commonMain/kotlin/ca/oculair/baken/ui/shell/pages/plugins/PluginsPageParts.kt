@@ -182,7 +182,10 @@ internal fun RemoveConfirm(name: String, actions: PluginsPageActions) {
 
 /** The id and version, then why it is faulted or else its state. */
 private val PluginSummary.subtitle: String
-    get() = "$id · $version · " + (faultReason?.let { "$FAULT: $it" } ?: state.label)
+    get() = "$id · $version · " + (faultReason?.let { "$FAULT: $it" } ?: state.label) +
+        changes.lastOrNull()?.let {
+            " · ${it.action} by ${it.agent} at ${it.timeMs} ms · ${it.permissions.joinToString()} · ${it.sha256}"
+        }.orEmpty()
 
 private val PluginState.label: String
     get() = when (this) {
