@@ -97,6 +97,7 @@ internal class JoinedTurnExecutorTest : JoinedTurnFixture() {
                 }
                 assertEquals(HolderTurnResult.Answer("Hello " + "x".repeat(17_000)), result)
                 assertEquals(result, turns.ask(peer.value, request))
+                assertEquals(listOf(request.id.value), f.backend.resolve("submitted").readLines())
             }
         }
     }
