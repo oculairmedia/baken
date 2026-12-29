@@ -40,7 +40,7 @@ internal class ManagedProfileControlTest {
                 control(mapOf("profile/other" to "openai/other")).answer(agent, false))
             val profiles = control(mapOf("profile/main" to "openai/main"))
             assertEquals("changed=1\nok", profiles.answer(agent, false))
-            assertEquals("changed=1\nok", profiles.answer(agent, true))
+            assertEquals("changed=1\nok", control(emptyMap()).answer(agent, true))
             assertEquals(original, record.readText())
             adopted = true
             assertEquals("refused: agent is already adopted", profiles.answer(agent, false))

@@ -17,7 +17,7 @@ internal class ManagedProfileControl(
     fun answer(agent: AgentId, restore: Boolean): String = try {
         when {
             adopted(agent) -> "refused: agent is already adopted"
-            bindings.isEmpty() -> "refused: no model profiles installed"
+            !restore && bindings.isEmpty() -> "refused: no model profiles installed"
             busy(agent) -> "refused: agent is busy"
             else -> transact(agent, restore)
         }
