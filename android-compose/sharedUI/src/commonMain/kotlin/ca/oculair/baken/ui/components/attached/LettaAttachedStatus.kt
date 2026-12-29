@@ -4,6 +4,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import ca.oculair.baken.ui.theme.shape.CorneredShape
+import ca.oculair.baken.ui.theme.shape.squircleFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -104,7 +106,8 @@ private fun StatusBands(statuses: List<LettaAttachedStatus>, shape: Shape, inset
     }
     val accent = status.notice.tone.accent()
     val tint = accent.copy(alpha = BAND_TINT_ALPHA).compositeOver(MaterialTheme.colorScheme.surface)
-    Column(Modifier.fillMaxWidth().background(tint, shape).testTag(status.notice.contentTag)) {
+    val fill = if (shape is CorneredShape) Modifier.squircleFill(shape, { tint }) else Modifier.background(tint, shape)
+    Column(Modifier.fillMaxWidth().then(fill).testTag(status.notice.contentTag)) {
         if (status.edge == LettaStatusEdge.Top) StatusLine(status, accent, inset)
         StatusBands(statuses.drop(1), shape, inset, content)
         if (status.edge == LettaStatusEdge.Bottom) StatusLine(status, accent, inset)

@@ -29,7 +29,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import ca.oculair.baken.ui.theme.shape.squircleFill
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -175,6 +177,7 @@ private fun TouchPlusButton(items: List<TouchSheetItem>, single: TouchSheetItem?
     val haptics = LocalHaptics.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val fill = MaterialTheme.colorScheme.surfaceContainerHigh
     val reducedMotion = LocalReducedMotion.current
     val scale by animateFloatAsState(
         if (pressed && !reducedMotion) TouchComposerDimens.pressedScale else 1f,
@@ -196,9 +199,9 @@ private fun TouchPlusButton(items: List<TouchSheetItem>, single: TouchSheetItem?
             modifier = Modifier.size(TouchComposerDimens.attachButton).graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-            },
+            }.squircleFill(TouchComposerDimens.controlShape, { fill }),
             shape = TouchComposerDimens.controlShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ) {
             Box(contentAlignment = Alignment.Center) {

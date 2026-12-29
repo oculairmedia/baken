@@ -93,7 +93,7 @@ internal object TouchComposerDimens {
     private const val GLYPH_INK = 11f / 12f
 
     /** A control's corners follow the bar's: what is seen of it, and its whole target. */
-    val controlShape: Shape = SquircleShape(nestedCorner(corner, controlInset))
+    val controlShape = SquircleShape(nestedCorner(corner, controlInset))
     val targetShape: Shape = SquircleShape(nestedCorner(corner, barPadding))
 
     val horizontalPadding: Dp = LettaSpacingTokens.SM.dp

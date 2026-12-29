@@ -17,7 +17,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -35,6 +34,7 @@ import ca.oculair.baken.ui.components.field.lettaFieldTopLine
 import ca.oculair.baken.ui.components.field.rememberLettaField
 import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.shape.squircleFill
 import ca.oculair.baken.ui.theme.TouchComposerDimens
 
 /** The bar's look, at rest or engaged. */
@@ -104,16 +104,18 @@ internal fun TouchBarSurface(
         modifier = Modifier.fillMaxWidth().lettaField(field, state).focusGroup()
             .lettaFieldTopLine(state, { TouchComposerDimens.corner }, landing, tracking)
             .composerOutline(shape, model.uiState).testTag(barTag(surface, touch)),
-        shape = shape,
         color = Color.Transparent,
         contentColor = scheme.onSurface,
         tonalElevation = look.elevation,
     ) {
-        Column(Modifier.fillMaxWidth().drawBehind {
-            val fill = landing?.value?.let { scheme.landingTone(it) } ?: look.color
-            // A panel behind the bar is its fill. As the panel folds away the bar takes over, or the canvas would show.
-            drawRect(fill, alpha = maxOf(page(), 1f - panel()).coerceIn(0f, 1f))
-        }.padding(horizontal = TouchComposerDimens.barPadding)) {
+        Column(
+            Modifier.fillMaxWidth().squircleFill(
+                shape,
+                color = { landing?.value?.let { scheme.landingTone(it) } ?: look.color },
+                // The bar takes over the fill as the panel folds away.
+                alpha = { maxOf(page(), 1f - panel()).coerceIn(0f, 1f) },
+            ).padding(horizontal = TouchComposerDimens.barPadding),
+        ) {
             CompositionLocalProvider(LocalKeyboardLanding provides landing) { TouchBarContent(model, padding, content) }
         }
     }

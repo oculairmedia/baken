@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import ca.oculair.baken.ui.theme.shape.squircleFill
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -164,9 +165,9 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-            },
+            }.squircleFill(TouchComposerDimens.controlShape, { colors.first }),
         shape = TouchComposerDimens.controlShape,
-        color = colors.first,
+        color = Color.Transparent,
         contentColor = colors.second,
     ) {
         Box(contentAlignment = Alignment.Center) {

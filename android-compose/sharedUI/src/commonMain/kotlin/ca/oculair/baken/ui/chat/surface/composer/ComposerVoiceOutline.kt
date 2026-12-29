@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import ca.oculair.baken.ui.theme.shape.CorneredShape
+import ca.oculair.baken.ui.theme.shape.squirclePath
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -101,7 +103,11 @@ internal fun Modifier.composerOutline(shape: Shape, uiState: ChatUiState): Modif
         }
         .composerBorderBeam(beam, active = mode == ComposerOutlineMode.Working)
         .drawWithCache {
-            val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+            val path = if (shape is CorneredShape) {
+                squirclePath(shape.corners(size, this))
+            } else {
+                Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+            }
             val strokes = OutlineStrokes(this)
             onDrawBehind {
                 drawComposerOutline(path, strokes, color.value, OutlineLight(brightness.floatValue, softness.value))

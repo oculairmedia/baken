@@ -2,6 +2,9 @@ package ca.oculair.baken.ui.theme.shape
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -18,9 +21,12 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-/** A shape whose outline is a path but whose corners still have radii, for effects that follow them (the border beam). */
+/** A cheap clip outline with separate eased geometry for painting. */
 internal interface CorneredShape : Shape {
     fun corners(size: Size, density: Density): RoundRect
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rounded(corners(size, density))
 }
 
 /** A rounded rectangle whose corners ease into its sides instead of starting at once: a squircle. */
@@ -28,9 +34,6 @@ internal interface CorneredShape : Shape {
 internal data class SquircleShape(private val corner: Dp) : CorneredShape {
     override fun corners(size: Size, density: Density): RoundRect =
         with(density) { squircleCorners(size, corner.toPx(), corner.toPx()) }
-
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Generic(squirclePath(corners(size, density)))
 }
 
 /** The corner of something [inset] inside a surface with corner [outer], so that both curves run side by side. */
@@ -85,3 +88,10 @@ private fun Path.easedCorner(tip: Offset, heading: Offset, radius: Float, limit:
     )
     curve(at(reach, reach - 3 * third), at(reach, reach - 2 * third), at(reach, reach))
 }
+
+/** Paint the eased outline without clipping the content to it. */
+internal fun Modifier.squircleFill(shape: CorneredShape, color: () -> Color, alpha: () -> Float = { 1f }): Modifier =
+    drawWithCache {
+        val path = squirclePath(shape.corners(size, this))
+        onDrawBehind { drawPath(path, color(), alpha = alpha()) }
+    }
