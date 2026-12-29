@@ -14,7 +14,9 @@ internal class TimelineChatActions(
 ) : ChatExtensionActions(options, state) {
     override fun updateComposerText(text: String) = port.updateDraft { it.withText(text) }
 
-    override fun send() = port.sendDraft()
+    override fun send() { port.sendDraft() }
+
+    override fun sendWithAppContext(context: String): Boolean = port.sendDraft(context)
 
     override fun sendText(text: String) = port.sendDirect(TimelineSend(text.trim(), emptyList()))
 

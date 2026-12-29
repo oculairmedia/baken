@@ -322,18 +322,20 @@ class TimelineChatSessionPort(
 
     internal fun updateRun(transform: (TimelineRunState) -> TimelineRunState) = run.update(transform)
 
-    internal fun sendDraft() {
+    internal fun sendDraft(appContext: String = ""): Boolean {
         if (options.branching?.runBranchCommand(draft.value.state.text) == true) {
             draft.update { it.withText("") }
             autosave?.clear()
-            return
+            return false
         }
         val gate = sendGate()
-        if (gate.blocked) return
-        val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return
+        if (gate.blocked) return false
+        val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return false
         draft.value = TimelineComposerDraft(sendDraft.nextState)
         val onDelivered = draftClearOnDelivery()
-        launchSend(TimelineSend(sendDraft.text, sendDraft.attachments), queued = gate.runInFlight, onDelivered = onDelivered)
+        val text = if (appContext.isEmpty()) sendDraft.text else "${sendDraft.text}\n\n$appContext"
+        launchSend(TimelineSend(text, sendDraft.attachments), queued = gate.runInFlight, onDelivered = onDelivered)
+        return true
     }
 
     /** What clears the host's saved draft once the send that just took it went out; nothing without an autosave. */

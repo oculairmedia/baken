@@ -164,16 +164,18 @@ private fun ParentChatPage(inputs: ParentChatInputs, modifier: Modifier) {
     val presentation = inputs.presentation
     val look = inputs.look
     var dockGeometry by page.dockGeometry
+    val app = rememberShellApp()
     ChatSurface(
         port = page.port,
-        presentation = presentation.value,
-        onIntent = presentation::onIntent,
+        presentation = app?.presentation?.value ?: presentation.value,
+        onIntent = app?.presentation?.let { it::onIntent } ?: presentation::onIntent,
         host = page.host,
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             // Bubble phase, so an open image viewer or popup takes its own Escape first.
             .onKeyEvent { event ->
+                if (app?.escape(event) == true) return@onKeyEvent true
                 val collapse = escapeCollapsesToCanvas(presentation.value.mode, event.key, event.type)
                 if (collapse) presentation.onIntent(ChatSurfaceIntent.Collapse)
                 collapse
@@ -181,8 +183,11 @@ private fun ParentChatPage(inputs: ParentChatInputs, modifier: Modifier) {
         appearance = look.appearance,
         platform = inputs.platform,
         pagedTimeline = look.pagedTimeline,
+        appSelection = app?.selection,
         canvas = { actions ->
-            if (page.owner.conversationId != null) {
+            if (app != null) {
+                ShellAppCanvas(app, inputs.platform.topChromeInset)
+            } else if (page.owner.conversationId != null) {
                 // The board the conversation shows: its mount when the host has one, else its own.
                 ConversationCanvasFrame(page.owner.mountTarget()) { mounted ->
                     ConversationBoard(BoardInputs(page, look, inputs.platform.topChromeInset, mounted), actions)

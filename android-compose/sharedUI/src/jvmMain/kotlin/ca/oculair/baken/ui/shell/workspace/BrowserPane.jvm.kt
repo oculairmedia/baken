@@ -25,6 +25,7 @@ internal actual fun BrowserPane(
     modifier: Modifier,
     onClose: (() -> Unit)?,
     controls: BrowserPaneControls,
+    appMessage: ((String) -> Unit)?,
 ) {
     val state = rememberWebViewState(url) {
         desktopWebSettings.incognito = true

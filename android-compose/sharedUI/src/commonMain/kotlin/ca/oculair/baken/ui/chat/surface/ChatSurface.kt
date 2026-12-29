@@ -27,7 +27,12 @@ import ca.oculair.baken.ui.canvas.LocalCanvasViewerLift
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Menu
 import com.composables.icons.lucide.Users
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.Text
+import ca.oculair.baken.ui.chat.render.AppSelectionState
+import ca.oculair.baken.ui.chat.session.ChatActions
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -147,6 +152,7 @@ fun ChatSurface(
     onDockGeometryChange: (ChatDockGeometry) -> Unit = {},
     recents: ChatRecentInteractions? = null,
     voiceSessions: VoiceChatSessions? = null,
+    appSelection: AppSelectionState? = null,
 ) {
     val viewedPort = rememberLaneTranscriptPort(port, recents)
     val voiceMode = rememberVoiceMode(voiceSessions)
@@ -173,7 +179,12 @@ fun ChatSurface(
     // Settled markdown parses live as long as the scroll position does: the full page, the docked
     // panel and its collapsed bubble all draw the same rows, so expanding or docking reuses them.
     val markdownParses = remember(conversationId, pagedTimeline) { SettledMarkdownParses() }
-    val dock = rememberChatDockState(dockGeometry ?: ChatDockGeometry.Default, onDockGeometryChange)
+    val appDock = appSelection != null && !touchStyle()
+    val dock = rememberChatDockState(
+        if (appDock) ChatDockGeometry(anchorX = 1f, widthDp = LettaDimens.Pane.sidePanelWidth.value)
+        else dockGeometry ?: ChatDockGeometry.Default,
+        if (appDock) ({}) else onDockGeometryChange,
+    )
     // Picked images encode in the page's scope: a mode switch composes a different composer
     // panel, and the encode must outlive the one that started it.
     val imageAttacher = rememberComposerImageAttacher()
@@ -189,7 +200,8 @@ fun ChatSurface(
         appearance = appearance,
         platform = stablePlatform,
         companionAnchors = remember { CompanionSeatAnchors() },
-        dock = dock.takeIf { dockGeometry != null },
+        appSelection = appSelection,
+        dock = dock.takeIf { appDock || dockGeometry != null },
         recents = recents,
     )
     BindChatMoves(session, frame.holder, conversation)
@@ -353,6 +365,7 @@ internal class ChatSurfaceSession(
  */
 @Immutable
 internal data class ChatSurfaceFrame(
+    val appSelection: AppSelectionState? = null,
     val holder: ca.oculair.baken.data.chat.branch.ConversationHolder? = null,
     val session: ChatSurfaceSession,
     val presentation: ChatSurfacePresentation,
@@ -382,9 +395,12 @@ internal data class ChatSurfaceFrame(
 @Composable
 private fun CanvasWithChat(frame: ChatSurfaceFrame, canvas: @Composable () -> Unit) {
     val layers = rememberSurfaceMorphLayers(frame.mode)
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         // Hidden from accessibility while the page covers it; it stays composed for its state.
-        Box(coveredByPage(frame, Modifier.fillMaxSize())) { canvas() }
+        val dockWidth = LettaDimens.Pane.sidePanelWidth
+        val split = frame.appSelection != null && maxWidth >= dockWidth * 2
+        val canvasBounds = if (split) Modifier.fillMaxSize().padding(end = dockWidth) else Modifier.fillMaxSize()
+        Box(coveredByPage(frame, canvasBounds)) { canvas() }
         TravellingComposer(frame, layers.morph) { CanvasChatLayers(frame, layers) }
     }
 }
@@ -841,23 +857,42 @@ private fun DockedA2uiStack(frame: ChatSurfaceFrame) {
 
 @Composable
 internal fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: Modifier) {
-    val actions = holderActions(frame.session, frame.holder)
-    ChatComposerPanel(
-        inputs = ComposerInputs(
-            inChat = true,
-            // letta-mobile-zxk2n.5: "Token usage" off hides the composer's context meter.
-            composer = frame.session.composer.let {
-                if (frame.appearance.displayOptions.showTokenUsage) it else it.copy(contextUsage = null)
-            },
-            uiState = frame.session.uiState,
-            stop = frame.session.port.stop?.collectAsState()?.value,
-            actions = rememberSendFlightActions(actions, frame.session.composer.text),
-            capabilities = frame.session.capabilities,
-            host = frame.host,
-            platform = frame.platform,
-            mode = mode,
-            onIntent = frame.onIntent,
-        ),
-        modifier = modifier,
-    )
+    val actions = appComposerActions(holderActions(frame.session, frame.holder), frame.appSelection)
+    Column(modifier) {
+        AppContextChip(frame.appSelection)
+        ChatComposerPanel(
+            inputs = ComposerInputs(
+                inChat = true,
+                // letta-mobile-zxk2n.5: "Token usage" off hides the composer's context meter.
+                composer = frame.session.composer.let {
+                    if (frame.appearance.displayOptions.showTokenUsage) it else it.copy(contextUsage = null)
+                },
+                uiState = frame.session.uiState,
+                stop = frame.session.port.stop?.collectAsState()?.value,
+                actions = rememberSendFlightActions(actions, frame.session.composer.text),
+                capabilities = frame.session.capabilities,
+                host = frame.host,
+                platform = frame.platform,
+                mode = mode,
+                onIntent = frame.onIntent,
+            ),
+            modifier = Modifier,
+        )
+    }
+}
+
+@Composable
+private fun AppContextChip(state: AppSelectionState?) {
+    val selection = state?.selection ?: return
+    InputChip(selected = false, onClick = state::clear, label = { Text("Remove app context: ${selection.title}") })
+}
+
+@Composable
+private fun appComposerActions(actions: ChatActions, state: AppSelectionState?): ChatActions = remember(actions, state) {
+    if (state == null) actions else object : ChatActions by actions {
+        override fun send() {
+            if (state.selection == null) actions.send()
+            else if (actions.sendWithAppContext(state.markedContext())) state.clear()
+        }
+    }
 }
