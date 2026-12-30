@@ -116,7 +116,7 @@ class HomePageRenderTest {
             onOpenConversation = { outcomes.add(it.conversationId) },
         )
         fun rows(count: Int, prefix: String) = List(count) { conversation("$prefix$it", now) }
-        runningTap(rows(current, "now"), rows(shown, "shown"), "agent", navigation) { outcomes.add("list") }
+        runningTap(RunningChats(rows(current, "now"), rows(shown, "shown")), "agent", navigation) { outcomes.add("list") }
         return outcomes.single()
     }
 

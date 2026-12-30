@@ -13,14 +13,19 @@ import ca.oculair.baken.data.home.UNTITLED_CONVERSATION
 import ca.oculair.baken.ui.mascot.LocalMascotRegistry
 import kotlin.time.Instant
 
+/** The chats running [now], and the ones the pill was last drawn from. */
+internal class RunningChats(now: List<FleetRecentConversation>, shown: List<FleetRecentConversation>) {
+    /** A run that ended between drawing and tap still opens the chat that was shown. */
+    val targets: List<FleetRecentConversation> = now.ifEmpty { shown }
+}
+
 internal fun runningTap(
-    now: List<FleetRecentConversation>,
-    shown: List<FleetRecentConversation>,
+    chats: RunningChats,
     agent: String,
     navigation: HomePageNavigation,
     showList: (List<FleetRecentConversation>) -> Unit,
 ) {
-    val targets = now.ifEmpty { shown }
+    val targets = chats.targets
     when (targets.size) {
         0 -> navigation.onOpenAgent(agent)
         1 -> navigation.onOpenConversation(targets.single())
@@ -54,6 +59,6 @@ internal fun runningAction(page: HomePageScope): () -> Unit {
         }
     }
     return {
-        runningTap(current(), shown.value, agents.first().agentId, page.navigation) { expanded.value = true }
+        runningTap(RunningChats(current(), shown.value), agents.first().agentId, page.navigation) { expanded.value = true }
     }
 }
