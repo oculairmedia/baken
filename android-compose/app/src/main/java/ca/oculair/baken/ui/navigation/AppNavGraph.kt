@@ -314,7 +314,3 @@ internal fun bindAndroidFocus(
         port.open(agent, conversation)
     }
 }
-internal class AndroidShellExits(
-    val openCanvas: (agentId: String?, conversationId: String?, shareRecipient: String?) -> Unit,
-    val openCanvasById: (canvasId: String) -> Unit,
-    val settings: ca.oculair.baken.ui.screens.config.SettingsDestinations)

@@ -69,6 +69,10 @@ import ca.oculair.baken.ui.shell.workspace.workspaceNavigation
 import ca.oculair.baken.ui.shell.workspace.workspaceNavigationActions
 import ca.oculair.baken.ui.theme.rememberReducedMotionEnabled
 import kotlin.time.Clock
+internal class AndroidShellExits(
+    val openCanvas: (agentId: String?, conversationId: String?, shareRecipient: String?) -> Unit,
+    val openCanvasById: (canvasId: String) -> Unit,
+    val settings: ca.oculair.baken.ui.screens.config.SettingsDestinations)
 internal class WorkspaceShell(
     val config: LettaConfig?,
     val workspace: ShellWorkspaceState,
@@ -222,7 +226,6 @@ private fun androidNavigationActions(shell: WorkspaceShell): ShellWorkspaceNavig
             },
             onPinConversation = { id, pinned -> model.setConversationPinned(ConversationId(id), pinned) },
             onOpenCanvas = { canvasId -> shell.exits.openCanvasById(canvasId.value) },
-            // A board of its own for the focused agent, opened on its page as before.
             onNewCanvas = { shell.exits.openCanvas(shell.workspace.focusedAgentId?.value, null, null) },
             conversationMarks = model.conversationMarkActions,
             chatOptions = shell.chatPanel.value?.chatOptionsActions ?: base.panel.chatOptions,
