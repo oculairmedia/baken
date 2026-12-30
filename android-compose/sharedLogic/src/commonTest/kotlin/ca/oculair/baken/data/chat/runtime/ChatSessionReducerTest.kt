@@ -13,6 +13,26 @@ import kotlin.test.assertTrue
 
 class ChatSessionReducerTest {
     @Test
+    fun unavailableSelectionNeverShowsNeighbourText() {
+        val state = ChatSessionState(conversations = listOf(conversation("a"), conversation("b")))
+            .switchDraft("b", null).copy(composer = ChatComposerState(text = "private")).switchDraft("a", null)
+        val deleted = state.withoutUnsentConversation(ConversationId("a"))
+        assertEquals(deleted.selectedConversationId, deleted.draftKey.conversation)
+        assertEquals("", deleted.composer.text)
+        assertEquals("private", deleted.switchDraft("b", null).composer.text)
+    }
+
+    @Test
+    fun sendingStillReservesTheLastImage() {
+        val image = MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
+        val draft = ChatComposerState(pendingImageAttachments = listOf(image))
+        val full = ChatSessionState(composer = draft, parked = mapOf(ChatSessionState().draftKey.copy(conversation = "b") to List(31) { draft }))
+        val sending = ChatSessionReducer.beginSend(full, requireNotNull(ChatComposerPolicy.beginSend(draft)))
+        assertTrue(ChatSessionReducer.attachImage(sending, image).composer.pendingImageAttachments.isEmpty())
+        assertEquals(listOf(image), ChatSessionReducer.sendFailed(sending, "", listOf(image), "failed").composer.pendingImageAttachments)
+    }
+
+    @Test
     fun configNeededAndOfflineStatesDoNotFallBackToDemoData() {
         val state = ChatSessionState(
             conversations = listOf(conversation("old")),

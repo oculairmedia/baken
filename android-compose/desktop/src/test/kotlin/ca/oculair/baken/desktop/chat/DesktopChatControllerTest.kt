@@ -44,6 +44,35 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopChatControllerTest {
     @Test
+    fun backgroundFailureDoesNotBlockTheNextChat() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val controller = testController(
+            gateway = FakeDesktopChatGateway(conversationIds = listOf("conv-1", "conv-2")),
+            loopFactory = { _, row, _ -> FakeDesktopTimelineLoop(row.id).also {
+                it.completeHydrate()
+                if (row.id == "conv-1") it.sendGate = gate
+            } },
+        )
+        controller.start()
+        runCurrent()
+        controller.selectConversation("conv-1")
+        runCurrent()
+        controller.updateComposerText("retry")
+        controller.send()
+        runCurrent()
+        controller.selectConversation("conv-2")
+        runCurrent()
+        gate.completeExceptionally(IllegalStateException("failed"))
+        runCurrent()
+        assertEquals(false, controller.state.value.isSending)
+        assertEquals(null, controller.state.value.errorMessage)
+        controller.selectConversation("conv-1")
+        runCurrent()
+        assertEquals("retry", controller.state.value.composerText)
+        controller.close()
+    }
+
+    @Test
     fun startLoadsRemoteConversationsAndHydratesSelectedTimeline() = runTest {
         val controller = testController(FakeDesktopChatGateway())
 
@@ -820,6 +849,7 @@ internal class FakeDesktopTimelineLoop(
     private val sendFailure: Throwable? = null,
 ) : DesktopTimelineLoop {
     override val state = MutableStateFlow(Timeline(conversationId))
+    var sendGate: CompletableDeferred<Unit>? = null
     val hydrateStarted = CompletableDeferred<Unit>()
     val sentMessages = mutableListOf<String>()
     val sentAttachments = mutableListOf<List<MessageContentPart.Image>>()
@@ -834,6 +864,7 @@ internal class FakeDesktopTimelineLoop(
     }
 
     override suspend fun send(request: DesktopTimelineSendRequest): String {
+        sendGate?.await()
         sendFailure?.let { throw it }
         sentMessages += request.content.value
         sentAttachments += request.attachments

@@ -46,6 +46,16 @@ class TimelineChatSessionPortTest {
     private val target = TimelineChatTarget(agentId = "agent-1", agentName = "Nora", conversationId = "conv-1")
 
     @Test
+    fun sharedImageBudgetIncludesParkedChats() = runTest {
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val full = ca.oculair.baken.data.chat.runtime.ChatComposerState(pendingImageAttachments = List(32) { image() })
+        memory.value = memory.value.copy(composer = full)
+        val port = TimelineChatSessionPort(FakeTimelineChatSession(), target, backgroundScope, TimelineChatSessionOptions(memory = memory))
+        port.actions.attachImage(image())
+        assertTrue(memory.value.composer.pendingImageAttachments.isEmpty())
+    }
+
+    @Test
     fun previewingOtherPortsDoesNotStealTheActiveDraft() = runTest {
         val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
         val options = TimelineChatSessionOptions(memory = memory)
