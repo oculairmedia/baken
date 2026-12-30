@@ -20,6 +20,7 @@ import ca.oculair.baken.ui.mascot.MascotIdentityRegistry
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import ca.oculair.baken.data.home.FleetAgentStat
@@ -161,7 +162,8 @@ class HomePageRenderTest {
         fun capture(stage: String) {
             waitForIdle()
             val file = File("build/home-running").apply { mkdirs() }.resolve("$width-$dark-$stage.png")
-            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
+            val root = if (stage == "list") onAllNodes(isRoot())[1] else onRoot()
+            ImageIO.write(root.captureToImage().toAwtImage(), "png", file)
         }
         capture("one")
         onNodeWithTag(HomePageTags.NOW_STRIP).performClick()

@@ -38643,10 +38643,12 @@ final class ca.oculair.baken.data.home/FleetConversation { // ca.oculair.baken.d
 }
 
 final class ca.oculair.baken.data.home/FleetOverview { // ca.oculair.baken.data.home/FleetOverview|null[0]
-    constructor <init>(ca.oculair.baken.data.home/FleetSummary = ..., kotlin.collections/List<ca.oculair.baken.data.home/FleetAgentStat> = ..., kotlin.collections/List<ca.oculair.baken.data.home/FleetRecentConversation> = ...) // ca.oculair.baken.data.home/FleetOverview.<init>|<init>(ca.oculair.baken.data.home.FleetSummary;kotlin.collections.List<ca.oculair.baken.data.home.FleetAgentStat>;kotlin.collections.List<ca.oculair.baken.data.home.FleetRecentConversation>){}[0]
+    constructor <init>(ca.oculair.baken.data.home/FleetSummary = ..., kotlin.collections/List<ca.oculair.baken.data.home/FleetAgentStat> = ..., kotlin.collections/List<ca.oculair.baken.data.home/FleetRecentConversation> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // ca.oculair.baken.data.home/FleetOverview.<init>|<init>(ca.oculair.baken.data.home.FleetSummary;kotlin.collections.List<ca.oculair.baken.data.home.FleetAgentStat>;kotlin.collections.List<ca.oculair.baken.data.home.FleetRecentConversation>;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
 
     final val agents // ca.oculair.baken.data.home/FleetOverview.agents|{}agents[0]
         final fun <get-agents>(): kotlin.collections/List<ca.oculair.baken.data.home/FleetAgentStat> // ca.oculair.baken.data.home/FleetOverview.agents.<get-agents>|<get-agents>(){}[0]
+    final val conversationTitles // ca.oculair.baken.data.home/FleetOverview.conversationTitles|{}conversationTitles[0]
+        final fun <get-conversationTitles>(): kotlin.collections/Map<kotlin/String, kotlin/String> // ca.oculair.baken.data.home/FleetOverview.conversationTitles.<get-conversationTitles>|<get-conversationTitles>(){}[0]
     final val recent // ca.oculair.baken.data.home/FleetOverview.recent|{}recent[0]
         final fun <get-recent>(): kotlin.collections/List<ca.oculair.baken.data.home/FleetRecentConversation> // ca.oculair.baken.data.home/FleetOverview.recent.<get-recent>|<get-recent>(){}[0]
     final val summary // ca.oculair.baken.data.home/FleetOverview.summary|{}summary[0]
@@ -38655,7 +38657,8 @@ final class ca.oculair.baken.data.home/FleetOverview { // ca.oculair.baken.data.
     final fun component1(): ca.oculair.baken.data.home/FleetSummary // ca.oculair.baken.data.home/FleetOverview.component1|component1(){}[0]
     final fun component2(): kotlin.collections/List<ca.oculair.baken.data.home/FleetAgentStat> // ca.oculair.baken.data.home/FleetOverview.component2|component2(){}[0]
     final fun component3(): kotlin.collections/List<ca.oculair.baken.data.home/FleetRecentConversation> // ca.oculair.baken.data.home/FleetOverview.component3|component3(){}[0]
-    final fun copy(ca.oculair.baken.data.home/FleetSummary = ..., kotlin.collections/List<ca.oculair.baken.data.home/FleetAgentStat> = ..., kotlin.collections/List<ca.oculair.baken.data.home/FleetRecentConversation> = ...): ca.oculair.baken.data.home/FleetOverview // ca.oculair.baken.data.home/FleetOverview.copy|copy(ca.oculair.baken.data.home.FleetSummary;kotlin.collections.List<ca.oculair.baken.data.home.FleetAgentStat>;kotlin.collections.List<ca.oculair.baken.data.home.FleetRecentConversation>){}[0]
+    final fun component4(): kotlin.collections/Map<kotlin/String, kotlin/String> // ca.oculair.baken.data.home/FleetOverview.component4|component4(){}[0]
+    final fun copy(ca.oculair.baken.data.home/FleetSummary = ..., kotlin.collections/List<ca.oculair.baken.data.home/FleetAgentStat> = ..., kotlin.collections/List<ca.oculair.baken.data.home/FleetRecentConversation> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...): ca.oculair.baken.data.home/FleetOverview // ca.oculair.baken.data.home/FleetOverview.copy|copy(ca.oculair.baken.data.home.FleetSummary;kotlin.collections.List<ca.oculair.baken.data.home.FleetAgentStat>;kotlin.collections.List<ca.oculair.baken.data.home.FleetRecentConversation>;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.home/FleetOverview.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.home/FleetOverview.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.home/FleetOverview.toString|toString(){}[0]
@@ -51338,7 +51341,7 @@ final class ca.oculair.baken.data.presence/ActiveTurnState { // ca.oculair.baken
 }
 
 final class ca.oculair.baken.data.presence/AgentPresence { // ca.oculair.baken.data.presence/AgentPresence|null[0]
-    constructor <init>(ca.oculair.baken.data.presence/AgentActivityKind = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ..., kotlin/Boolean = ..., ca.oculair.baken.data.presence/RunEdges = ...) // ca.oculair.baken.data.presence/AgentPresence.<init>|<init>(ca.oculair.baken.data.presence.AgentActivityKind;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.Boolean;ca.oculair.baken.data.presence.RunEdges){}[0]
+    constructor <init>(ca.oculair.baken.data.presence/AgentActivityKind = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ..., kotlin/Boolean = ..., ca.oculair.baken.data.presence/RunEdges = ..., kotlin.collections/Map<kotlin/String, kotlin/Long> = ...) // ca.oculair.baken.data.presence/AgentPresence.<init>|<init>(ca.oculair.baken.data.presence.AgentActivityKind;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.Boolean;ca.oculair.baken.data.presence.RunEdges;kotlin.collections.Map<kotlin.String,kotlin.Long>){}[0]
 
     final val activity // ca.oculair.baken.data.presence/AgentPresence.activity|{}activity[0]
         final fun <get-activity>(): ca.oculair.baken.data.presence/AgentActivityKind // ca.oculair.baken.data.presence/AgentPresence.activity.<get-activity>|<get-activity>(){}[0]
@@ -51350,6 +51353,8 @@ final class ca.oculair.baken.data.presence/AgentPresence { // ca.oculair.baken.d
         final fun <get-edges>(): ca.oculair.baken.data.presence/RunEdges // ca.oculair.baken.data.presence/AgentPresence.edges.<get-edges>|<get-edges>(){}[0]
     final val error // ca.oculair.baken.data.presence/AgentPresence.error|{}error[0]
         final fun <get-error>(): kotlin/Boolean // ca.oculair.baken.data.presence/AgentPresence.error.<get-error>|<get-error>(){}[0]
+    final val runningChats // ca.oculair.baken.data.presence/AgentPresence.runningChats|{}runningChats[0]
+        final fun <get-runningChats>(): kotlin.collections/Map<kotlin/String, kotlin/Long> // ca.oculair.baken.data.presence/AgentPresence.runningChats.<get-runningChats>|<get-runningChats>(){}[0]
     final val toolName // ca.oculair.baken.data.presence/AgentPresence.toolName|{}toolName[0]
         final fun <get-toolName>(): kotlin/String? // ca.oculair.baken.data.presence/AgentPresence.toolName.<get-toolName>|<get-toolName>(){}[0]
     final val userTyping // ca.oculair.baken.data.presence/AgentPresence.userTyping|{}userTyping[0]
@@ -51362,7 +51367,8 @@ final class ca.oculair.baken.data.presence/AgentPresence { // ca.oculair.baken.d
     final fun component5(): kotlin/String? // ca.oculair.baken.data.presence/AgentPresence.component5|component5(){}[0]
     final fun component6(): kotlin/Boolean // ca.oculair.baken.data.presence/AgentPresence.component6|component6(){}[0]
     final fun component7(): ca.oculair.baken.data.presence/RunEdges // ca.oculair.baken.data.presence/AgentPresence.component7|component7(){}[0]
-    final fun copy(ca.oculair.baken.data.presence/AgentActivityKind = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ..., kotlin/Boolean = ..., ca.oculair.baken.data.presence/RunEdges = ...): ca.oculair.baken.data.presence/AgentPresence // ca.oculair.baken.data.presence/AgentPresence.copy|copy(ca.oculair.baken.data.presence.AgentActivityKind;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.Boolean;ca.oculair.baken.data.presence.RunEdges){}[0]
+    final fun component8(): kotlin.collections/Map<kotlin/String, kotlin/Long> // ca.oculair.baken.data.presence/AgentPresence.component8|component8(){}[0]
+    final fun copy(ca.oculair.baken.data.presence/AgentActivityKind = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ..., kotlin/Boolean = ..., ca.oculair.baken.data.presence/RunEdges = ..., kotlin.collections/Map<kotlin/String, kotlin/Long> = ...): ca.oculair.baken.data.presence/AgentPresence // ca.oculair.baken.data.presence/AgentPresence.copy|copy(ca.oculair.baken.data.presence.AgentActivityKind;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.String?;kotlin.Boolean;ca.oculair.baken.data.presence.RunEdges;kotlin.collections.Map<kotlin.String,kotlin.Long>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.presence/AgentPresence.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.presence/AgentPresence.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.presence/AgentPresence.toString|toString(){}[0]
@@ -74864,6 +74870,8 @@ final const val ca.oculair.baken.data.a2ui/LETTA_TOOL_APPROVAL_WIDGET_ID // ca.o
     final fun <get-LETTA_TOOL_APPROVAL_WIDGET_ID>(): kotlin/String // ca.oculair.baken.data.a2ui/LETTA_TOOL_APPROVAL_WIDGET_ID.<get-LETTA_TOOL_APPROVAL_WIDGET_ID>|<get-LETTA_TOOL_APPROVAL_WIDGET_ID>(){}[0]
 final const val ca.oculair.baken.data.home.greeting/GREETING_CAST_LIMIT // ca.oculair.baken.data.home.greeting/GREETING_CAST_LIMIT|{}GREETING_CAST_LIMIT[0]
     final fun <get-GREETING_CAST_LIMIT>(): kotlin/Int // ca.oculair.baken.data.home.greeting/GREETING_CAST_LIMIT.<get-GREETING_CAST_LIMIT>|<get-GREETING_CAST_LIMIT>(){}[0]
+final const val ca.oculair.baken.data.home/UNTITLED_CONVERSATION // ca.oculair.baken.data.home/UNTITLED_CONVERSATION|{}UNTITLED_CONVERSATION[0]
+    final fun <get-UNTITLED_CONVERSATION>(): kotlin/String // ca.oculair.baken.data.home/UNTITLED_CONVERSATION.<get-UNTITLED_CONVERSATION>|<get-UNTITLED_CONVERSATION>(){}[0]
 final const val ca.oculair.baken.data.home/USAGE_WINDOW_HOURS // ca.oculair.baken.data.home/USAGE_WINDOW_HOURS|{}USAGE_WINDOW_HOURS[0]
     final fun <get-USAGE_WINDOW_HOURS>(): kotlin/Int // ca.oculair.baken.data.home/USAGE_WINDOW_HOURS.<get-USAGE_WINDOW_HOURS>|<get-USAGE_WINDOW_HOURS>(){}[0]
 final const val ca.oculair.baken.data.node.control/MISSING_PROFILES_CODE // ca.oculair.baken.data.node.control/MISSING_PROFILES_CODE|{}MISSING_PROFILES_CODE[0]
