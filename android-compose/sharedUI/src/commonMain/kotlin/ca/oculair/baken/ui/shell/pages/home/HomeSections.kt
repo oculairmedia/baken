@@ -234,8 +234,8 @@ private fun HomeStatsStrip(page: HomePageScope) {
 private fun StatPair(tile: HomeStatTile, page: HomePageScope) {
     val target = tile.shortcut
     val action = when {
-        target == HomeShortcut.RUNS -> runningAction(page)
-        target != null && page.offers(target) -> ({ page.navigation.onOpenShortcut(target) })
+        target == HomeShortcut.RUNS && page.state.fleet.agents.any { it.running } -> runningAction(page)
+        target != null && target != HomeShortcut.RUNS && page.offers(target) -> ({ page.navigation.onOpenShortcut(target) })
         else -> null
     }
     val opens = if (action != null) {

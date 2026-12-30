@@ -303,7 +303,7 @@ private fun buildRecentConversations(
             conversationId = conversation.id,
             agentId = conversation.agentId,
             agentName = conversation.agentId?.let(nameByAgentId::get) ?: conversation.agentName.ifBlank { DisplayNames.PRODUCT },
-            title = conversation.title,
+            title = conversation.title.ifBlank { UNTITLED_CONVERSATION },
             preview = conversation.preview.trim().takeUnless { it.equals("Loaded from backend", ignoreCase = true) }.orEmpty(),
             updatedAt = parseConversationInstant(conversation.updatedAtLabel),
             updatedAtLabel = conversation.updatedAtLabel,
@@ -356,7 +356,7 @@ private fun Conversation.toFleetConversationRow(): FleetConversation = FleetConv
     updatedAtLabel = lastMessageAt ?: updatedAt ?: createdAt.orEmpty(),
 )
 
-private const val UNTITLED_CONVERSATION = "Untitled conversation"
+const val UNTITLED_CONVERSATION = "Untitled conversation"
 
 /** ISO-8601 conversation timestamps parse; sentinel labels ("Queued") carry no date and give null. */
 fun parseConversationInstant(label: String): Instant? = runCatching { Instant.parse(label) }.getOrNull()

@@ -71,7 +71,12 @@ private fun RecentDayLabel(day: RecentDay) {
 }
 
 @Composable
-private fun RecentRow(conversation: FleetRecentConversation, page: HomePageScope) {
+internal fun RecentRow(
+    conversation: FleetRecentConversation,
+    page: HomePageScope,
+    beforeOpen: () -> Unit = {},
+    tag: String = HomePageTags.recent(conversation),
+) {
     val subtitle = listOf(conversation.agentName, conversation.preview).filter { it.isNotBlank() }.joinToString(" · ")
     RosterListRow(
         spec = LettaListRowSpec(
@@ -79,9 +84,9 @@ private fun RecentRow(conversation: FleetRecentConversation, page: HomePageScope
             trailing = TimeLabels.ageLabel(conversation.updatedAtLabel),
             subtitle = subtitle.ifBlank { null },
         ),
-        row = RosterRowState(onClick = { page.navigation.onOpenConversation(conversation) }),
+        row = RosterRowState(onClick = { beforeOpen(); page.navigation.onOpenConversation(conversation) }),
         slots = RosterRowSlots(leading = { AgentAvatar(conversation.agentId, conversation.agentName, LettaDimens.Orb.md) }),
-        modifier = Modifier.testTag(HomePageTags.recent(conversation)),
+        modifier = Modifier.testTag(tag),
     )
 }
 
