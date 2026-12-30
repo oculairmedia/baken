@@ -104,7 +104,10 @@ class WasmAppServerClientGateway(
     fun hostCapabilities(): Set<String> = liveTransport()?.hostCapabilities.orEmpty()
 
     /** The provider and model catalog over the live session's `admin_rpc`, as desktop's Providers reads them; recents in the browser. */
-    val modelControl: ModelControlSession = ca.oculair.baken.data.repository.modelcontrol.modelControlSession(
+    var modelControl: ModelControlSession = newModelControl()
+        private set
+
+    private fun newModelControl() = ca.oculair.baken.data.repository.modelcontrol.modelControlSession(
         liveTransport, recents = RecentModelsStore(SettingsStoreRecentModels(settings)),
     )
 
@@ -201,6 +204,7 @@ class WasmAppServerClientGateway(
         val session = activeSession ?: return null
         return WebChatBinding(
             target = target,
+            onHistorySettled = session.graphClient.begin(),
             slashCommands = { sessionGraphProvider.current.takeIf { activeSession === session }?.slashCommands?.let { api ->
                 api to AppServerRuntimeScope(target.agentId, target.conversationId)
             } },
@@ -275,7 +279,8 @@ class WasmAppServerClientGateway(
         session: WasmAppServerSession,
         hostCapabilities: Set<String>,
     ): SharedSessionRepositoryGraph {
-        nextBinding = webSessionBinding(config, session.client, scope, hostCapabilities)
+        modelControl = newModelControl()
+        nextBinding = webSessionBinding(config, session.graphClient, scope, hostCapabilities)
         return sessionGraphProvider.rebuild()
     }
 

@@ -131,10 +131,14 @@ class ConversationModels(
      * [follow] (the binder's scope) lives. Null (no admin catalog) leaves the effort chip off.
      */
     fun bindCatalog(next: ModelCatalogRepository?, follow: CoroutineScope) {
+        followCatalog(next, follow)
+    }
+
+    internal fun followCatalog(next: ModelCatalogRepository?, follow: CoroutineScope?) {
         catalog.value = next
         catalogFollow?.cancel()
         catalogFollow = next?.let { rows ->
-            follow.launch {
+            follow?.launch {
                 loaded.collect { models -> if (models.isNotEmpty() && supportsReasoningEffort) refreshCatalogQuietly(rows) }
             }
         }

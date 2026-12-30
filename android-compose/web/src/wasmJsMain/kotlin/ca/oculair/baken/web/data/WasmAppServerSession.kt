@@ -40,6 +40,7 @@ internal class WasmAppServerSession(
     services: WasmAppServerServices,
 ) {
     val client: DefaultAppServerClient get() = link.client
+    val graphClient = HistoryFirstClient(link.client)
     val isConnected: Flow<Boolean> get() = link.isConnected
     val failureReason: () -> String? get() = link.failureReason
     val label: String get() = link.label

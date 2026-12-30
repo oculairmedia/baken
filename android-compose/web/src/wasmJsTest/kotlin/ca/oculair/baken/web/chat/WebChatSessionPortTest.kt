@@ -68,6 +68,19 @@ class WebChatSessionPortTest {
     }
 
     @Test
+    fun failedHistoryReleasesSecondaryReads() = runTest {
+        val server = FakeAppServer(history = HISTORY, fail = true)
+        val settled = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val binding = WebChatBinding(
+            target, server.transport(), TimelineChatRunControls(),
+            onHistorySettled = { settled.complete(Unit) }, slashCommands = { null },
+        )
+        val port = WebChatSessionPort(binding, scope)
+        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { settled.await() } }
+        port.close()
+    }
+
+    @Test
     fun aSendRunsATurnAndItsStreamedReplyLands() = runTest {
         val server = FakeAppServer(history = EMPTY_HISTORY, reply = REPLY_DELTA)
         val port = WebChatSessionPort(
@@ -163,6 +176,7 @@ class WebChatSessionPortTest {
 private class FakeAppServer(
     private val history: JsonElement,
     private val reply: String? = null,
+    private val fail: Boolean = false,
 ) {
     val turns = mutableListOf<TurnCommand>()
 
@@ -177,6 +191,7 @@ private class FakeAppServer(
     )
 
     private fun listing(method: AppServerAdminMethod): JsonElement {
+        check(!fail) { "history unavailable" }
         check(method.value == "message.list") { "unexpected ${method.value}" }
         return if (turns.isEmpty()) history else Json.parseToJsonElement(
             """[{"message_type":"user_message","id":"u-1","date":"2026-10-02T09:01:00Z","content":"ping"},""" +

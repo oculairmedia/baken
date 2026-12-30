@@ -42,6 +42,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerTransport
+import ca.oculair.baken.data.transport.appserver.AppServerClient
 import ca.oculair.baken.data.transport.appserver.DefaultAppServerClient
 import ca.oculair.baken.runtime.ConversationId
 import ca.oculair.baken.ui.chat.session.timelineModelSource
@@ -86,6 +87,29 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class WasmAppServerSessionTest {
+    @Test
+    fun chatOpenSharesSecondaryReadsAndReleasesThemAfterHistory() = runTest {
+        val calls = mutableListOf<String>()
+        val raw = DefaultAppServerClient(FakeTransport(), parentScope = backgroundScope)
+        val graph = HistoryFirstClient(object : AppServerClient by raw {
+            override suspend fun adminRpc(command: AppServerCommand.AdminRpc): AppServerInboundFrame.AdminRpcResponse {
+                calls += command.method
+                return AppServerInboundFrame.AdminRpcResponse(command.requestId, true)
+            }
+        })
+        val channel = AppServerClientChannel(graph, backgroundScope)
+        val release = graph.begin()
+        val reads = listOf("model.list", "agent.list", "conversation.list", "agent.context", "conversation.get")
+        val requests = (reads + reads).map { method ->
+            async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { channel.adminRpc(method, "", "{}") }
+        }
+        graph.adminRpc(AppServerCommand.AdminRpc("history", "message.list"))
+        assertEquals(listOf("message.list"), calls)
+        release()
+        requests.forEach { it.await() }
+        assertEquals(listOf("message.list") + reads, calls)
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `websocket conversation push lists only its agent`() = runTest {
@@ -181,7 +205,10 @@ class WasmAppServerSessionTest {
     @Test
     fun `over iroh the chat lists and switches models through the shared gateway's admin rpc`() = runTest {
         val host = RecordingHost()
-        val source = timelineModelSource(IrohAdminRpcChatGateway(host), nativeAdmin(), null, unexpectedModelControl())
+        val control = ModelControlSession(AdminRpcInvoker.overTransport { host }, oauthHttp = null)
+        val gateway = IrohAdminRpcChatGateway(host)
+        val source = timelineModelSource(gateway, nativeAdmin(), null, control)
+        timelineModelSource(gateway, nativeAdmin(), null, control).backend.listModels()
 
         source.backend.listModels()
         source.backend.switchModel(
@@ -189,7 +216,8 @@ class WasmAppServerSessionTest {
         )
 
         assertTrue(source.backend.supportsReasoningEffort, "the effort chip shows over an Iroh host")
-        assertTrue("model.list" in host.methods && "model.update" in host.methods)
+        assertEquals(1, host.methods.count { it == "model.list" })
+        assertTrue("model.update" in host.methods)
         assertEquals("openai/gpt-sol", source.conversation(DataConversationId("conv-1")).model)
     }
 
