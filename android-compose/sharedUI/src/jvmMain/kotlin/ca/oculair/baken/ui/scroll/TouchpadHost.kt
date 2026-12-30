@@ -11,6 +11,10 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlin.math.abs
 
 /** Observe wheel bursts without consuming them; enabled by hosts lacking native pan phases. */
@@ -18,11 +22,12 @@ import kotlin.math.abs
 fun TouchpadHost(enabled: Boolean, content: @Composable () -> Unit) {
     if (!enabled) return content()
     val wheel = remember {
-        if (java.lang.Boolean.getBoolean("baken.touchpad.debug")) WheelBurst { System.err.println("touchpad $it") }
+        if (java.lang.Boolean.getBoolean("baken.touchpad.debug")) WheelBurst(debugConfig()) { System.err.println("touchpad $it") }
         else WheelBurst()
     }
     CompositionLocalProvider(LocalWheel provides wheel) {
-        Box(Modifier.observeWheel(wheel), propagateMinConstraints = true) { content() }
+        val meter = remember(wheel) { WheelMeter(wheel) }
+        Box(Modifier.nestedScroll(meter).observeWheel(wheel), propagateMinConstraints = true) { content() }
     }
 }
 
@@ -44,4 +49,22 @@ private fun Modifier.observeWheel(wheel: WheelBurst): Modifier = onPreviewKeyEve
             }
         }
     }
+}
+
+private class WheelMeter(private val wheel: WheelBurst) : NestedScrollConnection {
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.UserInput) wheel.measure(maxOf(abs(available.x), abs(available.y)))
+        return Offset.Zero
+    }
+}
+
+private fun debugConfig(): CoastConfig {
+    val defaults = CoastConfig()
+    fun value(key: String, fallback: Float) = System.getProperty("baken.touchpad.$key")
+        ?.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f } ?: fallback
+    return CoastConfig(
+        value("window", defaults.window.toFloat()).toLong().coerceIn(32, 500),
+        value("gain", defaults.gain), value("limit", defaults.limit),
+        value("friction", defaults.friction).coerceAtLeast(1f), value("minimum", defaults.minimum),
+    )
 }

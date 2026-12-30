@@ -43,7 +43,30 @@ class TouchpadScrollTest {
     fun wholeStepsStop() = checkBurst(1f)
 
     @Test
-    fun slowTailStops() = checkBurst(0.75f, end = 0.01f)
+    fun smallTailContinues() = checkBurst(0.75f, end = 0.01f, glide = true)
+
+    @Test
+    fun replayWindow() {
+        val burst = WheelBurst()
+        fun run(start: Long, batch: Int, delta: Float = 0.75f): Float {
+            repeat(11) {
+                burst.record(start + it / batch * batch * 10L, delta, false)
+                burst.measure(delta * 20)
+            }
+            return burst.launchVelocity(127592f * delta, false)
+        }
+        assertEquals(1500f, run(0, 1))
+        assertEquals(1500f, run(200, 2))
+        burst.remaining = 800f
+        assertEquals(1900f, run(400, 1))
+        burst.remaining = 800f
+        assertEquals(-1500f, run(600, 1, -0.75f))
+        assertEquals(6000f, run(800, 1, 9.5f))
+        burst.record(1000, 0.01f, false)
+        assertEquals(0f, burst.launchVelocity(3000f, false))
+        burst.interrupt(true)
+        assertEquals(9000f, burst.launchVelocity(9000f, false))
+    }
 
     @Test
     fun otherHostsStop() = checkBurst(0.75f, enabled = false)
@@ -88,13 +111,17 @@ class TouchpadScrollTest {
             }
         }
         fun position() = state.firstVisibleItemIndex * 100 + state.firstVisibleItemScrollOffset
-        mainClock.advanceTimeBy(160)
+        mainClock.advanceTimeBy(112)
         if (glide || click) {
             // Wait for the first coast frame, not the wheel animation or its timeout.
             val before = position()
             mainClock.advanceTimeUntil(2000) { position() > before }
         }
         val start = position()
+        if (glide && delta == end) {
+            mainClock.advanceTimeByFrame()
+            assertEquals(delta * 20, (position() - start).toFloat(), delta * 5)
+        }
         assertTrue(start > 0)
         if (click) runOnUiThread { scene.sendPointerEvent(PointerEventType.Press, point) }
         mainClock.advanceTimeBy(96)
