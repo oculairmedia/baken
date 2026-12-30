@@ -2,6 +2,7 @@ package ca.oculair.baken.data.controller.node.iroh
 
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycle
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
+import ca.oculair.baken.data.controller.node.iroh.lifecycle.ConnectionGeneration
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.placement.AgentPlacement
 import ca.oculair.baken.data.node.placement.InputAdmission
@@ -98,5 +99,53 @@ class HolderLifecycleTest {
         queue.finish("chat")
         assertNull(queue.active("chat"))
         assertFalse(queue.start("chat", second))
+    }
+
+    @Test
+    fun disconnectKeepsBothChatsRunningUntilCloseOrLocalInput() = kotlinx.coroutines.test.runTest {
+        var away = true
+        val host = testTurnHost { if (away) placed("active").refusalFields() else null }
+        val lifecycle = host.lifecycle
+        val first = ServerStartedTurnFixtures.RUNTIME_SCOPE
+        val second = first.copy(conversationId = "other")
+        val viewer = ServerStartedTurnViewer("phone")
+        lifecycle.owner = { first.agentId }
+        lifecycle.delivery = TurnFanoutDelivery(viewersFor = { setOf(viewer) })
+        for (key in listOf(first, second)) {
+            val input = AppServerCommand.Input(
+                runtime = key,
+                payload = AppServerInputPayload.CreateMessage(
+                    messages = listOf(AppServerInputMessage.userText(text = "msg", clientMessageId = key.conversationId)),
+                ),
+                requestId = key.conversationId,
+            )
+            lifecycle.holderAccepted(input, { _, _ -> null }) {}
+        }
+        lifecycle.disconnected()
+        lifecycle.holderChanged(first) { _, _ -> true }
+        host.replayLoopStatus(ServerStartedTurnFixtures.CONVERSATION, viewer)
+        away = false
+        lifecycle.localInput(second)
+        lifecycle.holderChanged(second) { _, _ -> true }
+        testScheduler.runCurrent()
+        assertEquals(5, viewer.allFrames.size)
+        viewer.allFrames.take(2).forEach { assertTrue("PROCESSING_API_RESPONSE" in it) }
+        assertEquals(listOf("turn_finished", "WAITING_ON_INPUT", "UNKNOWN"), viewer.states().drop(2))
+    }
+
+    @Test
+    fun onlyAnUnannouncedGenerationAdvanceResetsTheStream() = kotlinx.coroutines.test.runTest {
+        val connection = ConnectionGeneration()
+        var resets = 0
+        suspend fun accept(next: Long) = connection.advance(next) { resets++ }
+        assertTrue(accept(4))
+        assertTrue(connection.failed())
+        assertFalse(accept(4))
+        assertTrue(accept(5))
+        assertTrue(accept(5))
+        assertEquals(0, resets)
+        assertTrue(accept(6))
+        assertFalse(accept(5))
+        assertEquals(1, resets)
     }
 }
