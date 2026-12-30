@@ -28,12 +28,15 @@ enum class SendPhase { Reserved, HandedOver }
  * Queued text is lost when the app quits. Queue ownership lasts only for this session.
  * One opaque attempt, never compared by payload. The in-flight map stores its handoff flag.
  *
- * State | Event | Next | Visible result
- * Reserved | dispatch | HandedOver | local echo or pending transport
- * Reserved | cancellation | Settled | draft returned to its chat
- * HandedOver | refusal | Settled | draft returned for manual retry
- * HandedOver | success or cancellation | Settled | no duplicate draft
- * Settled | late completion | Settled | unchanged
+ * All routes reserve when taking the composer. Only the owning attempt can hand over:
+ * - Timeline port: local append before transport admission.
+ * - Desktop canonical: queue admission or immediate local append.
+ * - Desktop remote: local append notification from the loop.
+ * - Web: the timeline port's append, not return from sending pictures.
+ *
+ * Refusal or cancellation before visibility returns the draft. Afterwards transport finish
+ * (including failure) or cancellation releases the gate; the row owns retry. An unappended
+ * queue drop returns its payload. Closing the owner forgets attempts and ignores late events.
  */
 class SendId(
     /** Chat that owns this attempt. */

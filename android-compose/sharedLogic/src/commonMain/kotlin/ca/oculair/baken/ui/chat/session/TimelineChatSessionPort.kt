@@ -350,9 +350,10 @@ class TimelineChatSessionPort(
     internal fun updateRun(transform: (TimelineRunState) -> TimelineRunState) = run.update(transform)
 
     internal fun sendDraft(appContext: String = ""): Boolean {
-        if (options.branching?.runBranchCommand(currentDraft().state.text) == true) {
-            updateDraft { it.withText("") }
-            autosave?.clear()
+        val command = currentDraft().state.text
+        if (options.branching?.runBranchCommand(command) == true) {
+            updateDraft { if (it.state.text == command) it.withText("") else it }
+            if (currentDraft().state.text.isEmpty()) autosave?.clear()
             return false
         }
         val gate = sendGate()
