@@ -67,7 +67,7 @@ import kotlin.time.Duration.Companion.minutes
  */
 class PluginAdminRpcRoundTripTest {
     private val admin = setOf(IrohPeerCapabilities.ADMIN_FULL)
-    private val grants = PluginGrants(setOf(PluginCapability.CANVAS_PLACE, PluginCapability.UI_PAGES), emptySet(), setOf(PAGE))
+    private val grants = PluginGrants(setOf(PluginCapability.CANVAS_PLACE, PluginCapability.UI_PAGES), emptySet(), setOf(PAGE), SHA256)
     private val id = PluginId(PLUGIN)
 
     @Test
@@ -85,6 +85,9 @@ class PluginAdminRpcRoundTripTest {
         assertEquals(listOf(PluginState.Installed), catalog.plugins.value.map { it.state })
         assertContains(assertIs<PluginCatalogResult.Refused>(catalog.enable(id)).reason, "consent")
 
+        val other = catalog.consent(id, grants.copy(reviewedSha256 = "0".repeat(64)))
+        assertContains(assertIs<PluginCatalogResult.Refused>(other).reason, "review it again")
+        assertFalse(host.runtime.state.value.plugins.single().consented)
         assertEquals(PluginCatalogResult.Ok(Unit), catalog.consent(id, grants))
         assertEquals(PluginCatalogResult.Ok(Unit), catalog.enable(id))
         val running = catalog.plugins.value.single()
@@ -123,7 +126,8 @@ class PluginAdminRpcRoundTripTest {
         assertContains(badInput.message, "does not hold")
 
         catalog.disable(id)
-        assertContains(assertIs<PluginViewActionOutcome.Failed>(view.action(viewCall("toggle", buildJsonObject { put("on", true) }))).message, "not enabled")
+        val refused = view.action(viewCall("toggle", buildJsonObject { put("on", true) }))
+        assertContains(assertIs<PluginViewActionOutcome.Failed>(refused).message, "not enabled")
     }
 
     @Test
@@ -283,7 +287,8 @@ class PluginAdminRpcRoundTripTest {
             return HostCall { method, params ->
                 val stream = FakeBiStream()
                 val job = server.launchHandler(scope, stream)
-                val request = AppServerProtocol.encodeCommand(AppServerCommand.AdminRpc(requestId = "admin-1", method = method, params = params))
+                val command = AppServerCommand.AdminRpc(requestId = "admin-1", method = method, params = params)
+                val request = AppServerProtocol.encodeCommand(command)
                 stream.recv.chunks.send(IrohFrameCodec.encodeFrame(request))
                 stream.recv.chunks.send(ByteArray(0))
                 job.join()
@@ -298,9 +303,11 @@ class PluginAdminRpcRoundTripTest {
                 {"manifestVersion":1,"id":"$PLUGIN","name":"Fake","version":"1.0.0","publisher":"letta","contract":{"version":1},
                  "runtime":{"kind":"process","command":"sh","args":["run.sh"]},
                  "capabilities":["canvas:place","ui:pages"],
-                 "elements":{"chart":{"schemaVersion":1,"page":"$PAGE","props":{"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","maxLength":200}}}}},
+                 "elements":{"chart":{"schemaVersion":1,"page":"$PAGE","props":{"type":"object","additionalProperties":false,
+                    "properties":{"title":{"type":"string","maxLength":200}}}}},
                  "actions":{"plot":{"description":"Plot a chart","visibility":["agent","view"],"input":{"type":"object"}},
-                            "toggle":{"visibility":["view"],"input":{"type":"object","additionalProperties":false,"properties":{"on":{"type":"boolean"}}}},
+                            "toggle":{"visibility":["view"],"input":{"type":"object","additionalProperties":false,
+                               "properties":{"on":{"type":"boolean"}}}},
                             "secret":{"description":"Agent only","visibility":["agent"],"input":{"type":"object"}}},
                  "pages":{"$PAGE":{"html":"pages/chart.html"}}}
             """.trimIndent()

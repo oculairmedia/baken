@@ -49567,7 +49567,7 @@ final class ca.oculair.baken.data.plugin.catalog/PluginConsentSheet { // ca.ocul
 }
 
 final class ca.oculair.baken.data.plugin.catalog/PluginGrants { // ca.oculair.baken.data.plugin.catalog/PluginGrants|null[0]
-    constructor <init>(kotlin.collections/Set<ca.oculair.baken.data.plugin/PluginCapability>, kotlin.collections/Set<kotlin/String>, kotlin.collections/Set<kotlin/String>) // ca.oculair.baken.data.plugin.catalog/PluginGrants.<init>|<init>(kotlin.collections.Set<ca.oculair.baken.data.plugin.PluginCapability>;kotlin.collections.Set<kotlin.String>;kotlin.collections.Set<kotlin.String>){}[0]
+    constructor <init>(kotlin.collections/Set<ca.oculair.baken.data.plugin/PluginCapability>, kotlin.collections/Set<kotlin/String>, kotlin.collections/Set<kotlin/String>, kotlin/String) // ca.oculair.baken.data.plugin.catalog/PluginGrants.<init>|<init>(kotlin.collections.Set<ca.oculair.baken.data.plugin.PluginCapability>;kotlin.collections.Set<kotlin.String>;kotlin.collections.Set<kotlin.String>;kotlin.String){}[0]
 
     final val capabilities // ca.oculair.baken.data.plugin.catalog/PluginGrants.capabilities|{}capabilities[0]
         final fun <get-capabilities>(): kotlin.collections/Set<ca.oculair.baken.data.plugin/PluginCapability> // ca.oculair.baken.data.plugin.catalog/PluginGrants.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
@@ -49575,11 +49575,14 @@ final class ca.oculair.baken.data.plugin.catalog/PluginGrants { // ca.oculair.ba
         final fun <get-origins>(): kotlin.collections/Set<kotlin/String> // ca.oculair.baken.data.plugin.catalog/PluginGrants.origins.<get-origins>|<get-origins>(){}[0]
     final val pages // ca.oculair.baken.data.plugin.catalog/PluginGrants.pages|{}pages[0]
         final fun <get-pages>(): kotlin.collections/Set<kotlin/String> // ca.oculair.baken.data.plugin.catalog/PluginGrants.pages.<get-pages>|<get-pages>(){}[0]
+    final val reviewedSha256 // ca.oculair.baken.data.plugin.catalog/PluginGrants.reviewedSha256|{}reviewedSha256[0]
+        final fun <get-reviewedSha256>(): kotlin/String // ca.oculair.baken.data.plugin.catalog/PluginGrants.reviewedSha256.<get-reviewedSha256>|<get-reviewedSha256>(){}[0]
 
     final fun component1(): kotlin.collections/Set<ca.oculair.baken.data.plugin/PluginCapability> // ca.oculair.baken.data.plugin.catalog/PluginGrants.component1|component1(){}[0]
     final fun component2(): kotlin.collections/Set<kotlin/String> // ca.oculair.baken.data.plugin.catalog/PluginGrants.component2|component2(){}[0]
     final fun component3(): kotlin.collections/Set<kotlin/String> // ca.oculair.baken.data.plugin.catalog/PluginGrants.component3|component3(){}[0]
-    final fun copy(kotlin.collections/Set<ca.oculair.baken.data.plugin/PluginCapability> = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Set<kotlin/String> = ...): ca.oculair.baken.data.plugin.catalog/PluginGrants // ca.oculair.baken.data.plugin.catalog/PluginGrants.copy|copy(kotlin.collections.Set<ca.oculair.baken.data.plugin.PluginCapability>;kotlin.collections.Set<kotlin.String>;kotlin.collections.Set<kotlin.String>){}[0]
+    final fun component4(): kotlin/String // ca.oculair.baken.data.plugin.catalog/PluginGrants.component4|component4(){}[0]
+    final fun copy(kotlin.collections/Set<ca.oculair.baken.data.plugin/PluginCapability> = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin/String = ...): ca.oculair.baken.data.plugin.catalog/PluginGrants // ca.oculair.baken.data.plugin.catalog/PluginGrants.copy|copy(kotlin.collections.Set<ca.oculair.baken.data.plugin.PluginCapability>;kotlin.collections.Set<kotlin.String>;kotlin.collections.Set<kotlin.String>;kotlin.String){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.plugin.catalog/PluginGrants.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.plugin.catalog/PluginGrants.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.plugin.catalog/PluginGrants.toString|toString(){}[0]

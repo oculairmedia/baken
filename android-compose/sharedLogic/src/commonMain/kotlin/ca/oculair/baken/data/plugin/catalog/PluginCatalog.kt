@@ -97,12 +97,16 @@ data class PluginInstallRequest(
     val pages: List<String> = emptyList(),
 )
 
-/** What the owner granted a staged plugin. Pages ride `ui:pages`; they are listed so the owner sees each one. */
+/**
+ * What the owner granted a staged plugin. Pages ride `ui:pages`; they are listed so the owner sees each one.
+ * [reviewedSha256] is the package the owner looked at: the host refuses the grant when another one is installed by then.
+ */
 @Immutable
 data class PluginGrants(
     val capabilities: Set<PluginCapability>,
     val origins: Set<String>,
     val pages: Set<String>,
+    val reviewedSha256: String,
 )
 
 /** The catalog of a backend that offers no plugins (every client until C7's admin_rpc catalog lands). */

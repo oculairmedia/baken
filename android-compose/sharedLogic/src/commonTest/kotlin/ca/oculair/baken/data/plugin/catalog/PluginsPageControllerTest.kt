@@ -80,7 +80,7 @@ class PluginsPageControllerTest {
         controller.decide(canvas, allow = true)
         controller.installConsented()
         runCurrent()
-        assertEquals(PluginGrants(setOf(PluginCapability.CANVAS_PLACE), emptySet(), emptySet()), catalog.grants)
+        assertEquals(PluginGrants(setOf(PluginCapability.CANVAS_PLACE), emptySet(), emptySet(), sha), catalog.grants)
         assertNull(controller.state.value.consent)
         assertNull(controller.state.value.error)
     }
@@ -231,6 +231,8 @@ class PluginsPageControllerTest {
 
         override suspend fun health(id: PluginId) = answer("health:$id") { PluginHealth.Ok }
 
-        private fun set(id: PluginId, state: PluginState) = list.update { all -> all.map { if (it.id == id) it.copy(state = state) else it } }
+        private fun set(id: PluginId, state: PluginState) = list.update { all ->
+            all.map { if (it.id == id) it.copy(state = state) else it }
+        }
     }
 }

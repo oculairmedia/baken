@@ -37853,16 +37853,18 @@ public final class ca/oculair/baken/data/plugin/catalog/PluginConsentSheet {
 }
 
 public final class ca/oculair/baken/data/plugin/catalog/PluginGrants {
-	public fun <init> (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;)V
+	public fun <init> (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/util/Set;
 	public final fun component2 ()Ljava/util/Set;
 	public final fun component3 ()Ljava/util/Set;
-	public final fun copy (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;)Lca/oculair/baken/data/plugin/catalog/PluginGrants;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/plugin/catalog/PluginGrants;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Lca/oculair/baken/data/plugin/catalog/PluginGrants;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;)Lca/oculair/baken/data/plugin/catalog/PluginGrants;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/plugin/catalog/PluginGrants;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/plugin/catalog/PluginGrants;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCapabilities ()Ljava/util/Set;
 	public final fun getOrigins ()Ljava/util/Set;
 	public final fun getPages ()Ljava/util/Set;
+	public final fun getReviewedSha256 ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
