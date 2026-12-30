@@ -123,9 +123,7 @@ internal fun DesktopJewelWindow(
                         LocalLettaHost provides lettaHost,
                         LocalDesktopImageIngress provides ingress,
                     ) {
-                        val dropZone = Modifier.dragAndDropTarget(
-                            shouldStartDragAndDrop = { ingress.accepts() }, target = ingress.dropTarget,
-                        )
+                        val dropZone = Modifier.dragAndDropTarget({ ingress.accepts() }, ingress.dropTarget)
                         // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
                         Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
                         ca.oculair.baken.ui.text.TouchTextToolbarHost(touchToolbar, quoteSink)
