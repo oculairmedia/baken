@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import ca.oculair.baken.data.controller.ApprovalSubmission
 import ca.oculair.baken.data.runtime.AppServerTurnEngine
 import ca.oculair.baken.data.runtime.RuntimePermissionDefaults
@@ -139,7 +140,10 @@ internal suspend fun TestScope.bridgeRun(recording: AppServerRecording, fixture:
     val controller = controllerRunning(upstream.events) { turn ->
         nodeEngine.runTurn(turn).onEach { driver.onDraft(nodeEngine, turn, it) }
     }
-    val relay = launch { phone.relay(controller, command) }
+    val lease = recording.parsedFrames.firstNotNullOfOrNull { frame ->
+        (frame["loop_status"] as? kotlinx.serialization.json.JsonObject)?.parityString("turn_id")
+    }
+    val relay = launch { phone.relay(controller, command, lease?.let(::AppServerTurnId)) }
     runCurrent()
     driver.midTurn(nodeEngine, command)
     relay.join()

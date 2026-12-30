@@ -40,7 +40,7 @@ data class MentionDraft(val text: String, val cwd: String?)
 data class MentionSearch(val query: String, val cwd: String?)
 
 /** Pure transitions of [FileMentionState]; a result for a query no longer typed is dropped. */
-object FileMentionReducer {
+private object FileMentionReducer {
     /** The search for the draft's active `@` mention, or null when the cursor is not in one. */
     fun searchFor(draft: MentionDraft): MentionSearch? =
         ComposerAutocomplete.activeToken(draft.text)

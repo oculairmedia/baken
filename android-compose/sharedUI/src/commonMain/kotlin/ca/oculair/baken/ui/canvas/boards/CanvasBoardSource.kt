@@ -19,7 +19,7 @@ import ca.oculair.baken.ui.canvas.plugin.CanvasDocumentViewerRegistry
  * Opens a stored board by its id, for a view that shows one board wherever it is placed (a canvas
  * module in a shell lane). The source decides which store the id is read from.
  */
-fun interface CanvasBoardSource {
+internal fun interface CanvasBoardSource {
     /**
      * A session over the stored board [canvasId], or null when there is no such board. The view
      * holds it until it gives it back with [release].
@@ -35,7 +35,7 @@ fun interface CanvasBoardSource {
  * boards by id; such a view shows only boards already live in the host's
  * [ca.oculair.baken.ui.canvas.LocalCanvasSessionRegistry].
  */
-val LocalCanvasBoardSource = staticCompositionLocalOf<CanvasBoardSource?> { null }
+internal val LocalCanvasBoardSource = staticCompositionLocalOf<CanvasBoardSource?> { null }
 
 /** The window's board owner, including serialized host-specific session creation. */
 val LocalCanvasBoardSessions = staticCompositionLocalOf<CanvasBoardSessions?> { null }
@@ -44,7 +44,7 @@ val LocalCanvasBoardSessions = staticCompositionLocalOf<CanvasBoardSessions?> { 
 val LocalCanvasBoardGeneration = staticCompositionLocalOf { 0L }
 
 /** A source opening boards through the window's [sessions], one live session per board. */
-fun canvasBoardSource(sessions: CanvasBoardSessions): CanvasBoardSource = object : CanvasBoardSource {
+internal fun canvasBoardSource(sessions: CanvasBoardSessions): CanvasBoardSource = object : CanvasBoardSource {
     override suspend fun open(canvasId: CanvasId): CanvasSession? = sessions.acquire(canvasId)
 
     override fun release(session: CanvasSession) = sessions.release(session)
@@ -55,7 +55,7 @@ fun canvasBoardSource(sessions: CanvasBoardSessions): CanvasBoardSource = object
  * passes the table it owns (see [CanvasBoardSessions] for who keeps a session alive and how long).
  */
 @Composable
-fun ProvideCanvasBoardSource(sessions: CanvasBoardSessions, content: @Composable () -> Unit) {
+internal fun ProvideCanvasBoardSource(sessions: CanvasBoardSessions, content: @Composable () -> Unit) {
     val source = remember(sessions) { canvasBoardSource(sessions) }
     CompositionLocalProvider(LocalCanvasBoardSource provides source, content = content)
 }

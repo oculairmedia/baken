@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.transport.api
 
+import kotlinx.coroutines.Job
+
 /** Session event tap installed before a conversation is exposed; disposal never stops a turn. */
 interface RuntimeTurnEventSource {
     /** Register one session observer; the returned disposer removes only that registration. */
@@ -20,3 +22,7 @@ interface RuntimeTurnEventSource {
         run: ca.oculair.baken.runtime.RunId,
     ): Boolean
 }
+
+internal expect fun RuntimeTurnEventSource.reportFeedTurns(reporter: Job, records: List<HostTurnRecord>)
+
+internal expect fun RuntimeTurnEventSource.retireFeedTurns(reporter: Job)

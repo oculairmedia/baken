@@ -1,9 +1,13 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
+import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.controller.node.iroh.ingress.InputAdmission
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RunId
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.flow.Flow
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.util.Telemetry
@@ -48,6 +52,7 @@ class NodeTurnHost internal constructor(
      * fields of the `input_accepted` refusal to answer, or null to admit the input. The default admits every input.
      */
     val placementRefusal: suspend (AgentId) -> JsonObject? = { null },
+    openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn> = { emptyList() },
 ) {
     /** Serialized writes to observer viewers; node-owned so a detached turn still reaches them. */
     internal val observerWrites = ObserverWriteQueue(scope)
@@ -55,7 +60,7 @@ class NodeTurnHost internal constructor(
     internal val clientMessageDedupe = ProcessScopedClientMessageDedupe()
     private val live = AtomicInteger(0)
     private val admissionLock = Any()
-    private val admittedInputs = mutableSetOf<Triple<String, String, String>>()
+    private val admittedInputs = mutableMapOf<Triple<String, String, String>, InputAdmission>()
 
     /** Turns currently running on this host, attached or detached (telemetry/tests). */
     val liveTurnCount: Int get() = live.get()
@@ -146,13 +151,17 @@ class NodeTurnHost internal constructor(
      * here is served even while draining or [placementRefused] (the core's gate is closed, as while the agent moves);
      * a new input then gets 0 (draining) or 3 (refused by placement).
      */
+    internal var holderEnd: ((AppServerRuntimeScope, String) -> Boolean?)? = null
+    internal var remoteInput: RemoteInputDispatcher? = null
+
     internal fun admitInput(
-        key: Triple<String, String, String>?,
+        admission: InputAdmission,
         placementRefused: Boolean = false,
         recordAdmission: () -> Unit = {},
         isDuplicate: (Boolean) -> Boolean,
     ): Int =
         synchronized(admissionLock) {
+            val key = admission.key
             when {
                 key != null && key in admittedInputs -> 2
                 isDuplicate(draining.get()) -> 2
@@ -160,20 +169,21 @@ class NodeTurnHost internal constructor(
                 placementRefused -> 3
                 else -> 1.also {
                     recordAdmission()
-                    if (key != null) admittedInputs.add(key)
+                    if (key != null) admittedInputs[key] = admission
                     live.incrementAndGet()
                 }
             }
         }
 
-    internal fun finishAdmission(
-        key: Triple<String, String, String>?,
+    /** Release the reservation independently of the job's live count. */
+    internal fun releaseAdmission(
+        admission: InputAdmission,
         releaseLive: Boolean = false,
-        beforeRelease: () -> Unit = {},
+        forgetInput: () -> Unit = {},
     ) {
+        val key = admission.key
         if (key != null) synchronized(admissionLock) {
-            beforeRelease()
-            admittedInputs.remove(key)
+            if (admittedInputs.remove(key, admission)) forgetInput()
         }
         if (releaseLive) live.decrementAndGet()
     }
@@ -230,24 +240,15 @@ class NodeTurnHost internal constructor(
     internal fun clientSent(conversation: ConversationId, clientMessageIds: Collection<String>): Boolean =
         clientTurns[conversation]?.any { it.clientMessageId in clientMessageIds } == true
 
-    /** Each conversation's relayed turn whose run is bound and not finished. */
-    private val runningTurns = ConcurrentHashMap<String, IrohRelayedTurnProtocol>()
-
-    internal fun markRunning(protocol: IrohRelayedTurnProtocol) {
-        runningTurns[protocol.runtime.conversationId] = protocol
+    internal val lifecycle = HostLifecycle(scope, observerWrites, openHolders = openHolders, heldAway = {
+        placementRefusal(AgentId(it.agentId))?.namesAnotherHolder() == true
+    }) { runtime ->
+        clientTurns[ConversationId(runtime.conversationId)].orEmpty()
+            .filter { it.agentId.value == runtime.agentId }
     }
 
-    /** Clears [protocol]'s entry only: a newer turn of the same conversation keeps its own. */
-    internal fun markIdle(protocol: IrohRelayedTurnProtocol) {
-        runningTurns.remove(protocol.runtime.conversationId, protocol)
-    }
-
-    /**
-     * Tells [viewer], which just started viewing [conversation], about the turn running there:
-     * the same `update_loop_status` (active_run_ids, client_message_ids_by_run_id) its initiator got.
-     */
-    internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle): Boolean =
-        runningTurns[conversation.value]?.replayLoopStatusTo(viewer) ?: false
+    internal suspend fun replayLoopStatus(conversation: ConversationId, viewer: ViewerHandle) =
+        lifecycle.register(conversation, viewer) { true } == true
 
     /**
      * Runs [turn] on the node scope and waits for it. If the caller (the initiator's connection)
@@ -282,7 +283,10 @@ class NodeTurnHost internal constructor(
         frames: Flow<AppServerReceivedFrame>,
         delivery: TurnFanoutDelivery,
         nowMs: () -> Long = System::currentTimeMillis,
-    ): Job = scope.launch { ServerStartedTurnRelay(this@NodeTurnHost, delivery, nowMs).relay(frames) }
+    ): Job {
+        lifecycle.delivery = delivery
+        return scope.launch { ServerStartedTurnRelay(this@NodeTurnHost, delivery, nowMs).relay(frames) }
+    }
 
     /** Stops every live turn (node shutdown only). */
     fun shutdown() {
@@ -311,17 +315,25 @@ class NodeTurnHost internal constructor(
          * A host whose turns are children of [parent] (the endpoint's scope) but of no connection, recording in
          * [journal] and refusing input as [placementRefusal] says.
          */
-        @Suppress("NoDetachedCoroutineLifecycle") // Node-owned scope tied to parent endpoint lifecycle.
         fun childOf(
             parent: CoroutineScope,
             journal: TurnJournal = NoTurnJournal,
             placementRefusal: suspend (AgentId) -> JsonObject? = { null },
+        ): NodeTurnHost = childOf(parent, journal, placementRefusal) { emptyList() }
+
+        @Suppress("NoDetachedCoroutineLifecycle") // Node-owned scope tied to parent endpoint lifecycle.
+        internal fun childOf(
+            parent: CoroutineScope,
+            journal: TurnJournal,
+            placementRefusal: suspend (AgentId) -> JsonObject?,
+            openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn>,
         ): NodeTurnHost = NodeTurnHost(
             CoroutineScope(
                 parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]) + handler,
             ),
             journal,
             placementRefusal,
+            openHolders,
         )
 
         /** Process-scoped fallback for constructions without an endpoint (legacy/tests). */
@@ -395,4 +407,7 @@ internal class NodeTurn(
     val agentId: AgentId = AgentId(""),
     val initiatorEndpointId: String = "",
     val body: suspend () -> Unit,
-)
+) {
+    // Guarded by HostLifecycle's mutex. Only an attributed frame establishes consumption.
+    var consumedBy: AppServerTurnId? = null
+}

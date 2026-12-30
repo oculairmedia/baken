@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.transport.iroh
 
 import ca.oculair.baken.data.controller.fanout.RuntimeSessionLink
-import ca.oculair.baken.data.controller.reconnect.AppServerNotConnectedException
+import ca.oculair.baken.data.transport.appserver.connection.AppServerNotConnectedException
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.runtime.AppServerTurnEngine

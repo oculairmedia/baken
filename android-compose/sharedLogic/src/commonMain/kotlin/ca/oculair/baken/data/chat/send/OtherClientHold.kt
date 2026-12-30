@@ -3,38 +3,47 @@ package ca.oculair.baken.data.chat.send
 import ca.oculair.baken.data.model.UserMessage
 import ca.oculair.baken.data.runtime.TurnFailureNotice
 import ca.oculair.baken.data.runtime.TurnFailureNotices
+import ca.oculair.baken.data.runtime.delivery.INPUT_REFUSED_TURN_ENDING_KIND
 import ca.oculair.baken.data.runtime.isTurnAlreadyActiveMessage
 import ca.oculair.baken.data.transport.BridgeTurnStatus
 import ca.oculair.baken.data.transport.WsTimelineEvent
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The terminal of a send the wrapper bounced because ANOTHER client (a second
  * device) already runs a turn in the same conversation. The engine's lease is per conversation, so
  * this device's send never started: it gets an initiator-only busy error and a failed terminal.
  * Nothing was delivered, so the send can wait and go again.
+ *
+ * A refused `input_accepted` arrives as the engine's failed lifecycle, whose text was already replaced by fixed
+ * copy: [INPUT_REFUSED_TURN_ENDING_KIND] proves that it was not delivered and can be sent again under its id.
  */
 internal fun isOtherClientBusyRejection(
     status: BridgeTurnStatus,
     bufferedErrorMessage: String?,
+    bufferedErrorKind: String?,
     deliveredAssistantContent: Boolean,
 ): Boolean = status is BridgeTurnStatus.Failed &&
     !deliveredAssistantContent &&
-    (bufferedErrorMessage == OTHER_CLIENT_BUSY_CODE || isTurnAlreadyActiveMessage(bufferedErrorMessage))
+    (
+        bufferedErrorKind == INPUT_REFUSED_TURN_ENDING_KIND ||
+            bufferedErrorMessage == OTHER_CLIENT_BUSY_CODE || isTurnAlreadyActiveMessage(bufferedErrorMessage)
+        )
 
 /** [send] when its terminal is [isOtherClientBusyRejection]: it never started and can wait. */
 internal fun otherClientBounce(
     send: QueuedChatSend?,
     status: BridgeTurnStatus,
-    bufferedErrorMessage: String?,
-    deliveredAssistantContent: Boolean,
-): QueuedChatSend? = send?.takeIf { isOtherClientBusyRejection(status, bufferedErrorMessage, deliveredAssistantContent) }
+    owner: ConversationTurnState,
+): QueuedChatSend? = send?.takeIf {
+    isOtherClientBusyRejection(status, owner.bufferedErrorMessage, owner.bufferedErrorKind, owner.deliveredAssistantContent)
+}
 
 /** The error code the Iroh mapper gives a busy rejection (buffered when the message is blank). */
 private const val OTHER_CLIENT_BUSY_CODE = "iroh_turn_engine_busy"
@@ -66,20 +75,34 @@ internal class OtherClientHold(
     private val lock = SynchronizedObject()
     private val timers = HashMap<QueueConversationId, Job>()
     private val attempts = HashMap<QueueConversationId, Int>()
+    private val endingAttempts = HashMap<QueueConversationId, Int>()
 
     /** Arms (or re-arms) the backstop retry for [conversationId]; each re-arm waits longer. */
-    fun schedule(conversationId: QueueConversationId) {
+    fun schedule(conversationId: QueueConversationId, ownTurnEnding: Boolean = false) {
         synchronized(lock) {
             timers.remove(conversationId)?.cancel()
-            val attempt = attempts[conversationId] ?: 0
-            attempts[conversationId] = attempt + 1
-            val waitMs = backoff.delayMs(attempt)
+            val waitMs = nextWaitMs(conversationId, ownTurnEnding)
             timers[conversationId] = scope.launch {
                 delay(waitMs.milliseconds)
                 synchronized(lock) { timers.remove(conversationId) }
                 onElapsed(conversationId)
             }
         }
+    }
+
+    /**
+     * This device's own turn is only just ending on the host: a few short retries, then the ladder
+     * for another client's turn. Guarded by [lock].
+     */
+    private fun nextWaitMs(conversationId: QueueConversationId, ownTurnEnding: Boolean): Long {
+        val ending = endingAttempts[conversationId] ?: 0
+        if (ownTurnEnding && ending < ENDING_TURN_RETRIES) {
+            endingAttempts[conversationId] = ending + 1
+            return ENDING_TURN_BACKOFF.delayMs(ending)
+        }
+        val attempt = attempts[conversationId] ?: 0
+        attempts[conversationId] = attempt + 1
+        return backoff.delayMs(attempt)
     }
 
     /** The hold was released by a signal: the backstop is no longer needed. */
@@ -89,13 +112,18 @@ internal class OtherClientHold(
 
     /** A turn of this device's own ended: the conversation is not someone else's any more. */
     fun reset(conversationId: QueueConversationId) {
-        synchronized(lock) { attempts.remove(conversationId) }
+        synchronized(lock) {
+            attempts.remove(conversationId)
+            endingAttempts.remove(conversationId)
+        }
     }
 
 }
 
 private const val INITIAL_RETRY_MS = 2_000L
 private const val MAX_RETRY_MS = 30_000L
+private const val ENDING_TURN_RETRIES = 3
+private val ENDING_TURN_BACKOFF = OtherClientHold.Backoff(initialMs = 100L, maxMs = 400L)
 
 /**
  * Keeps the "queued on server" mark of a sent message. The App Server parks

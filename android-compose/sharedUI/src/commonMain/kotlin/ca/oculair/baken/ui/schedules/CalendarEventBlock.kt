@@ -40,10 +40,10 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
  * How strongly a calendar block reads: [Upcoming] is the default, [Highlighted] picks out one block
  * (the next run), [Past] has happened, [Faded] will not happen as shown (paused).
  */
-enum class CalendarTone { Upcoming, Highlighted, Past, Faded }
+internal enum class CalendarTone { Upcoming, Highlighted, Past, Faded }
 
 /** The outcome glyphs calendar blocks and rows carry: the Lucide glyphs LettaIcons maps for the same meanings. */
-object CalendarGlyphs {
+internal object CalendarGlyphs {
     val Succeeded: ImageVector get() = Lucide.CircleCheck
     val Failed: ImageVector get() = Lucide.CircleAlert
     val Skipped: ImageVector get() = Lucide.SkipForward
@@ -55,11 +55,11 @@ object CalendarGlyphs {
  * An event owner's accent (an agent's identity colour) by id, for hosts that know colours the
  * calendar cannot derive; null leaves the caller's fallback.
  */
-val LocalCalendarAccent = staticCompositionLocalOf<(String) -> Color?> { { null } }
+internal val LocalCalendarAccent = staticCompositionLocalOf<(String) -> Color?> { { null } }
 
 /** A small status glyph at a block's end: an outcome, a warning. */
 @Immutable
-data class CalendarBadge(val icon: ImageVector, val tint: Color, val description: String)
+internal data class CalendarBadge(val icon: ImageVector, val tint: Color, val description: String)
 
 /**
  * A calendar block: an [accent] stripe and wash (an agent's colour, a calendar's colour), an
@@ -67,7 +67,7 @@ data class CalendarBadge(val icon: ImageVector, val tint: Color, val description
  * [description] is what assistive technology reads for the whole block.
  */
 @Immutable
-data class CalendarEventSpec(
+internal data class CalendarEventSpec(
     val title: String,
     val accent: Color,
     val tone: CalendarTone = CalendarTone.Upcoming,
@@ -82,7 +82,7 @@ data class CalendarEventSpec(
  * it ([CalendarTimeGrid] fixes it to [CalendarDimens.eventHeight]); the block fills what it is given.
  */
 @Composable
-fun CalendarEventBlock(spec: CalendarEventSpec, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun CalendarEventBlock(spec: CalendarEventSpec, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.extraSmall
     val tone = spec.tone
     val highlighted = tone == CalendarTone.Highlighted

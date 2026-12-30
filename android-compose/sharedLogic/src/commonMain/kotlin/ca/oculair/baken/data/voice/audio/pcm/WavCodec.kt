@@ -4,7 +4,7 @@ import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.audio.PcmFormat
 
 /** The outcome of reading a RIFF WAVE file. */
-sealed interface WavParse {
+internal sealed interface WavParse {
     /** The file held 16-bit integer PCM. */
     data class Decoded(
         /** The samples. */
@@ -28,7 +28,7 @@ sealed interface WavParse {
  * chunk whose declared size is a streaming placeholder (0 or 0xFFFFFFFF) or runs past the end:
  * the bytes that are present are used, cut to whole sample frames.
  */
-object WavCodec {
+internal object WavCodec {
     private const val RIFF_HEADER = 12
     private const val CHUNK_HEADER = 8
     private const val FMT_MIN = 16

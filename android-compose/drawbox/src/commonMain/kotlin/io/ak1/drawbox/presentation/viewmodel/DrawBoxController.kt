@@ -1,14 +1,11 @@
 package io.ak1.drawbox.presentation.viewmodel
 
-import androidx.compose.runtime.Composable
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
 import io.ak1.drawbox.domain.model.Element
 import io.ak1.drawbox.domain.model.Event
 import io.ak1.drawbox.domain.model.Intent
 import io.ak1.drawbox.domain.model.State
 import io.ak1.drawbox.domain.model.Mode
-import io.ak1.drawbox.domain.usecase.UseCase
 import io.ak1.drawbox.domain.usecase.SvgExporter
 import io.ak1.drawbox.presentation.reducer.Reducer
 import io.ak1.drawbox.presentation.reducer.holdsText
@@ -52,20 +49,6 @@ import io.ak1.drawbox.domain.model.DrawingSerializer
  *                        UI Recomposes
  * ```
  *
- * **Usage:**
- * ```kotlin
- * @Composable
- * fun MyDrawingScreen() {
- *     val viewModel = rememberDrawBoxController()
- *     val state by viewModel.state.collectAsState()
- *
- *     DrawBox(
- *         state = state,
- *         onIntent = viewModel::onIntent,
- *     )
- * }
- * ```
- *
  * @property state Reactive flow of the current drawing state
  * @property events Reactive flow of side effect events (save, load, error)
  * @property canUndo True when there are elements that can be undone
@@ -90,6 +73,9 @@ class DrawBoxController(
      * ```
      */
     val state: StateFlow<State> = _state.asStateFlow()
+
+    /** Device-local display override for exports, never part of the drawing or its undo stack. */
+    var exportBackground: Color? = null
 
     private val _intents = MutableSharedFlow<Intent>(extraBufferCapacity = 64)
     /**
@@ -451,7 +437,7 @@ class DrawBoxController(
      */
     internal fun exportPath(): String {
         val payLoad = PayLoad(
-            bgColor = _state.value.bgColor,
+            bgColor = exportBackground ?: _state.value.bgColor,
             elements = _state.value.elements
         )
         return DrawingSerializer.serialize(payLoad)
@@ -463,7 +449,7 @@ class DrawBoxController(
      * saves go through [exportJson], which leaves them to the store.
      */
     fun exportStandaloneJson(): String = DrawingSerializer.serialize(
-        PayLoad(bgColor = _state.value.bgColor, elements = _state.value.elements),
+        PayLoad(bgColor = exportBackground ?: _state.value.bgColor, elements = _state.value.elements),
         inlineImageBytes = true,
     )
 
@@ -476,7 +462,7 @@ class DrawBoxController(
     fun exportSvg() {
         val svgContent = SvgExporter.exportToSvg(
             elements = _state.value.elements,
-            bgColor = _state.value.bgColor,
+            bgColor = exportBackground ?: _state.value.bgColor,
         )
         _events.tryEmit(Event.SvgExported(svgContent))
     }
@@ -496,11 +482,12 @@ class DrawBoxController(
      * hundred milliseconds or more, a dropped frame on the main thread. Cancelled before it is
      * done, nothing is emitted.
      */
-    suspend fun exportJsonInBackground() {
+    suspend fun exportJsonInBackground() = exportJsonOn(Dispatchers.Default)
+
+    internal suspend fun exportJsonOn(dispatcher: kotlinx.coroutines.CoroutineDispatcher) {
         val drawing = _state.value
-        val json = withContext(Dispatchers.Default) {
-            DrawingSerializer.serialize(PayLoad(bgColor = drawing.bgColor, elements = drawing.elements))
-        }
+        val snapshot = PayLoad(bgColor = exportBackground ?: drawing.bgColor, elements = drawing.elements)
+        val json = withContext(dispatcher) { DrawingSerializer.serialize(snapshot) }
         _events.tryEmit(Event.JsonExported(json))
     }
 
@@ -586,37 +573,6 @@ class DrawBoxController(
             existing ?: element
         }
         return if (allSame) current else shared
-    }
-}
-
-/**
- * Composable factory function for creating and caching a [DrawBoxController].
- *
- * Uses Compose's [viewModel] API to ensure the same controller instance
- * is retained across recompositions. Use this in your composable functions:
- *
- * ```kotlin
- * @Composable
- * fun MyScreen() {
- *     val viewModel = rememberDrawBoxController()
- *     val state by viewModel.state.collectAsState()
- *     // ... use viewModel and state
- * }
- * ```
- *
- * @param useCase Optional custom use case instance. If not provided, a default
- *                is created. Override for custom business logic or persistence.
- * @param initialState State used when the controller is first created.
- * @return Remembered [DrawBoxController] instance
- */
-@Composable
-fun rememberDrawBoxController(
-    useCase: UseCase = UseCase(),
-    initialState: State = State(),
-): DrawBoxController {
-    // Important: Provide initializer for KMP - type reflection unavailable on non-JVM platforms
-    return viewModel {
-        DrawBoxController(/*useCase, */Reducer(useCase), initialState)
     }
 }
 

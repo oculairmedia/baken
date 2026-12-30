@@ -33,7 +33,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Reads one string of a stored body, chosen per row rather than assumed. */
-typealias DeferredBodyRead = suspend (TimelineSemanticField, Long) -> TimelineSemanticWindowResult
+internal typealias DeferredBodyRead = suspend (TimelineSemanticField, Long) -> TimelineSemanticWindowResult
 
 /**
  * Hard cut S9 (ported from the legacy Android list's DeferredWindowControls): reads a body too
@@ -145,7 +145,7 @@ internal class DeferredPageReader(
 
 /** A settled row whose body was too large to decode inline: "View content", then a pager over it. */
 @Composable
-fun TimelineDeferredBody(rowKey: String, read: DeferredBodyRead, modifier: Modifier = Modifier) {
+internal fun TimelineDeferredBody(rowKey: String, read: DeferredBodyRead, modifier: Modifier = Modifier) {
     // letta-mobile-ivsx0: a labelled card, so the row reads as a message held back rather than a
     // stray link on the page.
     Surface(
@@ -233,6 +233,6 @@ private fun DeferredPageBar(reader: DeferredPageReader) {
     )
 }
 
-object TimelineDeferredBodyTags {
+internal object TimelineDeferredBodyTags {
     const val ROOT = "timeline-deferred-body"
 }

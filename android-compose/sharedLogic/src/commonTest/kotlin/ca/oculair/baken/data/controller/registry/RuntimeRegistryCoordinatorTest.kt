@@ -366,7 +366,7 @@ private class YieldingRuntimeRegistry : RuntimeRegistry {
 /**
  * Fake App Server controller for recovery testing.
  */
-private class FakeAppServerControllerForRecovery(
+internal class FakeAppServerControllerForRecovery(
     private val shouldFailFor: Set<AgentId> = emptySet(),
 ) : AppServerController {
     data class StartRuntimeCall(

@@ -40,7 +40,7 @@ import kotlin.io.encoding.Base64
  * [HostTurnException] with the voice loop's code for the `error` string (the v2 codes, then v1's).
  * Stopping the collection cancels the request on the link.
  */
-class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
+internal class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
     override fun startTurn(request: HostTurnRequest): Flow<HostTurnItem> = flow {
         val decoder = FrameDecoder()
         var terminal = false

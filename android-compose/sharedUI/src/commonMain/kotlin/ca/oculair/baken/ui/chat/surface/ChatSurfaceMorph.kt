@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.PresentedFraction
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
@@ -66,7 +67,6 @@ internal enum class SurfaceMorphPhase { Docked, Morphing, FullScreen }
 /**
  * The morph as the page's two layers follow it: the docked layer (the panel, or the Touch bar)
  * shows until the page has covered it, the page from the first frame it fades in, and past
- * [PRIMARY_HANDOFF] the page is the one the person is arriving at. Each of these is read every
  * frame but flips only once per trip.
  */
 @Stable
@@ -74,25 +74,25 @@ internal class SurfaceMorphLayers(
     val morph: SurfaceMorph,
     private val showDockedState: State<Boolean>,
     private val showPageState: State<Boolean>,
-    private val dockedPrimaryState: State<Boolean>,
 ) {
     val showDocked: Boolean get() = showDockedState.value
     val showPage: Boolean get() = showPageState.value
-    val dockedPrimary: Boolean get() = dockedPrimaryState.value
 }
 
 /** The morph towards [mode] and the layers it shows, for a page that grows its docked layer into the page. */
 @Composable
 internal fun rememberSurfaceMorphLayers(mode: ChatSurfaceMode): SurfaceMorphLayers {
     val fullScreen = mode == ChatSurfaceMode.FullScreen
-    val progress = rememberSurfaceMorphProgress(mode)
+    val presented = remember { PresentedFraction(morphTarget(mode)) }
+    val progress = rememberSurfaceMorphProgress(mode, presented)
     val phase = surfaceMorphPhase(progress, mode)
     val fraction: () -> Float = remember(progress) { { progress.value } }
-    val morph = remember(fraction, phase) { SurfaceMorph(fraction, morphing = phase == SurfaceMorphPhase.Morphing) }
+    val morph = remember(fraction, phase) {
+        SurfaceMorph(fraction, morphing = phase == SurfaceMorphPhase.Morphing, onPlaced = { presented.value = it })
+    }
     val showDocked = remember(progress, fullScreen) { derivedStateOf { !fullScreen || progress.value < 1f } }
     val showPage = remember(progress, fullScreen) { derivedStateOf { fullScreen || progress.value > 0f } }
-    val dockedPrimary = remember(progress) { derivedStateOf { progress.value < PRIMARY_HANDOFF } }
-    return SurfaceMorphLayers(morph, showDocked, showPage, dockedPrimary)
+    return SurfaceMorphLayers(morph, showDocked, showPage)
 }
 
 /**
@@ -101,10 +101,15 @@ internal fun rememberSurfaceMorphLayers(mode: ChatSurfaceMode): SurfaceMorphLaye
  * Under reduced motion it jumps.
  */
 @Composable
-private fun rememberSurfaceMorphProgress(mode: ChatSurfaceMode): Animatable<Float, AnimationVector1D> {
+private fun rememberSurfaceMorphProgress(
+    mode: ChatSurfaceMode,
+    presented: PresentedFraction,
+): Animatable<Float, AnimationVector1D> {
     val reducedMotion = LocalReducedMotion.current
     val fullScreen = mode == ChatSurfaceMode.FullScreen
-    val progress = remember { Animatable(morphTarget(mode)) }
+    // The old tween can tick before recomposition cancels it. Start the new leg at the last
+    // fraction read by the layers, not that as-yet unpresented animation sample.
+    val progress = remember(fullScreen, reducedMotion) { Animatable(if (reducedMotion) morphTarget(mode) else presented.value) }
     LaunchedEffect(fullScreen, reducedMotion) {
         val target = morphTarget(mode)
         if (reducedMotion) {
@@ -143,14 +148,17 @@ private fun morphTarget(mode: ChatSurfaceMode): Float {
  * Past this share of the morph the page's prompt field is the one the person is arriving at: it,
  * not the docked layer's, tells the send flight and the mascot's gaze where the prompt is.
  */
-private const val PRIMARY_HANDOFF = 0.5f
 
 /**
  * The morph as the layers read it. [fraction] is read at layout and draw time only, so a frame
  * of the morph relayouts and redraws without recomposing; [morphing] changes at the two ends.
  */
 @Immutable
-internal class SurfaceMorph(val fraction: () -> Float, val morphing: Boolean) {
+internal class SurfaceMorph(
+    val fraction: () -> Float,
+    val morphing: Boolean,
+    val onPlaced: (Float) -> Unit = {},
+) {
     /** The page layer's alpha now: it fades in over the last share of the morph. */
     fun pageAlpha(): Float {
         val share = ChatMotionTokens.SurfaceMorph.CROSSFADE_FRACTION

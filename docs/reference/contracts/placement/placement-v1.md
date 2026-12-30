@@ -95,7 +95,14 @@ Two machines. Source events: `prepared`, `refused`, peer `abort`, turn idle, che
 (match or not), `commit`, open written, peer `abort`, tick.
 
 - **P-30 Request.** The holder accepts `move_request` only when it may append (P-3), the target is another node, and the
-  target is an active member with `node.execute` and `store`. Moves of one agent are serialized by the actor.
+  target is an active member with `node.execute` and `store`. Only the target itself may send `move_request`;
+  repeats during a move do not start another move, and remote requests never interrupt a turn. There is no reply:
+  the target observes its active epoch, and a timeout does not cancel the move.
+- **P-31 Move identity.** Each source allocates a strictly increasing, durable per-log attempt number before
+  sending prepare. The source reuses it on retransmission and sealed restart, never on a new attempt: an abort
+  before seal leaves `max_n_seen` unchanged. Route by log, not by peer. Match replies and aborts to the authenticated
+  peer, log, proposed epoch and attempt. Ignore stale attempts. A newer valid prepare replaces an older pending
+  attempt; an exact duplicate returns its original receipt. Commit remains a hint about a signed seal.
 - **P-31 Prepare.** The source sends `prepare {log_id, from, proposed = (max_n_seen + 1, target), store_format,
   runtime_parity}`. The target refuses, in this order: `not_eligible` (not active with `node.execute` and `store`),
   `bad_epoch` (the proposed epoch does not name it or is not above `from`), `store_format`, `runtime_parity` (I6: the
@@ -244,10 +251,13 @@ Hosts advertise `conversation_feed_placement_v1` beside `conversation_feed_v1`.
 Framing as log v1: a `u32 BE` length, then a BCBOR map whose key 0 is the type, at most 1 MiB. Keys above a type's own
 and below 64 are rejected.
 
+Types 3–8 additionally require `6: log_id, 7: proposed Epoch, 8: attempt uint`. Type 2 carries the same
+identity at keys 1, 3 and 8. While topping up or verifying, the source may repeat prepare with key 9 true every 5 s. This only checks an existing attempt: return its prepared or verified receipt, or abort `not_prepared` if the current source epoch is known but the attempt is absent. Missing identity fields are errors, not a legacy encoding.
+
 | Type | Message | Fields |
 |---|---|---|
 | 1 | `move_request` | `1: log_id, 2: target` |
-| 2 | `prepare` | `1: log_id, 2: from Epoch, 3: proposed Epoch, 4: store_format, 5: runtime_parity` |
+| 2 | `prepare` | `1: log_id, 2: from Epoch, 3: proposed Epoch, 4: store_format, 5: runtime_parity, 8: attempt uint, 9: probe true (optional)` |
 | 3 | `prepared` | `1: complete Pos` |
 | 4 | `refused` | `1: reason, 2: detail [text…]` (A1-10; absent when empty). A reply to `prepare` (P-31), or to the quiesce checkpoint in place of `verified` (P-33) |
 | 5 | `verified` | `1: checkpoint Pos` |
@@ -260,6 +270,10 @@ and below 64 are rejected.
 | 12 | `fenced` | `1: log_id, 2: epoch, 3: head Pos` |
 | 13 | `move_check` | `1: log_id, 2: store_format, 3: runtime_parity, 4: nonce` (A2) |
 | 14 | `move_check_result` | `1: nonce, 2: reason (text, empty when it would prepare), 3: detail [text…]` (A2; A1-10 bounds; absent when empty) |
+| 15 | `drain_request` | `1: nonce, 2: set` |
+| 16 | `drain_statement` | `1: nonce, 2: held, 3: open, 4: unresolved, 5: membership_head, 6: gate_epoch` |
+
+An active `admin.full` member may close the peer's durable gate. Only the recorded owner may lift a closed gate. Once that owner is no longer an active administrator, another active `admin.full` member must first take ownership with `set=true` before lifting it. The peer answers on the same authenticated stream; closing an open gate increments its epoch.
 
 ### Amendment A2: the read-only move check (letta-mobile-d0oir.125 stage 2)
 

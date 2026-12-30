@@ -40,7 +40,7 @@ import ca.oculair.baken.data.secrets.client.SecureSurfaceCapabilities
  * `FLAG_SECURE` must be confirmed on a device (a blank `screencap`), which unit tests cannot do.
  */
 @Composable
-actual fun SecureSurfaceEffect(): SecureSurfaceCapabilities {
+internal actual fun SecureSurfaceEffect(): SecureSurfaceCapabilities {
     val view = LocalView.current
     val surface = remember(view) { AndroidSecureSurface(view) }
     var capabilities by remember { mutableStateOf(SecureSurfaceCapabilities.SharedOnly) }
@@ -58,7 +58,7 @@ actual fun SecureSurfaceEffect(): SecureSurfaceCapabilities {
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-actual fun SecureTextInput(content: @Composable () -> Unit) {
+internal actual fun SecureTextInput(content: @Composable () -> Unit) {
     InterceptPlatformTextInput(interceptor = NoLearningInterceptor, content = content)
 }
 

@@ -5,7 +5,11 @@ import ca.oculair.baken.data.controller.AppServerControllerState
 import ca.oculair.baken.data.controller.node.iroh.push.pushContractRoutes
 import ca.oculair.baken.data.node.control.CatalogLineageRoutes
 import ca.oculair.baken.data.node.control.NodeControlMethods
+import ca.oculair.baken.data.model.PluginId
+import ca.oculair.baken.data.plugin.app.AppPackage
 import ca.oculair.baken.data.plugin.host.PluginHostFixture
+import ca.oculair.baken.data.plugin.host.PluginHostResult
+import ca.oculair.baken.data.plugin.host.PluginHostRuntime
 import ca.oculair.baken.data.storage.InMemoryAssetStore
 import ca.oculair.baken.data.runtime.ConversationRowsSource
 import ca.oculair.baken.data.runtime.TurnIdentityLedger
@@ -57,6 +61,17 @@ class WireContractsTest {
     }
 
     @Test
+    fun turnAuthorityExamplesDistinguishImplementedAndPlannedOperations() {
+        val fixture = File(root, "docs/reference/contracts/turn.command/turn-authority-v1.json")
+        val doc = Json.parseToJsonElement(fixture.readText()).jsonObject
+        fun operations(group: String) = doc.getValue(group).jsonArray.map {
+            it.jsonObject.getValue("params").jsonObject.getValue("op").jsonPrimitive.content
+        }.toSet()
+        assertEquals(setOf("stop"), operations("independent_examples"))
+        assertEquals(setOf("send", "approve", "remove", "resume", "tool_result"), operations("planned_examples"))
+    }
+
+    @Test
     fun everyRegisteredMethodHasAContractOrAnUncoveredBaselineEntry() = runTest {
         withRouter(AppServerControllerState.Connected) { router ->
             val baseline = File(root, "scripts/ci/wire-contract-uncovered-baseline.txt").readLines()
@@ -82,8 +97,10 @@ class WireContractsTest {
                 // New fixture families must supply a real host-state adapter, never be skipped.
                 val known = setOf(
                     "controller_state", "conversations", "hidden_agent_ids", "visibility_index",
-                    "reflection_settings", "monitor_success", "toolset_response", "cron_control", "execute_command_response", "voice",
-                    "pins", "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
+                    "reflection_settings", "monitor_success", "turn_stop",
+                    "toolset_response", "cron_control", "execute_command_response", "voice",
+                    "pins", "app_undo_state",
+                    "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
                     "messages", "subagent_stop", "web_push_enrolled", "pairing_ready", "block_agents", "cron_calls",
                 )
                 require(host.keys.all { it in known }) { "Unsupported host_state for ${fixture.method}/$name: ${host.keys}" }
@@ -388,6 +405,7 @@ class WireContractsTest {
     private fun fixtureNative(host: JsonObject?): AppServerClient = when {
         host?.containsKey("agents") == true -> agentNative(host)
         host?.containsKey("messages") == true -> messagesNative(host)
+        host?.containsKey("turn_stop") == true -> StopClient()
         host?.containsKey("monitor_success") == true -> monitorNative(host)
         host?.containsKey("subagent_stop") == true -> subagentStopNative(host)
         host?.containsKey("toolset_response") == true -> toolsetNative(host)
@@ -410,6 +428,18 @@ class WireContractsTest {
             }
         }
         return backend
+    }
+
+    private suspend fun seedContractApp(runtime: PluginHostRuntime, host: JsonObject?) {
+        val state = host?.get("app_undo_state")?.jsonPrimitive?.content ?: return
+        if (state == "unknown") return
+        require(state == "updated" || state == "consumed")
+        val id = PluginId("app.contract")
+        repeat(2) { index ->
+            val app = AppPackage("Contract", "map", mapOf("pages/index.html" to "revision ${index + 1}"))
+            runtime.apps.install(id, "agent-contract", app, trusted = false)
+        }
+        if (state == "consumed") check(runtime.undo(id) is PluginHostResult.Done)
     }
 
     private suspend fun withRouter(
@@ -435,6 +465,7 @@ class WireContractsTest {
             if (serving) AppServerConversationRows(native) else ConversationRowsSource { _, _ -> error("Unexpected transcript read") }
         try {
             runtime.start()
+            seedContractApp(runtime, host)
             val pairing = IrohPairingService(InMemoryPairedPeerStore())
             val ready = host?.get("pairing_ready")?.jsonPrimitive?.boolean ?: true
             val router = AdminRpcRegistry.buildRouter(

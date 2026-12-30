@@ -30,7 +30,7 @@ impl TaskHandle {
 
 #[uniffi::export]
 impl TaskHandle {
-    /// Ends the task. No listener call starts after this returns.
+    /// Requests cancellation. A delivery already in progress may still reach the listener.
     pub fn cancel(&self) {
         self.abort.abort();
     }
@@ -71,6 +71,17 @@ pub trait HeldAgentsListener: Send + Sync {
     fn on_held_agents(&self, holdings: Vec<CatalogHolding>);
 }
 
+/// Receives complete local placement snapshots. Slow listeners can skip intermediate views.
+#[uniffi::export(foreign)]
+pub trait LocalPlacementsListener: Send + Sync {
+    /// The initial or changed snapshot.
+    fn on_local_placements(&self, placements: Vec<crate::records::LocalPlacement>);
+    /// The snapshot is no longer trustworthy. This is the last callback after a read failure.
+    fn on_error(&self, error: crate::CoreError);
+    /// The node stopped. Cancellation alone does not emit this; concurrent closure can race it.
+    fn on_closed(&self);
+}
+
 /// Receives one agent's replication status (replication-v1): the status now, then the latest after
 /// each change of its log; none while this node has no log for the agent. [`Self::on_closed`] is
 /// the last call: the node stopped, and no status follows.
@@ -78,7 +89,7 @@ pub trait HeldAgentsListener: Send + Sync {
 pub trait ReplicationListener: Send + Sync {
     /// The status changed (or this is the first delivery).
     fn on_status(&self, status: Option<crate::records::ReplicationStatus>);
-    /// The stream ended because the node stopped (R-7). Not called after a cancel.
+    /// The stream ended because the node stopped (R-7). Cancellation alone does not emit this.
     fn on_closed(&self);
 }
 

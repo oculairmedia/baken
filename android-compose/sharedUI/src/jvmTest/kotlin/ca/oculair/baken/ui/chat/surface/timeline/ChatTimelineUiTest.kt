@@ -97,6 +97,7 @@ class ChatTimelineUiTest {
     @Test
     fun loadingShowsTheSkeleton() = runComposeUiTest {
         show(ChatUiState(), RecordingChatActions())
+        mainClock.advanceTimeBy(320)
         onNodeWithTag(ChatTimelineTags.SKELETON).assertExists()
         onNodeWithTag(ChatTimelineTags.LIST).assertDoesNotExist()
     }
@@ -104,6 +105,7 @@ class ChatTimelineUiTest {
     @Test
     fun pendingHistoryDoesNotFlashWelcomeBeforeConversationSelection() = runComposeUiTest {
         show(ready.copy(conversationState = ConversationState.NoConversation, isLoadingMessages = true), RecordingChatActions())
+        mainClock.advanceTimeBy(320)
         onNodeWithTag(ChatTimelineTags.SKELETON).assertExists()
         onNodeWithTag(ChatTimelineTags.WELCOME).assertDoesNotExist()
     }
@@ -195,7 +197,10 @@ class ChatTimelineUiTest {
         val newest = onNodeWithText("message 1").getBoundsInRoot()
         val list = onNodeWithTag(ChatTimelineTags.LIST).getBoundsInRoot()
         assertTrue(oldest.top < newest.top, "the oldest row leads: $oldest above $newest")
-        assertTrue(oldest.top.value - list.top.value < SHORT_CHAT_TOP_SLACK_DP, "the short chat starts at the top, not on the composer: $oldest in $list")
+        assertTrue(
+            oldest.top.value - list.top.value < SHORT_CHAT_TOP_SLACK_DP,
+            "the short chat starts at the top, not on the composer: $oldest in $list",
+        )
         assertTrue(newest.bottom.value < halfViewportDp, "the newest row follows right below, not at the bottom: $newest")
     }
 

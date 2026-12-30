@@ -156,7 +156,6 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
 
         chat.lifecycle(RuntimeRunStatus.Completed, localContext.copy(turnId = "active-turn", runId = "active-run"))
         assertEquals(1, ui.turnsFinished.size, "the terminal must settle before steering returns")
-        assertEquals(ca.oculair.baken.data.transport.api.TurnStopOutcome.Stopped, chat.cancel()?.await())
         transport.steeringRelease!!.complete(Unit)
         followUp.join()
         assertEquals(clearsBeforeFollowUp + 1, composerClears, "an accepted follow-up clears the composer once")

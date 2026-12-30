@@ -98,6 +98,7 @@ object ConversationAdminHandlers {
         controller: ca.oculair.baken.data.controller.AppServerController? = null,
     ) {
         val nativeClient = tiers.nativeClient
+        router.registerTurnCommand(nativeClient)
         router.conversationOwner = { conversation -> conversationOwner(nativeClient, conversation) }
         // Without a local store there is no cheap change signal, so every list is fetched as before.
         val heldList = tiers.localBackendStore?.let { store ->
@@ -140,6 +141,8 @@ object ConversationAdminHandlers {
         val discovery = tiers.localBackendStore?.let {
             ConversationDiscovery(it.conversationsDirectory, heldList, LocalBackendLayout::decodeConversationId,
                 onPrimed = { id, agentId -> tiers.conversationChanges?.notify(id, agentId, ConversationChangeKind.Created) },
+                onRetryDeferred = ::reportDiscoveryRetry,
+                retryScope = { router.discoveryScope },
             )
         }
         registerConversationListRoute(router, nativeClient, hiddenAgents, discovery)
@@ -270,6 +273,14 @@ object ConversationAdminHandlers {
             fetchAll = { listAgentConversations(client)?.also { discovery.remember(it) } },
             fromFull = page,
             fetchOwn = ownVisible,
+        )
+    }
+
+    private fun reportDiscoveryRetry(id: String, pauseMs: Long) {
+        Telemetry.event(
+            "IrohNode", "conversation_discovery.retrieve_failed",
+            "idHash" attr sha256Hex(id).take(12), "pauseMs" attr pauseMs,
+            level = Telemetry.Level.WARN,
         )
     }
 
@@ -601,7 +612,11 @@ object ConversationAdminHandlers {
             accepted
         }.orEmpty()
         if (images.isEmpty()) return row
-        val textParts = if (content is JsonArray) content.toList() else listOf(JsonObject(mapOf("type" to JsonPrimitive("text"), "text" to (content ?: JsonPrimitive("")))))
+        val textParts = if (content is JsonArray) {
+            content.toList()
+        } else {
+            listOf(JsonObject(mapOf("type" to JsonPrimitive("text"), "text" to (content ?: JsonPrimitive("")))))
+        }
         return JsonObject(row + ("content" to JsonArray(textParts + images)))
     }
 
@@ -739,4 +754,18 @@ object ConversationAdminHandlers {
 
     /** How many of the newest local messages `message.list` looks in for images to restore. */
     private const val ENRICHMENT_WINDOW = 64
+}
+
+/** Apply only to the outgoing list, after discovery, held caching, and authorization. */
+internal fun projectConversationList(invocation: AdminRpcInvocation, result: JsonElement): JsonElement {
+    if (invocation.method != "conversation.list" && invocation.method != "conversation.list_agent") return result
+    if (invocation.params?.get("include_in_context_message_ids") == JsonPrimitive(true)) return result
+    if (result !is JsonArray) return result
+    return JsonArray(result.map { row ->
+        if (row is JsonObject && "in_context_message_ids" in row) {
+            JsonObject(row - "in_context_message_ids")
+        } else {
+            row
+        }
+    })
 }

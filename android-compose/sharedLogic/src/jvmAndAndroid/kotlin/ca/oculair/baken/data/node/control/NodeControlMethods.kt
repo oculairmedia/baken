@@ -9,6 +9,8 @@ import ca.oculair.baken.data.controller.node.iroh.AdminRpcRouter
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
 import ca.oculair.baken.data.controller.node.iroh.adminError
 import ca.oculair.baken.data.controller.node.iroh.errors.AdminRpcClientError
+import ca.oculair.baken.data.node.control.fetch.FetchInput
+import ca.oculair.baken.data.node.control.fetch.fetch
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.IdFormats
@@ -84,6 +86,10 @@ internal class NodeControlMethods(
         }
         router.registerScoped(IrohPeerCapabilities.NODE_AGENT_TAKEOVER) { params, context ->
             serve(context) { node -> takeOver(node, agent(params), context) }
+        }
+        router.featureCapabilities += IrohPeerCapabilities.NODE_AGENT_FETCH
+        router.registerScoped(IrohPeerCapabilities.NODE_AGENT_FETCH) { params, context ->
+            serve(context) { node -> fetch(node, decode<FetchInput>(params)) { requireCurrent(node, context) } }
         }
         router.registerScoped(IrohPeerCapabilities.NODE_AGENT_MOVE) { params, context ->
             serve(context) { node ->

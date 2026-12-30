@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.ImageBitmap
  * - Android: `BitmapFactory.decodeByteArray(...)`
  * - JVM / iOS / WASM: `org.jetbrains.skia.Image.makeFromEncoded(...)` via skiko
  */
-expect fun decodeImageBitmap(bytes: ByteArray): ImageBitmap?
+internal expect fun decodeImageBitmap(bytes: ByteArray): ImageBitmap?
 
 /**
  * Decode and downsample [bytes] to fit within [targetWidth] × [targetHeight]
@@ -31,7 +31,7 @@ expect fun decodeImageBitmap(bytes: ByteArray): ImageBitmap?
  *
  * Returns `null` when bytes can't be decoded (matches [decodeImageBitmap]).
  */
-expect fun decodeImageBitmapDownsampled(
+internal expect fun decodeImageBitmapDownsampled(
 
     bytes: ByteArray,
     targetWidth: Int,

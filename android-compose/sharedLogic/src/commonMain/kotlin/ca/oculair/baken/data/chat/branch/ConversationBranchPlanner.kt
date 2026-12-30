@@ -99,7 +99,7 @@ internal object BranchIds {
  * Only messages the server has stored can be a fork point: a pending or failed send, a client-side
  * error row, and a row still known by a streamed or optimistic id have no server id to fork through.
  */
-object ConversationBranchPlanner {
+internal object ConversationBranchPlanner {
     private const val USER_ROLE = "user"
 
     /** The message is stored on the server (as far as its flags tell), so it may be a fork point. */

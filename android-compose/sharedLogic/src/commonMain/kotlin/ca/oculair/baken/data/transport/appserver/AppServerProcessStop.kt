@@ -8,7 +8,7 @@ import ca.oculair.baken.data.model.process.ProcessId
  * through `subagent_stop` for its registry-resolved child agent, never through the monitor route:
  * the App Server owns no monitor by its id, so `monitor_stop` would only answer "Monitor not found".
  */
-const val AGENT_TASK_PROCESS_KIND = "agent_task"
+private const val AGENT_TASK_PROCESS_KIND = "agent_task"
 
 /**
  * Resolves the child agent an agent-task row ([ProcessId], the row's background task id) runs as
@@ -37,7 +37,7 @@ internal fun isMonitorNotFound(error: String?): Boolean =
  * agent for throws, so the stop fails visibly instead of reaching a monitor route that cannot
  * stop it.
  */
-fun agentTaskSubagentOrNull(
+internal fun agentTaskSubagentOrNull(
     statuses: Map<AppServerRuntimeScope, AppServerReceivedFrame>,
     runtime: AppServerRuntimeScope,
     processId: ProcessId,
@@ -89,7 +89,7 @@ suspend fun AppServerClient.stopBackgroundProcess(
  * completes like a stop — only a host snapshot removes the row.
  */
 @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
-suspend fun AppServerClient.stopSubagentProcess(runtime: AppServerRuntimeScope, subagentAgentId: AgentId) {
+internal suspend fun AppServerClient.stopSubagentProcess(runtime: AppServerRuntimeScope, subagentAgentId: AgentId) {
     val response = subagentStop(AppServerCommand.SubagentStop(
         requestId = kotlin.uuid.Uuid.random().toString(), runtime = runtime, agentId = subagentAgentId,
     ))

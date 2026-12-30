@@ -109,7 +109,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *   instance, which disables the fast path — the channels host must pass ONE
  *   long-lived cache to every coordinator it builds.
  */
-class ChannelRestoreCoordinator(
+internal class ChannelRestoreCoordinator(
     private val client: AppServerClient,
     private val requestIdFactory: () -> String = defaultChannelRequestId,
     /** Total `channel_start` attempts per account, per restore pass. */
@@ -465,7 +465,7 @@ class ChannelRestoreCoordinator(
 }
 
 /** Phase of the restore sequence a failure occurred in. */
-enum class ChannelRestorePhase {
+internal enum class ChannelRestorePhase {
     LIST_CHANNELS,
     LIST_ACCOUNTS,
     START_ACCOUNT,
@@ -477,7 +477,7 @@ enum class ChannelRestorePhase {
  * every diagnostic renders it the same way. [accountId] is null when the
  * reference is channel-wide (e.g. an accounts-listing failure).
  */
-data class ChannelAccountRef(
+internal data class ChannelAccountRef(
     val channelId: String,
     val accountId: String?,
 ) {
@@ -488,7 +488,7 @@ data class ChannelAccountRef(
  * One restore failure. Carries identifiers and the server's error string only —
  * never account config (see landmine 2 in [ChannelRestoreCoordinator]).
  */
-data class ChannelRestoreFailure(
+internal data class ChannelRestoreFailure(
     val account: ChannelAccountRef?,
     val phase: ChannelRestorePhase,
     val reason: String,
@@ -499,7 +499,7 @@ data class ChannelRestoreFailure(
 }
 
 /** Outcome of one [ChannelRestoreCoordinator.restore] pass. */
-data class ChannelRestoreResult(
+internal data class ChannelRestoreResult(
     val channelIds: List<String>,
     val startedAccounts: Int,
     val failures: List<ChannelRestoreFailure>,

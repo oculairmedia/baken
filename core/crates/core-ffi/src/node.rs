@@ -20,16 +20,17 @@ use tokio::sync::{OwnedMutexGuard, broadcast, oneshot};
 
 use crate::error::CoreError;
 use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
-use crate::ops::{SignedMembershipOp, decode_envelopes};
+use crate::ops::{SignedMembershipOp, decode_envelopes, op_id};
 use crate::records::{
-    CatalogDocument, CatalogHolding, CoreBinding, FailoverSetting, FeedAppendRequest, LogPosition,
-    MembershipView, MoveCheck, NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence,
-    PlacementStatus, ReplicationStatus, TakeoverOutcome, held_view, parse_hex32, parse_node_id,
-    presence_view,
+    CatalogDocument, CatalogHolding, CoreBinding, FailoverSetting, FeedAppendRequest,
+    LocalPlacement, LogPosition, MembershipHeadInsert, MembershipView, MoveCheck, NodeEvent,
+    NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus, ReplicationStatus,
+    TakeoverOutcome, held_view, parse_hex32, parse_node_id, presence_view,
 };
 use crate::stream::{
-    CatalogEvent, CatalogEventListener, HeldAgentsListener, MembershipListener, NodeEventListener,
-    PresenceListener, ReplicationListener, TaskHandle, forward, forward_watch,
+    CatalogEvent, CatalogEventListener, HeldAgentsListener, LocalPlacementsListener,
+    MembershipListener, NodeEventListener, PresenceListener, ReplicationListener, TaskHandle,
+    forward, forward_watch,
 };
 use crate::transport::{LateCarrier, Transport};
 
@@ -595,6 +596,53 @@ impl CoreNode {
         }))
     }
 
+    /// A snapshot of every locally stored agent log, independent of the catalog.
+    ///
+    /// # Errors
+    /// The node is not running, or the store or log could not be read.
+    pub async fn local_placements(&self) -> Result<Vec<LocalPlacement>, CoreError> {
+        let running = self.current()?;
+        let task = Arc::clone(&running);
+        hop(&running.runtime, async move {
+            Ok(task
+                .node
+                .local_placements()?
+                .into_iter()
+                .map(LocalPlacement::from)
+                .collect())
+        })
+        .await?
+    }
+
+    /// Streams the current local placements, then changed snapshots until cancelled or closed.
+    ///
+    /// # Errors
+    /// The node is not running.
+    pub fn subscribe_local_placements(
+        &self,
+        listener: Arc<dyn LocalPlacementsListener>,
+    ) -> Result<Arc<TaskHandle>, CoreError> {
+        let running = self.current()?;
+        let mut views = running
+            .node
+            .subscribe_local_placements()
+            .ok_or(CoreError::NotRunning)?;
+        Ok(TaskHandle::spawn(&running.runtime, async move {
+            let mut last = None;
+            while let Some(result) = views.next().await {
+                if !deliver_local_placements(
+                    result,
+                    &mut last,
+                    |rows| listener.on_local_placements(rows),
+                    |error| listener.on_error(error),
+                ) {
+                    return;
+                }
+            }
+            listener.on_closed();
+        }))
+    }
+
     /// Streams `agent_id`'s replication status (replication-v1): the status now, then the latest
     /// after each change of its log, until the handle is cancelled or the node stops; a stop ends
     /// with `on_closed`. No timer: the stream wakes only when the log or a peer's head changes.
@@ -696,6 +744,32 @@ impl CoreNode {
             task.node.add_membership_ops(ops).await
         })
         .await??)
+    }
+
+    /// Hands the running node one membership op, but only while `expected_head` is the single head
+    /// the node holds and the op's single parent. Check and write are one step on this node, so of
+    /// two ops signed over the same head only one applies. Another member can still write a
+    /// concurrent op on its own node; `membership_heads` then returns both.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when the head or the envelope does
+    /// not decode, [`CoreError::Store`] when writing the op fails: nothing changed then.
+    pub async fn add_membership_op_at_head(
+        &self,
+        expected_head: String,
+        envelope: Vec<u8>,
+    ) -> Result<MembershipHeadInsert, CoreError> {
+        let running = self.current()?;
+        let expected = op_id("expected_head", &expected_head)?;
+        let mut ops = decode_envelopes(&[envelope])?;
+        let op = ops.remove(0);
+        let task = Arc::clone(&running);
+        let outcome = hop(&running.runtime, async move {
+            task.node.add_membership_op_at_head(expected, op).await
+        })
+        .await??;
+        Ok(outcome.into())
     }
 
     /// Every membership op the node holds, as its id and envelope, so the host can forward them.
@@ -822,6 +896,21 @@ impl CoreNode {
         })
         .await??;
         Ok(epoch.n)
+    }
+
+    /// Ask the current holder to move the agent here, and return the observed active epoch.
+    /// The target must be this node. A running turn is not interrupted. Cancellation or timeout
+    /// stops the wait, not the move; the move may still happen.
+    ///
+    /// # Errors
+    /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`], [`CoreError::Refused`] for
+    /// a locally detected refusal, [`CoreError::HolderNotReachable`] when the holder cannot be dialed,
+    /// or [`CoreError::MoveRequestTimedOut`] when a send was attempted but no move is observed.
+    pub async fn request_move(&self, agent_id: String, target: String) -> Result<u64, CoreError> {
+        let running = self.current()?;
+        let target = parse_node_id(&target)?;
+        let agent = AgentId::new(agent_id);
+        Ok(hop(&running.runtime, running.node.request_move(&agent, target)).await??)
     }
 
     /// The read-only move check of `agent_id` against each of `targets` (placement-v1 A2), in order. Only the holder
@@ -1056,6 +1145,26 @@ fn shell_answer(
         }
         core_node::ShellWrite::Refused(code) => refusal(code),
     })
+}
+
+pub(crate) fn deliver_local_placements(
+    result: Result<Vec<core_node::LocalPlacement>, core_node::NodeError>,
+    last: &mut Option<Vec<LocalPlacement>>,
+    deliver: impl FnOnce(Vec<LocalPlacement>),
+    fail: impl FnOnce(CoreError),
+) -> bool {
+    let rows: Vec<_> = match result {
+        Ok(rows) => rows.into_iter().map(LocalPlacement::from).collect(),
+        Err(error) => {
+            fail(error.into());
+            return false;
+        }
+    };
+    if last.as_ref() != Some(&rows) {
+        deliver(rows.clone());
+        *last = Some(rows);
+    }
+    true
 }
 
 /// Delivers `read`'s status at once and after each wake whose status differs from the last one

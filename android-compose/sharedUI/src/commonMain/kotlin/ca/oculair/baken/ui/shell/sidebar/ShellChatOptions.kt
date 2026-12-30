@@ -57,7 +57,7 @@ data class ShellChatOptionsActions(
 )
 
 /** Test tags for the Chat options and Archived chats dialogs. */
-object ShellChatOptionsTags {
+internal object ShellChatOptionsTags {
     const val DIALOG = "shell-chat-options"
     const val REASONING = "shell-chat-options-reasoning"
     const val COMPACTIONS = "shell-chat-options-compactions"
@@ -83,7 +83,7 @@ object ShellChatOptionsTags {
  * dialog stays open.
  */
 @Composable
-fun ShellChatOptionsDialog(state: ShellChatOptionsState, actions: ShellChatOptionsActions, onDismiss: () -> Unit) {
+internal fun ShellChatOptionsDialog(state: ShellChatOptionsState, actions: ShellChatOptionsActions, onDismiss: () -> Unit) {
     val download = actions.onDownloadTranscript?.takeIf { state.canDownloadTranscript }
     val buttons = LettaPaneButtons(
         confirm = LettaPaneButton("Done", onDismiss),

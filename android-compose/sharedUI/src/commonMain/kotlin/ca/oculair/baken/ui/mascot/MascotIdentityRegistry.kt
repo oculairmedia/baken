@@ -125,7 +125,7 @@ fun rememberMascotRegistry(agents: List<Agent>): MascotIdentityRegistry {
 }
 
 /** Which host surface [Modifier.mascotGazeTarget] publishes into the registry. */
-enum class MascotGazeSurface {
+internal enum class MascotGazeSurface {
     INPUT,
     TIMELINE,
 }
@@ -137,7 +137,7 @@ enum class MascotGazeSurface {
  *.
  */
 @Composable
-fun Modifier.mascotGazeTarget(surface: MascotGazeSurface): Modifier {
+internal fun Modifier.mascotGazeTarget(surface: MascotGazeSurface): Modifier {
     val registry = LocalMascotRegistry.current
     val slot = when (surface) {
         MascotGazeSurface.INPUT -> registry.inputBounds

@@ -135,6 +135,7 @@ class ConversationRunRegistry {
 fun Map<String, ConversationRunState>.presenceByAgent(): Map<String, AgentPresence> =
     values.groupBy { it.agentId }.mapValues { (_, states) ->
         AgentPresence(
+            runningChats = states.filter { it.running }.associate { it.conversationId to it.phaseSinceEpochMs },
             activity = when {
                 states.any { it.phase == RunPhase.RESPONDING } -> AgentActivityKind.SPEAKING
                 states.any { it.phase == RunPhase.DELEGATING } -> AgentActivityKind.DELEGATING

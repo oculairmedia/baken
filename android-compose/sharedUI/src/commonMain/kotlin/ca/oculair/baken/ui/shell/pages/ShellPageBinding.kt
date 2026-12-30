@@ -108,7 +108,7 @@ fun rememberShellPageDeps(
  * the chat, the Providers page and the Settings page (one store, so a save on any is seen by all);
  * null where voice mode is not offered.
  */
-fun shellPageDeps(
+internal fun shellPageDeps(
     graph: SessionRepositoryGraph,
     controllers: ShellLibraryControllers,
     host: ShellPageHost,

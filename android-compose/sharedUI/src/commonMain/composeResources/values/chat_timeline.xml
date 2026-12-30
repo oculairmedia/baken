@@ -3,6 +3,7 @@
     <!-- letta-mobile-bglj6.1: the shared chat timeline's strings. Every name starts with timeline_. -->
 
     <!-- Content phases -->
+    <string name="timeline_loading_messages">Loading messages</string>
     <string name="timeline_error_title">Something went wrong</string>
     <string name="timeline_retry">Retry</string>
     <string name="timeline_welcome_greeting">Hi, I’m %1$s</string>

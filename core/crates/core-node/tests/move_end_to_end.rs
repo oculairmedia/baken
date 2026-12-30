@@ -33,6 +33,8 @@ use serde_json::Value;
 /// turn is in flight ([`FakeHost::begin_turn`]) `quiesce` waits for it to finish, up to its timeout.
 #[derive(Default)]
 struct FakeHost {
+    extra_patch: bool,
+    late_write: Mutex<Option<PathBuf>>,
     calls: Mutex<Vec<String>>,
     specs: Mutex<Vec<AgentRuntime>>,
     // Simulates a new turn starting after quiesce but before checkpoint.
@@ -123,7 +125,15 @@ impl RuntimeHost for FakeHost {
     fn info(&self) -> RuntimeInfo {
         RuntimeInfo {
             letta_code_version: Some("0.34.70".into()),
-            patch_ids: Some(vec!["lcp-memory-lf".into(), "lcp-model-profile".into()]),
+            patch_ids: Some(if self.extra_patch {
+                vec![
+                    "lcp-memory-lf".into(),
+                    "lcp-model-profile".into(),
+                    "lcp-new".into(),
+                ]
+            } else {
+                vec!["lcp-memory-lf".into(), "lcp-model-profile".into()]
+            }),
             patch_ids_sha256: None,
             patches_from_file: false,
             patches_applied: Some((2, 0)),
@@ -143,6 +153,9 @@ impl RuntimeHost for FakeHost {
     }
 
     async fn stop(&self, agent: &AgentId) -> Result<(), RuntimeError> {
+        if let Some(path) = self.late_write.lock().expect("late write").take() {
+            std::fs::write(path, b"late").expect("write after seal");
+        }
         self.note(format!("stop {}", agent.as_str()));
         Ok(())
     }
@@ -256,8 +269,8 @@ fn membership(policy: Option<core_proto::bcbor::Value>) -> (core_membership::OpI
     (constellation, ops)
 }
 
-struct TestNode {
-    node: Node<MemoryStore>,
+struct TestNode<S: Store + 'static = MemoryStore> {
+    node: Node<S>,
     host: Arc<FakeHost>,
     backend: PathBuf,
 }
@@ -281,10 +294,26 @@ async fn start_node(
     constellation: core_membership::OpId,
     ops: &[SignedOp],
 ) -> TestNode {
+    start_node_with_store(
+        n,
+        root,
+        network,
+        (constellation, ops),
+        Arc::new(MemoryStore::new()),
+    )
+    .await
+}
+
+async fn start_node_with_store<S: Store + 'static>(
+    n: u8,
+    root: &Path,
+    network: &InProcessNetwork,
+    (constellation, ops): (core_membership::OpId, &[SignedOp]),
+    store: Arc<S>,
+) -> TestNode<S> {
     let backend = root.join(format!("node{n}")).join("backend");
     let data = root.join(format!("node{n}")).join("data");
     std::fs::create_dir_all(&backend).expect("backend");
-    let store = Arc::new(MemoryStore::new());
     for (profile, handle) in [
         ("profile/main", "lmstudio/x-main"),
         ("profile/fast", "lmstudio/x-fast"),
@@ -307,7 +336,10 @@ async fn start_node(
     config.tick = Duration::from_millis(100);
     config.app_version = "0.0.0-test".into();
     let id = key(n).node_id();
-    let host = Arc::new(FakeHost::default());
+    let host = Arc::new(FakeHost {
+        extra_patch: backend.join("../extra-patch").exists(),
+        ..FakeHost::default()
+    });
     let carrier = Arc::new(network.carrier(VerifiedPeer::Node(id)));
     let node = Node::start(
         config,
@@ -671,6 +703,9 @@ mod catalog;
 
 #[path = "move_end_to_end/grants.rs"]
 mod grants;
+
+#[path = "move_end_to_end/narrow.rs"]
+mod narrow;
 
 #[path = "move_end_to_end/refusal.rs"]
 mod refusal;
@@ -1041,6 +1076,29 @@ async fn an_uncommitted_memory_edit_moves() {
     b.node.shutdown().await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_memory_refusal_reports_the_agent_and_remedy_to_the_caller() {
+    let temp = tempfile::tempdir().unwrap();
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let repo = layout::memfs_repo_of(&a.backend, agent.as_str()).unwrap();
+    let dir = layout::to_native(&a.backend, &repo);
+    std::fs::write(dir.join(".gitignore"), "local.md\n").unwrap();
+    std::fs::write(dir.join("local.md"), "memory").unwrap();
+    a.host.finish_turn();
+    let result = a.node.agent(&agent).move_to(b.node.id(), options).await;
+    let expected = format!(
+        "memory checkpoint for agent {}: ignored Markdown local.md; unignore it or force-add it before retrying",
+        agent.as_str()
+    );
+    assert!(
+        matches!(&result, Err(NodeError::MoveAborted { reason, detail, .. }) if reason == "checkpoint_failed" && detail == &[expected]),
+        "{result:?}"
+    );
+    assert_source_kept_ownership(&a, &b, &agent);
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 /// The target writes its open before installing, so no other node retries that epoch. An install
 /// that fails after the open stays pending, and a later tick rematerializes and finishes it.
 #[cfg(unix)]
@@ -1050,11 +1108,13 @@ async fn a_takeover_whose_install_fails_after_the_open_is_retried() {
     let temp = tempfile::tempdir().expect("tempdir");
     let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
     options.quiesce_timeout_ms = 10_000;
-    // A stale live repository the target cannot remove: preflight accepts it, install fails.
+    // A stale live repository the target cannot move aside, because its parent is read-only:
+    // preflight accepts it, install fails.
     let repo = layout::memfs_repo_of(&a.backend, agent.as_str()).expect("fixture memory");
-    let locked = layout::to_native(&b.backend, &repo).join("locked");
-    std::fs::create_dir_all(&locked).expect("stale repository");
-    std::fs::write(locked.join("stale"), b"stale").expect("stale file");
+    let live = layout::to_native(&b.backend, &repo);
+    std::fs::create_dir_all(&live).expect("stale repository");
+    std::fs::write(live.join("stale"), b"stale").expect("stale file");
+    let locked = live.parent().expect("memory parent").to_owned();
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).expect("lock");
     if std::fs::write(locked.join("probe"), b"").is_ok() {
         // Permission bits do not bind this user, so the install failure cannot be injected.
@@ -1077,14 +1137,28 @@ async fn a_takeover_whose_install_fails_after_the_open_is_retried() {
         !b.host.calls().iter().any(|call| call.starts_with("start")),
         "the failed install must not start the runtime"
     );
+    let rows = b.node.local_placements().expect("placements during retry");
+    assert!(rows[0].recovering);
+    assert_eq!(rows[0].gate, Some(Gate::Moving));
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("unlock");
     eventually("B to retry the install and start its runtime", || {
         b.host.calls().iter().any(|call| call.starts_with("start"))
     })
     .await;
     assert!(
-        !locked.exists(),
+        !live.join("stale").exists() && live.join(".git").is_dir(),
         "the retried install replaced the stale repository"
+    );
+    let kept = b
+        .node
+        .replication(&agent)
+        .expect("status")
+        .expect("log")
+        .late_write_folders;
+    assert!(
+        kept.iter()
+            .any(|dir| tree(Path::new(dir)).values().any(|bytes| bytes == b"stale")),
+        "the stale bytes were kept aside: {kept:?}"
     );
     let _ = moved.await.expect("join");
     a.node.shutdown().await;
@@ -1253,3 +1327,18 @@ async fn a_turn_in_flight_at_the_host_checkpoint_keeps_the_move_from_checkpointi
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+#[path = "move_end_to_end/late.rs"]
+mod late;
+
+#[path = "move_end_to_end/placement.rs"]
+mod placement;
+
+#[path = "move_end_to_end/move_request.rs"]
+mod move_request;
+
+#[path = "move_end_to_end/drain.rs"]
+mod drain;
+
+#[path = "move_end_to_end/drain_removal.rs"]
+mod drain_removal;

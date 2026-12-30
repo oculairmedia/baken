@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve CyclesPage schema. */
 @Serializable
-data class CyclesPage(
+internal data class CyclesPage(
     val items: List<Cycle>,
     @SerialName("has_more")
     val hasMore: Boolean,

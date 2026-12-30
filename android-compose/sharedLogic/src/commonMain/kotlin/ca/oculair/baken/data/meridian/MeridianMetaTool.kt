@@ -25,7 +25,7 @@ import kotlinx.serialization.json.putJsonObject
  * A command that succeeds answers its stdout: a tool's result byte for byte, or help text. One that
  * fails answers [ExternalToolResult.Error] with the structured error JSON, and the hint after it.
  */
-class MeridianMetaTool(private val router: () -> MeridianCommandRouter) : HostExternalTool {
+internal class MeridianMetaTool(private val router: () -> MeridianCommandRouter) : HostExternalTool {
     override val name: String = MeridianCommandCatalog.META_TOOL_NAME
     override val description: String = DESCRIPTION
     override val inputSchema: JsonObject = SCHEMA

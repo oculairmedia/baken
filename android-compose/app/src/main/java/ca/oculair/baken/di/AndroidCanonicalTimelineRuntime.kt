@@ -36,7 +36,7 @@ class AndroidCanonicalTimelineRuntimeFactory(
             storage,
             ownerScope,
             writers,
-            feedTransport = graph.channelTransport,
+            feedTransport = ca.oculair.baken.data.feed.channel.sessionFeedTransport(graph.channelTransport, graph.activeTurns),
         )
     }
 }
@@ -68,7 +68,8 @@ class AndroidCanonicalTimelineRuntime(
 
     /** Claims the scope for the canonical ledger; a scope it has never seen starts empty and pages from the server. */
     private suspend fun resume(scope: TimelineScope): CanonicalTimelineCoordinator = mutex.withLock {
-        check(!retired && graphScope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true && scope.backendId == backendId) { "Stale canonical backend generation" }
+        val active = graphScope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true
+        check(!retired && active && scope.backendId == backendId) { "Stale canonical backend generation" }
         bindings[scope]?.let { return@withLock it }
         // A scope never opened (or left mid-migration by an older build) is claimed without a copy.
         val lease = authority.claimCanonical(scope).also { authority.withLease(it) { } }

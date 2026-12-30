@@ -83,7 +83,7 @@ internal val LocalHomeLane = compositionLocalOf { HomeViews.Default }
  * Entering this page requests fresh aggregates once per composition lifetime; Retry is shown for a backend error.
  */
 @Composable
-fun HomePage(
+internal fun HomePage(
     state: HomePageState,
     callbacks: HomePageCallbacks,
     modifier: Modifier = Modifier,
@@ -155,6 +155,7 @@ data class HomePageNavigation(
  */
 @Immutable
 data class HomePageOptions(
+    val runningPane: @Composable (() -> Unit, @Composable () -> Unit) -> Unit = { _, content -> content() },
     val showTitle: Boolean = true,
     val showSearch: Boolean = true,
     val touch: Boolean = false,
@@ -191,7 +192,8 @@ internal class HomePageScope(
     val hasCompactHeader: Boolean
         get() = drawsHeaderControls || state.stats.error != null
 
-    /** Anything the header row would draw: the title, search, or actions the host supplied (kept even when the greeting replaces the title). */
+    /** Anything the header row would draw: the title, search, or actions the host supplied (kept even when
+     * the greeting replaces the title). */
     private val drawsHeaderControls: Boolean
         get() = showsTitle || options.showSearch || options.headerActions != null
 

@@ -103,6 +103,7 @@ pub(crate) struct PendingClaim {
 /// One node's in-memory state for one agent (lost on a crash).
 #[derive(Debug, Default)]
 pub(crate) struct AgentState {
+    pub(crate) transfer: Option<core_placement::wire::MoveId>,
     pub(crate) source: Option<(NodeId, MoveSource)>,
     pub(crate) pending_commit: Option<core_log::Pos>,
     pub(crate) moving: bool,

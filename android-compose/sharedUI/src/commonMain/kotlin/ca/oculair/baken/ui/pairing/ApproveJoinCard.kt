@@ -34,7 +34,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
  * on screen before anything can be approved.
  */
 @Composable
-fun ApproveJoinCard(state: PhoneApproveState, actions: ApproveJoinActions, modifier: Modifier = Modifier) {
+internal fun ApproveJoinCard(state: PhoneApproveState, actions: ApproveJoinActions, modifier: Modifier = Modifier) {
     JoinCard(modifier.fillMaxWidth().testTag(JoinTags.APPROVE_CARD)) {
         when (state) {
             is PhoneApproveState.Scanned -> Busy(JoinStrings.APPROVE_CONTACTING, actions.onCancel)

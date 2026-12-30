@@ -24,6 +24,14 @@ use crate::layout::{self, PathClass, classify};
 
 mod durability;
 
+/// Flush a recovery directory with the same platform barrier as installation.
+///
+/// # Errors
+/// Returns the platform open or sync error.
+pub fn sync_directory(path: &Path) -> std::io::Result<()> {
+    durability::sync(path)
+}
+
 /// A materialized store, read back from disk.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Materialized {
@@ -400,6 +408,143 @@ fn install_with_sync(
     materialized: &Materialized,
     mut sync: impl FnMut(&Path) -> io::Result<()>,
 ) -> Result<(), ProjectionError> {
+    install_using(
+        (staging, live),
+        materialized,
+        &mut sync,
+        |_, from, to, barrier| {
+            if from.is_dir() && to.exists() {
+                std::fs::remove_dir_all(to).map_err(|e| ProjectionError::io(to, &e))?;
+            }
+            move_path(from, to, barrier)
+        },
+    )
+}
+
+/// Windows cannot flush a read-only file through a newly opened handle.
+/// Retire the complete destination instead of refreshing individual objects.
+///
+/// # Errors
+/// Returns an error if the destination cannot be enumerated.
+pub fn needs_republication(path: &Path) -> io::Result<bool> {
+    if cfg!(windows) {
+        for entry in WalkDir::new(path).follow_root_links(false) {
+            let entry = entry.map_err(io::Error::other)?;
+            if entry.file_type().is_file()
+                && entry
+                    .metadata()
+                    .map_err(io::Error::other)?
+                    .permissions()
+                    .readonly()
+            {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Retire each live destination immediately before exclusive publication.
+/// Return false from `retire` to keep an already canonical destination.
+///
+/// # Errors
+/// Any failure leaves recovery to the caller's durable install intent.
+pub fn install_preserving(
+    staging: &Path,
+    live: &Path,
+    materialized: &Materialized,
+    mut retire: impl FnMut(&str, &Path) -> io::Result<bool>,
+) -> Result<(), ProjectionError> {
+    install_using(
+        (staging, live),
+        materialized,
+        durability::sync,
+        |relative, from, to, barrier| {
+            let publish = retire(relative, to).map_err(|e| ProjectionError::io(to, &e))?;
+            if !publish {
+                return durability::sync_kept(to);
+            }
+            publish_destination(from, to, barrier.requires_copy(from))
+                .map_err(|e| ProjectionError::io(to, &e))
+        },
+    )
+}
+
+fn publish_destination(from: &Path, to: &Path, copy: bool) -> io::Result<()> {
+    if from.is_dir() {
+        return publish_repository_exclusive(from, to, copy);
+    }
+    if copy {
+        copy_exclusive(from, to)
+    } else {
+        publish_exclusive(from, to)
+    }
+}
+
+fn publish_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    if std::fs::hard_link(from, to).is_ok() {
+        return Ok(());
+    }
+    copy_exclusive(from, to)
+}
+
+fn copy_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let dir = crate::native::directory(parent)?;
+    let dest = dir.join(to.file_name().ok_or(io::ErrorKind::InvalidInput)?);
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    let mut file = File::open(from)?;
+    let meta = file.metadata()?;
+    if io::copy(&mut file, tmp.as_file_mut())? != meta.len() {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
+    tmp.as_file().sync_all()?;
+    // Windows persist resets attributes. Retain the writable handle through
+    // permission restoration and the final data/metadata barrier.
+    let published = tmp.persist_noclobber(dest).map_err(|e| e.error)?;
+    published.set_permissions(meta.permissions())?;
+    published.sync_all()
+}
+
+fn publish_repository_exclusive(from: &Path, to: &Path, copy: bool) -> io::Result<()> {
+    if to.try_exists()? {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    if !copy {
+        match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(error) if error.kind() != io::ErrorKind::CrossesDevices => return Err(error),
+            Err(_) => {}
+        }
+    }
+    let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let private = tempfile::tempdir_in(crate::native::directory(parent)?)?;
+    let staged = private.path().join("repository");
+    copy_repository(from, &staged)?;
+    std::fs::rename(staged, to)
+}
+
+fn copy_repository(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::create_dir(to)?;
+    for child in std::fs::read_dir(from)? {
+        let child = child?;
+        let dest = to.join(child.file_name());
+        if child.file_type()?.is_dir() {
+            copy_repository(&child.path(), &dest)?;
+        } else {
+            copy_exclusive(&child.path(), &dest)?;
+        }
+    }
+    sync_directory(to)
+}
+
+fn install_using(
+    roots: (&Path, &Path),
+    materialized: &Materialized,
+    mut sync: impl FnMut(&Path) -> io::Result<()>,
+    mut publish: impl FnMut(&str, &Path, &Path, &durability::Barrier) -> Result<(), ProjectionError>,
+) -> Result<(), ProjectionError> {
+    let (staging, live) = roots;
     let blocked = materialized.install_conflicts(staging, live)?;
     if !blocked.is_empty() {
         return Err(ProjectionError::PathConflict(blocked));
@@ -408,10 +553,8 @@ fn install_with_sync(
     for entry in &materialized.manifest {
         let from = layout::to_native(staging, &entry.path);
         let to = layout::to_native(live, &entry.path);
-        if let Some(parent) = to.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
-        }
-        move_path(&from, &to, &barrier)?;
+        prepare_install_parent(&to)?;
+        publish(&entry.path, &from, &to, &barrier)?;
         if layout::is_transcript(&entry.path) {
             restore_transcript_manifest(&to).map_err(|error| ProjectionError::io(&to, &error))?;
         }
@@ -419,15 +562,17 @@ fn install_with_sync(
     for repo in &materialized.repos {
         let from = layout::to_native(staging, repo);
         let to = layout::to_native(live, repo);
-        if to.exists() {
-            std::fs::remove_dir_all(&to).map_err(|e| ProjectionError::io(&to, &e))?;
-        }
-        if let Some(parent) = to.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
-        }
-        move_path(&from, &to, &barrier)?;
+        prepare_install_parent(&to)?;
+        publish(repo, &from, &to, &barrier)?;
     }
     barrier.finish(sync)
+}
+
+fn prepare_install_parent(to: &Path) -> Result<(), ProjectionError> {
+    if let Some(parent) = to.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
+    }
+    Ok(())
 }
 
 /// The pinned runtime treats a nonempty transcript without its format marker as legacy.
@@ -473,10 +618,12 @@ fn publish_marker(
     write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     let dir = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+    let dir = crate::native::directory(dir)?;
+    let destination = dir.join(path.file_name().ok_or(io::ErrorKind::InvalidInput)?);
     let mut temporary = tempfile::NamedTempFile::new_in(dir)?;
     write(temporary.as_file_mut())?;
     temporary.as_file().sync_all()?;
-    match temporary.persist_noclobber(path) {
+    match temporary.persist_noclobber(destination) {
         Ok(_) => Ok(()),
         Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {
             if durability::marker_exists(path)? {
@@ -541,6 +688,7 @@ fn publish_copy(
     let mut source = File::open(from)?;
     let expected = source.metadata()?;
     let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let parent = crate::native::directory(parent)?;
     // On Windows, tempfile marks a new file temporary and persist resets its read-only bit.
     // Use an ordinary exclusive handle there so rename preserves the staged permissions.
     #[cfg(windows)]
@@ -725,5 +873,20 @@ mod copy_tests {
         );
         fs::set_permissions(from, writable.clone()).expect("allow source cleanup");
         fs::set_permissions(to, writable).expect("allow target cleanup");
+    }
+}
+
+#[cfg(test)]
+mod displacement_tests {
+    use super::*;
+    #[test]
+    fn publication_never_replaces_a_recreated_path() {
+        let temp = tempfile::tempdir().expect("temp");
+        let source = temp.path().join("stage");
+        let destination = temp.path().join("live");
+        std::fs::write(&source, b"canonical").expect("stage");
+        std::fs::write(&destination, b"late").expect("late");
+        assert!(publish_exclusive(&source, &destination).is_err());
+        assert_eq!(std::fs::read(destination).expect("read"), b"late");
     }
 }

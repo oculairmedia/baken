@@ -10,14 +10,14 @@ package ca.oculair.baken.data.context.estimate
  * behind this interface without touching the estimator; the calibration to the provider total
  * keeps the rows summing to the exact figure either way.
  */
-fun interface TokenEstimator {
+internal fun interface TokenEstimator {
     fun tokensForChars(chars: Long): Int
 }
 
-fun TokenEstimator.tokens(text: String): Int = tokensForChars(text.length.toLong())
+internal fun TokenEstimator.tokens(text: String): Int = tokensForChars(text.length.toLong())
 
 /** letta-code's `Math.ceil(chars / 4)`. */
-object CharsPerToken : TokenEstimator {
+internal object CharsPerToken : TokenEstimator {
     private const val CHARS_PER_TOKEN = 4L
 
     override fun tokensForChars(chars: Long): Int {

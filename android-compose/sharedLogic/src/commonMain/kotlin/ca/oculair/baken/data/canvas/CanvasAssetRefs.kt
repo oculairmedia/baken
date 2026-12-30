@@ -6,7 +6,7 @@ package ca.oculair.baken.data.canvas
  * found the same way, and a string that only looks like one is harmless - an app sends an asset
  * only when it holds bytes under that ref.
  */
-object CanvasAssetRefs {
+internal object CanvasAssetRefs {
     private val REF = Regex("sha256:[a-f0-9]{64}")
 
     fun of(op: CanvasOp): Set<String> = buildSet { collect(op) }

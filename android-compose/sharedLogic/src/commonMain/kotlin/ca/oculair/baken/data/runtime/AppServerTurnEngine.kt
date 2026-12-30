@@ -185,6 +185,14 @@ class AppServerTurnEngine(
     /** The saved default cwd a conversation with no working directory yet starts in. */
     private val agentDefaults: AgentDefaultsRepository? = null,
 ) : TurnEngine {
+    internal suspend fun refreshDisplayedTurn(runtime: AppServerRuntimeScope) {
+        // Omitted recovery defaults to true upstream and may continue an approval without a user action.
+        val sync = AppServerCommand.Sync(
+            runtime, requestIdFactory(), recoverApprovals = false, forceDeviceStatus = false, resumeInterruptedTurn = false,
+        )
+        check(client.sync(sync).success) { "Turn refresh failed" }
+    }
+
     internal val approvalSender = ApprovalResponseSender(client, approvalDecisionCache, requestIdFactory)
 
     /**
@@ -207,6 +215,7 @@ class AppServerTurnEngine(
     /** P-63 refusal for new local input, evaluated under the turn lease. */
     internal var placementRefusal: suspend (String) -> JsonObject? = { null }
 
+    internal val hostActivity = ca.oculair.baken.data.transport.appserver.observation.HostActivity()
     private val inboundSource = TurnInboundSource(client, eventRouter)
     internal val deviceState = DeviceStateChanger(client, inboundSource)
 
@@ -643,10 +652,9 @@ class AppServerTurnEngine(
         // letta-mobile-qygvv.2: an idle loop status after this reads as Cancelled, not Completed.
         val slot = leases.peek(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
         val owner = slot?.lease
-        slot?.markAbortRequested()
         queueHygiene.noteAbortRequested(runtime)
         val command = AppServerCommand.AbortMessage(runtime, requestId = requestIdFactory(), runId = runId)
-        val response = client.abort(command)
+        val response = slot?.sendAbort(command, owner?.token) ?: client.abort(command)
         if (owner != null) {
             val relay = relayListeners.value[owner.token]
             if (relay != null && owner.stillOwnsAbort(slot, runId, connectionGenerationProvider())) {
@@ -663,6 +671,19 @@ class AppServerTurnEngine(
         // gates (which also hold off the idle watchdog) must not outlive it.
         if (response.success && response.aborted) approvals.clearKey(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
         return response
+    }
+
+    private suspend fun TurnLeaseSlot.sendAbort(
+        command: AppServerCommand.AbortMessage,
+        token: Long?,
+    ): AppServerInboundFrame.AbortMessageResponse {
+        if (token == null || !beginAbort(token)) return client.abort(command)
+        var confirmed = false
+        return try {
+            client.abort(command).also { confirmed = it.success && it.aborted }
+        } finally {
+            boundaryGate.finishAbort(token, confirmed)
+        }
     }
 
     /**

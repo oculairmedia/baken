@@ -1,20 +1,12 @@
 package ca.oculair.baken.data.controller.node.iroh
 
-import ca.oculair.baken.data.model.AgentId
-import ca.oculair.baken.data.model.ConversationId as ModelConversationId
+import ca.oculair.baken.data.transport.appserver.AppServerProtocol
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
-import ca.oculair.baken.runtime.BackendId
-import ca.oculair.baken.runtime.ConversationId
-import ca.oculair.baken.runtime.RunId
-import ca.oculair.baken.runtime.RuntimeEventDraft
-import ca.oculair.baken.runtime.RuntimeEventPayload
-import ca.oculair.baken.runtime.RuntimeEventSource
-import ca.oculair.baken.runtime.RuntimeId
-import ca.oculair.baken.runtime.RuntimeRunStatus
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -25,7 +17,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
@@ -45,23 +36,16 @@ class LoopStatusReplayTest {
     fun aViewerJoiningMidTurnLearnsTheRunningTurnAndOneJoiningAfterItDoesNot() = runTest {
         val host = NodeTurnHost.childOf(backgroundScope)
         val connections = ConnectionRegistry()
-        connections.addViewerJoinedListener { conversationId, viewer -> host.replayLoopStatus(ModelConversationId(conversationId), viewer) }
-        val phone = FakePhoneLink(runtime, CLIENT_MESSAGE_ID, requestId = "req-1", writeScope = backgroundScope)
-        phone.protocol.onHost(host)
-        val release = CompletableDeferred<Unit>()
-        val controller = controllerRunning {
-            flow {
-                emit(draft(RuntimeEventPayload.RunLifecycleChanged(status = RuntimeRunStatus.Running)))
-                release.await()
-                emit(draft(RuntimeEventPayload.RunLifecycleChanged(status = RuntimeRunStatus.Completed, reason = "end_turn")))
-            }
-        }
-        val relay = launch { phone.relay(controller, turnCommandFor(runtime, CLIENT_MESSAGE_ID)) }
-        runCurrent()
+        connections.lifecycle = host.lifecycle
+        val delivery = TurnFanoutDelivery(viewersFor = connections::viewersFor)
+        val working = """{"status":"PROCESSING_API_RESPONSE","turn_id":"T","active_run_ids":["$RUN"],
+            "client_message_ids_by_run_id":{"$RUN":["$CLIENT_MESSAGE_ID"]}}"""
+        host.lifecycle.apply(runtime, status(working, 1), delivery)
 
         val midTurn = RecordingViewer("laptop")
         connections.register(runtime.conversationId, connections.claim(midTurn))
 
+        runCurrent()
         val replayed = midTurn.frames.singleOrNull() ?: fail("a viewer joining mid-turn gets the loop status: ${midTurn.frames}")
         val frame = Json.parseToJsonElement(replayed).jsonObject
         assertEquals("update_loop_status", frame["type"]?.jsonPrimitive?.content)
@@ -72,12 +56,51 @@ class LoopStatusReplayTest {
             (loopStatus.getValue("client_message_ids_by_run_id").jsonObject.getValue(RUN) as JsonArray).map { it.jsonPrimitive.content },
         )
 
-        release.complete(Unit)
-        relay.join()
+        host.lifecycle.apply(runtime, status("""{"status":"WAITING_ON_INPUT"}""", 2), delivery)
         runCurrent()
         val afterTurn = RecordingViewer("tablet")
         connections.register(runtime.conversationId, connections.claim(afterTurn))
-        assertTrue(afterTurn.frames.isEmpty(), "a finished turn is not replayed: ${afterTurn.frames}")
+        runCurrent()
+        val snapshot = Json.parseToJsonElement(afterTurn.frames.single()).jsonObject.getValue("loop_status").jsonObject
+        assertEquals("WAITING_ON_INPUT", snapshot.getValue("status").jsonPrimitive.content)
+    }
+
+    @Test
+    fun clientRelayReplaysCurrentServerLeaseBeforeDeltas() = runTest {
+        val phone = FakePhoneLink(runtime, CLIENT_MESSAGE_ID, "request", backgroundScope)
+        val connections = ConnectionRegistry().apply { lifecycle = phone.host.lifecycle }
+        val upstream = MutableSharedFlow<ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame>()
+        val done = CompletableDeferred<Unit>()
+        val controller = controllerRunning(upstream) { flow { done.await() } }
+        val relay = launch { phone.relay(controller, turnCommandFor(runtime, CLIENT_MESSAGE_ID)) }
+        runCurrent()
+        upstream.emit(status("""{"status":"PROCESSING_API_RESPONSE","turn_id":"T"}""", 1))
+        runCurrent()
+        val viewer = RecordingViewer("viewer")
+        connections.register(runtime.conversationId, connections.claim(viewer))
+        runCurrent()
+        val frame = Json.parseToJsonElement(viewer.frames.single()).jsonObject
+        assertEquals("T", frame.getValue("loop_status").jsonObject.getValue("turn_id").jsonPrimitive.content)
+        done.complete(Unit)
+        relay.join()
+    }
+
+    @Test
+    fun unresolvedJoinGetsUnknownBeforeItsStatus() = runTest {
+        val host = NodeTurnHost.childOf(backgroundScope)
+        val connections = ConnectionRegistry().apply { lifecycle = host.lifecycle }
+        val viewer = RecordingViewer("new")
+        val delivery = TurnFanoutDelivery(viewersFor = connections::viewersFor)
+        var attempts = 0
+        host.lifecycle.owner = { if (attempts++ == 0) null else runtime.agentId }
+        host.lifecycle.requestSync = { scope ->
+            host.lifecycle.apply(scope, status("""{"status":"PROCESSING_API_RESPONSE","turn_id":"U"}""", 1), delivery)
+        }
+        connections.register(runtime.conversationId, connections.claim(viewer))
+        runCurrent()
+        assertEquals(listOf("UNKNOWN", "PROCESSING_API_RESPONSE"), viewer.frames.map {
+            Json.parseToJsonElement(it).jsonObject.getValue("loop_status").jsonObject.getValue("status").jsonPrimitive.content
+        })
     }
 
     private companion object {
@@ -85,14 +108,9 @@ class LoopStatusReplayTest {
         const val RUN = "local-run-205"
         val runtime = AppServerRuntimeScope("agent-1", "local-conv-95806427")
 
-        fun draft(payload: RuntimeEventPayload) = RuntimeEventDraft(
-            backendId = BackendId("iroh-node-server"),
-            runtimeId = RuntimeId("iroh-node:${runtime.agentId}:${runtime.conversationId}"),
-            agentId = AgentId(runtime.agentId),
-            conversationId = ConversationId(runtime.conversationId),
-            runId = RunId(RUN),
-            source = RuntimeEventSource.RemoteLetta,
-            payload = payload,
+        fun status(loop: String, seq: Long) = AppServerProtocol.decodeFrame(
+            """{"type":"update_loop_status","event_seq":$seq,"emitted_at":"now","idempotency_key":"$seq",
+                "runtime":{"agent_id":"${runtime.agentId}","conversation_id":"${runtime.conversationId}"},"loop_status":$loop}""",
         )
     }
 }

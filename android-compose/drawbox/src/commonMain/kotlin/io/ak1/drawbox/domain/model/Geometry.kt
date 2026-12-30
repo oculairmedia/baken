@@ -59,7 +59,7 @@ private fun lineArrowBounds(shape: Element.Shape): Rect {
  * through [Element.Shape.bend], or a cubic leaving and arriving along its two end handles.
  * Rendering, hit testing, bounds and export all read this, so they cannot disagree.
  */
-sealed interface LinePath {
+internal sealed interface LinePath {
     val start: Offset
     val end: Offset
 
@@ -114,7 +114,7 @@ sealed interface LinePath {
 }
 
 /** This line or arrow's [LinePath]. Needs at least two points. */
-fun Element.Shape.linePath(): LinePath {
+internal fun Element.Shape.linePath(): LinePath {
     val start = points[0]
     val end = points.last()
     val out = startHandle
@@ -149,7 +149,7 @@ fun smoothConnectorHandles(
 private const val HANDLE_REACH = 0.45f
 
 /** Quadratic-bezier control point for a curved [ShapeType.LINE] / [ShapeType.ARROW]. */
-fun Element.Shape.controlPoint(): Offset {
+private fun Element.Shape.controlPoint(): Offset {
     val start = points[0]
     val end = points.last()
     val mid = Offset((start.x + end.x) * 0.5f, (start.y + end.y) * 0.5f)
@@ -157,7 +157,7 @@ fun Element.Shape.controlPoint(): Offset {
 }
 
 /** World-space point on the curve at t = 0.5 — the spot where the bend handle sits. */
-fun Element.Shape.bezierMidpoint(): Offset = linePath().pointAt(0.5f)
+internal fun Element.Shape.bezierMidpoint(): Offset = linePath().pointAt(0.5f)
 
 /**
  * World-space attachment point for an arrow connector binding to this shape.
@@ -258,7 +258,7 @@ private fun triangleSideMidpoint(bounds: Rect, target: Offset): Offset {
  * Note: this slides along the outline. For connector binding, prefer
  * [connectorAnchor] which snaps to side midpoints and respects rotation.
  */
-fun Element.Shape.boundaryPointToward(target: Offset): Offset {
+internal fun Element.Shape.boundaryPointToward(target: Offset): Offset {
     val b = bounds()
     val center = b.center
     return when (shapeType) {

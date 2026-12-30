@@ -1,8 +1,14 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.LocalBarTravel
+import androidx.compose.ui.unit.offset
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarPlacement
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarLeading
+import ca.oculair.baken.ui.chat.surface.composer.chatbar.BarSurface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -11,7 +17,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.ui.chat.surface.LocalChatLaneBounds
 import ca.oculair.baken.ui.chat.surface.LANE_CARD
 import ca.oculair.baken.ui.chat.surface.LANE_ABOVE_CARD
@@ -26,7 +32,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.foundation.layout.Box
 import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
 import ca.oculair.baken.ui.chat.QueuedSendActions
 import ca.oculair.baken.ui.chat.QueuedSendsPanel
@@ -42,6 +47,8 @@ import ca.oculair.baken.ui.chat.surface.liftAboveKeyboard
 import ca.oculair.baken.ui.chat.surface.touchStyle
 import ca.oculair.baken.ui.a11y.AccessibilityTraversal
 import ca.oculair.baken.ui.a11y.accessibilityTraversal
+import ca.oculair.baken.ui.host.PaneWindowClass
+import ca.oculair.baken.ui.host.currentPaneWindowClass
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /**
@@ -57,7 +64,8 @@ internal data class ComposerInputs(
     val host: ChatSurfaceHost = ChatSurfaceHost(),
     val platform: ChatSurfacePlatform = ChatSurfacePlatform.Default,
     val mode: ChatSurfaceMode = ChatSurfaceMode.FullScreen,
-    val inChat: Boolean = false,
+    val inChat: Boolean = true,
+    val stop: ChatStop? = null,
     val onIntent: (ChatSurfaceIntent) -> Unit = {},
 )
 
@@ -70,15 +78,57 @@ internal data class ComposerInputs(
  * (and the floating panel) it is the page's composer, where swipe-up on the prompt card raises
  * [ChatSurfaceIntent.OpenCanvas].
  */
+/**
+ * The one choice between the two bars. With room, a pointer host has the bar that floats, round on all four corners, with
+ * the agent beside it. In a window as narrow as the compact shell, and on Touch at any width, it is the phone's bar in
+ * every respect: attached to the bottom, the agent above it while it works, the canvas in the "+" sheet. Only what the
+ * input device itself decides (the soft keyboard, Enter) stays with [touchStyle].
+ */
+@Composable
+internal fun mobileBar(): Boolean = touchStyle() || currentPaneWindowClass() == PaneWindowClass.Compact
+
+@Composable
+internal fun barPlacement(mini: MinimisedBarLayout?, dock: Boolean) = when {
+    mini != null -> BarPlacement.Minimised
+    dock -> BarPlacement.Card
+    mobileBar() -> BarPlacement.Flush
+    else -> BarPlacement.Floating
+}
+
+@Composable
+private fun barLeading(back: Boolean, canvas: Boolean) = when {
+    back -> BarLeading.Back
+    canvas && !mobileBar() -> BarLeading.Canvas
+    else -> BarLeading.None
+}
+
+@Composable
+internal fun ComposerInputs.barSurface(): BarSurface {
+    val mini = LocalMinimisedBarLayout.current
+    val dock = mode == ChatSurfaceMode.Docked
+    val canvas = inChat && mode == ChatSurfaceMode.FullScreen && host.openCanvas != null
+    val placement = barPlacement(mini, dock)
+    val leading = barLeading(dock || mini != null, canvas)
+    return BarSurface(
+        placement, leading,
+        permissionMode = inChat && !dock,
+        workingDirectory = inChat && !dock && capabilities.workingDirectory,
+        sendOnly = !inChat,
+        canvas = canvas,
+        placeholder = composer.placeholder,
+        fieldHeight = mini?.fieldHeight,
+    )
+}
+
 @Composable
 internal fun ChatComposerPanel(inputs: ComposerInputs, modifier: Modifier = Modifier) {
     LocalRecompositionProbe.current?.invoke(PROBE_COMPOSER)
     val composer = inputs.composer
     val uiState = inputs.uiState
     val actions = inputs.actions
-    val mode = inputs.mode
-    val decisions = remember(composer, uiState.isStreaming, uiState.isCancellingRun) {
-        ComposerDecisions.of(composer, uiState)
+    val surface = inputs.barSurface()
+    val decisions = remember(composer, uiState.isStreaming, uiState.isCancellingRun, inputs.stop) {
+        ComposerDecisions.of(composer, uiState, inputs.stop)
     }
     val model = ComposerModel(
         composer = composer,
@@ -87,46 +137,14 @@ internal fun ChatComposerPanel(inputs: ComposerInputs, modifier: Modifier = Modi
         capabilities = inputs.capabilities,
         host = inputs.host,
         platform = inputs.platform,
-        mode = mode,
+        surface = surface,
         onIntent = inputs.onIntent,
         decisions = decisions,
-        dynamicBar = inputs.inChat && mode != ChatSurfaceMode.Docked,
     )
     val images = rememberComposerImages(composer, actions, modifier)
     val parts = remember { mutableStateMapOf<String, Rect>() }
-    PublishLaneBounds(parts, enabled = mode != ChatSurfaceMode.Docked)
-    if (model.dynamicBar || touchStyle()) {
-        TouchComposerPanel(model, images.attach, images.modifier.measuredAs(parts, PART_COMPOSER), parts)
-        return
-    }
-    Column(
-        modifier = images.modifier
-            .measuredAs(parts, PART_COMPOSER)
-            .fillMaxWidth()
-            .accessibilityTraversal(AccessibilityTraversal.COMPOSER)
-            .liftAboveKeyboard()
-            // Docked, the bar sits in the panel's corner: the same inset on the sides and the bottom.
-            .padding(
-                start = LettaDimens.Space.lg,
-                end = LettaDimens.Space.lg,
-                top = LettaDimens.Space.sm,
-                bottom = if (mode == ChatSurfaceMode.Docked) LettaDimens.Space.lg else LettaDimens.Space.sm,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
-    ) {
-        ComposerAboveCard(model, parts)
-        // The compact dock carries only the error; the context warning is chrome of the full page.
-        val statuses = composerStatuses(model, withContextWarning = mode != ChatSurfaceMode.Docked)
-        if (mode == ChatSurfaceMode.Docked) {
-            VoiceCardDock(model.uiState) { DockedComposerBar(model, images.attach, statuses) }
-        } else {
-            Box(Modifier.measuredAs(parts, PART_CARD)) {
-                ComposerCompanionRow(model) { VoiceCardDock(model.uiState) { ComposerPromptCard(model, images.attach, statuses) } }
-            }
-            ComposerUnderCardLine(model)
-        }
-    }
+    PublishLaneBounds(parts, enabled = !surface.backToChat)
+    ComposerPanel(model, images.attach, images.modifier.measuredAs(parts, PART_COMPOSER), parts)
 }
 
 private data class ComposerImages(val attach: () -> Unit, val modifier: Modifier)
@@ -160,14 +178,21 @@ private fun rememberComposerImages(
  * across the whole width. On the canvas the bar leads with a chevron back up to the chat.
  */
 @Composable
-private fun chatBarBounds(model: ComposerModel): Modifier {
-    if (!model.dynamicBar) return Modifier
-    return Modifier.widthIn(max = ChatColumnMaxWidth)
-        .then(if (touchStyle()) Modifier else Modifier.testTag(ComposerTestTags.CARD))
+private fun barBounds(surface: BarSurface): Modifier {
+    val travel = LocalBarTravel.current
+    val wide = barPlacement(null, false) == BarPlacement.Floating
+    return Modifier.layout { measurable, constraints ->
+        val page = travel?.invoke() ?: if (surface.backToChat) 0f else 1f
+        val dock = if (surface.resizeHandles) 0 else (LettaDimens.Space.md * (1f - page)).roundToPx()
+        val bottom = dock + if (wide) (LettaDimens.Space.lg * page).roundToPx() else 0
+        val bar = measurable.measure(constraints.offset(-2 * dock, -bottom))
+        layout(bar.width + 2 * dock, bar.height + bottom) { bar.placeRelative(dock, 0) }
+    }
 }
 
 @Composable
-private fun TouchComposerPanel(model: ComposerModel, attachImage: () -> Unit, modifier: Modifier, parts: SnapshotStateMap<String, Rect>) {
+private fun ComposerPanel(model: ComposerModel, attachImage: () -> Unit, modifier: Modifier, parts: SnapshotStateMap<String, Rect>) {
+    val surface = model.surface
     Column(
         modifier = modifier.fillMaxWidth().accessibilityTraversal(AccessibilityTraversal.COMPOSER).liftAboveKeyboard(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -179,59 +204,28 @@ private fun TouchComposerPanel(model: ComposerModel, attachImage: () -> Unit, mo
         ) {
             ComposerAboveCard(model, parts)
         }
-        if (model.mode != ChatSurfaceMode.Docked) TouchCompanionSlot(model)
-        TouchComposerBar(
-            model = model,
-            onAttachImage = attachImage,
-            modifier = chatBarBounds(model).measuredAs(parts, PART_CARD),
-            leading = if (model.mode == ChatSurfaceMode.Docked) {
-                { TouchOpenChatButton(onOpen = { model.onIntent(ChatSurfaceIntent.Expand) }) }
-            } else {
-                null
-            },
-        )
+        if (mobileBar() && !surface.sendOnly) {
+            Box(Modifier.pageContribution(surface)) { TouchCompanionSlot(model) }
+        }
+        ComposerCompanionRow(model) {
+            ChatBar(model, attachImage, barBounds(surface).measuredAs(parts, PART_CARD))
+        }
     }
 }
 
-/**
- * The line directly under the full page's card: the permission mode, then the keyboard hint and the
- * context indicator where the platform shows the hint. Nothing when it would hold neither.
- */
-@Composable
-private fun ComposerUnderCardLine(model: ComposerModel) {
-    val permission = model.composer.permissionMode
-    val hints = model.platform.showKeyboardHints
-    if (permission == null && !hints) return
-    // The mode takes its own width first (ellipsized if the line is narrower); the hint gives way.
-    val leading: (@Composable RowScope.() -> Unit)? = if (permission == null) {
-        null
-    } else {
-        { ComposerPermissionModeLine(permission, model.actions::setPermissionMode) }
-    }
-    ComposerHintRow(
-        visible = hints && composerHintVisible(model.composer),
-        contextUsage = model.composer.contextUsage.takeIf { model.contextInHintFooter },
-        showHint = hints,
-        leading = leading,
-    )
-}
-
-/**
- * What stacks above the prompt: voice mode's notices, the working directory, suggestions, the queue.
- * The composer's own error is not here: it is attached to the prompt ([composerStatuses]).
- */
 @Composable
 private fun ComposerAboveCard(model: ComposerModel, parts: SnapshotStateMap<String, Rect>) {
     val actions = model.actions
     // Voice mode's failures and missing setup with Retry or Set up (its card extends from the prompt bar).
+    if (model.surface.sendOnly) return
     ComposerVoiceSlot()
     // The dock stays one compact bar; the directory is chrome of the full page.
-    if (model.showWorkingDirectory && model.mode != ChatSurfaceMode.Docked) {
+    if (model.surface.workingDirectory) {
         model.composer.workingDirectory?.let { ComposerWorkingDirectoryRow(it, model.host.pickWorkingDirectory) }
     }
     // The mode is chrome of the full page, not of the compact dock. Its line sits under the pointer
     // card, its row in the Touch bar's "+" sheet; only its note stays here.
-    if (model.mode != ChatSurfaceMode.Docked) {
+    if (model.surface.permissionMode) {
         model.composer.permissionMode?.let { state -> ComposerPermissionModeNoteRow(state) }
         ComposerAgentMentionChips(model.composer.text, actions::updateComposerText)
     }
@@ -318,4 +312,20 @@ private fun Modifier.gapBelowWhenNotEmpty(): Modifier = layout { measurable, con
     val content = measurable.measure(constraints)
     val gap = if (content.height > 0) LettaDimens.Space.sm.roundToPx() else 0
     layout(content.width, constraints.constrainHeight(content.height + gap)) { content.placeRelative(0, 0) }
+}
+
+@Composable
+internal fun Modifier.pageContribution(surface: BarSurface): Modifier {
+    val travel = LocalBarTravel.current
+    return clipToBounds().layout { measurable, constraints ->
+        val fraction = travel?.invoke() ?: if (surface.backToChat) 0f else 1f
+        val item = measurable.measure(constraints)
+        layout(item.width, (item.height * fraction).toInt()) {
+            if (fraction > 0f) item.placeRelativeWithLayer(0, 0) {
+                alpha = fraction
+                scaleY = fraction
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+            }
+        }
+    }
 }

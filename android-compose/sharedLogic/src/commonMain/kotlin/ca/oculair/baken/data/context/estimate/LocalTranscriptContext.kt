@@ -23,7 +23,7 @@ import kotlinx.serialization.json.longOrNull
  *
  * Branching session trees (`parentId` forks) are read linearly, in file order.
  */
-data class LocalTranscriptContext(
+internal data class LocalTranscriptContext(
     /** The latest compaction's summary message, or null when the conversation was never compacted. */
     val summary: JsonObject?,
     /** In-context messages other than [summary], oldest first. */
@@ -178,11 +178,7 @@ data class LocalTranscriptContext(
         /** Reads [lines] of `messages.jsonl`; unreadable lines are skipped, as letta-code skips them. */
         fun read(lines: Sequence<String>): LocalTranscriptContext {
             val builder = Builder()
-            lines.forEach { line ->
-                val entry = line.trim().takeIf { it.isNotEmpty() }
-                    ?.let { runCatching { lenient.parseToJsonElement(it) }.getOrNull() as? JsonObject }
-                if (entry != null) builder.accept(entry)
-            }
+            lines.forEach(builder::acceptLine)
             return builder.build()
         }
 
@@ -209,12 +205,30 @@ data class LocalTranscriptContext(
     }
 
     /** Folds transcript entries, in file order, into the in-context set. */
-    private class Builder {
-        private val entries = mutableListOf<Pair<String?, JsonObject>>()
+    internal class Builder {
+        private data class Entry(val id: String?, val message: JsonObject, val weight: Long)
+
+        private val entries = mutableListOf<Entry>()
         private var summary: JsonObject? = null
         private var firstPostCompaction = 0
 
-        fun accept(entry: JsonObject) {
+        fun copy(): Builder = Builder().also {
+            it.entries.addAll(entries)
+            it.summary = summary
+            it.firstPostCompaction = firstPostCompaction
+            it.summaryWeight = summaryWeight
+        }
+
+        private var summaryWeight = 0L
+        val retainedBytes: Long get() = summaryWeight + entries.sumOf { it.weight }
+
+        fun acceptLine(line: String) {
+            val entry = line.trim().takeIf { it.isNotEmpty() }
+                ?.let { runCatching { lenient.parseToJsonElement(it) }.getOrNull() as? JsonObject }
+            if (entry != null) accept(entry)
+        }
+
+        private fun accept(entry: JsonObject) {
             when (entry.text("type")) {
                 "message" -> (entry["message"] as? JsonObject)?.let { addMessage(entry.text("id"), it) }
                 "compaction" -> (entry["message"] as? JsonObject)?.let { compact(it, entry.text("firstKeptEntryId")) }
@@ -227,19 +241,21 @@ data class LocalTranscriptContext(
                 compact(message, firstKeptEntryId = null)
                 return
             }
-            entries += entryId to message.withoutImageBytes()
+            val retained = message.withoutImageBytes()
+            entries += Entry(entryId, retained, 96 + stringWeight(entryId.orEmpty()) + retained.heapWeight())
         }
 
         private fun compact(summaryMessage: JsonObject, firstKeptEntryId: String?) {
-            val keptFrom = firstKeptEntryId?.let { id -> entries.indexOfFirst { it.first == id } }?.takeIf { it >= 0 }
+            val keptFrom = firstKeptEntryId?.let { id -> entries.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
             val kept = keptFrom?.let { entries.subList(it, entries.size).toList() }.orEmpty()
             entries.clear()
             entries += kept
             summary = summaryMessage.withoutImageBytes()
+            summaryWeight = summary?.heapWeight() ?: 0
             firstPostCompaction = kept.size
         }
 
-        fun build() = LocalTranscriptContext(summary, entries.map { it.second }, firstPostCompaction)
+        fun build() = LocalTranscriptContext(summary, entries.map { it.message }, firstPostCompaction)
 
         private fun JsonObject.isCompactionSummary(): Boolean =
             (this["metadata"] as? JsonObject)?.get("compaction") is JsonObject
@@ -271,4 +287,13 @@ private fun JsonObject.number(key: String): Long? {
     val primitive = this[key] as? JsonPrimitive ?: return null
     if (primitive.isString) return null
     return primitive.longOrNull ?: primitive.doubleOrNull?.toLong()
+}
+
+// Estimate the retained JSON tree, not the source row. Two bytes per character covers UTF-16.
+private fun stringWeight(value: String): Long = 48 + value.length * 2L
+
+private fun JsonElement.heapWeight(): Long = when (this) {
+    is JsonObject -> 96 + entries.sumOf { (key, value) -> 64 + stringWeight(key) + value.heapWeight() }
+    is JsonArray -> 64 + sumOf { 8 + it.heapWeight() }
+    is JsonPrimitive -> 32 + stringWeight(content)
 }

@@ -44,14 +44,14 @@ val LocalWorkspaceFiles = staticCompositionLocalOf<WorkspaceFiles?> { null }
 
 /** The host's viewer, open on what its chips and links asked for; nothing where the host reads no files. */
 @Composable
-fun WorkspaceFilePreview() {
+internal fun WorkspaceFilePreview() {
     val files = LocalWorkspaceFiles.current ?: return
     val state by files.viewer.collectAsState()
     WorkspaceFileViewer(state = state, actions = files.actions)
 }
 
 /** Test tags for a step's file chip. */
-object WorkspaceFileLinkTags {
+internal object WorkspaceFileLinkTags {
     const val LINK = "workspace_file_link"
 }
 
@@ -60,7 +60,7 @@ object WorkspaceFileLinkTags {
  * the lines it names; nothing when the host reads no files.
  */
 @Composable
-fun WorkspaceFileChip(request: WorkspaceFileRequest, modifier: Modifier = Modifier) {
+internal fun WorkspaceFileChip(request: WorkspaceFileRequest, modifier: Modifier = Modifier) {
     val files = LocalWorkspaceFiles.current ?: return
     LettaChip(
         text = chipLabel(request),
@@ -82,7 +82,7 @@ internal fun chipLabel(request: WorkspaceFileRequest): String {
  * optional `:line`) in the file preview. Only a step's kept window is linked, never a whole output.
  */
 @Composable
-fun rememberWorkspaceLinkedText(text: String): AnnotatedString {
+internal fun rememberWorkspaceLinkedText(text: String): AnnotatedString {
     val files = LocalWorkspaceFiles.current
     val linkColor = MaterialTheme.colorScheme.primary
     return remember(text, files, linkColor) {
@@ -113,6 +113,6 @@ private fun outputLink(
 
 /** A tool step's file preview target as its chip. */
 @Composable
-fun ToolPreviewFileChip(target: ToolPreviewTarget.File) {
+internal fun ToolPreviewFileChip(target: ToolPreviewTarget.File) {
     WorkspaceFileChip(WorkspaceFileRequest(target.path, lines = target.lines))
 }

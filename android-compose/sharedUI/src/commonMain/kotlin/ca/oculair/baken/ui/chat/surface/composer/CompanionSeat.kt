@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberUpdatedState
+import ca.oculair.baken.ui.mascot.motion.LocalSeatAppearance
+import ca.oculair.baken.ui.mascot.motion.SeatAppearance
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -19,16 +23,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import ca.oculair.baken.avatar.core.body.MascotEntrance
 import ca.oculair.baken.avatar.core.body.MascotBodyTune
 import ca.oculair.baken.ui.mascot.LocalMascotTransport
 import ca.oculair.baken.ui.mascot.MascotSeat
@@ -132,9 +134,16 @@ internal fun CompanionSeatAnchor(
     Box(
         modifier
             .requiredSize(size)
-            .onGloballyPositioned { anchors.report(layer, owner, it.boundsInWindow()) },
+            .onGloballyPositioned { anchors.report(layer, owner, it.placeInWindow()) },
     )
 }
+
+/**
+ * Where this spot stands in the window, whether or not anything clips it. A spot folded away (the Touch slot above the
+ * resting bar) has no visible bounds: clipped, it would report the window's corner, and the character would fly there.
+ */
+private fun LayoutCoordinates.placeInWindow(): Rect =
+    Rect(localToWindow(Offset.Zero), localToWindow(Offset(size.width.toFloat(), size.height.toFloat())))
 
 /**
  * The page's one [MascotStage.COMPOSER_COMPANION] seat, laid over the whole page. It stands at
@@ -164,6 +173,10 @@ internal fun CompanionSeatOverlay(
     // lands on it: with no transport layer the seat draws the live mascot itself, and its
     // renderer's pointer filter, though it consumes nothing, is a hit that ends the page's hit test
     // here, so the head under it never saw its drag, tap or long press (letta-mobile-bglj6.1).
+    val weight by rememberUpdatedState(pageWeight)
+    val appearance = remember(anchors, animate) {
+        SeatAppearance(animate) { 1f - weight().coerceIn(0f, 1f) * (1f - anchors.pageShown) }
+    }
     val takesInput = onClick != null || onEdit != null || onDockDrag != null
     Box(
         modifier
@@ -174,48 +187,39 @@ internal fun CompanionSeatOverlay(
                 if (placement.origin != origin) placement.origin = origin
             },
     ) {
-        MascotSeat(
-            agentId = agentId,
-            stage = MascotStage.COMPOSER_COMPANION,
-            size = ChatMascotDimens.composerCompanion,
-            modifier = Modifier.layout { measurable, _ ->
-                val placeable = measurable.measure(Constraints())
-                layout(placeable.width, placeable.height) {
-                    val rect = placement.rect(pageWeight())
-                    // The seat keeps its one size and is scaled to the anchor's (the badge's is
-                    // smaller): the renderer is never resized while the seat moves between them.
-                    val scale = if (placeable.width > 0 && rect.width > 0f) rect.width / placeable.width else 1f
-                    // Where the page hides its companion (Touch, at rest) it fades and sinks away.
-                    // Gone, it is still placed, at no size: an unplaced seat would leave its last
-                    // bounds published (whole, under reduced motion), and the mascot layer would go
-                    // on drawing it there and taking its taps over the bar.
-                    val shown = (1f - pageWeight().coerceIn(0f, 1f) * (1f - anchors.pageShown)).coerceAtLeast(0f)
-                    // Fully hidden collapses to nothing so the mascot layer publishes no bounds
-                    // (TouchCompanionHiddenSeatTest). Appearing, it rises from the feet with one
-                    // overshoot and a half-height rise; going, it sinks back the same way
-                    // (letta-mobile-te3n1.3). Uniform: the layer reads the seat's bounds as a square.
-                    val appearScale = MascotEntrance.scale(shown)
-                    placeable.placeWithLayer(
-                        (rect.center.x - placeable.width / 2f - placement.origin.x).roundToInt(),
-                        (rect.center.y - placeable.height / 2f - placement.origin.y).roundToInt(),
-                    ) {
-                        transformOrigin = TransformOrigin(pivotFractionX = 0.5f, pivotFractionY = 1f)
-                        scaleX = scale * appearScale
-                        scaleY = scale * appearScale
-                        // Feet-pivot scale would drop the visual centre; lift by the unused
-                        // (1 - scale) so a smaller badge still sits on the anchor centre.
-                        translationY = ((1f - shown) - (1f - scale)) * placeable.height / 2f
-                        alpha = shown
+        CompositionLocalProvider(LocalSeatAppearance provides appearance) {
+            MascotSeat(
+                agentId = agentId,
+                stage = MascotStage.COMPOSER_COMPANION,
+                size = ChatMascotDimens.composerCompanion,
+                modifier = Modifier.layout { measurable, _ ->
+                    val placeable = measurable.measure(Constraints())
+                    layout(placeable.width, placeable.height) {
+                        val rect = placement.rect(pageWeight())
+                        // The seat keeps its one size and is scaled to the anchor's (the badge's is
+                        // smaller): the renderer is never resized while the seat moves between them.
+                        val scale = if (placeable.width > 0 && rect.width > 0f) rect.width / placeable.width else 1f
+                        appearance.resting = rect
+                        val shown = appearance.opacity()
+                        val appearScale = appearance.scale(shown)
+                        placeable.placeWithLayer(
+                            (rect.center.x - placeable.width / 2f - placement.origin.x).roundToInt(),
+                            (rect.center.y - placeable.height / 2f - placement.origin.y).roundToInt(),
+                        ) {
+                            scaleX = scale * appearScale
+                            scaleY = scale * appearScale
+                            alpha = shown
+                        }
                     }
-                }
-            },
-            onClick = onClick,
-            onEdit = onEdit,
-            onDrag = onDockDrag,
-            // Only seated on the dock: on (or growing into) the page the character moves nothing.
-            dragEnabled = { pageWeight() <= 0f },
-            empty = {},
-        )
+                },
+                onClick = onClick,
+                onEdit = onEdit,
+                onDrag = onDockDrag,
+                // Only seated on the dock: on (or growing into) the page the character moves nothing.
+                dragEnabled = { pageWeight() <= 0f },
+                empty = {},
+            )
+        }
     }
 }
 
@@ -228,19 +232,40 @@ private class SeatPlacement(private val anchors: CompanionSeatAnchors, private v
 
     /** Hands the character off from where the seat stood (window px) when the docked spot changes hands at rest. */
     var handOff: (Rect) -> Unit = {}
-    private var last: Rect? = null
+    // Work visibility can outlast either reporter. Retain the endpoints, not their blend:
+    // feeding a blended position back into the next lerp moves the character twice.
+    private var lastDock: Rect? = null
+    private var lastPage: Rect? = null
+
+    /**
+     * At rest in the full chat with the character fully there or fully gone. Its old place on the canvas is over then:
+     * the docked end moves to where it stands, so work starting or ending later brings it in and out at the bar.
+     */
+    private fun settledOnPage(pageWeight: Float): Boolean =
+        anchors.docked == null && anchors.page != null && pageWeight >= 1f && (anchors.pageShown <= 0f || anchors.pageShown >= 1f)
+
+    private fun canTravel(duringMorph: Boolean): Boolean = !duringMorph || anchors.pageShown > 0f
 
     fun rect(pageWeight: Float): Rect {
-        val weight = pageWeight.coerceIn(0f, 1f)
-        val page = anchors.page?.rect
-        val duringMorph = page != null && weight > 0f
-        val docked = anchors.docked?.let { glide.shown(it, last, animate, duringMorph, handOff) }
-        val next = when {
-            docked != null && page != null -> lerp(docked, page, weight)
-            else -> docked ?: page ?: last ?: Rect.Zero
-        }
-        last = next
-        return next
+        // Where the page hides the character there is nowhere to travel to: it comes and goes at its docked spot.
+        val weight = pageWeight.coerceIn(0f, 1f) * anchors.pageShown
+        val page = anchors.page?.rect ?: lastPage
+        val docked = dockEnd(duringMorph = page != null && pageWeight > 0f)
+        lastDock = if (settledOnPage(pageWeight)) page else docked
+        lastPage = page
+        return between(lastDock, page, weight)
+    }
+
+    /** The canvas end of the travel now, or where it last was once its reporter is gone. */
+    private fun dockEnd(duringMorph: Boolean): Rect? {
+        val anchor = anchors.docked ?: return lastDock
+        return glide.shown(anchor, lastDock, animate && canTravel(duringMorph), duringMorph, handOff)
+    }
+
+    private fun between(dock: Rect?, page: Rect?, weight: Float): Rect = when {
+        dock == null -> page ?: Rect.Zero
+        page == null -> dock
+        else -> lerp(dock, page, weight)
     }
 }
 

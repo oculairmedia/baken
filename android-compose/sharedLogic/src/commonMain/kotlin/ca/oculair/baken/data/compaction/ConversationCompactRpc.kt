@@ -33,7 +33,7 @@ enum class CompactionMode(val wire: String) {
 }
 
 /** Which App Server command a compaction went through. */
-enum class CompactionPath(val wire: String) {
+internal enum class CompactionPath(val wire: String) {
     ExecuteCommand("execute_command"),
     ConversationCompact("conversation_compact"),
 }
@@ -66,7 +66,7 @@ data class ConversationCompactResult(
  * Message buffer length reduced from N to M.\n\nSummary: …", or "Compaction run, but the number of
  * messages is the same". Anything else keeps only the raw [ConversationCompactResult.output].
  */
-object CompactCommandOutput {
+internal object CompactCommandOutput {
     private val reduced = Regex("""reduced from (\d+) to (\d+)""")
     private const val SUMMARY_PREFIX = "Summary:"
     private const val NO_CHANGE = "number of messages is the same"

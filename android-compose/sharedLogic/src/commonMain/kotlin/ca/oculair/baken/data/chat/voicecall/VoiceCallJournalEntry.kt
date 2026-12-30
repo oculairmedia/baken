@@ -21,7 +21,7 @@ import kotlin.time.Instant
  * before the start, an unknown line, no instruction line, no transcript line at all) makes the message not a journal entry,
  * so it is shown as written rather than partly dropped. These raw strings are the wire boundary: nothing outside this object reads them.
  */
-object VoiceCallJournalEntry {
+internal object VoiceCallJournalEntry {
     private const val TAG = "voice_call"
     private const val USER_LABEL = "user"
     private const val CUT_SUFFIX = " [cut off]"

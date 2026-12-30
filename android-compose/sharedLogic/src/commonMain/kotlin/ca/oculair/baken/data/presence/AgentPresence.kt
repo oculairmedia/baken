@@ -35,6 +35,7 @@ data class AgentPresence(
      * each one. Summed over conversations; a conversation that is cleared takes its counts with it.
      */
     val edges: RunEdges = RunEdges.NONE,
+    val runningChats: Map<String, Long> = emptyMap(),
 ) {
     companion object {
         val IDLE = AgentPresence()

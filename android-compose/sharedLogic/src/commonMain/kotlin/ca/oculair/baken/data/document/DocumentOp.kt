@@ -20,7 +20,7 @@ interface DocumentOp {
  * that last wrote it, and compares the next writer against in [DocumentOpOrder].
  */
 @Serializable
-data class OpStamp(
+internal data class OpStamp(
     override val lamport: Long,
     override val actorId: String,
     override val opId: String,
@@ -42,7 +42,7 @@ data class OpStamp(
  * (lamport, actorId), and without it the later arrival would win, differently on each device.
  * [ca.oculair.baken.data.canvas.CanvasOpOrder] is the same order over the canvas's raw fields.
  */
-object DocumentOpOrder : Comparator<DocumentOp> {
+internal object DocumentOpOrder : Comparator<DocumentOp> {
     override fun compare(a: DocumentOp, b: DocumentOp): Int = when {
         a.lamport != b.lamport -> a.lamport.compareTo(b.lamport)
         a.actorId != b.actorId -> a.actorId.compareTo(b.actorId)

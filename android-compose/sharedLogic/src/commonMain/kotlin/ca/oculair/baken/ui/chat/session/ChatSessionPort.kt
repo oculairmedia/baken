@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.chat.session
 
 import ca.oculair.baken.data.chat.recompile.RecompileStatus
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.runtime.RuntimeLiveStatus
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +50,13 @@ interface ChatSessionPort {
      */
     val recompileStatus: StateFlow<RecompileStatus>
         get() = DefaultRecompileStatus
+
+    /**
+     * The Stop control for the reply on screen. Null for an owner whose stop still goes through
+     * [ChatActions.stopRun]; with a value, the page uses only this and never [ChatActions.stopRun].
+     */
+    val stop: StateFlow<ChatStop>?
+        get() = null
 }
 
 private val DefaultRecompileStatus: StateFlow<RecompileStatus> =

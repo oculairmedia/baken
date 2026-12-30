@@ -5,7 +5,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 
-val Typography.listItemHeadline: TextStyle
+internal val Typography.listItemHeadline: TextStyle
     get() = titleMedium
 
 val Typography.listItemSupporting: TextStyle
@@ -14,14 +14,11 @@ val Typography.listItemSupporting: TextStyle
 val Typography.listItemMetadata: TextStyle
     get() = labelMedium.copy(fontWeight = FontWeight.SemiBold)
 
-val Typography.listItemMetadataMonospace: TextStyle
+internal val Typography.listItemMetadataMonospace: TextStyle
     get() = labelMedium.copy(
         fontFamily = LettaCodeFont,
         fontWeight = FontWeight.SemiBold,
     )
-
-val Typography.dialogSectionHeading: TextStyle
-    get() = labelLarge.copy(fontWeight = FontWeight.SemiBold)
 
 val Typography.sectionTitle: TextStyle
     get() = titleSmallEmphasized
@@ -29,5 +26,5 @@ val Typography.sectionTitle: TextStyle
 val Typography.chatBubbleSender: TextStyle
     get() = labelMediumEmphasized
 
-val Typography.statValue: TextStyle
+internal val Typography.statValue: TextStyle
     get() = headlineMedium

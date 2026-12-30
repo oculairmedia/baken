@@ -70,7 +70,7 @@ sealed interface LinkFailure {
  * never answers an approval itself ([AppServerTurnStackSpec.autoAllowApprovals] false), so every
  * tool approval waits for the person.
  */
-class AppServerSwarmSession(
+internal class AppServerSwarmSession(
     private val client: AppServerClient,
     scope: CoroutineScope,
     clientInfo: AppServerRuntimeStartClientInfo = AppServerRuntimeStartClientInfo(name = SWARM_CLIENT_NAME, version = "1"),

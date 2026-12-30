@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
  * `model_settings.context_window_limit`), on any other conversation it sets that conversation's
  * own `context_window_limit`, which wins over the agent's.
  */
-object ContextLimitRpc {
+internal object ContextLimitRpc {
     const val METHOD: String = "conversation.context_limit"
     const val AGENT_ID: String = "agent_id"
     const val CONVERSATION_ID: String = "conversation_id"
@@ -58,7 +58,7 @@ data class ContextLimitResult(
  * to 128,000 tokens." or "Current conversation max context set to 1,000,000 tokens[ with
  * override]." (a reset says "reset to"). [requested] stands in when the figure cannot be read.
  */
-object ContextLimitCommandOutput {
+internal object ContextLimitCommandOutput {
     private val applied = Regex("""max context (?:set|reset) to ([\d,]+) tokens""")
     private const val AGENT_PREFIX = "Agent "
     private const val CONVERSATION_PREFIX = "Current conversation "

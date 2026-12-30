@@ -261,7 +261,7 @@ private class FallbackPickerSource(
  * Re-reads the chat's model list. The list is a mirror; failing to re-read it must not fail the
  * picker, so the chat keeps its previous list and the next picker load tries again.
  */
-suspend fun reloadChatModelsQuietly(reload: suspend () -> Unit) {
+internal suspend fun reloadChatModelsQuietly(reload: suspend () -> Unit) {
     attempt(reload)
 }
 

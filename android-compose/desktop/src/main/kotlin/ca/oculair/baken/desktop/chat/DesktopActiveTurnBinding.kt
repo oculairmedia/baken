@@ -1,5 +1,11 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.transport.appserver.stop.captureDirectStop
+import ca.oculair.baken.data.chat.stop.ChatStop
+import ca.oculair.baken.data.flow.DerivedStateFlow
+import kotlinx.coroutines.flow.map
+
+
 import java.lang.AutoCloseable
 
 import ca.oculair.baken.data.model.AgentId
@@ -11,12 +17,10 @@ import ca.oculair.baken.data.presence.ActiveTurnSession
 import ca.oculair.baken.data.presence.ActiveTurnTerminalKind
 import ca.oculair.baken.runtime.RunId
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import ca.oculair.baken.data.flow.DerivedStateFlow
 
 /** Desktop scope conversion only; the shared session owns all event and effect bookkeeping. */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -92,20 +96,33 @@ internal class DesktopActiveTurnBinding(
         val agent = conversation.agentId ?: return
         session.reconcile(ConversationId(conversation.id), AgentId(agent))
     }
+    fun directStop(conversation: ConversationId, controller: DesktopChatController): DerivedStateFlow<ChatStop> {
+        val offer = {
+            val aborter = controller.activeGateway as? DesktopTurnAborter
+            val coordinator = controller.activeTurnCoordinator(conversation.value)
+            if (aborter == null || coordinator == null) ChatStop.Hidden
+            else captureDirectStop(
+                coordinator,
+                stillCurrent = { !controller.closed && controller.activeGateway === aborter },
+                onRefused = { controller.showStopRefusal(conversation, "Could not stop this reply.") },
+            ) { state, turn ->
+                ca.oculair.baken.data.transport.appserver.stop.withStopQueueHold({ controller.holdStopQueue(conversation) }) {
+                    abortCaptured(state, turn, aborter)
+                }
+            }
+        }
+        return DerivedStateFlow(states.map { offer() }, offer)
+    }
+
     suspend fun abortCaptured(
         captured: ca.oculair.baken.data.presence.ActiveTurnState,
         turn: ActiveTurnIdentity,
         aborter: DesktopTurnAborter?,
-        transport: ca.oculair.baken.data.transport.api.IChannelTransport?,
     ): Boolean {
         val conversation = captured.conversationId
-        val channel = transport?.activeTurnEvents
         return when {
             aborter is DesktopAppServerChatGateway -> aborter.abortConversationTurn(
                 conversation, session.serverRunId(conversation, turn)?.let(::DesktopRunId),
-            )
-            channel != null -> ca.oculair.baken.data.session.graph.abortSessionTurn(
-                session, channel, captured.agentId, conversation, turn,
             )
             else -> aborter?.abortConversationTurn(conversation.value) ?: false
         }

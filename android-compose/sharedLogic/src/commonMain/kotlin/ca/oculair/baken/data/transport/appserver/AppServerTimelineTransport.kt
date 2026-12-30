@@ -7,6 +7,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.AssistantMessage
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.ErrorMessage
+import ca.oculair.baken.data.model.decodeAppServerMessageList
 import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.MessageCreateRequest
 import ca.oculair.baken.data.runtime.AppServerRuntimeEventMapper
@@ -32,8 +33,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -308,16 +307,9 @@ data class AppServerMessagePage(
     }
 }
 
-/** `message.list` answers with a bare array or `{ "messages": [...] }`; both decode to the list. */
-internal fun decodeAppServerMessageList(result: JsonElement?): List<LettaMessage> {
-    val messages = (result as? JsonObject)?.get("messages") ?: result
-    val array = messages as? JsonArray ?: return emptyList()
-    return AppServerProtocol.json.decodeFromJsonElement(ListSerializer(LettaMessage.serializer()), array)
-}
-
 private val MESSAGE_LIST = AppServerAdminMethod("message.list")
 
-const val APP_SERVER_TIMELINE_BACKEND_ID: String = "app-server"
+private const val APP_SERVER_TIMELINE_BACKEND_ID: String = "app-server"
 
 /** Idle-stream heartbeat, matching the Iroh admin gateway's, so the loop's silence timeout never fires on a quiet agent. */
-const val APP_SERVER_STREAM_HEARTBEAT_MS: Long = 15_000L
+private const val APP_SERVER_STREAM_HEARTBEAT_MS: Long = 15_000L

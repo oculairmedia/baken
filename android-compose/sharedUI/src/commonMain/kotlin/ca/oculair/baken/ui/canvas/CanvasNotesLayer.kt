@@ -1,10 +1,7 @@
 package ca.oculair.baken.ui.canvas
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,8 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -401,22 +396,9 @@ private fun CanvasNoteCard(
                             contentDescription = "Note ${document.id}"
                             semanticScale?.let { noteFontScale = it }
                         }
-                        // Taps and drags on the card belong to the note, never to the drawing beneath it; a
-                        // tap anywhere on it (the editor's own taps included, in the initial pass) makes it
-                        // the active note.
-                        // eraseMode is a key, not just a capture: a pointerInput block keeps the values it
-                        // was created with, so keying on the id alone left this handler believing the eraser
-                        // was never active.
-                        .pointerInput(document.id, eraseMode) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                if (eraseMode) onErase() else selection.onPress(currentEvent.keyboardModifiers.isShiftPressed)
-                                do {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                } while (event.changes.any { it.pressed })
-                            }
-                        }
-                        .pointerInput(document.id) { detectTapGestures(onTap = {}) },
+                        .cardPress(document.id, active || selection.selected, eraseMode) { shift ->
+                            if (eraseMode) onErase() else selection.onPress(shift)
+                        },
                     shape = MaterialTheme.shapes.medium,
                     color = cardColor,
                     // Selection is drawn by CanvasSelectionChrome, the same chrome a shape gets. The card's
@@ -441,7 +423,9 @@ private fun CanvasNoteCard(
                         // while active and everything else in the bar at the top of the board.
                         val groupDrag = selection.onGroupDrag
                         val groupDragEnd = selection.onGroupDragEnd
-                        val onMove: (Offset) -> Unit = if (groupDrag != null) groupDrag else { delta -> frame = frame.copy(x = frame.x + delta.x, y = frame.y + delta.y) }
+                        val onMove: (Offset) -> Unit = if (groupDrag != null) groupDrag else { delta ->
+                            frame = frame.copy(x = frame.x + delta.x, y = frame.y + delta.y)
+                        }
                         val onMoveEnd: () -> Unit = if (groupDragEnd != null) groupDragEnd else ::commit
                         if (!plain) NoteHandleBar(
                             title = document.title,

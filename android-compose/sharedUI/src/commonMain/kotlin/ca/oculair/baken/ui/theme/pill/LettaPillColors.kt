@@ -11,4 +11,4 @@ import androidx.compose.ui.graphics.Color
  * cycle; the pills themselves are LettaTonalPill and its family in ui.theme.
  */
 @Immutable
-data class LettaPillColors(val container: Color, val content: Color)
+internal data class LettaPillColors(val container: Color, val content: Color)

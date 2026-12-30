@@ -3,7 +3,7 @@ package ca.oculair.baken.ui.pairing
 import ca.oculair.baken.data.pairing.join.JoinAccess
 
 /** What the browser's sign-in card can do. */
-class BrowserJoinActions(
+internal class BrowserJoinActions(
     /** "The codes are different": tells the host no. */
     val onCodesDiffer: () -> Unit,
     /** Starts over with a fresh code after an expired or refused sign-in. */

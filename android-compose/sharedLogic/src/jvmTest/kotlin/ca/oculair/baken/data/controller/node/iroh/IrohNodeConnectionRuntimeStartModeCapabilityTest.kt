@@ -210,12 +210,31 @@ class IrohNodeConnectionRuntimeStartModeCapabilityTest {
         assertEquals(1, harness.viewersForConversation("convB").size)
     }
 
+    @Test
+    fun turnStopUsesChatSendOnControlConnection() = runBlocking {
+        val client = StopClient()
+        val harness = RuntimeStartHarness.open(setOf(IrohPeerCapabilities.CHAT_SEND), client.router())
+        harness.subscribeViewer("c")
+        val response = harness.stop()
+        assertEquals("outer", response.string("request_id"))
+        assertEquals("accepted", response["result"]?.jsonObject?.string("status"))
+        assertEquals("T", client.commands.single().turnId?.value)
+    }
+
     private class RuntimeStartHarness private constructor(
         val controller: RecordingController,
         private val registry: ConnectionRegistry,
         private val connection: IrohNodeConnection,
         private val subscription: ConversationViewerSubscription,
     ) {
+
+        suspend fun stop(): JsonObject = AppServerProtocol.json.parseToJsonElement(
+            connection.invokeControlAdminRpc(buildJsonObject {
+                put("request_id", "outer")
+                put("method", "turn.command")
+                put("params", stopParams())
+            }),
+        ).jsonObject
 
         suspend fun runtimeStart(mode: String?): JsonObject =
             AppServerProtocol.json.parseToJsonElement(connection.invokeRuntimeStart(

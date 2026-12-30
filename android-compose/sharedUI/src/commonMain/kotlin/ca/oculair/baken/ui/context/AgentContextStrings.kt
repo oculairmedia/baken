@@ -9,7 +9,7 @@ import ca.oculair.baken.data.context.formatContextTokens
  * The drawer context card's and sheet's text, in Kotlin like
  * [ca.oculair.baken.ui.modelcontrol.ModelControlStrings], so the move to `Res.string` is one file.
  */
-object AgentContextStrings {
+internal object AgentContextStrings {
     const val MODEL_FALLBACK = "Model"
     const val CONTEXT_TITLE = "Context"
     const val MODEL_TITLE = "Model"

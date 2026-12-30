@@ -72,7 +72,7 @@ class TimelineMascotUiTest {
     fun loadingShowsTheAgentInsteadOfTheSkeleton() = runComposeUiTest {
         mainClock.autoAdvance = false
         show(FakeMascotShell(agent), ChatUiState(agentId = agent))
-        mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeBy(320)
         onNodeWithTag(TimelineMascotTags.LOADING).assertExists()
         onNodeWithTag(ChatTimelineTags.SKELETON).assertDoesNotExist()
     }
@@ -80,6 +80,7 @@ class TimelineMascotUiTest {
     @Test
     fun loadingFallsBackToTheSkeletonWithoutAMascot() = runComposeUiTest {
         show(FakeMascotShell(), ChatUiState(agentId = agent))
+        mainClock.advanceTimeBy(320)
         onNodeWithTag(ChatTimelineTags.SKELETON).assertExists()
     }
 

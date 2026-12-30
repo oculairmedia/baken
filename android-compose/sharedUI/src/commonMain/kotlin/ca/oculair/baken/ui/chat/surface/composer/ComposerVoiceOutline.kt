@@ -104,24 +104,16 @@ internal fun Modifier.composerOutline(shape: Shape, uiState: ChatUiState): Modif
             val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
             val strokes = OutlineStrokes(this)
             onDrawBehind {
-                drawComposerOutline(path, strokes, color.value, OutlineLight(brightness.floatValue, softness.value, mode))
+                drawComposerOutline(path, strokes, color.value, OutlineLight(brightness.floatValue, softness.value))
             }
         }
 }
 
 
-private fun topOnly(mode: ComposerOutlineMode, softness: Float): Boolean =
-    mode == ComposerOutlineMode.Thinking || (mode == ComposerOutlineMode.Idle && softness < 1f)
-
+/** Every highlight stays on the bar's top edge, on every host; it never rings the bar. */
 private fun DrawScope.drawComposerOutline(
     path: Path, strokes: OutlineStrokes, tint: Color, light: OutlineLight,
-) {
-    if (topOnly(light.mode, light.softness)) {
-        clipRect(bottom = strokes.edge.width) { drawOutline(path, strokes, tint, light) }
-    } else {
-        drawOutline(path, strokes, tint, light)
-    }
-}
+) = clipRect(bottom = strokes.edge.width) { drawOutline(path, strokes, tint, light) }
 
 /** The outline's colour for [role]: the person's, the agent's, the error colour, or none. */
 @Composable
@@ -165,7 +157,7 @@ private class OutlineStrokes(density: Density) {
     val edge = Stroke(width = with(density) { LettaDimens.Space.xs.toPx() })
 }
 
-private data class OutlineLight(val lit: Float, val softness: Float, val mode: ComposerOutlineMode)
+private data class OutlineLight(val lit: Float, val softness: Float)
 
 /** Draws [path]'s glow, halo and edge in [tint] with [light] brightness; nothing for a transparent tint. */
 private fun DrawScope.drawOutline(path: Path, strokes: OutlineStrokes, tint: Color, light: OutlineLight) {

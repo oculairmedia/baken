@@ -25,14 +25,16 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   still in flight, so a turn admitted after [quiesce] returned idle stops the core from
  *   checkpointing a half-written turn.
  */
-class TrackedRuntimeTurnControl(
+internal class TrackedRuntimeTurnControl(
     private val ledger: AppServerTurnLedger,
     private val pollInterval: Duration = DEFAULT_POLL_INTERVAL,
 ) : RuntimeTurnControl {
     override suspend fun quiesce(agent: AgentId, timeout: Duration): Boolean {
-        if (ledger.inFlight(agent).isEmpty()) return true
+        val registry = ledger as? TurnLedgerRegistry
+        fun idle() = ledger.inFlight(agent).isEmpty() && registry?.serverBusy(agent) != true && registry?.siblingsIdle(agent) != false
+        if (idle()) return true
         return withTimeoutOrNull(timeout) {
-            while (ledger.inFlight(agent).isNotEmpty()) delay(pollInterval)
+            while (!idle()) delay(pollInterval)
             true
         } ?: false
     }
@@ -40,6 +42,9 @@ class TrackedRuntimeTurnControl(
     override suspend fun checkpoint(agent: AgentId) {
         val inFlight = ledger.inFlight(agent)
         check(inFlight.isEmpty()) { "$TURN_IN_FLIGHT: ${inFlight.map { it.value }.sorted().joinToString(", ")}" }
+        val registry = ledger as? TurnLedgerRegistry
+        check(registry?.serverBusy(agent) != true) { "App Server activity busy or unknown" }
+        registry?.stopBeforeCheckpoint(agent)
     }
 
     override suspend fun abortTurn(agent: AgentId) {

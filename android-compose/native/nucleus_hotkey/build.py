@@ -10,6 +10,8 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -28,11 +30,26 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def download(url, attempts=5, pause=time.sleep):
+    """Reads url, trying again while the server is busy or the connection breaks; the caller checks the content."""
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                return response.read()
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            code = getattr(error, 'code', None)
+            # A wrong address or a refusal does not get better by asking again.
+            permanent = code is not None and code < 500 and code != 429
+            if permanent or attempt == attempts:
+                raise
+            print(f'Download attempt {attempt} of {attempts} failed ({error}); trying again', file=sys.stderr, flush=True)
+            pause(2 ** attempt)
+
+
 def fetch_sources(work, pins):
     base = f'https://raw.githubusercontent.com/NucleusFramework/Nucleus/{pins["commit"]}/'
     for name, expected in pins['files'].items():
-        with urllib.request.urlopen(base + name, timeout=60) as response:
-            data = response.read()
+        data = download(base + name)
         require(sha256(data) == expected, f'Source checksum mismatch: {name}')
         target = work / name
         target.parent.mkdir(parents=True, exist_ok=True)

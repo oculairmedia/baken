@@ -74,7 +74,7 @@ internal fun openPage(id: ShellShortcutId, navigate: (ShellDestination) -> Unit,
 }
 
 /** Steps the conversation or agent list for a prev/next entry; false for any other entry. */
-fun stepList(id: ShellShortcutId, lists: ShortcutLists): Boolean {
+private fun stepList(id: ShellShortcutId, lists: ShortcutLists): Boolean {
     val stepping = steppingOf(id, lists) ?: return false
     val target = ConversationNavigation.adjacent(stepping.ids(), stepping.current(), directionOf(id))
     if (target != null) stepping.open(target)
@@ -82,7 +82,7 @@ fun stepList(id: ShellShortcutId, lists: ShortcutLists): Boolean {
 }
 
 /** The page a page entry opens for [agent], or null when [id] is not a page entry. */
-fun shortcutPage(id: ShellShortcutId, agent: String?): ShellDestination? = when (id) {
+private fun shortcutPage(id: ShellShortcutId, agent: String?): ShellDestination? = when (id) {
     ShellShortcutId.Memory, ShellShortcutId.FullscreenMemory -> ShellDestination.Memory(agent)
     ShellShortcutId.Schedules -> ShellDestination.Schedules(agent)
     ShellShortcutId.Settings -> ShellDestination.Settings()

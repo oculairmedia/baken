@@ -1,8 +1,5 @@
 package ca.oculair.baken.ui.canvas.plugin
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
@@ -19,8 +16,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -44,6 +39,7 @@ import ca.oculair.baken.ui.canvas.LocalNoteCompositionProbe
 import ca.oculair.baken.ui.canvas.canvasSelectionStyle
 import ca.oculair.baken.ui.canvas.chromeInset
 import ca.oculair.baken.ui.canvas.chromeMargin
+import ca.oculair.baken.ui.canvas.cardPress
 import ca.oculair.baken.ui.canvas.dragHandle
 import ca.oculair.baken.ui.canvas.insideChromeMargin
 import ca.oculair.baken.ui.canvas.onBoard
@@ -124,7 +120,11 @@ fun CanvasPluginLayer(
                     element = element,
                     board = board,
                     viewport = viewportOf,
-                    state = PluginHostState(selected = element.id == selection.selectedId, eraseMode = selection.eraseMode, onSelect = select.select),
+                    state = PluginHostState(
+                        selected = element.id == selection.selectedId,
+                        eraseMode = selection.eraseMode,
+                        onSelect = select.select,
+                    ),
                 )
             }
         }
@@ -180,7 +180,7 @@ private fun PluginElementHost(
                 // Required, not just a size: the element is never measured again while the zoom changes the margin.
                 .requiredSize(size)
                 .testTag(CanvasPluginTestTags.element(element.id))
-                .pressToSelect(element.id, state.eraseMode) { if (state.eraseMode) edits.remove() else state.onSelect() },
+                .cardPress(element.id, state.selected, state.eraseMode) { if (state.eraseMode) edits.remove() else state.onSelect() },
         ) {
             val renderer = LocalPluginElementRenderers.current.rendererFor(view.value)
             InWorldUnits { key(renderer) { renderer(view.value, chrome) } }
@@ -256,22 +256,6 @@ private fun rememberElementEdits(session: CanvasSession, id: String): ElementEdi
     val recorder = LocalCanvasDocumentRecorder.current
     return remember(session, id, scope, recorder) { ElementEdits(session, id, scope, recorder) }
 }
-
-/**
- * A press on the element belongs to it, never to the drawing beneath: it selects the element (or,
- * with the eraser held, removes it). Seen in the initial pass, so a press on the renderer's own
- * controls selects the element too.
- */
-private fun Modifier.pressToSelect(id: String, eraseMode: Boolean, onPress: () -> Unit): Modifier =
-    pointerInput(id, eraseMode) {
-        awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            onPress()
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-            } while (event.changes.any { it.pressed })
-        }
-    }.pointerInput(id) { detectTapGestures(onTap = {}) }
 
 /**
  * The selection chrome at the board's current zoom. Its own composable so the zoom it reads

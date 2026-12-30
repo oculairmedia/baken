@@ -9,13 +9,27 @@ internal const val INPUT_DELIVERY_UNCONFIRMED_REASON = "App Server did not confi
 /** Leads the failure text of a user message the host refused to enqueue; the host's error follows it. */
 internal const val INPUT_NOT_ENQUEUED_MARKER = "Input was not enqueued: "
 
+/** This client's own last turn was still ending: the message was not delivered and its id was released, so it can go again. */
+internal const val INPUT_REFUSED_TURN_ENDING_KIND = "input_refused_turn_ending"
+
+/** Why a follow-up could not join the turn it found, when that turn is ending. Nothing was delivered for either. */
+internal val ENDING_TURN_REASONS = setOf("engine_has_no_active_turn", "active_turn_is_stale")
+
+/**
+ * Whether [reason] is the engine's text for a message the host refused because this client's last turn was ending.
+ * A refusal for another device's turn does not match: the host keeps that message's id, so a resend would be
+ * answered as a duplicate and never run.
+ */
+internal fun isRefusedByEndingTurn(reason: String): Boolean =
+    reason.startsWith(INPUT_NOT_ENQUEUED_MARKER) && ENDING_TURN_REASONS.any(reason::endsWith)
+
 /**
  * The copy for a message that did not reach the host: delivery unconfirmed, enqueue refused, or no
  * connection at all. Kept apart from the provider families of
  * [ca.oculair.baken.data.runtime.TurnFailureNotices], which consults
  * it through [copyFor] and [kindForCopy].
  */
-object DeliveryFailureNotices {
+internal object DeliveryFailureNotices {
     /**
      * The host acknowledges inputs, yet none came for this message within the delivery gate. It
      * may still have arrived, so the copy asks for a refresh rather than a re-send.
@@ -24,6 +38,23 @@ object DeliveryFailureNotices {
 
     /** The host refused to enqueue the message; the copy names the host's error. */
     const val ENQUEUE_FAILED_KIND: String = "enqueue_failed"
+
+    private val holderRefusals = mapOf(
+        "device offline; not sent" to "The agent's device is offline; your message was not sent.",
+        "moving; not sent" to "The agent is moving; your message was not sent.",
+        "busy" to "The agent is busy. Wait a moment and try again.",
+        "not supported yet" to "This input is not supported yet when the agent runs on another device.",
+    )
+    private const val NOT_HOLDER_COPY = "This server does not hold the agent; your message was not sent."
+
+    internal fun holderRefusalKind(reason: String): String? {
+        val error = reason.removePrefix(INPUT_NOT_ENQUEUED_MARKER)
+        return when {
+            error == "delivery unknown" -> DELIVERY_UNCONFIRMED_KIND
+            error in holderRefusals || isNotHolder(error) -> ENQUEUE_FAILED_KIND
+            else -> null
+        }
+    }
 
     /** Copy for [DELIVERY_UNCONFIRMED_KIND] (the reference desktop client's wording). */
     const val DELIVERY_UNCONFIRMED_MESSAGE: String =
@@ -56,21 +87,31 @@ object DeliveryFailureNotices {
     internal fun copyFor(kind: String?, reason: String?): String? = when (kind) {
         DELIVERY_UNCONFIRMED_KIND -> DELIVERY_UNCONFIRMED_MESSAGE
         ENQUEUE_FAILED_KIND -> enqueueFailureCopy(reason)
+        INPUT_REFUSED_TURN_ENDING_KIND -> "The previous turn is still finishing; your message was not sent."
         else -> null
     }
 
     /** The delivery family whose copy [text] is, or null. Enqueue copy varies with the error, so it is matched by shape. */
     internal fun kindForCopy(text: String): String? = when {
-        isEnqueueFailedCopy(text) -> ENQUEUE_FAILED_KIND
+        isRefusalCopy(text) -> ENQUEUE_FAILED_KIND
         text == DELIVERY_UNCONFIRMED_MESSAGE -> DELIVERY_UNCONFIRMED_KIND
         else -> null
     }
 
     private fun enqueueFailureCopy(reason: String?): String {
         val text = reason?.trim().orEmpty()
-        if (isEnqueueFailedCopy(text)) return text
+        if (isRefusalCopy(text)) return text
+        val error = text.removePrefix(INPUT_NOT_ENQUEUED_MARKER)
+        holderRefusals[error]?.let { return it }
+        if (isNotHolder(error)) return NOT_HOLDER_COPY
         return enqueueFailedMessage(text.substringAfter(INPUT_NOT_ENQUEUED_MARKER.trim()))
     }
+
+    /** [text] is already what the person reads about a message that was not sent. */
+    private fun isRefusalCopy(text: String): Boolean =
+        isEnqueueFailedCopy(text) || text in holderRefusals.values || text == NOT_HOLDER_COPY
+
+    private fun isNotHolder(error: String): Boolean = error == "not_holder" || error.startsWith("not_holder: ")
 
     private fun isEnqueueFailedCopy(text: String): Boolean =
         text.startsWith(ENQUEUE_FAILED_PREFIX) && text.endsWith(ENQUEUE_FAILED_SUFFIX)

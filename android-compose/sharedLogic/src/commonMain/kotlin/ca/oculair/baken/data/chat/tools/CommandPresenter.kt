@@ -78,7 +78,7 @@ class CommandPresenterRegistry private constructor(private val entries: List<Ran
  * A shell call's inset: `dir $ command`, then its output, which reads as stderr when the command
  * exited non-zero. The output is the call's result as it is, never copied.
  */
-fun shellCommandInset(call: ToolCallFacts): ToolInset? {
+internal fun shellCommandInset(call: ToolCallFacts): ToolInset? {
     val script = call.arguments?.let(ShellTools::scriptOf).orEmpty()
     val result = call.result?.takeIf { it.isNotBlank() }
     if (script.isEmpty() && result == null) return null

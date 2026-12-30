@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** Where the host writes `pending_approvals` frames: the viewers of one conversation. */
-fun interface PendingApprovalsPushTarget {
+internal fun interface PendingApprovalsPushTarget {
     /** Writes [frame] to every connection viewing [conversationId]; returns how many accepted it. */
     suspend fun publish(conversationId: String, frame: String): Int
 }
@@ -32,7 +32,7 @@ fun interface PendingApprovalsPushTarget {
  * [source] is a StateFlow, so a burst of parks and answers conflates to the latest snapshot; one
  * collector owned by [scope] sends in order, so an older snapshot never overtakes a newer one.
  */
-class PendingApprovalsPublisher(
+internal class PendingApprovalsPublisher(
     scope: CoroutineScope,
     private val source: StateFlow<Map<TurnRuntimeKey, List<PendingApprovalDetails>>>,
     private val clock: () -> Instant = Instant::now,

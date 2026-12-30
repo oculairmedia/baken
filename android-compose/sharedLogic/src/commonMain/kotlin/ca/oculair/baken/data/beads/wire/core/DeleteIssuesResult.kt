@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve DeleteIssuesResult schema. */
 @Serializable
-data class DeleteIssuesResult(
+internal data class DeleteIssuesResult(
     @SerialName("dry_run")
     val dryRun: Boolean,
     val deleted: Int,

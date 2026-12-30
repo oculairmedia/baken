@@ -120,7 +120,7 @@ Local quality: run `bash scripts/tests/ci-policy-scripts-test.sh`, then `bash sc
   - **Mirror names** (`parity_gates.py mirror-names`): no `Desktop*`/`Web*`/`Android*`/`Wasm*` type whose remaining name is a shared type it does not implement, or that mirrors another platform's type without both implementing one shared contract (`scripts/ci/parity/mirror-name-baseline.txt`).
   - **Duplicate code** (`DuplicateCodeRatchetTest` in `:architecture-tests:architectureTest`): PMD CPD over all production Kotlin; a clone between two modules fails unless baselined in `architecture-tests/duplicate-code-baseline.txt`, and a pair that shrank must lower its line.
   - **Ratchet** (`scripts/ci/baseline-ratchet-guard.py --diff-base origin/main`): the baselines in `scripts/ci/ratchet-baselines.txt` only shrink. Lines may be deleted and counts lowered; an added or raised line fails, and there is no label, PR-body line or env var that relaxes any of this. Local run of all of it: `python3 scripts/ci/parity_gates.py && bash scripts/ci/platform-ui-gate.sh --enforce && python3 scripts/ci/baseline-ratchet-guard.py --diff-base origin/main`.
-  - **Quick check after every edit** (`letta-mobile-ivqlv`): `bash scripts/ci/quick-check.sh` runs all of the above plus `check-kdoc-hygiene.py`, `check-kmp-common-leaks.py` (JVM-only APIs like `import java.`/`javax.`, `String.format(`, `Thread.sleep(`, `System.currentTimeMillis/nanoTime/getenv(` and String `toByteArray(` in `commonMain`/`commonTest` — they turn the required `hostNative`/`wasmJs` compiles of `shared-multiplatform` red), `check-api-package-coverage.py` and the structure contract (package type caps and new import cycles, which otherwise only fail in the Gradle `structureReport` step) in parallel, without Gradle, in seconds; one PASS/FAIL line per gate with the fix, then the type headroom of every package your diff touches. It also runs `documentation-index.py --check`, `api-dump-mirror-check.sh` and `check-invisible-chars.py` (literal bidi / zero-width characters, which SonarCloud rejects). `bash scripts/ci/preflight.sh` is the same run under the preflight name. Run it after edits and before every push (`PRE_PUSH_QUICK_CHECK=1` makes the pre-push hook run it). Its structure numbers are CI's: `scripts/ci/package_headroom.py` rebuilds the architecture-tests export from source and the `test` job fails if it ever disagrees with that export (`--compare`). The pre-push hook also runs the KDoc, KMP-leak, API-package and headroom checks itself when the push changes `.kt` files.
+  - **Quick check after every edit** (`letta-mobile-ivqlv`): `bash scripts/ci/quick-check.sh` runs all of the above plus `check-kdoc-hygiene.py`, `check-kmp-common-leaks.py` (JVM-only APIs like `import java.`/`javax.`, `String.format(`, `Thread.sleep(`, `System.currentTimeMillis/nanoTime/getenv(` and String `toByteArray(` in `commonMain`/`commonTest` — they turn the required `hostNative`/`wasmJs` compiles of `shared-multiplatform` red), `check-api-package-coverage.py` and the structure contract (package type caps and new import cycles, which otherwise only fail in the Gradle `structureReport` step) in parallel, without Gradle, in seconds; one PASS/FAIL line per gate with the fix, then the type headroom of every package your diff touches. It also runs `documentation-index.py --check` and `check-invisible-chars.py` (literal bidi / zero-width characters, which SonarCloud rejects). `bash scripts/ci/preflight.sh` is the same run under the preflight name. Run it after edits and before every push (`PRE_PUSH_QUICK_CHECK=1` makes the pre-push hook run it). Its structure numbers are CI's: `scripts/ci/package_headroom.py` rebuilds the architecture-tests export from source and the `test` job fails if it ever disagrees with that export (`--compare`). The pre-push hook also runs the KDoc, KMP-leak, API-package and headroom checks itself when the push changes `.kt` files.
   - **Plan gate: show headroom.** A plan that adds types or imports must include the output of `python3 scripts/ci/package_headroom.py --package <pkg> ... --would-import <from.pkg>-><to.pkg> ...` for every package that gains a type and every new package-to-package import. A package at its cap (`headroom 0`, most packages over 50 types are) takes no new type: put it in a package with headroom or split first. A `--would-import` FAIL means the import closes a cycle: depend the other way or move the type.
 
 **When CI fails on your PR:**
@@ -425,7 +425,7 @@ before changing widget payloads, catalog IDs, bindings, or renderer dispatch.
 - Use **chips** for filters, tags, or multi-select style controls.
 - Use **input chips** for user-added items such as editable tags or removable selections.
 - Use **assist chips** for read-only metadata or lightweight status labels.
-- Use **bottom sheets** / `ActionSheet` for contextual and destructive action menus.
+- Use `LettaPane` with `LettaPaneKind.Sheet` for contextual and destructive action menus.
 - Use **dialogs** / sharedUI `LettaConfirmPane` (or `LettaAlertPane`) for confirmation and blocking decisions.
 - Use **switches** for direct on/off settings, not for choosing between multiple modes.
 - Use **cards** and **surfaces** to communicate emphasis and hierarchy, not arbitrary decoration.
@@ -454,7 +454,7 @@ before changing widget payloads, catalog IDs, bindings, or renderer dispatch.
 
 #### Sheets, drawers, and contextual surfaces
 
-- Use Material components such as `ModalBottomSheet`, `ActionSheet`, `ModalNavigationDrawer`, and dialogs for container motion instead of hand-rolled enter/exit animation.
+- Use Material components such as the default sheet pane’s `ModalBottomSheet`, `ModalNavigationDrawer`, and dialogs for container motion instead of hand-rolled enter/exit animation.
 - Let container components own their default motion unless a reusable design-system wrapper needs a documented adjustment.
 - Contextual actions should appear from sheets or menus, not from bespoke animated overlays.
 
@@ -545,7 +545,7 @@ Do not duplicate these — use `MaterialTheme.customColors.warningContainerColor
 
 - Before inventing a new UI pattern, search for an existing implementation in the repo and reuse/adapt it.
 - New portable UI foundations belong in `android-compose/sharedUI/commonMain`; `android-compose/designsystem` retains Android-specific components and legacy adapters.
-- Current reusable foundations include `ActionSheet`, sharedUI `LettaConfirmPane`, `LettaEmptyState`, `LettaInlineError`, the `ui.components.foundation` components, themed top-bar defaults, and the shared design-system theme layer.
+- Current reusable foundations include sharedUI `LettaToggleRow`, `LettaPane`, `LettaConfirmPane`, `LettaEmptyState`, `LettaInlineError`, the `ui.components.foundation` components, themed top-bar defaults, and the shared design-system theme layer.
 
 ### 9. Design-system direction issues
 
@@ -554,37 +554,6 @@ Do not duplicate these — use `MaterialTheme.customColors.warningContainerColor
 - `letta-mobile-pkzn` — Define motion and navigation transition policy
 - `letta-mobile-ns9n` — Standardize selection and emphasis components
 - `letta-mobile-k8x0` — Introduce tertiary color role across app UI
-
-### 10. Historical Android design-system migration checklist
-
-This list predates the shared UI hard cut. Many named screens were removed; it is a record of earlier targets, not instructions to restore them. Apply the component semantics to current shared pages instead.
-
-- **ActionSheet targets**
-  - `FolderAdminScreen`, `ProviderAdminScreen`, `IdentityListScreen`, and other admin list cards with inline edit/delete icon rows should converge on an overflow or long-press `ActionSheet` for contextual actions.
-  - Detail screens that currently expose multiple secondary actions inside dialogs should prefer `ActionSheet` when the action set is contextual rather than confirmational.
-- **ConfirmDialog / TextInputDialog targets** (both components have since been deleted; use sharedUI `LettaConfirmPane` / `LettaAlertPane`)
-  - Use `ConfirmDialog` for dismissible error/info dialogs only when the interaction is a single acknowledge/confirm step; keep destructive confirmations on `ConfirmDialog` rather than raw `AlertDialog`.
-  - Use `TextInputDialog` for single-field rename/create flows before reaching for raw `AlertDialog`.
-  - Multi-field editor flows such as `FolderAdminScreen`, `ProviderAdminScreen`, `ScheduleListScreen`, `EditAgentScreen`, `McpScreen`, and `AgentListScreen` should converge on reusable dialog wrappers instead of bespoke `AlertDialog` forms over time.
-- **FormItem targets**
-  - `AgentListScreen` create/import dialogs and `ScheduleListScreen` create dialog should use `FormItem` for label + helper + switch rows.
-  - `McpScreen` server form, `ProviderAdminScreen` editor dialog, `FolderAdminScreen` editor dialog, and `EditAgentScreen` block/tag sections are the next targets for `FormItem` adoption.
-- **CardGroup targets**
-  - `ConfigScreen` and `AgentSettingsScreen` are the reference implementations.
-  - Grouped admin/detail surfaces in `FolderAdminScreen`, `ProviderAdminScreen`, `IdentityListScreen`, `ArchiveAdminScreen`, `McpServerToolsScreen`, `RunMonitorScreen`, `JobMonitorScreen`, `MessageBatchMonitorScreen`, and `ToolDetailScreen` should migrate from flat `Column` dialog bodies toward `CardGroup` sections.
-- Confirm a target exists before applying this historical checklist. Prefer sharedUI primitives for current shared pages.
-
-### 11. Historical old-style screen audit
-
-The screen names below describe the earlier Android tree. Current ownership is the sharedUI shell/page tree; this list does not certify that these surfaces still exist.
-
-- Most primary screens already use `LettaTopBarDefaults` plus the standardized `Scaffold` / top-bar shell. Treat shell migration as largely complete.
-- Remaining modernization work is concentrated in **dialogs, pickers, and admin/detail surfaces**, not the screen chrome itself.
-- The highest-value remaining targets are:
-  - `ToolPickerDialog`, `CreateToolDialog`, `BlockPickerDialog` — migrate bespoke dialog bodies toward reusable dialog wrappers and semantic typography.
-  - `FolderAdminScreen`, `ProviderAdminScreen`, `GroupAdminScreen`, `IdentityListScreen`, `ArchiveAdminScreen`, `McpServerToolsScreen`, `ToolDetailScreen` — replace flat detail columns and raw dialogs with `CardGroup`, `ConfirmDialog`, `TextInputDialog`, and `ActionSheet` where semantics match.
-  - `EditAgentScreen`, `ScheduleListScreen`, `McpScreen`, `AgentListScreen` — continue migrating multi-field forms toward `FormItem` and reusable dialog structure.
-- When auditing a screen now, prioritize: (1) raw `AlertDialog` replacement, (2) grouped detail surfaces, (3) semantic typography, and only then shell-level chrome changes.
 
 ## Cursor Cloud specific instructions
 

@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /** The bodies a repulsion pass reads: positions, charges and (optionally) collision radii, by index. */
-class ForceBodies(
+internal class ForceBodies(
     val x: FloatArray,
     val y: FloatArray,
     val charge: FloatArray,
@@ -15,17 +15,17 @@ class ForceBodies(
  * Where a repulsion pass adds each body's force: repulsion to [fx]/[fy], collision to [ox]/[oy]
  * (the same arrays unless a caller keeps collision apart, to integrate it on its own terms).
  */
-class ForceSums(val fx: FloatArray, val fy: FloatArray, val ox: FloatArray = fx, val oy: FloatArray = fy)
+internal class ForceSums(val fx: FloatArray, val fy: FloatArray, val ox: FloatArray = fx, val oy: FloatArray = fy)
 
 /** How overlapping circles push apart: padding beyond touching, and force per unit of overlap. */
-class CollisionTerms(val padding: Float, val strength: Float)
+internal class CollisionTerms(val padding: Float, val strength: Float)
 
 /**
  * The repulsion a pass applies: [strength] over squared distance times both charges, none beyond
  * the squared cut-off [cutoffSq] (0: no cut-off), [collision] between nearby circles, and the
  * Barnes–Hut opening angle [theta].
  */
-class RepulsionTerms(val strength: Float, val cutoffSq: Float, val collision: CollisionTerms, val theta: Float)
+internal class RepulsionTerms(val strength: Float, val cutoffSq: Float, val collision: CollisionTerms, val theta: Float)
 
 /**
  * Many-body repulsion for a big graph in about n log n instead of n squared: bodies go into a
@@ -34,7 +34,7 @@ class RepulsionTerms(val strength: Float, val cutoffSq: Float, val collision: Co
  * still counted pair by pair, collision included. Every buffer is allocated once for [capacity]
  * bodies and reused, so a pass allocates nothing.
  */
-class BarnesHutTree(private val capacity: Int) {
+internal class BarnesHutTree(private val capacity: Int) {
     private val cells = BarnesHutCells(capacity)
 
     /**

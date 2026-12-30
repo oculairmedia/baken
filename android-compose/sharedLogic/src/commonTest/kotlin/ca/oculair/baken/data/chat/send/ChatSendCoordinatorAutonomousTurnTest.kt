@@ -118,6 +118,11 @@ internal class ChatSendCoordinatorAutonomousTurnTest : ChatSendCoordinatorConver
         chat.handleEvent(WsTimelineEvent.TurnDone("local-attempt", "local-attempt-run", BridgeTurnStatus.Failed))
         transport.activeChatTurn = false
         chat.handleEvent(WsTimelineEvent.RunActivity(
+            ca.oculair.baken.runtime.RuntimeEventPayload.LoopPhaseChanged("UNKNOWN"),
+            agentId = AGENT_ID, conversationId = CONV_A, runId = "wake-run",
+        ))
+        assertEquals(listOf("waiting input"), transport.sentTexts)
+        chat.handleEvent(WsTimelineEvent.RunActivity(
             ca.oculair.baken.runtime.RuntimeEventPayload.LoopPhaseChanged("WAITING_ON_INPUT"),
             agentId = AGENT_ID, conversationId = CONV_A, runId = "wake-run",
         ))

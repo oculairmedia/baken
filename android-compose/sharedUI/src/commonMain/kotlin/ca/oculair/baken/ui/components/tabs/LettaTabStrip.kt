@@ -53,6 +53,9 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.tokens.LettaTextAccents
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import ca.oculair.baken.ui.theme.shape.footFillets
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.PaddingValues
 
 /** One tab with its stable [key], [title], quieter [subtitle], and whether it is a replaceable [isTransient] preview. */
 @Immutable
@@ -75,7 +78,7 @@ data class LettaTabStripActions(
 )
 
 /** Test tags of the strip. */
-object LettaTabStripTags {
+internal object LettaTabStripTags {
     const val STRIP = "letta-tab-strip"
 
     fun tab(key: String): String = "letta-tab-$key"
@@ -98,7 +101,7 @@ object LettaTabStripTags {
  * [tabMenu] wraps each tab in its host-provided context menu; [pinEnabled] enables pin actions.
  */
 @Composable
-fun LettaTabStrip(
+internal fun LettaTabStrip(
     tabs: List<LettaTab>,
     activeKey: String?,
     actions: LettaTabStripActions,
@@ -118,11 +121,14 @@ fun LettaTabStrip(
         LazyRow(
             state = lazyListState,
             modifier = Modifier.weight(1f, fill = false).fillMaxHeight(),
+            // Room for the open tab's fillets at both ends of the strip, which would otherwise cut them off.
+            contentPadding = PaddingValues(horizontal = LettaDimens.Radius.sm),
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items(currentList, key = { it.key }) { tab ->
-                ReorderableItem(reorderableState, key = tab.key) { isDragging ->
+                val layer = Modifier.zIndex(if (tab.key == activeKey) 1f else 0f)
+                ReorderableItem(reorderableState, key = tab.key, modifier = layer) { isDragging ->
                     tabMenu(tab) { LettaTabItem(
                         tab = tab,
                         state = LettaTabItemState(active = tab.key == activeKey, dragging = isDragging, pinEnabled = pinEnabled),
@@ -173,6 +179,9 @@ private data class LettaTabItemState(
 ) {
     /** The pin and close glyphs show on the open tab and under the pointer. */
     val showsGlyphs: Boolean get() = hovered || active
+
+    /** The open tab grows out of the page below it, unless it is being carried. */
+    val standsOnPage: Boolean get() = active && !dragging
 }
 
 @Composable
@@ -194,6 +203,7 @@ private fun LettaTabItem(
             .widthIn(min = TabMinWidth, max = TabMaxWidth)
             .padding(top = LettaDimens.Space.xs)
             .carried(look, tabShape)
+            .then(if (look.standsOnPage) Modifier.footFillets(LettaDimens.Radius.sm, tabColor(look)) else Modifier)
             .semantics { selected = state.active }
             .testTag(LettaTabStripTags.tab(tab.key)),
         shape = tabShape,

@@ -16,6 +16,7 @@ import ca.oculair.baken.data.home.HomeShortcut
 import ca.oculair.baken.data.search.MessageSearchCapabilities
 import ca.oculair.baken.data.search.MessageSearchSelection
 import ca.oculair.baken.ui.search.LettaSearchConfig
+import ca.oculair.baken.ui.search.SearchSelection
 import ca.oculair.baken.ui.search.LettaSearchOpenRequest
 import ca.oculair.baken.ui.search.LettaSearchRow
 import ca.oculair.baken.ui.search.LettaSearchSection
@@ -45,8 +46,9 @@ class SearchSlot(
  * keystroke narrows the page ([onQuery]) and nothing opens over it. A phone header becomes the search
  * bar in place, and leaving the bar clears the filter.
  */
-fun pageFilterSearchSlot(query: String, onQuery: (String) -> Unit, placeholder: String): SearchSlot =
-    SearchSlot(query = query, onQuery = onQuery, config = LettaSearchConfig(placeholder = placeholder, autoFocus = false, showResults = false))
+internal fun pageFilterSearchSlot(query: String, onQuery: (String) -> Unit, placeholder: String): SearchSlot =
+    SearchSlot(query = query, onQuery = onQuery,
+        config = LettaSearchConfig(placeholder = placeholder, autoFocus = false, showResults = false))
 
 /** Where the shell search is used: on Home (it searches the page) or inside a chat (the agent filter starts on). */
 @Immutable
@@ -58,7 +60,7 @@ data class ShellSearchContext(val onHome: Boolean = false, val inChat: Boolean =
  * one being talked to, and off anywhere else, where it would hide every other agent's conversations.
  */
 @Stable
-class ShellSearchFilters {
+private class ShellSearchFilters {
     var scopeId: String by mutableStateOf(UnifiedShellSearch.ALL)
     var message: MessageSearchSelection by mutableStateOf(MessageSearchSelection())
     private var chosenFilterToAgent: Boolean? by mutableStateOf(null)
@@ -99,17 +101,20 @@ fun rememberShellSearchSlot(
         scopeId = filters.scopeId,
         message = filters.message,
     )
-    val sections = rememberUnifiedSearchSections(query, sources)
+    val results = rememberUnifiedSearch(query, sources)
+    val status = results.status
+    val sections = if (status == null) results.sections else results.sections + LettaSearchSection(status, emptyList())
     return SearchSlot(
         query = state.query,
         onQuery = search::updateQuery,
         config = if (state.showsShellResults) {
-            unifiedSearchConfig(filters, filterToAgent, sources.messageCapabilities)
+            val config = unifiedSearchConfig(filters, filterToAgent, sources.messageCapabilities)
+            if (status == null) config else config.copy(emptyText = { status })
         } else {
             HomeSearchConfig
         },
         sections = if (state.showsShellResults) sections else emptyList(),
-        onRowSelected = { row ->
+        onRowSelected = SearchSelection(results.pending?.let { pending -> { action -> pending.open = action } }) { row ->
             search.resultOpened()
             UnifiedShellSearch.hitOf(row)?.let(onOpen)
         },

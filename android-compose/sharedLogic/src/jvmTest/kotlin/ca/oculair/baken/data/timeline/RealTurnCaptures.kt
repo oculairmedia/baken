@@ -2,7 +2,7 @@ package ca.oculair.baken.data.timeline
 
 import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
-import ca.oculair.baken.data.transport.appserver.decodeAppServerMessageList
+import ca.oculair.baken.data.model.decodeAppServerMessageList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull

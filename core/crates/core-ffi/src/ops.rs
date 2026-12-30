@@ -3,6 +3,8 @@
 //! encoding and their validity are core-membership's; this only fills in the op and signs it with
 //! the given key.
 
+mod device;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use core_membership::op::rotate_proof;
@@ -294,7 +296,7 @@ pub fn sign_failover_policy(
     })
 }
 
-fn op_id(what: &str, text: &str) -> Result<OpId, CoreError> {
+pub(crate) fn op_id(what: &str, text: &str) -> Result<OpId, CoreError> {
     parse_hex32(what, text).map(OpId::from_bytes)
 }
 

@@ -18,7 +18,7 @@ import kotlinx.serialization.json.jsonPrimitive
 const val MASCOT_IDENTITY_METADATA_KEY: String = "letta_mobile.avatar_style"
 
 /** The device-local settings key for [agentId]'s identity (cache / legacy). */
-fun mascotIdentitySettingsKey(agentId: String): String = "agent.$agentId.avatar_style"
+internal fun mascotIdentitySettingsKey(agentId: String): String = "agent.$agentId.avatar_style"
 
 /** The identity stored on the agent, or null when it carries none. */
 fun Agent.mascotIdentity(): MascotIdentity? =
@@ -33,7 +33,7 @@ fun chosenMascotIdentity(agent: Agent?, localValue: String?): MascotIdentity? =
  * else the identity generated from the id itself, so every agent has a mascot and every client
  * draws the same one.
  */
-fun resolveMascotIdentity(agentId: String, agent: Agent?, localValue: String?): MascotIdentity =
+internal fun resolveMascotIdentity(agentId: String, agent: Agent?, localValue: String?): MascotIdentity =
     chosenMascotIdentity(agent, localValue) ?: MascotIdentity.seeded(agentId)
 
 /**
@@ -52,5 +52,5 @@ fun resolveMascotIdentities(
 }
 
 /** [existing] metadata with this identity written in - the whole map, since an agent PATCH replaces it. */
-fun MascotIdentity.withinAgentMetadata(existing: Map<String, JsonElement>?): Map<String, JsonElement> =
+internal fun MascotIdentity.withinAgentMetadata(existing: Map<String, JsonElement>?): Map<String, JsonElement> =
     existing.orEmpty() + (MASCOT_IDENTITY_METADATA_KEY to JsonPrimitive(encode()))

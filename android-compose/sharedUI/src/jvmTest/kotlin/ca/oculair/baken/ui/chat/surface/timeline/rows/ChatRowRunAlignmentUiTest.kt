@@ -44,17 +44,11 @@ class ChatRowRunAlignmentUiTest {
     private val run = ChatRenderItem.RunBlock(
         runId = "run-1",
         messages = listOf(
-            UiMessage(id = "a", role = "assistant", content = "", timestamp = "2026-07-19T12:00:00Z", runId = "run-1", toolCalls = listOf(call("c1"), call("c2"))),
+            UiMessage(
+                id = "a", role = "assistant", content = "", timestamp = "2026-07-19T12:00:00Z", runId = "run-1",
+                toolCalls = listOf(call("c1"), call("c2"))
+            ),
             UiMessage(id = "b", role = "assistant", content = "All done here.", timestamp = "2026-07-19T12:00:09Z", runId = "run-1"),
-        ).map { it to GroupPosition.None },
-    )
-
-    /** A run with no tool calls: its label sits on a line of its own. */
-    private val proseRun = ChatRenderItem.RunBlock(
-        runId = "run-2",
-        messages = listOf(
-            UiMessage(id = "p", role = "assistant", content = "Looking into it.", timestamp = "2026-07-19T12:00:00Z", runId = "run-2"),
-            UiMessage(id = "q", role = "assistant", content = "All done here.", timestamp = "2026-07-19T12:00:04Z", runId = "run-2"),
         ).map { it to GroupPosition.None },
     )
 

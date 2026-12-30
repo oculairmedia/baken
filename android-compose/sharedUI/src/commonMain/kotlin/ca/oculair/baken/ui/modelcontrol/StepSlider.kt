@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
 
 /** A [StepSlider]'s name, how many stops it has, the stop in force now, and its test tags. */
 @Immutable
-data class StepSliderSpec(
+internal data class StepSliderSpec(
     val name: String,
     val count: Int,
     val currentIndex: Int,
@@ -39,7 +39,7 @@ data class StepSliderSpec(
 )
 
 /** What a [StepSlider] reports: each stop the thumb lands on, and the stop it is released on. */
-class StepSliderCallbacks(
+internal class StepSliderCallbacks(
     val label: (index: Int) -> String,
     val onApply: (index: Int) -> Unit,
     val onPositionChange: (index: Int) -> Unit = {},
@@ -53,7 +53,7 @@ class StepSliderCallbacks(
  * accessibility action sets it) — never per drag tick, and never when it lands where it started.
  */
 @Composable
-fun StepSlider(spec: StepSliderSpec, callbacks: StepSliderCallbacks, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun StepSlider(spec: StepSliderSpec, callbacks: StepSliderCallbacks, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val lastIndex = (spec.count - 1).coerceAtLeast(0)
     var position by remember(spec.count, spec.currentIndex) { mutableFloatStateOf(spec.currentIndex.toFloat()) }
     val haptics = LocalHaptics.current

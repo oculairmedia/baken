@@ -24,7 +24,7 @@ interface HandleCursors {
 }
 
 /** Every handle shows the default arrow: the fallback for platforms without native cursors. */
-object DefaultHandleCursors : HandleCursors {
+internal object DefaultHandleCursors : HandleCursors {
     override fun resize(direction: ResizeDirection): PointerIcon = PointerIcon.Default
     override val move: PointerIcon get() = PointerIcon.Default
     override val grab: PointerIcon get() = PointerIcon.Default
@@ -33,10 +33,10 @@ object DefaultHandleCursors : HandleCursors {
 }
 
 /** This platform's handle cursors. */
-expect val platformHandleCursors: HandleCursors
+internal expect val platformHandleCursors: HandleCursors
 
 /** The cursor shown over a horizontal resize handle; platforms without one return the default. */
-fun horizontalResizePointerIcon(): PointerIcon = platformHandleCursors.resize(ResizeDirection.Horizontal)
+internal fun horizontalResizePointerIcon(): PointerIcon = platformHandleCursors.resize(ResizeDirection.Horizontal)
 
 /** Which way a resize handle drags, for its cursor. */
 enum class ResizeDirection { Horizontal, Vertical, DiagonalDown, DiagonalUp }
@@ -45,16 +45,13 @@ enum class ResizeDirection { Horizontal, Vertical, DiagonalDown, DiagonalUp }
  * The cursor over a resize handle dragging in [direction] (DiagonalDown = top-left/bottom-right,
  * DiagonalUp = top-right/bottom-left); platforms without one return the default.
  */
-fun resizePointerIcon(direction: ResizeDirection): PointerIcon = platformHandleCursors.resize(direction)
+internal fun resizePointerIcon(direction: ResizeDirection): PointerIcon = platformHandleCursors.resize(direction)
 
 /** The cursor over a drag-to-move handle; platforms without one return the default. */
-fun movePointerIcon(): PointerIcon = platformHandleCursors.move
+internal fun movePointerIcon(): PointerIcon = platformHandleCursors.move
 
 /** The cursor over something that can be picked up and dragged; platforms without one return the default. */
-fun grabPointerIcon(): PointerIcon = platformHandleCursors.grab
+internal fun grabPointerIcon(): PointerIcon = platformHandleCursors.grab
 
 /** The cursor while something is being dragged; platforms without one return the default. */
-fun grabbingPointerIcon(): PointerIcon = platformHandleCursors.grabbing
-
-/** The cursor over a place that refuses the current drag; platforms without one return the default. */
-fun notAllowedPointerIcon(): PointerIcon = platformHandleCursors.notAllowed
+internal fun grabbingPointerIcon(): PointerIcon = platformHandleCursors.grabbing

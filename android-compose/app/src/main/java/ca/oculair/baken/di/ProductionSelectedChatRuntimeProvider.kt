@@ -45,7 +45,7 @@ internal class ConversationBindHooks(
     },
     var retire: suspend () -> Unit = { error("Conversation retire hook not installed") },
     var turns: ca.oculair.baken.data.presence.ActiveTurnSession? = null,
-    var abort: (suspend (ConversationId, ca.oculair.baken.data.presence.ActiveTurnIdentity) -> Boolean)? = null,
+    var stops: ca.oculair.baken.data.transport.appserver.stop.SessionChatStops? = null,
 )
 
 
@@ -81,11 +81,7 @@ internal class CapturedSelectedChatRuntime(
         }
         hooks.retire = { runtime.retire() }
         hooks.turns = turns
-        hooks.abort = { conversation, identity ->
-            graph.channelTransport.activeTurnEvents?.let { source ->
-                ca.oculair.baken.data.session.graph.abortSessionTurn(turns, source, agent, conversation, identity)
-            } ?: false
-        }
+        hooks.stops = graph.chatStops
     }
 
     private val job = SupervisorJob(parent.coroutineContext[Job])
@@ -110,7 +106,7 @@ internal class CapturedSelectedChatRuntime(
         hooks.turns?.reconcile(conversation, AgentId(agent))
         return checkNotNull(host.openCanonical).invoke(agent, conversationId, target, scope).also { presentation ->
             presentation.activeTurnCoordinator = hooks.turns?.owner(conversation, AgentId(agent))
-            presentation.abortActiveTurn = hooks.abort?.let { abort -> { identity -> abort(conversation, identity) } }
+            presentation.chatStop = hooks.stops?.owner(AgentId(agent), conversation)
         }
     }
 

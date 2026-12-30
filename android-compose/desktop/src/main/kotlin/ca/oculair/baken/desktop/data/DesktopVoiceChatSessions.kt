@@ -30,7 +30,7 @@ internal class DesktopVoiceChatSessions(
     private val liveRows: StateFlow<List<UiMessage>> = canonicalLiveRows(controller.canonicalPresentation)
 
     override fun open(): VoiceChatSession? {
-        val sender = controller.selectedCanonicalCoordinator()?.identifiedSend ?: return null
+        val sender = controller.canonicalCoordinator()?.identifiedSend ?: return null
         return ChatVoiceChatSession(port, sender, conversation, liveRows)
     }
 }

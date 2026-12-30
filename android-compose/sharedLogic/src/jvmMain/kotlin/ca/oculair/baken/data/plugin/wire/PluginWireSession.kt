@@ -19,7 +19,7 @@ enum class LcpSessionState { UNINITIALIZED, INITIALIZED, ACTIVE, STOPPING, CLOSE
  * before the handshake and [LcpErrorCode.SESSION_STATE] after it. While stopping, the plugin's own
  * calls are still served, so the actions being drained can finish their emits.
  */
-class PluginWireSession : LcpGuard {
+internal class PluginWireSession : LcpGuard {
     private val current = MutableStateFlow(LcpSessionState.UNINITIALIZED)
     val state: StateFlow<LcpSessionState> = current.asStateFlow()
 

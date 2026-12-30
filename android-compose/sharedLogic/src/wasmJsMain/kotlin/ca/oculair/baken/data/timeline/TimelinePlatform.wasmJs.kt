@@ -6,22 +6,19 @@ import kotlin.time.Instant
 
 actual typealias TimelineInstant = Instant
 
-actual fun timelineNow(): TimelineInstant = Clock.System.now()
+internal actual fun timelineNow(): TimelineInstant = Clock.System.now()
 
-actual fun timelineCurrentTimeMillis(): Long = Clock.System.now().toEpochMilliseconds()
+internal actual fun timelineCurrentTimeMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
 actual fun parseTimelineInstant(value: String): TimelineInstant = Instant.parse(value)
 
-actual fun parseTimelineInstantOrNull(value: String): TimelineInstant? =
-    runCatching { Instant.parse(value) }.getOrNull()
-
-actual fun compareTimelineInstants(left: TimelineInstant, right: TimelineInstant): Int =
+internal actual fun compareTimelineInstants(left: TimelineInstant, right: TimelineInstant): Int =
     left.compareTo(right)
 
-actual fun timelineInstantDurationMillis(start: TimelineInstant, end: TimelineInstant): Long =
+internal actual fun timelineInstantDurationMillis(start: TimelineInstant, end: TimelineInstant): Long =
     (end - start).inWholeMilliseconds
 
-actual fun newTimelineClientId(): String {
+internal actual fun newTimelineClientId(): String {
     val random = Random.Default
     return listOf(4, 2, 2, 2, 6)
         .joinToString("-") { group ->

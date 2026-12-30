@@ -24,7 +24,7 @@ import kotlinx.atomicfu.locks.synchronized
  * and says so with [StreamIntegrityMonitor.EVENT_SEQ_ORDERED_CAPABILITY]; clients enable detection on
  * direct sockets and on Iroh.
  */
-class EventSeqGapDetector {
+internal class EventSeqGapDetector {
     private val lock = SynchronizedObject()
     private var generation: Long? = null
     private var lastSeq: Long? = null
@@ -74,7 +74,7 @@ class EventSeqGapDetector {
 }
 
 /** The frame's connection-wide `event_seq`, when it carries one. */
-val AppServerInboundFrame.eventSeqOrNull: Long?
+internal val AppServerInboundFrame.eventSeqOrNull: Long?
     get() = when (this) {
         is AppServerInboundFrame.StreamDelta -> eventSeq
         is AppServerInboundFrame.TurnFinished -> eventSeq

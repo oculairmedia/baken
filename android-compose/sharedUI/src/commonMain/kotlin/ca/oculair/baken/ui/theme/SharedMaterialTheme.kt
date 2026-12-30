@@ -3,6 +3,7 @@ package ca.oculair.baken.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -36,7 +37,8 @@ fun SharedMaterialTheme(
         val scheme = remember(darkTheme, highContrast, preset) { lettaColorScheme(darkTheme, highContrast, preset) }
         val customColors = remember(scheme) { lettaCustomColors(scheme) }
 
-        CompositionLocalProvider(LocalCustomColors provides customColors) {
+        // Material's own default is black. Text outside a Surface has to follow the theme, too.
+        CompositionLocalProvider(LocalCustomColors provides customColors, LocalContentColor provides scheme.onBackground) {
             MaterialTheme(
                 colorScheme = scheme,
                 shapes = SharedShapes,
@@ -134,7 +136,7 @@ private val LettaLightScheme: ColorScheme = lightColorScheme(
  */
 
 /** The Letta [CustomColors] derived from a [lettaColorScheme] (fixed brand status/agent colours). */
-fun lettaCustomColors(scheme: ColorScheme): CustomColors =
+internal fun lettaCustomColors(scheme: ColorScheme): CustomColors =
     CustomColors(
         userBubbleBgColor = lettaUserBubble(scheme),
         agentBubbleBgColor = scheme.surfaceContainerLow,
@@ -204,7 +206,7 @@ fun lettaCategoryPersona(scheme: ColorScheme): Color =
  * the vermilion deepened on light ([LettaColorTokens.LIGHT_PRIMARY_TEXT]) or lifted on dark (DARK_PRIMARY_TEXT) to
  * 4.5:1 on every surface level; any other scheme (a preset, Android's wallpaper colours) keeps its own primary.
  */
-fun lettaPrimaryText(scheme: ColorScheme): Color = when (scheme.primary) {
+internal fun lettaPrimaryText(scheme: ColorScheme): Color = when (scheme.primary) {
     Color(LettaColorTokens.LIGHT_PRIMARY) -> Color(LettaColorTokens.LIGHT_PRIMARY_TEXT)
     Color(LettaColorTokens.DARK_PRIMARY) -> Color(LettaColorTokens.DARK_PRIMARY_TEXT)
     else -> scheme.primary

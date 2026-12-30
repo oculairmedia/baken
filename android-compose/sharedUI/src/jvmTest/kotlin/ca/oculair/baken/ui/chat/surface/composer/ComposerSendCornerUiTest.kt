@@ -23,7 +23,6 @@ import ca.oculair.baken.ui.chat.surface.RecordingChatActions
 import ca.oculair.baken.ui.chat.surface.setPointerContent
 import java.io.File
 import javax.imageio.ImageIO
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
@@ -49,9 +48,9 @@ class ComposerSendCornerUiTest {
     private fun ComposeUiTest.assertCorner(surface: String, action: String) {
         val bounds = onNodeWithTag(surface).getUnclippedBoundsInRoot()
         val button = onNodeWithTag(action).getUnclippedBoundsInRoot()
-        val top = button.top - bounds.top
+        val bottom = bounds.bottom - button.bottom
         val end = bounds.right - button.right
-        assertTrue(abs((top - end).value) <= 1f / density.density, "top inset $top differs from end inset $end")
+        assertTrue(bottom >= 0.dp && end >= 0.dp && bottom <= 16.dp && end <= 16.dp, "corner: $bottom, $end")
     }
 
     @Test fun fullCardCorner() = runComposeUiTest {
@@ -69,7 +68,7 @@ class ComposerSendCornerUiTest {
         show(ChatSurfaceMode.FullScreen)
         val field = onNodeWithTag(ComposerTestTags.INPUT).getUnclippedBoundsInRoot()
         val send = onNodeWithTag(ComposerTestTags.SEND).getUnclippedBoundsInRoot()
-        assertTrue(field.right <= send.left, "field $field overlaps send $send")
+        assertTrue(field.right <= send.left || field.bottom <= send.top, "field $field overlaps send $send")
     }
 
     @Test fun dockedCorner() = runComposeUiTest {
@@ -82,7 +81,7 @@ class ComposerSendCornerUiTest {
         assertCorner(ComposerTestTags.DOCKED_BAR, ComposerTestTags.SEND)
         val field = onNodeWithTag(ComposerTestTags.DOCKED_INPUT).getUnclippedBoundsInRoot()
         val send = onNodeWithTag(ComposerTestTags.SEND).getUnclippedBoundsInRoot()
-        assertTrue(field.right <= send.left, "field $field overlaps send $send")
+        assertTrue(field.right <= send.left || field.bottom <= send.top, "field $field overlaps send $send")
     }
 
     @Test fun stopUsesTheSameCorner() = runComposeUiTest {

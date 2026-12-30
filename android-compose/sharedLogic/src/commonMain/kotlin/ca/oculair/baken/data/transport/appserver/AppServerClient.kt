@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.runtime.delivery.PlacementRetryGuard
 import ca.oculair.baken.data.teleport.TeleportRuntime
 import ca.oculair.baken.data.teleport.TeleportWriter
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -28,6 +31,9 @@ import kotlinx.serialization.json.JsonObject
  * failure domain from the connection that owns live runtimes.
  */
 interface AppServerClient {
+    /** The client for the connection that is current now. Throws when no connection is available. */
+    val currentConnection: AppServerClient get() = this
+
     /** Every inbound frame, in socket order where the transport has one ([AppServerTransport.inboundFrames]). */
     val events: Flow<AppServerReceivedFrame>
 
@@ -304,6 +310,14 @@ class DefaultAppServerClient(
      * Updated automatically after a successful [appServerInfo] call. Null until
      * discovery completes.
      */
+    private val stopDiscoveryMutex = Mutex()
+    private val stopDiscoveryIds = AppServerRequestIdFactory("named-stop-info")
+
+    /** Ask this connection for capabilities until it has answered. */
+    internal suspend fun discoverNamedStop() = stopDiscoveryMutex.withLock {
+        if (serverInfo.value == null) requestNamedStopInfo(RequestId(stopDiscoveryIds()))
+    }
+
     private val _serverInfo = MutableStateFlow<AppServerInfoData?>(null)
     override val serverInfo: StateFlow<AppServerInfoData?> = _serverInfo.asStateFlow()
 
@@ -443,7 +457,11 @@ class DefaultAppServerClient(
         }
         return registry.request(
             requestId = requestId,
-            response = { it as? AppServerInboundFrame.AbortMessageResponse },
+            response = { frame ->
+                (frame as? AppServerInboundFrame.AbortMessageResponse)?.takeIf {
+                    command.turnId == null || it.runtime == command.runtime
+                }
+            },
             send = { transport.sendControl(command) },
         )
     }

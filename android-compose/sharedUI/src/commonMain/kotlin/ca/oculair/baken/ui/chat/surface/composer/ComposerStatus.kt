@@ -1,6 +1,8 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import ca.oculair.baken.data.context.formatContextPercent
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.composer_context_nearly_full
@@ -47,4 +49,19 @@ internal fun composerStatuses(model: ComposerModel, withContextWarning: Boolean)
         )
     }
     return listOfNotNull(error, warning)
+}
+
+@Composable
+internal fun attachedBarStatuses(model: ComposerModel, travel: (() -> Float)?): List<LettaAttachedStatus> {
+    val surface = model.surface
+    val showWarning by remember(travel, surface.backToChat) {
+        androidx.compose.runtime.derivedStateOf { travel?.let { it() > 0f } ?: !surface.backToChat }
+    }
+    val flush = barPlacement(null, false) == ca.oculair.baken.ui.chat.surface.composer.chatbar.BarPlacement.Flush
+    return composerStatuses(model, withContextWarning = showWarning).map { status ->
+        if (status.notice.contentTag != ComposerTestTags.CONTEXT_WARNING) status else status.copy(
+            edge = if (flush) LettaStatusEdge.Top else LettaStatusEdge.Bottom,
+            lineModifier = androidx.compose.ui.Modifier.pageContribution(model.surface),
+        )
+    }
 }

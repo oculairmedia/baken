@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.repository.modelcontrol.ProviderManagementState
 import ca.oculair.baken.data.shell.SessionShellChatPort
 import ca.oculair.baken.data.shell.ShellDestination
@@ -74,6 +75,7 @@ import ca.oculair.baken.ui.chat.session.ChatPermissionModeUiState
 import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
 import ca.oculair.baken.ui.chat.surface.ChatSurfacePlatform
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatClock
 import ca.oculair.baken.ui.chat.voice.LocalOpenVoiceSettings
 import ca.oculair.baken.ui.chat.voice.LocalVoiceProviderPage
 import ca.oculair.baken.ui.chat.voice.LocalVoiceSetup
@@ -180,6 +182,8 @@ class VoiceModeComposerUiTest {
 
     /** What the composer holds; a test that empties or fills the draft sets it. */
     private var composer by mutableStateOf(drafted)
+    private var chatStop by mutableStateOf<ChatStop?>(null)
+    private var pressTime = 0L
 
     @Composable
     private fun rememberVoice(configured: Boolean, ear: () -> VoiceEar, live: Boolean, offersCall: Boolean = false): VoiceModeHandle {
@@ -237,11 +241,12 @@ class VoiceModeComposerUiTest {
         MaterialTheme {
             CompositionLocalProvider(
                 LocalLettaHost provides LettaHost(input = style),
+                LocalActionSeatClock provides { pressTime },
                 LocalVoiceMode provides handle.takeIf { withVoice() },
                 LocalVoiceSetupPane provides { _ -> Text("voice setup pane") },
             ) {
                 Box(Modifier.width(width).height(PageHeight), contentAlignment = Alignment.BottomCenter) {
-                    ChatComposerPanel(ComposerInputs(composer = composer, actions = RecordingChatActions(), mode = mode))
+                    ChatComposerPanel(ComposerInputs(composer = composer, actions = RecordingChatActions(), mode = mode, stop = chatStop))
                 }
                 VoiceSetupPaneHost(handle.takeIf { withVoice() })
             }
@@ -288,7 +293,7 @@ class VoiceModeComposerUiTest {
         assertEquals(send.width, button.width, "the button is Send's size $where")
         assertFalse(button.overlaps(send), "the button stays clear of Send $where")
         assertFalse(button.overlaps(field), "the button stays clear of the field $where")
-        assertTrue(field.right <= button.left, "the field ends before the button $where")
+        assertTrue(field.bottom <= button.top, "the drafted field sits above the voice button $where")
         assertEquals(fieldBefore.left, field.left, "the field keeps its start $where")
         assertTrue(field.width >= minimumField, "the field keeps ${field.width} >= $minimumField $where")
     }
@@ -296,7 +301,7 @@ class VoiceModeComposerUiTest {
     /**
      * With no draft in [layout] at [width] the voice-mode button rests at the end of the trailing slot
      * where Send would be; a draft brings Send in at the end and pushes the button left by Send and its
-     * gap; emptying the draft brings the button back. The field's start never moves.
+     * gap; emptying the draft brings the button back. The field moves above the controls, then returns.
      */
     private fun slidesAsideForSend(width: Dp, layout: Layout) = runComposeUiTest {
         composer = drafted.copy(text = "", canSend = false)
@@ -315,13 +320,16 @@ class VoiceModeComposerUiTest {
         val button = bounds(VoiceModeTags.BUTTON)
         assertEquals(bounds(ComposerTestTags.TRAILING_ACTIONS).right, send.right, "Send arrives at the slot's end $where")
         assertTrue(button.right <= send.left, "the button moved left of Send $where")
-        // The button gave up exactly the room Send (and its gap) now takes at the end.
-        assertEquals(send.right - button.right, restingButton.left - button.left, "the button moved by Send's seat and gap $where")
-        assertEquals(fieldStart, bounds(layout.field).left, "the field keeps its start $where")
+        // The button gave up exactly the room Send (and its gap) now takes at the end, and the way its bare glyph
+        // stood further out than a filled control does.
+        val moved = restingButton.left - button.left - TouchComposerDimens.glyphShift
+        assertEquals((send.right - button.right).value, moved.value, 0.5f, "the button moved by Send's seat and gap $where")
+        assertTrue(bounds(layout.field).bottom <= button.top, "the field expands above the controls $where")
 
         composer = drafted.copy(text = "", canSend = false)
         waitForIdle()
         assertEquals(restingButton, bounds(VoiceModeTags.BUTTON), "the button returns to the end $where")
+        assertEquals(fieldStart, bounds(layout.field).left, "the field returns to its start $where")
     }
 
     /**
@@ -398,9 +406,9 @@ class VoiceModeComposerUiTest {
 
     @Test
     fun thePhoneFieldIsAtLeastTheMinimumBesideTheButtonAt360() {
-        // The "+", the voice-mode button and Send beside the field: exactly the minimum at 360.
-        assertEquals(TouchComposerDimens.minFieldWidth, touchFieldWidth(360.dp, controls = 3))
-        assertEquals(204.dp, touchFieldWidth(360.dp, controls = 2))
+        // The "+", the voice-mode button and Send beside the field.
+        assertTrue(touchFieldWidth(360.dp, controls = 3) >= TouchComposerDimens.minFieldWidth)
+        assertEquals(212.dp, touchFieldWidth(360.dp, controls = 2))
     }
 
     @Test
@@ -546,6 +554,45 @@ class VoiceModeComposerUiTest {
         showComposer(360.dp, LettaInput.Touch)
         assertTrue(ChatSurfacePlatform::class.java.methods.none { it.name == "getVoiceInput" })
         onNodeWithTag("composer-touch-voice").assertDoesNotExist()
+    }
+
+    @Test
+    fun lateStopTapIsIgnoredOnTouch() = lateStopTap(Layout.Touch)
+
+    @Test
+    fun lateStopTapIsIgnoredOnDockedTouch() = lateStopTap(Layout.TouchDocked)
+
+    @Test
+    fun lateStopTapIsIgnoredOnWidePointer() = lateStopTap(Layout.Card)
+
+    @Test
+    fun lateStopTapIsIgnoredOnDockedPointer() = lateStopTap(Layout.Docked)
+
+    private fun lateStopTap(layout: Layout) = runComposeUiTest {
+        composer = drafted.copy(text = "")
+        chatStop = ChatStop.Stopping
+        showComposer(760.dp, layout.style, layout.mode, VoiceOptions(configured = false))
+        onNodeWithTag(ComposerTestTags.STOP).assertExists()
+        runOnIdle { chatStop = ChatStop.Hidden }
+        waitForIdle()
+        assertVoiceTapIgnored()
+        pressTime = 699
+        assertVoiceTapIgnored()
+        // A second disappearance starts a fresh window.
+        runOnIdle { chatStop = ChatStop.Stopping }
+        onNodeWithTag(ComposerTestTags.STOP).assertExists()
+        runOnIdle { chatStop = ChatStop.Hidden }
+        waitForIdle()
+        pressTime = 1398
+        assertVoiceTapIgnored()
+        pressTime = 1399
+        onNodeWithTag(VoiceModeTags.BUTTON).performClick()
+        onNodeWithText("voice setup pane").assertExists()
+    }
+
+    private fun ComposeUiTest.assertVoiceTapIgnored() {
+        onNodeWithTag(VoiceModeTags.BUTTON).performClick()
+        onNodeWithText("voice setup pane").assertDoesNotExist()
     }
 
     @Test

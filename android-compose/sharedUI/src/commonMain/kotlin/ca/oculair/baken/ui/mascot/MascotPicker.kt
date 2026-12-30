@@ -52,7 +52,7 @@ import ca.oculair.baken.ui.components.foundation.LettaColorSwatch
 import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
 
 /** The rotation slider's resolution: 24 positions, 0 to 345 degrees. */
-const val MASCOT_ROTATION_STEP: Int = 15
+internal const val MASCOT_ROTATION_STEP: Int = 15
 
 /**
  * The Grokbot-style identity picker: a grid of the eight bodies, drawn in the chosen colour and at
@@ -61,7 +61,7 @@ const val MASCOT_ROTATION_STEP: Int = 15
  * renderer fall back to the flat silhouette. Shared by every platform's edit-agent surface.
  */
 @Composable
-fun MascotPicker(
+internal fun MascotPicker(
     identity: MascotIdentity,
     onChange: (MascotIdentity) -> Unit,
     modifier: Modifier = Modifier,
@@ -116,7 +116,7 @@ private fun MascotRotationChoice(rotationDegrees: Int, onDrag: (Int) -> Unit, on
 }
 
 /** [degrees] to the nearest slider position, folded into one turn. */
-fun snapRotation(degrees: Int): Int {
+private fun snapRotation(degrees: Int): Int {
     val step = MASCOT_ROTATION_STEP
     return MascotIdentity.normalizeRotation(((degrees + step / 2).floorDiv(step)) * step)
 }
@@ -229,19 +229,21 @@ private fun MascotColorChoice(
 
 /** A mascot body as a flat silhouette in its colour - the identity at a glance, no renderer needed. */
 @Composable
-fun MascotShapeGlyph(shape: MascotShape, argb: Int, size: Dp, modifier: Modifier = Modifier) {
+internal fun MascotShapeGlyph(shape: MascotShape, argb: Int, size: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size).padding(LettaDimens.Space.hair)) { drawMascotShape(shape, Color(argb)) }
 }
 
 /** The eight silhouettes, normalised to the draw area. Approximations of `art/body-*.svg`. */
-fun DrawScope.drawMascotShape(shape: MascotShape, color: Color) {
+private fun DrawScope.drawMascotShape(shape: MascotShape, color: Color) {
     val w = size.width; val h = size.height
     val c = Offset(w / 2f, h / 2f)
     val r = minOf(w, h) / 2f
     when (shape) {
         MascotShape.CIRCLE -> drawCircle(color, r, c)
-        MascotShape.ROUNDED_SQUARE -> drawRoundRect(color, Offset(c.x - r * 0.92f, c.y - r * 0.92f), Size(1.84f * r, 1.84f * r), androidx.compose.ui.geometry.CornerRadius(r * 0.16f))
-        MascotShape.PILL -> drawRoundRect(color, Offset(c.x - r, c.y - r * 0.68f), Size(2 * r, 2 * r * 0.68f), androidx.compose.ui.geometry.CornerRadius(r * 0.68f))
+        MascotShape.ROUNDED_SQUARE -> drawRoundRect(color, Offset(c.x - r * 0.92f, c.y - r * 0.92f),
+            Size(1.84f * r, 1.84f * r), androidx.compose.ui.geometry.CornerRadius(r * 0.16f))
+        MascotShape.PILL -> drawRoundRect(color, Offset(c.x - r, c.y - r * 0.68f),
+            Size(2 * r, 2 * r * 0.68f), androidx.compose.ui.geometry.CornerRadius(r * 0.68f))
         MascotShape.BLOB -> drawPath(blob(c, r), color)
         // Centred on the face like art/body-triangle.svg, so a turned glyph turns about the same point.
         MascotShape.TRIANGLE -> drawSoftPolygon(color, SoftPolygon(c, r * 1.0f, r * 0.16f).also { it.sides = 3; it.startDeg = -90f })
@@ -255,7 +257,8 @@ private fun DrawScope.drawCloud(color: Color, c: Offset, r: Float) {
     drawCircle(color, r * 0.46f, Offset(c.x - r * 0.42f, c.y + r * 0.18f))
     drawCircle(color, r * 0.56f, Offset(c.x + r * 0.05f, c.y - r * 0.16f))
     drawCircle(color, r * 0.44f, Offset(c.x + r * 0.5f, c.y + r * 0.2f))
-    drawRoundRect(color, Offset(c.x - r * 0.62f, c.y + r * 0.05f), Size(r * 1.5f, r * 0.58f), androidx.compose.ui.geometry.CornerRadius(r * 0.29f))
+    drawRoundRect(color, Offset(c.x - r * 0.62f, c.y + r * 0.05f), Size(r * 1.5f,
+        r * 0.58f), androidx.compose.ui.geometry.CornerRadius(r * 0.29f))
 }
 
 private fun blob(c: Offset, r: Float): Path = Path().apply {

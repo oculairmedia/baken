@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.ingress.InputAdmission
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.controller.extras.relay.AppToolRelay
@@ -11,6 +12,7 @@ import ca.oculair.baken.data.model.IdFormats
 import ca.oculair.baken.data.model.ConversationId as ModelConversationId
 import ca.oculair.baken.data.runtime.TurnInputAcknowledgement
 import ca.oculair.baken.data.runtime.delivery.ActiveTurnInputSubmission
+import ca.oculair.baken.data.runtime.delivery.ENDING_TURN_REASONS
 import ca.oculair.baken.data.runtime.toAcknowledgement
 import ca.oculair.baken.data.controller.ActiveTurnInputController
 import ca.oculair.baken.data.controller.DefaultAppServerController
@@ -145,7 +147,6 @@ class IrohNodeConnection internal constructor(
     // connections/threads (P3).
     private val eventSeq = IrohEventSeqAllocator.newConnectionSeq()
     private val streamWriteMutex = Mutex()
-    private lateinit var observerWrites: ObserverWriteQueue
 
     // letta-mobile-qygvv.12: control responses and relayed turns' input_accepted acks share
     // the control stream, so writes to it are serialized.
@@ -250,15 +251,6 @@ class IrohNodeConnection internal constructor(
      */
     private var viewerSubscription: ConversationViewerSubscription? = null
 
-    /** This connection has called `feed.subscribe`: only then is it pushed `feed_delta` frames, so a client that never reads the feed never receives them. */
-    private val readsFeed = java.util.concurrent.atomic.AtomicBoolean(false)
-
-    /**
-     * The conversations this connection has read with `feed.subscribe`: it takes their turns from the feed, not the stream
-     * fanout. A conversation evicted from [viewerSubscription] leaves it too, so it stays within the same bound.
-     */
-    private val feedConversations: MutableSet<ModelConversationId> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-
     /**
      * Build this connection's [selfViewer] once, bound to the push lane's
      * [push] sink. Idempotent — later calls return the existing handle
@@ -296,8 +288,8 @@ class IrohNodeConnection internal constructor(
         // capabilities and re-run the method's own checks on it; it is given only while authenticated.
         handle.bindViewerScope(::currentAdminRpcRequestContext) { viewerSubscription?.currentConversation }
         // A feed push is for a peer that has read the feed (feed.subscribe); its own scope is checked per push.
-        handle.feedPushGate = { authenticated.get() && readsFeed.get() }
-        handle.feedReaderGate = { conversation -> conversation in feedConversations }
+        handle.feedPushGate = { authenticated.get() && viewerSubscription?.hasFeedReads == true }
+        handle.feedReaderGate = { conversation -> viewerSubscription?.readsFeed(conversation.value) == true }
         selfViewer = handle
         return handle
     }
@@ -323,7 +315,6 @@ class IrohNodeConnection internal constructor(
 
     /** A conversation left the follow set past its bound: it stops receiving this connection's pushes. */
     private fun onFollowEvicted(conversation: ConversationId) {
-        feedConversations -= ModelConversationId(conversation.value)
         Telemetry.event(
             "IrohNode", "viewer.evicted",
             "remoteEndpointId" attr remoteEndpointId,
@@ -460,7 +451,8 @@ class IrohNodeConnection internal constructor(
         val requestId = obj["request_id"]?.jsonPrimitive?.content
         val method = obj["method"]?.jsonPrimitive?.content
         if (method == null || requestId == null) {
-            return """{"type":"admin_rpc_response","request_id":"$requestId","success":false,"error":"method and request_id are required"}"""
+            return """{"type":"admin_rpc_response","request_id":"$requestId",""" +
+                    """"success":false,"error":"method and request_id are required"}"""
         }
         // d6e8g.6: per-method capability gate BEFORE dispatch — a denial must
         // have no proxy side effects. Unknown methods require admin.full.
@@ -472,7 +464,8 @@ class IrohNodeConnection internal constructor(
                 "method" attr method,
                 "capability" attr requiredCapability,
             )
-            return """{"type":"admin_rpc_response","request_id":"$requestId","success":false,"error":"forbidden","capability":"$requiredCapability"}"""
+            return """{"type":"admin_rpc_response","request_id":"$requestId",""" +
+                    """"success":false,"error":"forbidden","capability":"$requiredCapability"}"""
         }
         val params = obj["params"]?.jsonObject
         val invocation = AdminRpcInvocation(
@@ -501,19 +494,19 @@ class IrohNodeConnection internal constructor(
      * failed read never leaves X followed.
      */
     private suspend fun observeAdminMethod(method: String, params: JsonObject?): (suspend (Boolean) -> Unit)? {
-        if (method == ConversationFeedWire.SUBSCRIBE) readsFeed.set(true)
         if (method != "message.list" && method != ConversationFeedWire.SUBSCRIBE) return null
         val conversationId = params?.get("conversation_id")?.let { (it as? JsonPrimitive)?.contentOrNull }
         if (conversationId.isNullOrEmpty()) return null
         val subscription = viewerSubscription ?: return null
         // letta-mobile-wbgpc: every page and catch-up re-observes a followed conversation; only a
         // real join (first read, re-join after eviction) is a registration worth reporting.
-        val settle = subscription.observe(ConversationId(conversationId)) { reportJoined(subscription, ConversationId(conversationId)) }
+        val conversation = ConversationId(conversationId)
+        val settle = subscription.observe(conversation) { reportJoined(subscription, conversation) }
+        val settleFeed = subscription.observeFeed(conversation, method == ConversationFeedWire.SUBSCRIBE)
         return { succeeded ->
+            settleFeed(succeeded)
             settle(succeeded)
-            // Only a read the host answered makes this connection a feed reader of the conversation (a refused one keeps the stream).
             if (succeeded && method == ConversationFeedWire.SUBSCRIBE) {
-                feedConversations += ModelConversationId(conversationId)
                 // The host attaches the followed conversation's runtime, so turns other clients run
                 // in it reach the feed this connection reads (the App Server routes a runtime only to who started it).
                 connectionRegistry?.feedFollowListener?.invoke(feedReadAgent(params), ModelConversationId(conversationId))
@@ -564,7 +557,8 @@ class IrohNodeConnection internal constructor(
             val agentId = scope["agent_id"]?.jsonPrimitive?.content
             val conversationId = scope["conversation_id"]?.jsonPrimitive?.content
             if (agentId == null || conversationId == null) {
-                """{"type":"sync_response","request_id":"$requestId","success":false,"error":"agent_id and conversation_id required for sync"}"""
+                """{"type":"sync_response","request_id":"$requestId",""" +
+                    """"success":false,"error":"agent_id and conversation_id required for sync"}"""
             } else {
                 val runtime = AppServerRuntimeScope(
                     agentId = agentId, conversationId = conversationId
@@ -591,7 +585,6 @@ class IrohNodeConnection internal constructor(
         controlOpen = true
         val activeTurnJobs = LinkedHashSet<Job>()
         val activeTurnJobsMutex = Mutex()
-        observerWrites = ObserverWriteQueue(this)
 
         try {
             wire.readControl(
@@ -765,12 +758,12 @@ class IrohNodeConnection internal constructor(
             }
         }
         val message = firstUserMessage(input)
-        val key = message?.clientMessageId?.let {
+        val reservation = InputAdmission(message?.clientMessageId?.let {
             Triple(input.runtime.agentId, input.runtime.conversationId, it)
-        }
-        val refusal = turnHost.placementRefusal(input.owner())
+        })
+        val refusal = turnHost.inputRefusal(input, input.owner())
         val clientMsgId = message?.clientMessageId
-        val admission = turnHost.admitInput(key, placementRefused = refusal != null, recordAdmission = {
+        val admission = turnHost.admitInput(reservation, placementRefused = refusal != null, recordAdmission = {
             clientMsgId?.let { inputDedupe().markHandled(input.owner(), input.conversation(), it) }
         }) { draining ->
             clientMsgId != null && (
@@ -796,10 +789,13 @@ class IrohNodeConnection internal constructor(
                     "remoteEndpointId" attr remoteEndpointId,
                     "conversationId" attr input.runtime.conversationId,
                 )
-                input.requestId?.let { placementRefusalFrame(JsonPrimitive(it), input.runtime, requireNotNull(refusal)) }
+                remoteInputReply(turnHost, input, requireNotNull(refusal)) { reply ->
+                    turnHost.observerWrites.enqueue(ensureSelfViewer(push)) { writeControl(reply) }
+                }
             }
             else -> {
-                launchInputJob(input, push, activeTurnJobs, activeTurnJobsMutex, key)
+                turnHost.lifecycle.localInput(input.runtime)
+                launchInputJob(input, push, activeTurnJobs, activeTurnJobsMutex, reservation)
                 null
             }
         }
@@ -810,20 +806,23 @@ class IrohNodeConnection internal constructor(
         push: ViewerFrameSink,
         activeTurnJobs: LinkedHashSet<Job>,
         activeTurnJobsMutex: Mutex,
-        key: Triple<String, String, String>?,
+        reservation: InputAdmission,
     ) {
         val transferred = java.util.concurrent.atomic.AtomicBoolean(false)
         val steering = java.util.concurrent.atomic.AtomicBoolean(false)
         val job = launch(start = CoroutineStart.LAZY) {
-            handleInput(input, push, onSteering = { steering.set(true) }) { transferred.set(true) }
+            handleInput(input, push, onSteering = { refused ->
+                steering.set(true)
+                if (refused) turnHost.releaseAdmission(reservation) { forgetInput(input, reservation) }
+            }) { transferred.set(true) }
         }
         job.invokeOnCompletion { cause ->
-            turnHost.finishAdmission(key, releaseLive = !transferred.get()) {
-                val clientMsgId = requireNotNull(key).third
+            turnHost.releaseAdmission(reservation, releaseLive = !transferred.get()) {
+                val clientMsgId = requireNotNull(reservation.key).third
                 if (!transferred.get() && !steering.get() &&
                     !turnHost.journal.knowsTurn(input.owner(), input.conversation(), clientMsgId)
                 ) {
-                    inputDedupe().forget(input.owner(), input.conversation(), clientMsgId)
+                    forgetInput(input, reservation)
                 }
             }
             launch {
@@ -987,7 +986,8 @@ class IrohNodeConnection internal constructor(
         return if (requestId == null) {
             """{"type":"runtime_start_response","success":false,"error":"request_id is required"}"""
         } else if (agentId == null || conversationId == null) {
-            """{"type":"runtime_start_response","request_id":"$requestId","success":false,"error":"agent_id and conversation_id are required"}"""
+            """{"type":"runtime_start_response","request_id":"$requestId",""" +
+                    """"success":false,"error":"agent_id and conversation_id are required"}"""
         } else if (
             modeName != null &&
             !IrohPeerCapabilities.isAllowed(
@@ -1015,9 +1015,12 @@ class IrohNodeConnection internal constructor(
                 // runtime_start subscribes THIS connection to conversation_id so
                 // its turn frames fan out to it (and, via S4, to co-viewers).
                 registerAsViewer(runtime.scope.conversationId)
-                """{"type":"runtime_start_response","request_id":"$requestId","success":true,"runtime":{"agent_id":"${runtime.scope.agentId}","conversation_id":"${runtime.scope.conversationId}"}}"""
+                """{"type":"runtime_start_response","request_id":"$requestId",""" +
+                    """"success":true,"runtime":{"agent_id":"${runtime.scope.agentId}",""" +
+                    """"conversation_id":"${runtime.scope.conversationId}"}}"""
             }, recover = { error ->
-                """{"type":"runtime_start_response","request_id":"$requestId","success":false,"error":"${error.message?.replace("\"", "\\\"")}"}"""
+                """{"type":"runtime_start_response","request_id":"$requestId",""" +
+                    """"success":false,"error":"${error.message?.replace("\"", "\\\"")}"}"""
             })
         }
     }
@@ -1031,8 +1034,8 @@ class IrohNodeConnection internal constructor(
         }
         return try {
             val abort = AppServerProtocol.json.decodeFromString(AppServerCommand.serializer(), frameJson) as AppServerCommand.AbortMessage
-            val response = controller.abort(abort.runtime, abort.runId)
-            AppServerProtocol.json.encodeToString(AppServerInboundFrame.serializer(), response)
+            val response = remoteStopRefusal(turnHost, abort, requestId) ?: controller.abort(abort.runtime, abort.runId)
+            AppServerProtocol.json.encodeToString(AppServerInboundFrame.serializer(), response.copy(requestId = requestId))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1069,7 +1072,6 @@ class IrohNodeConnection internal constructor(
             viewersFor = { conversationId -> connectionRegistry?.viewersFor(conversationId) ?: emptySet() },
             unregisterViewer = { conversationId, viewer -> connectionRegistry?.unregister(conversationId, viewer) },
             observerWrites = turnHost.observerWrites,
-            initiatorWrites = observerWrites,
             claimFrame = { key, run -> turnHost.claimFrame(key, run, server = false) },
         ),
         initiatorViewer = ensureSelfViewer(push),
@@ -1122,7 +1124,7 @@ class IrohNodeConnection internal constructor(
     private suspend fun handleInput(
         input: AppServerCommand.Input,
         push: ViewerFrameSink,
-        onSteering: () -> Unit,
+        onSteering: (refused: Boolean) -> Unit,
         transferAdmission: () -> Unit,
     ) {
         val userMsg = firstUserMessage(input)
@@ -1142,22 +1144,7 @@ class IrohNodeConnection internal constructor(
                 contentPartsJson = contentParts?.toString(),
             ),
         )
-        // A follow-up from the same authenticated initiator belongs to its held engine turn. It must
-        // not create a journal/fanout or fall through to runTurn, which could target a successor.
-        val heldTurn = if (authenticated.get() && remoteEndpointId.isNotBlank() && contentParts == null) {
-            turnHost.clientTurns[input.conversation()]?.singleOrNull {
-                it.agentId == input.owner() && it.initiatorEndpointId == remoteEndpointId
-            }
-        } else {
-            null
-        }
-        val inputs = (controller as? DefaultAppServerController)?.activeInputs ?: (controller as? ActiveTurnInputController)
-        if (heldTurn != null && inputs != null) {
-            // Cancellation during steering can leave delivery uncertain; only a definite refusal forgets the id.
-            onSteering()
-            acknowledgeSteeredInput(input, command, heldTurn.clientMessageId?.let(::MessageId), inputs)
-            return
-        }
+        if (contentParts == null && steerHeldInput(input, command, onSteering)) return
 
         // The turn's durable record: the frames the initiator is sent are journaled, so its redial can be served the tail.
         val journal = turnHost.journal.openTurn(input.owner(), input.conversation(), clientMsgId ?: "turn-${UUID.randomUUID()}")
@@ -1183,26 +1170,41 @@ class IrohNodeConnection internal constructor(
         )
     }
 
-    /**
-     * Submits the follow-up only to the engine lease that started [ownerMessage]'s held turn. A
-     * definite refusal leaves nothing delivered, so its client message id is released for a retry;
-     * accepted and unacknowledged inputs keep duplicate suppression.
-     */
-    private suspend fun acknowledgeSteeredInput(
+    /** An authenticated initiator's follow-up must not fall through to a successor turn. */
+    private suspend fun steerHeldInput(
         input: AppServerCommand.Input,
         command: TurnCommand,
-        ownerMessage: MessageId?,
-        inputs: ActiveTurnInputController,
-    ) {
-        val result = ownerMessage?.let { inputs.submitInputToActiveTurn(command, it) }
+        onSteering: (refused: Boolean) -> Unit,
+    ): Boolean {
+        if (!authenticated.get() || remoteEndpointId.isBlank()) return false
+        val heldTurn = turnHost.clientTurns[input.conversation()]?.singleOrNull {
+            it.agentId == input.owner() && it.initiatorEndpointId == remoteEndpointId
+        } ?: return false
+        val inputs = (controller as? DefaultAppServerController)?.activeInputs
+            ?: (controller as? ActiveTurnInputController) ?: return false
+        // Cancellation during steering can leave delivery uncertain.
+        onSteering(false)
+        val result = heldTurn.clientMessageId?.let { inputs.submitInputToActiveTurn(command, MessageId(it)) }
             ?: ActiveTurnInputSubmission.NotActive("active_turn_owner_unknown")
-        if (result is ActiveTurnInputSubmission.NotActive || result is ActiveTurnInputSubmission.Rejected) {
-            firstUserMessage(input)?.clientMessageId?.let { inputDedupe().forget(input.owner(), input.conversation(), it) }
-        }
+        acknowledgeSteeredInput(input, result, onSteering)
+        return true
+    }
+
+    private fun forgetInput(input: AppServerCommand.Input, reservation: InputAdmission) {
+        inputDedupe().forget(input.owner(), input.conversation(), requireNotNull(reservation.key).third)
+    }
+
+    /** Release only definite refusals before the acknowledgment can reach the client. */
+    private suspend fun acknowledgeSteeredInput(
+        input: AppServerCommand.Input,
+        result: ActiveTurnInputSubmission,
+        onSteering: (refused: Boolean) -> Unit,
+    ) {
+        if (result is ActiveTurnInputSubmission.NotActive || result is ActiveTurnInputSubmission.Rejected) onSteering(true)
         val ack = when (result) {
             is ActiveTurnInputSubmission.Accepted -> result.disposition.toAcknowledgement()
             is ActiveTurnInputSubmission.Unacknowledged -> null
-            is ActiveTurnInputSubmission.NotActive -> TurnInputAcknowledgement.rejected(result.reason)
+            is ActiveTurnInputSubmission.NotActive -> TurnInputAcknowledgement.rejected(result.refusalForApp())
             // The relay mapping: a placed refusal keeps its raw error and placement fields; other failures keep their text.
             is ActiveTurnInputSubmission.Rejected -> result.failure.toAcknowledgement()
         }
@@ -1229,8 +1231,6 @@ class IrohNodeConnection internal constructor(
             }
             if (!rejectedBusy) turn.fanout.settleIdentity()
         } finally {
-            // A turn that ended without its terminal frames must not keep telling late viewers it runs.
-            turnHost.markIdle(turn.protocol)
             if (!rejectedBusy) turn.fanout.abandonIdentity()
         }
     }
@@ -1348,3 +1348,10 @@ class IrohNodeConnection internal constructor(
         internal val SHARED_CLIENT_MESSAGE_DEDUPE = ProcessScopedClientMessageDedupe()
     }
 }
+
+/**
+ * The held turn is ending and nothing was delivered, so the refusal reads as busy: the app then keeps the
+ * message and sends it again. Any other reason would fail the same way on every retry and stays as it is.
+ */
+private fun ActiveTurnInputSubmission.NotActive.refusalForApp(): String =
+    if (reason in ENDING_TURN_REASONS) "Previous turn is already active: $reason" else reason

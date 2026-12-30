@@ -7,14 +7,9 @@
     <ID>ComplexCondition:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$attachment.bodyReference == null &amp;&amp; attachment.thumbnailBase64 == null &amp;&amp; oldAttachment?.bodyReference != null &amp;&amp; oldAttachment.mediaType == attachment.mediaType &amp;&amp; oldAttachment.byteSize == attachment.byteSize</ID>
     <ID>CyclomaticComplexMethod:AppServerCommandRetryClass.kt$AppServerCommandRetryClass.Companion$fun of(command: AppServerCommand): AppServerCommandRetryClass</ID>
     <ID>CyclomaticComplexMethod:AppServerRuntimeEventMapper.kt$AppServerRuntimeEventMapper$private fun AppServerInboundFrame.StreamDelta.toStreamDeltaDraft( command: TurnCommand, raw: JsonObject, ): List&lt;RuntimeEventDraft&gt;</ID>
-    <ID>CyclomaticComplexMethod:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readLines(file: File, maxInlineValueChars: Int = DEFAULT_MAX_INLINE_VALUE_CHARS): List&lt;BoundedLine&gt;</ID>
-    <ID>CyclomaticComplexMethod:ChatTimelineProjector.kt$ChatTimelineProjector$private fun tailProjectionFastPath( timeline: Timeline, prefix: List&lt;UiMessage&gt;, isActiveRunStreaming: Boolean, scope: ProjectionScope, ): TimelineProjection?</ID>
-    <ID>CyclomaticComplexMethod:CronAdminHandlers.kt$CronAdminHandlers$fun register(router: AdminRpcRouter, nativeClient: AppServerClient?)</ID>
     <ID>CyclomaticComplexMethod:CronSchedule.kt$CronSchedule$fun describe(expr: CronExpr): String</ID>
     <ID>CyclomaticComplexMethod:ErrorMapper.kt$fun mapErrorToUserMessage(e: Throwable, fallback: String = "Something went wrong"): String</ID>
     <ID>CyclomaticComplexMethod:IrohPeerCapabilities.kt$IrohPeerCapabilities$fun forAdminMethod(method: String): String</ID>
-    <ID>CyclomaticComplexMethod:IrohProbeMetrics.kt$IrohProbeAssertions$fun summarize(turns: List&lt;IrohProbeTurnMetrics&gt;): IrohProbeSummary</ID>
-    <ID>CyclomaticComplexMethod:MemoryParityController.kt$MemoryParityController$private suspend fun load(requestedAgentId: String?)</ID>
     <ID>CyclomaticComplexMethod:MessageGrouping.kt$fun groupMessagesForRender( reversed: List&lt;Pair&lt;UiMessage, GroupPosition&gt;&gt;, ): List&lt;ChatRenderItem&gt;</ID>
     <ID>CyclomaticComplexMethod:MobileWsFrameSerializers.kt$ServerFrameSerializer$override fun selectDeserializer(element: JsonElement): DeserializationStrategy&lt;ServerFrame&gt;</ID>
     <ID>CyclomaticComplexMethod:ReconnectCoordinator.kt$ReconnectCoordinator$suspend fun onAppResumed( timeoutPerRuntime: Duration = DEFAULT_RESUME_SYNC_TIMEOUT, cooldown: Duration = DEFAULT_RESUME_COOLDOWN, ): ResumeSyncResult</ID>
@@ -22,7 +17,6 @@
     <ID>CyclomaticComplexMethod:TimelineHydrationReducer.kt$TimelineHydrationReducer$private fun collapseReconcileFinalSupersets( conversationId: String, events: List&lt;TimelineEvent&gt;, ): List&lt;TimelineEvent&gt;</ID>
     <ID>CyclomaticComplexMethod:TimelineSemanticBodyWindow.kt$TimelineSemanticBodyWindow.Parser$suspend fun scalar(): Int</ID>
     <ID>CyclomaticComplexMethod:TimelineStreamReducer.kt$fun reduceStreamFrame(input: TimelineReducerInput): TimelineReducerOutput</ID>
-    <ID>CyclomaticComplexMethod:TimelineSyncModels.kt$fun LettaMessage.toTimelineEvent(position: Double, agentId: String? = null): TimelineEvent.Confirmed?</ID>
     <ID>CyclomaticComplexMethod:TimelineSyncReconcile.kt$private fun Timeline.findRecentContentSupersetIndex(incoming: TimelineEvent.Confirmed): Int?</ID>
     <ID>CyclomaticComplexMethod:TimelineSyncReconcile.kt$private fun Timeline.findRecentSameRealRunAssistantIndex(incoming: TimelineEvent.Confirmed): Int?</ID>
     <ID>CyclomaticComplexMethod:TimelineSyncStreamSubscriber.kt$internal suspend fun runStreamSubscriber( conversationId: String, messageApi: TimelineTransport, activeStreamCount: TimelineAtomicCounter, events: MutableSharedFlow&lt;TimelineSyncEvent&gt;, seenRunIds: TimelineSeenRunTracker, streamSilenceTimeoutMs: Long, reconcileForExternalRun: suspend (String) -&gt; Unit, ingestStreamEvent: suspend (LettaMessage) -&gt; Unit, setStreamActive: suspend (Boolean) -&gt; Unit, )</ID>
@@ -51,8 +45,6 @@
     <ID>LargeClass:TimelineRepository.kt$TimelineRepository : TimelineExternalTransportWriterBackendScopedCache</ID>
     <ID>LargeClass:TimelineStreamReducerTest.kt$TimelineStreamReducerTest</ID>
     <ID>LargeClass:TimelineSyncLoop.kt$TimelineSyncLoop</ID>
-    <ID>LongMethod:A2uiProtocol.kt$fun decodeA2uiMessagesLenient(json: Json, raw: String): List&lt;A2uiMessage&gt;?</ID>
-    <ID>LongMethod:ApiToDomainMessageMapper.kt$fun LettaMessage.mapToAppMessage(state: MessageMappingState): AppMessage?</ID>
     <ID>LongMethod:AppServerCommandRetryClass.kt$AppServerCommandRetryClass.Companion$fun of(command: AppServerCommand): AppServerCommandRetryClass</ID>
     <ID>LongMethod:AppServerDeviceStatusTest.kt$AppServerDeviceStatusTest$@Test fun decodesFullGolden032DeviceStatus()</ID>
     <ID>LongMethod:AppServerRuntimeEventMapper.kt$AppServerRuntimeEventMapper$open fun map(command: TurnCommand, received: AppServerReceivedFrame): List&lt;RuntimeEventDraft&gt;</ID>
@@ -60,16 +52,10 @@
     <ID>LongMethod:AppServerTurnEngine.kt$AppServerTurnEngine$private suspend fun releaseLease(run: TurnRun)</ID>
     <ID>LongMethod:AutomergeIrohRepoInteropTest.kt$AutomergeIrohRepoInteropTest$@Test fun offlineNotebookEditsConvergeAfterReconnectAndReload()</ID>
     <ID>LongMethod:AutomergeIrohRepoProtocolTest.kt$AutomergeIrohRepoProtocolTest$@Test fun aPeerOfferingARetiredDocumentDoesNotBringItBack()</ID>
-    <ID>LongMethod:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readLines(file: File, maxInlineValueChars: Int = DEFAULT_MAX_INLINE_VALUE_CHARS): List&lt;BoundedLine&gt;</ID>
     <ID>LongMethod:CanonicalTimelineCoordinatorIsolationTest.kt$CanonicalTimelineCoordinatorIsolationTest$@Test fun twoConversationsKeepIndependentOwnersAndStaleHandles()</ID>
     <ID>LongMethod:CanonicalTimelinePagingTest.kt$CanonicalTimelinePagingTest$@Test fun reasoningHandoffHasOneOrderedRowBeforeAndAfterSettlementAndReopen()</ID>
     <ID>LongMethod:CanvasGetLayoutTest.kt$CanvasGetLayoutTest$private fun mixedBoard(): List&lt;String&gt;</ID>
-    <ID>LongMethod:ChatSendCoordinator.kt$ChatSendCoordinator$private suspend fun sendInternalLocked( text: String, attachments: List&lt;MessageContentPart.Image&gt;, targetConversationId: String?, )</ID>
-    <ID>LongMethod:ChatTimelineProjector.kt$ChatTimelineProjector$fun project( timeline: Timeline, prefix: List&lt;UiMessage&gt;, previousState: ChatUiState, isActiveRunStreaming: Boolean, ownAgentId: String? = null, ): TimelineProjection</ID>
-    <ID>LongMethod:ChatTimelineProjector.kt$ChatTimelineProjector$private fun tailProjectionFastPath( timeline: Timeline, prefix: List&lt;UiMessage&gt;, isActiveRunStreaming: Boolean, scope: ProjectionScope, ): TimelineProjection?</ID>
-    <ID>LongMethod:ConversationAdminHandlers.kt$ConversationAdminHandlers$private fun registerMessageRoutes( router: AdminRpcRouter, nativeClient: AppServerClient?, localStore: LocalBackendAdminStore?, turnIdentity: TurnIdentityLedger?, )</ID>
     <ID>LongMethod:ConversationTurnFanoutTest.kt$ConversationTurnFanoutTest$@Test fun twoPeerBusyRejectionTerminatesRejectedPeerWhileOwnerTurnContinues()</ID>
-    <ID>LongMethod:CronAdminHandlers.kt$CronAdminHandlers$fun register(router: AdminRpcRouter, nativeClient: AppServerClient?)</ID>
     <ID>LongMethod:CustomIrohMessagingToolIntegrationTest.kt$CustomIrohMessagingToolIntegrationTest$@Test fun dispatcherWiresAgentIdAndBodyToTheRunner()</ID>
     <ID>LongMethod:HeadlessTimelineReplay.kt$HeadlessTimelineReplaySession$private suspend fun ingestFrameEvent( event: HeadlessReplayEvent.WsFrame, frameIndex: Int, captureTimeline: Boolean, ): HeadlessReplayStep</ID>
     <ID>LongMethod:HeadlessTimelineReplay.kt$private fun String.toReplayEventOrNull( sourceIndex: Int, json: Json, ): HeadlessReplayEvent?</ID>
@@ -77,11 +63,9 @@
     <ID>LongMethod:IrohAdminRpcAgentSource.kt$IrohAdminRpcAgentSource$override suspend fun listAgents(): List&lt;Agent&gt;</ID>
     <ID>LongMethod:IrohFrameCodec.kt$IrohFrameCodec.Decoder$fun feed(chunk: ByteArray): List&lt;String&gt;</ID>
     <ID>LongMethod:IrohLivenessProbeTest.kt$IrohLivenessProbeTest$@Test fun probeDeclaresDeadAfterCongestionGraceExpires()</ID>
-    <ID>LongMethod:IrohNodeConnection.kt$IrohNodeConnection$private suspend fun handleInput( input: AppServerCommand.Input, streamSend: SendStream, )</ID>
     <ID>LongMethod:IrohReSubscribeOnReconnectTest.kt$IrohReSubscribeOnReconnectTest$@Test fun freshReadyAfterRedialReSubscribesViewedConversation()</ID>
     <ID>LongMethod:KtorAppServerWebSocketTransportIntegrationTest.kt$KtorAppServerWebSocketTransportIntegrationTest$@Test fun runtimeStartAgainstLiveServerWhenConfigured()</ID>
     <ID>LongMethod:LocalBackendAgentReader.kt$LocalBackendAgentReader$private fun agentToLettaState(rec: AgentRecord, blocks: JsonArray): JsonObject</ID>
-    <ID>LongMethod:MemoryParityController.kt$MemoryParityController$private suspend fun load(requestedAgentId: String?)</ID>
     <ID>LongMethod:MemoryParityMapperTest.kt$MemoryParityMapperTest$@Test fun buildCreatesSkillsMemorySchedulesAndChannelsSections()</ID>
     <ID>LongMethod:MessageGrouping.kt$fun groupMessagesForRender( reversed: List&lt;Pair&lt;UiMessage, GroupPosition&gt;&gt;, ): List&lt;ChatRenderItem&gt;</ID>
     <ID>LongMethod:MessageIdentityMatrixTest.kt$MessageIdentityMatrixTest$@Test fun `reducer and projector matrix for logical message identity`()</ID>
@@ -94,21 +78,16 @@
     <ID>LongMethod:TimelineProcessorTest.kt$TimelineProcessorTest$@Test fun boundedMailboxRejectsOverflowAndDrainsAcceptedBackpressure()</ID>
     <ID>LongMethod:TimelineRepositoryIrohRegressionTest.kt$TimelineRepositoryIrohRegressionTest$@Test fun `tool turn iroh frames emit visible timeline for tool return and final without reconcile`()</ID>
     <ID>LongMethod:TimelineSnapshotMutationCharacterizerTest.kt$TimelineSnapshotMutationCharacterizerTest$@Test fun characterizesDeterministicLargeSnapshotMutationsWithCompactSummaries()</ID>
-    <ID>LongMethod:TimelineStreamReducer.kt$fun reduceStreamFrame(input: TimelineReducerInput): TimelineReducerOutput</ID>
-    <ID>LongMethod:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$@Test fun `stream text merge EQUAL CUMULATIVE fire when EITHER ordering or cumulative-shape signal is present`()</ID>
     <ID>LongMethod:TimelineSyncLoop.kt$TimelineSyncLoop$private suspend fun persistCurrentSnapshot(snapshotScope: TimelineScope, prune: Boolean)</ID>
     <ID>LongMethod:TimelineSyncLoop.kt$TimelineSyncLoop$private suspend fun processEventQueue()</ID>
     <ID>LongMethod:TimelineSyncStreamSubscriber.kt$internal suspend fun runStreamSubscriber( conversationId: String, messageApi: TimelineTransport, activeStreamCount: TimelineAtomicCounter, events: MutableSharedFlow&lt;TimelineSyncEvent&gt;, seenRunIds: TimelineSeenRunTracker, streamSilenceTimeoutMs: Long, reconcileForExternalRun: suspend (String) -&gt; Unit, ingestStreamEvent: suspend (LettaMessage) -&gt; Unit, setStreamActive: suspend (Boolean) -&gt; Unit, )</ID>
     <ID>LongMethod:ToolOutputParser.kt$ToolOutputParser$private fun parseStackTrace(text: String): ToolOutputBlock.StackTrace?</ID>
     <ID>LongMethod:ToolTimelineBenchmarkTest.kt$ToolTimelineBenchmarkTest$private fun createBenchmarkMessages(): MutableList&lt;UiMessage&gt;</ID>
     <ID>LongMethod:ToolTimelineProjectionTest.kt$ToolTimelineProjectionTest$@Test fun syntheticUpdateChangesOnlyOwningGroupAndCall()</ID>
-    <ID>LongParameterList:AppServerTurnEngine.kt$AppServerTurnEngine$( private val client: AppServerClient, private val mapper: AppServerRuntimeEventMapper = AppServerRuntimeEventMapper(), private val clientInfo: AppServerRuntimeStartClientInfo = AppServerRuntimeStartClientInfo( name = "letta-mobile", version = "0.1", ), // letta-mobile-h5t1g: same default source as the controller — an engine built // without an explicit mode approves tool calls instead of parking the turn. private val permissionMode: AppServerPermissionMode = RuntimePermissionDefaults.DEFAULT_MODE, /** The mode in force for the runtime, read at runtime_start and again for every approval (bzvro.13). */ private val permissionModeProvider: (TurnCommand) -&gt; AppServerPermissionMode = { permissionMode }, /** bzvro.13: told a runtime's mode (runtime_start's, or a device status); answers the mode still wanted, if it differs. */ private val onPermissionModeInForce: (AppServerRuntimeScope, AppServerPermissionMode) -&gt; AppServerPermissionMode? = { _, _ -&gt; null }, private val requestIdFactory: () -&gt; String = defaultRequestId, /** * Idle-liveness window (ms). If NO event frame for the current turn arrives * within this window, the turn is force-completed with a Failed lifecycle so * the engine's single-turn lock is released and subsequent sends are not * permanently jammed. This is progress-based (reset on every matching frame), * NOT a total-duration cap — a long but actively-streaming turn is fine. * Guards the c0qm0 jam: a real App Server that never emits a terminal * stop_reason would otherwise block client.events.collect forever, leaving * activeTurn locked so every later send() silently no-ops ("Thinking..." hang). */ private val turnIdleTimeoutMs: Long = DEFAULT_TURN_IDLE_TIMEOUT_MS, private val terminalSettleQuietMs: Long = DEFAULT_TERMINAL_SETTLE_QUIET_MS, /** * lgns8.17: controller-owned external tools. letta-code's App-Server (WS) * route does NOT self-execute tool calls — it emits external_tool_call_request * and BLOCKS the turn until it receives a matched external_tool_call_response * (matched by request_id; content irrelevant). If a request goes unanswered * the turn hangs until the idle watchdog force-fails it. This registry (when * wired) executes controller-owned tools; either way the engine GUARANTEES a * matched response for every request (a synthesized is_error response when no * handler exists), which is the machinery lettashim used to provide. Null = * no controller tools, so every request still gets a benign error response. */ private val externalToolRegistry: ExternalToolRegistry? = null, /** * lgns8.22.3: when set, turn collection subscribes to the controller-owned * inbound router instead of collecting [AppServerClient.events] directly. */ private val eventRouter: AppServerRuntimeEventRouter? = null, /** * lgns8 / qhlo0: when the controller has already started a runtime, reuse its * canonical scope instead of issuing a duplicate runtime_start from the engine. */ private val runtimeScopeResolver: suspend (TurnCommand) -&gt; AppServerRuntimeScope? = { null }, /** * lgns8.22.4: connection generation stamped onto each lease. Incremented by * the controller on transport disconnect so old-generation frames cannot * mutate a successor lease. */ private val connectionGenerationProvider: () -&gt; Long = { 0L }, /** * lgns8.22.4: server→client control / external-tool correlation. Shared with * the controller router when present; otherwise a local registry for direct * [AppServerClient.events] collection (unit tests / hosts without fanout). */ private val inboundControlRegistry: InboundControlRequestRegistry = eventRouter?.inboundControlRegistry() ?: InboundControlRequestRegistry(), /** * Invoked when [invalidateRuntime] clears the engine cache (e.g. on * transport disconnect) so controllers can drop their matching cache. */ private val onRuntimeInvalidated: suspend () -&gt; Unit = {}, /** * Invoked after [ensureRuntime] issues a fresh `runtime_start` so controllers * can refill their cache (needed for [DefaultAppServerController.submitApproval] * after a runtime restart). [startedGeneration] is the connection * generation observed before the RPC; hosts must ignore stale completions. */ private val onRuntimeEnsured: suspend ( TurnCommand, AppServerInboundFrame.RuntimeStartResponse, Long, ) -&gt; Unit = { _, _, _ -&gt; }, /** * letta-mobile-465hq / pr3wf / 1rekc: injectable millisecond time source. * * EVERY wall-clock read in this engine (idle-watchdog deadlines, lease * `acquiredAtMs` / held-duration telemetry, terminal timestamps) goes through * this lambda. The default is the system clock, so production behaviour is * byte-for-byte unchanged. * * Tests pass `{ testScheduler.currentTime }` so the watchdog measures the SAME * virtual timeline that `delay()` advances under `runTest`. Without this the * watchdog compared wall time against virtually-advanced delays, which is why * the timing tests had to escape to `Dispatchers.Default` and race real * elapsed time — the documented flake source. */ private val nowMs: () -&gt; Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() }, /** * letta-mobile-qygvv.6: runs post-abort queue hygiene triggered by a cancelled * `turn_finished`. Null keeps only the abort-response trigger. */ private val queueHygieneScope: CoroutineScope? = null, /** * letta-mobile-qygvv.5: approval decisions this client sent, keyed by * (agent, conversation, request_id). Shared with the controller router when * present so a replayed `control_request` is re-answered, not dropped. */ private val approvalDecisionCache: ApprovalDecisionCache = eventRouter?.approvalDecisionCache() ?: ApprovalDecisionCache(), /** letta-mobile-jvctq: false never answers an approval for the person; every one waits for them. */ private val autoAllowApprovals: Boolean = true, /** letta-mobile-zxk2n.2: 0.34 delivery for this host (durable terminals, client preferences); off by default. */ private val durableDelivery: DurableTurnDelivery = DurableTurnDelivery.OFF, )</ID>
     <ID>LongParameterList:ChatSendCoordinator.kt$ChatSendCoordinator$( private val scope: CoroutineScope, private val agentId: String, private val activeConfig: () -&gt; LettaConfig?, private val wsChatBridge: WsChatBridge, private val timelineRepository: TimelineExternalTransportWriter, private val conversationRepository: IConversationRepository, private val ui: ChatSendUiSink, clearComposerAfterSend: () -&gt; Unit, private val activeConversationId: () -&gt; String?, private val setActiveConversationId: (String) -&gt; Unit, private val startTimelineObserver: (String) -&gt; Unit, private val clientVersion: () -&gt; String, private val otidGenerator: () -&gt; String, recordRuntimeEvents: suspend (List&lt;ScopedRuntimeEvent&gt;) -&gt; Unit = {}, private val prepareConversation: suspend (String) -&gt; Unit = {}, )</ID>
-    <ID>LongParameterList:ChatTimelineProjector.kt$ChatTimelineProjector$( previousSnapshot: CachedTimelineProjectionSnapshot?, conversationId: String, ui: ImmutableList&lt;UiMessage&gt;, a2uiMessages: List&lt;A2uiMessage&gt;, anyLettaServerLocalPending: Boolean, anyConfirmed: Boolean, tailIsAssistant: Boolean, totalToolCardCount: Int, )</ID>
     <ID>LongParameterList:DurableSubagentRegistryTest.kt$DurableSubagentRegistryTest$( conversationId: String = "conv-a", agentId: String? = "agent-1", toolCallId: String = "tool/1", state: SubagentChipState = SubagentChipState.RUNNING, source: SubagentChipSource = SubagentChipSource.CONTROLLER_NATIVE, description: String = "", generation: Long = 0, activity: SubagentActivitySnapshot? = null, )</ID>
     <ID>LongParameterList:HeadlessTimelineReplay.kt$HeadlessTimelineReplayer$( conversationId: String, lines: Sequence&lt;String&gt;, assertNoDuplicateUiMessages: Boolean = false, assertOtidUnique: Boolean = false, assertSeqMonotonic: Boolean = false, resumeFromCursor: Long? = null, assertNoGapOnResume: Boolean = false, assertNoDupOnResume: Boolean = false, assertCursorExpiredGraceful: Boolean = false, assertIsStreamingClearsByTerminalFrame: Boolean = false, assertNoLocksHeldAfterTerminal: Boolean = false, assertTypingIndicatorState: Boolean = false, assertNoOrphanedRunTracker: Boolean = false, assertTerminalFrameReceived: Boolean = false, traceStateTransitions: Boolean = false, assertNoEmptyBodies: Boolean = false, assertNoPrefixOrphans: Boolean = false, expectedUiMessageCountPerRun: Int? = null, expectedFinalStatus: String? = null, assertNoOrphanToolReturns: Boolean = false, assertRunCompletes: Boolean = false, assertNoAbandonedToolCalls: Boolean = false, assertApprovalToolReturnOnApprovalRun: Boolean = false, assertOtidStableAcrossRetry: Boolean = false, hydrationOrder: HydrationReplayOrder = HydrationReplayOrder.INTERLEAVED, dumpOptions: HeadlessReplayDumpOptions = HeadlessReplayDumpOptions(), )</ID>
     <ID>LongParameterList:IChannelTransport.kt$IChannelTransport$( agentId: String, name: String, description: String, prompt: String, recurring: Boolean, cron: String? = null, every: String? = null, at: String? = null, timezone: String? = null, conversationId: String? = null, timeoutMs: Long = ChannelTransportDefaults.DEFAULT_CRON_TIMEOUT_MS, )</ID>
-    <ID>LongParameterList:IrohChannelTransport.kt$IrohChannelTransport$( // letta-mobile-by4vm.10: optional parent context (dispatcher + lifetime bound). The transport // always runs its work in its OWN job ([transportJob]) and cancels it in [close]; a caller's // scope is never cancelled. Null = Dispatchers.IO and no outer bound. scope: CoroutineScope? = null, private val onConnect: () -&gt; Unit = {}, // Test/override hook: when non-blank, used instead of the compiled DEBUG_FORCE_IROH_URL. // Lets the on-host harness dial a live in-process node without rebuilding the constant. private val forcedIrohUrl: String = "", private val activeConfigProvider: () -&gt; IrohConnectConfig? = { null }, // d6e8g.9: persistent client identity. The default is ephemeral (a fresh // NodeId per dial, preserving prior behavior + tests); production apps pass // a persisted store so the device keeps ONE stable NodeId across reconnects // — a prerequisite for server-side pairing (a churning NodeId can never // bind to a paired peer). private val secretKeyStore: IrohSecretKeyStore = EphemeralIrohSecretKeyStore(), private val externalToolRegistry: ExternalToolRegistry? = null, private val notebookDirectory: java.nio.file.Path? = null, private val notebookPeers: (() -&gt; Set&lt;String&gt;?)? = null, private val testDialer: (suspend (IrohConnectConfig) -&gt; IrohConnectionHandle)? = null, // Bounded window (ms) to await the server's own terminal after an abort // before synthesizing a cancelled terminal. Overridable so tests need not // wait the full production window. private val serverTerminalWaitMs: Long = SERVER_TERMINAL_WAIT_MS, // letta-mobile-wxy4s: application-level liveness probe cadence. Overridable so // tests can compress the loop; production MUST keep non-zero defaults (an // interval of 0 disables the probe entirely — guarded by // IrohLivenessProbeWiringTest). internal val livenessProbeIntervalMs: Long = LIVENESS_PROBE_INTERVAL_MS, internal val livenessProbeTimeoutMs: Long = LIVENESS_PROBE_TIMEOUT_MS, internal val livenessProbeFailuresToDeclareDead: Int = LIVENESS_PROBE_FAILURES_TO_DECLARE_DEAD, // letta-mobile-parg0: congestion grace is overridable so compressed tests can // expire young-in-flight protection without waiting the production 45s window. private val livenessCongestionGraceMs: Long = IrohLivenessProbe.CONGESTION_GRACE_MS, livenessMaxDetectionMs: Long = IrohLivenessProbe.MAX_DETECTION_MS, // How long an engine-owned turn's own terminal has before the observer's copy stands in. // Overridable so real-time tests of the fallback need not wait the production window. private val observerTerminalGraceMs: Long = IrohObserverIngestor.OBSERVER_TERMINAL_GRACE_MS, // letta-mobile-qygvv.16: how long a turn whose session closed has to publish its own terminal. private val sessionLossTerminalGraceMs: Long = IrohSessionLossCutOff.SESSION_LOSS_TERMINAL_GRACE_MS, // Process-owned store shared with canvas/document APIs; transport never closes or polls it. private val notebookStore: NotebookLocalStore? = null, // letta-mobile-by4vm.50: when this device may run cadence syncs (phones: unmetered and charging // or screen on). Only used against hosts that advertise ordered event_seq. private val syncBudget: SyncBudgetPolicy = SyncBudgetPolicy.Unlimited, // letta-mobile-by4vm.110.6: dial a plain ws:// App Server instead of an Iroh host. private val directDialer: DirectAppServerDialer? = null, )</ID>
     <ID>LongParameterList:IrohObserverIngestor.kt$IrohObserverIngestor$( private val scope: CoroutineScope, private val turnRegistry: IrohTurnRegistry, private val connectionGeneration: () -&gt; Long, private val emitBoth: suspend (ServerFrame) -&gt; Unit, private val adminRpc: suspend (method: String, path: String, body: String?) -&gt; AppServerInboundFrame.AdminRpcResponse, private val recordFrameOwnership: (conversationId: String, localTurn: IrohActiveTurn?) -&gt; Unit, private val observerMapper: AppServerRuntimeEventMapper = AppServerRuntimeEventMapper(), internal val subagentCorrelator: SubagentCorrelator = SubagentCorrelator(), // letta-mobile-p0gc: per-turn aggregated skip telemetry + cheap engine-owned // terminal gating; injectable sink keeps the aggregation deterministic under test. internal val engineOwnedSkipTelemetry: EngineOwnedSkipTelemetry = EngineOwnedSkipTelemetry(), /** How long the engine has to publish its own terminal before the observer's copy stands in. */ private val observerTerminalGraceMs: Long = OBSERVER_TERMINAL_GRACE_MS, )</ID>
     <ID>LongParameterList:MemoryParityModels.kt$MemoryParityMapper$( agents: List&lt;Agent&gt;, selectedAgentId: String?, allTools: List&lt;Tool&gt;, blocks: List&lt;Block&gt;? = null, schedules: List&lt;ScheduledMessage&gt;, backendDescriptor: BackendDescriptor, channelTransportState: ChannelTransportState, contextWindowOverview: ContextWindowOverview? = null, availability: MemoryParityAvailability = MemoryParityAvailability(), )</ID>
     <ID>LongParameterList:SubagentConversationGroupingTest.kt$SubagentConversationGroupingTest$( toolCallId: String, status: String = SubagentStatus.RUNNING, subagentConversationId: String? = null, subagentAgentId: String? = null, parentAgentId: String? = null, parentConversationId: String? = null, parentRunId: String? = null, subagentType: String = "coder", description: String = "task", )</ID>
@@ -147,7 +126,6 @@
     <ID>MatchingDeclarationName:ActiveRunStatus.kt$NowActiveStatus</ID>
     <ID>MatchingDeclarationName:AgentEventBroadcast.kt$BroadcastResult</ID>
     <ID>MatchingDeclarationName:AppServerCompatibility.kt$AppServerCompatibilityRequirement</ID>
-    <ID>MatchingDeclarationName:AppServerSmokeRunner.kt$AppServerSmokeSpec</ID>
     <ID>MatchingDeclarationName:AppServerTerminalMapping.kt$StreamDeltaRef</ID>
     <ID>MatchingDeclarationName:ApprovalTimelineResolution.kt$ApprovalTimelineEvidence</ID>
     <ID>MatchingDeclarationName:BugReportDataSources.kt$BugReportLocalStore</ID>
@@ -167,7 +145,6 @@
     <ID>MatchingDeclarationName:ForwardGrowthStreamMergePolicy.kt$ForwardGrowthMergeResult</ID>
     <ID>MatchingDeclarationName:ImmutableListJson.kt$ImmutableListSerializer&lt;T&gt; : KSerializer</ID>
     <ID>MatchingDeclarationName:IrohAdminOwnershipMatrixFixture.kt$IrohAdminOwnershipMatrix</ID>
-    <ID>MatchingDeclarationName:IrohAndroidInit.wasmJs.kt$IrohAndroidInit</ID>
     <ID>MatchingDeclarationName:LcpMethods.kt$LcpSide</ID>
     <ID>MatchingDeclarationName:MobileWsFrameSerializers.kt$ServerFrameSerializer : JsonContentPolymorphicSerializer</ID>
     <ID>MatchingDeclarationName:NativeAdminSupport.kt$NativeAdmin</ID>
@@ -179,7 +156,6 @@
     <ID>MatchingDeclarationName:RelayedTerminalDelta.kt$RelayedTerminalShape</ID>
     <ID>MatchingDeclarationName:RetiredTurnTail.kt$TurnTail</ID>
     <ID>MatchingDeclarationName:RunStepClassification.kt$StepDotIcon</ID>
-    <ID>MatchingDeclarationName:SessionBackendSelection.kt$SessionBackendBinding</ID>
     <ID>MatchingDeclarationName:StreamTextAccumulator.kt$CumulativeStreamText</ID>
     <ID>MatchingDeclarationName:TerminalSettlementFence.kt$TerminalSettlementFenceDecision</ID>
     <ID>MatchingDeclarationName:TimelineGrouper.kt$GroupPosition</ID>
@@ -197,13 +173,6 @@
     <ID>MaxLineLength:AdmittedTimelineExternalWriter.kt$AdmittedTimelineExternalWriter$admission.admitted(conversationId) { delegate.reconcileExternalTransportSendScoped(agentId, conversationId, externalConversationId, otid) }</ID>
     <ID>MaxLineLength:AdmittedTimelineExternalWriter.kt$AdmittedTimelineExternalWriter$admission.admitted(conversationId) { delegate.reconcileRecentMessages(agentId, conversationId, reason, forceRefresh, connectionGeneration) }</ID>
     <ID>MaxLineLength:AdmittedTimelineExternalWriter.kt$AdmittedTimelineExternalWriter$override suspend</ID>
-    <ID>MaxLineLength:Agent.kt$Agent$@Serializable(with = ImmutableListSerializer::class) @SerialName("identity_ids") val identityIds: ImmutableList&lt;String&gt; = persistentListOf()</ID>
-    <ID>MaxLineLength:Agent.kt$Agent$@Serializable(with = ImmutableListSerializer::class) @SerialName("message_ids") val messageIds: ImmutableList&lt;String&gt; = persistentListOf()</ID>
-    <ID>MaxLineLength:Agent.kt$Agent$@Serializable(with = ImmutableListSerializer::class) @SerialName("tool_exec_environment_variables") val toolExecEnvironmentVariables: ImmutableList&lt;AgentEnvironmentVariable&gt; = persistentListOf()</ID>
-    <ID>MaxLineLength:Agent.kt$Agent$@Serializable(with = ImmutableListSerializer::class) @SerialName("tool_rules") val toolRules: ImmutableList&lt;JsonObject&gt; = persistentListOf()</ID>
-    <ID>MaxLineLength:Agent.kt$AgentCreateParams$@Serializable(with = ImmutableListSerializer::class) @SerialName("initial_message_sequence") val initialMessageSequence: ImmutableList&lt;MessageCreate&gt;? = null</ID>
-    <ID>MaxLineLength:Agent.kt$AgentCreateParams$@Serializable(with = ImmutableListSerializer::class) @SerialName("memory_blocks") val memoryBlocks: ImmutableList&lt;BlockCreateParams&gt;? = null</ID>
-    <ID>MaxLineLength:Agent.kt$AgentMemory$@Serializable(with = ImmutableListSerializer::class) @SerialName("file_blocks") val fileBlocks: ImmutableList&lt;Block&gt; = persistentListOf()</ID>
     <ID>MaxLineLength:AgentChangeNotifierTest.kt$AgentChangeNotifierTest$private</ID>
     <ID>MaxLineLength:AgentChangeNotifierTest.kt$AgentChangeNotifierTest$private fun decoded(): List&lt;ServerFrame.AgentUpdated&gt;</ID>
     <ID>MaxLineLength:AgentContextCardModelTest.kt$AgentContextCardModelTest$assertEquals(CompactionNotice.AlreadyCompact, AgentContextCardModel.present(inputs(lastOutcome = CompactionOutcome.AlreadyCompact(ConversationCompactResult("x")))).notice)</ID>
@@ -212,22 +181,16 @@
     <ID>MaxLineLength:AgentDiscoveryToolTest.kt$AgentDiscoveryToolTest$DiscoverableAgent("agent-c999", "PM-letta-mobile", aliases = listOf("backup"), role = "pm", capabilities = listOf("messaging"), host = "backup")</ID>
     <ID>MaxLineLength:AgentDiscoveryToolTest.kt$AgentDiscoveryToolTest$val body = Json.parseToJsonElement((tool.invoke(buildJsonObject { put("capability", "admin"); put("limit", 1) }, null) as ExternalToolResult.Success).content).jsonObject</ID>
     <ID>MaxLineLength:AgentDiscoveryToolTest.kt$AgentDiscoveryToolTest$val body = Json.parseToJsonElement((tool.invoke(buildJsonObject { put("query", "PM-letta-mobile") }, null) as ExternalToolResult.Success).content).jsonObject</ID>
-    <ID>MaxLineLength:AgentEditorParams.kt$AgentEditorParams$contextWindowLimit = AgentEditorValidation.contextLimitOf(form.contextLimit).takeIf { form.contextLimit != original.contextLimit }</ID>
     <ID>MaxLineLength:AgentEditorSections.kt$AgentEditorSections$SettingsRow</ID>
     <ID>MaxLineLength:AgentEditorSections.kt$AgentEditorSections$SettingsRow.Link("mascot", "Mascot", supporting = "How the agent looks everywhere", value = openers.mascotLabel, onClick = openers.onMascot)</ID>
     <ID>MaxLineLength:AgentEditorSections.kt$AgentEditorSections$SettingsRow.Link("tool-${tool.id}", tool.name, supporting = if (tool.mcp) "MCP" else tool.description, onClick = openers.onTools)</ID>
     <ID>MaxLineLength:AgentEditorSections.kt$AgentEditorSections$SettingsRow.Text("name", "Name", form.name, problem = { if (it.isBlank()) AgentEditorValidation.NAME_REQUIRED else null }) { text -&gt; actions.update { copy(name = text) } }</ID>
-    <ID>MaxLineLength:AgentEditorSections.kt$AgentEditorSections$return SettingsSectionModel(AgentEditorSectionKeys.TOOLS, "Tools", rows + manage, supporting = "Built-in tools and tools from MCP servers")</ID>
     <ID>MaxLineLength:AgentEditorSections.kt$AgentEditorSections$supporting = state.problems[AgentEditorField.Model] ?: if (state.creating &amp;&amp; form.model.isBlank()) "The server's default" else null</ID>
     <ID>MaxLineLength:AgentEditorSections.kt$AgentEditorSections$val known = state.tools.associateBy { it.id } + state.agent?.tools.orEmpty().associate { it.id.value to AgentToolOption(it.id.value, it.name, it.description) }</ID>
     <ID>MaxLineLength:AgentEditorSections.kt$AgentEditorSections$val options = listOf(SettingsOption(DEFAULT_EFFORT, "Default")) + efforts.map { SettingsOption(it, it.replaceFirstChar(Char::uppercaseChar)) }</ID>
-    <ID>MaxLineLength:AgentTemplatesController.kt$systemPrompt = "You are a coding-focused Letta assistant. Prefer precise reasoning, concrete implementation steps, and code-aware troubleshooting."</ID>
-    <ID>MaxLineLength:AgentTemplatesController.kt$systemPrompt = "You are a helpful general-purpose Letta assistant. Be concise, reliable, and proactive about clarifying the next useful step."</ID>
-    <ID>MaxLineLength:AgentTemplatesController.kt$systemPrompt = "You are a writing-focused Letta assistant. Help shape drafts, improve clarity, and adapt tone to the audience while preserving intent."</ID>
     <ID>MaxLineLength:AgentToolsModePolicyTest.kt$AgentToolsModePolicyTest$assertEquals(AgentToolsModePolicy(AgentToolsMode.NATIVE, mapOf("agent-a" to AgentToolsMode.NATIVE, "agent-b" to AgentToolsMode.META)), policy)</ID>
     <ID>MaxLineLength:AgentToolsModePolicyTest.kt$AgentToolsModePolicyTest$val mixed = AgentToolsModePolicy(perAgent = mapOf("agent-a" to AgentToolsMode.META)).apply(MeridianTestHost(withCanvas = true).registry)</ID>
     <ID>MaxLineLength:AgentToolsModePolicyTest.kt$AgentToolsModePolicyTest$val policy = AgentToolsModePolicy(AgentToolsMode.CLI, mapOf("agent-a" to AgentToolsMode.CLI, "agent-b" to AgentToolsMode.META)).withoutCli()</ID>
-    <ID>MaxLineLength:AppServerAgentSecretsSource.kt$AgentSecretsRedaction$RELAYED_PROVIDER_CONNECT -&gt; frame.replace("params") { params -&gt; (params as? JsonObject)?.let(::redactProviderCredentials) ?: Redacted }</ID>
     <ID>MaxLineLength:AppServerAgentSecretsSourceTest.kt$AppServerAgentSecretsSourceTest$"""{"type":"secret_list_response","request_id":"${command.requestId}","success":true,"secrets":[{"key":"OPENAI_API_KEY","value":"$openAiKey"},{"key":"GITHUB_TOKEN","value":"$githubToken"}]}"""</ID>
     <ID>MaxLineLength:AppServerAgentSecretsSourceTest.kt$AppServerAgentSecretsSourceTest$else -&gt; listOf("""{"type":"secret_apply_response","request_id":"${command.requestId}","success":true,"names":["OPENAI_API_KEY"]}""")</ID>
     <ID>MaxLineLength:AppServerAgentSecretsSourceTest.kt$AppServerAgentSecretsSourceTest$listOf("""{"type":"secret_apply_response","request_id":"${command.requestId}","success":false,"names":[],"error":"core rejected the update"}""")</ID>
@@ -240,7 +203,6 @@
     <ID>MaxLineLength:AppServerClient.kt$DefaultAppServerClient$registry.request(command.requestId, { it as? AppServerInboundFrame.ListConnectProvidersResponse }) { transport.sendControl(command) }</ID>
     <ID>MaxLineLength:AppServerClient.kt$DefaultAppServerClient$registry.request(command.requestId, { it as? AppServerInboundFrame.SetReflectionSettingsResponse }) { transport.sendControl(command) }</ID>
     <ID>MaxLineLength:AppServerClientTest.kt$AppServerClientTest$client.changeDeviceState(AppServerCommand.ChangeDeviceState(runtime, AppServerDeviceStatePayload(mode = AppServerPermissionMode.Strict)))</ID>
-    <ID>MaxLineLength:AppServerContextLimitRepository.kt$!success -&gt; ContextLimitOutcome.Failed(output?.removePrefix(FAILED_PREFIX)?.takeIf { it.isNotBlank() } ?: "Couldn't change the context limit")</ID>
     <ID>MaxLineLength:AppServerContractBaselineTest.kt$AppServerContractBaselineTest$assertEquals("installed-protocol-v2-inventory.json", matrix["observed_installed_contract"]!!.jsonObject.requiredString("protocol_inventory_fixture"))</ID>
     <ID>MaxLineLength:AppServerControllerTest.kt$AppServerControllerTest$assertEquals("Runtime start failed for RuntimeKey(agentId=unknown-agent, conversationId=conv-1): Agent not found", exception.message)</ID>
     <ID>MaxLineLength:AppServerConversationForkTest.kt$AppServerConversationForkTest$"""{"type":"conversation_fork_response","request_id":"fork-1","success":false,"conversation":null,"error":"Message not found"}"""</ID>
@@ -299,19 +261,13 @@
     <ID>MaxLineLength:AppServerTimelineTransportTest.kt$AppServerTimelineTransportTest$flowOf(draft(command, RuntimeEventPayload.RemoteStreamFrame(frameId = "frame-1", messageType = "assistant_message", body = ASSISTANT_DELTA)))</ID>
     <ID>MaxLineLength:AppServerTimelineTransportTest.kt$AppServerTimelineTransportTest.Companion$const val ASSISTANT_DELTA = """{"message_type":"assistant_message","id":"msg-1","logical_message_id":"lm-msg-1","content":"hello"}"""</ID>
     <ID>MaxLineLength:AppServerTurnEngine.kt$AppServerTurnEngine$SessionLossCutOff(draftProcessor, command, lease, inboundSource.sessionLink).endOnDetach(inboundEvents)</ID>
-    <ID>MaxLineLength:AppServerTurnEngine.kt$AppServerTurnEngine$Telemetry.event("IrohTurn", "runtimeStart.response", "success" to response.success, "hasRuntime" to (response.runtime != null), "error" to response.error)</ID>
     <ID>MaxLineLength:AppServerTurnEnginePermissionModeTest.kt$AppServerTurnEnginePermissionModeTest$assertEquals(emptyMap(), engine.pendingApprovalDetails.value, "a finished call is not parked, and gets no gate that pauses the watchdog")</ID>
     <ID>MaxLineLength:AppServerTurnEngineTerminalBusyReleaseTest.kt$AppServerTurnEngineTerminalBusyReleaseTest.StreamDeathClient$override suspend fun abort(command: AppServerCommand.AbortMessage): AppServerInboundFrame.AbortMessageResponse</ID>
-    <ID>MaxLineLength:AppServerTurnEngineTest.kt$AppServerTurnEngineTest$assertEquals("requires_approval", assertIs&lt;RuntimeEventPayload.RemoteStreamFrame&gt;(awaitItem().payload).body.jsonDeltaString("stop_reason"))</ID>
     <ID>MaxLineLength:AppServerWorkspaceDirectorySourceTest.kt$AppServerWorkspaceDirectorySourceTest$listOf(listResponse(command, """"folders":[],"hasMore":false,"success":false,"error":"ENOENT: no such file or directory, scandir '/work'""""))</ID>
     <ID>MaxLineLength:AppServerWorkspaceFileSourceTest.kt$AppServerWorkspaceFileSourceTest$listOf("""{"type":"search_files_response","request_id":"${command.requestId}","success":true,"files":[{"path":"src\\main.kt","type":"file"},{"path":"README.md","type":"file"}]}""")</ID>
     <ID>MaxLineLength:AppServerWorkspaceFileSourceTest.kt$AppServerWorkspaceFileSourceTest$listOf(readResponse(it, """"content":null,"success":false,"error":"File is not valid UTF-8 text: /w/a.kt. The file contains bytes that cannot be decoded as UTF-8.""""))</ID>
     <ID>MaxLineLength:ApprovalAdminHandlersTest.kt$ApprovalAdminHandlersTest$"""[{"type":"approval","approval_request_id":"approval-1","approve":true,"approvals":[{"tool_call_id":"tool-a","approve":true}]}]"""</ID>
     <ID>MaxLineLength:ApprovalAdminHandlersTest.kt$ApprovalAdminHandlersTest$"""[{"type":"approval","approval_request_id":"perm-a","approve":true,"selected_permission_suggestion_ids":["rule-1"],"approvals":[{"tool_call_id":"tool-a","approve":true}]}]"""</ID>
-    <ID>MaxLineLength:ApprovalOutbox.kt$ApprovalOutbox$OutboxSendOutcome.Offline -&gt; OutboxFlushReport(stillQueued = listOf(entry.key)).also { setState(entry, OutboxApprovalState.Queued) }</ID>
-    <ID>MaxLineLength:ApprovalOutbox.kt$ApprovalOutbox$if (duplicate) snapshot else snapshot.copy(entries = snapshot.entries + entry.copy(queuedAtMs = clock(), state = OutboxApprovalState.Queued))</ID>
-    <ID>MaxLineLength:ApprovalOutbox.kt$ApprovalOutbox$private val state = MutableStateFlow(store.load().let { it.copy(entries = it.entries.map { e -&gt; e.copy(state = OutboxApprovalState.Queued) }) })</ID>
-    <ID>MaxLineLength:ApprovalOutboxCoordinator.kt$ApprovalOutboxCoordinator$Telemetry.event("ApprovalOutbox", "flushed", "sent" to report.sent.size, "dropped" to report.dropped.size, "queued" to report.stillQueued.size)</ID>
     <ID>MaxLineLength:ApprovalRegistry.kt$internal</ID>
     <ID>MaxLineLength:ApprovalRelayTest.kt$ApprovalRelayTest$toolCalls = listOf(UiToolCall(name = "Edit", arguments = "{\"file_path\":\"/repo/a.kt\"}", result = null, toolCallId = "call-1"))</ID>
     <ID>MaxLineLength:ApprovalRequestDetailsTest.kt$ApprovalRequestDetailsTest$assertEquals(exact, ApprovalRequestPayloadParser.capDiff(exact), "a diff of exactly the cap, newline-terminated, is not marked truncated")</ID>
@@ -319,7 +275,6 @@
     <ID>MaxLineLength:ApprovalRequestDetailsTest.kt$ApprovalRequestDetailsTest$assertEquals(request, json.decodeFromString(ToolApprovalRequest.serializer(), json.encodeToString(ToolApprovalRequest.serializer(), request)))</ID>
     <ID>MaxLineLength:ApprovalRequestDetailsTest.kt$ApprovalRequestDetailsTest$val big = approvalFor("""{"subtype":"can_use_tool","tool_name":"Write","tool_call_id":"c1","diffs":[{"path":"${"p".repeat(50_000)}","unified_diff":"$huge"}]}""")</ID>
     <ID>MaxLineLength:ApprovalStepperTest.kt$ApprovalStepperTest$val response = UiMessage(id = "r", role = "user", content = "", timestamp = "t", approvalResponse = UiApprovalResponse(requestId = "perm-a"))</ID>
-    <ID>MaxLineLength:AutomergeIrohRepoProtocolTest.kt$AutomergeIrohRepoProtocolTest$tx.set(ObjectId.ROOT, "scratch", (0 until 500).joinToString(",") { "${kotlin.random.Random(round).nextLong()}" })</ID>
     <ID>MaxLineLength:BoundedTranscriptReaderTest.kt$BoundedTranscriptReaderTest$"""{"type":"message","id":"e2","message":{"role":"assistant","content":[{"type":"text","text":"yo"}],"timestamp":1,"usage":{"totalTokens":40}}}"""</ID>
     <ID>MaxLineLength:BoundedTranscriptReaderTest.kt$BoundedTranscriptReaderTest$"""{"type":"message","id":"e3","message":{"role":"user","content":[{"type":"text","text":"esc \"q\" \\ \u00e9"},{"type":"image","mimeType":"image/png","data":"iVBORw0KGgo="}]}}"""</ID>
     <ID>MaxLineLength:BoundedTranscriptReaderTest.kt$BoundedTranscriptReaderTest$"""{"type":"message","id":"e4","message":{"role":"assistant","content":[{"type":"toolCall","id":"c1","name":"Bash","arguments":{"command":"ls"}}],"timestamp":3,"usage":{"input":10,"output":5}}}"""</ID>
@@ -327,26 +282,13 @@
     <ID>MaxLineLength:BridgeParityFixtureLintTest.kt$BridgeParityFixtureLintTest$"""{"type":"turn_finished","turn_id":"t","stop_reason":"end_trun","runtime":{"agent_id":"a","conversation_id":"c"},"event_seq":1,"emitted_at":"t","idempotency_key":"k"}""" to "unclassified stop_reason"</ID>
     <ID>MaxLineLength:BridgeParityFixtureLintTest.kt$BridgeParityFixtureLintTest$"""{"type":"turn_finished","turn_id":"t","stop_reason":"end_turn","runtime":{"agent_id":"a","conversation_id":"other"},"event_seq":1,"emitted_at":"t","idempotency_key":"k"}""" to "is not the turn's"</ID>
     <ID>MaxLineLength:BridgeParityFixtureLintTest.kt$BridgeParityFixtureLintTest$"""{"type":"update_loop_status","loop_status":{"status":"WAITING_ON_INPT","active_run_ids":[],"executing_tool_call_ids":[]},"runtime":{"agent_id":"a","conversation_id":"c"},"event_seq":1,"emitted_at":"t","idempotency_key":"k"}""" to "unknown loop status"</ID>
-    <ID>MaxLineLength:CachedAgentRepository.kt$CachedAgentRepository$.</ID>
-    <ID>MaxLineLength:CachedAgentRepository.kt$CachedAgentRepository$Telemetry.event("CachedAgentRepository", "Agent config drift detected after operation, restoring checkpoint", level = Telemetry.Level.WARN)</ID>
-    <ID>MaxLineLength:CachedAgentRepository.kt$CachedAgentRepository$Telemetry.event("CachedAgentRepository", "Agent list offset pagination made no progress; falling back to count-sized fetch", level = Telemetry.Level.WARN)</ID>
-    <ID>MaxLineLength:CachedAgentRepository.kt$CachedAgentRepository$Telemetry.event("CachedAgentRepository", "Failed to cache agents to Room", "error" to (e.message ?: e.toString()), level = Telemetry.Level.WARN)</ID>
-    <ID>MaxLineLength:CachedAgentRepository.kt$CachedAgentRepository$Telemetry.event("CachedAgentRepository", "Failed to load cached agents", "error" to (e.message ?: e.toString()), level = Telemetry.Level.WARN)</ID>
-    <ID>MaxLineLength:CachedAgentRepository.kt$CachedAgentRepository$Telemetry.event("CachedAgentRepository", "Failed to update cached agents after delete", "error" to (e.message ?: e.toString()), level = Telemetry.Level.WARN)</ID>
-    <ID>MaxLineLength:CachedAllConversationsRepository.kt$CachedAllConversationsRepository$Telemetry.event(TAG, "conversation_updated.refresh_failed", "trigger" to trigger, "error" to (e.message ?: e.toString()), level = Telemetry.Level.WARN)</ID>
     <ID>MaxLineLength:CallerBoardConcurrencyTest.kt$CallerBoardConcurrencyTest$private val handlers = HostLcpHandlers(PLUGIN_ID, placement, rig.assets, SecretScrubber(emptyList()), rig.limits, rig.quota, rig.refusals)</ID>
     <ID>MaxLineLength:CallerBoardConcurrencyTest.kt$CallerBoardConcurrencyTest$private val placement = PlacementCompiler(PLUGIN_ID, PluginHostRig.catalog, rig.backend, board, rig.refusals, newIdSuffix = { "e${++nextId}" })</ID>
-    <ID>MaxLineLength:CanonicalExternalTransportWriter.kt$CanonicalExternalTransportWriter$override suspend</ID>
     <ID>MaxLineLength:CanonicalPendingLocalStoreTest.kt$CanonicalPendingLocalStoreTest.Store.Transaction$override suspend fun body(pointer: TimelineBodyPointer, offset: Long, maxBytes: Int): ByteArray</ID>
     <ID>MaxLineLength:CanonicalPendingLocalStoreTest.kt$CanonicalPendingLocalStoreTest.Store.Transaction$override suspend fun delete(identity: TimelineMessageId, reason: TimelineDurableDeleteReason): Unit</ID>
     <ID>MaxLineLength:CanonicalPendingLocalStoreTest.kt$CanonicalPendingLocalStoreTest.Store.Transaction$override suspend fun metadata(position: TimelineReadPosition, maxRows: Int): TimelineMetadataPage</ID>
     <ID>MaxLineLength:CanonicalPendingLocalStoreTest.kt$CanonicalPendingLocalStoreTest.Store.Transaction$private</ID>
     <ID>MaxLineLength:CanonicalTimelineCoordinatorIsolationTest.kt$CanonicalTimelineCoordinatorIsolationTest.ScopedStore.Tx$TimelineLedgerMetadata(it.key, TimelineBodyPointer(it.key.identity.value, it.body.size.toLong()), it.contentType, revision)</ID>
-    <ID>MaxLineLength:CanonicalTimelineEngine.kt$CanonicalTimelineEngine$TimelineBoundedReader(store).preview(selection.scope, position, budget.copy(maxMetadataRows = minOf(maxRows, budget.maxMetadataRows)))</ID>
-    <ID>MaxLineLength:CanonicalTimelineEngine.kt$CanonicalTimelineEngine$toolReturnContentByCallId = (event.toolReturnContentByCallId + (entry.callId to DanglingToolCallResolver.NO_RESULT_MESSAGE)).toTimelinePersistentMap()</ID>
-    <ID>MaxLineLength:CanonicalTimelineEngine.kt$CanonicalTimelineEngine$val bytes = TimelineSnapshotCodec.json.encodeToString(AbandonedAssistantFragmentSuppression.serializer(), decision).encodeToByteArray()</ID>
-    <ID>MaxLineLength:CanonicalTimelineEngine.kt$CanonicalTimelineEngine$val event = TimelineSnapshotCodec.json.decodeFromString(StoredTimelineEvent.serializer(), bytes.decodeToString()).toConfirmedTimelineEvent()</ID>
-    <ID>MaxLineLength:CanonicalTimelineEngine.kt$CanonicalTimelineEngine$val timeline = Timeline(conversationId = selection.scope.conversationId, events = events.asReversed().toTimelinePersistentList())</ID>
     <ID>MaxLineLength:CanonicalTimelineEngineTest.kt$CanonicalTimelineEngineTest.Store.Transaction$override suspend fun delete(identity: TimelineMessageId, reason: TimelineDurableDeleteReason): Unit</ID>
     <ID>MaxLineLength:CanonicalTimelinePagingTest.kt$CanonicalTimelinePagingTest$assertTrue(coordinator.ingest(owner, fence, TimelineStreamFrame.Message(hostStamped(reply.copy(contentRaw = JsonPrimitive("Hello"))))))</ID>
     <ID>MaxLineLength:CanonicalTimelinePagingTest.kt$CanonicalTimelinePagingTest.&lt;no name provided&gt;$listOf(TimelineRemoteRecord(TimelineMessageId(thought.id), thought, 0), TimelineRemoteRecord(TimelineMessageId(reply.id), reply, 0))</ID>
@@ -370,15 +312,11 @@
     <ID>MaxLineLength:CanvasBackgroundSyncTest.kt$CanvasBackgroundSyncTest$CanvasSession.create(InMemoryCanvasDocumentStore(), CanvasCreateOptions(title = "t", canvasId = CanvasId(id), syncTransport = transport))</ID>
     <ID>MaxLineLength:CanvasBatchProjection.kt$CanvasBatchProjection$private</ID>
     <ID>MaxLineLength:CanvasBatchSteps.kt$CanvasBatchSteps$fun</ID>
-    <ID>MaxLineLength:CanvasBatchValidator.kt$CanvasBatchValidator$val shapeProblems = shaped.flatMap { (index, check) -&gt; (check as? CanvasOpsCheck.Invalid)?.let { shapeViolations(index, ops[index], it) }.orEmpty() }</ID>
-    <ID>MaxLineLength:CanvasBatchValidator.kt$CanvasBatchValidator$violation(index, op, CanvasStateViolation(CanvasStateInvariant.PLUGIN_ELEMENT_SHAPE, op.elementId + problem.path, "${problem.path} ${problem.reason}"))</ID>
     <ID>MaxLineLength:CanvasBatchValidatorTest.kt$CanvasBatchValidatorTest$assertEquals(listOf("0 document.decodes"), invariantsOf(CanvasBatchValidator.check("", listOf(note1.set(FixtureNoteBody.PROSE_MIRROR)))))</ID>
     <ID>MaxLineLength:CanvasCascadeBlocksTest.kt$CanvasCascadeBlocksTest$"""{"id":"b3","type":{"typeId":"todo","checked":false},"content":{"kind":"text","version":1,"text":"**Bread**","spans":[]}}]}"""</ID>
     <ID>MaxLineLength:CanvasCascadeBlocksTest.kt$CanvasCascadeBlocksTest$"""{"id":"b5","type":{"typeId":"todo","checked":false},"content":{"kind":"text","version":1,"text":"Buy a chicken","spans":[]}}]}"""</ID>
     <ID>MaxLineLength:CanvasCascadeBlocksTest.kt$CanvasCascadeBlocksTest$listOf(ComposeChecklistItem("Milk"), ComposeChecklistItem("Eggs", checked = true), ComposeChecklistItem("**Bread**", checked = false))</ID>
     <ID>MaxLineLength:CanvasCascadeBlocksTest.kt$CanvasCascadeBlocksTest$val blocks = blocksOf(CanvasCascadeBlocks.document(parsed("[a](https://x.test/?q=\"1\")\n\n```\n**x**\n```\n\n---"))).map { it.jsonObject }</ID>
-    <ID>MaxLineLength:CanvasComposeCompiler.kt$CanvasComposeCompiler$"'${CanvasComposeIds.piece(artifactId, labelKey)}' is the id of the label of the group at ${group.path}; choose another key"</ID>
-    <ID>MaxLineLength:CanvasComposeCompiler.kt$CanvasComposeCompiler$is ComposeItem.Checklist -&gt; Built.Document(entry, CanvasCascadeBlocks.checklist(item.items), CanvasComposeColors.of(item.color), item.title)</ID>
     <ID>MaxLineLength:CanvasComposeCompilerTest.kt$CanvasComposeCompilerTest$assertEquals("a-0123456789ab", readyOf(compileText("""{"items":[{"kind":"NOTE","markdown":"x"}]}""", fallback = "a-0123456789ab")).artifactId)</ID>
     <ID>MaxLineLength:CanvasComposeCompilerTest.kt$CanvasComposeCompilerTest$assertEquals(listOf("cmp-weekend-plan-heading", "cmp-weekend-plan-shopping", "cmp-weekend-plan-meals", "cmp-weekend-plan-selfcare", "cmp-weekend-plan-walk", "cmp-weekend-plan-read"), derived)</ID>
     <ID>MaxLineLength:CanvasComposeCompilerTest.kt$CanvasComposeCompilerTest$assertSingleProblem(refusedOf(compileText("""{"artifact_id":"-no","items":[{"kind":"NOTE","markdown":"ok"}]}""")), "/artifact_id", ComposeProblemCode.BAD_KEY)</ID>
@@ -399,37 +337,6 @@
     <ID>MaxLineLength:CanvasComposeContractTest.kt$CanvasComposeContractTest$"""{"artifact_id":"a","canvas_id":"c","catalog":"letta.canvas.compose","items":[{"id":"cmp-a-i1","key":"i1","kind":"NOTE"}],"""</ID>
     <ID>MaxLineLength:CanvasComposeExisting.kt$ExistingArtifact$val size = if ((element.number("fontSize") ?: 0.0) &gt;= CanvasComposeReserve.TEXT_HEADING_FONT) ComposeTextSize.HEADING else ComposeTextSize.BODY</ID>
     <ID>MaxLineLength:CanvasComposeFixtures.kt$CanvasComposeFixtures$private const val LOREM = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$"and its path the item; ${CanvasComposeService.PUBLISH_FAILED} means the write did not land, so send the same request again."</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$"the artifact_id is on the board with other content (path /artifact_id); compose never changes an artifact, so use a new artifact_id."</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$ComposeErrorCode.CANVAS_NOT_FOUND -&gt; "no such canvas; omit canvas_id for this conversation's canvas, or pick one from ${CanvasToolContract.LIST}."</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$ComposeProblemCode.DUPLICATE_KEY -&gt; shortExample(code, "/items/1/key", """{"kind":"NOTE","key":"a","markdown":"x"},{"kind":"NOTE","key":"a","markdown":"y"}""")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$ComposeProblemCode.WRONG_TYPE -&gt; shortExample(code, "/items/0/items/0/checked", """{"kind":"CHECKLIST","items":[{"text":"x","checked":"yes"}]}""")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- An item without a key is keyed by its 0-based place: ${CanvasComposeIds.defaultKey(0)}, ${CanvasComposeIds.defaultKey(1)}, and ${CanvasComposeIds.defaultKey(3, 0)} for the first child of the group at ${CanvasComposeIds.defaultKey(3)}.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- CARD {title, fields?: [{label, value}], markdown?, color?}: a titled note: up to ${Contract.MAX_CARD_FIELDS} fields (label up to ${Contract.MAX_LABEL_CHARS}, value up to ${Contract.MAX_VALUE_CHARS}) shown as bold \"label: value\" lines, then up to ${Contract.MAX_CARD_BODY_CHARS} characters of markdown. Not a container.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- CHECKLIST {items: [{text, checked?}], title?, color?}: 1 to ${Contract.MAX_CHECKLIST_ITEMS} entries of up to ${Contract.MAX_VALUE_CHARS} characters; checked defaults to false.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- GROUP {children, label?}: a labelled frame (label up to ${Contract.MAX_LABEL_CHARS}) around NOTE, CHECKLIST, CARD and TEXT items. Groups do not nest.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- TEXT {text, size: heading|body}: up to ${Contract.MAX_TEXT_CHARS} characters on the board itself, outside any note.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- The same artifact_id and the same content is a retry: nothing is written, and the receipt warns. Moving the pieces does not change that.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- a list item may hold one nested level of list, indented under it. A note is a flat list of lines, so the child is stored as an indented line: a list item is one paragraph and holds no other block.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- artifact_id: names the artifact; lowercase letters, digits, _ and -, at most $idMax. Without one it is derived from the tool call (${CanvasComposeIds.DERIVED_PREFIX} and ${CanvasComposeIds.DERIVED_HEX} hex digits).")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- catalog, version: optional; \"${Contract.CATALOG}\" and ${Contract.VERSION}. The whole request is at most ${Contract.MAX_REQUEST_BYTES / 1024} KiB.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- headings past ${"#".repeat(CanvasComposeMarkdown.MAX_HEADING_LEVEL)}; a heading, quote, fence or divider inside a list item; a block inside a quote; an unclosed fence.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- paragraphs; # to ${"#".repeat(CanvasComposeMarkdown.MAX_HEADING_LEVEL)} headings; &gt; quotes of plain text; ``` fenced code; --- dividers")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("- tables, footnotes, reference links, setext (underlined) headings, indented code: outside the subset; use lists, inline links, # headings and fences.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("A refusal is {\"ok\": false, \"code\", \"problems\": [{\"path\", \"code\", \"message\"}], \"hint\"}; path is a JSON pointer into your request. Fix every problem and send the whole request again.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("Every item has a \"kind\" and an optional \"key\": lowercase letters, digits, _ and -, at most $keyMax, unique in the request.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("Notes and cards are ${Contract.NOTE_WIDTH.toInt()} wide (heading TEXT ${Contract.TEXT_HEADING_WIDTH.toInt()}) and get a reserved height; the app fits each note to its content inside it and never clips it.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("One call makes one artifact, all or nothing: if anything is wrong, nothing is published and every problem is listed.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("Over ${Contract.MAX_RECEIPT_BYTES} bytes, frames drop from group children first, then top-level items from the end; framesOmitted is true and framesHint is \"${ComposeReceiptFrames.HINT}\". A retry omits frame if the board no longer stores it.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("Read this once before composing. You say WHAT goes on the board; the board decides where and how big. A request has no coordinates, sizes or layers.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("The artifact goes right of what is on the board (below it once the board is wider than ${CanvasComposePlacement.WIDE_CONTENT.toInt()}), as a grid in reading order: ${gridRule()}.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("The presets are the board's note tints, so red shows as pink, cyan as blue and purple as violet. Without a colour a NOTE or CHECKLIST takes the workspace's note colour and a CARD is white (${CanvasComposeColors.CARD_DEFAULT}). TEXT and GROUP take no colour.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("Use ${CanvasToolContract.APPLY_OPS} instead to draw (shapes, arrows, paths, images), to put a note at a frame you choose (set_document with a frame), or to change or remove anything already on the board: compose only creates.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("bounds is the artifact's rectangle; count is a checklist's entries. frame is the reserved slot, [x, y, w, h] integers; a short note is drawn shorter inside it, so attach to its left, right or top side.")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$appendLine("{\"ok\": true, \"artifact_id\", \"canvas_id\", \"revision\", \"status\": \"published\" | \"dry_run\", \"title\", \"bounds\": {x, y, width, height}, \"items\": [{key, kind, count?, frame?, children?}], \"warnings\", \"framesOmitted?\", \"framesHint?\"}")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$items("""{"kind":"CHECKLIST","items":[${List(Contract.MAX_CHECKLIST_ITEMS + 1) { """{"text":"e$it"}""" }.joinToString(",")}]}""")</ID>
-    <ID>MaxLineLength:CanvasComposeGuide.kt$CanvasComposeGuide$val count = if (from == n) "$n item${if (n == 1) "" else "s"}" else if (n == Contract.MAX_ITEMS) "$from or more" else "$from to $n items"</ID>
-    <ID>MaxLineLength:CanvasComposeGuideDocTest.kt$CanvasComposeGuideDocTest$assertEquals(guide, copy, "docs/reference/canvas-compose-v1.md is out of date: paste build/canvas-compose-guide.md between its markers")</ID>
     <ID>MaxLineLength:CanvasComposeGuideTest.kt$CanvasComposeGuideTest$"""{"artifact_id":"plan","items":[{"kind":"NOTE","markdown":"a"},{"kind":"NOTE","markdown":"b"},{"kind":"NOTE","markdown":"c"},"""</ID>
     <ID>MaxLineLength:CanvasComposeGuideTest.kt$CanvasComposeGuideTest$assertEquals(CanvasComposeContract.MAX_MARKDOWN_CHARS, stated("""NOTE \{markdown, title\?, color\?\}: markdown up to (\d+) characters"""))</ID>
     <ID>MaxLineLength:CanvasComposeGuideTest.kt$CanvasComposeGuideTest$listOf("cmp-plan-i0", "cmp-plan-i1", "cmp-plan-i3", "cmp-plan-i3-c0", "cmp-plan-i3-label").forEach { assertTrue(it in ids, "$it not in $ids") }</ID>
@@ -462,7 +369,6 @@
     <ID>MaxLineLength:CanvasComposeReceiptSizeTest.kt$CanvasComposeReceiptSizeTest$put("id", "message-return")</ID>
     <ID>MaxLineLength:CanvasComposeReceiptSizeTest.kt$CanvasComposeReceiptSizeTest$toolCalls = kotlinx.collections.immutable.persistentListOf(ca.oculair.baken.data.model.ToolCall(id = CALL, name = CanvasToolContract.COMPOSE, arguments = "{}"))</ID>
     <ID>MaxLineLength:CanvasComposeReceiptSizeTest.kt$CanvasComposeReceiptSizeTest$val narrating = timeline.events.filterIsInstance&lt;TimelineEvent.Confirmed&gt;().single { it.messageType == TimelineMessageType.ASSISTANT }</ID>
-    <ID>MaxLineLength:CanvasComposeReserve.kt$CanvasComposeReserve$fun</ID>
     <ID>MaxLineLength:CanvasComposeReserveBlocks.kt$ReserveDocument$val value = (block[CanvasCascadeBlocks.KEY_ATTRIBUTES] as? JsonObject)?.get(CanvasCascadeBlocks.KEY_INDENTATION_LEVEL) as? JsonPrimitive</ID>
     <ID>MaxLineLength:CanvasComposeReserveTest.kt$CanvasComposeReserveTest$"""{"id":"y","type":{"typeId":"bullet_list"},"attributes":{"indentationLevel":-4},"content":{"kind":"text","version":1,"text":"y","spans":[]}},"""</ID>
     <ID>MaxLineLength:CanvasComposeReserveTest.kt$CanvasComposeReserveTest$"""{"id":"z","type":{"typeId":"bullet_list"},"attributes":{"indentationLevel":9999},"content":{"kind":"text","version":1,"text":"z","spans":[]}}]}"""</ID>
@@ -481,15 +387,11 @@
     <ID>MaxLineLength:CanvasComposeSchemaTest.kt$CanvasComposeSchemaTest$problems(ComposeJson.with(example, "/items/3/children/0/fields", JsonArray(List(CanvasComposeContract.MAX_CARD_FIELDS + 1) { field })))</ID>
     <ID>MaxLineLength:CanvasComposeSchemaTest.kt$CanvasComposeSchemaTest$val dtoRequired = (0 until descriptor.elementsCount).filterNot(descriptor::isElementOptional).map(descriptor::getElementName).toSet()</ID>
     <ID>MaxLineLength:CanvasComposeSchemaTest.kt$CanvasComposeSchemaTest$val request = ComposeJson.with(example, "/items/0", JsonObject(ComposeJson.at(example, "/items/0").jsonObject + ("a/b~c" to JsonPrimitive(1))))</ID>
-    <ID>MaxLineLength:CanvasComposeService.kt$ComposeRun$"canvasId" to target.canvasId.value</ID>
-    <ID>MaxLineLength:CanvasComposeService.kt$ComposeRun$is CanvasBatchCheck.Invalid -&gt; return ComposeOutcome.Refused(CanvasComposeService.boardRefusal(checked.violations, ready.itemPaths))</ID>
-    <ID>MaxLineLength:CanvasComposeService.kt$ComposeRun$val</ID>
     <ID>MaxLineLength:CanvasComposeServiceTest.kt$CanvasComposeServiceTest$if (op is CanvasOp.SetDocumentOp &amp;&amp; op.documentId == "cmp-weekend-plan-meals") op.copy(documentJson = """{"type":"doc"}""") else op</ID>
     <ID>MaxLineLength:CanvasComposeServiceTest.kt$CanvasComposeServiceTest$val refusal = CanvasComposeService.boardRefusal(listOf(violation("1"), violation("2.0"), violation("9")), listOf("/items/0", "/items/1", "/items/2/children/0"))</ID>
     <ID>MaxLineLength:CanvasComposeServiceTest.kt$CanvasComposeServiceTest$val violation = { index: String -&gt; CanvasBatchViolation(index, "op", CanvasStateViolation(CanvasStateInvariant.DOCUMENT_SIZE, "d", "too big")) }</ID>
     <ID>MaxLineLength:CanvasComposeTestSupport.kt$internal</ID>
     <ID>MaxLineLength:CanvasComposeToolTest.kt$CanvasComposeToolTest$private suspend</ID>
-    <ID>MaxLineLength:CanvasComposeToolTest.kt$CanvasComposeToolTest$registry.invoke(CanvasToolContract.COMPOSE, Json.parseToJsonElement(request).jsonObject, ExternalToolCaller(agent, conversation, toolCallId))</ID>
     <ID>MaxLineLength:CanvasComposeToolTest.kt$CanvasComposeToolTest$registry.invoke(CanvasToolContract.GET_SCENE, JsonObject(mapOf("canvas_id" to kotlinx.serialization.json.JsonPrimitive(canvasId.value))), AGENT)</ID>
     <ID>MaxLineLength:CanvasConnect.kt$CanvasConnect$"""{"type":"connect","id":"arrow-1","from":"note-a","to":"note-b","label":"next","style":{"strokeColor":"#1f2937","strokeWidth":2,"dashed":false}}"""</ID>
     <ID>MaxLineLength:CanvasConnectBoard.kt$ConnectBoard$return EndpointRead.No("'${id.raw}' is a ${shapeType.orEmpty().lowercase()}; connect joins notes and boxed shapes, not lines or arrows")</ID>
@@ -513,7 +415,6 @@
     <ID>MaxLineLength:CanvasDocumentBlocksTest.kt$CanvasDocumentBlocksTest$listOf(CanvasOp.ReplaceSceneOp(opId = "r", actorId = "agent", lamport = 2, sceneJson = """{"bgColor":"#000000ff","elements":[]}"""))</ID>
     <ID>MaxLineLength:CanvasDocumentBlocksTest.kt$CanvasDocumentBlocksTest$listOf(CanvasOp.ReplaceSceneOp(opId = "r", actorId = "agent", lamport = 3, sceneJson = """{"bgColor":"#000000ff","elements":[]}"""))</ID>
     <ID>MaxLineLength:CanvasDocumentTextTest.kt$CanvasDocumentTextTest$val stored = "{\"version\":2,\"blocks\":[{\"id\":\"88541c45\",\"type\":{\"typeId\":\"paragraph\"},\"content\":{\"kind\":\"text\",\"version\":1,\"text\":\"fdafd\",\"spans\":[]}}]}"</ID>
-    <ID>MaxLineLength:CanvasExternalTools.kt$return ExternalToolResult.Error("Unauthorized: actor '$callerAgentId' cannot read the canvas for conversation '$conversationId'")</ID>
     <ID>MaxLineLength:CanvasExternalToolsTest.kt$CanvasExternalToolsTest$json.parseToJsonElement(CanvasSceneValidator.scene(CanvasSceneSchema.sceneExample.toString()).let { (it as CanvasSceneCheck.Valid).json })</ID>
     <ID>MaxLineLength:CanvasExternalToolsTest.kt$CanvasExternalToolsTest$replaceTool.invoke(buildJsonObject { put("canvas_id", canvasId.value); put("scene_json", CanvasSceneSchema.sceneExample.toString()) }, agentId = "agent-1")</ID>
     <ID>MaxLineLength:CanvasGeometryOwnerTest.kt$CanvasGeometryOwnerTest$assertNotNull(session.writeDocument(CanvasDocumentWrite("n", "{}", compose = provenance.copy(key = "other"))), "so is different provenance")</ID>
@@ -558,7 +459,6 @@
     <ID>MaxLineLength:CanvasRelayFeaturesTest.kt$CanvasRelayFeaturesTest$private suspend</ID>
     <ID>MaxLineLength:CanvasRelayHost.kt$CanvasRelayHost$if (asset != null &amp;&amp; bytes != null) asker.sendAsset(topic, asset, bytes) else asker.deliver(CanvasRelayMessage.AssetMissing(topic, ref))</ID>
     <ID>MaxLineLength:CanvasRelayHostAssetsTest.kt$CanvasRelayHostAssetsTest$assertTrue(desktop.of&lt;CanvasRelayMessage.AssetData&gt;().isEmpty() &amp;&amp; desktop.of&lt;CanvasRelayMessage.AssetMissing&gt;().isEmpty(), "it waits")</ID>
-    <ID>MaxLineLength:CanvasRelayPluginAssetsE2ETest.kt$CanvasRelayPluginAssetsE2ETest$assertIs&lt;ExternalToolResult.Success&gt;(tools.invoke(CanvasToolContract.APPLY_OPS, input, ExternalToolCaller(AGENT, CONVERSATION, "toolu_1")))</ID>
     <ID>MaxLineLength:CanvasSceneRenderGuardTest.kt$CanvasSceneRenderGuardTest$json.parseToJsonElement(sceneJson).jsonObject.getValue("elements").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }</ID>
     <ID>MaxLineLength:CanvasSceneSchemaText.kt$CanvasSceneSchemaText$"fallback?, meta?} places or updates a plugin's element (frame in world units; props scalars or arrays of scalars, meta flat scalars, "</ID>
     <ID>MaxLineLength:CanvasSceneStateChecks.kt$CanvasSceneStateChecks$violation(CanvasStateInvariant.ARROW_BINDING, connectorId, "$side is bound to document '${end.documentId}', which is not on the canvas")</ID>
@@ -571,7 +471,6 @@
     <ID>MaxLineLength:CanvasSceneValidator.kt$CanvasSceneValidator$return if (problems.isEmpty()) CanvasOpsCheck.Valid(checked) else CanvasOpsCheck.Invalid(CanvasSceneSchemaText.problems(problems), problems)</ID>
     <ID>MaxLineLength:CanvasSceneValidator.kt$CanvasSceneValidator$val typeName = obj["type"].stringValue() ?: return CanvasElementProblem(id, "has no string \"type\"", CanvasSceneSchema.shape).failure()</ID>
     <ID>MaxLineLength:CanvasSnapTest.kt$CanvasSnapTest$session.applyLocalScene("""{"bgColor":"#ffffffff","elements":[{"id":"arrow-1","type":"Shape","zIndex":1,"points":["0.0,0.0","10.0,10.0"],"strokeColor":"#000000ff","strokeWidth":2.0,"shapeType":"ARROW","modifiedAt":1}]}""")</ID>
-    <ID>MaxLineLength:CanvasStampedBatch.kt$CanvasStampedBatch$return CanvasOp.BatchOp(opId = newOpId().value, actorId = actorId.value, lamport = stamped.lastOrNull()?.lamport ?: afterLamport, ops = stamped)</ID>
     <ID>MaxLineLength:CanvasToolContract.kt$CanvasToolContract$const</ID>
     <ID>MaxLineLength:CanvasToolTokenBudgetTest.kt$CanvasToolTokenBudgetTest$appendLine("${"TOTAL (advertised)".padEnd(28)} ${advertisedTotal.toString().padStart(5)} ${tokens(advertisedTotal).toString().padStart(7)} $TOTAL_BUDGET_CHARS")</ID>
     <ID>MaxLineLength:CanvasToolTokenBudgetTest.kt$CanvasToolTokenBudgetTest$assertTrue("red, orange, yellow, green, cyan, purple or #rrggbb" in schema, "a provider that ignores pattern still sees the presets")</ID>
@@ -601,7 +500,6 @@
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest$val coordinator = coordinator(timeline = timeline, ui = RecordingUiSink(), transport = FakeChannelTransport(mutableListOf(true)), activeConversationId = { "conv-1" }, scope = backgroundScope)</ID>
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest$val coordinator = coordinator(timeline = timeline, ui = ui, transport = FakeChannelTransport(mutableListOf(true)), activeConversationId = { "conv-1" })</ID>
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest$val coordinator = coordinator(timeline = timeline, ui = ui, transport = FakeChannelTransport(mutableListOf(true, true)), activeConversationId = { "conv-1" })</ID>
-    <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.FakeChannelTransport$override fun send(agentId: String, conversationId: String, text: String, otid: String?, contentParts: JsonArray?, startNewConversation: Boolean): Boolean</ID>
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.FakeChannelTransport$override suspend fun sendCronAdd(agentId: String, name: String, description: String, prompt: String, recurring: Boolean, cron: String?, every: String?, at: String?, timezone: String?, conversationId: String?, timeoutMs: Long)</ID>
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.FakeChannelTransport$override val state: StateFlow&lt;ChannelTransportState&gt; = MutableStateFlow(ChannelTransportState.Connected("server", "session", "device"))</ID>
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.FakeConversationRepository$override suspend fun createConversation(agentId: AgentId, summary: String?): Conversation</ID>
@@ -612,7 +510,6 @@
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.RecordingTimelineWriter$override suspend fun cleanupAbandonedAssistantFragments(agentId: String?, conversationId: String, runId: String?, turnId: String?, reason: String, candidateRunIds: Set&lt;String&gt;): Int</ID>
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.RecordingTimelineWriter$override suspend fun clearExternalTransportActive(agentId: String?, conversationId: String)</ID>
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.RecordingTimelineWriter$override suspend fun ingestExternalTransportMessage(agentId: String?, conversationId: String, message: LettaMessage, source: String)</ID>
-    <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.RecordingTimelineWriter$override suspend fun ingestExternalTransportMessage(conversationId: String, message: LettaMessage, source: String)</ID>
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.RecordingTimelineWriter$override suspend fun markExternalTransportLocalFailed(agentId: String?, conversationId: String, otid: String)</ID>
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.RecordingTimelineWriter$override suspend fun markExternalTransportLocalFailed(conversationId: String, otid: String)</ID>
     <ID>MaxLineLength:ChatSendCoordinatorCleanupTest.kt$ChatSendCoordinatorCleanupTest.RecordingTimelineWriter$override suspend fun markExternalTransportLocalSent(agentId: String?, conversationId: String, otid: String)</ID>
@@ -663,12 +560,9 @@
     <ID>MaxLineLength:ContextMeter.kt$ContextMeter.Companion$return ContextMeter(ContextWindowUsage.total(total, window), ContextProvenance.TotalOnly, autoCompactAt(window), totalIsEstimate)</ID>
     <ID>MaxLineLength:ContextMeterTest.kt$ContextMeterTest$val noStore = ContextBreakdownLoader { error("capability_unavailable: 'agent.context' has no injected 'local_backend_store' service") }</ID>
     <ID>MaxLineLength:ContextMeterTest.kt$ContextMeterTest$val uncalibrated = estimate.copy(calibrated = false, toolsDerived = false, numTokensFunctionsDefinitions = 0, contextWindowSizeCurrent = 37_000)</ID>
-    <ID>MaxLineLength:ConversationAdminHandlers.kt$ConversationAdminHandlers$if (content is JsonArray &amp;&amp; content.any { (it as? JsonObject)?.get("type")?.jsonPrimitive?.content == "image" }) return@map row</ID>
-    <ID>MaxLineLength:ConversationAdminHandlers.kt$ConversationAdminHandlers$val textParts = if (content is JsonArray) content.toList() else listOf(JsonObject(mapOf("type" to JsonPrimitive("text"), "text" to (content ?: JsonPrimitive("")))))</ID>
     <ID>MaxLineLength:ConversationBranchControllerTest.kt$ConversationBranchControllerTest$ConversationBranching(BranchBackend(fork = { forks++; gate.await(); conversation("fork") }, createEmpty = { conversation("empty") }))</ID>
     <ID>MaxLineLength:ConversationBranchControllerTest.kt$ConversationBranchControllerTest$ConversationBranching(BranchBackend(fork = { if (fail) error("host offline") else conversation("fork-2") }, createEmpty = { conversation("empty") }))</ID>
     <ID>MaxLineLength:ConversationBranchServerAnchoringTest.kt$ConversationBranchServerAnchoringTest$val fork = ConversationBranching(backend.asBackend()).forkFrom(source(emptyList()), prompt("message-1", "plan the trip"), name = " Trip, plan B ")</ID>
-    <ID>MaxLineLength:ConversationBranchServerAnchoringTest.kt$ConversationBranchServerAnchoringTest$val pointerOnly = prompt("message-3", "add a museum").copy(attachments = listOf(UiImageAttachment("", "image/png", storedByteSize = 9)))</ID>
     <ID>MaxLineLength:ConversationBranchingTest.kt$ConversationBranchingTest$ConversationBranching(backend.asBackend()).forkFrom(BranchSource("conv-1", "agent-1", timeline), prompt("local", "q").copy(isPending = true))</ID>
     <ID>MaxLineLength:ConversationBranchingTest.kt$ConversationBranchingTest$assertEquals(BranchPoint.Through("m1"), ConversationBranchPlanner.editPoint(withPending.map(BranchMessage::of), BranchMessage.of(withPending[2])))</ID>
     <ID>MaxLineLength:ConversationBranchingTest.kt$ConversationBranchingTest$assertEquals(BranchPoint.Through("m2"), ConversationBranchPlanner.editPoint(timeline.map(BranchMessage::of), BranchMessage.of(timeline[2])))</ID>
@@ -698,7 +592,6 @@
     <ID>MaxLineLength:DreamNotificationsTest.kt$DreamNotificationsTest$SubagentEntry(toolCallId = id, description = "Reflect on recent conversations", subagentType = type, status = status, parentAgentId = parent)</ID>
     <ID>MaxLineLength:DreamNotificationsTest.kt$DreamNotificationsTest$tracker.update(listOf(entry("t1", "Reflection", "running"), entry("t2", "General-purpose", "running"), entry("t3", "Memory", "running")))</ID>
     <ID>MaxLineLength:DreamNotificationsTest.kt$DreamNotificationsTest$val finished = tracker.update(listOf(entry("t1", "Reflection", "failed"), entry("t2", "General-purpose", "completed"), entry("t3", "Memory", "completed")))</ID>
-    <ID>MaxLineLength:DreamPresenceTest.kt$DreamPresenceTest$SubagentEntry(toolCallId = id, description = "Reflect on recent conversations", subagentType = type, status = status, parentAgentId = parent)</ID>
     <ID>MaxLineLength:DreamSettings.kt$DreamSettings.Companion$private fun JsonObject.int(key: String): Int?</ID>
     <ID>MaxLineLength:DreamingController.kt$internal</ID>
     <ID>MaxLineLength:DreamingControllerTest.kt$DreamingControllerTest$Harness</ID>
@@ -747,8 +640,6 @@
     <ID>MaxLineLength:HostCanvasToolsTest.kt$HostCanvasToolsTest$assertTrue("cannot read" in host.call(CanvasToolContract.GET_SCENE, input("canvas_id" to canvasId), stranger.first, stranger.second).error())</ID>
     <ID>MaxLineLength:HostCanvasToolsTest.kt$HostCanvasToolsTest$other.send(CanvasRelayMessage.Publish(topic, addText("el-forged", "claims to be the agent").copy(opId = "s-2", actorId = "agent-1", lamport = 10L)))</ID>
     <ID>MaxLineLength:HostCanvasToolsTest.kt$HostCanvasToolsTest$other.send(CanvasRelayMessage.Publish(topic, addText("el-stranger", "from a stranger").copy(opId = "s-1", actorId = "stranger", lamport = 9L)))</ID>
-    <ID>MaxLineLength:HostLcpHandlers.kt$HostLcpHandlers$if (!limits.tryEmit(pluginId)) throw refusals.refuse(pluginId, PluginRefusal.RATE_LIMITED, "over ${limits.emit.amount} emits per ${limits.emit.window}")</ID>
-    <ID>MaxLineLength:HostLcpHandlers.kt$HostLcpHandlers$throw refusals.refuse(pluginId, PluginRefusal.ASSET_QUOTA, "$size bytes would cross ${quota.limit.amount} bytes per ${quota.limit.window}")</ID>
     <ID>MaxLineLength:IConversationRepository.kt$IConversationRepository$suspend fun cancelConversation(id: String, agentId: String? = null): Unit</ID>
     <ID>MaxLineLength:IConversationRepository.kt$IConversationRepository$suspend fun recompileConversation(id: ConversationId, dryRun: Boolean = false, agentId: AgentId? = null): String</ID>
     <ID>MaxLineLength:IConversationRepository.kt$IConversationRepository$suspend fun refreshConversationsIfStale(agentId: String, maxAgeMs: Long): Boolean</ID>
@@ -760,23 +651,16 @@
     <ID>MaxLineLength:IrohAdminRpcChatGatewayTest.kt$IrohAdminRpcChatGatewayTest$Json.encodeToJsonElement(MessageCreate.serializer(), MessageCreate(role = "user", content = JsonPrimitive(text), otid = "otid-1"))</ID>
     <ID>MaxLineLength:IrohAdminRpcChatGatewayTest.kt$IrohAdminRpcChatGatewayTest.FakeIrohTransport$override</ID>
     <ID>MaxLineLength:IrohAdminRpcChatGatewayTest.kt$IrohAdminRpcChatGatewayTest.FakeIrohTransport$override suspend fun sendCronAdd(agentId: String, name: String, description: String, prompt: String, recurring: Boolean, cron: String?, every: String?, at: String?, timezone: String?, conversationId: String?, timeoutMs: Long)</ID>
-    <ID>MaxLineLength:IrohAdminRpcExecutor.kt$IrohAdminRpcExecutor.AdminRpcRetryPolicy$Telemetry.event("IrohTransport", "admin_rpc.request_isolated", "method" to call.request.method, "path" to call.request.path, "error" to error.description(), "class" to error::class.simpleName)</ID>
-    <ID>MaxLineLength:IrohAdminRpcExecutor.kt$IrohAdminRpcExecutor.AdminRpcRetryPolicy$Telemetry.event("IrohTransport", "admin_rpc.stale_generation_ignored", "callGeneration" to call.generation.toString(), "currentGeneration" to currentGeneration().toString(), "method" to call.request.method)</ID>
     <ID>MaxLineLength:IrohAdminRpcExecutor.kt$IrohAdminRpcExecutor.Companion$"message.list"</ID>
     <ID>MaxLineLength:IrohAgentAndScheduleRepositoryTest.kt$IrohAgentAndScheduleRepositoryTest$"""{"id":"$id","agent_id":"$agentId","message":{"messages":[{"content":"hello","role":"user"}]},"schedule":{"type":"once","scheduled_at":1.0}}"""</ID>
     <ID>MaxLineLength:IrohAgentIdentity.kt$IrohAgentIdentity.Companion$runCatching { dir.setReadable(false, false); dir.setReadable(true, true); dir.setExecutable(false, false); dir.setExecutable(true, true) }</ID>
     <ID>MaxLineLength:IrohAgentIdentity.kt$IrohAgentIdentity.Companion$runCatching { file.setReadable(false, false); file.setReadable(true, true); file.setWritable(false, false); file.setWritable(true, true) }</ID>
     <ID>MaxLineLength:IrohAgentMessageReceiveE2ETest.kt$IrohAgentMessageReceiveE2ETest$Conversation(ConversationId(id), AgentId("agent-recv"), conversationClass = ConversationClass.AUTONOMOUS, lastMessageAt = at)</ID>
     <ID>MaxLineLength:IrohAgentMessageReceiveE2ETest.kt$IrohAgentMessageReceiveE2ETest$Conversation(ConversationId(id), AgentId("agent-recv"), conversationClass = ConversationClass.INTERACTIVE, lastMessageAt = at)</ID>
-    <ID>MaxLineLength:IrohAgentRepository.kt$IrohAgentRepository$Telemetry.event("IrohAgentRepository", "agent_updated.refetch_failed", "agentId" to agentId.value, "error" to (e.message ?: e::class.simpleName), level = Telemetry.Level.WARN)</ID>
     <ID>MaxLineLength:IrohAgentRepositoryPushTest.kt$IrohAgentRepositoryPushTest$val repository = IrohAgentRepository(directoryProvider = { IrohAdminRpcAgentDirectory(transport) }, transport = transport, scope = backgroundScope)</ID>
-    <ID>MaxLineLength:IrohAppServerTransport.kt$IrohAppServerTransport$Telemetry.event("IrohTransport", "admin_rpc.stream.complete", "method" to method, "path" to path, "requestId" to requestId, "success" to adminResponse.success.toString())</ID>
-    <ID>MaxLineLength:IrohAppServerTransport.kt$IrohAppServerTransport$Telemetry.event("IrohTransport", "admin_rpc.stream.failed", "method" to method, "path" to path, "requestId" to requestId, "error" to (error.message ?: error.toString()), "class" to error::class.simpleName)</ID>
-    <ID>MaxLineLength:IrohAppServerTransport.kt$IrohAppServerTransport$Telemetry.event("IrohTransport", "crash.caught", "error" to (throwable.message ?: throwable.toString()), "class" to throwable::class.simpleName)</ID>
     <ID>MaxLineLength:IrohApprovalOutboxGatewayTest.kt$IrohApprovalOutboxGatewayTest$frames.emit(ServerFrame.PendingApprovalsUpdated(agentId = "agent-1", conversationId = "conv-1", approvals = ApprovalRelay.encodeApprovals(details.toList())))</ID>
     <ID>MaxLineLength:IrohApprovalOutboxGatewayTest.kt$IrohApprovalOutboxGatewayTest.FlakyTransport$return AppServerInboundFrame.AdminRpcResponse("r", success = error == null, result = Json.parseToJsonElement("{}"), error = error)</ID>
     <ID>MaxLineLength:IrohCanvasRelay.kt$IrohCanvasRelay$refuse(session, "unsupported canvas relay protocol v${decoded.version}; this host speaks v${CanvasRelayProtocol.VERSION}")</ID>
-    <ID>MaxLineLength:IrohCanvasRelayEndToEndTest.kt$IrohCanvasRelayEndToEndTest$while</ID>
     <ID>MaxLineLength:IrohChannelTransport.kt$IrohChannelTransport$ServerFrame.CronAddResponse(id = IrohTransportSupport.frameId("cron_add"), ts = IrohTransportSupport.nowIso(), requestId = requestId, success = true, task = decoded.task, warning = decoded.warning)</ID>
     <ID>MaxLineLength:IrohChannelTransport.kt$IrohChannelTransport$ServerFrame.CronDeleteAllResponse(id = IrohTransportSupport.frameId("cron_delete_all"), ts = IrohTransportSupport.nowIso(), requestId = requestId, success = true, count = decoded.deleted)</ID>
     <ID>MaxLineLength:IrohChannelTransport.kt$IrohChannelTransport$ServerFrame.CronGetResponse(id = IrohTransportSupport.frameId("cron_get"), ts = IrohTransportSupport.nowIso(), requestId = requestId, success = true, task = decoded.task)</ID>
@@ -786,7 +670,6 @@
     <ID>MaxLineLength:IrohChannelTransportConcurrentConversationsTest.kt$IrohChannelTransportConcurrentConversationsTest.DualPathClient$emit(conversationId, seq, """{"message_type": "assistant_message", "id": "$id", "logical_message_id": "lm-$id", "content": "$content"}""")</ID>
     <ID>MaxLineLength:IrohChannelTransportCronRpcTest.kt$IrohChannelTransportCronRpcTest$"""{"id":"task-1","agent_id":"agent-1","conversation_id":"conv-a","name":"Nightly","description":"d","cron":"0 3 * * *","timezone":"UTC","recurring":true,"prompt":"go","status":"active","created_at":"2026-01-01T00:00:00Z"}"""</ID>
     <ID>MaxLineLength:IrohChannelTransportCronRpcTest.kt$IrohChannelTransportCronRpcTest$assertEquals("agent-1", json.parseToJsonElement(calls.single { it.method == "cron.delete_all" }.body!!).jsonObject["agent_id"]!!.jsonPrimitive.content)</ID>
-    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest$val server = IrohNodeEndpoint(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly)</ID>
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$AppServerInboundFrame.RuntimeStartResponse(requestId = command.requestId, success = true, runtime = AppServerRuntimeScope("a", "c"))</ID>
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun abort(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AbortMessage)</ID>
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun adminRpc(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AdminRpc): AppServerInboundFrame.AdminRpcResponse</ID>
@@ -796,10 +679,7 @@
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override val events = kotlinx.coroutines.flow.MutableSharedFlow&lt;ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame&gt;(extraBufferCapacity = 16)</ID>
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.BigFrameController$emit</ID>
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.LatentEchoController$emit(RuntimeEventDraft(BackendId("h"), RuntimeId("h"), command.agentId, command.conversationId, source = RuntimeEventSource.LocalRuntime, payload = RuntimeEventPayload.RemoteStreamFrame("f-$turnN", "msg-$turnN", "assistant_message", "reply-for-turn-$turnN")))</ID>
-    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.LatentEchoController$emit(RuntimeEventDraft(BackendId("h"), RuntimeId("h"), command.agentId, command.conversationId, source = RuntimeEventSource.LocalRuntime, payload = RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Completed)))</ID>
     <ID>MaxLineLength:IrohChannelTransportSubagentRpcTest.kt$IrohChannelTransportSubagentRpcTest$"""{"found":true,"subagent":{"toolCallId":"tc-1","status":"running","parentConversationId":"conv-a"},"todos":[{"content":"Test it","status":"completed","activeForm":"Testing it"}],"todos_found":true}"""</ID>
-    <ID>MaxLineLength:IrohConnectionSupervisor.kt$IrohConnectionSupervisor$Telemetry.event("IrohSupervisor", "redial.scheduled", "reason" to reason, "delayMs" to delayMs.toString(), "attempt" to attempt.toString())</ID>
-    <ID>MaxLineLength:IrohCronRpcClient.kt$IrohCronRpcClient$ServerFrame.CronAddResponse(id = id, ts = ts, requestId = reqId, success = true, task = decoded.task, warning = decoded.warning)</ID>
     <ID>MaxLineLength:IrohCrossAgentTimelineBleedTest.kt$IrohCrossAgentTimelineBleedTest.FakeConversationRepository$override suspend fun createConversation(agentId: AgentId, summary: String?): Conversation</ID>
     <ID>MaxLineLength:IrohCrossAgentTimelineBleedTest.kt$IrohCrossAgentTimelineBleedTest.FakeConversationRepository$private fun conversation(id: String, agentId: String)</ID>
     <ID>MaxLineLength:IrohCrossAgentTimelineBleedTest.kt$IrohCrossAgentTimelineBleedTest.RecordingTimelineWriter$override suspend</ID>
@@ -824,15 +704,11 @@
     <ID>MaxLineLength:IrohNodeConnection.kt$IrohNodeConnection$"""{"type":"runtime_start_response","request_id":"$requestId","success":false,"error":"agent_id and conversation_id are required"}"""</ID>
     <ID>MaxLineLength:IrohNodeConnection.kt$IrohNodeConnection$"""{"type":"runtime_start_response","request_id":"$requestId","success":true,"runtime":{"agent_id":"${runtime.scope.agentId}","conversation_id":"${runtime.scope.conversationId}"}}"""</ID>
     <ID>MaxLineLength:IrohNodeConnection.kt$IrohNodeConnection$"""{"type":"sync_response","request_id":"$requestId","success":false,"error":"agent_id and conversation_id required for sync"}"""</ID>
-    <ID>MaxLineLength:IrohNodeConnection.kt$IrohNodeConnection$Telemetry.event("IrohNode", "auth.required", "remoteEndpointId" to remoteEndpointId, "requestId" to id, "reason" to "missing_token")</ID>
-    <ID>MaxLineLength:IrohNodeConnection.kt$IrohNodeConnection$Telemetry.event("IrohNode", "control.frame", "remoteEndpointId" to remoteEndpointId, "type" to type, "requestId" to requestId, "agentId" to obj["agent_id"]?.jsonPrimitive?.content)</ID>
     <ID>MaxLineLength:IrohNodeConnection.kt$IrohNodeConnection$return """{"type":"admin_rpc_response","request_id":"$requestId","success":false,"error":"forbidden","capability":"$requiredCapability"}"""</ID>
     <ID>MaxLineLength:IrohNodeConnection.kt$IrohNodeConnection$return """{"type":"admin_rpc_response","request_id":"$requestId","success":false,"error":"method and request_id are required"}"""</ID>
     <ID>MaxLineLength:IrohNodeConnectionSupportTest.kt$IrohNodeConnectionSupportTest$assertEquals("cm-stream-logical-a", tagStreamDeltaForOptimisticDedup(delta("delivery-a", "logical-a"))["id"]?.jsonPrimitive?.contentOrNull)</ID>
     <ID>MaxLineLength:IrohNodeConnectionSupportTest.kt$IrohNodeConnectionSupportTest$assertEquals("cm-stream-logical-b", tagStreamDeltaForOptimisticDedup(delta("delivery-b", "logical-b"))["id"]?.jsonPrimitive?.contentOrNull)</ID>
     <ID>MaxLineLength:IrohNodeConnectionSupportTest.kt$IrohNodeConnectionSupportTest$val raw = """{"type":"stream_delta","event_seq":5,"delta":{"id":"letta-msg-3255","message_type":"assistant_message","otid":"provider-assistant-1-abc","content":"Hey"}}"""</ID>
-    <ID>MaxLineLength:IrohNodeEndpoint.kt$IrohNodeEndpoint$Telemetry.event("IrohNode", "crash.caught", "error" to (throwable.message ?: throwable.toString()), "class" to throwable::class.simpleName)</ID>
-    <ID>MaxLineLength:IrohNodeEndpoint.kt$IrohNodeEndpoint$Telemetry.event("IrohNode", "incoming.accept.failed", "error" to (e.message ?: e.toString()), "class" to e::class.simpleName)</ID>
     <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest$withTimeout(2.seconds) { while (transport.state.value !is ca.oculair.baken.data.transport.ChannelTransportState.Connected) delay(10.milliseconds) }</ID>
     <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest$withTimeout(3.seconds) { while (frames.none { it is ServerFrame.AssistantMessage &amp;&amp; it.content == "live" }) delay(20.milliseconds) }</ID>
     <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest.BlockingInputClient$override suspend fun adminRpc(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AdminRpc): ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse</ID>
@@ -985,40 +861,20 @@
     <ID>MaxLineLength:IrohRealCapturedFrames.kt$IrohRealCapturedFrames$"{\"id\": \"letta-msg-1935\", \"otid\": \"provider-assistant-1-3acccc3b-39fd-4696-a216-e9c5ba05c553\", \"run_id\": \"local-run-31\", \"seq_id\": 178, \"message_type\": \"assistant_message\", \"content\": [{\"type\": \"text\", \"text\": \" to\"}]}"</ID>
     <ID>MaxLineLength:IrohRealCapturedFrames.kt$IrohRealCapturedFrames$"{\"id\": \"letta-msg-1936\", \"otid\": \"provider-assistant-1-3acccc3b-39fd-4696-a216-e9c5ba05c553\", \"run_id\": \"local-run-31\", \"seq_id\": 179, \"message_type\": \"assistant_message\", \"content\": [{\"type\": \"text\", \"text\": \" know\"}]}"</ID>
     <ID>MaxLineLength:IrohRealCapturedFrames.kt$IrohRealCapturedFrames$"{\"id\": \"letta-msg-1937\", \"otid\": \"provider-assistant-1-3acccc3b-39fd-4696-a216-e9c5ba05c553\", \"run_id\": \"local-run-31\", \"seq_id\": 180, \"message_type\": \"assistant_message\", \"content\": [{\"type\": \"text\", \"text\": \"?\"}]}"</ID>
-    <ID>MaxLineLength:IrohRelayedServerTailTest.kt$IrohRelayedServerTailTest$val frames = server?.let { list -&gt; flow { list.forEach { emit(AppServerProtocol.decodeFrame(it.toString(), AppServerChannel.Stream)) } } }</ID>
     <ID>MaxLineLength:IrohStreamDeltaMapperIdentityTest.kt$IrohStreamDeltaMapperIdentityTest$return """{"type":"stream_delta","event_seq":1,"idempotency_key":"evt-1","delta":{"id":"letta-msg-1","message_type":"assistant_message","content":"hello"$suffix}}"""</ID>
     <ID>MaxLineLength:IrohStreamDeltaMapperIdentityTest.kt$IrohStreamDeltaMapperIdentityTest$val body = """{"type":"stream_delta","delta":{"message_type":"user_message","id":"cm-user-cmid-1","otid":"cmid-1","content":"hi","logical_message_id":"cmid-1","turn_id":"cmid-1"}}"""</ID>
     <ID>MaxLineLength:IrohStreamDeltaServerFrameMapperTest.kt$IrohStreamDeltaServerFrameMapperTest$"""{"type":"stream_delta","delta":{"id":"delivery","message_id":"m-1","otid":"stable-otid","logical_message_id":" ","message_type":"assistant_message","content":"x"}}"""</ID>
     <ID>MaxLineLength:IrohStreamDeltaServerFrameMapperTest.kt$IrohStreamDeltaServerFrameMapperTest$"""{"type":"stream_delta","idempotency_key":"$id","delta":{"id":"$id","logical_message_id":"lm-1","text_seq":1,"message_type":"assistant_message","content":"$content"}}"""</ID>
-    <ID>MaxLineLength:IrohTransportSupport.kt$IrohTransportSupport$ca.oculair.baken.util.Telemetry.event("IrohTransport", "notebook.start.failed", "error" to (error.message ?: error.toString()))</ID>
-    <ID>MaxLineLength:IrohTurnDispatcher.kt$IrohTurnDispatcher$Telemetry.event("IrohTransport", "turn.abandoned_nonterminal", "conversationId" to turn.conversationId, "turnId" to turn.turnId, "runId" to turn.runId)</ID>
-    <ID>MaxLineLength:IrohTurnDispatcher.kt$IrohTurnDispatcher$Telemetry.event("IrohTransport", "turn.completion_after_eviction", "conversationId" to turn.conversationId, "turnId" to turn.turnId, "hasTerminal" to turn.hasTerminal, "currentTurnId" to (registry.getActiveTurn(turn.token.conversationId)?.turnId ?: ""))</ID>
-    <ID>MaxLineLength:JsonRpcCodec.kt$JsonRpcCodec$error != null -&gt; errorOf(error)?.let { JsonRpcDecoding.Decoded(JsonRpcMessage.Failure(id, it)) } ?: unanswerable("error must hold a code and a message")</ID>
-    <ID>MaxLineLength:JsonRpcCodec.kt$JsonRpcCodec$if (utf8Size(text) &gt; LcpWire.MAX_MESSAGE_BYTES) return malformed(LcpErrorCode.MESSAGE_TOO_LARGE, "a message is at most ${LcpWire.MAX_MESSAGE_BYTES} bytes")</ID>
-    <ID>MaxLineLength:JsonRpcCodec.kt$JsonRpcCodec$private fun unanswerable(message: String): JsonRpcDecoding.Malformed</ID>
     <ID>MaxLineLength:JsonRpcCodecTest.kt$JsonRpcCodecTest$JsonRpcMessage.Failure(JsonPrimitive(7), JsonRpcError(LcpErrorCode.ACTION_FAILED, "no", buildJsonObject { put("code", "busy") }))</ID>
     <ID>MaxLineLength:JsonRpcCodecTest.kt$JsonRpcCodecTest$assertTrue(LcpErrorCode.meanings.keys.containsAll(listOf(LcpErrorCode.PARSE_ERROR, LcpErrorCode.ACTION_FAILED, LcpErrorCode.UPLOAD_REFUSED)))</ID>
-    <ID>MaxLineLength:JsonSchemaCheck.kt$JsonSchemaCheck.Walk$if (!matches) out += SchemaProblem(node.path, SchemaProblemCode.NO_BRANCH, "matches none of the ${branches.size} allowed shapes")</ID>
-    <ID>MaxLineLength:JsonSchemaCheck.kt$JsonSchemaCheck.Walk$max != null -&gt; SchemaProblem(node.path, SchemaProblemCode.OUT_OF_RANGE, "${node.value} is over the maximum ${node.schema["maximum"]}")</ID>
-    <ID>MaxLineLength:JsonSchemaCheck.kt$JsonSchemaCheck.Walk$min != null -&gt; SchemaProblem(node.path, SchemaProblemCode.OUT_OF_RANGE, "${node.value} is under the minimum ${node.schema["minimum"]}")</ID>
-    <ID>MaxLineLength:JsonSchemaCheck.kt$JsonSchemaCheck.Walk$out += SchemaProblem(node.path, SchemaProblemCode.TOO_SHORT, if (min == 1) "must not be empty" else "at least $min characters (got $length)")</ID>
-    <ID>MaxLineLength:JsonSchemaCheck.kt$JsonSchemaHooks$SchemaProblem(node.pointer(discriminator), SchemaProblemCode.NO_BRANCH, "${JsonSchemaText.quoted(value)} is not a $discriminator; use ${JsonSchemaText.orList(allowed)}")</ID>
     <ID>MaxLineLength:KtorAppServerWebSocketTransportLifecycleTest.kt$KtorAppServerWebSocketTransportLifecycleTest.Companion$"""{"type":"update_loop_status","runtime":{"agent_id":"a","conversation_id":"c"},"event_seq":1,"emitted_at":"t","idempotency_key":"k","loop_status":{"status":"WAITING_ON_INPUT"}}"""</ID>
-    <ID>MaxLineLength:LcpAssetUploads.kt$LcpAssetUploads$if (params.base64.length &gt; LcpWire.MAX_CHUNK_BASE64_CHARS) drop(params.uploadId, "a chunk is at most ${LcpWire.MAX_CHUNK_BYTES} bytes")</ID>
-    <ID>MaxLineLength:LcpHostGuards.kt$LcpCapabilityGuard.Companion$placeImages.isNotEmpty() || place.any { it.snapshot is SnapshotSource.Bytes } || update.any { it.snapshot is SnapshotSource.Bytes }</ID>
-    <ID>MaxLineLength:LcpHostSession.kt$LcpHandshake$offered.filter { it in spoken }.maxOrNull() ?: throw mismatch("the plugin speaks contract $spoken, the host offered $offered", spoken)</ID>
-    <ID>MaxLineLength:LcpHostSession.kt$LcpHandshake$throw mismatch("the plugin answered contract ${result.contractVersion}, the host offered ${params.contractVersions}", params.contractVersions)</ID>
     <ID>MaxLineLength:LcpInbound.kt$LcpInbound$is LcpInboundFrame.Oversized -&gt; answer(JsonRpcMessage.Failure(null, JsonRpcError(LcpErrorCode.MESSAGE_TOO_LARGE, "a message is at most ${LcpWire.MAX_MESSAGE_BYTES} bytes")))</ID>
     <ID>MaxLineLength:LcpInbound.kt$LcpInbound$method == null || handler == null -&gt; refuse(LcpErrorCode.METHOD_NOT_FOUND, "no method ${request.method} towards the ${side.name.lowercase()}")</ID>
     <ID>MaxLineLength:LcpInbound.kt$LcpInbound$require(method != LcpMethod.CANCEL &amp;&amp; method.direction.deliversTo(config.side)) { "a ${config.side} peer does not serve ${method.wire}" }</ID>
     <ID>MaxLineLength:LcpPeer.kt$LcpIo$if (e.code == LcpErrorCode.MESSAGE_TOO_LARGE &amp;&amp; message is JsonRpcMessage.Success) trySend(JsonRpcMessage.Failure(message.id, e.error))</ID>
     <ID>MaxLineLength:LcpPeer.kt$LcpPeer$private</ID>
     <ID>MaxLineLength:LcpPeer.kt$LcpPeer$require(!method.isRequest &amp;&amp; method.direction.deliversTo(config.side.other())) { "${method.wire} is not a notification this side sends" }</ID>
-    <ID>MaxLineLength:LcpPluginSession.kt$LcpPluginSession$suspend fun readElements(query: ElementQuery): List&lt;PluginElementView&gt;</ID>
-    <ID>MaxLineLength:LcpTestRig.kt$LcpTestRig$suspend fun initialize(settings: JsonObject = JsonObject(emptyMap())): InitializeResult</ID>
-    <ID>MaxLineLength:LcpTestRig.kt$LcpTestRig.Companion$fun</ID>
     <ID>MaxLineLength:LcpViewShimTest.kt$LcpViewShimTest$if (char in OPENERS) stack.addLast(char) else if (stack.removeLastOrNull() != OPENERS[CLOSERS.indexOf(char)]) return "unexpected $char"</ID>
-    <ID>MaxLineLength:LcpWireDocTest.kt$LcpWireDocTest$assertEquals(tables, copy, "docs/reference/canvas-plugin-wire-v1.md is out of date: paste build/canvas-plugin-wire-v1-tables.md between its markers")</ID>
     <ID>MaxLineLength:LcpWireFixturesTest.kt$LcpWireFixturesTest$assertEquals(case.getValue("code").jsonPrimitive.int, (JsonRpcCodec.decode(case.getValue("raw").jsonPrimitive.content) as JsonRpcDecoding.Malformed).error.code, raw)</ID>
     <ID>MaxLineLength:LcpWireFixturesTest.kt$LcpWireFixturesTest$private</ID>
     <ID>MaxLineLength:LcpWireFixturesTest.kt$TranscriptChecker$private fun &lt;P, R&gt; reencodeResult(type: LcpRequestType&lt;P, R&gt;, result: JsonElement): JsonElement</ID>
@@ -1026,7 +882,6 @@
     <ID>MaxLineLength:LcpWireReplay.kt$HostDriver$is JsonRpcMessage.Success -&gt; assertEquals(normalized(answer.result), normalized(peer.request(method, request.params)), request.method)</ID>
     <ID>MaxLineLength:LettaCode033CompatibilityTest.kt$LettaCode033CompatibilityTest$assertFalse(frame is AppServerInboundFrame.DecodeFailure, "decode failed: ${(frame as? AppServerInboundFrame.DecodeFailure)?.diagnostic}")</ID>
     <ID>MaxLineLength:LettaCode034CompatibilityTest.kt$LettaCode034CompatibilityTest$assertFalse(frame is AppServerInboundFrame.DecodeFailure, "decode failed: ${(frame as? AppServerInboundFrame.DecodeFailure)?.diagnostic}")</ID>
-    <ID>MaxLineLength:LettaConfigMigrationTest.kt$LettaConfigMigrationTest$val stored = LettaConfig(id = "c1", mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = "https://api.letta.com", accessToken = "sk-cloud")</ID>
     <ID>MaxLineLength:LocalBackendAdminStoreEntityReaderTest.kt$LocalBackendAdminStoreEntityReaderTest$""""message":{"id":"m2","role":"user","content":"${"y".repeat(40)}","timestamp":5,"metadata":{"compaction":{"summary":"s"}}}}"""</ID>
     <ID>MaxLineLength:LocalBackendAdminStoreEntityReaderTest.kt$LocalBackendAdminStoreEntityReaderTest$"""{"type":"message","id":"e3","message":{"id":"m3","role":"assistant","content":[{"type":"text","text":"ok"}],"usage":{"totalTokens":9000},"timestamp":9}}"""</ID>
     <ID>MaxLineLength:LocalBackendAdminStoreEntityReaderTest.kt$LocalBackendAdminStoreEntityReaderTest$File(dir, "system-prompt.json").writeText("""{"content":"${"s".repeat(400)}${"m".repeat(400)}","coreMemory":"${"m".repeat(400)}"}""")</ID>
@@ -1047,9 +902,7 @@
     <ID>MaxLineLength:LocalBackendAdminStoreTest.kt$LocalBackendAdminStoreTest$writeConversation(base, "conversation:c-other", """{"id":"c-other","agent_id":"agent-2","last_message_at":"2025-02-02T00:00:00.000Z"}""")</ID>
     <ID>MaxLineLength:LocalBackendAdminStoreTest.kt$LocalBackendAdminStoreTest${</ID>
     <ID>MaxLineLength:LocalBackendMessageReader.kt$LocalBackendMessageReader$val dir = File(File(support.baseDir, "conversations"), support.b64UrlEncode(support.conversationKey(internalConvId, resolvedAgentId)))</ID>
-    <ID>MaxLineLength:MarkdownDocument.kt$MarkdownReducer$is MarkdownOp.SetMarkdown -&gt; if (wins(doc.markdownStamp, op)) doc.copy(markdown = op.markdown, markdownStamp = OpStamp.of(op)) else doc</ID>
     <ID>MaxLineLength:MemfsPageController.kt$MemfsPageController$perform</ID>
-    <ID>MaxLineLength:MemoryParityController.kt$MemoryParitySectionReader$if (capabilities.supports(route)) read(section, block) else MemoryParitySectionRead.Unavailable(AppServerRouteUnavailable(route, section))</ID>
     <ID>MaxLineLength:MemoryParityMapperTest.kt$MemoryParityMapperTest$assertEquals(MemoryChannelStatus.Idle, (state.section(MemoryParitySectionKind.Channels).items.single() as MemoryParityItem.Channel).status)</ID>
     <ID>MaxLineLength:MemoryParityModelsTest.kt$MemoryParityModelsTest$id = "c1"</ID>
     <ID>MaxLineLength:MemoryParityModelsTest.kt$MemoryParityModelsTest$id = "m1"</ID>
@@ -1064,7 +917,6 @@
     <ID>MaxLineLength:MeridianCanvasTimelineParityTest.kt$MeridianCanvasTimelineParityTest$val cliSend = ToolCall(id = "t5", name = "Bash", arguments = bashArgs("meridian agent-message send agent-42 &lt;&lt;'JSON'\n{\"body\":\"hi\"}\nJSON"))</ID>
     <ID>MaxLineLength:MeridianCanvasTimelineParityTest.kt$MeridianCanvasTimelineParityTest$val metaPlugin = ToolCall(id = "t6", name = "meridian", arguments = """{"command":"plugin com.example.weather forecast --city Paris"}""")</ID>
     <ID>MaxLineLength:MeridianCliFixtures.kt$MeridianCliFixtures$const val USAGE_JSON = """{"error":"usage","command":"canvas compose","message":"give the input on stdin or with --input-file, not both"}"""</ID>
-    <ID>MaxLineLength:MeridianCommandCall.kt$MeridianCommandCall.Companion$else -&gt; arguments.toJsonObjectOrNull()?.let(::shellScript)?.let { MeridianInvocation.find(it) }?.toCall(inputOverride = null)</ID>
     <ID>MaxLineLength:MeridianCommandCallTest.kt$MeridianCommandCallTest$Golden("agent-message send agent-42", """{"body":"hello\nthere"}""", "agent_message_send", """{"body":"hello\nthere","to":"agent-42"}""")</ID>
     <ID>MaxLineLength:MeridianCommandCallTest.kt$MeridianCommandCallTest$Golden("canvas compose --dry-run --canvas c1", input, CanvasToolContract.COMPOSE, input.dropLast(1) + ""","dry_run":true,"canvas_id":"c1"}""")</ID>
     <ID>MaxLineLength:MeridianCommandCallTest.kt$MeridianCommandCallTest$Golden("canvas create --title \"My board\" --conversation conv-1", null, CanvasToolContract.CREATE, """{"title":"My board","conversation_id":"conv-1"}""")</ID>
@@ -1075,7 +927,6 @@
     <ID>MaxLineLength:MeridianCommandCallTest.kt$MeridianCommandCallTest$assertEquals(MeridianCommandCall(CanvasToolContract.LIST, "{}"), bash("LETTA_TOKEN=s3cret FOO=1 env /usr/local/bin/meridian canvas list"))</ID>
     <ID>MaxLineLength:MeridianCommandCallTest.kt$MeridianCommandCallTest$put("cmd", buildJsonArray { add(JsonPrimitive("/bin/bash")); add(JsonPrimitive("-lc")); add(JsonPrimitive("meridian canvas scene")) })</ID>
     <ID>MaxLineLength:MeridianCommandCallTest.kt$MeridianCommandCallTest$val pretty = "{\n \"title\": \"Weekend plan\",\n \"items\": [\n {\"kind\": \"NOTE\", \"key\": \"n1\", \"text\": \"Hi\"}\n ]\n}"</ID>
-    <ID>MaxLineLength:MeridianCommandRouter.kt$MeridianCommandRouter$!stdin.isNullOrBlank() -&gt; return refuse(command, MeridianErrorCode.USAGE, "give the input on stdin or with --input-file, not both")</ID>
     <ID>MaxLineLength:MeridianErrorsTest.kt$MeridianErrorsTest$"""{"error":"invalid_input","command":"canvas apply-ops","message":"--ops must be given in the stdin JSON (an array cannot be a flag)","pointer":"/ops"}"""</ID>
     <ID>MaxLineLength:MeridianErrorsTest.kt$MeridianErrorsTest$"""{"error":"invalid_input","command":"canvas scene","message":"canvas_id is given both in the stdin JSON and as an argument","pointer":"/canvas_id"}"""</ID>
     <ID>MaxLineLength:MeridianErrorsTest.kt$MeridianErrorsTest$"""{"error":"rate_limited","command":"canvas list","message":"too many meridian calls in this conversation","retry_after_ms":60000}"""</ID>
@@ -1085,13 +936,9 @@
     <ID>MaxLineLength:MeridianErrorsTest.kt$MeridianErrorsTest$assertEquals(listOf("meridian", "canvas", "create", "--title", "My plan's draft"), MeridianArgv.split("""meridian canvas create --title "My plan's draft" """))</ID>
     <ID>MaxLineLength:MeridianErrorsTest.kt$MeridianErrorsTest$val response = MeridianCommandRouter(registry).execute(MeridianRequest(listOf("plugin", "letta.example", "start"), caller = MeridianTestHost.CALLER))</ID>
     <ID>MaxLineLength:MeridianHelpTest.kt$MeridianHelpTest$private suspend fun run(vararg argv: String): MeridianResponse</ID>
-    <ID>MaxLineLength:MeridianParityTest.kt$MeridianParityTest$Case(listOf("agent-message", "send", "agent-bob", "--body", "hi there"), null, "agent_message_send", """{"to":"agent-bob","body":"hi there"}""")</ID>
     <ID>MaxLineLength:MeridianParityTest.kt$MeridianParityTest$Case(listOf("canvas", "apply-ops"), """{"ops":[${MeridianTestHost.SHAPE_OP}]}""", CanvasToolContract.APPLY_OPS, """{"ops":[${MeridianTestHost.SHAPE_OP}]}""")</ID>
     <ID>MaxLineLength:MeridianParityTest.kt$MeridianParityTest$assertEquals(expected, response.copy(stdout = response.stdout.withoutMintedIds()), "${case.argv} prints the native result byte for byte")</ID>
     <ID>MaxLineLength:MeridianToolTokenBudgetTest.kt$MeridianToolTokenBudgetTest$perMode.forEach { (mode, chars) -&gt; println("${mode.wire.padEnd(16)} ${chars.toString().padStart(5)} ${tokens(chars).toString().padStart(7)}") }</ID>
-    <ID>MaxLineLength:MeridianToolsWire.kt$MeridianToolsWire$MeridianError(MeridianErrorCode.USAGE, message, hint = "The meridian shim and this host disagree on the wire; reinstall the shim.").toResponse()</ID>
-    <ID>MaxLineLength:Message.kt$ToolReturnMessage$else -&gt; ToolReturn(toolCallId = toolCallId ?: "", status = status ?: "unknown", funcResponse = contentPartResponse, stdout = stdout, stderr = stderr)</ID>
-    <ID>MaxLineLength:Message.kt$ToolReturnMessage$fromList.copy(funcResponse = contentPartResponse, stdout = fromList.stdout ?: stdout, stderr = fromList.stderr ?: stderr)</ID>
     <ID>MaxLineLength:MessageListPageGuardTest.kt$MessageListPageGuardTest$assertTrue(byteLen(obj) &lt;= MessageListPageGuard.MAX_PAGE_BYTES, "bounded page must be under the frame budget (no response_too_large)")</ID>
     <ID>MaxLineLength:MessageListPageGuardTest.kt$MessageListPageGuardTest.&lt;no name provided&gt;$override suspend</ID>
     <ID>MaxLineLength:MessageListPageGuardTest.kt$MessageListPageGuardTest.&lt;no name provided&gt;$override suspend fun runtimeStart(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.RuntimeStart)</ID>
@@ -1141,17 +988,8 @@
     <ID>MaxLineLength:ObserverStreamPromotionPolicyTest.kt$ObserverStreamPromotionPolicyTest$var timeline = reduce(AssistantMessage("observer-assistant", JsonPrimitive("Su"), runId = "iroh-observer-run-77", otid = "observer-otid", seqId = 0))</ID>
     <ID>MaxLineLength:PairingAdminHandlersTest.kt$PairingAdminHandlersTest$val scoped = dispatch(r, "pair.invite.create", mapOf("capabilities" to listOf("chat.read"), "agent_ids" to listOf("agent-1"))).result</ID>
     <ID>MaxLineLength:PairingFlowTest.kt$PairingFlowTest$private fun pairedOutcome(invite: ScannedInvite)</ID>
-    <ID>MaxLineLength:PendingToolApprovalRegistry.kt$PendingToolApprovalRegistry$Telemetry.event(TAG, "retired.evictedOverCap", "approvalRequestId" to victim.approvalId.value, "cap" to retiredCap, level = Telemetry.Level.WARN)</ID>
-    <ID>MaxLineLength:PermissionModeRegistry.kt$PermissionModeRegistry$.</ID>
-    <ID>MaxLineLength:PermissionModeRegistry.kt$PermissionModeSettings$.</ID>
     <ID>MaxLineLength:PermissionModeRegistryTest.kt$PermissionModeRegistryTest$assertEquals(PermissionModeState(Strict), modes.observe(runtime).first(), "the first to finish must not clear or overwrite the other")</ID>
     <ID>MaxLineLength:PermissionModeRelayRoundTripTest.kt$PermissionModeRelayRoundTripTest$val request = AppServerProtocol.encodeCommand(AppServerCommand.AdminRpc(requestId = "admin-1", method = method, params = params))</ID>
-    <ID>MaxLineLength:PlacementCompiler.kt$PlacementCompiler$(PluginRefusal.INLINE_BYTES to "store the snapshot with host.putAsset and place its ref").takeIf { snapshot is SnapshotSource.Bytes }</ID>
-    <ID>MaxLineLength:PlacementCompiler.kt$PlacementCompiler$emit.placeImages.indices.forEach { refuseEntry(imagesFrom + it, PluginRefusal.PLACE_IMAGES, "placeImages is not served in contract v1") }</ID>
-    <ID>MaxLineLength:PlacementCompiler.kt$PlacementCompiler$if (!owns(elementId)) throw refuse(PluginRefusal.FOREIGN_ELEMENT, "'$elementId' is not an element of $pluginId", emit.place.size + offset)</ID>
-    <ID>MaxLineLength:PlacementCompiler.kt$PlacementCompiler$private fun fallbackOf(fallback: ElementFallback)</ID>
-    <ID>MaxLineLength:PlacementCompiler.kt$PlacementCompiler$private fun snapshotOf(source: SnapshotSource): CanvasPluginSnapshot?</ID>
-    <ID>MaxLineLength:PluginActionTools.kt$PluginActionTool$override suspend fun invoke(input: JsonObject, caller: ExternalToolCaller): ExternalToolResult</ID>
     <ID>MaxLineLength:PluginActionToolsTest.kt$PluginActionToolsTest$val bad = CanvasPluginElementFixtures.place(1).copy(elementType = "ext:letta.example/widget", v = 2, props = json("""{"status":"paused"}""").jsonObject)</ID>
     <ID>MaxLineLength:PluginActionToolsTest.kt$PluginActionToolsTest$val enabled = assertIs&lt;PluginTransition.Applied&gt;(PluginRegistryReducer.reduce(installed, PluginCommand.Enable(example.pluginId))).state</ID>
     <ID>MaxLineLength:PluginAdminHandlers.kt$PluginAdminHandlers$is PluginHostResult.Done -&gt; requireNotNull(result.plugin).let { plugin -&gt; inspected(plugin.pluginId, newlyInstalled = plugin.id !in before) }</ID>
@@ -1169,14 +1007,8 @@
     <ID>MaxLineLength:PluginContentRules.kt$PluginContentRules$private</ID>
     <ID>MaxLineLength:PluginContentRules.kt$PluginContentRules$return badProps(at / "enum", "an enum props field lists scalars only").takeIf { enum.any { it !is JsonPrimitive || it is JsonNull } }</ID>
     <ID>MaxLineLength:PluginContentRules.kt$PluginContentRules$val</ID>
-    <ID>MaxLineLength:PluginDriverHost.kt$PluginDriverHost$suspend</ID>
-    <ID>MaxLineLength:PluginDriverHost.kt$PluginDriverHost$val driver = ProcessPluginDriver(spec, handlers, scope, options.copy(onStderr = { PluginHostEvents.record(PluginHostEvent.STDERR, id, "line" to it) }))</ID>
-    <ID>MaxLineLength:PluginDriverHost.kt$PluginDriverHost$val handlers = HostLcpHandlers(id, PlacementCompiler(id, kinds, canvas, board, refusals), assets, secrets.scrubber(), limits, quota, refusals)</ID>
     <ID>MaxLineLength:PluginHostFixture.kt$PluginHostFixture$val backend = HostCanvasBackend(CanvasRelayHost(relayStore, hostId = { "host-1" }), relayStore, InMemoryHostCanvasDirectory(), kinds = kinds)</ID>
     <ID>MaxLineLength:PluginHostFixture.kt$PluginHostFixture.Companion$fun</ID>
-    <ID>MaxLineLength:PluginHostRig.kt$PluginHostRig$val handlers = HostLcpHandlers(PLUGIN_ID, placement, assets, SecretScrubber(secrets), limits, quota, refusals) { id, line -&gt; logged += id.value to line }</ID>
-    <ID>MaxLineLength:PluginHostRig.kt$PluginHostRig$val placement = PlacementCompiler(PLUGIN_ID, catalog, backend, PluginCanvasAccess { _, _ -&gt; board }, refusals, newIdSuffix = { "e${++nextId}" })</ID>
-    <ID>MaxLineLength:PluginHostRig.kt$PluginHostRig.Companion$"""{"type":"object","additionalProperties":false,"required":["title"],"properties":{"title":{"type":"string","maxLength":1024}}}"""</ID>
     <ID>MaxLineLength:PluginHostRuntime.kt$PluginHostRuntime$PluginHostEvents.record(PluginHostEvent.INSTALL, pkg.manifest.pluginId, "version" to pkg.manifest.version, "sha256" to pkg.ref.sha256)</ID>
     <ID>MaxLineLength:PluginHostRuntime.kt$PluginHostRuntime$PluginHostEvents.record(PluginHostEvent.UPDATE, plugin.pluginId, "version" to plugin.version, "needsConsent" to (!plugin.consented).toString())</ID>
     <ID>MaxLineLength:PluginHostRuntime.kt$PluginHostRuntime$is PluginDriverState.Restarting -&gt; PluginHostEvents.record(PluginHostEvent.RESTART, pluginId, "reason" to state.reason, "attempt" to state.attempt.toString())</ID>
@@ -1194,7 +1026,6 @@
     <ID>MaxLineLength:PluginInstalls.kt$PluginInstalls$return refuse(PluginRefusal.TOOL_COLLISION, "agent tools already offered by another plugin: ${taken.joinToString()}").takeIf { taken.isNotEmpty() }</ID>
     <ID>MaxLineLength:PluginInstalls.kt$PluginInstalls$val plugin = state[manifest.pluginId] ?: return refuse(PluginRefusal.UNKNOWN_PLUGIN, "${manifest.id} is not installed; install it first")</ID>
     <ID>MaxLineLength:PluginInstalls.kt$PluginInstalls$val previous = plugin.previousVersion ?: return refuse(PluginRefusal.NO_PREVIOUS_VERSION, "${plugin.id} has no earlier version to go back to")</ID>
-    <ID>MaxLineLength:PluginKindCatalog.kt$PluginKindSpec$"$elementType props schema is not a closed object (type object, additionalProperties false)".takeIf { !propsSchema.isClosedObject() }</ID>
     <ID>MaxLineLength:PluginManifestFixturesTest.kt$PluginManifestFixturesTest$assertEquals(case.getValue("expected").jsonArray.map { it.jsonPrimitive.content }, refused.problems.map { "${it.path} ${it.code}" }, name)</ID>
     <ID>MaxLineLength:PluginManifestParser.kt$PluginManifestParser$return refused(PluginManifestProblem.SYNTAX.at(ManifestPointer.ROOT, "does not decode: ${undecodable.message?.lineSequence()?.firstOrNull()}"))</ID>
     <ID>MaxLineLength:PluginManifestParser.kt$PluginManifestParser$return refused(PluginManifestProblem.SYNTAX.at(ManifestPointer.ROOT, "not JSON: ${malformed.message?.lineSequence()?.firstOrNull()}"))</ID>
@@ -1207,13 +1038,9 @@
     <ID>MaxLineLength:PluginManifestTest.kt$PluginManifestTest$"/elements/widget/props/properties/labels" to json("""{"type":"array","maxItems":24,"items":{"type":"string","maxLength":32}}""")</ID>
     <ID>MaxLineLength:PluginManifestTest.kt$PluginManifestTest$assertEquals(listOf(PluginCapability.CANVAS_PLACE, PluginCapability.CANVAS_READ, PluginCapability.ASSETS_WRITE, PluginCapability.NET_CONNECT, PluginCapability.UI_PAGES), example.capabilities)</ID>
     <ID>MaxLineLength:PluginManifestTest.kt$PluginManifestTest$val withAction = JsonPatch.set(document, "/actions/$action", json("""{"description":"d","visibility":["agent"],"input":{"type":"object"}}"""))</ID>
-    <ID>MaxLineLength:PluginMigrations.kt$PluginMigrations$val op = PluginMigrationOp.of(step) ?: return PluginMigrationResult.Refused("migration $v step $index is not rename, default or drop")</ID>
     <ID>MaxLineLength:PluginMigrationsTest.kt$PluginMigrationsTest$"/elements/widget/migrations" to json("""{"3":[{"drop":"legacy"}],"1":[{"rename":["a","b"]}],"2":[{"rename":["b","label"]}]}""")</ID>
     <ID>MaxLineLength:PluginMigrationsTest.kt$PluginMigrationsTest$assertEquals(PluginMigrationOp.Default("a", JsonPrimitive(1)), PluginMigrationOp.of(PluginMigrationStep(default = JsonArray(listOf(JsonPrimitive("a"), JsonPrimitive(1))))))</ID>
     <ID>MaxLineLength:PluginMigrationsTest.kt$PluginMigrationsTest$val migrated = assertIs&lt;PluginMigrationResult.Migrated&gt;(PluginMigrations.toCurrent(props("""{"pct":0.1,"progress":0.9,"status":"done"}"""), 1, widget))</ID>
-    <ID>MaxLineLength:PluginPackage.kt$PluginPackages$parsed.problems.map { PluginPackageProblem(PluginPackageProblemCode.BAD_MANIFEST, "${it.path.ifEmpty { "/" }}: ${it.message}", PluginPackagePaths.MANIFEST) }</ID>
-    <ID>MaxLineLength:PluginPackage.kt$PluginPackages$private fun isManifestOrPage(path: String): Boolean</ID>
-    <ID>MaxLineLength:PluginPackage.kt$PluginPackages$return PluginPackageResult.Refused(unsafe.map { PluginPackageProblem(PluginPackageProblemCode.UNSAFE_PATH, "'$it' points outside the package", it) })</ID>
     <ID>MaxLineLength:PluginPackagesTest.kt$PluginPackagesTest$assertEquals(PluginPayload.None, assertIs&lt;PluginPackageResult.Read&gt;(PluginPackages.assemble(REF, files(service, "pages/widget.html"))).pkg.layout.payload)</ID>
     <ID>MaxLineLength:PluginPackagesTest.kt$PluginPackagesTest$assertEquals(listOf("UNEXPECTED_FILE plugin.jar"), codes(PluginPackages.assemble(REF, files(service, "pages/widget.html", "plugin.jar"))))</ID>
     <ID>MaxLineLength:PluginPackagesTest.kt$PluginPackagesTest$listOf("", "/etc/passwd", "../x", "a/../b", "a//b", "./a", "a\\b", "C:x", "a/./b").forEach { assertFalse(PluginPackagePaths.isInside(it), it) }</ID>
@@ -1239,14 +1066,9 @@
     <ID>MaxLineLength:PluginRuntimeRules.kt$PluginRuntimeRules$PluginManifestProblem.BAD_TEMPLATE.at(at, "templates go in env, never on the command line").takeIf { part.contains(PluginTemplates.OPEN) }</ID>
     <ID>MaxLineLength:PluginRuntimeRules.kt$PluginRuntimeRules$val</ID>
     <ID>MaxLineLength:PluginSecretsTest.kt$PluginSecretsTest$val templates = mapOf("EXAMPLE_URL" to "\${settings.baseUrl}/v1", "EXAMPLE_Q" to "\${settings.quality}", "EXAMPLE_TOKEN" to "Bearer \${secrets.apiToken}")</ID>
-    <ID>MaxLineLength:PluginSemVer.kt$PluginSemVer$data</ID>
-    <ID>MaxLineLength:PluginSemVer.kt$PluginSemVer.Companion$return PluginSemVer(major.toIntOrNull() ?: return null, minor.toIntOrNull() ?: return null, patch.toIntOrNull() ?: return null, pre)</ID>
     <ID>MaxLineLength:PluginSettingsTest.kt$PluginSettingsTest$val invalid = assertIs&lt;PluginSettingsResult.Invalid&gt;(PluginSettings.validate(manifest, json("""{"baseUrl":"https://a.test","verbose":"yes","ratio":2}""").jsonObject))</ID>
     <ID>MaxLineLength:PluginTelemetryTest.kt$PluginTelemetryTest$val bridge = ViewBridge(ViewBridgeFixtures.spec(), port, ViewBridgeServices(FakeViewHost(), FakeViewTransport()), ViewBridgeOptions(clockMs = { 0L }))</ID>
     <ID>MaxLineLength:PluginTelemetryTest.kt$PluginTelemetryTest$val handlers = HostLcpHandlers(PLUGIN_ID, rig.placement, rig.assets, SecretScrubber(emptyList()), rig.limits, rig.quota, rig.refusals)</ID>
-    <ID>MaxLineLength:PluginToolInvoker.kt$PluginToolInvoker$is ActionResult.Ok -&gt; ExternalToolResult.Success(content(result, result.emit?.let { plugin.handlers.emit(it.copy(callId = callId.value)) }))</ID>
-    <ID>MaxLineLength:PluginToolInvoker.kt$PluginToolInvoker$override suspend</ID>
-    <ID>MaxLineLength:PluginToolInvoker.kt$PluginToolInvoker$val plugin = live(PluginId(definition.pluginId)) ?: return ExternalToolResult.Error("${definition.pluginId} is not running; enable it on the host")</ID>
     <ID>MaxLineLength:PluginTrustTest.kt$PluginTrustTest$Files.writeString(registryFile, PluginRegistryState(listOf(plugin.copy(current = plugin.current.copy(consent = consent)))).encode())</ID>
     <ID>MaxLineLength:PluginTrustTest.kt$PluginTrustTest$options.copy(onStderr = { line -&gt; options.onStderr(line); PluginHostEvents.record(PluginHostEvent.STDERR, PLUGIN_ID, "line" to line) })</ID>
     <ID>MaxLineLength:PluginTrustTest.kt$PluginTrustTest$repeat(LcpView.MAX_MESSAGES_PER_SECOND - 1) { port.post("""{"jsonrpc":"2.0","method":"view.log","params":{"level":"debug","message":"$it"}}""") }</ID>
@@ -1254,8 +1076,6 @@
     <ID>MaxLineLength:PluginTrustTest.kt$PluginTrustTest$val handlers = HostLcpHandlers(PLUGIN_ID, rig.placement, rig.assets, SecretScrubber(listOf(SECRET)), rig.limits, rig.quota, rig.refusals)</ID>
     <ID>MaxLineLength:PluginTrustTest.kt$PluginTrustTest$val unconfined = ProcessLaunchPlanner.plan(node, packageDir, ResolvedTemplates(emptyMap()), ProcessHostEnvironment(path, ProcessConfinement.Unconfined, caps))</ID>
     <ID>MaxLineLength:PluginTrustTest.kt$PluginTrustTest$withTimeout(10.seconds) { while (tap.named(PluginHostEvent.STDERR).size &lt; 2 || tap.named(PluginHostEvent.LOG).isEmpty()) delay(20) }</ID>
-    <ID>MaxLineLength:PluginViewCalls.kt$PluginViewCalls$if (problems.isNotEmpty()) refuse("the input of '${call.action}' does not hold: " + problems.joinToString("; ") { "${it.path}: ${it.message}" })</ID>
-    <ID>MaxLineLength:PluginViewCalls.kt$PluginViewCalls$val live = runtime.live(PluginId(call.pluginId)) ?: return PluginViewActionOutcome.Unavailable("${call.pluginId} is not running on the host")</ID>
     <ID>MaxLineLength:PluginViewCsp.kt$PluginViewCsp$fun</ID>
     <ID>MaxLineLength:PluginViewCsp.kt$PluginViewCsp$private fun attribute(text: String): String</ID>
     <ID>MaxLineLength:PluginViewCsp.kt$PluginViewPermissions$return FEATURES.entries.joinToString(", ") { (capability, feature) -&gt; if (capability in granted) "$feature=(self)" else "$feature=()" }</ID>
@@ -1266,7 +1086,6 @@
     <ID>MaxLineLength:PluginsPageController.kt$PluginsPageController$private val stateFlow = MutableStateFlow(PluginsPageState(plugins = catalog.plugins.value, liveViews = liveViews?.current?.value == true))</ID>
     <ID>MaxLineLength:PluginsPageController.kt$fun</ID>
     <ID>MaxLineLength:PluginsPageControllerTest.kt$PluginsPageControllerTest.RecordingCatalog$private fun set(id: PluginId, state: PluginState)</ID>
-    <ID>MaxLineLength:PluginsPageModel.kt$PluginsPageModel$"Install refused: you denied ${denied.joinToString { it.label }}. ${request.name} installs only with everything it asks for, so nothing was installed."</ID>
     <ID>MaxLineLength:ProcessDriverFixture.kt$ProcessDriverFixture.Companion$(System.getProperty("java.class.path").split(File.pathSeparator) + sources).filter(String::isNotEmpty).distinct().joinToString(File.pathSeparator)</ID>
     <ID>MaxLineLength:ProcessDriverFixture.kt$ProcessDriverFixture.Companion$args = listOf("-Xshare:auto", "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-Xmx64m", "-cp", classpath, FakeLcpPlugin::class.java.name, "--mode=$mode")</ID>
     <ID>MaxLineLength:ProcessDriverFixture.kt$ProcessDriverFixture.Companion$val anchors = listOf(FakeLcpPlugin::class.java, LcpPluginSession::class.java, ActionCall::class.java, Unit::class.java, Job::class.java, Json::class.java, kotlinx.serialization.KSerializer::class.java)</ID>
@@ -1300,7 +1119,6 @@
     <ID>MaxLineLength:RealTurnReplayTest.kt$RealTurnReplayTest$@Test fun realMinimaxM3FallbackFromQwen38MaxTurnsHoldTheIdentityInvariants()</ID>
     <ID>MaxLineLength:RealTurnReplayTest.kt$RealTurnReplayTest$@Test fun realMinimaxM3ServedForKatCoderRequestHoldsTheIdentityInvariants()</ID>
     <ID>MaxLineLength:RealTurnReplayTest.kt$RealTurnReplayTest$@Test fun realMinimaxM3ServedForQwen38MaxRequestHoldsTheIdentityInvariants()</ID>
-    <ID>MaxLineLength:ReconnectCoordinator.kt$ReconnectCoordinator$message = "Sync timed out after ${timeoutPerRuntime.inWholeMilliseconds}ms for runtime $recordId"</ID>
     <ID>MaxLineLength:ReflectionAdminHandlersTest.kt$ReflectionAdminHandlersTest$assertTrue(client.calls.last().contains("\"merge\":\"explicit\"") &amp;&amp; client.calls.last().contains("\"merge_instructions\":\"short\""), client.calls.last())</ID>
     <ID>MaxLineLength:ReflectionAdminHandlersTest.kt$ReflectionAdminHandlersTest$mapOf("agent_id" to "a", "trigger" to "step-count", "step_count" to "9", "merge" to "explicit", "merge_instructions" to "short", "scope" to "global")</ID>
     <ID>MaxLineLength:ReflectionAdminHandlersTest.kt$ReflectionAdminHandlersTest$val bad = dispatch(r, "reflection.set", mapOf("agent_id" to "a", "conversation_id" to "c", "trigger" to "step_count", "step_count" to "not-a-number"))</ID>
@@ -1312,18 +1130,14 @@
     <ID>MaxLineLength:ReflectionAdminHandlersTest.kt$ReflectionAdminHandlersTest.FakeReflectionClient$override suspend</ID>
     <ID>MaxLineLength:RelayPluginPackageUploaderTest.kt$RelayPluginPackageUploaderTest$assertTrue(failure is CanvasRelayUploadException &amp;&amp; failure.message.orEmpty().contains(CanvasRelayUploads.CONNECTION_ENDED), "$failure")</ID>
     <ID>MaxLineLength:RelayedPermissionModesTest.kt$RelayedPermissionModesTest$private</ID>
-    <ID>MaxLineLength:RenderDiagnostics.kt$RenderDiagnostics$level = if (dupKeys.isNotEmpty() || (scanNow &amp;&amp; contentDupesDescription != "&lt;none&gt;")) Telemetry.Level.WARN else Telemetry.Level.DEBUG</ID>
     <ID>MaxLineLength:RunErrorClassifierTest.kt$RunErrorClassifierTest$listOf(RunErrorKind.RateLimited, RunErrorKind.CreditLimit, RunErrorKind.ModelNotSupported, RunErrorKind.ContextWindowExceeded, RunErrorKind.Network)</ID>
     <ID>MaxLineLength:RunErrorClassifierTest.kt$RunErrorClassifierTest$val hinted = TurnFailureNotices.forFailedTerminal(reason = "copy", deliveredAssistantContent = false, kindHint = "context_window_exceeded")!!</ID>
     <ID>MaxLineLength:RunFormat.kt$RunFormat$listOfNotNull(run.status ?: UNKNOWN, run.stopReason?.takeIf { it != run.status }, duration(run.totalDurationNs)).joinToString(SEPARATOR)</ID>
     <ID>MaxLineLength:RunFormatTest.kt$RunFormatTest$assertEquals("gpt · 12 tokens · completed", RunFormat.stepLine(Step(id = "s", model = "gpt", promptTokens = 5, completionTokens = 7, status = "completed")))</ID>
-    <ID>MaxLineLength:RunMonitorController.kt$RunMonitorController$.</ID>
     <ID>MaxLineLength:RunMonitorControllerTest.kt$RunMonitorControllerTest.FakeRunRepository$override suspend fun getRunSteps(runId: RunId): List&lt;Step&gt;</ID>
     <ID>MaxLineLength:ServerHealthTrackerTest.kt$ServerHealthTrackerTest$assertEquals(emptyMap&lt;String, ServerHealthState&gt;(), tracker.states.value, "the deleted server's late answer must not bring its dot back")</ID>
-    <ID>MaxLineLength:SessionRouteMatrixTest.kt$SessionCapabilitiesTest$val capabilities = SessionCapabilities.forSession(SessionPlatform.ANDROID, BackendKind.DIRECT_WS, extraBound = setOf(SessionRoute.STEPS))</ID>
     <ID>MaxLineLength:SessionRouteMatrixTest.kt$SessionCapabilitiesTest$val capabilities = SessionCapabilities.forSession(SessionPlatform.DESKTOP, BackendKind.IROH, { setOf(IrohConversationRecompileRpc.CAPABILITY) })</ID>
     <ID>MaxLineLength:SessionRouteMatrixTest.kt$SessionRouteMatrixTest$kinds.flatMap { kind -&gt; SessionRoute.entries.map { route -&gt; Triple(platform, kind, route in SessionRouteMatrix.bound(platform, kind)) } }</ID>
-    <ID>MaxLineLength:SharedDocument.kt$SharedDocument$if (appendToLog) ops.forEach { op -&gt; faults.guarded(SharedDocumentFault.Kind.SAVE_FAILED, "log.append") { backend.opLog.append(id, op) } }</ID>
     <ID>MaxLineLength:SharedDocumentTest.kt$SharedDocumentTest$Peer : PeerPresence</ID>
     <ID>MaxLineLength:SharedDocumentTest.kt$SharedDocumentTest$val transport = InMemoryPresenceTransport&lt;MarkdownDocId, Peer&gt;(ttlMs = 100, clock = { at }) { peer, time -&gt; peer.copy(lastActiveEpochMs = time) }</ID>
     <ID>MaxLineLength:ShimOffParityGateTest.kt$ShimOffParityGateTest.NativeRuntime$ca.oculair.baken.data.transport.appserver.AppServerConversationRecompileResponse(command.requestId, true, null, result = "prompt")</ID>
@@ -1340,15 +1154,9 @@
     <ID>MaxLineLength:TerminalOwnershipEvidenceTest.kt$TerminalOwnershipEvidenceTest$for</ID>
     <ID>MaxLineLength:TerminalOwnershipEvidenceTest.kt$TerminalOwnershipEvidenceTest$val</ID>
     <ID>MaxLineLength:TerminalReasonKind.kt$anyOf = listOf("credit_limit", "credit limit", "insufficient credit", "insufficient_quota", "out of credits", "billing", "payment required")</ID>
-    <ID>MaxLineLength:Timeline.kt$Timeline$val</ID>
     <ID>MaxLineLength:TimelineBoundedReaderTest.kt$TimelineBoundedReaderTest.Companion$private fun row(order: Long, bytes: Long)</ID>
     <ID>MaxLineLength:TimelineChatSessionExtensionsTest.kt$TimelineChatSessionExtensionsTest$val expected: List&lt;Pair&lt;ChatModelHandle, ReasoningEffortChoice&gt;&gt; = listOf(ChatModelHandle("openai/gpt-sol") to ReasoningEffortChoice.Named("high"))</ID>
     <ID>MaxLineLength:TimelineDurableCheckpointCodecTest.kt$TimelineDurableCheckpointCodecTest$assertFails { TimelineDurableCheckpointCodec.decode("{\"version\":2,\"revision\":0,\"kind\":\"none\",\"identity\":null,\"hasMore\":false}".encodeToByteArray()) }</ID>
-    <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$TerminalEvidenceDecision.Unchanged -&gt; historical ?: throw TimelineMergeUnavailable(identity, "missing_terminal_body_for_index")</ID>
-    <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$private suspend</ID>
-    <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$transaction.putEvidence(ownerKey, TimelineSnapshotCodec.json.encodeToString(TerminalOwnershipEvidence.serializer(), evidence).encodeToByteArray())</ID>
-    <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$val bytes = TimelineSnapshotCodec.json.encodeToString(ca.oculair.baken.data.model.LettaMessage.serializer(), record.message).encodeToByteArray()</ID>
-    <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$}</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest$.</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest$AssistantMessage(id = "later-answer", contentRaw = kotlinx.serialization.json.JsonPrimitive("completed"), runId = "local-run-1967", date = "2026-01-01T00:00:04Z")</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest$AssistantMessage(id = "ui-msg-4", contentRaw = kotlinx.serialization.json.JsonPrimitive("Not found."), date = "2026-01-01T00:00:03Z")</ID>
@@ -1374,7 +1182,6 @@
     <ID>MaxLineLength:TimelineHandoverFramesTest.kt$TimelineHandoverFramesTest$live = listOf(echo, thought.copy(runId = LIVE_RUN), call.copy(runId = LIVE_RUN), result.copy(runId = LIVE_RUN), reply.copy(runId = LIVE_RUN))</ID>
     <ID>MaxLineLength:TimelineHandoverFramesTest.kt$TimelineHandoverFramesTest.Companion$UserMessage(id = "old-prompt", contentRaw = JsonPrimitive("Earlier question"), date = "2026-09-25T03:50:00.000Z", otid = "cm-old")</ID>
     <ID>MaxLineLength:TimelineHandoverFramesTest.kt$TimelineHandoverFramesTest.Companion$val narration = AssistantMessage(id = "msg-narrate-5", contentRaw = JsonPrimitive("Checking the fridge."), date = "2026-09-25T03:58:56.400Z")</ID>
-    <ID>MaxLineLength:TimelineHydrationReducer.kt$TimelineHydrationReducer$attachments = (attachments + matchingReturns.flatMap { (_, toolReturn) -&gt; toolReturn.attachments }).distinct().toTimelinePersistentList()</ID>
     <ID>MaxLineLength:TimelineHydrationReducer.kt$TimelineHydrationReducer$backfillCursor = preserved.olderConfirmed.firstOrNull()?.serverId ?: serverEvents.firstOrNull()?.serverId ?: timelineBeforeFetch.backfillCursor ?: currentTimeline.backfillCursor</ID>
     <ID>MaxLineLength:TimelineIdentityInvariantsTest.kt$TimelineIdentityInvariantsTest$@Ignore("Cannot go green from a raw fixture: the host stamper numbers A and B frames in arrival order, so B always carries the higher text_seq; the stale-writer rule is pinned by LiveTurnReducerTest.twoWritersOnOneIdCannotStack (letta-mobile-nbha6)")</ID>
     <ID>MaxLineLength:TimelineLedgerPagingSourceTest.kt$TimelineLedgerPagingSourceTest.RecordingTransport$override suspend fun listAgentMessages(agentId: AgentId, limit: Int?, order: String?, conversationId: ConversationId?): List&lt;LettaMessage&gt;</ID>
@@ -1389,8 +1196,6 @@
     <ID>MaxLineLength:TimelineRecentMessagesReconcilerTest.kt$TimelineRecentMessagesReconcilerTest.RecordingTimelineTransport$override suspend</ID>
     <ID>MaxLineLength:TimelineRecentMessagesReconcilerTest.kt$TimelineRecentMessagesReconcilerTest.RecordingTimelineTransport$override suspend fun listAgentMessages(agentId: AgentId, limit: Int?, order: String?, conversationId: ConversationId?): List&lt;LettaMessage&gt;</ID>
     <ID>MaxLineLength:TimelineRecentMessagesReconcilerTest.kt$TimelineRecentMessagesReconcilerTest.RecordingTimelineTransport$override suspend fun sendConversationMessage(conversationId: ConversationId, request: MessageCreateRequest): Flow&lt;LettaMessage&gt;</ID>
-    <ID>MaxLineLength:TimelineReducerContracts.kt$persistenceDelta</ID>
-    <ID>MaxLineLength:TimelineReducerContracts.kt$val errors = ev.toolReturnIsErrorByCallId + matchingReturns.associate { (id, value) -&gt; id to (value.isErr == true || value.status == "error") }</ID>
     <ID>MaxLineLength:TimelineReducerContractsTest.kt$TimelineReducerContractsTest$assertEquals(DeliveryState.SENT, (reduceMarkLocalSent(retry.next, "otid").next.timeline.events.single() as TimelineEvent.Local).deliveryState)</ID>
     <ID>MaxLineLength:TimelineRemotePage.kt$TimelineRemotePageValidation$if (!page.hasMore &amp;&amp; page.nextContinuation != null) throw TimelineRemotePageException.MalformedPage("terminal page cannot carry continuation")</ID>
     <ID>MaxLineLength:TimelineRemotePage.kt$TimelineRemotePageValidation$if (page.decodedBodyBytes &gt; budget.maxDecodedBodyBytes) throw TimelineRemotePageException.BudgetExceeded("decoded body byte budget exceeded")</ID>
@@ -1413,37 +1218,15 @@
     <ID>MaxLineLength:TimelineSemanticBodyWindowTest.kt$TimelineSemanticBodyWindowTest$val result = TimelineSemanticBodyWindow.read(ref, TimelineSemanticField.Content) { at, size -&gt; TimelineBodyChunk(ref, at, bytes.copyOfRange(at.toInt(), minOf(bytes.size, at.toInt() + size))) }</ID>
     <ID>MaxLineLength:TimelineSemanticBodyWindowTest.kt$TimelineSemanticBodyWindowTest$val result = TimelineSemanticBodyWindow.read(ref, TimelineSemanticField.Content, budget = TimelineSemanticBudget(maxInputBytes = 1)) { _, _ -&gt; error("must not read") }</ID>
     <ID>MaxLineLength:TimelineSemanticBodyWindowTest.kt$TimelineSemanticBodyWindowTest$}</ID>
-    <ID>MaxLineLength:TimelineSnapshotMutationCharacterizer.kt$TimelineSnapshotMutationCharacterizer$scopeFingerprint = fingerprint { mixString(envelope.scope.backendId); mixString(envelope.scope.agentId); mixString(envelope.scope.conversationId) }</ID>
-    <ID>MaxLineLength:TimelineStreamReducer.kt$attachments = (ev.attachments + matchingReturns.flatMap { (_, toolReturn) -&gt; toolReturn.attachments }).distinct().toTimelinePersistentList()</ID>
-    <ID>MaxLineLength:TimelineStreamReducer.kt$toolReturnContentByCallId = (existing.toolReturnContentByCallId + confirmed.toolReturnContentByCallId).toTimelinePersistentMap()</ID>
-    <ID>MaxLineLength:TimelineStreamReducer.kt$toolReturnIsErrorByCallId = (existing.toolReturnIsErrorByCallId + confirmed.toolReturnIsErrorByCallId).toTimelinePersistentMap()</ID>
-    <ID>MaxLineLength:TimelineStreamReducer.kt$toolReturnTruncationByCallId = (existing.toolReturnTruncationByCallId + confirmed.toolReturnTruncationByCallId).toTimelinePersistentMap()</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$AssistantMessage(id = "ui-msg-9006596", contentRaw = JsonPrimitive("Hey."), runId = null, otid = "ui-msg-9006596", seqId = null)</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$AssistantMessage(id = "ui-msg-9006598", contentRaw = JsonPrimitive("Hey."), runId = null, otid = "ui-msg-9006598", seqId = null)</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$AssistantMessage(id = "ui-msg-final", contentRaw = JsonPrimitive("Hey there, how are you?"), runId = null, otid = "ui-msg-final", seqId = null)</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$assertEquals(", got it — so the original theory still holds. Clean on restart dupes only in streaming path The persistence layer is fine", rows[0].content)</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$assertEquals("Ah, got it — so the original theory still holds. Clean on restart dupes only in streaming path. The persistence layer is fine.", rows[2].content)</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$contentRaw = JsonPrimitive(", got it — so the original theory still holds. Clean on restart dupes only in streaming path The persistence layer is fine")</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$contentRaw = JsonPrimitive("Ah, got it — so the original theory still holds. Clean on restart dupes only in streaming path. The persistence layer is fine.")</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$tl = reduce(prev = tl, frame = AssistantMessage(id = "letta-msg-2", contentRaw = JsonPrimitive("."), runId = "local-run-1", logicalMessageId = "provider-assistant-1-x", seqId = 2)).next</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$tl = tl.mergeServerMessages(listOf(AssistantMessage(id = "ui-msg-596", contentRaw = JsonPrimitive("Hey."), runId = null, otid = "ui-msg-596", seqId = null))).first</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$tl = tl.mergeServerMessages(listOf(AssistantMessage(id = "ui-msg-598", contentRaw = JsonPrimitive("Hey."), runId = null, otid = "ui-msg-598", seqId = null))).first</ID>
-    <ID>MaxLineLength:TimelineStreamReducerTest.kt$TimelineStreamReducerTest$var tl = reduce(frame = AssistantMessage(id = "letta-msg-1", contentRaw = JsonPrimitive("Hey"), runId = "local-run-1", logicalMessageId = "provider-assistant-1-x", seqId = 1)).next</ID>
-    <ID>MaxLineLength:TimelineSyncLoop.kt$TimelineSyncLoop$Telemetry.error("TimelineSync", "gateway.eventFailed", t, "conversationId" to conversationId, "event" to event::class.simpleName)</ID>
-    <ID>MaxLineLength:TimelineSyncLoop.kt$TimelineSyncLoop$Telemetry.event("TimelineSync", "streamSubscriber.skippedDualIngest", "conversationId" to conversationId, "messageType" to message.messageType, "messageId" to message.id)</ID>
     <ID>MaxLineLength:TimelineSyncLoop.kt$TimelineSyncLoop$result is TimelineIncrementalSnapshotPlanner.Result.Planned &amp;&amp; !storeSupportsIncremental -&gt; SnapshotPlanningFallback.STORE_UNSUPPORTED</ID>
     <ID>MaxLineLength:TimelineSyncLoop.kt$TimelineSyncLoop$suspend</ID>
     <ID>MaxLineLength:TimelineSyncLoopDanglingToolTest.kt$TimelineSyncLoopDanglingToolTest.DanglingToolTransport$override suspend fun sendConversationMessage(conversationId: ConversationId, request: MessageCreateRequest): Flow&lt;LettaMessage&gt;</ID>
-    <ID>MaxLineLength:TimelineSyncModels.kt$TimelineSyncEvent$OrphanAssistantFragmentsCleaned : TimelineSyncEvent</ID>
-    <ID>MaxLineLength:TimelineSyncModelsTest.kt$TimelineSyncModelsTest$assertEquals("msg3", sorted[3].id)</ID>
-    <ID>MaxLineLength:TimelineSyncModelsTest.kt$TimelineSyncModelsTest$val msg = UserMessage(id = "msg1", contentRaw = JsonPrimitive("u_text"), runId = "r1", date = "2024-01-01T10:00:00Z", otid = "client_otid")</ID>
     <ID>MaxLineLength:ToolTimelineProjectionTest.kt$ToolTimelineProjectionTest$UiApprovalToolCall(toolCallId = "call-appr-1", name = "AskUserQuestion", arguments = """{"questions":[{"question":"Continue?","options":[{"label":"Yes"}]}]}""")</ID>
     <ID>MaxLineLength:ToolTimelineProjectionTest.kt$ToolTimelineProjectionTest$UiToolCall(name = "AskUserQuestion", arguments = """{"questions":[{"question":"Continue?","options":[{"label":"Yes"}]}]}""", result = "answered", status = "success", toolCallId = "call-appr-1", approvalDecision = UiToolApprovalDecision.Approved)</ID>
     <ID>MaxLineLength:ToolTimelineProjectionTest.kt$ToolTimelineProjectionTest$UiToolCall(name = "AskUserQuestion", arguments = """{"questions":[{"question":"Continue?","options":[{"label":"Yes"}]}]}""", result = null, status = null, toolCallId = "call-appr-1")</ID>
     <ID>MaxLineLength:ToolTimelineProjectionTest.kt$ToolTimelineProjectionTest$UiToolCall(name = "AskUserQuestion", arguments = """{"questions":[{"question":"Continue?","options":[{"label":"Yes"}]}]}""", result = null, status = null, toolCallId = "call-appr-1", approvalDecision = UiToolApprovalDecision.Approved)</ID>
     <ID>MaxLineLength:ToolTimelineProjectionTest.kt$ToolTimelineProjectionTest$UiToolCall(name = "wipe_database", arguments = "{}", result = null, status = null, toolCallId = "call-rej-1", approvalDecision = UiToolApprovalDecision.Rejected)</ID>
     <ID>MaxLineLength:TurnEngineOwnershipAdversarialTest.kt$TurnEngineOwnershipAdversarialTest$.</ID>
-    <ID>MaxLineLength:TurnIdentityLedger.kt$TurnIdentityLedger$Telemetry.event(TAG, "turnIdentity.backfilled", "conversationId" to conversation.conversationId, "rows" to entries.size, durationMs = clock() - startedAt)</ID>
     <ID>MaxLineLength:TurnIdentityLedgerTest.kt$TurnIdentityLedgerTest$val rows = listOf(assistant(RowId("ui-msg-1"), Text("Done.")), assistant(RowId("ui-msg-2"), Text("Done.")), assistant(RowId("ui-msg-3"), Text("Done.")))</ID>
     <ID>MaxLineLength:TurnRunIdGateTerminalTest.kt$TurnRunIdGateTerminalTest$return AppServerReceivedFrame(channel = AppServerChannel.Stream, frame = frame, raw = buildJsonObject { put("type", "stream_delta") })</ID>
     <ID>MaxLineLength:ViewBridge.kt$ViewBridge$!limiter.tryAcquire(options.clockMs()) -&gt; ViewRpcError(ViewErrorCode.RATE_LIMITED, "at most ${options.maxMessagesPerSecond} messages a second")</ID>
@@ -1462,10 +1245,6 @@
     <ID>MaxLineLength:ViewMessageValidatorTest.kt$ViewMessageValidatorTest$refused("""{"jsonrpc":"2.0","id":1,"method":"view.displayMode","params":{"mode":"inline"},"result":{}}""", ViewErrorCode.INVALID_REQUEST)</ID>
     <ID>MaxLineLength:WorkPlayLensTest.kt$WorkPlayLensTest$assertEquals(listOf(LensDestination.Memory, LensDestination.Schedules, LensDestination.Channels, LensDestination.Skills), workDestinations)</ID>
     <ID>MaxLineLength:WorkingDirectoryPickerControllerTest.kt$WorkingDirectoryPickerControllerTest$val picker = controller(creator = FolderCreator { _, _ -&gt; throw DirectoryBrowseException("A folder with this name already exists.") })</ID>
-    <ID>MaxLineLength:WorkspaceRelayClient.kt$WorkspaceRelayClient$override suspend</ID>
-    <ID>MaxLineLength:WorkspaceRelayClient.kt$WorkspaceRelayClient$override suspend fun abort(command: AppServerCommand.AbortMessage): AppServerInboundFrame.AbortMessageResponse</ID>
-    <ID>MaxLineLength:WorkspaceRelayClient.kt$WorkspaceRelayClient$override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse)</ID>
-    <ID>MaxLineLength:WorkspaceRelayClient.kt$WorkspaceRelayClient$return</ID>
     <ID>MaxLineLength:WorkspaceRelayClientTest.kt$WorkspaceRelayClientTest$"""{"type":"list_memory_response","request_id":"h","entries":[{"relative_path":"notes.md","content":"y","size":1}],"done":true,"success":true}"""</ID>
     <ID>MaxLineLength:WorkspaceRelayClientTest.kt$WorkspaceRelayClientTest$"""{"type":"list_memory_response","request_id":"h","entries":[{"relative_path":"system/human/communication_style.md","is_system":true,"content":"x","size":1}],"done":false,"success":true}"""</ID>
     <ID>MaxLineLength:WorkspaceRelayClientTest.kt$WorkspaceRelayClientTest$client = { WorkspaceRelayClient(relayAnswering("""{"type":"read_file_response","request_id":"h","path":"/repo/README.md","content":"# hi","success":true}""")) }</ID>
@@ -1476,7 +1255,6 @@
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$listOf("../../etc/passwd", "/etc/passwd", "%2e%2e/%2e%2e/etc/passwd", "system/../../../etc/passwd", "C:\\Windows\\win.ini")</ID>
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$listOf(".gitattributes", ".GITATTRIBUTES", "sub/.gitmodules", "sub\\.gitattributes.", ".gitmodules ", "GITATT~1", "GITMOD~1")</ID>
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$private</ID>
-    <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$val error = assertFailsWith&lt;ca.oculair.baken.data.workspace.WorkspaceFileException&gt; { files.readMemory("agent-1", "system/missing.md") }</ID>
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$val request = AppServerProtocol.encodeCommand(AppServerCommand.AdminRpc(requestId = "admin-1", method = method, params = params))</ID>
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest.FakeAppServer$frame("""{"type":"list_memory_response","request_id":"$id","entries":[{"relative_path":"notes.md","content":"n","size":1}],"done":true,"success":true}""")</ID>
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest.FakeAppServer$frame("""{"type":"list_memory_response","request_id":"$id","entries":[{"relative_path":"system/human/communication_style.md","is_system":true,"content":"style","size":5}],"done":false,"success":true}""")</ID>
@@ -1492,18 +1270,12 @@
     <ID>MaxLineLength:WorkspaceRelayTest.kt$WorkspaceRelayTest$listOf("../escape.md", "system/../../etc/passwd", "/etc/passwd", "\\\\server\\share", "C:/x.md", "", "a\u0000b", "%2e%2e/%2e%2e/etc/passwd")</ID>
     <ID>MaxLineLength:WorkspaceRelayTest.kt$WorkspaceRelayTest$listOf(".gitattributes", ".GITATTRIBUTES", ".gitmodules", "sub/.gitattributes", "sub\\.gitmodules", ".gitattributes.", ".gitmodules ", "GITATT~1", "gitatt~1", "sub/GITATT~2", "GITMOD~1", "sub\\gitmod~1")</ID>
     <ID>MaxLineLength:WorkspaceRelayTest.kt$WorkspaceRelayTest$listOf("notes/.github/x.md", "git.md", "my.git.notes/a.md", "notes~backup.md", "notes~1.md", "gitnotes~1.md", "gi~1/a.md", ".gitignore", "system/human/communication_style.md")</ID>
-    <ID>MaxLineLength:ZipPluginPackageReader.kt$ZipPluginPackageReader$is Unpacked.Refused -&gt; PluginPackageResult.Refused(listOf(PluginPackageProblem(unpacked.code, unpacked.message, unpacked.entry)))</ID>
-    <ID>MaxLineLength:ZipPluginPackageReader.kt$ZipPluginPackageReader$return refused(PluginPackageProblemCode.TOO_LARGE, "a package is at most ${PluginPackageLimits.MAX_PACKAGE_BYTES} bytes (got ${bytes.size})")</ID>
-    <ID>MaxLineLength:ZipPluginPackageReader.kt$ZipPluginPackageReader.Unpacker$!PluginPackagePaths.isInside(name) -&gt; Unpacked.Refused(PluginPackageProblemCode.UNSAFE_PATH, "'$name' points outside the package", name)</ID>
-    <ID>MaxLineLength:ZipPluginPackageReader.kt$ZipPluginPackageReader.Unpacker$Unpacked.Refused(PluginPackageProblemCode.TOO_MANY_ENTRIES, "a package has at most ${PluginPackageLimits.MAX_ENTRIES} files")</ID>
-    <ID>MaxLineLength:ZipPluginPackageReader.kt$ZipPluginPackageReader.Unpacker$private fun tooLarge()</ID>
     <ID>MayBeConst:CanvasComposeMultiCardEndToEndTest.kt$CanvasComposeMultiCardEndToEndTest.Companion$/** A second artifact the agent adds later, named by its call. */ val SECOND_REQUEST = """{"title":"Where to eat","items":[ {"kind":"NOTE","title":"Alfama","markdown":"- Taberna Sal Grosso\n- Prado"}, {"kind":"NOTE","title":"Baixa","markdown":"- Cervejaria Ramiro\n- *O Trevo* for a bifana"}, {"kind":"CHECKLIST","title":"Book ahead","items":[{"text":"Ramiro, Friday"},{"text":"Prado, Saturday"}]} ]}"""</ID>
     <ID>MayBeConst:CanvasComposeReserveTest.kt$CanvasComposeReserveTest.Companion$private val alphabet = "abcdefghijklmnopqrstuvwxyz"</ID>
     <ID>MayBeConst:PluginManifestSchema.kt$PluginManifestSchema$private val action = """{"type":"object","additionalProperties":false,"required":["visibility","input"],"properties":{ "description":{"type":"string","minLength":1,"maxLength":1024}, "visibility":{"type":"array","minItems":1,"maxItems":2,"items":{"enum":["agent","view"]}}, "input":{"type":"object"}}}"""</ID>
     <ID>MayBeConst:PluginManifestSchema.kt$PluginManifestSchema$private val jvm = """{"type":"object","additionalProperties":false,"required":["kind","jar","entry"],"properties":{ "kind":{"enum":["jvm"]}, "jar":{"type":"string","minLength":1,"maxLength":256}, "entry":{"type":"string","maxLength":256,"pattern":"^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"}}}"""</ID>
     <ID>MayBeConst:PluginManifestSchema.kt$PluginManifestSchema$private val migrationStep = """{"type":"object","additionalProperties":false,"properties":{ "rename":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"string","minLength":1,"maxLength":64}}, "default":{"type":"array","minItems":2,"maxItems":2}, "drop":{"type":"string","minLength":1,"maxLength":64}}}"""</ID>
     <ID>MayBeConst:PluginManifestSchema.kt$PluginManifestSchema$private val text = """{"type":"string","minLength":1,"maxLength":64}"""</ID>
-    <ID>NestedBlockDepth:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readLines(file: File, maxInlineValueChars: Int = DEFAULT_MAX_INLINE_VALUE_CHARS): List&lt;BoundedLine&gt;</ID>
     <ID>NestedBlockDepth:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readSingleLineFull(file: File, targetLineIndex: Int): String?</ID>
     <ID>NestedBlockDepth:CanvasComposeGuide.kt$CanvasComposeGuide$private fun gridRule(): String</ID>
     <ID>NestedBlockDepth:CronSchedule.kt$CronSchedule$fun nextRuns( expr: CronExpr, from: Instant, timeZone: TimeZone, count: Int, maxDays: Int = DEFAULT_LOOKAHEAD_DAYS, ): List&lt;Instant&gt;</ID>
@@ -1553,26 +1325,21 @@
     <ID>ReturnCount:CanvasOpProjector.kt$CanvasOpProjector$fun drawingsEqual(a: String?, b: String?): Boolean</ID>
     <ID>ReturnCount:CanvasOpProjector.kt$CanvasOpProjector$private fun documentFrame(entry: JsonObject): CanvasDocumentFrame?</ID>
     <ID>ReturnCount:CanvasRelayClient.kt$CanvasRelayClient$override suspend fun fetchAsset(canvasId: CanvasId, ref: String): ByteArray?</ID>
-    <ID>ReturnCount:CanvasSceneRenderGuard.kt$CanvasSceneRenderGuard$fun renderable(sceneJson: String, canvasId: CanvasId?): String</ID>
     <ID>ReturnCount:CanvasSceneValidator.kt$CanvasSceneValidator$fun scene(sceneJson: String): CanvasSceneCheck</ID>
     <ID>ReturnCount:CanvasSceneValidator.kt$CanvasSceneValidator$private fun checkElement(raw: JsonElement, idOverride: String?): CheckedElement</ID>
     <ID>ReturnCount:ChatMessageListChange.kt$ChatMessageListChange.Companion$fun compute(previous: List&lt;UiMessage&gt;, next: List&lt;UiMessage&gt;): ChatMessageListChange</ID>
     <ID>ReturnCount:ChatRenderModelBuilder.kt$IncrementalChatRenderItemsCache$private fun canReuseCommittedHistory( messages: List&lt;UiMessage&gt;, mode: ChatDisplayMode, change: ChatMessageListChange, tailStartIndex: Int, ): Boolean</ID>
     <ID>ReturnCount:ChatRenderModelBuilder.kt$private fun shouldCollapseOptimisticTwin(a: UiMessage, b: UiMessage): Boolean</ID>
-    <ID>ReturnCount:ChatTimelineProjector.kt$ChatTimelineProjector$private fun tailProjectionFastPath( timeline: Timeline, prefix: List&lt;UiMessage&gt;, isActiveRunStreaming: Boolean, scope: ProjectionScope, ): TimelineProjection?</ID>
     <ID>ReturnCount:ContextTokenReadings.kt$private fun ServerFrame.RunActivity.compactionReading(readings: Map&lt;ContextReadingKey, Int&gt;): Pair&lt;ContextReadingKey, Int&gt;?</ID>
     <ID>ReturnCount:CronBuilder.kt$CronBuilder$fun fromExpression(expression: String): CronBuilderState</ID>
     <ID>ReturnCount:CronSchedule.kt$CronSchedule$fun describe(expr: CronExpr): String</ID>
     <ID>ReturnCount:CronSchedule.kt$CronSchedule$fun parse(expression: String): CronExpr?</ID>
-    <ID>ReturnCount:CronSchedule.kt$CronSchedule$private fun arithmeticStep(values: Set&lt;Int&gt;, min: Int, max: Int): Int?</ID>
     <ID>ReturnCount:CronSchedule.kt$CronSchedule$private fun parseField(field: String, min: Int, max: Int): Set&lt;Int&gt;?</ID>
-    <ID>ReturnCount:CustomIrohMessagingTool.kt$CustomIrohMessagingTool$private fun validateInputs(agentId: String?, input: JsonObject): Validated</ID>
     <ID>ReturnCount:FormatHelpers.kt$FormatHelpers$fun formatByteSize(bytes: Long): String</ID>
     <ID>ReturnCount:HeadlessTimelineReplay.kt$HeadlessTimelineReplaySession$private suspend fun ingestFrameEvent( event: HeadlessReplayEvent.WsFrame, frameIndex: Int, captureTimeline: Boolean, ): HeadlessReplayStep</ID>
     <ID>ReturnCount:HeadlessTimelineReplay.kt$private fun String.toReplayEventOrNull( sourceIndex: Int, json: Json, ): HeadlessReplayEvent?</ID>
     <ID>ReturnCount:IrohAdminRpcExecutor.kt$IrohAdminRpcExecutor.AdminRpcRetryPolicy$fun eligibility(call: TrackedCall, error: Throwable): RetryEligibility</ID>
     <ID>ReturnCount:IrohAgentIdentity.kt$IrohAgentIdentity.Companion$private fun parse(text: String): String?</ID>
-    <ID>ReturnCount:IrohAgentMessageRouter.kt$IrohAgentMessageRouter$fun route( fromAgentId: String, msgId: String, candidates: List&lt;ConversationState&gt;, targetConversationId: String? = null, ): RoutingDecision</ID>
     <ID>ReturnCount:IrohNodeConnectionSupport.kt$internal fun tagStreamDeltaForOptimisticDedup( delta: JsonObject, ): JsonObject</ID>
     <ID>ReturnCount:IrohObserverIngestor.kt$IrohObserverIngestor$private fun sanitizeAgentReturn( streamDelta: AppServerInboundFrame.StreamDelta, received: AppServerReceivedFrame, ): AppServerReceivedFrame</ID>
     <ID>ReturnCount:IrohTurnRegistry.kt$IrohActiveTurn$fun promoteRunId(promotion: IrohRunPromotion): Boolean</ID>
@@ -1601,16 +1368,13 @@
     <ID>ReturnCount:SkillArgumentNormalizer.kt$SkillArgumentNormalizer$fun normalize(arguments: String): NormalizedSkillInvocation?</ID>
     <ID>ReturnCount:SseParser.kt$SseParser$private fun processEvent(event: String): ProcessedEvent</ID>
     <ID>ReturnCount:SubagentParentProjection.kt$SubagentParentProjection$fun activityLine(delta: JsonElement): String?</ID>
-    <ID>ReturnCount:SyntheticSkillEnvelopeDetector.kt$fun parseSkillEnvelope(content: String?): SkillEnvelopeInfo?</ID>
     <ID>ReturnCount:System1ReflexGate.kt$System1ReflexGate$private fun completionReason(draft: String, tokens: List&lt;String&gt;): CompletionReason</ID>
-    <ID>ReturnCount:TerminalOwnershipEvidence.kt$suspend fun mergeOwnedTerminal( scope: TimelineScope, owner: TerminalOwnershipEvidence, incoming: TimelineEvent.Confirmed, maxBytes: Long, reader: TerminalHistoricalBodyReader, ): TerminalEvidenceDecision</ID>
     <ID>ReturnCount:Timeline.kt$Timeline$fun findByServerId( serverId: String, messageType: TimelineMessageType? = null, ): TimelineEvent.Confirmed?</ID>
     <ID>ReturnCount:Timeline.kt$Timeline$fun replaceByServerId(confirmed: TimelineEvent.Confirmed): Timeline</ID>
     <ID>ReturnCount:TimelineHydrationReducer.kt$TimelineHydrationReducer$private fun String.supersedes(existing: String): Boolean</ID>
     <ID>ReturnCount:TimelineIncrementalSnapshotPlanner.kt$TimelineIncrementalSnapshotPlanner$fun plan( timeline: Timeline, scope: TimelineScope, baseRevision: Long, targetRevision: Long, writtenAtMillis: Long, delta: PendingTimelinePersistenceDelta.Snapshot, ): Result</ID>
     <ID>ReturnCount:TimelineLivePublication.kt$TimelineLivePublication$fun isSettled(presented: Map&lt;TimelineMessageId, Long&gt;): Boolean</ID>
     <ID>ReturnCount:TimelinePageProjection.kt$suspend fun boundary(key: TimelinePageKey?, resident: TimelineProjectionRecord?, older: Boolean): TimelineRunBoundary</ID>
-    <ID>ReturnCount:TimelineStreamReducer.kt$fun reduceStreamFrame(input: TimelineReducerInput): TimelineReducerOutput</ID>
     <ID>ReturnCount:TimelineSyncLoop.kt$TimelineSyncLoop$suspend fun resolveTruncatedToolReturn(messageId: String): Boolean</ID>
     <ID>ReturnCount:TimelineSyncReconcile.kt$private fun LettaMessage.matchesRecentLocalUser(local: TimelineEvent.Local): Boolean</ID>
     <ID>ReturnCount:TimelineSyncReconcile.kt$private fun Timeline.findRecentContentSupersetIndex(incoming: TimelineEvent.Confirmed): Int?</ID>
@@ -1619,7 +1383,6 @@
     <ID>ReturnCount:ToolOutputParser.kt$ToolOutputParser$private fun parseStackTrace(text: String): ToolOutputBlock.StackTrace?</ID>
     <ID>ReturnCount:ToolOutputParser.kt$ToolOutputParser$private fun parseTable(text: String): ToolOutputBlock.Table?</ID>
     <ID>ReturnCount:ToolTimelineProjection.kt$private fun UiToolCall.isAwaitingApproval(request: UiApprovalRequest?): Boolean</ID>
-    <ID>ReturnCount:TurnBoundaryGate.kt$TurnBoundaryGate$private fun decideLoopStatus( frame: AppServerInboundFrame.UpdateLoopStatus, input: TurnBoundaryInput, ): TurnBoundaryDecision</ID>
     <ID>ReturnCount:TurnBoundaryGate.kt$TurnBoundaryGate$private fun decideTurnFinished( frame: AppServerInboundFrame.TurnFinished, input: TurnBoundaryInput, ): TurnBoundaryDecision</ID>
     <ID>ReturnCount:TurnDraftProcessor.kt$TurnDraftProcessor$suspend fun process(incoming: RuntimeEventDraft, frameSeq: Long?, authoritative: Boolean = false)</ID>
     <ID>ReturnCount:TurnReleaseAbort.kt$OrphanedTurnAborter$fun shouldAbort(facts: LeaseReleaseFacts): Boolean</ID>
@@ -1757,7 +1520,6 @@
     <ID>TooGenericExceptionCaught:IrohCanvasRelay.kt$IrohCanvasRelay$e: Exception</ID>
     <ID>TooGenericExceptionCaught:IrohCanvasSyncTransport.kt$IrohCanvasSyncTransport$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:IrohChannelTransport.kt$IrohChannelTransport$error: Exception</ID>
-    <ID>TooGenericExceptionCaught:IrohCronRpcClient.kt$IrohCronRpcClient$error: Exception</ID>
     <ID>TooGenericExceptionCaught:IrohDialer.kt$IrohDialer$error: Throwable</ID>
     <ID>TooGenericExceptionCaught:IrohDialer.kt$IrohDialer.InboundNotebook$e: Exception</ID>
     <ID>TooGenericExceptionCaught:IrohLivenessProbe.kt$IrohLivenessProbe$error: Throwable</ID>
@@ -1893,7 +1655,6 @@
     <ID>TooManyFunctions:ChatTimelineProjector.kt$ChatTimelineProjector</ID>
     <ID>TooManyFunctions:ConversationAdminHandlers.kt$ConversationAdminHandlers</ID>
     <ID>TooManyFunctions:ConversationTurnFanout.kt$ConversationTurnFanout</ID>
-    <ID>TooManyFunctions:CronSchedule.kt$CronSchedule</ID>
     <ID>TooManyFunctions:DefaultAppServerController.kt$DefaultAppServerController : AppServerController</ID>
     <ID>TooManyFunctions:DualLaneAppServerClient.kt$DualLaneAppServerClient : AppServerClient</ID>
     <ID>TooManyFunctions:DurableSubagentRegistry.kt$DurableSubagentRegistry</ID>
@@ -1924,7 +1685,6 @@
     <ID>TooManyFunctions:IrohNodeEndpoint.kt$IrohNodeEndpoint</ID>
     <ID>TooManyFunctions:IrohObserverIngestor.kt$IrohObserverIngestor</ID>
     <ID>TooManyFunctions:IrohPairingService.kt$IrohPairingService</ID>
-    <ID>TooManyFunctions:IrohProbeMetrics.kt$IrohProbeAssertions</ID>
     <ID>TooManyFunctions:IrohRelayedTurnProtocol.kt$IrohRelayedTurnProtocol</ID>
     <ID>TooManyFunctions:IrohStreamDeltaServerFrameMapper.kt$IrohStreamDeltaServerFrameMapper</ID>
     <ID>TooManyFunctions:IrohTransportSupport.kt$IrohTransportSupport</ID>
@@ -2003,17 +1763,9 @@
     <ID>UnusedImports:AppServerTurnEngine.kt$import kotlinx.serialization.json.jsonObject</ID>
     <ID>UnusedImports:AppServerTurnEngine.kt$import kotlinx.serialization.json.jsonPrimitive</ID>
     <ID>UnusedImports:AppServerTurnEngineAbortTest.kt$import kotlinx.serialization.json.jsonObject</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import ca.oculair.baken.runtime.ToolApprovalDecision</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import ca.oculair.baken.runtime.ToolApprovalDecisionValue</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import ca.oculair.baken.runtime.ToolApprovalId</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import ca.oculair.baken.runtime.ToolApprovalScope</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import ca.oculair.baken.runtime.ToolCallId</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import kotlinx.serialization.json.JsonPrimitive</ID>
     <ID>UnusedImports:AppServerTurnEngineToolSettlementTest.kt$import ca.oculair.baken.data.transport.appserver.AppServerProtocol</ID>
     <ID>UnusedImports:AppServerTurnEngineToolSettlementTest.kt$import kotlinx.coroutines.cancel</ID>
     <ID>UnusedImports:AppServerTurnEngineToolSettlementTest.kt$import kotlinx.serialization.json.JsonElement</ID>
-    <ID>UnusedImports:CanonicalTimelinePresentation.kt$import kotlinx.coroutines.flow.SharingStarted</ID>
-    <ID>UnusedImports:CanonicalTimelinePresentation.kt$import kotlinx.coroutines.flow.stateIn</ID>
     <ID>UnusedImports:CanvasAclTest.kt$import kotlinx.serialization.json.buildJsonArray</ID>
     <ID>UnusedImports:CanvasComposeMultiCardEndToEndTest.kt$import ca.oculair.baken.data.canvas.HostCanvasComposeToolsTest.Companion.TOPIC</ID>
     <ID>UnusedImports:CanvasMultiplayerSyncTest.kt$import kotlin.test.assertTrue</ID>
@@ -2038,15 +1790,7 @@
     <ID>UnusedImports:CustomIrohMessagingToolTest.kt$import kotlinx.serialization.json.add</ID>
     <ID>UnusedImports:CustomIrohMessagingToolTest.kt$import kotlinx.serialization.json.buildJsonArray</ID>
     <ID>UnusedImports:IrohCanvasPresenceTransport.kt$import computer.iroh.BiStream</ID>
-    <ID>UnusedImports:IrohCanvasSyncTransport.kt$import computer.iroh.BiStream</ID>
     <ID>UnusedImports:IrohCanvasSyncTransport.kt$import kotlinx.coroutines.isActive</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import ca.oculair.baken.data.model.CronTask</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import ca.oculair.baken.data.model.SubagentEntry</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import ca.oculair.baken.data.model.SubagentTodo</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import ca.oculair.baken.data.runtime.AppServerTurnEngine</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import kotlinx.serialization.SerialName</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import kotlinx.serialization.Serializable</ID>
     <ID>UnusedImports:IrohChannelTransportCancelTest.kt$import ca.oculair.baken.data.model.AgentId</ID>
     <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import ca.oculair.baken.data.controller.AppServerControllerState</ID>
     <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import ca.oculair.baken.data.controller.CanonicalRuntime</ID>
@@ -2084,9 +1828,6 @@
     <ID>UnusedImports:TimelineRecentMessagesFlightTest.kt$import kotlinx.coroutines.sync.Mutex</ID>
     <ID>UnusedImports:TimelineRecentMessagesReconcilerTest.kt$import kotlinx.coroutines.sync.Mutex</ID>
     <ID>UnusedImports:TimelineRepositoryIrohRegressionTest.kt$import kotlinx.coroutines.CoroutineScope</ID>
-    <ID>UnusedImports:TimelineStreamReducerTest.kt$import ca.oculair.baken.data.model.ApprovalRequestMessage</ID>
-    <ID>UnusedImports:TimelineStreamReducerTest.kt$import ca.oculair.baken.data.model.ApprovalResponseMessage</ID>
-    <ID>UnusedImports:TimelineStreamReducerTest.kt$import ca.oculair.baken.data.model.ReasoningMessage</ID>
     <ID>UnusedImports:ToolListPagingRegressionTest.kt$import kotlin.test.assertNotNull</ID>
     <ID>UnusedImports:ToolListPagingRegressionTest.kt$import kotlinx.serialization.json.jsonArray</ID>
     <ID>UnusedParameter:AppServerRequestRegistryTest.kt$AppServerRequestRegistryTest$requestId: String</ID>
@@ -2100,7 +1841,6 @@
     <ID>UnusedPrivateProperty:ConversationTurnFanoutTest.kt$ConversationTurnFanoutTest$private val command = TurnCommand( backendId = BackendId("iroh-node-server"), runtimeId = RuntimeId("rt"), agentId = AgentId("agent-1"), conversationId = ConversationId("conv-C"), input = TurnInput.UserMessage(localMessageId = "local-1", text = "hi"), )</ID>
     <ID>UnusedPrivateProperty:ConversationTurnFanoutTest.kt$ConversationTurnFanoutTest$val bBodies = sinkB.frames().map { json.parseToJsonElement(it).jsonObject }</ID>
     <ID>UnusedPrivateProperty:IrohCanvasRelay.kt$IrohCanvasRelay$private val reaper: Job = scope.launch { while (isActive) { delay(PRESENCE_REAP_MS) runCatching { host.reapPresence() } } }</ID>
-    <ID>UnusedPrivateProperty:IrohChannelTransport.kt$IrohChannelTransport$private val cronRpcClient = IrohCronRpcClient( adminRpc = { method, path, body -&gt; adminRpc(method, path, body) }, )</ID>
     <ID>UnusedPrivateProperty:IrohChannelTransport.kt$IrohChannelTransport$private val subagentRpcClient = IrohSubagentRpcClient( readyHandle = { supervisor.ready() }, currentScope = { observerIngestor.currentSubagentScope() }, adminRpc = { method, path, body -&gt; adminRpc(method, path, body) }, )</ID>
     <ID>UnusedPrivateProperty:IrohChannelTransportAdminRpcTest.kt$IrohChannelTransportAdminRpcTest$val startTimeMs = System.currentTimeMillis()</ID>
     <ID>UnusedPrivateProperty:NativeAdminOperationPolicyContractTest.kt$NativeAdminOperationPolicyContractTest$val looksMutating = mutationMarkers.any { op.method.lowercase().endsWith(it.removePrefix(".")) || op.method.lowercase().contains(it) }</ID>

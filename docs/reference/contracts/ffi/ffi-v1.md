@@ -74,10 +74,14 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 | `async catalog_session_tree_json(agent_id) -> string?` | `suspend catalogSessionTreeJson` | the agent's session tree (catalog-v1 §3.4 agent view) as JSON, found through the constellation directory, or none while it has not reached this node |
 | `async catalog_view_json(url)` | `suspend` | the typed view of one document (catalog-v1 §3.7) as JSON, against this node's membership |
 | `async placement(agent_id)` | `suspend` | `PlacementStatus` from this node's copy of the log plus its input gate (`moving` while this node quiesces a move of the agent, node-v1 N-14a), or none |
+| `async local_placements()` | `suspend` | Complete snapshot from local agent logs, independent of the catalog. Each row has log id, agent id from valid genesis, holder, epoch, record state (including the recipient and next epoch for a seal), local gate, move-in-progress flag, and recovery flag. If no valid placement can be derived, the row retains its log id with `unknown` state and no agent id, holder, epoch or gate. |
+| `subscribe_local_placements(listener)` | `Flow<List<LocalPlacement>>` | Current snapshot first, then changed snapshots after local log, membership, move, gate or recovery changes. Slow listeners may skip intermediate snapshots. Stops on cancellation or node shutdown; `on_closed` is sent only on node shutdown; a read error instead terminates the stream with `on_error` and invalidates the previously delivered snapshot. |
 | `async add_membership_ops(envelopes) -> bool` | `suspend addMembershipOps` | decodes the envelopes, `Node::add_membership_ops`: inserts them; when any is new, the view, the catalog policy and every agent actor follow it and the node pushes its ops to every peer it knows over `baken/member/1`. The node writes each new op to its store; a failed write returns `Store` after the ops before it took effect, and handing the ops again retries |
+| `async add_membership_op_at_head(expected_head, envelope) -> MembershipHeadInsert` | `suspend addMembershipOpAtHead` | inserts one op only while `expected_head` is the single held head and the op's single parent; `applied`, `already_applied` (a retry) or `conflict`, which changes nothing. Atomic for all writers of this node; a concurrent op of another member still shows later as a second head |
 | `membership_ops() -> [SignedMembershipOp]`, `membership_heads() -> [hex]` | `suspend` (off the caller's thread) | the ops the node holds (id and envelope) and the heads of its op DAG, the parents of the next op an admin signs |
 | `async create_agent(agent_id)` | `suspend createAgent` | `Node::create_agent`: genesis with this node as holder, export, runtime start, first checkpoint. The agent's actor decides: `Refused` when the log already exists (held, moving, or another node's); when an earlier create here wrote the genesis but the runtime did not start (`RuntimeHost`), creating again finishes it |
 | `async move_agent(agent_id, target) -> u64` | `suspend moveAgent` | `AgentHandle::move_to_epoch` with a 30 s quiesce timeout; returns the number of the epoch this transfer opened, `MoveAborted` when the move aborted before the seal, `Refused` (F-8b) when it could not begin. After the seal it can stay pending (F-17) |
+| `async request_move(agent_id, target) -> u64` | `suspend requestMove` | Target must be this node. Returns its observed active epoch; reports `Refused` for local checks, `HolderNotReachable` for a failed dial, or `MoveRequestTimedOut` at the deadline after a send attempt. A timed-out move may still happen. |
 | `subscribe_membership(listener)` | `callbackFlow` | current view at once, then one per change |
 | `presence()`, `subscribe_presence(listener)` | `presenceViews()` (`callbackFlow`, conflated) | which peers the node runs a log session with and when each last came or went ([presence-v1](../presence/presence-v1.md)): current view at once, then the latest view after changes (coalesced, presence-v1 PR-5) |
 | `subscribe_catalog_events(listener)` | `callbackFlow` | `Violation`, `LinkClosed`, `Lagged` |
@@ -149,7 +153,9 @@ constellation id and `parents`, the issuer's current heads (`membership_heads()`
 ## 5. Streams and cancellation
 
 - F-15 A stream is `subscribe_x(listener) -> TaskHandle`. The task runs on the node's runtime and calls the listener.
-  `TaskHandle.cancel()` aborts it: no listener call starts after `cancel` returns. Dropping the handle (Kotlin `close()`
+  `TaskHandle.cancel()` requests cancellation, not a synchronous join. A delivery already selected by the
+  runtime can still reach the listener after `cancel` returns, including a concurrent terminal notification.
+  Consumers must discard callbacks for superseded subscriptions. Dropping the handle (Kotlin `close()`
   or garbage collection) cancels too. Cancelling twice, or after the task ended, does nothing. `is_finished()` reports
   whether it ended.
 - F-16 Every stream ends when its node stops (the runtime that runs it shuts down). A broadcast stream whose listener

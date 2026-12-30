@@ -4,6 +4,7 @@ import ca.oculair.baken.testkit.FixtureRunner
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ApiContractPluginTest {
@@ -74,7 +75,7 @@ class ApiContractPluginTest {
     }
 
     @Test
-    fun `host native contract updates independently and rejects native drift`() {
+    fun `host native contract uses the shared reference and rejects native drift`() {
         projectDir.resolve("settings.gradle.kts").writeText("rootProject.name = \"native-api-contract-fixture\"")
         projectDir.resolve("build.gradle.kts").writeText("""
             plugins {
@@ -93,20 +94,26 @@ class ApiContractPluginTest {
         val source = projectDir.resolve("src/hostNativeMain/kotlin/example/NativeOnly.kt")
         source.parentFile.mkdirs()
         source.writeText("package example; class NativeOnly { fun value(): Int = 1 }")
-        val otherHost = projectDir.resolve("api/other-host/reviewed.api")
-        otherHost.parentFile.mkdirs()
-        otherHost.writeText("Other host evidence must remain unchanged")
         runner("apiDump").build()
-        val snapshots = projectDir.resolve("api").walkTopDown().filter { it.name.endsWith(".klib.api") }.toList()
-        assertTrue(snapshots.size == 1)
-        assertTrue(snapshots.single().parentFile.name != "api")
-        assertTrue(snapshots.single().readText().contains("NativeOnly"))
+        val snapshot = projectDir.resolve("api/native-api-contract-fixture.klib.api")
+        val dumped = snapshot.readText()
+        assertTrue(dumped.contains("// Targets: [linuxX64.hostNative]"), dumped)
+        assertTrue(dumped.contains("NativeOnly"), dumped)
         runner("apiCheck").build()
         source.writeText("package example; class NativeOnly { fun value(): String = \"one\" }")
         assertTrue(runner("apiCheck").buildAndFail().output.contains("ABI", ignoreCase = true))
         runner("apiDump").build()
         runner("apiCheck").build()
-        assertTrue(otherHost.readText() == "Other host evidence must remain unchanged")
+    }
+
+    @Test
+    fun `normalization changes only the host target label in target headers`() {
+        val windows = "// Targets: [mingwX64.hostNative, wasmJs]\r\n" +
+            "// Targets: [mingwX64.anotherTarget]\r\n" +
+            "final fun mingwX64.hostNative()\r\n"
+        val expected = windows.replaceFirst("mingwX64.hostNative", "linuxX64.hostNative")
+        assertEquals(expected, normalizeHostNativeLabels(windows))
+        assertEquals(expected, normalizeHostNativeLabels(expected))
     }
 
     private fun runner(task: String) = FixtureRunner.create(

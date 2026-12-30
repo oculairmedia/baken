@@ -1,0 +1,36 @@
+{
+  "method": "turn.command",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/TurnCommandHandler.kt",
+  "cases": [
+    {
+      "name": "accepted",
+      "context": {
+        "authenticated": true,
+        "granted_capabilities": [
+          "chat.send"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "turn_stop": true
+      },
+      "params": {
+        "agent_id": "a",
+        "conversation_id": "c",
+        "key": "k1",
+        "op": "stop",
+        "turn": "T"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "key": "k1",
+          "status": "accepted"
+        }
+      }
+    }
+  ]
+}

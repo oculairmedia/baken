@@ -168,12 +168,13 @@ class ServerStartedTurnFeedTest {
         val server = serverStartedTurn()
         node.frames.emit(server[0])
         node.frames.emit(server[1])
+        node.frames.emit(server[2])
         runCurrent()
 
         val client = clientTurn(node) { setOf(viewer) }
         runCurrent()
         // The node's engine hands its turn every frame of the runtime it does not drop; the relay sees them all too.
-        server.drop(2).dropLast(1).forEach { node.frames.emit(it); client.engine.send(it.raw.toString()) }
+        server.drop(3).dropLast(1).forEach { node.frames.emit(it); client.engine.send(it.raw.toString()) }
         node.frames.emit(server.last())
         runCurrent()
         clientRun().forEach { node.sendToBoth(client, it) }
@@ -200,7 +201,7 @@ class ServerStartedTurnFeedTest {
         val viewer = ServerStartedTurnViewer("phone")
         val node = startedTurnNode { setOf(viewer) }
         // The App Server went away mid-turn: neither its stop_reason nor its turn_finished arrives.
-        serverStartedTurn().dropLast(2).forEach { node.frames.emit(it) }
+        serverStartedTurn().dropLast(3).forEach { node.frames.emit(it) }
         runCurrent()
         node.nowMs += SERVER_TURN_SILENCE_MS
         viewer.frames.clear()
@@ -224,7 +225,7 @@ class ServerStartedTurnFeedTest {
     @Test
     fun aSilentServerStartedTurnClosesOnTheBoundWithoutAnotherFrame() = runTest {
         val node = startedTurnNode { emptySet() }
-        serverStartedTurn().dropLast(2).forEach { node.frames.emit(it) }
+        serverStartedTurn().dropLast(3).forEach { node.frames.emit(it) }
         runCurrent()
 
         advanceTimeBy(SERVER_TURN_SILENCE_MS + SILENCE_CHECK_SLACK_MS)
@@ -282,7 +283,7 @@ class ServerStartedTurnFeedTest {
     @Test
     fun aFrameOnTheOpenRunAfterSilenceKeepsTheTurn() = runTest {
         val node = startedTurnNode { emptySet() }
-        serverStartedTurn().take(2).forEach { node.frames.emit(it) }
+        serverStartedTurn().take(3).forEach { node.frames.emit(it) }
         runCurrent()
 
         node.nowMs += 2 * SERVER_TURN_SILENCE_MS
@@ -383,6 +384,8 @@ class ServerStartedTurnFeedTest {
         val node = startedTurnNode { setOf(viewer) }
         val captured = resourceLines("/appserver/server-started-turn-deltas.jsonl")
 
+        // The capture contains delta bodies only. Supply the preceding lifecycle frame separately.
+        node.frames.emit(decode(loopStatus(LoopPhase.ProcessingResponse, listOf(RUN))))
         captured.forEach { node.frames.emit(decode(frame(Json.parseToJsonElement(it)))) }
         node.frames.emit(turnFinished())
         runCurrent()

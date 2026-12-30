@@ -11,6 +11,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerChannel
 import ca.oculair.baken.data.transport.appserver.AppServerProtocol
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -28,9 +29,28 @@ import kotlinx.serialization.json.jsonObject
 
 /** A viewer of the conversation's feed that records every frame written to it. */
 internal class ServerStartedTurnViewer(override val connectionId: String) : ViewerHandle {
+    val allFrames = mutableListOf<String>()
+    private val terminals = mutableSetOf<AppServerTurnId>()
+    private val lifecycleKeys = mutableSetOf<String>()
+    private var active: AppServerTurnId? = null
     val frames = mutableListOf<String>()
+
+    private fun String.wire() = Json.parseToJsonElement(this).jsonObject
+
     override suspend fun writeFrame(frame: String): Boolean {
-        frames += frame
+        val event = frame.wire()
+        allFrames += frame
+        if (event.text("type") == "stream_delta") frames += frame
+        check("subagent_id" !in event)
+        if (event.text("type") != "stream_delta") check(lifecycleKeys.add(event.getValue("idempotency_key").toString()))
+        when (event.text("type")) {
+            "update_loop_status" -> (event["loop_status"] as JsonObject).text("turn_id")?.let { active = AppServerTurnId(it) }
+            "turn_finished" -> check(terminals.add(AppServerTurnId(requireNotNull(event.text("turn_id")))))
+            "stream_delta" -> if (active in terminals) {
+                check(event.getValue("delta").jsonObject.text("message_type") == "user_message")
+                active = null
+            }
+        }
         return true
     }
 }
@@ -42,10 +62,33 @@ internal class ServerStartedTurnNode(
     val frames: MutableSharedFlow<AppServerReceivedFrame>,
 ) {
     var nowMs = 0L
+    var syncs = 0
+    var pending: AppServerReceivedFrame? = null
+    var snapshot: AppServerReceivedFrame? = null
+    val responses = mutableListOf<String>()
+
+    fun serveSync() {
+        host.lifecycle.requestSync = {
+            syncs++
+            snapshot?.let { status ->
+                pending?.let { frames.emit(ServerStartedTurnFixtures.onWire(it)) }
+                frames.emit(ServerStartedTurnFixtures.onWire(status))
+                val reply = buildJsonObject {
+                    put("type", JsonPrimitive("sync_response"))
+                    put("runtime", status.raw.getValue("runtime"))
+                    put("request_id", JsonPrimitive("fixture-sync-$syncs"))
+                    put("success", JsonPrimitive(true))
+                }
+                val ack = AppServerProtocol.decodeFrame(reply.toString(), AppServerChannel.Control)
+                frames.emit(ack)
+                responses += requireNotNull(ack.frame.type)
+            }
+        }
+    }
 }
 
 /** A [ServerStartedTurnNode] with its server-started relay running, delivering to [viewers]. */
-internal fun TestScope.startedTurnNode(viewers: () -> Set<ViewerHandle>): ServerStartedTurnNode {
+internal fun TestScope.startedTurnNode(sharedWrites: Boolean = false, viewers: () -> Set<ViewerHandle>): ServerStartedTurnNode {
     val journal = FeedJournalStore()
     val hostScope = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext[Job]))
     val host = NodeTurnHost(hostScope, journal)
@@ -53,7 +96,8 @@ internal fun TestScope.startedTurnNode(viewers: () -> Set<ViewerHandle>): Server
     val node = ServerStartedTurnNode(host, journal, frames)
     // The relay's clock is virtual time plus a manual offset, so tests can age a turn with or without running its timer.
     val clock = { testScheduler.currentTime + node.nowMs }
-    host.relayServerStartedTurns(frames, TurnFanoutDelivery(viewersFor = { viewers() }), nowMs = clock)
+    val delivery = TurnFanoutDelivery(viewersFor = { viewers() }, observerWrites = host.observerWrites.takeIf { sharedWrites })
+    host.relayServerStartedTurns(frames, delivery, nowMs = clock)
     runCurrent()
     return node
 }
@@ -97,6 +141,7 @@ internal object ServerStartedTurnFixtures {
     val AGENT = AgentId("agent-c356b54a-8b37-4d53-b9d0-b43164749b6f")
     val CONVERSATION = ConversationId("local-conv-95806538")
     val RUN = RunId("local-run-1207")
+    private val leaseId = AppServerTurnId("turn-4d1c")
     val RUNTIME_SCOPE = AppServerRuntimeScope(AGENT.value, CONVERSATION.value)
     const val REPLY = "task_42 finished; dispatching the review."
     private val RUNTIME_JSON = AppServerProtocol.json.encodeToJsonElement(AppServerRuntimeScope.serializer(), RUNTIME_SCOPE)
@@ -157,17 +202,22 @@ internal object ServerStartedTurnFixtures {
 
     private fun loopStatusOf(wire: String, runs: List<RunId>): String = envelope(EnvelopeType.LoopStatus) {
         val active = runs.joinToString(",") { "\"${it.value}\"" }
-        put("loop_status", Json.parseToJsonElement("""{"status":"$wire","active_run_ids":[$active]}"""))
+        val lease = if (wire == "WAITING_ON_INPUT") "" else ""","turn_id":"${leaseId.value}""""
+        put("loop_status", Json.parseToJsonElement("""{"status":"$wire","active_run_ids":[$active]$lease}"""))
     }
 
     /** What the App Server says when no turn runs on the runtime: waiting for input, no active run. */
     fun idleLoopStatus(): String = loopStatus(LoopPhase.WaitingOnInput, emptyList())
 
+    // The server allocates event_seq when sending, not when constructing a scripted response.
+    fun onWire(frame: AppServerReceivedFrame): AppServerReceivedFrame =
+        decode(JsonObject(frame.raw + ("event_seq" to JsonPrimitive(++seq))).toString())
+
     fun decode(raw: String): AppServerReceivedFrame = AppServerProtocol.decodeFrame(raw, AppServerChannel.Stream)
 
     fun turnFinished(run: RunId = RUN): AppServerReceivedFrame = decode(
         envelope(EnvelopeType.TurnFinished) {
-            put("turn_id", JsonPrimitive("turn-4d1c"))
+            put("turn_id", JsonPrimitive(leaseId.value))
             put("stop_reason", JsonPrimitive(ServerStopReason.EndTurn.wire))
             put("run_id", JsonPrimitive(run.value))
         },
@@ -184,6 +234,8 @@ internal object ServerStartedTurnFixtures {
                 ),
             ),
         ),
+        // /tmp/stop-p6c-cron.log:18-33: user echo, working status, reply, usage, stop, idle, terminal.
+        loopStatus(LoopPhase.ProcessingResponse, listOf(RUN)),
         assistant(REPLY),
         frame(
             delta(
@@ -195,6 +247,7 @@ internal object ServerStartedTurnFixtures {
             ),
         ),
         stop(RUN),
+        idleLoopStatus(),
     ).map(::decode) + turnFinished()
 
     fun childSubagentDelta() = decode(

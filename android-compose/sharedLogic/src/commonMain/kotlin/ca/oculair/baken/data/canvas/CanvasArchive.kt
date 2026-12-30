@@ -19,7 +19,7 @@ interface CanvasArchiveStore {
 }
 
 /** A [CanvasArchiveStore] that lasts as long as the process: tests, and hosts without storage. */
-class InMemoryCanvasArchiveStore : CanvasArchiveStore {
+internal class InMemoryCanvasArchiveStore : CanvasArchiveStore {
     private val mutex = Mutex()
     private val ids = mutableSetOf<CanvasId>()
 

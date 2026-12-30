@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -194,7 +195,8 @@ fun LettaTheme(
         }
         val customColors = remember(colorScheme) { deriveCustomColors(colorScheme) }
 
-        CompositionLocalProvider(LocalCustomColors provides customColors) {
+        // As in the shared theme: Material's own default is black.
+        CompositionLocalProvider(LocalCustomColors provides customColors, LocalContentColor provides colorScheme.onBackground) {
             MaterialExpressiveTheme(
                 colorScheme = colorScheme,
                 // The one corner scale, shared with desktop and the web.

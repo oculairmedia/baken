@@ -77,13 +77,13 @@ class VoiceSetupAccess(
 }
 
 /** The voice setup, where the platform offers voice mode; provided by the shell. */
-val LocalVoiceSetup = staticCompositionLocalOf<VoiceSetupAccess?> { null }
+internal val LocalVoiceSetup = staticCompositionLocalOf<VoiceSetupAccess?> { null }
 
 /**
  * Draws the Voice settings over the chat; its argument is called when the person is done, with
  * whether they saved a complete setup. Provided by the shell, which owns the Settings sections.
  */
-val LocalVoiceSetupPane = staticCompositionLocalOf<(@Composable (onDone: (saved: Boolean) -> Unit) -> Unit)?> { null }
+internal val LocalVoiceSetupPane = staticCompositionLocalOf<(@Composable (onDone: (saved: Boolean) -> Unit) -> Unit)?> { null }
 
 /**
  * Draws the Voice editor as the Providers page lays it out, in the modifier's bounds. Provided by the shell,
@@ -95,7 +95,7 @@ internal val LocalVoiceProviderPage = staticCompositionLocalOf<(@Composable (Mod
 internal val LocalOpenVoiceSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** The chat page's voice mode, or null where it is not offered; read by the chat bar. */
-val LocalVoiceMode = staticCompositionLocalOf<VoiceModeHandle?> { null }
+internal val LocalVoiceMode = staticCompositionLocalOf<VoiceModeHandle?> { null }
 
 /**
  * The voice setup over [settings], the store the host keeps server tokens in, so the API key lands
@@ -103,7 +103,7 @@ val LocalVoiceMode = staticCompositionLocalOf<VoiceModeHandle?> { null }
  * over [hostLink] (the host connection; null where there is none). Null where voice mode is not offered.
  */
 @Composable
-fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceLink? = null): VoiceSetupAccess? {
+internal fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceLink? = null): VoiceSetupAccess? {
     if (!voiceModeSupported) return null
     val audio = rememberVoiceAudio()
     return remember(settings, audio, hostLink) {
@@ -141,7 +141,7 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
  * open over the chat.
  */
 @Stable
-class VoiceModeHandle internal constructor(
+internal class VoiceModeHandle internal constructor(
     /** The controller the button and the status strip drive. */
     val controller: VoiceModeController,
     internal val state: StateFlow<VoiceModeState> = controller.state,
@@ -197,7 +197,7 @@ class VoiceModeHandle internal constructor(
 
 /** The Voice settings pane over the chat while [handle] asks for it; a complete save presses again. */
 @Composable
-fun VoiceSetupPaneHost(handle: VoiceModeHandle?) {
+internal fun VoiceSetupPaneHost(handle: VoiceModeHandle?) {
     if (handle == null || !handle.setupOpen) return
     val navigate = LocalOpenVoiceSettings.current
     if (navigate != null) {

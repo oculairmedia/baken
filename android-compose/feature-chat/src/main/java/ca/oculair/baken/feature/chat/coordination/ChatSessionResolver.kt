@@ -1,5 +1,4 @@
 package ca.oculair.baken.feature.chat.coordination
-import ca.oculair.baken.data.shell.ShellConversationRef
 import ca.oculair.baken.data.chat.runtime.SharedChatSessionResolver
 import ca.oculair.baken.data.repository.api.IAgentRepository
 import ca.oculair.baken.data.repository.api.IConversationRepository
@@ -10,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 /** Android lifecycle adapter to the shared session resolver and focus owner. */
 internal class ChatSessionResolver(
     agentRepository: IAgentRepository,
-    private val conversationRepository: IConversationRepository,
+    conversationRepository: IConversationRepository,
     backgroundRefreshScope: CoroutineScope? = null,
 ) {
     private val delegate = SharedChatSessionResolver(
@@ -31,22 +30,9 @@ internal class ChatSessionResolver(
         request: ca.oculair.baken.data.shell.CurrentFocusRequest,
         maxAge: kotlin.time.Duration,
         repository: IConversationRepository? = null,
-    ): ca.oculair.baken.data.model.ConversationId? {
-        val conversations = repository ?: conversationRepository
-        if (!owner.accepts(request)) return null
-        val agent = request.requestedAgent ?: return null
-        return when (request.mode) {
-            ca.oculair.baken.data.shell.CurrentFocusChatMode.Exact -> request.exactConversation
-            ca.oculair.baken.data.shell.CurrentFocusChatMode.New -> null
-            ca.oculair.baken.data.shell.CurrentFocusChatMode.Resume -> {
-                conversations.refreshConversationsIfStale(agent, maxAge.inWholeMilliseconds)
-                if (!owner.accepts(request)) return null
-                owner.resolveAgentChat(agent, conversations.getCachedConversations(agent).filter { it.agentId == agent }.map {
-                    ShellConversationRef(it.id, it.agentId, it.lastMessageAt ?: it.updatedAt ?: it.createdAt.orEmpty(), tags = it.tags)
-                })
-            }
-        }
-    }
+    ): ca.oculair.baken.data.model.ConversationId? =
+        delegate.resolveFocus(owner, request, maxAge.inWholeMilliseconds, repository)
+
     suspend fun resolveMostRecentConversationWithProvenance(
         agentId: String,
         maxAgeMs: Long,

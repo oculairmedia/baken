@@ -5,6 +5,8 @@ import ca.oculair.baken.core.ffi.CatalogEvent
 import ca.oculair.baken.core.ffi.CatalogHolding
 import ca.oculair.baken.core.ffi.CoreBinding
 import ca.oculair.baken.core.ffi.FailoverSetting
+import ca.oculair.baken.core.ffi.LocalPlacement
+import ca.oculair.baken.core.ffi.MembershipHeadInsert
 import ca.oculair.baken.core.ffi.MembershipView
 import ca.oculair.baken.core.ffi.MoveCheck
 import ca.oculair.baken.core.ffi.NodeEvent
@@ -92,6 +94,13 @@ interface CoreNodeMembershipControl {
      */
     suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean
 
+    /**
+     * Hands the node one op, only while [expectedHead] is its single head and the op's single parent.
+     * Check and write are one step on this node, so of two ops over the same head only one applies.
+     */
+    suspend fun addMembershipOpAtHead(expectedHead: String, envelope: ByteArray): MembershipHeadInsert =
+        error("Conditional membership insert is not supported by this node")
+
     /** Every membership op the node holds (id and envelope), to forward. */
     suspend fun membershipOps(): List<SignedMembershipOp>
 
@@ -123,6 +132,10 @@ interface CoreNodeMembershipControl {
 /** The agent side of a [CoreNodeHandle]: where an agent lives, creating one, moving one. */
 interface CoreNodeAgentControl {
     /** Where [agent] lives by this node's copy of its log, and this node's input gate; null if unknown. */
+    suspend fun localPlacements(): List<LocalPlacement>
+
+    fun localPlacementViews(): Flow<List<LocalPlacement>>
+
     suspend fun placement(agent: AgentId): PlacementStatus?
 
     /**
@@ -149,6 +162,15 @@ interface CoreNodeAgentControl {
      * Cancelling the caller stops the wait, never the move.
      */
     suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong
+
+    /**
+     * Asks the member that holds [agent] to move it here; only [target] itself may ask, so [target] is this node.
+     * Returns the number of the epoch this node opened. A running turn is not interrupted. Fails
+     * `CoreException.HolderNotReachable` when nothing was sent, and `CoreException.MoveRequestTimedOut` when the
+     * request may have arrived: the move can still happen, so read [placement] before asking again.
+     */
+    suspend fun requestMove(agent: AgentId, target: CoreNodeId): ULong =
+        error("Move requests are not supported by this node")
 
     /**
      * The read-only move check of [agent] against each of [targets] (placement-v1 A2), in order: whether each would

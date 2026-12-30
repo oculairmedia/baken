@@ -19,4 +19,4 @@ val LocalShellFloatingChromeInset = compositionLocalOf { 0.dp }
 
 /** A page that does not draw under the floating chrome rests below it. */
 @Composable
-fun Modifier.belowFloatingChrome(): Modifier = padding(top = LocalShellFloatingChromeInset.current)
+internal fun Modifier.belowFloatingChrome(): Modifier = padding(top = LocalShellFloatingChromeInset.current)

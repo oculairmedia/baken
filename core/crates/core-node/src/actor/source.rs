@@ -60,8 +60,34 @@ impl<S: Store + 'static> Actor<S> {
             options,
             self.now(),
         );
-        self.inner.note_move(target, self.log_id);
+        let id = match core_placement::wire::MoveId::for_source(
+            self.inner.store.as_ref(),
+            self.log_id,
+            machine.prepare().proposed,
+            false,
+        ) {
+            Ok(id) => id,
+            Err(error) => {
+                let _ = reply.send(Err(error.into()));
+                return Vec::new();
+            }
+        };
+        if !self.inner.admit_move(
+            target,
+            target,
+            self.log_id,
+            crate::node::drain::MoveRole::Source,
+        ) {
+            let _ = reply.send(Err(NodeError::Refused(
+                crate::node::drain::MEMBER_DRAINING.into(),
+            )));
+            return Vec::new();
+        }
         self.source = Some(SourceMove {
+            probe_at: self
+                .now()
+                .saturating_add(core_placement::pipeline::COMMIT_RESEND_MS),
+            id,
             machine,
             refusal_detail: Vec::new(),
             target,
@@ -162,13 +188,20 @@ impl<S: Store + 'static> Actor<S> {
         let Some(mut source) = self.source.take() else {
             return;
         };
-        self.inner.end_move(&source.target);
+        self.inner.end_move(
+            &source.target,
+            self.log_id,
+            crate::node::drain::MoveRole::Source,
+        );
         self.inner.set_moving(self.log_id, false);
         if source.machine.committed() {
             self.stop_holding().await;
         }
         if let Some(reply) = source.reply.take() {
             let _ = reply.send(outcome);
+        }
+        if source.machine.committed() {
+            let _ = self.keep_late_writes().await;
         }
     }
 
@@ -256,11 +289,14 @@ impl<S: Store + 'static> Actor<S> {
 
     pub(super) async fn perform_source(&mut self, action: SourceAction) -> Option<SourceEvent> {
         let target = self.source.as_ref()?.target;
+        let id = self.source.as_ref()?.id;
         match action {
             SourceAction::SendPrepare(prepare) => {
                 self.inner.send_place(
                     target,
                     &PlaceMessage::Prepare {
+                        probe: false,
+                        attempt: id.attempt,
                         log_id: prepare.log_id,
                         from: prepare.from,
                         proposed: prepare.proposed,
@@ -286,10 +322,13 @@ impl<S: Store + 'static> Actor<S> {
                     Err(_) => Some(SourceEvent::CheckpointFailed),
                 }
             }
-            SourceAction::WriteCheckpoint => match self.move_checkpoint().await {
-                Ok(pos) => Some(SourceEvent::CheckpointWritten(pos)),
-                Err(_) => Some(SourceEvent::CheckpointFailed),
-            },
+            SourceAction::WriteCheckpoint => {
+                let checkpoint = self.move_checkpoint().await;
+                Some(checkpoint_event(
+                    checkpoint,
+                    &mut self.source.as_mut()?.refusal_detail,
+                ))
+            }
             SourceAction::WriteSeal { checkpoint, .. } => self.write_move_seal(checkpoint),
             SourceAction::SendCommit { seal } => {
                 let stored = self.inner.store.read(|txn| txn.entry(&seal.hash)).ok()??;
@@ -297,6 +336,7 @@ impl<S: Store + 'static> Actor<S> {
                 self.inner.send_place(
                     target,
                     &PlaceMessage::Commit {
+                        id,
                         seal: entry.to_bytes(),
                     },
                 );
@@ -306,11 +346,89 @@ impl<S: Store + 'static> Actor<S> {
                 self.inner.send_place(
                     target,
                     &PlaceMessage::Abort {
+                        id,
                         reason: reason.code().to_owned(),
                     },
                 );
                 None
             }
         }
+    }
+}
+
+pub(super) fn verification_detail(
+    diffs: &[core_placement::wire::Diff],
+    refs_mismatch: bool,
+) -> Vec<String> {
+    let mut detail = vec![format!(
+        "differing_paths={} refs_mismatch={refs_mismatch}",
+        diffs.len()
+    )];
+    detail.extend(
+        diffs
+            .iter()
+            .map(|(path, _, _)| path)
+            .filter(|path| {
+                core_log::allowlist::is_well_formed(path)
+                    && !path.contains(':')
+                    && !path.chars().any(char::is_control)
+            })
+            .take(3)
+            .map(|path| path.chars().take(160).collect::<String>()),
+    );
+    detail
+}
+
+fn checkpoint_event(result: Result<Pos, NodeError>, detail: &mut Vec<String>) -> SourceEvent {
+    match result {
+        Ok(pos) => SourceEvent::CheckpointWritten(pos),
+        Err(NodeError::Projection(core_projection::ProjectionError::MemoryMoveRefused(
+            message,
+        ))) => {
+            *detail = vec![message];
+            SourceEvent::CheckpointFailed
+        }
+        Err(_) => SourceEvent::CheckpointFailed,
+    }
+}
+
+#[cfg(test)]
+mod checkpoint_tests {
+    use super::*;
+
+    #[test]
+    fn verification_summary_is_bounded_and_omits_digests() {
+        let diffs = [
+            "../private",
+            "agents/a.json",
+            "agents/b.json",
+            "agents/c.json",
+            "agents/d.json",
+        ]
+        .map(|path| (path.to_owned(), [42; 32], Some([7; 32])));
+        assert_eq!(
+            verification_detail(&diffs, true),
+            [
+                "differing_paths=5 refs_mismatch=true",
+                "agents/a.json",
+                "agents/b.json",
+                "agents/c.json"
+            ]
+        );
+        assert_eq!(
+            verification_detail(&[], false),
+            ["differing_paths=0 refs_mismatch=false"]
+        );
+    }
+
+    #[test]
+    fn unrelated_io_does_not_expose_the_path_to_the_caller() {
+        let mut detail = Vec::new();
+        let error = core_projection::ProjectionError::Io("/private/backend: read failed".into());
+        assert_eq!(
+            checkpoint_event(Err(error.into()), &mut detail),
+            SourceEvent::CheckpointFailed
+        );
+        assert!(detail.is_empty(), "{detail:?}");
     }
 }

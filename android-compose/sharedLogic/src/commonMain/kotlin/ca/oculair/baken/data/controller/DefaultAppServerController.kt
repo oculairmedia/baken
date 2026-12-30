@@ -138,7 +138,10 @@ class DefaultAppServerController(
      */
     private fun attachQueueObserver() {
         controllerScope.launch {
-            client.events.collect { received -> turnEngine.observeQueueFrame(received.frame) }
+            client.events.collect { received ->
+                turnEngine.hostActivity.observe(received)
+                turnEngine.observeQueueFrame(received.frame)
+            }
         }
     }
 
@@ -251,7 +254,7 @@ class DefaultAppServerController(
      * Whether a change to the external tools is still being re-advertised; a change reaches an
      * agent from its next turn either way (letta-code snapshots the tools per turn).
      */
-    val toolAdvertisementState: StateFlow<ToolAdvertisementState> =
+    internal val toolAdvertisementState: StateFlow<ToolAdvertisementState> =
         toolReadvertiser?.state ?: MutableStateFlow(ToolAdvertisementState()).asStateFlow()
 
     init {
@@ -536,7 +539,7 @@ class DefaultAppServerController(
         val priorGeneration = connectionGeneration.value
         // by4vm.55: carried BEFORE the advance, so no frame sees a surviving lease as superseded.
         if (turnsSurviveReconnect) turnEngine.carryActiveLeasesInto(priorGeneration + 1)
-        connectionGeneration.incrementAndGet()
+        turnEngine.hostActivity.reset(connectionGeneration.incrementAndGet())
         eventRouter.inboundControlRegistry().failGeneration(priorGeneration)
         runtimeMutex.withLock {
             // Canonical runtime scopes are generation-local: every cached scope
@@ -556,7 +559,7 @@ class DefaultAppServerController(
                 reason = "connection generation superseded: ${reason ?: "disconnect"}",
             )
         }
-        _state.value = AppServerControllerState.Disconnected(reason)
+        _state.value = AppServerControllerState.Disconnected(reason, priorGeneration)
     }
 
     override fun markConnected() {

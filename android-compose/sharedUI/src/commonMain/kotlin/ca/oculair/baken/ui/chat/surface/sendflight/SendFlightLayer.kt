@@ -45,7 +45,7 @@ internal object SendFlightTestTags {
 }
 
 @Composable
-fun rememberSendFlightState(): SendFlightState = remember { SendFlightState() }
+internal fun rememberSendFlightState(): SendFlightState = remember { SendFlightState() }
 
 /**
  * The chat page's send-flight layer. It provides [state] to the composer
@@ -55,7 +55,7 @@ fun rememberSendFlightState(): SendFlightState = remember { SendFlightState() }
  * Min constraints pass through to [content], so the layer sizes exactly as [content] would.
  */
 @Composable
-fun SendFlightLayer(state: SendFlightState, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun SendFlightLayer(state: SendFlightState, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalSendFlight provides state) {
         Box(
             modifier.onGloballyPositioned { state.layerOrigin = it.positionInRoot() },

@@ -60,7 +60,7 @@ import ca.oculair.baken.ui.theme.markdownCodeBlockStyle
 import ca.oculair.baken.ui.theme.MERMAID_VIEWPORT_FILL_ALPHA
 
 @Composable
-fun MermaidDiagram(
+internal fun MermaidDiagram(
     source: String,
     modifier: Modifier = Modifier,
 ) {
@@ -69,29 +69,7 @@ fun MermaidDiagram(
     var showFullscreen by rememberSaveable { mutableStateOf(false) }
 
     val isDark = isSystemInDarkTheme()
-    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val borderColor = MaterialTheme.colorScheme.outlineVariant
-    val surfaceColor = MaterialTheme.colorScheme.surfaceVariant
-    val primaryColor = MaterialTheme.colorScheme.primaryContainer
-    val secondaryColor = MaterialTheme.colorScheme.secondaryContainer
-    val tertiaryColor = MaterialTheme.colorScheme.tertiaryContainer
-    val nativeStyle = remember(
-        textColor,
-        borderColor,
-        surfaceColor,
-        primaryColor,
-        secondaryColor,
-        tertiaryColor,
-    ) {
-        MermaidStyleSpec(
-            textArgb = textColor.toArgb(),
-            borderArgb = borderColor.toArgb(),
-            surfaceArgb = surfaceColor.toArgb(),
-            primaryArgb = primaryColor.toArgb(),
-            secondaryArgb = secondaryColor.toArgb(),
-            tertiaryArgb = tertiaryColor.toArgb(),
-        )
-    }
+    val nativeStyle = rememberMermaidStyle()
 
     var renderError by remember { mutableStateOf<String?>(null) }
 
@@ -130,6 +108,33 @@ fun MermaidDiagram(
             source = source,
             errorMessage = error,
             modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun rememberMermaidStyle(): MermaidStyleSpec {
+    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
+    val surfaceColor = MaterialTheme.colorScheme.surfaceVariant
+    val primaryColor = MaterialTheme.colorScheme.primaryContainer
+    val secondaryColor = MaterialTheme.colorScheme.secondaryContainer
+    val tertiaryColor = MaterialTheme.colorScheme.tertiaryContainer
+    return remember(
+        textColor,
+        borderColor,
+        surfaceColor,
+        primaryColor,
+        secondaryColor,
+        tertiaryColor,
+    ) {
+        MermaidStyleSpec(
+            textArgb = textColor.toArgb(),
+            borderArgb = borderColor.toArgb(),
+            surfaceArgb = surfaceColor.toArgb(),
+            primaryArgb = primaryColor.toArgb(),
+            secondaryArgb = secondaryColor.toArgb(),
+            tertiaryArgb = tertiaryColor.toArgb(),
         )
     }
 }

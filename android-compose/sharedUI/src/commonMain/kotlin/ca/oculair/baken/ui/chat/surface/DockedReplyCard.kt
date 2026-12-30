@@ -1,5 +1,8 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.chat.surface.composer.reportsReaderScroll
+import androidx.compose.runtime.DisposableEffect
+import ca.oculair.baken.ui.chat.surface.composer.LocalComposerFocusHandoff
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +79,13 @@ internal fun DockedReplyCard(params: DockedReplyParams, modifier: Modifier = Mod
         return
     }
     val listState = rememberLazyListState()
+    val handoff = LocalComposerFocusHandoff.current
+    DisposableEffect(handoff, listState) {
+        handoff?.cardTimeline = listState.interactionSource
+        onDispose {
+            if (handoff?.cardTimeline === listState.interactionSource) handoff?.cardTimeline = null
+        }
+    }
     // Follow the newest item while the person is reading the bottom of the conversation.
     val newestKey = newestFirst.first().key
     LaunchedEffect(newestKey) {
@@ -101,6 +111,7 @@ internal fun DockedReplyCard(params: DockedReplyParams, modifier: Modifier = Mod
         reverseLayout = true,
         overscrollEffect = overscroll,
         modifier = modifier
+            .reportsReaderScroll()
             .clipToBounds()
             .timelineFadingEdges(fades)
             .testTag(DOCKED_REPLY_TAG),
@@ -140,8 +151,23 @@ private fun rememberMessageHistory(state: ChatUiState, appearance: ChatSurfaceAp
 /** The paged route: live rows (the turn in flight) over the newest settled rows. */
 @Composable
 private fun rememberPagedHistory(presentation: CanonicalTimelinePresentation): List<ChatRenderItem> {
-    val live by presentation.live.collectForChatSurface()
-    val settled = presentation.settled.collectAsLazyPagingItems()
+    val frames = presentation.feedFrame
+    if (frames == null) {
+        val live by presentation.live.collectForChatSurface()
+        return rememberPagedHistoryRows(presentation, live, presentation.settled)
+    }
+    val frame by frames.collectForChatSurface()
+    val ready = frame ?: return emptyList()
+    return androidx.compose.runtime.key(ready.settled) { rememberPagedHistoryRows(presentation, ready.live, ready.settled) }
+}
+
+@Composable
+private fun rememberPagedHistoryRows(
+    presentation: CanonicalTimelinePresentation,
+    live: List<ChatRenderItem>,
+    pages: kotlinx.coroutines.flow.Flow<androidx.paging.PagingData<CanonicalTimelinePresentation.Row>>,
+): List<ChatRenderItem> {
+    val settled = pages.collectAsLazyPagingItems()
     // Docked is the default view: without this the live overlay would never drain while docked.
     ObserveResidentRows(presentation, settled)
     val snapshot = settled.itemSnapshotList

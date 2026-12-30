@@ -5,6 +5,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerLoopStatus
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -26,6 +27,7 @@ internal enum class TestStopReason(val wire: String) {
 internal enum class TestLoopState(val wire: String) {
     WaitingOnInput("WAITING_ON_INPUT"),
     WaitingOnApproval("WAITING_ON_APPROVAL"),
+    Unknown("UNKNOWN"),
     ProcessingApiResponse("PROCESSING_API_RESPONSE"),
     ;
 
@@ -57,7 +59,7 @@ internal data class TestRun(val id: String?) {
         eventSeq = 2,
         emittedAt = BOUNDARY_TEST_EMITTED_AT,
         idempotencyKey = "turn_finished:turn-$turn",
-        turnId = "turn-$turn",
+        turnId = AppServerTurnId("turn-$turn"),
         stopReason = reason.wire,
         runId = id,
     )

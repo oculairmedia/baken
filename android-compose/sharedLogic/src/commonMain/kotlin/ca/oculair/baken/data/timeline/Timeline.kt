@@ -14,7 +14,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
 
-fun String.stripEnvelopeReminders(): String {
+internal fun String.stripEnvelopeReminders(): String {
     return this.replace(Regex("<system-reminder>[\\s\\S]*?</system-reminder>\\s*"), "")
                .replace(Regex("<skill-reminder>[\\s\\S]*?</skill-reminder>\\s*"), "")
                .trim()
@@ -204,7 +204,8 @@ data class Timeline(
     /** Cursor for backfill pagination (oldest known message id). */
     val backfillCursor: String? = null,
     /** Recent abandoned assistant fragments removed locally; suppresses delayed reconcile reinserts. */
-    val abandonedAssistantFragmentSuppressions: kotlinx.collections.immutable.PersistentSet<AbandonedAssistantFragmentSuppression> = kotlinx.collections.immutable.persistentSetOf(),
+    val abandonedAssistantFragmentSuppressions: kotlinx.collections.immutable.PersistentSet<AbandonedAssistantFragmentSuppression> =
+        kotlinx.collections.immutable.persistentSetOf(),
     /** Monotonic fingerprint for all non-tail events so UI projections can trust unchanged history. */
     val stablePrefixVersion: Long = events.stablePrefixFingerprint(),
     /** Monotonic nudge for event-driven visible timeline invalidations with unchanged event lists. */
@@ -737,7 +738,7 @@ internal fun List<TimelineEvent>.stablePrefixFingerprint(): Long {
 }
 
 /** Generate a new client-side otid for outgoing messages. */
-fun newOtid(): String = IdFormats.CLIENT_MESSAGE_PREFIX + newTimelineClientId()
+internal fun newOtid(): String = IdFormats.CLIENT_MESSAGE_PREFIX + newTimelineClientId()
 
 /** Current wall-clock instant — abstracted for test injection. */
 internal fun now(): TimelineInstant = timelineNow()

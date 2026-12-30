@@ -120,6 +120,11 @@ internal class IrohObserverIngestorTest : IrohObserverFixture() {
         assertTrue(emittedFrames[1] is ServerFrame.TurnDone)
         assertEquals("completed", (emittedFrames[1] as ServerFrame.TurnDone).status)
         assertTrue(activeTurn.hasTerminal)
+        val end = turnFinishedFrame(TerminalFrameSpec("agent-1", "conv-1", 3L, "turn-1"))
+        ingestor.ingestObserverFrame(ObserverFrameRequest(end, 1L))
+        advanceTimeBy(IrohObserverIngestor.OBSERVER_TERMINAL_GRACE_MS + 1)
+        runCurrent()
+        assertEquals(1, emittedFrames.filterIsInstance<ServerFrame.TurnDone>().size)
     }
 
     private val stopReasonDelta = """{"message_type": "stop_reason", "stop_reason": "end_turn"}"""

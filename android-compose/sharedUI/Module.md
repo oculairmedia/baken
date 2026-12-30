@@ -46,7 +46,7 @@ Internal CanvasWorkspace session-load state and retry action. The workspace owns
 
 # Package ca.oculair.baken.ui.canvas.notes
 
-The shared [NotebookNoteEditor](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.canvas.notes/-notebook-note-editor.html) renders an existing note session using the shared page scaffold, Markdown field and explicit save/refresh/discard/persistence-retry actions. Draft, conflict, indeterminate-write and pending-durability status come from sharedLogic; no UI timer or storage policy is introduced. Embedded owners can supply their operation scope so a hidden presentation does not cancel an explicit save; the standalone editor retains its keyed scope. Persistence retry also reconciles interrupted writes. Owners await prepare-close before replacing or removing the document session and retain it on failure; changing presentation can hide the editor. The component compiles for all shared UI targets; only JVM/Android currently has the local JNI store adapter. The opt-in `shell.note` module uses the host's registered note viewer over the same canvas id as `shell.canvas`. Both mounts acquire one retained note session from the window-owned viewer, with independent holds; closing one cannot fork the other. The last clean holder releases the session, dirty drafts remain in the existing quit guard, and every remount refreshes authority before exposing retained content. Desktop inherits the window registry; Android provides its existing trusted local registry at the activity root. No default layout changes, and local ownership is not remote grant authority.
+The shared `NotebookNoteEditor` renders an existing note session using the shared page scaffold, Markdown field and explicit save/refresh/discard/persistence-retry actions. Draft, conflict, indeterminate-write and pending-durability status come from sharedLogic; no UI timer or storage policy is introduced. Embedded owners can supply their operation scope so a hidden presentation does not cancel an explicit save; the standalone editor retains its keyed scope. Persistence retry also reconciles interrupted writes. Owners await prepare-close before replacing or removing the document session and retain it on failure; changing presentation can hide the editor. The component compiles for all shared UI targets; only JVM/Android currently has the local JNI store adapter. The opt-in `shell.note` module uses the host's registered note viewer over the same canvas id as `shell.canvas`. Both mounts acquire one retained note session from the window-owned viewer, with independent holds; closing one cannot fork the other. The last clean holder releases the session, dirty drafts remain in the existing quit guard, and every remount refreshes authority before exposing retained content. Desktop inherits the window registry; Android provides its existing trusted local registry at the activity root. No default layout changes, and local ownership is not remote grant authority.
 
 # Package ca.oculair.baken.ui.canvas.references
 
@@ -128,6 +128,14 @@ Ambient chat-panel glow rendering. Consume the glow modifier with supplied activ
 
 Prompt composer, autocomplete, attachments, model/permission controls and companion affordances. Session actions, composer inputs and platform image-ingress actuals connect the panel; network sends and durable draft policy stay behind the supplied session contracts.
 
+# Package ca.oculair.baken.ui.chat.surface.composer.actionseat
+
+Tracks when a drawn Stop leaves the trailing composer seat or canvas bubble, so a late press cannot activate a replacement control or stop a different reply.
+
+# Package ca.oculair.baken.ui.chat.surface.composer.chatbar
+
+The chat bar's layout: places its parts between the resting line and the expanded bar, and moves them from one to the other.
+
 # Package ca.oculair.baken.ui.chat.surface.recents
 
 Recent-interaction lists for the canvas chat bubble. Bind the list to supplied recent-interaction data and open callbacks; fetching and persistence stay outside the component.
@@ -158,7 +166,7 @@ User/assistant, tool-step, approval, reasoning, error and canvas-receipt rendere
 
 # Package ca.oculair.baken.ui.chat.voice
 
-What the chat page's voice mode shares with the rest of the app, kept free of page and theme imports: the voice setup ([VoiceSetupAccess](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.chat.voice/-voice-setup-access/index.html), provided by the shell to the chat and the Settings page), the page's [VoiceModeHandle](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.chat.voice/-voice-mode-handle/index.html) read by the chat bar, the slot for the Voice settings pane, failure wording and test tags. The platform pieces (audio, the recording permission, the HTTP engine) are expect/actual here; the web offers no voice mode. The chat surface builds the controller and the composer draws the button and the status strip.
+What the chat page's voice mode shares with the rest of the app, kept free of page and theme imports: the voice setup ([VoiceSetupAccess](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.chat.voice/-voice-setup-access/index.html), provided by the shell to the chat and the Settings page), the page's `VoiceModeHandle` read by the chat bar, the slot for the Voice settings pane, failure wording and test tags. The platform pieces (audio, the recording permission, the HTTP engine) are expect/actual here; the web offers no voice mode. The chat surface builds the controller and the composer draws the button and the status strip.
 
 # Package ca.oculair.baken.ui.components
 
@@ -259,7 +267,7 @@ Centralized Lucide icon selection for product components. Consume LettaIcons dir
 
 # Package ca.oculair.baken.ui.image
 
-Image-byte to Compose bitmap decoding contracts and actual implementations. Call [decodeImageBitmap](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.image/decode-image-bitmap.html) through its shared contract and platform actuals; network loading, asset persistence and cache policy belong to the caller.
+Image-byte to Compose bitmap decoding contracts and actual implementations. Call `decodeImageBitmap` through its shared contract and platform actuals; network loading, asset persistence and cache policy belong to the caller.
 
 # Package ca.oculair.baken.ui.markdown
 
@@ -317,7 +325,7 @@ Shared browser sign-in composition. Hosts bind their persistent identity, random
 
 # Package ca.oculair.baken.ui.providers.icons
 
-Provider-brand renderers and icon lookup. Consume [ProviderIcon](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.providers.icons/-provider-icon.html) and its lookup catalog directly; authentication and provider capability discovery stay outside brand artwork.
+Provider-brand renderers and icon lookup. Consume `ProviderIcon` and its lookup catalog directly; authentication and provider capability discovery stay outside brand artwork.
 
 # Package ca.oculair.baken.ui.runtime
 
@@ -379,25 +387,21 @@ The now-active conversation indicator. Supply [NowActiveBarState](https://oculai
 
 Bindings between page controllers and shell destinations. Supply the session repository graph and host actions to the dependency/controller binding helpers; repositories and platform implementations must not be recreated inside page composition.
 
-# Package ca.oculair.baken.ui.shell.pages.agents
-
-The agents library page. Supply agent page state and actions to [AgentsPage](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.pages.agents/-agents-page.html); agent fetching, mutation policy and navigation effects stay with the controller/caller.
-
 # Package ca.oculair.baken.ui.shell.pages.channels
 
 The channels page and status/filter parts. Supply channel state and action bindings; channel lifecycle and backend capability decisions must not be invented by filter or status components.
 
 # Package ca.oculair.baken.ui.shell.pages.conversations
 
-Conversation library presentation and its UI model. [ConversationsPageState](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.pages.conversations/-conversations-page-state/index.html) and [ConversationsPageActions](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.pages.conversations/-conversations-page-actions/index.html) are the consumption seam; conversation storage and filtering authority stay with their upstream owner.
+Conversation library presentation and its UI model. `ConversationsPageState` and `ConversationsPageActions` are the consumption seam; conversation storage and filtering authority stay with their upstream owner.
 
 # Package ca.oculair.baken.ui.shell.pages.home
 
-Home dashboard and compact/expanded content sections. [HomePage](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.pages.home/-home-page.html) inputs and callbacks bind dashboard sections; fleet collection, backend connection effects and pin persistence remain outside the layout.
+Home dashboard and compact/expanded content sections. `HomePage` inputs and callbacks bind dashboard sections; fleet collection, backend connection effects and pin persistence remain outside the layout.
 
 The shared page requests fresh backend figures when entered, without repeating on ordinary recomposition. It offers Retry in its error banner and pull-to-refresh on touch hosts; there is no permanent header refresh button. Reconnection refresh belongs to the shared session source.
 
-The page can lead with a greeting (a short line, the Baken mark through [BrandMarkHost](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.pages.home/-brand-mark-host/index.html) and a few agent mascots). Its behaviour is the shared greeting reducer's intents played through each mascot's director; no scripted sequences live here.
+The page can lead with a greeting (a short line, the Baken mark through `BrandMarkHost` and a few agent mascots). Its behaviour is the shared greeting reducer's intents played through each mascot's director; no scripted sequences live here.
 
 # Package ca.oculair.baken.ui.shell.pages.home.cast
 
@@ -409,7 +413,7 @@ MemFS file browser, editor and history/diff views. Supply MemFS editor/list/hist
 
 # Package ca.oculair.baken.ui.shell.pages.memory
 
-The Memory destination's block/file-oriented views of an agent. Supply [MemoryWorkspaceBinding](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.pages.memory/-memory-workspace-binding/index.html) and its navigation actions; block/file persistence remains with the bound memory sources.
+The Memory destination's block/file-oriented views of an agent. Supply `MemoryWorkspaceBinding` and its navigation actions; block/file persistence remains with the bound memory sources.
 
 # Package ca.oculair.baken.ui.shell.pages.plugins
 
@@ -425,7 +429,7 @@ Run list/detail presentation in the shell. Bind [RunMonitorController](https://o
 
 # Package ca.oculair.baken.ui.shell.pages.schedules
 
-Schedule library and edit panes. Supply schedule state/actions to [SchedulesPage](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.pages.schedules/-schedules-page.html) and its form panes; submission, execution and persistence stay in the shared controller.
+Schedule library and edit panes. Supply schedule state/actions to `SchedulesPage` and its form panes; submission, execution and persistence stay in the shared controller.
 
 # Package ca.oculair.baken.ui.shell.pages.skills
 
@@ -433,7 +437,7 @@ Skills catalog rows and tool detail. Supply skill/tool state and supported actio
 
 # Package ca.oculair.baken.ui.shell.pages.templates
 
-Starter-agent template selection. Supply [AgentTemplatesState](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.templates/-agent-templates-state/index.html) and [TemplatesPageActions](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.pages.templates/-templates-page-actions/index.html), optionally using [AgentTemplatesController.templatesPageActions(...)](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.pages.templates/templates-page-actions.html); agent creation and template retrieval stay outside rendering.
+Starter-agent template selection. Supply [AgentTemplatesState](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.templates/-agent-templates-state/index.html) and `TemplatesPageActions`, optionally using `AgentTemplatesController.templatesPageActions(...)`; agent creation and template retrieval stay outside rendering.
 
 # Package ca.oculair.baken.ui.shell.pages.vault
 
@@ -453,7 +457,7 @@ Agent rail and expanded library. Supply rail/library models and ShellAgentRailAc
 
 # Package ca.oculair.baken.ui.shell.scaffold
 
-Page framing and adaptive list/detail structure. Supply [LettaPageScaffold](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.scaffold/-letta-page-scaffold.html) content slots and [ShellListDetail](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.scaffold/-shell-list-detail.html) list/detail callbacks; child business workflows and navigation state must remain caller-owned.
+Page framing. Supply [LettaPageScaffold](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.shell.scaffold/-letta-page-scaffold.html) content slots; child business workflows and navigation state must remain caller-owned.
 
 # Package ca.oculair.baken.ui.shell.shortcuts
 
@@ -484,6 +488,10 @@ Touch text-selection and menu-density adaptation. Provide toolbar/quote-sink bin
 Material theme construction, semantic colors, dimensions, motion and accessibility policy. Desktop and the web wrap their window in HostAppearanceTheme, which draws the host's theme mode (SYSTEM follows the OS) and colour preset through SharedMaterialTheme; the colour presets and their accent contrast boost live here for every client. Integrate through SharedMaterialTheme and accessibility preference/policy locals; platform preference observation belongs to actuals and domain behavior must not depend on color or motion tokens. The package also holds the design-system primitives built only from these tokens (section label and header, the pill family, spinner and busy bar), so every page reaches them through the theme import it already has instead of a new, cyclic edge to ui.components.
 
 
+# Package ca.oculair.baken.ui.theme.shape
+
+The one corner geometry: squircles, the corner of something nested in a rounded surface, and how far content stays from a curve. A surface with a large corner and what sits inside it take their corners and distances from here instead of from fixed numbers.
+
 # Package ca.oculair.baken.ui.theme.tokens
 
 Leaf design values shared by low-level components and the broader dimension facade. [LettaRowDimens] holds the spacing, icon size and muted opacity that LettaDimens also exposes, so a component can use them without depending on the whole theme package. The space, control, stroke and alpha scales (LettaSpaceTokens, LettaControlTokens, LettaStrokeTokens, LettaAlphaTokens), the CustomColors roles and the reduced-motion preference (LocalLettaReducedMotion) live here for the same reason: ui.components.foundation reads them without importing ui.theme. Named shapes (LettaShapes), text styles (LettaTextStyles), component sizes (LettaComponentDimens) and the panel and status tones (LettaPanelTone, LettaStatusTone) are the names call sites use instead of a literal shape, a typography override or a hand-picked colour.
@@ -494,7 +502,7 @@ Desktop-only (JVM) design values for what the desktop host draws itself rather t
 
 # Package ca.oculair.baken.ui.theme.pill
 
-[LettaPillColors](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.theme.pill/-letta-pill-colors/index.html), the container / on-container pair a tonal pill draws with. The package imports nothing of the app's, so any page can name it without an import cycle; the pills themselves are LettaTonalPill and its family in ui.components.foundation.
+`LettaPillColors`, the container / on-container pair a tonal pill draws with. The package imports nothing of the app's, so any page can name it without an import cycle; the pills themselves are LettaTonalPill and its family in ui.components.foundation.
 
 # Package ca.oculair.baken.ui.theme.graph
 
@@ -539,3 +547,7 @@ Presentation slots for scoped task rows supplied to the shared composer.
 # Package ca.oculair.baken.ui.mailbox
 
 Shared mailbox views let people browse their inbox, sent items and messages awaiting replies from any supported shell surface.
+
+# Package ca.oculair.baken.ui.chat.surface.timeline.placeholder
+
+Keeps the delay and minimum display time for the shared timeline loading placeholder independent of the timeline sources. The timer runs in the calling composition and stops when that conversation leaves the surface.

@@ -172,9 +172,6 @@ class WsChatBridge(
     /** Transport-wide "any turn at all" ownership. Never use for per-conversation UI. */
     val hasAnyActiveChatTurn: Boolean get() = transport.hasAnyActiveChatTurn
 
-    /** Stops [conversationId]'s active turn; see [IChannelTransport.cancel]. */
-    fun cancel(conversationId: String): kotlinx.coroutines.Deferred<ca.oculair.baken.data.transport.api.TurnStopOutcome>? =
-        transport.cancel(conversationId)
     fun bye(): Boolean = transport.bye()
     suspend fun disconnect(): Unit = transport.disconnect()
 }
@@ -380,7 +377,7 @@ internal fun TransportFrameEvent.projectTimelineEvent(): WsTimelineEvent? {
     return event
 }
 
-private fun ServerFrame.toTimelineEvent(isReplay: Boolean = false): WsTimelineEvent? = when (this) {
+internal fun ServerFrame.toTimelineEvent(isReplay: Boolean = false): WsTimelineEvent? = when (this) {
     is ServerFrame.TurnStarted -> turnStartedEvent(isReplay)
     is ServerFrame.TurnDone,
     is ServerFrame.TurnQueued,

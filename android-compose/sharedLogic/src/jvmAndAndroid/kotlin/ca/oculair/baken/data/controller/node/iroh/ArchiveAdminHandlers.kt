@@ -14,7 +14,7 @@ package ca.oculair.baken.data.controller.node.iroh
  *    local backend and no native v2 command for one, so passage WRITES fail
  *    closed. That is parity with today, not a regression.
  */
-object ArchiveAdminHandlers {
+internal object ArchiveAdminHandlers {
     fun register(router: AdminRpcRouter) {
         NativeAdminCatalogs.registerEmptyByContract(router, EMPTY_BY_CONTRACT)
         CapabilityUnavailable.denyFailClosed(

@@ -23,7 +23,7 @@ import ca.oculair.baken.data.tools.ToolLibraryState
 import ca.oculair.baken.desktop.workspace.rememberDesktopFileMentions
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.SubagentEntry
-import ca.oculair.baken.data.model.SubagentStatus
+import ca.oculair.baken.data.presence.runningAgentIds
 import ca.oculair.baken.data.presence.presenceByAgent
 import ca.oculair.baken.ui.shell.header.UnifiedSearchSources
 import ca.oculair.baken.desktop.chat.ConversationArchiveFilter
@@ -199,14 +199,7 @@ private fun rememberDesktopShellActivity(context: DesktopShellContext, chatState
     val thinkingAgentId = thinkingConversationId?.let { tid ->
         chatState.conversations.firstOrNull { it.id == tid }?.agentId
     }
-    val streamingAgentId = if (replyPresence.isStreaming) {
-        chatState.conversations.firstOrNull { it.id == chatState.selectedConversationId }?.agentId
-    } else {
-        null
-    }
-    val runningAgentIds = remember(thinkingAgentId, streamingAgentId, activeSubagents) {
-        runningAgentIds(listOfNotNull(thinkingAgentId, streamingAgentId), activeSubagents)
-    }
+    val runningAgentIds = mascotPresence.runningAgentIds()
     return DesktopShellActivity(
         thinkingConversationId = thinkingConversationId,
         thinkingAgentId = thinkingAgentId,
@@ -219,15 +212,6 @@ private fun rememberDesktopShellActivity(context: DesktopShellContext, chatState
 }
 
 /** [foreground] agents (thinking, streaming), then every running subagent. */
-private fun runningAgentIds(foreground: List<String>, activeSubagents: List<SubagentEntry>): Set<String> {
-    return buildSet {
-        addAll(foreground)
-        activeSubagents
-            .filter { it.status == SubagentStatus.RUNNING }
-            .forEach { entry -> entry.subagentAgentId?.let(::add) }
-    }
-}
-
 @Composable
 private fun collectLibraryStates(libraries: ShellLibraryControllers): DesktopLibraryStates {
     val memory by libraries.memory.state.collectAsState()

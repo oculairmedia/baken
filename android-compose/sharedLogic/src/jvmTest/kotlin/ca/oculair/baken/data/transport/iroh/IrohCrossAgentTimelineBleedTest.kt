@@ -354,9 +354,9 @@ class IrohCrossAgentTimelineBleedTest {
         )
     }
 
-    private data class Write(val agentId: String?, val conversationId: String, val messageId: String)
+    internal data class Write(val agentId: String?, val conversationId: String, val messageId: String)
 
-    private class RecordingTimelineWriter : TimelineExternalTransportWriter {
+    internal class RecordingTimelineWriter : TimelineExternalTransportWriter {
         val writes = CopyOnWriteArrayList<Write>()
         override suspend fun appendExternalTransportLocal(conversationId: String, content: String, otid: String, attachments: List<MessageContentPart.Image>): String = otid
         override suspend fun appendExternalTransportLocal(agentId: String?, conversationId: String, content: String, otid: String, attachments: List<MessageContentPart.Image>): String = otid
@@ -380,7 +380,7 @@ class IrohCrossAgentTimelineBleedTest {
         override suspend fun reconcileRecentMessages(agentId: String?, conversationId: String, reason: String, forceRefresh: Boolean, connectionGeneration: Long): RecentMessagesReconcileOutcome = RecentMessagesReconcileOutcome.Applied(0)
     }
 
-    private class NoopUiSink : ChatSendUiSink {
+    internal class NoopUiSink : ChatSendUiSink {
         override fun currentError(): String? = null
         override fun isStreaming(): Boolean = false
         override fun isAgentTyping(): Boolean = false
@@ -397,7 +397,7 @@ class IrohCrossAgentTimelineBleedTest {
         override fun onDisconnectFailure(error: String) = Unit
     }
 
-    private class FakeConversationRepository : IConversationRepository {
+    internal class FakeConversationRepository : IConversationRepository {
         override fun getConversations(agentId: AgentId): Flow<List<Conversation>> = emptyFlow()
         override fun getCachedConversations(agentId: AgentId): List<Conversation> = emptyList()
         override fun hasFreshConversations(agentId: AgentId, maxAgeMs: Long): Boolean = true

@@ -84,7 +84,7 @@ data class PickerTags(
     val error: String = LettaPickerTags.ERROR,
 )
 
-object LettaPickerTags {
+internal object LettaPickerTags {
     const val ROOT = "letta-picker"
     const val SEARCH = "letta-picker-search"
     const val LIST = "letta-picker-list"
@@ -98,7 +98,7 @@ object LettaPickerTags {
 
 /** One line of the flattened list: a section header, or a row with its place among the rows. */
 @Immutable
-sealed interface PickerLine<out T> {
+internal sealed interface PickerLine<out T> {
     val key: String
 
     data class Header<T>(val section: PickerSection<T>) : PickerLine<T> {
@@ -112,7 +112,7 @@ sealed interface PickerLine<out T> {
 
 /** The sections after the search, flattened into lines; [rows] are the rows keys move through. */
 @Immutable
-class PickerLayout<out T>(val lines: List<PickerLine<T>>, val rows: List<PickerItem<T>>) {
+internal class PickerLayout<out T>(val lines: List<PickerLine<T>>, val rows: List<PickerItem<T>>) {
     private val lineOfRow: IntArray = lines.withIndex()
         .filter { it.value is PickerLine.Row<*> }
         .map { it.index }
@@ -165,7 +165,7 @@ private class PickerQuery(private val query: String, private val filterLocally: 
 }
 
 /** The keyboard's rules: which row is highlighted as the user moves, and where it starts. */
-object PickerKeys {
+internal object PickerKeys {
     /** No row highlighted: Enter does nothing until an arrow key moves into the list. */
     const val NONE = -1
 
@@ -210,4 +210,4 @@ class PickerDrillIn<L : Any>(private val root: L) {
 }
 
 @Composable
-fun <L : Any> rememberPickerDrillIn(root: L): PickerDrillIn<L> = remember { PickerDrillIn(root) }
+internal fun <L : Any> rememberPickerDrillIn(root: L): PickerDrillIn<L> = remember { PickerDrillIn(root) }

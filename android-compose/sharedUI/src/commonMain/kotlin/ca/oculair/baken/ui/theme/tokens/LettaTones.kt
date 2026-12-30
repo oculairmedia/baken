@@ -4,7 +4,7 @@ package ca.oculair.baken.ui.theme.tokens
  * What a container says by its fill (LettaPanel, LettaInlineNotice, LettaInlineError). Each tone maps
  * to one Material container role, so the same tone reads the same on every page.
  */
-enum class LettaPanelTone {
+internal enum class LettaPanelTone {
     /** A plain grouping: `surfaceContainer`. */
     Neutral,
 
@@ -43,7 +43,7 @@ enum class LettaStatusTone {
  * The colour set a border beam (lettaBorderBeam) runs in. Each tone maps to theme roles except
  * [Spectrum], the one multicolour palette ([LettaBeamPalette.spectrum]).
  */
-enum class LettaBeamTone {
+internal enum class LettaBeamTone {
     /** Something is working (a run, a stream, a recording): `primary` into `tertiary`. */
     Working,
 

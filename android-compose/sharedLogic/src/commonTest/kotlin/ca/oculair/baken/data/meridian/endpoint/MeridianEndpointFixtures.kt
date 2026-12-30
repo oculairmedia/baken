@@ -10,6 +10,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerChannel
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -64,7 +65,7 @@ internal object FakeRuntimeStream {
             eventSeq = ++seq,
             emittedAt = EMITTED_AT,
             idempotencyKey = "turn_finished:$seq",
-            turnId = "turn-$seq",
+            turnId = AppServerTurnId("turn-$seq"),
             stopReason = "end_turn",
         ),
         raw = JsonObject(emptyMap()),

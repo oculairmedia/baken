@@ -17,6 +17,14 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import ca.oculair.baken.runtime.ToolApprovalId
+import ca.oculair.baken.runtime.ToolCallId
+import ca.oculair.baken.runtime.ToolApprovalDecision
+import ca.oculair.baken.runtime.ToolApprovalDecisionValue
+import ca.oculair.baken.runtime.ToolApprovalScope
+import ca.oculair.baken.data.chat.stop.ChatStop
+import ca.oculair.baken.data.transport.appserver.stop.captureDirectStop
+import kotlin.test.assertIs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -26,6 +34,31 @@ import kotlin.test.assertTrue
 class ActiveTurnSessionTest {
     private val conversation = ConversationId("conversation")
     private val agent = AgentId("agent")
+
+    @Test
+    fun hostApprovalResolutionDuringStopIsNotLost() = runTest {
+        val session = ActiveTurnSession(backgroundScope)
+        val owner = session.owner(conversation, agent)
+        val run = RunId("server-run")
+        session.onEvent(ActiveTurnRuntimeEvent(conversation, agent, draft(RuntimeRunStatus.Started).payload, RunId("command"), run))
+        val turn = requireNotNull(owner.state.value.identity())
+        val request = ToolApprovalId("request")
+        val call = ToolCallId("call")
+        var submissions = 0
+        owner.awaitApproval(turn, ActiveTurnApproval(request, call) { submissions++; false })
+        val stop = CompletableDeferred<Boolean>()
+        val offer = captureDirectStop(owner, { true }, {}) { _, _ -> stop.await() }
+        assertIs<ChatStop.Offered>(offer).press()
+        val decision = ToolApprovalDecision(request, call, ToolApprovalDecisionValue.Approved, ToolApprovalScope.Once)
+        session.onEvent(ActiveTurnRuntimeEvent(conversation, agent, RuntimeEventPayload.ApprovalResolved(decision), RunId("command"), run))
+        runCurrent()
+        assertEquals(ActiveTurnPhase.Cancelling, owner.state.value.phase)
+        stop.complete(false)
+        runCurrent()
+        assertEquals(ActiveTurnPhase.ToolExecuting, owner.state.value.phase)
+        assertEquals(0, submissions)
+        session.close()
+    }
 
     @Test
     fun hostPushCancelsLegacyRecoveryAndClosesTheExactTurn() = runTest {

@@ -5,7 +5,8 @@ package ca.oculair.baken.data.plugin
  * is ignored, a pre-release sorts before its release, pre-release identifiers compare numerically
  * when both are numbers and as text otherwise.
  */
-data class PluginSemVer(val major: Int, val minor: Int, val patch: Int, val preRelease: List<String> = emptyList()) : Comparable<PluginSemVer> {
+internal data class PluginSemVer(val major: Int, val minor: Int, val patch: Int, val preRelease: List<String> = emptyList()) :
+    Comparable<PluginSemVer> {
     override fun compareTo(other: PluginSemVer): Int {
         val core = compareValuesBy(this, other, PluginSemVer::major, PluginSemVer::minor, PluginSemVer::patch)
         return if (core != 0) core else comparePreRelease(preRelease, other.preRelease)
@@ -18,7 +19,12 @@ data class PluginSemVer(val major: Int, val minor: Int, val patch: Int, val preR
             val match = PATTERN.matchEntire(text) ?: return null
             val (major, minor, patch) = match.destructured
             val pre = match.groupValues[4].removePrefix("-").takeIf { it.isNotEmpty() }?.split('.').orEmpty()
-            return PluginSemVer(major.toIntOrNull() ?: return null, minor.toIntOrNull() ?: return null, patch.toIntOrNull() ?: return null, pre)
+            return PluginSemVer(
+                major.toIntOrNull() ?: return null,
+                minor.toIntOrNull() ?: return null,
+                patch.toIntOrNull() ?: return null,
+                pre
+            )
         }
 
         private fun comparePreRelease(a: List<String>, b: List<String>): Int = when {

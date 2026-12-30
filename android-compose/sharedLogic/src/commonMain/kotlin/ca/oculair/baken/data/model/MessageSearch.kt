@@ -9,11 +9,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 @Serializable
-data class CancelAgentRunRequest(
-    @SerialName("run_ids") val runIds: List<String>? = null,
-)
-
-@Serializable
 data class MessageSearchRequest(
     val query: String? = null,
     @SerialName("search_mode") val searchMode: String = "hybrid",
@@ -56,7 +51,7 @@ private fun JsonObject.primitive(key: String): String? {
     return (this[key] as? JsonPrimitive)?.contentOrNull
 }
 
-fun JsonElement?.asSearchText(): String? {
+private fun JsonElement?.asSearchText(): String? {
     return when (this) {
         is JsonPrimitive -> contentOrNull
         is JsonArray -> mapNotNull { part ->

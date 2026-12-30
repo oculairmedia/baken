@@ -16,14 +16,17 @@ import kotlinx.coroutines.flow.StateFlow
  * Requests never fail over between lanes: request correlation and socket-bound
  * ownership remain local to the client that sent the command.
  */
-class DualLaneAppServerClient(
+internal class DualLaneAppServerClient(
     private val runtime: AppServerClient,
     private val admin: AppServerClient,
 ) : AppServerClient {
     override val events: Flow<AppServerReceivedFrame> = runtime.events
     override val isConnected: Flow<Boolean> = runtime.isConnected
     override val connectionEpoch: Flow<Long?>? = runtime.connectionEpoch
-    override val serverInfo: StateFlow<AppServerInfoData?> = runtime.serverInfo
+    override val serverInfo: StateFlow<AppServerInfoData?> get() = runtime.serverInfo
+
+    /** Exact-turn writes belong to the runtime connection. */
+    override val currentConnection: AppServerClient get() = runtime.currentConnection
 
     /** The runtime lane delivers the tool call frames, so its trust is the one that counts. */
     override val vouchesForRuntimeScope: Boolean get() = runtime.vouchesForRuntimeScope

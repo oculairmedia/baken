@@ -170,7 +170,7 @@ interface ConfirmedTimelineStore {
 /**
  * No-op implementation for environments where local persistence is disabled.
  */
-object NoOpConfirmedTimelineStore : ConfirmedTimelineStore {
+internal object NoOpConfirmedTimelineStore : ConfirmedTimelineStore {
     override suspend fun readSnapshot(scope: TimelineScope): StoredTimelineEnvelope? = null
     override suspend fun writeSnapshot(envelope: StoredTimelineEnvelope): Boolean = true
     override suspend fun deleteSnapshot(scope: TimelineScope) = Unit
@@ -181,7 +181,7 @@ object NoOpConfirmedTimelineStore : ConfirmedTimelineStore {
 /**
  * Thread-safe in-memory store for unit tests and deterministic scenarios.
  */
-class InMemoryConfirmedTimelineStore : ConfirmedTimelineStore {
+internal class InMemoryConfirmedTimelineStore : ConfirmedTimelineStore {
     private val lock = SynchronizedObject()
     private val store = LinkedHashMap<String, StoredTimelineEnvelope>()
 

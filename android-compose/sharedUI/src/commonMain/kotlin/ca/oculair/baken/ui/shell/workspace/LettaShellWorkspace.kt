@@ -9,6 +9,7 @@ import ca.oculair.baken.ui.host.OverlayAction
 import ca.oculair.baken.ui.host.OverlayResponse
 import ca.oculair.baken.ui.host.LocalOverlayHost
 
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -416,21 +417,23 @@ private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost) {
             modifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
         )
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        ShellCollapsibleSidebar(
+        SidebarPageLayout(
             visible = frame.agentPaneVisible(),
             reducedMotion = frame.state.layout.reducedMotion,
-            modifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
+            sidebarModifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
+            sidebar = {
+                ShellAgentPanel(
+                    state = navigation.panel,
+                    actions = frame.host.actions.panel,
+                    modifier = Modifier.width(LettaDimens.Pane.agentPanelWidth).fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                    agentCard = frame.host.slots.agentCard,
+                )
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            },
         ) {
-            ShellAgentPanel(
-                state = navigation.panel,
-                actions = frame.host.actions.panel,
-                modifier = Modifier.width(LettaDimens.Pane.agentPanelWidth).fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest),
-                agentCard = frame.host.slots.agentCard,
-            )
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ShellWorkspaceLanes(frame.host, frame.state, inspectors, compact = false)
         }
-        ShellWorkspaceLanes(frame.host, frame.state, inspectors, compact = false)
     }
 }
 
@@ -479,14 +482,15 @@ private fun CompactBody(frame: WorkspaceFrame, inspectors: InspectorHost, floati
  * transition is skipped rather than shortened.
  */
 @Composable
-fun ShellCollapsibleSidebar(
+internal fun ShellCollapsibleSidebar(
     visible: Boolean,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
+    motion: MutableTransitionState<Boolean> = rememberSidebarMotion(visible, reducedMotion),
     content: @Composable () -> Unit,
 ) {
     AnimatedVisibility(
-        visible = visible,
+        visibleState = motion,
         enter = if (reducedMotion) EnterTransition.None else expandHorizontally(),
         exit = if (reducedMotion) ExitTransition.None else shrinkHorizontally(),
         modifier = modifier,

@@ -58,7 +58,7 @@ internal class TouchSheetItem(
 
 /**
  * The "+" sheet, "Add to message". A port of the legacy Android composer's
- * ChatComposerActionSheet on designsystem's ActionSheet: the host's sheet pane with a title, a
+ * ChatComposerActionSheet: the host's sheet pane with a title, a
  * divider and one tonal row per action, each closing the sheet before it acts.
  */
 @Composable
@@ -108,7 +108,10 @@ private fun TouchSheetRow(item: TouchSheetItem, onClick: () -> Unit) {
         interactionSource = interaction,
     ) {
         ListItem(
-            headlineContent = { Text(item.label) },
+            headlineContent = {
+                Text(item.label, maxLines = if (item.stateDescription == null) Int.MAX_VALUE else 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            },
             leadingContent = {
                 Icon(
                     imageVector = item.icon,
@@ -128,7 +131,7 @@ private fun TouchSheetRow(item: TouchSheetItem, onClick: () -> Unit) {
 internal data class SheetRowLook(val corner: Dp, val elevation: Dp)
 
 /**
- * The pressed row's morph (legacy designsystem ActionSheetItem): its
+ * The pressed row's morph: its
  * corners round from 8 to 12 dp and it lifts from 2 to 4 dp of shadow, on the expressive
  * scheme's fast spatial spring. Snaps under reduced motion.
  */

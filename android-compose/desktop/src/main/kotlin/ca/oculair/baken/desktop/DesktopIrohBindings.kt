@@ -232,7 +232,9 @@ internal fun rememberDesktopChatController(
     // the same instance the chat gateway uses, so only Iroh mode can serve it; App Server backends
     // keep the controller's in-memory timeline loop.
     val canonicalHost = remember(controller) {
-        DesktopCanonicalTimelineHost(feedTransport = bindings.irohTransport).also { host ->
+        val session = runtime.dataBindings.sessionGraphProvider.current.activeTurns
+        val feed = bindings.irohTransport?.let { ca.oculair.baken.data.feed.channel.sessionFeedTransport(it, session) }
+        DesktopCanonicalTimelineHost(feedTransport = feed).also { host ->
             val irohTransport = bindings.irohTransport ?: return@also
             host.installOn(
                 controller,

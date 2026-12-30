@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonObject
 
 /** One element kind as clients see it in `plugins.list` (plan section 4: clients get kinds from the host). */
 @Serializable
-data class PluginKindSummary(
+internal data class PluginKindSummary(
     val type: String,
     val pluginId: String,
     val pluginName: String,
@@ -27,7 +27,7 @@ data class PluginKindSummary(
  * [InMemoryPluginKindCatalog.specsOf] the manifest fixture is read with. A
  * disabled plugin's kinds stay known, so its elements on boards are still held to their schema.
  */
-object PluginKinds {
+internal object PluginKinds {
     fun specsOf(manifest: PluginManifest): List<PluginKindSpec> =
         InMemoryPluginKindCatalog.specsOf(manifest.pluginId, elementsJson(manifest))
 

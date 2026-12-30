@@ -4211,9 +4211,558 @@ function cronPlacement(state) {
   state.appliedPatches += 1;
 }
 
+// Weak ownership ensures old correlations cannot leak into the next lease.
+const turnIdentity = exactOncePatch("lcp-turn-identity", [{
+  token: 'function buildLoopStatus(runtime, params) {',
+  replacement: `var authorityTurnInputs = new WeakMap;
+function authorityTurnIdentity(lease) {
+  return lease ? { turn_id: lease.id, client_message_ids: authorityTurnInputs.get(lease)?.() ?? [] } : {};
+}
+function buildLoopStatus(runtime, params) {`,
+}, {
+  token: '    ...buildTurnCorrelationSnapshot(listener, scopedAgentId, scopedConversationId),',
+  replacement: `    ...buildTurnCorrelationSnapshot(listener, scopedAgentId, scopedConversationId),
+    ...authorityTurnIdentity(conversationRuntime?.turnLifecycle.currentLease),`,
+}, {
+  token: `    throw new Error("Cannot continue a turn with a stale lifecycle lease");
+  const turnAbortSignal = turnLease.signal;`,
+  replacement: `    throw new Error("Cannot continue a turn with a stale lifecycle lease");
+  authorityTurnInputs.set(turnLease, turnCorrelation.resolveClientMessageIds);
+  const turnAbortSignal = turnLease.signal;`,
+}, {
+  token: '    type: "turn_finished",\n    turn_id: options.turnId,',
+  replacement: `    type: "turn_finished",
+    ...authorityTurnIdentity(lease),`,
+}], "loop and terminal messages do not expose a common turn identity");
+
+const conditionalTurnAbort = exactOncePatch("lcp-conditional-turn-abort", [{
+  token: 'async function handleAbortMessageInput(listener, params, deps = {}) {',
+  replacement: `const staleTurnCommands = new WeakSet();
+async function handleAbortMessageInput(listener, params, deps = {}) {`,
+}, {
+  token: '              aborted: aborted3,',
+  replacement: `              aborted: aborted3,
+              ...(staleTurnCommands.delete(parsed) ? { reason: "stale_turn" } : {}),`,
+}, {
+  token: '  return hasRequestId && hasRunId;',
+  replacement: `  const hasTurnId = candidate.turn_id === undefined || (typeof candidate.turn_id === "string" && candidate.turn_id.length > 0);
+  return hasRequestId && hasRunId && hasTurnId;`,
+}, {
+  token: `  const hasCurrentTurn = lifecycleSnapshot.kind === "active" || lifecycleSnapshot.kind === "cancelling" && scopedRuntime.turnLifecycle.currentLease?.id === lifecycleSnapshot.lease.id;`,
+  replacement: `  const hasCurrentTurn = lifecycleSnapshot.kind === "active" || lifecycleSnapshot.kind === "cancelling" && scopedRuntime.turnLifecycle.currentLease?.id === lifecycleSnapshot.lease.id;
+  if (params.command.turn_id !== undefined) {
+    if (!hasCurrentTurn || scopedRuntime.turnLifecycle.currentLease?.id !== params.command.turn_id) {
+      staleTurnCommands.add(params.command);
+      return false;
+    }
+    if (lifecycleSnapshot.kind === "cancelling") return true;
+  } else {`,
+}, {
+  token: '  const cancellation = scopedRuntime.turnLifecycle.requestCancellation({',
+  replacement: `  }
+  const cancellation = scopedRuntime.turnLifecycle.requestCancellation({`,
+
+}, {
+  token: '  const cancelRunId = interruptedRunId ?? params.command.run_id ?? null;',
+  replacement: '  const cancelRunId = interruptedRunId ?? (params.command.turn_id === undefined ? params.command.run_id : null) ?? null;',
+}], "turn-scoped abort is unavailable");
+
+// Cron prompts are process-owned; an absent subscriber only prevents delivery of events.
+const detachedCronTurn = exactOncePatch("lcp-detached-cron-turn", [{
+  token: 'function resolveQueuePumpTransport(runtime, socket) {\n  const first = runtime.queueRuntime.peekReady()[0];',
+  replacement: `function resolveQueuePumpTransport(runtime, socket) {
+  const first = runtime.queueRuntime.peekReady()[0];
+  if (first?.kind === "cron_prompt" && runtime.queueRuntime.peekReady().every(item => item.source !== "user")) {
+    return getOrCreateProcessTransport(runtime.listener);
+  }`,
+}], "cron work cannot drain with no connected client");
+
+const turnOutcome = exactOncePatch("lcp-turn-outcome", [{
+  token: 'function buildLoopStatus(runtime, params) {',
+  replacement: `import * as authorityFs from "node:fs";
+import * as authorityPath from "node:path";
+var authorityProcessId = crypto.randomUUID();
+function authorityOutcomePath(listener) {
+  const ledger = listener.acceptedInputDispositionLedger;
+  const path = ledger?.persistentPath ?? inputDispositionPersistentPath(getServerUrl());
+  return authorityPath.join(authorityPath.dirname(path), "turn-outcomes-v1.json");
+}
+function authorityReadOutcomes(path) {
+  try {
+    if (authorityFs.statSync(path).size > 2097152) throw new Error("oversize outcome ledger");
+    const rows = JSON.parse(authorityFs.readFileSync(path, "utf8"));
+    if (!Array.isArray(rows) || !rows.every(row => row && typeof row.turn_id === "string" &&
+        typeof row.scope === "string" && typeof row.process === "string" &&
+        Array.isArray(row.client_message_ids) && row.client_message_ids.every(id => typeof id === "string") &&
+        (row.stop_reason === undefined || typeof row.stop_reason === "string"))) throw new Error("invalid outcome ledger");
+    return rows;
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+}
+var authorityFailedWrites = new WeakSet;
+function authorityRecordOutcome(runtime, lease, stopReason) {
+  if (authorityFailedWrites.has(lease)) return;
+  let temp;
+  try {
+    const path = authorityOutcomePath(runtime.listener);
+    const rows = authorityReadOutcomes(path).filter(row => row.turn_id !== lease.id);
+    const identity = authorityTurnIdentity(lease);
+    rows.push({ ...identity, scope: runtime.key, process: authorityProcessId, stop_reason: stopReason });
+    const retained = rows.slice(-512);
+    while (Buffer.byteLength(JSON.stringify(retained)) > 2097152 && retained.length > 1) retained.shift();
+    const wire = JSON.stringify(retained);
+    if (Buffer.byteLength(wire) > 2097152) throw new Error("oversize outcome");
+    authorityFs.mkdirSync(authorityPath.dirname(path), { recursive: true, mode: 448 });
+    temp = path + ".tmp-" + authorityProcessId;
+    authorityFs.writeFileSync(temp, wire, { mode: 384, flush: true });
+    authorityFs.renameSync(temp, path);
+  } catch (error) {
+    authorityFailedWrites.add(lease);
+    if (temp) try { authorityFs.unlinkSync(temp); } catch {}
+    console.error("[lcp-turn-outcome] outcome write failed:", error.message);
+  }
+}
+function authorityLookupOutcome(listener, command) {
+  const scope = command.runtime;
+  const key = getConversationRuntimeKey(scope.agent_id, scope.conversation_id);
+  const unknown = { status: "unknown" };
+  try {
+    const records = authorityReadOutcomes(authorityOutcomePath(listener)).filter(row => row.scope === key &&
+      (command.turn_id !== undefined ? row.turn_id === command.turn_id : row.client_message_ids.includes(command.client_message_id)));
+    if (records.length !== 1) return unknown;
+    const row = records[0];
+    const lease = getConversationRuntime(listener, scope.agent_id, scope.conversation_id)?.turnLifecycle.currentLease;
+    if (lease?.id === row.turn_id && authorityFailedWrites.has(lease)) return unknown;
+    if (row.stop_reason !== undefined) return { status: "finished", turn_id: row.turn_id, stop_reason: row.stop_reason };
+    if (lease?.id === row.turn_id && row.process === authorityProcessId) return { status: "running", turn_id: row.turn_id };
+  } catch (error) {
+    console.error("[lcp-turn-outcome] outcome read failed:", error.message);
+  }
+  return unknown;
+}
+function buildLoopStatus(runtime, params) {`,
+}, {
+  token: '  authorityTurnInputs.set(turnLease, turnCorrelation.resolveClientMessageIds);',
+  replacement: `  authorityTurnInputs.set(turnLease, turnCorrelation.resolveClientMessageIds);
+  authorityRecordOutcome(runtime, turnLease);`,
+}, {
+  token: `        clientMessageIds.add(clientMessageId);
+      }
+    },
+    observeRun(runId) {`,
+  replacement: `        clientMessageIds.add(clientMessageId);
+      }
+      const lease = runtime.turnLifecycle.currentLease;
+      if (lease && authorityTurnInputs.get(lease) === this.resolveClientMessageIds) authorityRecordOutcome(runtime, lease);
+    },
+    observeRun(runId) {`,
+}, {
+  token: '  if (mayEmit && options.socket && turnFinishedMessage && preparedTurnFinished && !options.teleportHandoff) {',
+  replacement: `  if (!options.teleportHandoff && transition.interruptionCause !== "transport") authorityRecordOutcome(runtime, lease, options.stopReason);
+  if (mayEmit && options.socket && turnFinishedMessage && preparedTurnFinished && !options.teleportHandoff) {`,
+}, {
+  token: '  return c.type === "sync" && isRuntimeScope(c.runtime)',
+  replacement: `  if (c.type === "turn_outcome") {
+    const valid = value => typeof value === "string" && value.length > 0 && value.length <= 4096;
+    return isRuntimeScope(c.runtime) && valid(c.request_id) &&
+      (valid(c.turn_id) && c.client_message_id === undefined || valid(c.client_message_id) && c.turn_id === undefined);
+  }
+  return c.type === "sync" && isRuntimeScope(c.runtime)`,
+}, {
+  token: '      if (parsed.type === "sync") {',
+  replacement: `      if (parsed.type === "turn_outcome") {
+        const key = getConversationRuntimeKey(parsed.runtime.agent_id, parsed.runtime.conversation_id);
+        const allowed = runtime === getActiveRuntime() && !runtime.intentionallyClosed && runtime.connections.get(connectionId)?.subscriptions.has(key);
+        safeSocketSend2(socket, { type: "turn_outcome_response", request_id: parsed.request_id, runtime: parsed.runtime,
+          ...(allowed ? authorityLookupOutcome(runtime, parsed) : { status: "unknown" }) }, "turn_outcome_response", "turn_outcome");
+        return;
+      }
+      if (parsed.type === "sync") {`,
+}], "read-only turn outcome lookup is unavailable");
+
+function turnAuthorityCapability(state) {
+  if (!state.patched.includes("function authorityLookupOutcome(listener, command)") ||
+      !state.patched.includes("currentLease?.id !== params.command.turn_id")) {
+    state.skippedPatches++;
+    if (state.warn) process.stderr.write("[letta-code-patch] WARN: lcp-turn-authority-capability requires identity, abort and outcome patches\n");
+    return;
+  }
+  exactOncePatch("lcp-turn-authority-capability", [{
+    token: '    protocol_version: APP_SERVER_PROTOCOL_VERSION,\n    capabilities: {',
+    replacement: `    protocol_version: APP_SERVER_PROTOCOL_VERSION,
+    capabilities: {
+      turn_authority_v1: true,`,
+  }], "turn authority support is not advertised")(state);
+}
+
+// The local executor does not give its adapter a constructor signal. Tie the request (and
+// any provider backoff) to this turn's stream controller instead of shared adapter state.
+const PROVIDER_EXECUTE = `  async execute(input2) {
+    const providerInput = buildProviderTurnInput(input2);
+    const events = await this.adapter.stream(providerInput);
+    return createProviderLettaStream(events, estimateProviderContextTokens(providerInput));
+  }`;
+
+function providerAbort(state) {
+  const assignment = "this.abortSignal = options.abortSignal;";
+  const resolution = "...this.abortSignal ? { abortSignal: this.abortSignal } : {}";
+  const request = "...this.abortSignal ? { signal: this.abortSignal } : {}";
+  const backoff = "await sleepWithAbort(delayMs, this.abortSignal);";
+  const counts = [[PROVIDER_EXECUTE, 1], [assignment, 1], [resolution, 2], [request, 1], [backoff, 1], ["this.abortSignal", 8]];
+  if (counts.some(([token, count]) => countOccurrences(state.patched, token) !== count)) {
+    state.skippedPatches += 1;
+    if (state.warn) process.stderr.write(`[letta-code-patch] WARN: lcp-provider-request-cancel anchors drifted in ${state.path}; Stop does not abort the provider request\n`);
+    return;
+  }
+  state.patched = state.patched.replace(PROVIDER_EXECUTE, `  async execute(input2) {
+    const providerInput = buildProviderTurnInput(input2);
+    const providerAbortController = new AbortController();
+    providerInput.abortSignal = providerAbortController.signal;
+    const events = await this.adapter.stream(providerInput);
+    const stream = createProviderLettaStream(events, estimateProviderContextTokens(providerInput));
+    stream.controller.signal.addEventListener("abort", () => providerAbortController.abort(), { once: true });
+    return stream;
+  }`);
+  for (const site of [resolution, request, backoff]) {
+    state.patched = state.patched.replaceAll(site, site.replaceAll("this.abortSignal", "(input2.abortSignal ?? this.abortSignal)"));
+  }
+  state.appliedPatches += 1;
+}
+
+// Preserve the original doubling windows, including the discarded partial first row.
+const messagePaging = exactOncePatch("lcp-message-paging", [{
+  token: "function readJsonlFileSuffix(path33, maxBytes) {",
+  replacement: `const __lcpPaging = Symbol("local paging");
+function __lcpSuffixReader(path) {
+  let offset, stamp, prefix = Buffer.alloc(0), items = [];
+  let fallback = false;
+  return (maxBytes) => {
+    if (fallback || !existsSync31(path)) return readJsonlFileSuffix(path, maxBytes);
+    const stat = statSync12(path);
+    const fingerprint = [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(":");
+    if (stamp !== undefined && fingerprint !== stamp) {
+      fallback = true;
+      return readJsonlFileSuffix(path, maxBytes);
+    }
+    stamp = fingerprint;
+    offset ??= stat.size;
+    const start = Math.max(0, stat.size - maxBytes);
+    const chunk = Buffer.alloc(offset - start);
+    if (chunk.length) {
+      const fd = openSync5(path, "r");
+      try {
+        if (readSync4(fd, chunk, 0, chunk.length, start) !== chunk.length) {
+          fallback = true;
+          return readJsonlFileSuffix(path, maxBytes);
+        }
+      } finally { closeSync5(fd); }
+    }
+    offset = start;
+    const joined = prefix.length ? Buffer.concat([chunk, prefix]) : chunk;
+    const newline = joined.indexOf(10);
+    const skip = start === 0 ? 0 : newline < 0 ? joined.length : newline + 1;
+    prefix = Buffer.from(joined.subarray(0, skip));
+    const added = joined.subarray(skip).toString("utf8").split("\\n")
+      .filter(line => line.trim().length > 0).map(line => JSON.parse(line));
+    items = added.concat(items);
+    return {items, reachedStart: start === 0, stable: true};
+  };
+}
+function readJsonlFileSuffix(path33, maxBytes) {`,
+}, {
+  token: `    const before = getCursor(body, "before");
+    let maxBytes = 64 * 1024;
+    for (;; ) {
+      const tail = readJsonlFileSuffix(metadata.messagesPath, maxBytes);`,
+  replacement: `    const before = getCursor(body, "before");
+    let maxBytes = 64 * 1024;
+    const suffix = __lcpSuffixReader(metadata.messagesPath);
+    const paging = !getIncludedMessageTypes(body) && body[__lcpPaging];
+    const earlierProbeHits = paging && new Set();
+    for (;; ) {
+      const tail = suffix(maxBytes);`,
+}, {
+  token: `      if (cursorFound && (items.length >= limit4 || tail.reachedStart)) {
+        return items;
+      }
+      if (tail.reachedStart)
+        return items;`,
+  replacement: `      if ((cursorFound && items.length >= limit4) || tail.reachedStart) {
+        if (paging && tail.stable && cursorFound && items.length === limit4) {
+          const id = items.at(-1)?.id;
+          if (id && (earlierProbeHits.has(id) || projected.some(row => row.id === id))) {
+            const probe = this.applyListOptions(projected, {...body, before: id, limit: 1});
+            // A probe without a result must still widen unless we reached byte zero.
+            if (earlierProbeHits.has(id) || probe.length || tail.reachedStart) {
+              paging.hasMore = earlierProbeHits.has(id) || probe.length > 0;
+            }
+          }
+        }
+        return items;
+      }
+      if (earlierProbeHits) {
+        const types = getIncludedMessageTypes(body);
+        let previous = false;
+        const seen = new Set();
+        for (const row of projected) {
+          if ((!types || types.has(row.message_type)) && !seen.has(row.id)) {
+            if (previous) earlierProbeHits.add(row.id);
+            seen.add(row.id);
+            previous = true;
+          }
+        }
+      }`,
+}, {
+  token: "  const page = await backend3.listConversationMessages(conversationId, normalizedQuery);",
+  replacement: `  const paging = typeof LocalBackend === "function" && backend3 instanceof LocalBackend &&
+    order === "desc" && normalizedQuery.after == null && Number.isSafeInteger(normalizedQuery.limit) &&
+    normalizedQuery.limit > 0 ? {} : undefined;
+  const page = await backend3.listConversationMessages(conversationId,
+    paging ? {...normalizedQuery, [__lcpPaging]: paging} : normalizedQuery);`,
+}, {
+  token: "  const probe3 = await backend3.listConversationMessages(conversationId, {",
+  replacement: `  if (paging?.hasMore !== undefined) return {messages, nextBefore, hasMore: paging.hasMore};
+  const probe3 = await backend3.listConversationMessages(conversationId, {`,
+}], "original suffix reads and paging probe remain active");
+
+// Append calls this synchronously after allocating a turn message. Read the cold
+// prefix in chunks, retaining only exceptional legacy IDs, never parsed history.
+const unreadTranscriptCheckpoint = exactOncePatch("lcp-unread-transcript-checkpoint", [{
+  token: "function validateUnreadTranscriptHead(messagesPath, headBytes, storageDir, conversationDir, activeMessageIds) {\n  if (headBytes <= 0)\n    return;\n  let text;\n  try {\n    const fd = openSync5(messagesPath, \"r\");\n    try {\n      const buffer = Buffer.alloc(headBytes);\n      readSync4(fd, buffer, 0, headBytes, 0);\n      text = buffer.toString(\"utf8\");\n    } finally {\n      closeSync5(fd);\n    }\n  } catch {\n    return;\n  }\n  const lastNewline = text.lastIndexOf(`\n`);\n  if (lastNewline < 0)\n    return;\n  const rows = [];\n  for (const line of text.slice(0, lastNewline + 1).split(`\n`)) {\n    if (line.trim().length > 0)\n      rows.push(JSON.parse(line));\n  }\n  assertNoLegacyUiMessageRows(rows, storageDir, conversationDir);\n  assertNoLegacyUiMessageRows(localTranscriptRowsResult(rows, LOCAL_TRANSCRIPT_MESSAGE_FORMAT, activeMessageIds).messages, storageDir, conversationDir);\n}\n",
+  replacement: `const __lcpHeadCheckpoints = new Map();
+function validateUnreadTranscriptHead(messagesPath, headBytes, storageDir, conversationDir, activeMessageIds) {
+  if (headBytes <= 0) return;
+  let fd;
+  try { fd = openSync5(messagesPath, "r"); } catch { return; }
+  try {
+    const stat = __lcpHeadStat(fd);
+    const old = __lcpHeadCheckpoints.get(messagesPath);
+    __lcpHeadCheckpoints.delete(messagesPath);
+    const read = (size, position) => {
+      const bytes = Buffer.allocUnsafe(size);
+      for (let filled = 0; filled < size;) {
+        const n = readSync4(fd, bytes, filled, size - filled, position + filled);
+        if (!n) return;
+        filled += n;
+      }
+      return bytes;
+    };
+    const reusable = old && old.dev === stat.dev && old.ino === stat.ino &&
+      stat.size >= old.size && headBytes >= old.offset &&
+      (stat.size !== old.size || (stat.mtimeMs === old.mtimeMs && stat.ctimeMs === old.ctimeMs)) &&
+      old.window.equals(read(old.window.length, old.offset - old.window.length) ?? Buffer.alloc(0));
+    let offset = reusable ? old.offset : 0;
+    const legacy = new Set(reusable ? old.legacy : []);
+    let fragments = [];
+    for (let pos = offset, end = Math.min(headBytes, stat.size); pos < end;) {
+      const chunk = read(Math.min(end - pos, 256 * 1024), pos);
+      if (!chunk) return;
+      let start = 0;
+      for (let eol; (eol = chunk.indexOf(10, start)) !== -1; start = eol + 1) {
+        const part = chunk.subarray(start, eol);
+        const line = (fragments.length ? Buffer.concat([...fragments, part]) : part).toString("utf8");
+        fragments = [];
+        offset = pos + eol + 1;
+        if (!line.trim()) continue;
+        const row = JSON.parse(line);
+        assertNoLegacyUiMessageRows([row], storageDir, conversationDir);
+        if (isLocalTranscriptAppendEntry(row)) {
+          if (isLegacyUiMessageRow(row.message)) legacy.add(row.message.id);
+          else legacy.delete(row.message.id);
+        }
+      }
+      if (start < chunk.length) fragments.push(chunk.subarray(start));
+      pos += chunk.length;
+    }
+    // Upstream selects the latest row per active ID; changing active IDs must
+    // recheck the exceptional IDs even if every prefix byte was already read.
+    if (activeMessageIds.length ? activeMessageIds.some(id => legacy.has(id)) : legacy.size) {
+      throw new LocalTranscriptRepairRequiredError(storageDir, conversationDir);
+    }
+    const window = read(Math.min(4096, offset), Math.max(0, offset - 4096));
+    const final = __lcpHeadStat(fd);
+    if (window && final.size === stat.size && final.mtimeMs === stat.mtimeMs && final.ctimeMs === stat.ctimeMs) {
+      if (__lcpHeadCheckpoints.size >= 32) __lcpHeadCheckpoints.delete(__lcpHeadCheckpoints.keys().next().value);
+      __lcpHeadCheckpoints.set(messagesPath, { dev: stat.dev, ino: stat.ino, size: stat.size,
+        mtimeMs: stat.mtimeMs, ctimeMs: stat.ctimeMs, offset, window, legacy });
+    }
+  } finally { closeSync5(fd); }
+}
+import { fstatSync as __lcpHeadStat } from "node:fs";
+`,
+}], "original synchronous unread-head validation remains active");
+
+// A cold unknown cursor is indistinguishable from a deep one without an index.
+// Remember proven misses on an unchanged transcript, without retaining history.
+const missingTranscriptCursor = exactOncePatch("lcp-missing-transcript-cursor", [{
+  token: 'const __lcpPaging = Symbol("local paging");',
+  replacement: `const __lcpPaging = Symbol("local paging");
+const __lcpCursorMisses = new WeakMap();
+function __lcpCursorStamp(path) {
+  try {
+    const s = statSync12(path);
+    return [path, s.dev, s.ino, s.size, s.mtimeMs, s.ctimeMs].join(":");
+  } catch { return undefined; }
+}`,
+}, {
+  token: '    const earlierProbeHits = paging && new Set();',
+  replacement: `    const earlierProbeHits = paging && new Set();
+    const record = this.conversations.get(key3);
+    const stamp = before && record && !this.localMessagesByConversationKey.get(key3)?.length &&
+      __lcpCursorStamp(metadata.messagesPath);
+    const context = stamp && JSON.stringify(record.in_context_message_ids);
+    const miss = stamp && __lcpCursorMisses.get(record);
+    const knownMissing = miss && miss.before === before && miss.stamp === stamp && miss.context === context;`,
+}, {
+  token: '      const items = this.applyListOptions(projected, body);\n      if ((cursorFound && items.length >= limit4) || tail.reachedStart) {',
+  replacement: `      const items = this.applyListOptions(projected, body);
+      if (stamp && !cursorFound && tail.stable && tail.reachedStart && stamp === __lcpCursorStamp(metadata.messagesPath)) {
+        __lcpCursorMisses.set(record, { before, stamp, context });
+      }
+      if (((cursorFound || (knownMissing && tail.stable && stamp === __lcpCursorStamp(metadata.messagesPath))) && items.length >= limit4) || tail.reachedStart) {`,
+}], "original cursor search and fallback remain active");
+
+// Once the latest row for every active ID is in a stable suffix, older rows
+// cannot change the selected messages, their source indexes, or the page probe.
+const completeActiveMessagePage = exactOncePatch("lcp-complete-active-message-page", [{
+  token: '      const { transcript: transcript2, messages: normalizedMessages } = localTranscriptTailMessages(tail.items, metadata.messageFormat, conversation?.in_context_message_ids ?? [], this.storageDir ?? "", metadata.conversationDir);\n      const persistedIds',
+  replacement: `      const { transcript: transcript2, messages: normalizedMessages } = localTranscriptTailMessages(tail.items, metadata.messageFormat, conversation?.in_context_message_ids ?? [], this.storageDir ?? "", metadata.conversationDir);
+      const activeCount = conversation?.in_context_message_ids?.length ?? 0;
+      const completeActivePage = tail.stable && metadata.messageFormat === LOCAL_TRANSCRIPT_MESSAGE_FORMAT &&
+        activeCount > 0 && transcript2.messages.length === activeCount;
+      const persistedIds`,
+}, {
+  token: '      if (((cursorFound || (knownMissing && tail.stable && stamp === __lcpCursorStamp(metadata.messagesPath))) && items.length >= limit4) || tail.reachedStart) {',
+  replacement: '      if (((cursorFound || (knownMissing && tail.stable && stamp === __lcpCursorStamp(metadata.messagesPath))) && items.length >= limit4) || tail.reachedStart || completeActivePage) {',
+}, {
+  token: '            if (earlierProbeHits.has(id) || probe.length || tail.reachedStart) {\n              paging.hasMore = earlierProbeHits.has(id) || probe.length > 0;',
+  replacement: '            if (earlierProbeHits.has(id) || probe.length || tail.reachedStart || completeActivePage) {\n              paging.hasMore = (!completeActivePage && earlierProbeHits.has(id)) || probe.length > 0;',
+}], "original page widening remains active");
+
+// Prompt compilation can await this callback (and memfs-v2 never calls it).
+// Keep IDs only, bounded to eight transcripts of up to 64K IDs each.
+const transcriptContextCount = exactOncePatch("lcp-transcript-context-count", [{
+  token: 'function countLocalTranscriptMessagesOutsideContext(path33, messageFormat, inContextMessageIds) {',
+  replacement: `const __lcpContextCounts = new Map();
+const __lcpContextFlights = new Map();
+import { fstatSync as __lcpCountStat } from "node:fs";
+async function countLocalTranscriptMessagesOutsideContext(path, format, context) {
+  if (!context.length || !existsSync31(path)) return 0;
+  let flight = __lcpContextFlights.get(path);
+  if (flight && flight.format !== format) {
+    await flight.promise;
+    return countLocalTranscriptMessagesOutsideContext(path, format, context);
+  }
+  if (!flight) {
+    flight = { format, promise: __lcpScanContext(path, format).finally(() => __lcpContextFlights.delete(path)) };
+    __lcpContextFlights.set(path, flight);
+  }
+  const { ids, partial } = await flight.promise;
+  const active = new Set(context);
+  let count = ids.size;
+  for (const id of active) if (ids.has(id)) count--;
+  if (partial !== undefined && !ids.has(partial) && !active.has(partial)) count++;
+  return count;
+}
+async function __lcpScanContext(path, format) {
+  const known = __lcpContextCounts.get(path)?.ids;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const snapshot = await __lcpReadContextSnapshot(path, format);
+    if (snapshot) return snapshot;
+    __lcpContextCounts.delete(path);
+  }
+  // The count is one line of the prompt: an older number beats a failed turn. The next prompt counts again.
+  console.error("[lcp-transcript-context-count] transcript kept changing; using the last known count");
+  return { ids: known ?? new Set() };
+}
+async function __lcpReadContextSnapshot(path, format) {
+  let fd;
+  try { fd = openSync5(path, "r"); } catch (error) {
+    if (error.code === "ENOENT") return { ids: new Set() };
+    throw error;
+  }
+  try {
+    const stat = __lcpCountStat(fd);
+    const old = __lcpContextCounts.get(path);
+    const same = (a, b) => a.dev === b.dev && a.ino === b.ino && a.size === b.size &&
+      a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
+    const read = (start, length) => {
+      const buffer = Buffer.allocUnsafe(length);
+      for (let filled = 0; filled < length;) {
+        const n = readSync4(fd, buffer, filled, length - filled, start + filled);
+        if (!n) return;
+        filled += n;
+      }
+      return buffer;
+    };
+    const reusable = old && old.format === format && old.stat.dev === stat.dev && old.stat.ino === stat.ino &&
+      (stat.size > old.stat.size || same(stat, old.stat)) &&
+      old.window.equals(read(old.offset - old.window.length, old.window.length) ?? Buffer.alloc(0));
+    let offset = reusable ? old.offset : 0;
+    const ids = reusable && offset === stat.size ? old.ids : new Set(reusable ? old.ids : []);
+    const idFrom = (line) => {
+      const text = line.toString("utf8");
+      if (!text.trim()) return;
+      const row = JSON.parse(text);
+      const message = format === LOCAL_TRANSCRIPT_LEGACY_MESSAGE_FORMAT ? row : isLocalTranscriptAppendEntry(row) ? row.message : undefined;
+      if (isRecord2(message) && typeof message.id === "string") return message.id;
+    };
+    let fragments = [];
+    let window = reusable ? old.window : Buffer.alloc(0);
+    for (let pos = offset; pos < stat.size;) {
+      const chunk = read(pos, Math.min(stat.size - pos, 256 * 1024));
+      if (!chunk) return;
+      let start = 0;
+      for (let eol; (eol = chunk.indexOf(10, start)) !== -1; start = eol + 1) {
+        const part = chunk.subarray(start, eol);
+        const id = idFrom(fragments.length ? Buffer.concat([...fragments, part]) : part);
+        if (id !== undefined) ids.add(id);
+        fragments = [];
+        offset = pos + eol + 1;
+      }
+      if (start < chunk.length) fragments.push(chunk.subarray(start));
+      if (start > 0) {
+        window = start >= 4096 ? Buffer.from(chunk.subarray(start - 4096, start)) :
+          read(Math.max(0, offset - 4096), Math.min(offset, 4096));
+        if (!window) return;
+      }
+      pos += chunk.length;
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    let current;
+    try { current = statSync12(path); } catch (error) {
+      if (error.code === "ENOENT") return;
+      throw error;
+    }
+    // Count the starting snapshot; leave new bytes for the next count.
+    const grew = current.dev === stat.dev && current.ino === stat.ino && current.size > stat.size &&
+      window.equals(read(offset - window.length, window.length) ?? Buffer.alloc(0));
+    if (!same(stat, current) && !grew) return;
+    const partial = fragments.length ? idFrom(Buffer.concat(fragments)) : undefined;
+    __lcpContextCounts.delete(path);
+    if (ids.size <= 65536) {
+      if (__lcpContextCounts.size >= 8) __lcpContextCounts.delete(__lcpContextCounts.keys().next().value);
+      __lcpContextCounts.set(path, { offset, window, ids, stat, format });
+    }
+    return { ids, partial };
+  } finally { closeSync5(fd); }
+}
+function __lcpStockContextCount(path33, messageFormat, inContextMessageIds) {`,
+}, {
+  token: 'previousMessageCount: typeof options.previousMessageCount === "function" ? options.previousMessageCount() : options.previousMessageCount ?? 0',
+  replacement: 'previousMessageCount: typeof options.previousMessageCount === "function" ? await options.previousMessageCount() : options.previousMessageCount ?? 0',
+}], "original synchronous prompt-count scan remains active");
+
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
+  messagePaging,
+  unreadTranscriptCheckpoint,
+  missingTranscriptCursor,
+  completeActiveMessagePage,
+  transcriptContextCount,
   agentTaskStatus,
   retryOtid,
   // 0.34.98 has native loadAgentRecord lazy loading; this transform remains old-release-only.
@@ -4255,6 +4804,12 @@ const PATCH_STEPS = {
   mailboxChatReceipts,
   liveTokens,
   abortOrphanedRun,
+  providerAbort,
+  turnIdentity,
+  conditionalTurnAbort,
+  detachedCronTurn,
+  turnOutcome,
+  turnAuthorityCapability,
   leanSubagent,
   subagentModelSettings,
   subagentNoTools,

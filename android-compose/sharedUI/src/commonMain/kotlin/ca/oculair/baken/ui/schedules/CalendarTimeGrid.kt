@@ -37,11 +37,11 @@ import kotlin.math.roundToInt
 
 /** One day column of a calendar grid. */
 @Immutable
-data class CalendarColumn(val date: LocalDate, val isToday: Boolean)
+internal data class CalendarColumn(val date: LocalDate, val isToday: Boolean)
 
 /** Where a [CalendarTimeGrid] child sits: a time of day, in lane [lane] of [lanes] side-by-side lanes. */
 @Immutable
-data class CalendarSlot(
+internal data class CalendarSlot(
     val minuteOfDay: Int, val lane: Int = 0, val lanes: Int = 1,
     /** When present, size the block to this many grid minutes. */
     val durationMinutes: Float? = null,
@@ -50,11 +50,11 @@ data class CalendarSlot(
 )
 
 /** Places this child of a [CalendarTimeGrid] column at [slot]. */
-fun Modifier.calendarSlot(slot: CalendarSlot): Modifier = layoutId(slot)
+internal fun Modifier.calendarSlot(slot: CalendarSlot): Modifier = layoutId(slot)
 
 /** What a [CalendarTimeGrid] draws and reports. */
 @Immutable
-class CalendarTimeGridSpec(
+internal class CalendarTimeGridSpec(
     val columns: List<CalendarColumn>,
     /** The gutter's label for an hour (0..23); hour 0 is left blank, as it sits under the header. */
     val hourLabel: (Int) -> String,
@@ -72,7 +72,7 @@ class CalendarTimeGridSpec(
  * each places itself with [calendarSlot]. Static: nothing animates or redraws per frame.
  */
 @Composable
-fun CalendarTimeGrid(
+internal fun CalendarTimeGrid(
     spec: CalendarTimeGridSpec,
     modifier: Modifier = Modifier,
     columnContent: @Composable (index: Int) -> Unit,
@@ -180,7 +180,7 @@ private fun SlotLayout(content: @Composable () -> Unit) {
 
 /** The now line across a day column: a dot at the column's start and a rule, at [minuteOfDay]. */
 @Composable
-fun CalendarNowLine(minuteOfDay: Int, modifier: Modifier = Modifier) {
+private fun CalendarNowLine(minuteOfDay: Int, modifier: Modifier = Modifier) {
     val color = MaterialTheme.colorScheme.primary
     Box(
         modifier

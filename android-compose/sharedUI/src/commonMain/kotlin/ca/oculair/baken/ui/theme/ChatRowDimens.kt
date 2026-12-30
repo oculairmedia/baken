@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
  * The few sizes the shared chat rows need that the [LettaDimens] scale
  * does not name. Each one bounds content the transcript must not let grow without limit.
  */
-object ChatRowDimens {
+internal object ChatRowDimens {
     /** Cap for an expanded user prompt: tall enough to read, never a full viewport. */
     val promptExpandedMaxHeight: Dp = 340.dp
 
@@ -52,8 +52,8 @@ object ChatRowDimens {
     /** Images shown in the docked prompt's thumbnail strip before the rest collapse to a "+N" count. */
     const val stripMaxImages: Int = 6
 
-    /** A docked (sticky) prompt's images shrink to thumbnails no taller than this. */
-    val dockedPromptImageMaxHeight: Dp = 72.dp
+    /** A docked (sticky) prompt's image is cut to a strip of this height, still a full touch target. */
+    val dockedPromptImageMaxHeight: Dp = LettaDimens.Control.minTouchTarget
 
     /** How long the copy affordance shows its "copied" check, in ms: the shared [LettaFeedbackMotion.COPIED_MILLIS]. */
     const val copiedFeedbackMillis: Long = LettaFeedbackMotion.COPIED_MILLIS
@@ -63,7 +63,7 @@ object ChatRowDimens {
  * Background tints for the chat rows. These colour a SURFACE (a diff row, an error inset),
  * never content, which is why they sit under the content-alpha floor.
  */
-object ChatRowAlpha {
+internal object ChatRowAlpha {
     /** Added / removed diff row wash. */
     const val diffRowTint: Float = 0.12f
 

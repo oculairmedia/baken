@@ -7,7 +7,7 @@ package ca.oculair.baken.data.controller.node.iroh
  * [MutationAmbiguous] covers any command that may already have mutated durable
  * App Server state when the wait times out (no read-breaker trip; longer budget).
  */
-enum class NativeAdminOperationPolicy {
+internal enum class NativeAdminOperationPolicy {
     Read,
     ReadScan,
     MutationAmbiguous,
@@ -18,7 +18,7 @@ enum class NativeAdminOperationPolicy {
  * Adding a new `require` call site without an entry here (or with the wrong
  * policy) fails [NativeAdminOperationPolicyContractTest].
  */
-enum class NativeAdminOp(
+internal enum class NativeAdminOp(
     val method: String,
     val policy: NativeAdminOperationPolicy,
 ) {
@@ -29,7 +29,7 @@ enum class NativeAdminOp(
     AgentDelete("agent.delete", NativeAdminOperationPolicy.MutationAmbiguous),
 
     ConversationList("conversation.list", NativeAdminOperationPolicy.ReadScan),
-    ConversationDiscovery("conversation.discovery", NativeAdminOperationPolicy.Read),
+    ConversationDiscovery("conversation.discovery", NativeAdminOperationPolicy.ReadScan),
     ConversationGet("conversation.get", NativeAdminOperationPolicy.Read),
     ConversationCreate("conversation.create", NativeAdminOperationPolicy.MutationAmbiguous),
     ConversationUpdate("conversation.update", NativeAdminOperationPolicy.MutationAmbiguous),

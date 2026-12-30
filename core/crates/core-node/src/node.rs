@@ -35,12 +35,19 @@ use crate::blob::{BlobHandler, Blobs};
 use crate::clock::NodeClock;
 use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
-use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
+use crate::membership::{HeadInsert, LiveJudge, MemberQuery, Membership, PushReply};
 use crate::presence::{Presence, Present};
 use crate::replication::Replication;
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
+pub(crate) mod drain;
+mod inbound_addrs;
+mod local_placements;
+mod recovery;
+pub(crate) mod request_move;
 mod startup;
+
+pub use local_placements::{LocalPlacement, LocalPlacementSubscription};
 
 /// Why a node operation failed.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
@@ -77,6 +84,12 @@ pub enum NodeError {
     /// The catalog failed (the reason).
     #[error("catalog: {0}")]
     Catalog(String),
+    /// No placement stream to the holder could be opened.
+    #[error("move request holder not reachable")]
+    HolderNotReachable,
+    /// No target epoch was observed before the deadline; the move may still happen.
+    #[error("move request timed out")]
+    MoveRequestTimedOut,
     /// The node or the agent's actor has stopped.
     #[error("stopped")]
     Stopped,
@@ -167,16 +180,19 @@ pub(crate) struct Inner<S> {
     actors: Mutex<Option<BTreeMap<LogId, AgentHandle>>>,
     pub(crate) runtime: tokio::runtime::Handle,
     peers: Mutex<BTreeMap<NodeId, NodeAddr>>,
+    inbound_addrs: Mutex<inbound_addrs::InboundAddrs>,
     activity: crate::LinkActivity,
     heard: Mutex<BTreeMap<NodeId, u64>>,
     pub(crate) startup: startup::Startup,
     pub(crate) presence: Presence,
     pub(crate) replication: Replication,
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
-    /// Which log a move with a peer is about (replies carry no log id).
-    moves: Mutex<BTreeMap<NodeId, LogId>>,
     /// Logs whose move this node is sourcing with its gate set to `moving` (node-v1 N-14a).
     moving: Mutex<BTreeSet<LogId>>,
+    drain_gate: Mutex<()>,
+    drain_rpc: Mutex<BTreeMap<NodeId, std::sync::Weak<tokio::sync::Mutex<()>>>>,
+    local_moves: Mutex<BTreeSet<(LogId, NodeId, drain::MoveRole)>>,
+    install_waits: Mutex<BTreeSet<LogId>>,
     /// A local claim alone cannot admit turns. Each actor publishes its started epoch here.
     serving: Mutex<BTreeMap<LogId, Epoch>>,
     pub(crate) shell_creation: tokio::sync::Mutex<()>,
@@ -187,9 +203,13 @@ pub(crate) struct Inner<S> {
     pub(crate) pending_catalog: Mutex<BTreeSet<LogId>>,
     /// Move checks this node sent and awaits, by nonce (placement-v1 A2-5).
     pub(crate) checks: crate::move_check::Checks,
+    pub(crate) prepare_refusals: tokio::sync::broadcast::Sender<(LogId, Epoch, &'static str)>,
     /// A move check's target facts per (log, canonical tip) (A2-7).
     pub(crate) facts_cache: crate::move_check::FactsCache,
     pub(crate) backend_jobs: BackendJobs,
+    pub(crate) late_scans: tokio::sync::Semaphore,
+    #[cfg(feature = "testing")]
+    pub(crate) late_counts: [std::sync::atomic::AtomicUsize; 3],
 }
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -284,10 +304,29 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     pub(crate) fn addr(&self, node: NodeId) -> NodeAddr {
-        lock(&self.peers)
+        let supplied = lock(&self.peers)
             .get(&node)
             .cloned()
-            .unwrap_or_else(|| NodeAddr::new(node))
+            .unwrap_or_else(|| NodeAddr::new(node));
+        let learned = self.membership.while_current(|view| {
+            view.is_member(&node)
+                .then(|| lock(&self.inbound_addrs).get(node))
+                .flatten()
+        });
+        match learned {
+            Some(addr) => inbound_addrs::merge_hints(addr, supplied),
+            None => supplied,
+        }
+    }
+
+    pub(crate) fn learn_addr(&self, link: &dyn core_carrier::LinkControl) {
+        let peer = link.remote();
+        let Some(id) = peer.node_id() else { return };
+        self.membership.while_current(|view| {
+            if view.is_member(id) {
+                inbound_addrs::observe_sample(&self.inbound_addrs, peer, || link.remote_addr());
+            }
+        });
     }
 
     /// Sends one `baken/place/1` message (fire and forget; a failed dial is a dial failure).
@@ -306,11 +345,13 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     pub(crate) fn note_move(&self, peer: NodeId, log_id: LogId) {
-        lock(&self.moves).insert(peer, log_id);
+        lock(&self.local_moves).insert((log_id, peer, drain::MoveRole::Source));
+        self.replication.touch(log_id);
     }
 
-    pub(crate) fn end_move(&self, peer: &NodeId) {
-        lock(&self.moves).remove(peer);
+    pub(crate) fn end_move(&self, peer: &NodeId, log_id: LogId, role: drain::MoveRole) {
+        lock(&self.local_moves).remove(&(log_id, *peer, role));
+        self.replication.touch(log_id);
     }
 
     /// Sets or clears the `moving` gate of `log_id` (the source's `GateMoving` and `GateReopen`).
@@ -605,6 +646,9 @@ impl<S: Store + 'static> Inner<S> {
     /// Applies a new membership view: the catalog's policy and registry, then every actor.
     fn membership_changed(&self) {
         let view = self.membership.view();
+        self.membership.while_current(|current| {
+            lock(&self.inbound_addrs).retain_members(|id| current.is_member(id));
+        });
         let current = self.catalog.policy();
         self.catalog.set_policy(CatalogPolicy::new(
             (*view).clone(),
@@ -662,6 +706,22 @@ impl<S: Store + 'static> Inner<S> {
         failed.map_or(Ok(fresh), |error| Err(persist_error(error)))
     }
 
+    fn add_membership_op_at_head(
+        self: &Arc<Self>,
+        expected: OpId,
+        op: SignedOp,
+    ) -> Result<HeadInsert, NodeError> {
+        let previous = self.membership.view();
+        let outcome = self
+            .membership
+            .insert_at_head(expected, op)
+            .map_err(persist_error)?;
+        if outcome == HeadInsert::Applied {
+            self.publish_membership(&previous, None);
+        }
+        Ok(outcome)
+    }
+
     fn on_place(self: &Arc<Self>, peer: NodeId, message: PlaceMessage) {
         self.heard(peer);
         // Placement-v1 A2 is answered at the node: a check never reaches an actor's move state (MV-1).
@@ -699,10 +759,7 @@ impl<S: Store + 'static> Inner<S> {
             | PlaceMessage::ClaimRequest { log_id, .. } => Some(*log_id),
             PlaceMessage::Fenced(report) => Some(report.log_id),
             PlaceMessage::ClaimVote { vote } => Some(vote.vote().log_id),
-            PlaceMessage::Commit { seal } => SignedEntry::from_bytes(seal)
-                .ok()
-                .map(|entry| entry.header().log_id),
-            _ => lock(&self.moves).get(&peer).copied(),
+            _ => message.move_id().map(|id| id.log_id),
         };
         if let Some(log_id) = log_id {
             self.actor(log_id).send(Command::Place {
@@ -810,9 +867,16 @@ async fn resume_actors<S: Store + 'static>(
     let starter = Arc::clone(inner);
     runtime
         .spawn(async move {
+            // Exclusive backend ownership makes abandoned recovery checkouts safe to remove.
+            let scratch = starter.config.data_dir.join("late-checkouts");
+            if let Err(error) = tokio::fs::remove_dir_all(scratch).await
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                eprintln!("late checkout cleanup failed: {error}");
+            }
             let _ = starter.open_catalog_root().await;
             for log_id in logs {
-                starter.startup.watch(log_id, starter.clock.mono_ms());
+                starter.watch_recovery(log_id, starter.clock.mono_ms());
                 starter.actor(log_id).send(Command::Resume);
             }
         })
@@ -862,21 +926,29 @@ impl<S: Store + 'static> Node<S> {
             actors: Mutex::new(Some(BTreeMap::new())),
             runtime: runtime.handle().clone(),
             peers: Mutex::new(BTreeMap::new()),
+            inbound_addrs: Mutex::default(),
             activity: crate::LinkActivity::default(),
             heard: Mutex::new(BTreeMap::new()),
             startup: startup::Startup::default(),
             presence: Presence::new(id),
             replication: Replication::new(id),
             dial_failures: Mutex::new(BTreeMap::new()),
-            moves: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
+            drain_gate: Mutex::new(()),
+            drain_rpc: Mutex::new(BTreeMap::new()),
+            local_moves: Mutex::new(BTreeSet::new()),
+            install_waits: Mutex::new(BTreeSet::new()),
             serving: Mutex::new(BTreeMap::new()),
             shell_creation: tokio::sync::Mutex::new(()),
             agent_doc_creation: tokio::sync::Mutex::new(()),
             pending_catalog: Mutex::new(BTreeSet::new()),
             checks: crate::move_check::Checks::default(),
+            prepare_refusals: tokio::sync::broadcast::channel(64).0,
             facts_cache: crate::move_check::FactsCache::default(),
             backend_jobs: backend_lease.jobs(),
+            late_scans: tokio::sync::Semaphore::new(1),
+            #[cfg(feature = "testing")]
+            late_counts: Default::default(),
         });
         resume_actors(&runtime, &inner).await?;
         Ok(Self {
@@ -1004,7 +1076,9 @@ impl<S: Store + 'static> Node<S> {
         let inner = Arc::clone(&self.inner);
         self.on_node(async move {
             lock(&inner.peers).insert(peer.id, peer.clone());
-            let _ = inner.catalog.dial(Arc::clone(&inner.carrier), peer.clone());
+            let _ = inner
+                .catalog
+                .dial(Arc::clone(&inner.carrier), inner.addr(peer.id));
             let dialer = Arc::clone(&inner);
             tokio::spawn(async move {
                 let schedule = || {
@@ -1022,7 +1096,7 @@ impl<S: Store + 'static> Node<S> {
                     {
                         return;
                     }
-                    if dialer.exchange_with(&peer, &members).await {
+                    if dialer.exchange_with(&dialer.addr(peer.id), &members).await {
                         delays = schedule();
                     }
                     let delay = delays.next().unwrap_or(Duration::from_secs(30));
@@ -1070,6 +1144,23 @@ impl<S: Store + 'static> Node<S> {
     pub async fn add_membership_ops(&self, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
         let inner = Arc::clone(&self.inner);
         self.on_node(async move { inner.add_membership_ops(ops) })
+            .await?
+    }
+
+    /// Like [`Self::add_membership_ops`] for one op, but only while `expected` is the single held
+    /// head and the op's single parent ([`HeadInsert`]).
+    ///
+    /// # Errors
+    ///
+    /// [`NodeError::Stopped`] when the node's runtime has stopped. [`NodeError::Store`] when
+    /// writing the op fails; nothing changed then.
+    pub async fn add_membership_op_at_head(
+        &self,
+        expected: OpId,
+        op: SignedOp,
+    ) -> Result<HeadInsert, NodeError> {
+        let inner = Arc::clone(&self.inner);
+        self.on_node(async move { inner.add_membership_op_at_head(expected, op) })
             .await?
     }
 

@@ -3,7 +3,7 @@ package ca.oculair.baken.data.agenteditor
 import ca.oculair.baken.data.voice.core.VoiceCore
 
 /** What the agent editor refuses to save, by field, in words the page shows under the field. */
-object AgentEditorValidation {
+internal object AgentEditorValidation {
     const val NAME_REQUIRED = "Give the agent a name."
     const val MODEL_REQUIRED = "Pick a model."
     const val CONTEXT_LIMIT_NUMBER = "Enter the context limit as a whole number of tokens."

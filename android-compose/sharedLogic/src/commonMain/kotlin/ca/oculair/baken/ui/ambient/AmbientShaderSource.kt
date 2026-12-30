@@ -117,6 +117,10 @@ private const val AURORA_BODY: String =
     """
 half4 ambientColor(float2 fragCoord) {
     float2 uv = fragCoord / max(uSize, float2(1.0, 1.0));
+    // Above both currents (max lift 0.12, back reach 0.35), glowOver is black with zero alpha.
+    // Preserve the same dither without evaluating the five moving fields across the whole pane.
+    float backStart = uBandTop - 0.35 * (uBandPeak - uBandTop);
+    if (uv.y < backStart) return half4(0.0, 0.0, 0.0, max(dither(fragCoord), 0.0));
     float aspect = uSize.x / max(uSize.y, 1.0);
     float2 p = float2((uv.x - 0.5) * aspect, uv.y);
     // Stream energy scales amplitude only, never rate: a live signal on the rate both
@@ -189,7 +193,7 @@ half4 ambientColor(float2 fragCoord) {
     float backY = 0.99 + 0.02 * sin(TAU * 3.0 * F * t + uv.x * 2.1);
     float backD = (uv.y - backY) * 2.6;
     float back = exp(-backD * backD) * (0.6 + 0.4 * sin(TAU * (uv.x * 0.8 - 3.0 * F * t)));
-    float backReach = smoothstep(uBandTop - 0.35 * (uBandPeak - uBandTop), uBandPeak, uv.y);
+    float backReach = smoothstep(backStart, uBandPeak, uv.y);
     float backA = clamp(back * backReach * 0.05 * uEnvelope * uColor.a, 0.0, 0.3);
     float3 backRgb = mix(uColor.rgb, palB(0.5 + uv.x * 0.2 - 3.0 * F * t), 0.25) * 0.85;
     float4 layered = glowOver(rgb, alpha, backRgb, backA);

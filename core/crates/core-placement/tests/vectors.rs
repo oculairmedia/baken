@@ -72,6 +72,17 @@ fn vote(voter: u8, epoch: Epoch, parent: Pos) -> SignedVote {
     .expect("sign")
 }
 
+fn move_id() -> core_placement::wire::MoveId {
+    core_placement::wire::MoveId {
+        log_id: log(),
+        proposed: Epoch {
+            n: 2,
+            claimant: node(2),
+        },
+        attempt: 1,
+    }
+}
+
 fn messages() -> Vec<(&'static str, PlaceMessage)> {
     let e1 = Epoch {
         n: 1,
@@ -92,6 +103,8 @@ fn messages() -> Vec<(&'static str, PlaceMessage)> {
         (
             "prepare",
             PlaceMessage::Prepare {
+                probe: false,
+                attempt: 1,
                 log_id: log(),
                 from: e1,
                 proposed: e2,
@@ -102,12 +115,14 @@ fn messages() -> Vec<(&'static str, PlaceMessage)> {
         (
             "prepared",
             PlaceMessage::Prepared {
+                id: move_id(),
                 complete: pos(41, 0x41),
             },
         ),
         (
             "refused",
             PlaceMessage::Refused {
+                id: move_id(),
                 reason: "missing_profiles".into(),
                 detail: Vec::new(),
             },
@@ -115,6 +130,7 @@ fn messages() -> Vec<(&'static str, PlaceMessage)> {
         (
             "refused_with_detail",
             PlaceMessage::Refused {
+                id: move_id(),
                 reason: "path_conflicts".into(),
                 detail: vec!["a".into(), "b".into()],
             },
@@ -130,12 +146,14 @@ fn verification_messages() -> Vec<(&'static str, PlaceMessage)> {
         (
             "verified",
             PlaceMessage::Verified {
+                id: move_id(),
                 checkpoint: pos(42, 0x42),
             },
         ),
         (
             "verify_failed",
             PlaceMessage::VerifyFailed {
+                id: move_id(),
                 diffs: vec![
                     (
                         "memory/system/persona.md".into(),
@@ -150,12 +168,14 @@ fn verification_messages() -> Vec<(&'static str, PlaceMessage)> {
         (
             "commit",
             PlaceMessage::Commit {
+                id: move_id(),
                 seal: vec![0x77; SIGNED_LEN],
             },
         ),
         (
             "abort",
             PlaceMessage::Abort {
+                id: move_id(),
                 reason: "quiesce_timeout".into(),
             },
         ),
@@ -216,6 +236,32 @@ fn claim_messages(e1: Epoch, e2: Epoch) -> Vec<(&'static str, PlaceMessage)> {
                 nonce: 7,
                 reason: "missing_profiles".into(),
                 detail: vec!["profile/default".into()],
+            },
+        ),
+    ]
+    .into_iter()
+    .chain(drain_messages())
+    .collect()
+}
+
+fn drain_messages() -> [(&'static str, PlaceMessage); 2] {
+    [
+        (
+            "drain_request",
+            PlaceMessage::DrainRequest {
+                nonce: 7,
+                set: true,
+            },
+        ),
+        (
+            "drain_statement",
+            PlaceMessage::DrainStatement {
+                nonce: 7,
+                held: 0,
+                open: 1,
+                unresolved: 2,
+                membership_head: [0x44; 32],
+                gate_epoch: 3,
             },
         ),
     ]
@@ -466,6 +512,7 @@ fn refusal_detail_preserves_the_first_64_entries_and_counts_the_rest() {
     assert_eq!(&detail[..64], &paths[..64]);
     assert_eq!(&detail[64..], &["…+6"]);
     let reply = PlaceMessage::Refused {
+        id: move_id(),
         reason: refusal.code().to_owned(),
         detail,
     };

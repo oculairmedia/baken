@@ -26,6 +26,11 @@ class AppServerRuntimeEventMapperLiveStatusTest {
     private val mapper = AppServerRuntimeEventMapper()
 
     @Test
+    fun blankLoopStatusUsesTheUnrecognizedFallback() {
+        assertEquals(LoopPhase.Unknown, LoopPhase.fromWire(""))
+    }
+
+    @Test
     fun everyLoopStatusMapsToItsPhase() {
         val expected = mapOf(
             "SENDING_API_REQUEST" to LoopPhase.SendingRequest,
@@ -36,7 +41,8 @@ class AppServerRuntimeEventMapperLiveStatusTest {
             "EXECUTING_COMMAND" to LoopPhase.ExecutingCommand,
             "WAITING_ON_APPROVAL" to LoopPhase.WaitingOnApproval,
             "WAITING_ON_INPUT" to LoopPhase.WaitingOnInput,
-            "SOMETHING_NEW_IN_0_40" to LoopPhase.Unknown,
+            "NEW_PHASE" to LoopPhase.Unknown,
+            "UNKNOWN" to LoopPhase.Indeterminate,
         )
         expected.forEach { (status, phase) ->
             val payloads = map(loopStatus(status, activeRunIds = emptyList()))

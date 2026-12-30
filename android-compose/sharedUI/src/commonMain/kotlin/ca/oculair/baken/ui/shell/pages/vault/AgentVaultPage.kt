@@ -75,7 +75,7 @@ data class AgentVaultPageOptions(
 )
 
 /** Test tags for the shared vault page. */
-object AgentVaultPageTags {
+internal object AgentVaultPageTags {
     const val PAGE = "vault_page"
     const val ADD = "vault_add"
     const val REFRESH = "vault_refresh"
@@ -117,7 +117,8 @@ private fun WideVaultLayout(page: AgentVaultPageScope) {
         }
         page.state.draft?.let { draft ->
             VerticalDivider()
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(LettaDimens.Pane.sidePanelWidth).fillMaxHeight()) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.width(LettaDimens.Pane.sidePanelWidth).fillMaxHeight()) {
                 SecretEditor(draft, page)
             }
         }
@@ -205,7 +206,8 @@ private fun VaultMessage(message: String, modifier: Modifier, actions: @Composab
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
     ) {
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(message, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         actions()
     }
 }

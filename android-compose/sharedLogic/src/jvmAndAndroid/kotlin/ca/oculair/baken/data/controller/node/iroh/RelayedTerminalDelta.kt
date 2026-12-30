@@ -55,10 +55,7 @@ internal fun TurnInputAcknowledgementListener.confirmedTerminalDelta(payload: Ru
     when (val frame = terminalFor(payload)) {
         is AppServerInboundFrame.StreamDelta ->
             (frame.delta as? JsonObject)?.takeUnless { it.wireString("message_type") == STOP_REASON }
-        is AppServerInboundFrame.TurnFinished -> terminalDelta(STOP_REASON, frame.runId?.takeIf { it.isNotBlank() }?.let(::RunId)) {
-            put(STOP_REASON, frame.stopReason)
-            frame.error?.let { put("message", it) }
-        }
+        is AppServerInboundFrame.TurnFinished -> frame.journalTerminalDelta()
         else -> confirmedAbort?.let { run -> terminalDelta(STOP_REASON, run) { put(STOP_REASON, "cancelled") } }
     }
 
@@ -79,3 +76,9 @@ private fun terminalDelta(type: String, runId: RunId?, fields: JsonObjectBuilder
     }
 
 private fun JsonObject.wireString(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+internal fun AppServerInboundFrame.TurnFinished.journalTerminalDelta(): JsonObject =
+    terminalDelta(STOP_REASON, runId?.takeIf { it.isNotBlank() }?.let(::RunId)) {
+        put(STOP_REASON, stopReason)
+        error?.let { put("message", it) }
+    }

@@ -7,10 +7,11 @@ import ca.oculair.baken.data.timeline.snapshot.toConfirmedTimelineEvent
 import ca.oculair.baken.data.timeline.snapshot.toStoredTimelineEvent
 import ca.oculair.baken.data.timeline.snapshot.toStoredTimelineEventWithImageBodies
 import ca.oculair.baken.data.timeline.snapshot.TimelineImageBodyWriter
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 
 /** Retry the same page/frame after resolving this condition; the transaction has not committed. */
-class TimelineMergeUnavailable(val identity: TimelineMessageId, val reason: String) :
+internal class TimelineMergeUnavailable(val identity: TimelineMessageId, val reason: String) :
     IllegalStateException("Canonical merge unavailable for ${identity.value}: $reason")
 
 /** Exact terminal ownership and stable indexed positions, with no history-wide materialization. */
@@ -45,7 +46,7 @@ class TimelineExactCanonicalWriter(
                 timelineInstantDurationMillis(parseTimelineInstant("1970-01-01T00:00:00Z"), it)
             } ?: 0, record.identity,
         )
-        val bytes = TimelineSnapshotCodec.json.encodeToString(ca.oculair.baken.data.model.LettaMessage.serializer(), record.message).encodeToByteArray()
+        val bytes = encoded(ca.oculair.baken.data.model.LettaMessage.serializer(), record.message)
         // Replaying the row the ledger already holds is not a change (letta-mobile-bglj6.1.12).
         if (located != null && transaction.holdsIdentical(record.identity, key, bytes)) return false
         transaction.put(TimelineStoredRecord(key, TIMELINE_OPAQUE_MESSAGE_CONTENT_TYPE, bytes))
@@ -69,7 +70,11 @@ class TimelineExactCanonicalWriter(
     }
 
     /** True when the row stored under [key] already carries exactly [bytes]. */
-    private suspend fun TimelineStoreTransaction.holdsIdentical(identity: TimelineMessageId, key: TimelinePageKey, bytes: ByteArray): Boolean {
+    private suspend fun TimelineStoreTransaction.holdsIdentical(
+        identity: TimelineMessageId,
+        key: TimelinePageKey,
+        bytes: ByteArray
+    ): Boolean {
         val stored = metadata(TimelineReadPosition.Around(key), 1).rows.singleOrNull { it.key == key } ?: return false
         if (stored.body.encodedBytes != bytes.size.toLong() || stored.body.encodedBytes > maxHistoricalBytes) return false
         return readHistoricalBody(identity, stored.body).contentEquals(bytes)
@@ -85,9 +90,7 @@ class TimelineExactCanonicalWriter(
         if (owner == null) {
             // A return may lead its call across a page boundary. Keep its exact wire body so
             // the later owner merge can fold it instead of leaving a completed standalone row.
-            val deferred = TimelineSnapshotCodec.json.encodeToString(
-                DeferredToolReturn.serializer(), DeferredToolReturn(returned),
-            ).encodeToByteArray()
+            val deferred = encoded(DeferredToolReturn.serializer(), DeferredToolReturn(returned))
             if (deferred.size > DEFERRED_RETURN_MAX_BYTES) {
                 throw TimelineMergeUnavailable(TimelineMessageId(returned.id), "deferred_tool_return_budget")
             }
@@ -157,7 +160,7 @@ class TimelineExactCanonicalWriter(
             when (val decision = mergeOwnedTerminal(scope, owner, incoming, maxHistoricalBytes.toLong(),
                 TerminalHistoricalBodyReader { _, _, _ -> historical })) {
                 is TerminalEvidenceDecision.Changed -> decision.event
-                TerminalEvidenceDecision.Unchanged -> historical ?: throw TimelineMergeUnavailable(identity, "missing_terminal_body_for_index")
+                TerminalEvidenceDecision.Unchanged -> historical ?: missingTerminalBody(identity)
                 is TerminalEvidenceDecision.Unavailable -> throw TimelineMergeUnavailable(identity, decision.reason)
             }
         } else historical?.let {
@@ -214,13 +217,13 @@ class TimelineExactCanonicalWriter(
                 oldAttachment.byteSize == attachment.byteSize
             ) oldAttachment.copy(toolCallId = attachment.toolCallId) else attachment
         })
-        val bytes = TimelineSnapshotCodec.json.encodeToString(StoredTimelineEvent.serializer(), retained).encodeToByteArray()
+        val bytes = encoded(StoredTimelineEvent.serializer(), retained)
         if (historicalBytes != null && bytes.contentEquals(historicalBytes)) return indexed
         if (canonical.otid.isNotBlank()) transaction.putEvidence("identity/otid/${canonical.otid}", identity.value.encodeToByteArray())
         transaction.put(TimelineStoredRecord(key, TIMELINE_EVENT_CONTENT_TYPE, bytes))
         if (merged.messageType == TimelineMessageType.ASSISTANT) {
             val evidence = TerminalOwnershipEvidence.checkpoint(scope, canonical)
-            transaction.putEvidence(ownerKey, TimelineSnapshotCodec.json.encodeToString(TerminalOwnershipEvidence.serializer(), evidence).encodeToByteArray())
+            transaction.putEvidence(ownerKey, encoded(TerminalOwnershipEvidence.serializer(), evidence))
         }
         return true
     }
@@ -345,3 +348,10 @@ class TimelineExactCanonicalWriter(
         return TimelineMessageId(alias ?: serverId)
     }
 }
+
+private fun missingTerminalBody(identity: TimelineMessageId): Nothing =
+    throw TimelineMergeUnavailable(identity, "missing_terminal_body_for_index")
+
+/** [value] as the stored JSON bytes of the snapshot codec. */
+private fun <T> encoded(serializer: KSerializer<T>, value: T): ByteArray =
+    TimelineSnapshotCodec.json.encodeToString(serializer, value).encodeToByteArray()

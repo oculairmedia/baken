@@ -22,16 +22,16 @@ import kotlinx.datetime.toLocalDateTime
  */
 
 /** Number of trailing days the fleet-wide activity series covers. */
-const val FLEET_ACTIVITY_DAYS: Int = 14
+private const val FLEET_ACTIVITY_DAYS: Int = 14
 
 /**
  * Number of trailing hours the per-agent row series covers. At hour granularity each bar is one
  * conversation update, so a row reads as an event strip instead of a fake trend.
  */
-const val FLEET_ACTIVITY_HOURS: Int = 48
+private const val FLEET_ACTIVITY_HOURS: Int = 48
 
 /** Rows shown in the recent-conversations list before it stops. */
-const val FLEET_RECENT_LIMIT: Int = 12
+private const val FLEET_RECENT_LIMIT: Int = 12
 
 /** One conversation as the host knows it - the only input the fleet model needs from a chat list. */
 @Immutable
@@ -109,7 +109,7 @@ val FleetSummary.conversationsLabel: String
     get() = if (conversationsTruncated) "$totalConversations+" else totalConversations.toString()
 
 /** Run state is spelled out by the RUNNING NOW tile, so the subtitle keeps to the two counts. */
-val FleetSummary.subtitle: String
+internal val FleetSummary.subtitle: String
     get() = "$agentsLabel agents · $conversationsLabel conversations"
 
 /** Everything the fleet half of the Home page renders. */
@@ -119,6 +119,7 @@ data class FleetOverview(
     val agents: List<FleetAgentStat> = emptyList(),
     /** Fleet-wide conversations, newest first. */
     val recent: List<FleetRecentConversation> = emptyList(),
+    val conversationTitles: Map<String, String> = emptyMap(),
 )
 
 /** User-selectable sort criteria for the fleet table. */
@@ -139,7 +140,7 @@ data class FleetSort(
  * Header-click semantics: clicking the active column flips direction, clicking a different column
  * adopts that column's natural direction (names read A-Z, counts and recency biggest/newest first).
  */
-fun FleetSort.toggled(next: FleetSortKey): FleetSort =
+internal fun FleetSort.toggled(next: FleetSortKey): FleetSort =
     if (next == key) copy(descending = !descending) else FleetSort(next, next.defaultDescending())
 
 private fun FleetSortKey.defaultDescending(): Boolean = when (this) {
@@ -207,6 +208,7 @@ fun buildFleetOverview(params: FleetOverviewParams): FleetOverview {
         window.agentStat(agentId, rosterById[agentId], conversationsByAgent[agentId].orEmpty())
     }
     return FleetOverview(
+        conversationTitles = conversations.associate { it.id to it.title },
         summary = fleetSummary(agents, conversations.size, window, params),
         agents = agents,
         recent = buildRecentConversations(
@@ -301,7 +303,7 @@ private fun buildRecentConversations(
             conversationId = conversation.id,
             agentId = conversation.agentId,
             agentName = conversation.agentId?.let(nameByAgentId::get) ?: conversation.agentName.ifBlank { DisplayNames.PRODUCT },
-            title = conversation.title,
+            title = conversation.title.ifBlank { UNTITLED_CONVERSATION },
             preview = conversation.preview.trim().takeUnless { it.equals("Loaded from backend", ignoreCase = true) }.orEmpty(),
             updatedAt = parseConversationInstant(conversation.updatedAtLabel),
             updatedAtLabel = conversation.updatedAtLabel,
@@ -322,7 +324,7 @@ private const val QUEUED_LABEL = "Queued"
  * otherwise the fleet's most recent. Null means "nothing to send into yet" and the caller stages
  * the text in the composer instead.
  */
-fun preferredComposerConversationId(conversations: List<FleetConversation>, preferredAgentId: String?): String? {
+internal fun preferredComposerConversationId(conversations: List<FleetConversation>, preferredAgentId: String?): String? {
     fun newest(list: List<FleetConversation>): String? = list.maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
     val focused = preferredAgentId?.let { id -> newest(conversations.filter { it.agentId == id }) }
     return focused ?: newest(conversations)
@@ -332,7 +334,7 @@ fun preferredComposerConversationId(conversations: List<FleetConversation>, pref
  * The fleet model's view of a backend [Conversation] (hosts that list conversations straight from
  * the backend, like Android). Hidden (subagent / background) conversations map to null.
  */
-fun Conversation.toFleetConversation(): FleetConversation? = if (hidden == true) {
+internal fun Conversation.toFleetConversation(): FleetConversation? = if (hidden == true) {
     null
 } else {
     toFleetConversationRow()
@@ -354,7 +356,7 @@ private fun Conversation.toFleetConversationRow(): FleetConversation = FleetConv
     updatedAtLabel = lastMessageAt ?: updatedAt ?: createdAt.orEmpty(),
 )
 
-private const val UNTITLED_CONVERSATION = "Untitled conversation"
+const val UNTITLED_CONVERSATION = "Untitled conversation"
 
 /** ISO-8601 conversation timestamps parse; sentinel labels ("Queued") carry no date and give null. */
 fun parseConversationInstant(label: String): Instant? = runCatching { Instant.parse(label) }.getOrNull()

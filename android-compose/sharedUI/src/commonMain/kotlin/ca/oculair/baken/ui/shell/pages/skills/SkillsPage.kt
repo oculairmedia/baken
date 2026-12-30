@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
  * rises as a bottom sheet.
  */
 @Composable
-fun SkillsPage(
+internal fun SkillsPage(
     state: SkillsPageState,
     actions: SkillsPageActions,
     modifier: Modifier = Modifier,
@@ -94,11 +94,11 @@ fun SkillsPage(
 }
 
 /** Which section the page opens on; [Tools] is the standalone Tools route. */
-enum class SkillsPageSection(val label: String) { Skills("Skills"), Tools("Tools") }
+internal enum class SkillsPageSection(val label: String) { Skills("Skills"), Tools("Tools") }
 
 /** Everything the page shows: the skills catalog, the tool library and the agent they belong to. */
 @Immutable
-data class SkillsPageState(
+internal data class SkillsPageState(
     val skills: List<Skill> = emptyList(),
     val installedSkillNames: Set<String> = emptySet(),
     val skillsLoading: Boolean = false,
@@ -120,7 +120,7 @@ data class SkillsPageState(
  * host: letta-code tools are code-defined).
  */
 @Immutable
-data class SkillsPageActions(
+internal data class SkillsPageActions(
     val onRefreshSkills: () -> Unit = {},
     val onInstallSkill: (String) -> Unit = {},
     val onUninstallSkill: (String) -> Unit = {},
@@ -139,7 +139,7 @@ data class SkillsPageActions(
  * host's own search field and refresh action (the same catalog-header slots as Channels).
  */
 @Immutable
-data class SkillsPageOptions(
+internal data class SkillsPageOptions(
     val showTitle: Boolean = true,
     val touch: Boolean = false,
     val initialSection: SkillsPageSection = SkillsPageSection.Skills,
@@ -147,7 +147,7 @@ data class SkillsPageOptions(
 )
 
 /** Test tags for the shared Skills page. */
-object SkillsPageTags {
+internal object SkillsPageTags {
     const val PAGE = "skills_page"
     const val LIST = "skills_list"
     const val SEARCH = "skills_search"

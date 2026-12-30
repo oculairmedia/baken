@@ -84,7 +84,7 @@ class SharedNavDrawerBindingTest {
         vm.deleteConversation(ConversationId("c2"), AgentId("agent-1"))
         advanceUntilIdle()
         assertEquals(ShellArchiveFilter.Archived, vm.archiveFilter.value)
-        coVerify { conversations.setConversationArchived("c1", "agent-1", true) }
+        coVerify { conversations.setConversationArchived(ConversationId("c1"), AgentId("agent-1"), true) }
         coVerify { conversations.deleteConversation(ConversationId("c2"), AgentId("agent-1")) }
     }
 

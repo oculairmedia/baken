@@ -66,6 +66,10 @@ class SelectedRuntimeBindingTest {
             every { backendId } returns ca.oculair.baken.runtime.BackendId("backend")
         }
         every { graph.scope } returns backgroundScope
+        val stops = ca.oculair.baken.data.transport.appserver.stop.SessionChatStops(
+            ca.oculair.baken.data.transport.api.NoOpChannelTransport(), backgroundScope,
+        )
+        every { graph.chatStops } returns stops
         every { graph.capturedConfig } returns mockk(relaxed = true)
         val factory = mockk<AndroidCanonicalTimelineRuntimeFactory>()
         val runtime = mockk<AndroidCanonicalTimelineRuntime>(relaxed = true)
@@ -86,13 +90,14 @@ class SelectedRuntimeBindingTest {
         val presentation = first.open(conversation.value, null, backgroundScope)
         val owner = checkNotNull(presentation.activeTurnCoordinator)
         assertEquals(ca.oculair.baken.data.presence.ActiveTurnPhase.Thinking, owner.state.value.phase)
-        assertNotNull(presentation.abortActiveTurn)
+        assertSame(stops.owner(agent, conversation), presentation.chatStop)
         first.retire()
         assertEquals(ca.oculair.baken.data.presence.ActiveTurnPhase.Thinking, owner.state.value.phase)
         status = "completed" // Terminal occurs between the old and new presentation observers.
         val second = CapturedSelectedChatRuntime(graph, agent, factory, settings, turns)
         val recreated = second.open(conversation.value, null, backgroundScope)
         assertSame(owner, recreated.activeTurnCoordinator)
+        assertSame(presentation.chatStop, recreated.chatStop)
         assertEquals(ca.oculair.baken.data.presence.ActiveTurnPhase.Idle, owner.state.value.phase)
         second.retire()
         turns.close()

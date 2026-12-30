@@ -6,7 +6,7 @@ import ca.oculair.baken.data.timeline.TimelineMessageType
 import ca.oculair.baken.data.timeline.snapshot.toConfirmedTimelineEvent
 import ca.oculair.baken.data.timeline.snapshot.toStoredTimelineEvent
 import ca.oculair.baken.data.timeline.toTimelineEvent
-import ca.oculair.baken.data.transport.appserver.decodeAppServerMessageList
+import ca.oculair.baken.data.model.decodeAppServerMessageList
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals

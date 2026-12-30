@@ -50,7 +50,7 @@ import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.theme.LettaDimens
 
 /** The sub-pages of Providers, in navigation order. */
-enum class ProviderSettingsPage(val label: String) {
+internal enum class ProviderSettingsPage(val label: String) {
     ACCOUNTS(ModelControlStrings.PAGE_ACCOUNTS),
     API_KEYS(ModelControlStrings.PAGE_API_KEYS),
     ENDPOINTS(ModelControlStrings.PAGE_ENDPOINTS),
@@ -64,7 +64,7 @@ enum class ProviderSettingsPage(val label: String) {
  * first, and the [services] binding (null while the host keeps no service credentials, which hides
  * the Services page).
  */
-class ProviderSettingsPages(
+internal class ProviderSettingsPages(
     val initial: ProviderSettingsPage = ProviderSettingsPage.ACCOUNTS,
     val services: ServiceCredentialsBinding? = null,
 )
@@ -73,7 +73,7 @@ class ProviderSettingsPages(
  * Callbacks of [ProviderSettingsPane]: the management ones, the sign-in
  * (in-app, or the terminal steps with "Check again") and endpoint edit.
  */
-data class ProviderSettingsActions(
+internal data class ProviderSettingsActions(
     val management: ProviderManagementActions,
     val onOpenSignIn: (ConnectableProvider) -> Unit,
     val onCheckSignIn: () -> Unit,
@@ -93,7 +93,7 @@ data class ProviderSettingsActions(
     }
 }
 
-object ProviderSettingsTags {
+internal object ProviderSettingsTags {
     const val PANE = "provider_settings"
     const val NAV_PREFIX = "provider_settings_nav_"
     const val REFRESH = "provider_settings_refresh"
@@ -116,7 +116,7 @@ object ProviderSettingsTags {
  * that keeps service credentials); a selected page that is not offered falls back to Accounts.
  */
 @Composable
-fun ProviderSettingsPane(
+internal fun ProviderSettingsPane(
     state: ProviderManagementState,
     actions: ProviderSettingsActions,
     modifier: Modifier = Modifier,

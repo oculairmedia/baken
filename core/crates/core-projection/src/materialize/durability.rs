@@ -127,6 +127,9 @@ pub(super) fn sync(path: &Path) -> io::Result<()> {
         .sync_all()
 }
 
+mod kept;
+pub(super) use kept::sync_kept;
+
 #[derive(Default)]
 pub(super) struct Barrier {
     directories: BTreeSet<(usize, PathBuf)>,
@@ -547,4 +550,6 @@ mod tests {
         );
         fs::set_permissions(target, original).expect("allow cleanup");
     }
+
+    mod preserving;
 }

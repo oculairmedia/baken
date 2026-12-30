@@ -1,12 +1,11 @@
 package ca.oculair.baken.data.chat.send
 
+import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.transport.WsChatBridge
-import ca.oculair.baken.data.transport.api.TurnStopOutcome
 import ca.oculair.baken.util.Telemetry
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -35,6 +34,10 @@ class ChatSendQueueControls internal constructor(
     /** Aborts the running turn and runs [id] next, ahead of anything queued before it. */
     fun sendNow(id: QueuedSendId): Job = scope.launch { driver.sendNow(id) }
 
+    /** Pauses before the Stop request; invoke the result with false only for a definite refusal. */
+    suspend fun holdForStop(conversationId: QueueConversationId): suspend (Boolean) -> Unit =
+        driver.holdForStop(conversationId)
+
     /** Releases a queue a Stop (or a disconnect) paused. */
     fun resume(conversationId: QueueConversationId): Job = scope.launch { driver.resume(conversationId) }
 }
@@ -44,13 +47,18 @@ internal class CoordinatorQueueTurns(
     private val lock: Mutex,
     private val bridge: WsChatBridge,
     private val dispatchSend: suspend (QueuedChatSend, Boolean) -> Boolean,
+    private val stopReply: suspend (QueueConversationId) -> RunningReplyStop,
+    private val onSteerRefused: (QueueConversationId) -> Unit,
 ) : QueuedSendTurns {
     override suspend fun <T> serialized(block: suspend () -> T): T = lock.withLock { block() }
 
     override fun hasActiveTurn(conversationId: QueueConversationId): Boolean =
         bridge.hasActiveChatTurn(conversationId.value)
 
-    override fun abortTurn(conversationId: QueueConversationId): Deferred<TurnStopOutcome>? = bridge.cancel(conversationId.value)
+
+    override suspend fun stopRunningReply(conversationId: QueueConversationId) = stopReply(conversationId)
+
+    override fun steerRefused(conversationId: QueueConversationId) = onSteerRefused(conversationId)
 
     override suspend fun dispatch(item: QueuedChatSend, clearComposer: Boolean): Boolean = dispatchSend(item, clearComposer)
 

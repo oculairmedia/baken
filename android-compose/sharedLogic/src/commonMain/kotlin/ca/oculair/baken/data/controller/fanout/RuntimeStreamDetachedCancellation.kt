@@ -8,7 +8,7 @@ import kotlinx.coroutines.CancellationException
  * redial, wrapper restart). A turn collector that sees it knows the session was lost, not that the
  * turn was cancelled, and ends the turn with a terminal of its own.
  */
-open class RuntimeStreamDetachedCancellation(
+internal open class RuntimeStreamDetachedCancellation(
     message: String = "AppServerRuntimeEventRouter detached",
 ) : CancellationException(message)
 
@@ -20,7 +20,7 @@ open class RuntimeStreamDetachedCancellation(
  * [RuntimeStreamDetachedCancellation]: the server-side run is untouched, but this client lost
  * frames of it and must end its turn / resync rather than keep going on a gapped stream.
  */
-class RuntimeSubscriberOverflowCancellation(
+internal class RuntimeSubscriberOverflowCancellation(
     val subscriberId: String,
     val agentId: String,
     val conversationId: String,
@@ -32,11 +32,11 @@ class RuntimeSubscriberOverflowCancellation(
 )
 
 /** Whether this throwable, or one of its causes, is a [RuntimeSubscriberOverflowCancellation]. */
-fun Throwable.isRuntimeSubscriberOverflow(): Boolean =
+internal fun Throwable.isRuntimeSubscriberOverflow(): Boolean =
     generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is RuntimeSubscriberOverflowCancellation }
 
 /** Whether this throwable, or one of its causes, is a [RuntimeStreamDetachedCancellation]. */
-fun Throwable.isRuntimeStreamDetached(): Boolean =
+internal fun Throwable.isRuntimeStreamDetached(): Boolean =
     generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is RuntimeStreamDetachedCancellation }
 
 private const val MAX_CAUSE_DEPTH = 8

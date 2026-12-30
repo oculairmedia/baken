@@ -47,16 +47,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,14 +74,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.X
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.chat_surface_collapsed_reply
 import ca.oculair.baken.sharedui.resources.chat_surface_collapsed_reply_unnamed
@@ -90,14 +88,18 @@ import ca.oculair.baken.sharedui.resources.chat_surface_docked_reply_dismiss
 import ca.oculair.baken.sharedui.resources.chat_surface_docked_reply_expand
 import ca.oculair.baken.sharedui.resources.chat_surface_head
 import ca.oculair.baken.sharedui.resources.chat_surface_head_agent
+import ca.oculair.baken.sharedui.resources.composer_stopping
 import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
+import ca.oculair.baken.ui.chat.surface.composer.CompanionSeatAnchor
+import ca.oculair.baken.ui.chat.surface.composer.LocalCompanionSeatAnchors
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.ActionSeat
+import ca.oculair.baken.ui.components.foundation.LettaClickTarget
+import ca.oculair.baken.ui.components.foundation.lettaClickable
 import ca.oculair.baken.ui.components.gesture.SwipeAwayExit
 import ca.oculair.baken.ui.components.gesture.SwipeAwayRelease
 import ca.oculair.baken.ui.components.gesture.SwipeAwaySpec
 import ca.oculair.baken.ui.components.gesture.SwipeAwayThreshold
 import ca.oculair.baken.ui.components.gesture.swipeAway
-import ca.oculair.baken.ui.chat.surface.composer.CompanionSeatAnchor
-import ca.oculair.baken.ui.chat.surface.composer.LocalCompanionSeatAnchors
 import ca.oculair.baken.ui.mascot.AgentAvatar
 import ca.oculair.baken.ui.mascot.mascotAvailable
 import ca.oculair.baken.ui.theme.ChatHeadDimens
@@ -108,11 +110,12 @@ import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
 import ca.oculair.baken.ui.theme.headAnchoredShape
+import ca.oculair.baken.ui.theme.shape.barCorners
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import ca.oculair.baken.ui.components.foundation.LettaClickTarget
-import ca.oculair.baken.ui.components.foundation.lettaClickable
 
 /*
  * letta-mobile-bglj6.1.9: the Touch canvas mode. No panel: a flush chat bar pinned to the bottom of
@@ -187,9 +190,9 @@ internal fun TouchDockLayer(
                     if (f <= 0f) return@drawBehind
                     val top = (size.height - bar.heightPx) * (1f - f)
                     // The bar's rounded top, squaring off as it reaches the page's top edge.
-                    val corner = CornerRadius(TouchComposerDimens.restingCorner.toPx() * (1f - f))
-                    val surface = RoundRect(Rect(0f, top, size.width, size.height), topLeft = corner, topRight = corner)
-                    drawPath(Path().apply { addRoundRect(surface) }, lerp(from, to, f))
+                    val corner = TouchComposerDimens.corner.toPx() * (1f - f)
+                    val surface = barCorners(Size(size.width, size.height - top), corner, foot = 0f)
+                    translate(top = top) { drawPath(Path().apply { addRoundRect(surface) }, lerp(from, to, f)) }
                 },
             )
         }
@@ -249,7 +252,7 @@ private fun TouchChatHead(content: TouchHeadContent) {
     var dismissedTurn by rememberSaveable { mutableStateOf<String?>(null) }
     var hidden by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(turn.turnKey) { hidden = false }
-    val hasReply = turn.hasReply && turn.dismissKey != dismissedTurn
+    val hasReply = hasPopupContent(turn, bubble?.stop) && turn.dismissKey != dismissedTurn
     // A question waiting in the input tray outranks the reply: the popup steps aside rather than
     // sit under the tray, and comes back once it is answered. The open card says it all itself.
     val popupShown = hasReply && !hidden && !content.inputPending && bubble?.state?.expanded != true
@@ -265,7 +268,7 @@ private fun TouchChatHead(content: TouchHeadContent) {
                 turn,
                 visible = popupShown,
                 dismiss = { dismissedTurn = turn.dismissKey },
-                stop = bubble?.onStop.takeIf { turn.busy },
+                stop = bubble?.stop,
             ),
             content = content,
             placement = PopupPlacement(lane, right, position),
@@ -278,6 +281,10 @@ private fun TouchChatHead(content: TouchHeadContent) {
         )
         if (turn.busy && !turn.hasReply) ThinkingAnnouncement(content.agentName)
     }
+}
+
+private fun hasPopupContent(turn: CollapsedTurn, stop: ChatStop?): Boolean {
+    return turn.hasReply || stop is ChatStop.Offered || stop == ChatStop.Stopping
 }
 
 /**
@@ -313,7 +320,10 @@ internal class HeadLane(val widthDp: Float, val heightDp: Float) {
     val leftX: Float = margin
     val rightX: Float = (widthDp - margin - size).coerceAtLeast(margin)
 
-    fun rest(right: Boolean, lane: Float): Offset = Offset(if (right) rightX else leftX, top + (bottom - top) * lane.coerceIn(0f, 1f))
+    fun rest(right: Boolean, lane: Float): Offset {
+        val x = if (right) rightX else leftX
+        return Offset(x, top + (bottom - top) * lane.coerceIn(0f, 1f))
+    }
 
     /** The nearer side and the lane fraction for a head whose top-left is at [at]. */
     fun snap(at: Offset): Pair<Boolean, Float> {
@@ -409,7 +419,9 @@ private fun ChatHead(content: TouchHeadContent, place: HeadPlace, onTap: () -> U
 @Immutable
 private class PopupPlacement(val lane: HeadLane, val headOnRight: Boolean, val head: () -> Offset) {
     /** High on the screen the popup opens downward from the head; elsewhere upward from it. */
-    fun opensBelow(): Boolean = head().y + lane.size / 2f < lane.heightDp / 2f
+    fun opensBelow(): Boolean {
+        return head().y + lane.size / 2f < lane.heightDp / 2f
+    }
 
     /** Widest the popup grows, in dp: the screen less its margins, a share of it, and a fixed cap. */
     val maxWidthDp: Float = minOf(
@@ -454,9 +466,11 @@ private fun HeadPopup(reply: PopupTurn, content: TouchHeadContent, placement: Po
     val below by remember(placement) { derivedStateOf { placement.opensBelow() } }
     val style = PopupCardStyle(placement, below, ChatRowMotion(LocalReducedMotion.current))
     val origin = TransformOrigin(if (placement.headOnRight) 1f else 0f, if (below) 0f else 1f)
-    Box(popupLayout(style)) {
-        AnimatedVisibility(visible = reply.visible, enter = style.motion.popEnter(origin), exit = style.motion.popExit(origin)) {
-            PopupCard(reply, content, style)
+    ActionSeat {
+        Box(popupLayout(style)) {
+            AnimatedVisibility(visible = reply.visible, enter = style.motion.popEnter(origin), exit = style.motion.popExit(origin)) {
+                PopupCard(reply, content, style)
+            }
         }
     }
 }
@@ -466,7 +480,7 @@ private fun HeadPopup(reply: PopupTurn, content: TouchHeadContent, placement: Po
  * the turn runs in the canvas bubble, how it is stopped.
  */
 @Immutable
-private class PopupTurn(val turn: CollapsedTurn, val visible: Boolean, val dismiss: () -> Unit, val stop: (() -> Unit)? = null)
+private class PopupTurn(val turn: CollapsedTurn, val visible: Boolean, val dismiss: () -> Unit, val stop: ChatStop? = null)
 
 /**
  * Lays the popup out over the head: as wide as it needs up to [PopupPlacement.maxWidthDp], its
@@ -546,7 +560,11 @@ private fun popupAnnouncement(turn: CollapsedTurn, agentName: String, working: S
 private fun PopupReply(reply: PopupTurn, content: TouchHeadContent, placement: PopupPlacement) {
     val turn = reply.turn
     val openLabel = stringResource(Res.string.chat_surface_docked_reply_expand)
-    val working = if (turn.working) collapsedWorkingLabel(turn) else null
+    val working = when {
+        reply.stop == ChatStop.Stopping -> stringResource(Res.string.composer_stopping)
+        turn.working -> collapsedWorkingLabel(turn)
+        else -> null
+    }
     val announcement = popupAnnouncement(turn, content.agentName, working)
     val onOpen = content.openChat
     Column(
@@ -566,14 +584,16 @@ private fun PopupReply(reply: PopupTurn, content: TouchHeadContent, placement: P
     ) {
         // A short reply hugs its words; the working line and the chip want the full width.
         if (turn.text.isNotBlank()) PopupText(turn, placement, hug = working == null && !turn.needsInput)
-        if (working != null) PopupWorkingRow(working, reply.stop)
+        val offer = reply.stop as? ChatStop.Offered
+        if (working != null) PopupWorkingRow(working, offer)
+        else if (offer != null) BubbleStopButton(offer)
         if (turn.needsInput) NeedsInputChip(onOpen)
     }
 }
 
 /** The working line; in the canvas bubble, with Stop at its end (the bar's Stop is not on screen). */
 @Composable
-private fun PopupWorkingRow(working: String, stop: (() -> Unit)?) {
+private fun PopupWorkingRow(working: String, stop: ChatStop.Offered?) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
         Box(Modifier.weight(1f, fill = false)) { WorkingLine(working) }
         stop?.let { BubbleStopButton(it) }

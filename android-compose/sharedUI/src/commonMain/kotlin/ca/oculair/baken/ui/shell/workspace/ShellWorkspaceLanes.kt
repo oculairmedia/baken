@@ -191,7 +191,7 @@ private fun LettaShellWorkspaceHost.moduleViews(
     openConversation: () -> SubagentParentScope?,
 ): Map<RuntimeViewId, ShellModuleView> = modules.views + mapOf(
     ShellViews.PAGE to { _, modifier ->
-        if (chatPage()) ProvideShellBrowserLinks { slots.main(modifier) } else slots.main(modifier)
+        ProvideShellBrowserLinks(enabled = chatPage()) { slots.main(modifier) }
     },
     ShellViews.SIDE_PANE to { _, _ -> slots.sidePane() },
     ShellViews.CANVAS to { slot, modifier -> ShellCanvasModule(slot.objectRef?.takeIf { it.isNotBlank() }?.let(::CanvasId), modifier) },

@@ -3,7 +3,7 @@ package ca.oculair.baken.ui.haptics
 import kotlin.jvm.JvmInline
 /** Opaque identity of one agent turn, used to latch once-per-turn events. */
 @JvmInline
-value class HapticTurnKey(val value: String)
+internal value class HapticTurnKey(val value: String)
 
 /** Live gates consulted for every cue; each is read at play time, never cached. */
 class HapticGates(
@@ -35,7 +35,7 @@ class HapticPolicy(
      * Plays [cue] at most once for [turnKey], so a streaming turn raises it once. The latch is
      * consumed only when the cue actually plays; a new key re-arms it.
      */
-    fun playOncePer(turnKey: HapticTurnKey, cue: LettaHapticCue) {
+    internal fun playOncePer(turnKey: HapticTurnKey, cue: LettaHapticCue) {
         if (latchedTurn[cue] == turnKey) return
         if (tryPlay(cue)) latchedTurn[cue] = turnKey
     }

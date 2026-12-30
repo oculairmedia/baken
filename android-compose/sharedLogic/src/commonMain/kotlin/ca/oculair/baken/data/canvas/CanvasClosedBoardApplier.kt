@@ -12,7 +12,11 @@ import ca.oculair.baken.data.model.CanvasId
  */
 fun interface CanvasClosedBoardApplier {
     /** True when [canvasId] exists here and [op] was settled against it (applied, a duplicate, or refused). */
-    suspend fun apply(canvasId: CanvasId, op: CanvasOp, vouchedActor: String?): Boolean
+    suspend fun apply(canvasId: CanvasId, op: CanvasOp, vouchedActor: String?, decision: Boolean?): Boolean
+
+    suspend fun apply(canvasId: CanvasId, op: CanvasOp, vouchedActor: String?): Boolean = apply(canvasId, op, vouchedActor, null)
+
+    suspend fun pendingCreation(canvasId: CanvasId): String? = null
 
     /** The canvases to keep current with no board open: joined on every connection. */
     suspend fun known(): List<CanvasId> = emptyList()
@@ -24,15 +28,17 @@ fun interface CanvasClosedBoardApplier {
  * deduplicated by op id, checked against the canvas's ACL or the host's vouch, projected
  * last-writer-wins and persisted.
  */
-class StoreCanvasClosedBoardApplier(
+internal class StoreCanvasClosedBoardApplier(
     private val store: CanvasDocumentStore,
     private val opLog: CanvasOpLog,
 ) : CanvasClosedBoardApplier {
-    override suspend fun apply(canvasId: CanvasId, op: CanvasOp, vouchedActor: String?): Boolean {
+    override suspend fun apply(canvasId: CanvasId, op: CanvasOp, vouchedActor: String?, decision: Boolean?): Boolean {
         val session = CanvasSession.open(store, canvasId, CanvasConversationOptions(opLog = opLog)) ?: return false
-        session.applyRemote(op, vouchedActor)
+        session.applyRelay(op, vouchedActor, decision)
         return true
     }
+
+    override suspend fun pendingCreation(canvasId: CanvasId): String? = opLog.creationFor(canvasId) { store.get(canvasId) }
 
     /** Every conversation's canvas this app has, the most recently used first, up to [MAX_KNOWN]. */
     override suspend fun known(): List<CanvasId> =

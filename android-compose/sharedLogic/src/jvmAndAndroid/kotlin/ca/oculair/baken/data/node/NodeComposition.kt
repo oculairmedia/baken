@@ -125,6 +125,7 @@ class NodeComposition(
         binding = IrohEndpointBinding(
             relayConfig = config.endpoint.relay,
             bindAddr = config.endpoint.bindAddr,
+            announce = config.endpoint.announce,
             secretKeyPath = config.endpoint.secretKeyPath,
         ),
         authPolicy = parts.authPolicy,

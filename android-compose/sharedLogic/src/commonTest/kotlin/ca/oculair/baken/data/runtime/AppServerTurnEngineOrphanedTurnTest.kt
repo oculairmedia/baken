@@ -172,6 +172,13 @@ class AppServerTurnEngineOrphanedTurnTest {
     }
 
     @Test
+    fun unknownSyncReplayDoesNotConfirmOwnerLiveness() = runTest {
+        val client = TurnEngineTestRecordingClient(syncReplay = TestLoopState.Unknown.frame())
+        val probe = TurnOwnerLivenessProbe(client, eventRouter = null, requestIdFactory = { "sync" })
+        assertEquals(OwnerLiveness.Inconclusive, probe.probe(runtime))
+    }
+
+    @Test
     fun busySendRejectedWhenSyncReplaysNothing() = runTest {
         val engine = streamingOwner(TurnEngineTestRecordingClient(syncReplay = null))
         val rejection = secondSend(engine)

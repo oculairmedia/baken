@@ -9,6 +9,7 @@ import ca.oculair.baken.data.presence.ActiveTurnTerminalKind
 import ca.oculair.baken.data.presence.identity
 import ca.oculair.baken.data.session.graph.abortSessionTurn
 import ca.oculair.baken.data.session.graph.bindSessionTurns
+import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.data.transport.api.ChannelTurnEventTap
 import ca.oculair.baken.data.transport.api.HostTurnRecord
 import ca.oculair.baken.data.transport.api.HostTurnState
@@ -51,12 +52,13 @@ internal class IrohObserverReattachTest : IrohObserverFixture() {
         resubscribe = { error("no prior view") },
         replayedTurns = replay,
     )
+    private val emitted = mutableListOf<ServerFrame>()
     private var beforeProjection: () -> Unit = {}
     private val observer = IrohObserverIngestor(
         scope = testScope.backgroundScope,
         turnRegistry = registry,
         connectionGeneration = connection::currentGeneration,
-        emitBoth = { tap.publish(it) },
+        emitBoth = { emitted.add(it); tap.publish(it) },
         adminRpc = { _, _, _ -> error("unexpected") },
         recordFrameOwnership = { _, _ -> beforeProjection() },
     ).also {
@@ -225,6 +227,43 @@ internal class IrohObserverReattachTest : IrohObserverFixture() {
         receive(idle())
         receive(finished("local-run-55"))
         assertEquals(listOf(HostTurnState.Open, HostTurnState.Finished), reports.map { it.state })
+        connection.stopAndJoin()
+    }
+
+    @Test
+    fun unknownReleasesReplayWithoutBlockingTheNextPrompt() = testScope.runTest {
+        ready()
+        receive(running())
+        receive(loopStatusFrame(LoopFrameSpec(agent.value, conversation.value, 3L, "UNKNOWN")))
+        receive(running(run = "new-run", ids = """["next-prompt"]"""))
+        assertEquals(listOf(HostTurnState.Open, HostTurnState.Unobserved, HostTurnState.Open), reports.map { it.state })
+        connection.stopAndJoin()
+    }
+
+    @Test
+    fun unknownKeepsOnlyAnExactTerminalMatch() = testScope.runTest {
+        ready()
+        receive(running())
+        receive(loopStatusFrame(LoopFrameSpec(agent.value, conversation.value, 3L, "UNKNOWN")))
+        receive(idle())
+        receive(finished("foreign-run"))
+        assertTrue(emitted.none { it is ServerFrame.TurnDone })
+        receive(finished("local-run-55"))
+        assertEquals(1, emitted.filterIsInstance<ServerFrame.TurnDone>().size)
+        connection.stopAndJoin()
+    }
+
+    @Test
+    fun unstampedTextDoesNotEraseTheUncertainTerminal() = testScope.runTest {
+        ready()
+        receive(running())
+        receive(loopStatusFrame(LoopFrameSpec(agent.value, conversation.value, 3L, "UNKNOWN")))
+        receive(streamDelta(agent.value, conversation.value, 4L, """{"message_type":"assistant_message","content":"text"}"""))
+        receive(idle())
+        assertTrue(emitted.none { it is ServerFrame.TurnDone })
+        receive(finished("local-run-55"))
+        val done = emitted.filterIsInstance<ServerFrame.TurnDone>().single()
+        assertEquals("prompt" to "local-run-55", done.turnId to done.runId)
         connection.stopAndJoin()
     }
 

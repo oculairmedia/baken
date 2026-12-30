@@ -100,7 +100,7 @@ data class LiveCompaction(
 }
 
 /** The one place runtime events become a [RuntimeLiveStatus]. Pure: the caller passes the clock. */
-object RuntimeLiveStatusReducer {
+internal object RuntimeLiveStatusReducer {
     const val MAX_COMMANDS: Int = 3
 
     fun reduce(state: RuntimeLiveStatus, event: RuntimeEventPayload, nowMs: Long): RuntimeLiveStatus = when (event) {

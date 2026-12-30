@@ -93,3 +93,28 @@ internal class CanvasOpSettlement(private val canvasId: CanvasId, private val op
         const val TAG = "CanvasOpSettlement"
     }
 }
+
+
+/** Only the first relay edit is document-first, so an unsettled edit on a blank board stays local. */
+internal fun CanvasDocument.firstRelayEdit(op: CanvasOp, decision: Boolean?, now: Long): CanvasDocument {
+    val projected = CanvasOpProjector.project(sceneJson, listOf(op))
+    return copy(
+        revision = revision + 1L,
+        updatedAtEpochMs = now,
+        sceneJson = decision?.let { projected.withCreationPolicy(it) } ?: projected,
+        themeCreation = null,
+        appliedRelayOpId = op.opId,
+    )
+}
+
+internal suspend fun CanvasOpSettlement.logProjected(op: CanvasOp) {
+    append(op)
+    settleCarried()
+}
+
+/** Retire the id on a later write, not an extra notebook version. Never clear it across an interrupted append. */
+internal suspend fun CanvasDocument.clearLoggedRelay(log: CanvasOpLog): CanvasDocument {
+    val applied = appliedRelayOpId ?: return this
+    if (!log.has(id, CanvasOpId(applied)) || log.unsettled(id).any { it.opId == applied }) return this
+    return copy(appliedRelayOpId = null)
+}

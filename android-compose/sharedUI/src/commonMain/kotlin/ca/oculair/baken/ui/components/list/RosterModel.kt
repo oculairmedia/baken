@@ -23,7 +23,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
  * [headerEnd] is drawn at the header's end (a count, a live dot).
  */
 @Immutable
-data class RosterSection<T>(
+internal data class RosterSection<T>(
     val key: String,
     val items: List<T>,
     val title: String? = null,
@@ -32,7 +32,7 @@ data class RosterSection<T>(
 )
 
 /** Ways to build a roster's sections. */
-object RosterSections {
+internal object RosterSections {
     const val PINNED_TITLE = "Pinned"
 
     /**
@@ -48,14 +48,14 @@ object RosterSections {
 
 /** Which rows read selected, and what choosing one (a click, Enter on the keyboard cursor) does. */
 @Immutable
-class RosterSelection<T>(
+internal class RosterSelection<T>(
     val isSelected: (T) -> Boolean = { false },
     val onSelect: (T) -> Unit = {},
 )
 
 /** A row action beyond opening it: a hover button on pointer, a menu entry on touch, or the swipe. */
 @Immutable
-data class RosterAction(
+internal data class RosterAction(
     val label: String,
     val icon: ImageVector? = null,
     val onClick: () -> Unit,
@@ -66,7 +66,7 @@ data class RosterAction(
  * caller's own menu (which calls [RosterRowState.startRename]). F2 on the keyboard cursor starts it.
  */
 @Immutable
-class RosterRename<T>(
+internal class RosterRename<T>(
     val titleOf: (T) -> String,
     val onRename: (item: T, title: String) -> Unit,
     val menuLabel: String? = "Rename",
@@ -84,7 +84,7 @@ class RosterRename<T>(
  * once, on release; until the host's new sections arrive the list shows the dropped order.
  */
 @Immutable
-class RosterReorder<T>(val onMove: (item: T, toIndex: Int) -> Unit)
+internal class RosterReorder<T>(val onMove: (item: T, toIndex: Int) -> Unit)
 
 /**
  * What a row offers. [menu] opens through the host's row menu (right-click on pointer, long-press
@@ -92,7 +92,7 @@ class RosterReorder<T>(val onMove: (item: T, toIndex: Int) -> Unit)
  * touch swipe from the end. A null rename or reorder is one the host does not offer.
  */
 @Immutable
-class RosterActions<T>(
+internal class RosterActions<T>(
     val menu: (item: T, row: RosterRowState) -> List<LettaMenuItem> = { _, _ -> emptyList() },
     val quick: (T) -> List<RosterAction> = { emptyList() },
     val swipe: (T) -> RosterAction? = { null },
@@ -106,7 +106,7 @@ class RosterActions<T>(
  * shows ([empty]; null keeps the sections' own hints).
  */
 @Immutable
-class RosterSpec<T>(
+internal class RosterSpec<T>(
     val sections: List<RosterSection<T>>,
     val key: (T) -> String,
     val selection: RosterSelection<T> = RosterSelection(),
@@ -119,18 +119,18 @@ class RosterSpec<T>(
 internal fun RosterSpec<*>.hasEmptyState(): Boolean = options.loading || empty != null
 
 /** How a [RosterList] draws one of its items, given the row's [RosterRowState]. */
-typealias RosterRowContent<T> = @Composable (item: T, row: RosterRowState) -> Unit
+internal typealias RosterRowContent<T> = @Composable (item: T, row: RosterRowState) -> Unit
 
 /** The optional parts of a [RosterListRow]: drawn where the icon goes, and after the trailing label. */
 @Immutable
-class RosterRowSlots(
+internal class RosterRowSlots(
     val leading: (@Composable () -> Unit)? = null,
     val end: (@Composable () -> Unit)? = null,
 )
 
 /** An open rename: the current [title], what saving and closing do, and the empty field's [placeholder]. */
 @Immutable
-class RosterRenameRequest(
+internal class RosterRenameRequest(
     val title: String,
     val onRename: (String) -> Unit,
     val onDone: () -> Unit,
@@ -143,7 +143,7 @@ class RosterRenameRequest(
  * between rows and cells ([spacing]) and the list's [contentPadding].
  */
 @Immutable
-data class RosterOptions(
+internal data class RosterOptions(
     /** Shows a progress bar while every section is still empty. */
     val loading: Boolean = false,
     val testTag: RosterListTag = RosterListTags.LIST,
@@ -171,7 +171,7 @@ class RosterRowState(
 
 /** The list's own state: its scroll, the keyboard cursor and the row being renamed (both by row key). */
 @Stable
-class RosterListState(val lazy: LazyListState = LazyListState()) {
+internal class RosterListState(val lazy: LazyListState = LazyListState()) {
     var cursor by mutableStateOf<String?>(null)
         internal set
     var renaming by mutableStateOf<String?>(null)
@@ -187,13 +187,13 @@ class RosterListState(val lazy: LazyListState = LazyListState()) {
 }
 
 @Composable
-fun rememberRosterListState(): RosterListState {
+internal fun rememberRosterListState(): RosterListState {
     val lazy = rememberLazyListState()
     return remember(lazy) { RosterListState(lazy) }
 }
 
 /** Test tags of a roster: its root, and the default rename field. */
-object RosterListTags {
+internal object RosterListTags {
     val LIST = RosterListTag("roster-list")
     const val RENAME_FIELD = "roster-rename"
 }

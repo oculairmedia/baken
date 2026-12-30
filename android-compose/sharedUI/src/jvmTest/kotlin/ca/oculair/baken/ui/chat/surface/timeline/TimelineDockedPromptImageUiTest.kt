@@ -2,6 +2,15 @@
 
 package ca.oculair.baken.ui.chat.surface.timeline
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -120,8 +129,10 @@ class TimelineDockedPromptImageUiTest {
     private val inPinnedCopy = hasAnyAncestor(hasTestTag(ChatTimelineTags.PINNED_PROMPT))
 
     /** The pinned copy's image grid, in root px; null while nothing is pinned. */
-    private fun ComposeUiTest.pinnedImage(): Rect? = onAllNodes(hasTestTag(ChatRowTestTags.IMAGE_GRID) and inPinnedCopy, useUnmergedTree = true)
-        .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+    private fun ComposeUiTest.pinnedImage(): Rect? = onAllNodes(
+        hasTestTag(ChatRowTestTags.IMAGE_GRID) and inPinnedCopy,
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
 
     /** The prompt row's own image grid in the list (hidden while the copy stands in for it). */
     private fun ComposeUiTest.rowImage(): Rect? = onAllNodes(
@@ -216,10 +227,9 @@ class TimelineDockedPromptImageUiTest {
         assertTrue(heights.count { it < full - TOLERANCE_PX && it > cap + TOLERANCE_PX } > 2, "no in-between sizes: $heights")
         val docked = pinnedImage() ?: error("nothing docked")
         assertTrue(docked.height <= cap + TOLERANCE_PX, "the docked image is within the cap: ${docked.height} vs $cap")
-        // Uniformly scaled: the thumbnail keeps the cell's aspect ratio, so it is narrow too.
+        // Cut, not scaled: the strip is as wide as the image in the prompt's own row.
         val row = rowImage() ?: error("the prompt's row left the screen")
-        // (The row's bounds are clipped to the viewport at its top; its width is whole.)
-        assertTrue(abs(docked.width / docked.height - row.width / full) < ASPECT_TOLERANCE, "aspect kept: $docked vs $row x $full")
+        assertTrue(abs(docked.width - row.width) <= TOLERANCE_PX, "width kept: $docked vs $row")
     }
 
     @Test
@@ -269,6 +279,27 @@ class TimelineDockedPromptImageUiTest {
         waitUntil(timeoutMillis = 5_000L) {
             onAllNodes(hasContentDescription("Close image viewer"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    /** The docked copy lies over the list: a finger on it must move the conversation, as anywhere else in it. */
+    @Test
+    fun aSwipeOnTheDockedPromptScrollsTheConversation() = runComposeUiTest {
+        listState = LazyListState()
+        show(listState)
+        dockFully()
+        val drags = mutableListOf<Interaction>()
+        val watching = CoroutineScope(Dispatchers.Unconfined).launch { listState.interactionSource.interactions.toList(drags) }
+        val before = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        onNodeWithTag(ChatTimelineTags.PINNED_PROMPT).performTouchInput {
+            swipe(start = center, end = center - Offset(0f, SWIPE_PX), durationMillis = 300)
+        }
+        waitForIdle()
+        watching.cancel()
+        val after = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        // The list is reversed: a finger going up reads on toward the newest, so the position falls.
+        val towardNewest = compareValuesBy(after, before, { it.first }, { it.second }) < 0
+        assertTrue(towardNewest, "a swipe up on the docked prompt reads on: $before -> $after")
+        assertTrue(drags.any { it is DragInteraction.Start }, "the list reports the drag, so an empty chat bar can rest: $drags")
     }
 
     /** The pinned copy's bubble, in root px. */
@@ -409,8 +440,8 @@ class TimelineDockedPromptImageUiTest {
         const val STEP_PX = 6f
         const val FAR_PX = 10_000f
         const val TOLERANCE_PX = 1.5f
-        const val ASPECT_TOLERANCE = 0.05f
         const val HELD_STEPS = 8
+        const val SWIPE_PX = 240f
         const val MAX_STEPS = 200
     }
 }

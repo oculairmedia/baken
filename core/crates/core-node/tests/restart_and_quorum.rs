@@ -1915,3 +1915,6 @@ async fn replay_is_available_before_a_restarting_holder_can_write() {
     assert!(!restarted.host.started());
     restarted.node.shutdown().await;
 }
+
+#[path = "restart_and_quorum/placement_stream.rs"]
+mod placement_stream;

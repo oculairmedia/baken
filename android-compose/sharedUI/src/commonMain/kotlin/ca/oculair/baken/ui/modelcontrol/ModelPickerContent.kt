@@ -65,7 +65,7 @@ import ca.oculair.baken.ui.components.disclosure.LettaMenuIndicator
 import ca.oculair.baken.ui.components.foundation.LettaChipSlots
 
 /** Callbacks of [ModelPickerContent]; [bind] wires the controller-owned ones. */
-data class ModelPickerActions(
+internal data class ModelPickerActions(
     val onSelect: (ModelPickerEntry) -> Unit,
     val onQueryChange: (String) -> Unit,
     val onToggleGroup: (ModelPickerGroup) -> Unit,
@@ -106,7 +106,7 @@ data class ModelPickerActions(
     }
 }
 
-object ModelPickerTags {
+internal object ModelPickerTags {
     const val PICKER = "model_picker"
 
     /** The shared picker's pane ([ModelPickerHost]). */
@@ -147,7 +147,7 @@ private val ModelPickerPickerTags = PickerTags(
  * show it as the second level of a pane they own (the agent settings sheet, [ModelPickerActions.onBack]).
  */
 @Composable
-fun ColumnScope.ModelPickerContent(
+internal fun ColumnScope.ModelPickerContent(
     state: ModelPickerState,
     actions: ModelPickerActions,
     modifier: Modifier = Modifier,
@@ -365,7 +365,7 @@ private fun EffortPill(entry: ModelPickerEntry, effort: String?, onClick: () -> 
  * What the conversation already holds, in tokens, when the picker is opened from
  * the context sheet; rows then show their window and warn when it is smaller than that.
  */
-val LocalModelPickerContextTokens = staticCompositionLocalOf<Int?> { null }
+internal val LocalModelPickerContextTokens = staticCompositionLocalOf<Int?> { null }
 
 /** The window beside the name ("200k"), in the error colour when the conversation would not fit. */
 @Composable

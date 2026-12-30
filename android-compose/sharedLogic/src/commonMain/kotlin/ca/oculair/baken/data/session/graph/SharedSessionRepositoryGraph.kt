@@ -106,13 +106,24 @@ class SharedSessionRepositoryGraph(
     override val conversationRepository: IConversationRepository = object : IConversationRepository by host.conversationRepository,
         ca.oculair.baken.data.session.BackendScopedCache {
         override suspend fun clearForBackendSwitch() {
+            activeTurns.heldFeeds.clear()
             (host.conversationRepository as? ca.oculair.baken.data.session.BackendScopedCache)?.clearForBackendSwitch()
         }
+        override suspend fun setConversationArchived(
+            id: ca.oculair.baken.data.model.ConversationId,
+            agentId: ca.oculair.baken.data.model.AgentId,
+            archived: Boolean,
+        ) {
+            host.conversationRepository.setConversationArchived(id, agentId, archived)
+            if (archived) activeTurns.heldFeeds.clear()
+        }
+
         override suspend fun deleteConversation(
             id: ca.oculair.baken.data.model.ConversationId,
             agentId: ca.oculair.baken.data.model.AgentId,
         ) {
             host.conversationRepository.deleteConversation(id, agentId)
+            activeTurns.heldFeeds.clear()
             if (host.conversationRepository.deletesPermanently) activeTurns.delete(id)
         }
     }
@@ -161,6 +172,7 @@ class SharedSessionRepositoryGraph(
 
     override fun close() {
         if (closed.compareAndSet(expect = false, update = true)) {
+            activeTurns.heldFeeds.clear()
             detachTurns?.invoke()
             activeTurns.close()
             onClose()

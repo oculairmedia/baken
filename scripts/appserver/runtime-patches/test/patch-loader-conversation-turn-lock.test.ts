@@ -197,6 +197,8 @@ function appServerTurn(patched: string, deps: {
     releaseListenerTurnContext: () => {},
     evictConversationRuntimeIfIdle: () => {},
     crypto: globalThis.crypto,
+    authorityTurnInputs: new WeakMap(),
+    authorityRecordOutcome: () => {},
   };
   const fn = new Function(...Object.keys(names), `${body}\nreturn handleIncomingMessageInner;`)(...Object.values(names));
   const runtime = {

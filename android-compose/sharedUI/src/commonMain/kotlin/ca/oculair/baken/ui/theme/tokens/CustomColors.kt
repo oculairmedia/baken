@@ -96,7 +96,7 @@ data class CustomColors(
 )
 
 /** The [CustomColors] in scope; read it as `MaterialTheme.customColors`. Every Letta theme provides it. */
-val LocalLettaCustomColors = staticCompositionLocalOf { CustomColors() }
+internal val LocalLettaCustomColors = staticCompositionLocalOf { CustomColors() }
 
 /**
  * Fixed beam palettes (lettaBorderBeam). The tone-mapped beams read the theme instead; this is the
@@ -104,7 +104,7 @@ val LocalLettaCustomColors = staticCompositionLocalOf { CustomColors() }
  * Ported from border-beam-android's `colorful` palette (MIT, see sharedUI/THIRD_PARTY_LICENSES).
  * Ordered tail to head.
  */
-object LettaBeamPalette {
+internal object LettaBeamPalette {
     /** Green, blue, violet, pink, amber: the multicolour beam ([LettaBeamTone.Spectrum]). */
     val spectrum: List<Color> = listOf(
         Color(red = 0.25f, green = 0.85f, blue = 0.45f),

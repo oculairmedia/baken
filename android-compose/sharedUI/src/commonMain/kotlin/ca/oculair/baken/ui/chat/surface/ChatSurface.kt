@@ -1,5 +1,8 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.chat.surface.composer.reportsReaderScroll
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.interaction.InteractionSource
 import ca.oculair.baken.ui.chat.media.LocalMediaPlaybackCoordinator
 import ca.oculair.baken.ui.markdown.LocalSettledMarkdownParses
 import ca.oculair.baken.ui.markdown.SettledMarkdownParses
@@ -20,6 +23,7 @@ import ca.oculair.baken.ui.canvas.CanvasHostChrome
 import ca.oculair.baken.ui.canvas.CanvasHostMenuEntry
 import ca.oculair.baken.ui.canvas.LocalCanvasChromeBottomInset
 import ca.oculair.baken.ui.canvas.LocalCanvasHostChrome
+import ca.oculair.baken.ui.canvas.LocalCanvasViewerLift
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Menu
 import com.composables.icons.lucide.Users
@@ -31,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,7 +57,6 @@ import ca.oculair.baken.ui.chat.surface.composer.CompanionSeatAnchors
 import ca.oculair.baken.ui.chat.surface.composer.CompanionSeatOverlay
 import ca.oculair.baken.ui.chat.surface.composer.LocalCompanionLayer
 import ca.oculair.baken.ui.chat.surface.composer.LocalCompanionSeatAnchors
-import ca.oculair.baken.ui.chat.surface.composer.LocalComposerPrimary
 import ca.oculair.baken.ui.chat.surface.composer.ComposerFocusHandoff
 import ca.oculair.baken.ui.chat.surface.composer.LocalComposerFocusHandoff
 import ca.oculair.baken.ui.shell.shortcuts.BindComposerShortcuts
@@ -69,6 +73,7 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceMode
 import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import ca.oculair.baken.ui.chat.session.ReadOnlySubagentSessionPort
 import ca.oculair.baken.ui.chat.surface.composer.ChatComposerPanel
+import ca.oculair.baken.ui.chat.surface.status.LocalRunStatusConversation
 import ca.oculair.baken.ui.chat.surface.status.RunStatusLine
 import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
 import ca.oculair.baken.ui.chat.surface.composer.ComposerInputs
@@ -177,7 +182,6 @@ fun ChatSurface(
     }
     val frame = ChatSurfaceFrame(
         session = session,
-        holder = rememberConversationHolder(session, conversationId),
         presentation = presentation,
         onIntent = stableOnIntent,
         host = effectiveHost,
@@ -187,9 +191,8 @@ fun ChatSurface(
         dock = dock.takeIf { dockGeometry != null },
         recents = recents,
     )
-    BindChatMoves(session, frame.holder, conversation)
-    val focusHandoff = remember { ComposerFocusHandoff() }
-    BindComposerShortcuts(focusHandoff)
+    BindChatMoves(session, conversation)
+    val focusHandoff = rememberFocusHandoff(listState.interactionSource)
     // The thinking glow's shader, compiled once for the page rather than at every run's start.
     val glowShaders = rememberAmbientGlowShaders()
     // letta-mobile-ckmub.3.15 (S13): the page's messages go to the window's overlay queue (its own
@@ -215,6 +218,15 @@ fun ChatSurface(
             VoiceSetupPaneHost(voiceMode)
         }
     }
+}
+
+/** The page's one focus handoff, following whichever list the conversation shows, and bound to the shortcuts. */
+@Composable
+private fun rememberFocusHandoff(timeline: InteractionSource): ComposerFocusHandoff {
+    val handoff = remember { ComposerFocusHandoff(timeline) }
+    SideEffect { handoff.timeline = timeline }
+    BindComposerShortcuts(handoff)
+    return handoff
 }
 
 /** The host's board, told whether it is on show with the chat over it (canvas mode); kept while they hold, so a stream skips it. */
@@ -285,9 +297,9 @@ private fun PageWithoutCanvas(frame: ChatSurfaceFrame) {
     val dock = frame.dock
     Box(Modifier.fillMaxSize()) {
         if (fullScreen) {
-            PageLayerLocals(primary = true) { FullScreenPage(frame, Modifier.fillMaxSize()) }
+            PageLayerLocals() { FullScreenPage(frame, Modifier.fillMaxSize()) }
         } else if (dock != null) {
-            DockedOverlay(frame, dock, SurfaceMorph.Docked, primary = true)
+            DockedOverlay(frame, dock, SurfaceMorph.Docked)
         }
         if (fullScreen || dock != null) CompanionSeat(frame, dock = dock.takeIf { !fullScreen }) { if (fullScreen) 1f else 0f }
     }
@@ -340,7 +352,6 @@ internal class ChatSurfaceSession(
  */
 @Immutable
 internal data class ChatSurfaceFrame(
-    val holder: ca.oculair.baken.data.chat.branch.ConversationHolder? = null,
     val session: ChatSurfaceSession,
     val presentation: ChatSurfacePresentation,
     val onIntent: (ChatSurfaceIntent) -> Unit,
@@ -372,7 +383,7 @@ private fun CanvasWithChat(frame: ChatSurfaceFrame, canvas: @Composable () -> Un
     Box(Modifier.fillMaxSize()) {
         // Hidden from accessibility while the page covers it; it stays composed for its state.
         Box(coveredByPage(frame, Modifier.fillMaxSize())) { canvas() }
-        CanvasChatLayers(frame, layers)
+        TravellingComposer(frame, layers.morph) { CanvasChatLayers(frame, layers) }
     }
 }
 
@@ -386,16 +397,16 @@ private fun CanvasChatLayers(frame: ChatSurfaceFrame, layers: SurfaceMorphLayers
     if (dock == null) {
         // The saved placement is still loading: no panel yet (and no page unless full screen).
         if (fullScreen) {
-            PageLayerLocals(primary = true) { FullScreenPage(frame, Modifier.fillMaxSize()) }
+            PageLayerLocals() { FullScreenPage(frame, Modifier.fillMaxSize()) }
             CompanionSeat(frame) { 1f }
         }
         return
     }
-    if (layers.showDocked) DockedOverlay(frame, dock, morph, primary = layers.dockedPrimary)
+    if (layers.showDocked) DockedOverlay(frame, dock, morph)
     if (layers.showPage) {
         // The panel rises above the keyboard (DockedChatPanel lifts itself); the page does not.
         val keyboard = LocalChatKeyboardLift.current
-        PageLayerLocals(primary = !layers.dockedPrimary, inTransit = morph.morphing) {
+        PageLayerLocals(inTransit = morph.morphing) {
             MorphPageLayer({ w, h -> dock.rectIn(w, (h - keyboard.value.value).coerceAtLeast(0f)) }, morph, Modifier.fillMaxSize()) {
                 FullPageBody(frame, ChatSurfaceMode.FullScreen)
             }
@@ -444,6 +455,7 @@ private fun TouchCanvasWithChat(frame: ChatSurfaceFrame, canvas: (@Composable ()
             val hostChrome = rememberTouchCanvasChrome(frame.host)
             Box(coveredByPage(frame, canvasModifier)) {
                 CompositionLocalProvider(
+                    LocalCanvasViewerLift provides viewerKeyboardLift(clear),
                     LocalCanvasChromeBottomInset provides barDp,
                     LocalCanvasHostChrome provides hostChrome,
                 ) { canvas() }
@@ -459,7 +471,9 @@ private fun TouchCanvasWithChat(frame: ChatSurfaceFrame, canvas: (@Composable ()
                 ) { overlay() }
             }
         }
-        TouchChatLayers(frame, layers, TouchDockParts(bar, bubble))
+        TravellingComposer(frame, layers.morph, folded = bubble?.expanded == false) {
+            TouchChatLayers(frame, layers, TouchDockParts(bar, bubble))
+        }
     }
 }
 
@@ -473,14 +487,13 @@ private fun TouchChatLayers(frame: ChatSurfaceFrame, layers: SurfaceMorphLayers,
     if (layers.showDocked) {
         CompositionLocalProvider(
             LocalCompanionLayer provides CompanionLayer.Docked,
-            LocalComposerPrimary provides layers.dockedPrimary,
             LocalChatWorkingCueAnimated provides false,
         ) {
             TouchDock(frame, morph, parts)
         }
     }
     if (layers.showPage) {
-        PageLayerLocals(primary = !layers.dockedPrimary, inTransit = morph.morphing) {
+        PageLayerLocals(inTransit = morph.morphing) {
             MorphPageLayer(
                 from = { w, h ->
                     val barHeight = with(density) { bar.heightPx.toDp().value }
@@ -629,10 +642,9 @@ private fun CompanionSeat(
  * [inTransit] while the page itself is moving to or from canvas mode (its mascot seats ride along).
  */
 @Composable
-private fun PageLayerLocals(primary: Boolean, inTransit: Boolean = false, content: @Composable () -> Unit) {
+private fun PageLayerLocals(inTransit: Boolean = false, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalCompanionLayer provides CompanionLayer.Page,
-        LocalComposerPrimary provides primary,
         LocalMascotSeatInTransit provides inTransit,
         content = content,
     )
@@ -643,7 +655,7 @@ private fun PageLayerLocals(primary: Boolean, inTransit: Boolean = false, conten
  * mascot over its bar. [morph] grows it into the page.
  */
 @Composable
-private fun DockedOverlay(frame: ChatSurfaceFrame, dock: ChatDockState, morph: SurfaceMorph, primary: Boolean) {
+private fun DockedOverlay(frame: ChatSurfaceFrame, dock: ChatDockState, morph: SurfaceMorph) {
     // While it grows into the page it keeps its own docked composer.
     val composerMode = if (frame.mode == ChatSurfaceMode.FullScreen) ChatSurfaceMode.Docked else frame.mode
     // The canvas chat window's thinking cue is the ambient glow, so its rows keep still.
@@ -652,7 +664,6 @@ private fun DockedOverlay(frame: ChatSurfaceFrame, dock: ChatDockState, morph: S
     val recents = rememberDockedRecents(frame)
     CompositionLocalProvider(
         LocalCompanionLayer provides CompanionLayer.Docked,
-        LocalComposerPrimary provides primary,
         LocalChatWorkingCueAnimated provides false,
     ) {
         DockedChatPanel(dock, dockedPanelContent(frame, composerMode, ambient, recents), Modifier.fillMaxSize(), morph)
@@ -719,7 +730,7 @@ internal fun DockComposer(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, collap
         OverlaySnackbarSlot(Modifier.fillMaxWidth())
         if (!collapsed && mode == ChatSurfaceMode.Docked) DockedA2uiStack(frame)
         CompositionLocalProvider(LocalComposerCompanion provides false) {
-            ComposerPanel(frame, mode, Modifier.fillMaxWidth())
+            ComposerAnchor(mode) { ComposerPanel(frame, mode, Modifier.fillMaxWidth()) }
         }
     }
 }
@@ -767,7 +778,7 @@ private fun TimelineWithOverlay(frame: ChatSurfaceFrame, modifier: Modifier) {
             capabilities = frame.session.capabilities,
             host = frame.host,
             appearance = frame.appearance,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().reportsReaderScroll(),
             listState = frame.session.listState,
             // The overlay still hangs from the chrome inset; the reserve only lifts the rows (and
             // every other top phase) below the overlay's own band, so a floating top-end launcher
@@ -796,7 +807,7 @@ private fun Composer(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: M
         OverlaySnackbarSlot(Modifier.fillMaxWidth())
         if (mode == ChatSurfaceMode.Docked) DockedA2uiStack(frame)
         if (showStatus) LiveRunStatus(frame)
-        ComposerPanel(frame, mode, Modifier.fillMaxWidth())
+        ComposerAnchor(mode) { ComposerPanel(frame, mode, Modifier.fillMaxWidth()) }
     }
 }
 
@@ -807,7 +818,10 @@ private fun Composer(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: M
 @Composable
 private fun LiveRunStatus(frame: ChatSurfaceFrame) {
     val status by frame.session.port.liveStatus.collectForChatSurface()
-    RunStatusLine(status, companionShowing = companionIndicatorShowing(frame.session.uiState))
+    val conversation = (frame.session.uiState.conversationState as? ConversationState.Ready)?.conversationId
+    CompositionLocalProvider(LocalRunStatusConversation provides conversation) {
+        RunStatusLine(status, companionShowing = companionIndicatorShowing(frame.session.uiState))
+    }
 }
 
 /** The A2UI surfaces above the docked composer, where no timeline shows them. */
@@ -824,8 +838,8 @@ private fun DockedA2uiStack(frame: ChatSurfaceFrame) {
 }
 
 @Composable
-private fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: Modifier) {
-    val actions = holderActions(frame.session, frame.holder)
+internal fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: Modifier) {
+    val actions = frame.session.port.actions
     ChatComposerPanel(
         inputs = ComposerInputs(
             inChat = true,
@@ -834,6 +848,7 @@ private fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifi
                 if (frame.appearance.displayOptions.showTokenUsage) it else it.copy(contextUsage = null)
             },
             uiState = frame.session.uiState,
+            stop = frame.session.port.stop?.collectAsState()?.value,
             actions = rememberSendFlightActions(actions, frame.session.composer.text),
             capabilities = frame.session.capabilities,
             host = frame.host,

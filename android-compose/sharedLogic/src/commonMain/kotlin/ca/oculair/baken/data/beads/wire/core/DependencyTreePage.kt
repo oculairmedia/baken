@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve DependencyTreePage schema. */
 @Serializable
-data class DependencyTreePage(
+internal data class DependencyTreePage(
     val items: List<TreeNode>,
     @SerialName("has_more")
     val hasMore: Boolean,

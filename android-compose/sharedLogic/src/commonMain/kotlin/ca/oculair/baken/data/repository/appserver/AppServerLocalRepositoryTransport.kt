@@ -37,7 +37,7 @@ interface AppServerLocalRepositoryTransport {
     suspend fun deleteAgentBlock(target: AgentBlockTarget)
 }
 
-class DefaultAppServerLocalRepositoryTransport(
+internal class DefaultAppServerLocalRepositoryTransport(
     private val clientProvider: suspend () -> AppServerClient,
     private val requestId: (String) -> String,
 ) : AppServerLocalRepositoryTransport {

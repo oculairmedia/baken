@@ -15,6 +15,12 @@ import ca.oculair.baken.runtime.RuntimeRunStatus
 import ca.oculair.baken.runtime.TurnCommand
 import ca.oculair.baken.runtime.TurnInput
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.onStart
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonObject
@@ -103,7 +109,7 @@ internal class FakePhoneLink(
     val runtime: AppServerRuntimeScope,
     val clientMessageId: String,
     val requestId: String?,
-    writeScope: CoroutineScope,
+    private val writeScope: CoroutineScope,
 ) {
     val log = mutableListOf<WireFrame>()
     private val decoder = IrohFrameCodec.Decoder(
@@ -122,19 +128,20 @@ internal class FakePhoneLink(
         frameParts = { false },
         maxFrameBytes = IrohFrameCodec.DEFAULT_MAX_FRAME_BYTES,
     )
+    val host = NodeTurnHost(writeScope)
+    private val delivery = TurnFanoutDelivery(viewersFor = { setOf(viewer) }, observerWrites = host.observerWrites)
     val fanout = ConversationTurnFanout(
         conversationId = runtime.conversationId,
         runtime = runtime,
         delivery = TurnFanoutDelivery(
             viewersFor = { emptySet() },
-            observerWrites = ObserverWriteQueue(writeScope),
+            observerWrites = host.observerWrites,
         ),
         initiatorViewer = viewer,
     )
     val protocol = IrohRelayedTurnProtocol(
         runtime = runtime,
         requestId = requestId,
-        clientMessageId = clientMessageId,
         fanout = fanout,
         writeControl = { frame -> log += WireFrame(WireChannel.Control, parse(frame)) },
         afterAccepted = { fanout.broadcastUserEcho(clientMessageId, "<redacted>", null) },
@@ -143,8 +150,51 @@ internal class FakePhoneLink(
     val control: List<WireFrame> get() = log.filter { it.channel == WireChannel.Control }
     val stream: List<WireFrame> get() = log.filter { it.channel == WireChannel.Stream }
 
-    suspend fun relay(controller: AppServerController, command: TurnCommand) {
-        relayTurn(controller, command, protocol) { error -> throw AssertionError("relayed turn failed", error) }
+    suspend fun relay(controller: AppServerController, command: TurnCommand, lease: AppServerTurnId? = null) {
+        val lifecycle = host.lifecycle
+        val initial = lease ?: AppServerTurnId("fixture-lease")
+        val starting = lifecycleFrame("update_loop_status", 0, initial)
+        val source = controller.observeRuntimeFrames()
+        val subscription = writeScope.launch(start = CoroutineStart.LAZY) {
+            if (source == null) {
+                lifecycle.apply(runtime, lifecycleFrame("update_loop_status", 1, null), delivery)
+                lifecycle.apply(runtime, lifecycleFrame("turn_finished", 2, initial), delivery)
+            } else source.collect { lifecycle.apply(runtime, it, delivery) }
+        }
+        try {
+            protocol.lifecycle = lifecycle
+            val driving = controllerRunning(source) { turn ->
+                controller.runTurn(turn).onStart {
+                    // The App Server names this turn only after the relay has sent its input. Reported
+                    // earlier, it would be a predecessor, whose end the relay does not hold.
+                    lifecycle.apply(runtime, starting, TurnFanoutDelivery(viewersFor = { emptySet() }))
+                    subscription.start()
+                    kotlinx.coroutines.yield()
+                }
+            }
+            relayTurn(driving, command, protocol) { error -> throw AssertionError("relayed turn failed", error) }
+            host.observerWrites.drain(viewer)
+        } finally {
+            subscription.cancel()
+        }
+    }
+
+    private fun lifecycleFrame(type: String, seq: Long, lease: AppServerTurnId?): AppServerReceivedFrame {
+        val raw = buildJsonObject {
+            put("type", type)
+            put("event_seq", seq)
+            put("runtime", AppServerProtocol.json.encodeToJsonElement(AppServerRuntimeScope.serializer(), runtime))
+            put("emitted_at", "2026-01-01T00:00:00Z")
+            put("idempotency_key", "fixture-$seq")
+            if (type == "turn_finished") {
+                put("turn_id", lease?.value)
+                put("stop_reason", "end_turn")
+            } else put("loop_status", buildJsonObject {
+                put("status", if (lease == null) "WAITING_ON_INPUT" else "PROCESSING_API_RESPONSE")
+                lease?.let { put("turn_id", it.value) }
+            })
+        }
+        return AppServerProtocol.decodeFrame(raw.toString())
     }
 
     private fun parse(frame: String): JsonObject = AppServerProtocol.json.parseToJsonElement(frame).jsonObject

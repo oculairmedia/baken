@@ -8,6 +8,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.timeline_loading_messages
+import ca.oculair.baken.ui.theme.LocalReducedMotion
+import org.jetbrains.compose.resources.stringResource
 import ca.oculair.baken.ui.chat.AgentSphere
 import ca.oculair.baken.ui.mascot.MascotLoading
 import ca.oculair.baken.ui.mascot.MascotSeat
@@ -29,11 +37,16 @@ internal object TimelineMascotTags {
  */
 @Composable
 internal fun TimelineLoading(agentId: String?, modifier: Modifier = Modifier) {
-    if (!mascotAvailable(agentId)) {
-        TimelineLoadingSkeleton(modifier)
+    val label = stringResource(Res.string.timeline_loading_messages)
+    val status = modifier.semantics {
+        contentDescription = label
+        liveRegion = LiveRegionMode.Polite
+    }
+    if (!mascotAvailable(agentId) || LocalReducedMotion.current) {
+        TimelineLoadingSkeleton(status)
         return
     }
-    Box(modifier.fillMaxSize().testTag(TimelineMascotTags.LOADING), contentAlignment = Alignment.Center) {
+    Box(status.fillMaxSize().testTag(TimelineMascotTags.LOADING), contentAlignment = Alignment.Center) {
         MascotLoading(agentId, animateMascot = true)
     }
 }

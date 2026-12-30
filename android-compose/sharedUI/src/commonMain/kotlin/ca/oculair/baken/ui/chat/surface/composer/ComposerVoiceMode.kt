@@ -3,8 +3,8 @@ package ca.oculair.baken.ui.chat.surface.composer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatGuard
 import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
 import ca.oculair.baken.ui.theme.LettaDimens
 
@@ -15,13 +15,16 @@ import ca.oculair.baken.ui.theme.LettaDimens
  */
 @Composable
 internal fun ComposerVoiceModeButton(
-    modifier: Modifier = Modifier,
     size: Dp = LettaDimens.Control.iconButton,
     iconSize: Dp = LettaDimens.Control.icon,
+    replacesStop: Boolean,
 ) {
     if (!hasVoiceMode()) return
     val voice = LocalVoiceMode.current ?: return
-    VoiceModeButton(voice, size = size, iconSize = iconSize, modifier = modifier)
+    val guard = LocalActionSeatGuard.current
+    VoiceModeButton(voice, size = size, iconSize = iconSize) {
+        if (!replacesStop || guard?.blocksVoice() != true) voice.press()
+    }
 }
 
 /**

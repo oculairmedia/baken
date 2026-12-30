@@ -78,7 +78,7 @@ fun OverlayHostRoot(host: OverlayHost, modifier: Modifier = Modifier, content: @
  * own, provided to [content]. A surface that may run alone draws an [OverlaySnackbarSlot].
  */
 @Composable
-fun ProvideOverlayHost(content: @Composable (OverlayHost) -> Unit) {
+internal fun ProvideOverlayHost(content: @Composable (OverlayHost) -> Unit) {
     val provided = LocalOverlayHost.current
     if (provided != null) {
         content(provided)
@@ -90,7 +90,7 @@ fun ProvideOverlayHost(content: @Composable (OverlayHost) -> Unit) {
 
 /** The host's overlays over the window; the snackbar only while no [OverlaySnackbarSlot] claims it. */
 @Composable
-fun OverlayHostLayer(host: OverlayHost, modifier: Modifier = Modifier) {
+internal fun OverlayHostLayer(host: OverlayHost, modifier: Modifier = Modifier) {
     OverlayTimer(host)
     // A container, not a page: the window's own overlay lane keeps clear of the bars and keyboard.
     Box(modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -114,7 +114,7 @@ internal val LocalOverlaySnackbarSlotCovered = staticCompositionLocalOf<() -> Bo
  * A slot under a modal cover ([LocalOverlaySnackbarSlotCovered]) leaves it to the window layer.
  */
 @Composable
-fun OverlaySnackbarSlot(modifier: Modifier = Modifier) {
+internal fun OverlaySnackbarSlot(modifier: Modifier = Modifier) {
     val host = LocalOverlayHost.current ?: return
     if (LocalOverlaySnackbarSlotCovered.current()) return
     val id = remember(host) { host.slots.newId() }
@@ -243,12 +243,13 @@ private fun DismissButton(onClick: () -> Unit) {
 private fun overlayTransition(reduced: Boolean): ContentTransform = if (reduced) {
     EnterTransition.None togetherWith ExitTransition.None
 } else {
-    (fadeIn(tween(LettaMotionTokens.ENTER_MILLIS)) + slideInVertically { it / 2 }) togetherWith fadeOut(tween(LettaMotionTokens.ENTER_MILLIS))
+    (fadeIn(tween(LettaMotionTokens.ENTER_MILLIS)) +
+        slideInVertically { it / 2 }) togetherWith fadeOut(tween(LettaMotionTokens.ENTER_MILLIS))
 }
 
 
 /** Test tags the overlay views carry. */
-object OverlayTags {
+internal object OverlayTags {
     const val SNACKBAR = "overlay-snackbar"
     const val BANNER = "overlay-banner"
     const val ACTION = "overlay-action"

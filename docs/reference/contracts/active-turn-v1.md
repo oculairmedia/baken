@@ -1,5 +1,7 @@
 # Active turn v1: contract proposal
 
+> Matched release: [turn authority v1](turn.command/turn-authority-v1.md) replaces this proposal in full.
+
 Status: **PROPOSED for review; contract-only slice of letta-mobile-vbha8.7.1, parent letta-mobile-vbha8.7.**
 
 This proposes one shared owner for foreground turn presence on Android, desktop and

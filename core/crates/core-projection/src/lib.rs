@@ -22,6 +22,7 @@ pub mod gitoxide;
 pub mod layout;
 pub mod lint;
 pub mod materialize;
+pub mod native;
 pub mod sweep;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -44,6 +45,9 @@ pub enum ProjectionError {
     /// A file could not be read or written.
     #[error("io: {0}")]
     Io(String),
+    /// Source-side memory preflight refused the move with a caller-safe detail.
+    #[error("{0}")]
+    MemoryMoveRefused(String),
     /// A payload does not apply to the folded state.
     #[error("fold: {0}")]
     Fold(#[from] core_log::fold::FoldError),

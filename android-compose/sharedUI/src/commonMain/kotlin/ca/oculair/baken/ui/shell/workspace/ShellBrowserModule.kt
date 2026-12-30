@@ -115,12 +115,22 @@ internal fun ShellLayoutConfigStore.editBrowser(op: ShellLayoutOp): Boolean {
 }
 
 @Composable
-internal fun ProvideShellBrowserLinks(content: @Composable () -> Unit) {
+internal fun ProvideShellBrowserLinks(enabled: Boolean = true, content: @Composable () -> Unit) {
+    // Keep one composition path for the page even when navigation changes link handling.
+    CompositionLocalProvider(
+        LocalBrowserUriHandler provides if (enabled) shellBrowserHandler() else LocalBrowserUriHandler.current,
+        LocalBackgroundLink provides if (enabled) shellBackgroundLink() else LocalBackgroundLink.current,
+        content = content,
+    )
+}
+
+@Composable
+private fun shellBrowserHandler(): UriHandler {
     val store = LocalBrowserLayout.current
     val external = LocalUriHandler.current
     val tabs = LocalPlacementTabs.current
     val supported = LocalBrowserSupport.current()
-    val handler = object : UriHandler {
+    return object : UriHandler {
         override fun openUri(uri: String) {
             if (!isBrowserUrl(uri)) return external.openUri(uri)
             if (store == null || !supported) {
@@ -138,17 +148,19 @@ internal fun ProvideShellBrowserLinks(content: @Composable () -> Unit) {
             external.openUri(uri)
         }
     }
-    val background: ((String) -> Unit)? = tabs?.takeIf { supported && store != null }?.let { placement ->
+}
+
+@Composable
+private fun shellBackgroundLink(): ((String) -> Unit)? {
+    val store = LocalBrowserLayout.current
+    val tabs = LocalPlacementTabs.current
+    val supported = LocalBrowserSupport.current()
+    return tabs?.takeIf { supported && store != null }?.let { placement ->
         { uri ->
             val slot = ModuleSlot(ShellViews.BROWSER, uri)
             if (isBrowserUrl(uri) && store?.editBrowser(ShellLayoutOp.Add(ShellLanes.SIDE, slot)) == true) placement.add(slot)
         }
     }
-    CompositionLocalProvider(
-        LocalBrowserUriHandler provides handler,
-        LocalBackgroundLink provides background,
-        content = content,
-    )
 }
 
 @Composable

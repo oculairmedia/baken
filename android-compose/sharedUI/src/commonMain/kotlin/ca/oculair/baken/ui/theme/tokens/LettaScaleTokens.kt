@@ -22,7 +22,7 @@ object LettaSpaceTokens {
 }
 
 /** Control sizes; see LettaDimens.Control. */
-object LettaControlTokens {
+internal object LettaControlTokens {
     val iconButtonSm: Dp = 20.dp
     val iconButton: Dp = 28.dp
     val iconButtonLg: Dp = 34.dp
@@ -39,7 +39,7 @@ object LettaControlTokens {
 }
 
 /** Strokes; see LettaDimens.Stroke. [hairline] is the only border width. */
-object LettaStrokeTokens {
+internal object LettaStrokeTokens {
     val hairline: Dp = 1.dp
 
     /** A spinner's arc, not a border: [spinner] for the small and medium sizes, [spinnerLg] for the large. */
@@ -48,7 +48,7 @@ object LettaStrokeTokens {
 }
 
 /** Content alphas; see LettaDimens.Alpha. */
-object LettaAlphaTokens {
+internal object LettaAlphaTokens {
     /** Quiet text one step below `onSurfaceVariant`: section labels. */
     const val muted: Float = 0.72f
 }

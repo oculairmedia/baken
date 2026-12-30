@@ -10,16 +10,16 @@ import androidx.compose.runtime.compositionLocalOf
  * @property toggle Shows the view when hidden, hides it when shown.
  */
 @Immutable
-class SideViewToggle(val shown: Boolean, val toggle: () -> Unit)
+internal class SideViewToggle(val shown: Boolean, val toggle: () -> Unit)
 
 /**
  * The toggle of the "where this agent runs" view the workspace provides to the composer: null while the host runs no core
  * node (or no agent is open), so the composer offers nothing that would only say it is unavailable.
  */
-val LocalExecutionToggle = compositionLocalOf<SideViewToggle?> { null }
+internal val LocalExecutionToggle = compositionLocalOf<SideViewToggle?> { null }
 
 /**
  * Where the open agent runs, drawn under its name in the agent panel (the workspace's replication chip,
  * replication-v1 R-10); null draws nothing.
  */
-val LocalAgentPlacementBadge = compositionLocalOf<(@Composable () -> Unit)?> { null }
+internal val LocalAgentPlacementBadge = compositionLocalOf<(@Composable () -> Unit)?> { null }

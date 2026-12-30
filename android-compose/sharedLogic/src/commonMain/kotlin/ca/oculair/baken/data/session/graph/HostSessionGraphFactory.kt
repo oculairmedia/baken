@@ -51,7 +51,7 @@ class HostSessionGraphProvider(
     sessionSwitchMessage = "${platform.label} session switched during operation",
 )
 
-fun hostRemoteLettaDescriptor(platform: SessionPlatform, config: LettaConfig?): BackendDescriptor =
+private fun hostRemoteLettaDescriptor(platform: SessionPlatform, config: LettaConfig?): BackendDescriptor =
     remoteLettaBackendDescriptor(config = config, idPrefix = platform.remoteLettaIdPrefix)
 
 private val SessionPlatform.remoteLettaIdPrefix: String

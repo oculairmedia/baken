@@ -109,7 +109,7 @@ object JoinRequestCodec {
  * (which include the bidirectional overrides and zero-width characters a spoofed name would use) are
  * dropped, whitespace runs collapse, and the result is cut to [JoinRequestCodec.MAX_NAME_BYTES].
  */
-object JoinDisplayName {
+internal object JoinDisplayName {
     const val FALLBACK = "Browser"
 
     fun clean(raw: String): String {
@@ -138,7 +138,7 @@ enum class JoinFreshness { FRESH, EXPIRED, FROM_THE_FUTURE }
  * [PENDING_TTL_SEC] after the phone asked, whatever the QR says, so a wrong browser clock cannot
  * stretch a join.
  */
-object JoinPolicy {
+internal object JoinPolicy {
     const val QR_TTL_SEC = 180L
     const val CLOCK_SKEW_SEC = 120L
     const val PENDING_TTL_SEC = 120L

@@ -18,7 +18,7 @@ package ca.oculair.baken.data.transport.appserver
  *   duplicate by key); otherwise the caller must reconcile (e.g. via sync /
  *   message.list) before deciding whether to re-issue.
  */
-sealed interface AppServerCommandRetryClass {
+internal sealed interface AppServerCommandRetryClass {
     /** Idempotent read/attach; safe to retry after an ambiguous disconnect. */
     data object SafeRead : AppServerCommandRetryClass
 

@@ -54,7 +54,7 @@ internal fun rememberLettaListRowInteraction(): LettaListRowInteraction {
 
 /** A compact selectable row rendering a [LettaListRowSpec]; every roster row uses this treatment. */
 @Composable
-fun LettaListRow(
+internal fun LettaListRow(
     spec: LettaListRowSpec,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

@@ -104,6 +104,11 @@ impl Startup {
         book.revision == revision && book.logs.contains_key(&log)
     }
 
+    pub(super) fn with_pending<T>(&self, read: impl FnOnce(&dyn Fn(&LogId) -> bool) -> T) -> T {
+        let book = lock(&self.0);
+        read(&|log| book.logs.contains_key(log))
+    }
+
     pub(crate) fn done(&self, log: LogId) {
         lock(&self.0).logs.remove(&log);
     }

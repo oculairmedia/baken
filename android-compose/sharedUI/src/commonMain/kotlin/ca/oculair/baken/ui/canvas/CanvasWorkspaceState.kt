@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.canvas
 
+import ca.oculair.baken.ui.canvas.lifetime.DrawingBaseline
+import ca.oculair.baken.ui.canvas.lifetime.DrawingKey
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
@@ -89,6 +91,7 @@ internal class CanvasWorkspaceChromeOptions(
 internal class CanvasBoardUi {
     var statusMessage by mutableStateOf("Ready")
     var initialLoadDone by mutableStateOf(false)
+    var followsTheme by mutableStateOf(false)
 
     // The session revision the controller's elements were built from. Documents are derived
     // from the session document and so are current the instant a revision lands, while the
@@ -96,22 +99,20 @@ internal class CanvasBoardUi {
     // label reconciler would see every label's shape as missing and delete it.
     var importedRevision by mutableStateOf(0L)
 
-    // True while undo or redo is being applied, so the work it causes is not recorded as a new
-    // step: without it, undoing a stroke saves a drawing change that goes straight back on the
-    // stack and the button never reaches anything older.
+    // Document history writes do not record themselves as new document edits.
     var applyingHistory by mutableStateOf(false)
 
-    // The elements as they were when the drawing was last saved, so a save that changed nothing
-    // about them records no step.
-    var lastSavedElements by mutableStateOf<List<Element>?>(null)
+    // Drawing position in board history, independent of the last durable acknowledgement.
+    var historyElements by mutableStateOf<List<Element>?>(null)
 
     // The drawing storage has taken: the very elements list that was saved and the background it
     // was saved with. A handoff or autosave has nothing to write while the controller holds these.
-    var acknowledgedDrawing: Pair<List<Element>, Color>? = null
+    var acknowledgedDrawing: DrawingKey? = null
 
     // The drawing a write is in flight for, so a flush for the same one waits on that write rather
     // than queue a duplicate of it behind the save mutex.
-    var pendingDrawingWrite: Pair<List<Element>, Color>? = null
+    var pendingDrawingWrite: DrawingKey? = null
+    var pendingStepRecorded = false
 
     var lastExportedJson by mutableStateOf<String?>(null)
 
@@ -141,7 +142,7 @@ internal class CanvasBoardUi {
     // Serializes autosave, viewer handoff and remote imports. The baseline is the actual
     // DrawBox snapshot, so unrendered remote content can never become a local deletion.
     val drawingSaveMutex = Mutex()
-    var drawingBaseline: String? = null
+    var drawingBaseline: DrawingBaseline? = null
 
     // Connector snapping: Alt held (from the last pointer event) turns it off; while a line or
     // arrow is being drawn the nearest anchor to the pointer shows as a ring.
@@ -299,6 +300,7 @@ internal class CanvasBoard(
     val docs: CanvasBoardDocuments,
     val view: CanvasBoardView,
     val work: CanvasBoardWork,
+    val displayState: DrawBoxState,
 ) {
     val controller: DrawBoxController = host.controller
     val session: CanvasSession? = host.session
@@ -326,7 +328,14 @@ internal fun rememberCanvasBoard(host: CanvasWorkspaceHost): CanvasBoard {
     val docs = rememberBoardDocuments(session, flows.sessionDoc.value, ui)
     val work = rememberBoardWork(host, ui, kept.history)
     val view = boardView(host.chrome, ui, flows.state.value.selectedIds.isNotEmpty())
-    return CanvasBoard(host, ui, kept, beforeSessionImport, flows, docs, view, work)
+    val background = androidx.compose.material3.MaterialTheme.colorScheme.background.takeIf { ui.followsTheme }
+    val stored = flows.state.value
+    val display = remember(stored, background) { if (background == null) stored else stored.copy(bgColor = background) }
+    androidx.compose.runtime.SideEffect { host.controller.exportBackground = background }
+    androidx.compose.runtime.DisposableEffect(host.controller) {
+        onDispose { host.controller.exportBackground = null }
+    }
+    return CanvasBoard(host, ui, kept, beforeSessionImport, flows, docs, view, work, display)
 }
 
 @Composable
@@ -429,6 +438,8 @@ private fun rememberBoardWork(host: CanvasWorkspaceHost, ui: CanvasBoardUi, hist
             history = history,
             scope = scope,
             onApplyingHistory = { ui.applyingHistory = it },
+            onDrawingMoved = { ui.historyElements = it },
+            onBackgroundPolicy = { ui.followsTheme = it },
             onStatusMessage = { ui.statusMessage = it },
         )
     }

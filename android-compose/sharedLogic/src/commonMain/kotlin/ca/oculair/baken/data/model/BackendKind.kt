@@ -58,7 +58,7 @@ enum class BackendKind {
  * which is what `DefaultSessionRepositoryGraphFactory` uses to bind the transport — the two
  * MUST agree, otherwise routing and transport disagree about the backend.
  */
-fun LettaConfig.isIrohBackend(): Boolean = isIrohBackendUrl(serverUrl)
+internal fun LettaConfig.isIrohBackend(): Boolean = isIrohBackendUrl(serverUrl)
 
 /** The public endpoint an Iroh config names. A match can invalidate an old receipt, never create one. */
 internal fun LettaConfig.pairedEndpointId(): String? {

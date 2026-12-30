@@ -1,0 +1,200 @@
+{
+  "scope": "Production symbol references at original baseline 5baa1e076f, not a call graph. Slice overrides below take precedence. Remove remaining app authority by slice 5.",
+  "classes": {
+    "AppServerTurnEngine": {
+      "target": "Delete: frame decoding, input receipts, approval and tool routing to host reducer",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/AppServerTurnEngine.kt:76",
+      "uses": [
+        "android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/chat/DesktopAppServerChatGateway.kt:179",
+        "android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/chat/DesktopAppServerChatGatewayBuilder.kt:194",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/runtime/EnginePermissionModes.kt:17",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/controller/AppServerRunControls.kt:28",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/controller/DefaultAppServerController.kt:267",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/AppServerTurnStackSpec.kt:19",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/ApprovalResponseSender.kt:199",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/BusyOwnerReconciler.kt:35",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/ExternalToolDispatcher.kt:294",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/PendingApprovalDetailsStore.kt:125",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/PermissionModeRegistry.kt:326",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/QueuedInputRemoval.kt:40",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnBoundaryDecisions.kt:30",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnInputAcceptance.kt:177",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnLease.kt:73",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnLeaseGenerationCarry.kt:11",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnLeaseRegistry.kt:40",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnOwnerLivenessProbe.kt:51",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnOwnerTerminalNote.kt:24",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnRelease.kt:72",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnReleaseAbort.kt:128",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnRunBinding.kt:133",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnRunIdGate.kt:22",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnSessionLossCutOff.kt:93",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnStateMachine.kt:32",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnTerminalAcknowledger.kt:115",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/UnleasedApprovalAnswerer.kt:170",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/node/core/AppServerTurnLedger.kt:28",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/node/embedded/EmbeddedTurnBindings.kt:47",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/api/ChannelTurnEventTap.kt:98",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohConnectionSupervisor.kt:40",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohQueuedTurnAbort.kt:35",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohTransportEngine.kt:51",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohTurnDispatcher.kt:167",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohTurnRegistry.kt:71",
+        "android-compose/web/src/wasmJsMain/kotlin/ca/oculair/baken/web/data/WasmAppServerSession.kt:49"
+      ]
+    },
+    "TurnBoundaryGate": {
+      "target": "Delete: parent terminal fence",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnBoundaryGate.kt:69",
+      "uses": [
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/QueuedLeaseFrameGate.kt:98",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnBoundaryDecisions.kt:23",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnLeaseRegistry.kt:50",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnOwnerLivenessProbe.kt:91",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohRelayedTurnProtocol.kt:234",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/ServerStartedTurnRelay.kt:69",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohObserverIngestor.kt:267"
+      ]
+    },
+    "TurnRunBinding": {
+      "target": "Delete: run diagnostics only",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnRunBinding.kt:38",
+      "uses": [
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnLeaseRegistry.kt:63"
+      ]
+    },
+    "TurnLeaseRegistry": {
+      "target": "Delete: serialize by conversation",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnLeaseRegistry.kt:124",
+      "uses": [
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/AppServerTurnEngine.kt:199",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/ApprovalRegistry.kt:177"
+      ]
+    },
+    "QueuedInputTracker": {
+      "target": "Delete in 3: project AS input state",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnInputAcceptance.kt:222",
+      "uses": [
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/AppServerTurnEngine.kt:759",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/QueuedLeaseFrameGate.kt:32",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/TurnLease.kt:66"
+      ]
+    },
+    "BusyOwnerReconciler": {
+      "target": "Delete: reconnect snapshot",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/BusyOwnerReconciler.kt:14",
+      "uses": [
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/AppServerTurnEngine.kt:280"
+      ]
+    },
+    "NodeTurnHost": {
+      "target": "Shrink: host listener lifetime independent of viewers",
+      "definition": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/NodeTurnHost.kt:42",
+      "uses": [
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohNodeConnection.kt:110",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohNodeEndpoint.kt:146",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohRelayedTurnProtocol.kt:131",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/ServerStartedTurnRelay.kt:54"
+      ]
+    },
+    "IrohRelayedTurnProtocol": {
+      "target": "Delete: authenticated command routing",
+      "definition": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohRelayedTurnProtocol.kt:107",
+      "uses": [
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/NodeTurnHost.kt:234",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/OrderedTurnRelay.kt:33"
+      ]
+    },
+    "IrohTurnRegistry": {
+      "target": "Delete: feed subscription routing",
+      "definition": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohTurnRegistry.kt:124",
+      "uses": [
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohChannelTransport.kt:220",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohObserverIngestor.kt:63",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohSessionLossCutOff.kt:32",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohTransportSupport.kt:93",
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohTurnDispatcher.kt:390"
+      ]
+    },
+    "IrohTurnDispatcher": {
+      "target": "Delete: RPC correlation and cancellation",
+      "definition": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohTurnDispatcher.kt:37",
+      "uses": [
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohChannelTransport.kt:477"
+      ]
+    },
+    "ObservedTurnTracker": {
+      "target": "Delete: external activity from same subscription",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/observer/ObservedTurnTracker.kt:43",
+      "uses": [
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohObserverIngestor.kt:81"
+      ]
+    },
+    "IrohObserverIngestor": {
+      "target": "Delete: observer row ingest to feed",
+      "definition": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohObserverIngestor.kt:61",
+      "uses": [
+        "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohChannelTransport.kt:124"
+      ]
+    },
+    "ConversationTurnRegistry": {
+      "target": "Delete: selected conversation lookup",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ConversationTurnRegistry.kt:24",
+      "uses": [
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ActiveTurnFollowUp.kt:17",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ChatSendCoordinator.kt:86",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/IncomingTurnOwnership.kt:8",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/IncomingTurnProjection.kt:24",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/TurnSettlementOwnership.kt:11",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/TurnTerminalPolicy.kt:116"
+      ]
+    },
+    "ConversationTurnState": {
+      "target": "Delete: draft stays separate",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ConversationTurnState.kt:24",
+      "uses": [
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ChatSendCoordinator.kt:210",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ConversationChatUi.kt:71",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ConversationTurnRegistry.kt:26",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/IncomingTurnOwnership.kt:22",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/IncomingTurnProjection.kt:63",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/PendingSendAttempt.kt:14",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/TurnDeliveryEvidence.kt:13",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/TurnSettlement.kt:138",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/TurnSettlementOwnership.kt:17",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/TurnTerminalPolicy.kt:93"
+      ]
+    },
+    "ChatSendCoordinator": {
+      "target": "Shrink: capture composer, attachments, errors and commands",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ChatSendCoordinator.kt:64",
+      "uses": [
+        "android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/chat/DesktopChatController.kt:773",
+        "android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/data/DesktopCanonicalChatSend.kt:40",
+        "android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordination/WsChatSendCoordinator.kt:162"
+      ]
+    },
+    "QueuedSendDriver": {
+      "target": "Delete in 3: AS owns queue and pause",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/QueuedSendDriver.kt:61",
+      "uses": [
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ChatSendCoordinator.kt:94",
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/send/ChatSendQueueControls.kt:24"
+      ]
+    },
+    "FeedOpenTurns": {
+      "target": "Delete: explicit checkpoint projection",
+      "definition": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/feed/client/FeedOpenTurns.kt:26",
+      "uses": [
+        "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/feed/client/FeedTimelineSource.kt:91"
+      ]
+    }
+  },
+  "slices": {
+    "1": "Replace run/nullable aborts in AppServerRunControls, DesktopAppServerChatGateway, VoiceTurns and AppServerTurnLedger. Delete AppServerQueueHygiene and Stop cleanup. Keep refusal resend.",
+    "2": "Delete inferred closes in ServerStartedTurnRelay and FeedLogEditor.closeOrphaned. Keep ReconnectCoordinator, DurableTurnDelivery and TurnTerminalAcknowledger.",
+    "3": "Delete #3261/#3262 resend, IrohQueueControlRelay, OwnTurn.kt authority and direct VoiceTurns/VoiceCallJournal inputs. Preserve A2aWiring sender IDs and NodeWebPush journal replies.",
+    "4": "Move action routing before removing AppServerTurnEngine. Keep ExternalToolDispatcher, registry, permission mode and working directory commands.",
+    "5": "Delete TimelineSyncLoop, DanglingToolCallResolver, CanonicalTimelineEngine merge and hostless modes in DesktopAppServerChatAdapter and WasmAppServerSession."
+  }
+}

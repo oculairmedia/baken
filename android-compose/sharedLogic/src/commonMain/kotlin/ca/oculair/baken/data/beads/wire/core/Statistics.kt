@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Wire representation of the bd serve Statistics schema. */
 @Serializable
-data class Statistics(
+internal data class Statistics(
     @SerialName("total_issues")
     val totalIssues: Int,
     @SerialName("open_issues")

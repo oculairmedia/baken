@@ -49,7 +49,7 @@ import kotlinx.serialization.json.contentOrNull
  */
 
 /** Matches letta-code's `CLOUD_BYOK_PROVIDERS` entry id `"openai-compatible"` / `providerName: "lc-openai-compatible"`. */
-const val LOCAL_RUNTIME_PROVIDER_NAME: String = "lc-openai-compatible"
+private const val LOCAL_RUNTIME_PROVIDER_NAME: String = "lc-openai-compatible"
 
 /** Matches letta-code's `providerType: "openai"` for that same entry. */
 internal const val LOCAL_RUNTIME_PROVIDER_TYPE: String = "openai"
@@ -65,12 +65,12 @@ internal const val LOCAL_RUNTIME_NO_API_KEY_SENTINEL: String = "not-needed"
  * whatever was there — callers should leave the on-disk file untouched
  * when this is thrown.
  */
-class LocalRuntimeProviderAuthFileCorruptException(message: String) : IllegalStateException(message)
+internal class LocalRuntimeProviderAuthFileCorruptException(message: String) : IllegalStateException(message)
 
 /**
  * Operations on the local-provider auth storage JSON payload.
  */
-object LocalRuntimeProviderAuth {
+private object LocalRuntimeProviderAuth {
     private val json = Json {
         prettyPrint = true
         prettyPrintIndent = "  "

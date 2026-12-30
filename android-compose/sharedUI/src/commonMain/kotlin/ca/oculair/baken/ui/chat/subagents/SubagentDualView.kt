@@ -104,7 +104,7 @@ class SubagentDualViewHolder(initial: SubagentDualViewState = SubagentDualViewSt
 
 /** One holder per parent conversation: [parent] changing starts a closed dual view. */
 @Composable
-fun rememberSubagentDualViewHolder(parent: ConversationId?): SubagentDualViewHolder = remember(parent) { SubagentDualViewHolder() }
+internal fun rememberSubagentDualViewHolder(parent: ConversationId?): SubagentDualViewHolder = remember(parent) { SubagentDualViewHolder() }
 
 /**
  * How a chat page binds the dual view with: its [holder], where a child conversation's session
@@ -142,7 +142,7 @@ data class SubagentDualViewOptions(
 )
 
 /** Test tags of the dual view. */
-object SubagentDualViewTags {
+internal object SubagentDualViewTags {
     const val FRAME = "subagent-dual-view"
     const val STRIP = "subagent-dual-view-strip"
     const val PARENT = "subagent-dual-view-parent"

@@ -47,7 +47,7 @@ object BeadsRoutes {
 }
 
 /** Owns the upstream credential and lazily handshakes before dispatching any operation. */
-class BeadsRouteClient(private val baseUrl: String, private val tokenFile: String?) {
+internal class BeadsRouteClient(private val baseUrl: String, private val tokenFile: String?) {
     private val mutex = Mutex()
     private var backend: KtorBeadsBackend? = null
     private var token: String? = null

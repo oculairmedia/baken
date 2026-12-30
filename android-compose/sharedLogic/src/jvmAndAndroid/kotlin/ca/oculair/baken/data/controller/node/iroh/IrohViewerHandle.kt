@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import java.lang.ref.WeakReference
 import java.time.Instant
 import java.util.UUID
 
@@ -70,6 +71,9 @@ internal class IrohViewerHandle(
     private val conversationActivityGate: (String) -> Boolean = { false },
     private val conversationEventsGate: () -> Boolean = { false },
 ) : ViewerHandle {
+    // Leases borrow this connection, never retain it. Supersession does not close the wire.
+    internal val liveWire = WeakReference<ViewerHandle>(this)
+
     /**
      * Whether this connection has read the feed and may be pushed `feed_delta` frames; evaluated at send time. Set by the
      * owning connection before the handle is shared. Default: no.
@@ -151,6 +155,7 @@ internal class IrohViewerHandle(
      */
     private suspend fun writeSerialized(encode: () -> String): Boolean = try {
         streamWriteMutex.withLock {
+            if (liveWire.get() == null) return false
             sink.writeFrame(encode(), frameParts(), maxFrameBytes)
         }
         true

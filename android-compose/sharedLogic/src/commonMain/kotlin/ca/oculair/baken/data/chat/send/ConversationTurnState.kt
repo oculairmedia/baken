@@ -183,8 +183,10 @@ internal class ConversationTurnState(
     }
 
     private fun absorbBufferedError(orphan: ConversationTurnState) {
-        bufferedErrorMessage = bufferedErrorMessage ?: orphan.bufferedErrorMessage
-        bufferedErrorKind = bufferedErrorKind ?: orphan.bufferedErrorKind
+        // One error is a message and its kind: never the text of one turn with the kind of another.
+        if (bufferedErrorMessage != null) return
+        bufferedErrorMessage = orphan.bufferedErrorMessage
+        bufferedErrorKind = orphan.bufferedErrorKind
     }
 
     private fun adoptOrphanIdentity(orphan: ConversationTurnState, incoming: TurnTail) {

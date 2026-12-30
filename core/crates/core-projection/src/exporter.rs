@@ -41,6 +41,19 @@ use parts::{Change, FileStamp};
 use walk::Walker;
 pub use walk::orphan_findings;
 
+/// Full exporter walk without staging log entries.
+///
+/// # Errors
+/// Recovery must distinguish an unreadable directory from a deletion.
+pub fn replicated_paths(root: &Path, scope: &BTreeSet<String>) -> std::io::Result<Vec<String>> {
+    let mut walker = Walker::new(root.to_owned());
+    let walk = walker.walk(scope);
+    if walker.incomplete {
+        return Err(std::io::Error::other("incomplete recovery walk"));
+    }
+    Ok(walk.files)
+}
+
 /// Content bytes per `file_put`, `file_append` or `git_objects` payload (E3, E8).
 pub const PART_BYTES: usize = 4 * 1024 * 1024;
 

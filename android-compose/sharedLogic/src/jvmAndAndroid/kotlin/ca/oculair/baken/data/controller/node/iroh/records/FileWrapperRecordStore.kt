@@ -27,7 +27,7 @@ private data class WrapperRecordDocument(
  * A null path keeps an isolated in-memory store for hosts without durable configuration.
  * [clock] drives startup/write retention and timestamps; [warn] logs corruption without file contents.
  */
-class FileWrapperRecordStore(
+internal class FileWrapperRecordStore(
     private val path: Path? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val warn: () -> Unit = { System.err.println("WARN WrapperRecords store.corrupt") },

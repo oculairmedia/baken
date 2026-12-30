@@ -102,6 +102,6 @@ data class AppServerInfoData(
 
     /** Returns an advertised capability flag, or null when absent/malformed. */
     fun capability(name: String): Boolean? =
-        (capabilities?.get(name) as? JsonPrimitive)?.booleanOrNull
+        (capabilities?.get(name) as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
 }
 

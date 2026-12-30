@@ -14,7 +14,7 @@ typealias CanvasAcl = PrincipalAcl
 /**
  * Thrown when an actor attempts an unauthorized mutation on a [CanvasSession].
  */
-class UnauthorizedCanvasMutationException(
+internal class UnauthorizedCanvasMutationException(
     actorId: CanvasActorId?,
     val canvasId: CanvasId,
     message: String = "Actor '${actorId ?: "anonymous"}' is not authorized to mutate canvas '$canvasId'",

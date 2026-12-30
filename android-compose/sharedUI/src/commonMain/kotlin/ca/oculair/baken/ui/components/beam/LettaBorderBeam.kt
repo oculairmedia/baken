@@ -13,9 +13,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -29,6 +29,7 @@ import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import ca.oculair.baken.ui.theme.shape.CorneredShape
 import ca.oculair.baken.ui.theme.tokens.LettaBeamMotion
 import ca.oculair.baken.ui.theme.tokens.LettaBeamPalette
 import ca.oculair.baken.ui.theme.tokens.LettaBeamTone
@@ -42,7 +43,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** How a border beam moves. */
-enum class LettaBeamStyle {
+internal enum class LettaBeamStyle {
     /** A comet circling the whole border with a soft inner glow: cards, panels, the composer. */
     Orbit,
 
@@ -57,7 +58,7 @@ enum class LettaBeamStyle {
 }
 
 /** Which way an orbiting beam travels, judged along the top edge. */
-enum class LettaBeamDirection(internal val sign: Float) {
+internal enum class LettaBeamDirection(internal val sign: Float) {
     /** Left to right along the top edge. */
     Clockwise(1f),
 
@@ -77,7 +78,7 @@ enum class LettaBeamDirection(internal val sign: Float) {
  * @param direction which way an orbiting beam travels
  */
 @Immutable
-data class LettaBeamSpec(
+internal data class LettaBeamSpec(
     val colors: List<Color>,
     val shape: Shape,
     val style: LettaBeamStyle = LettaBeamStyle.Orbit,
@@ -85,7 +86,7 @@ data class LettaBeamSpec(
 )
 
 /** The theme's beam colours. */
-object LettaBeamDefaults {
+internal object LettaBeamDefaults {
     /** The colours for [tone], tail to head, read from the theme (except [LettaBeamTone.Spectrum]). */
     @Composable
     @ReadOnlyComposable
@@ -125,7 +126,7 @@ object LettaBeamDefaults {
  *
  * Ported from border-beam-android by ismnoiet (MIT, see sharedUI/THIRD_PARTY_LICENSES).
  */
-fun Modifier.lettaBorderBeam(spec: LettaBeamSpec, active: Boolean = true): Modifier =
+internal fun Modifier.lettaBorderBeam(spec: LettaBeamSpec, active: Boolean = true): Modifier =
     graphicsLayer() then BorderBeamElement(spec, active, 1f, 1f)
 
 internal fun Modifier.composerBorderBeam(spec: LettaBeamSpec, active: Boolean): Modifier =
@@ -315,12 +316,13 @@ internal class BorderBeamNode(spec: LettaBeamSpec, active: Boolean, private val 
 internal fun cornersFor(shape: Shape, scope: DrawScope, out: FloatArray) {
     val size = scope.size
     val limit = min(size.width, size.height) / 2f
-    val outline = shape.createOutline(size, scope.layoutDirection, scope)
-    if (outline !is Outline.Rounded) {
+    val corners = (shape as? CorneredShape)?.corners(size, scope)
+        ?: (shape.createOutline(size, scope.layoutDirection, scope) as? Outline.Rounded)?.roundRect
+    if (corners == null) {
         out.fill(0f)
         return
     }
-    with(outline.roundRect) {
+    with(corners) {
         out[0] = topRightCornerRadius.circular(limit)
         out[1] = bottomRightCornerRadius.circular(limit)
         out[2] = bottomLeftCornerRadius.circular(limit)

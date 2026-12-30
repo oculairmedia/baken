@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.reconnect
 
+import ca.oculair.baken.data.transport.appserver.connection.AppServerNotConnectedException
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.teleport.TeleportRuntime
 import ca.oculair.baken.data.transport.appserver.AppServerClient
@@ -108,8 +109,6 @@ enum class GiveUpKind {
     /** The pre-attempt probe classified the server as not an App Server this client can use. */
     Incompatible,
 }
-
-class AppServerNotConnectedException(message: String) : IllegalStateException(message)
 
 /**
  * The server explicitly refused authentication during connection setup. [ReconnectingAppServerClient]

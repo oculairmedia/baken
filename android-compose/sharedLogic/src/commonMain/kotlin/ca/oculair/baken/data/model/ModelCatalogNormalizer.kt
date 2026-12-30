@@ -15,7 +15,7 @@ package ca.oculair.baken.data.model
  * prefers a canonical routing handle, and fills known limits when the upstream
  * catalog leaves them blank.
  */
-object ModelCatalogNormalizer {
+internal object ModelCatalogNormalizer {
     data class KnownLimits(
         val contextWindow: Int,
         val maxOutputTokens: Int,

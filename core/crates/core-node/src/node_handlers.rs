@@ -53,6 +53,12 @@ impl<S: Store + 'static> Node<S> {
             epoch_n: record.epoch.n,
             local_tip_seq: record.tip.seq,
             behind,
+            late_write_scan_failed: self.inner.replication.late_failure(record.log_id),
+            late_write_folders: crate::actor::late::folders(
+                &self.inner.config.data_dir,
+                &self.inner.config.backend_dir,
+                record.log_id,
+            ),
         }))
     }
 
@@ -108,6 +114,7 @@ pub(super) struct LogHandler<S> {
 impl<S: Store + 'static> StreamHandler for LogHandler<S> {
     async fn serve(&self, link: StreamLink) {
         if let Some(peer) = link.control.remote().node_id().copied() {
+            self.inner.learn_addr(link.control.as_ref());
             self.inner.serve_log(peer, link).await;
         }
     }
@@ -123,11 +130,14 @@ impl<S: Store + 'static> StreamHandler for PlaceHandler<S> {
         let Some(peer) = link.control.remote().node_id().copied() else {
             return;
         };
-        if let Some(body) = wire::read_one(link.stream).await
-            && let Ok(message) = PlaceMessage::decode_body(&body)
-        {
-            self.inner.on_place(peer, message);
-        }
+        wire::answer_place(link.stream, |message| match message {
+            PlaceMessage::DrainRequest { nonce, set } => self.inner.answer_drain(peer, nonce, set),
+            other => {
+                self.inner.on_place(peer, other);
+                None
+            }
+        })
+        .await;
     }
 }
 
@@ -245,6 +255,7 @@ impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
         let VerifiedPeer::Node(id) = accepted.link.remote() else {
             return self.control(accepted).await;
         };
+        self.inner.learn_addr(accepted.link.as_ref());
         // A blocked reader or writer must not keep a revoked session alive.
         let mut members = self.inner.membership.subscribe();
         let link = Arc::clone(&accepted.link);

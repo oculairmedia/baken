@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.runtime.admitsParentStreamDelta
 
 import ca.oculair.baken.util.attr
@@ -515,21 +516,8 @@ internal class ConversationTurnFanout(
         text: String,
         contentParts: JsonElement?,
     ) {
-        val content: JsonElement = contentParts ?: JsonPrimitive(text)
         identity?.noteUser(clientMessageId)
-        val delta = buildJsonObject {
-            put("message_type", "user_message")
-            // Stable, idempotent server id keyed on the sender otid.
-            put("id", "cm-user-$clientMessageId")
-            // Same otid as the initiator's optimistic Local row => collapse.
-            put("otid", clientMessageId)
-            // Stable seq_id so the reducer treats a re-delivery of this SAME
-            // frame as a snapshot (EQUAL branch), never an append — otherwise
-            // replaying "hello" would concatenate to "hellohello". A user echo
-            // is a single, complete snapshot, so a constant seq is correct.
-            put("seq_id", USER_ECHO_SEQ_ID)
-            put("content", content)
-        }
+        val delta = journalUserEchoDelta(RequestId(clientMessageId), contentParts ?: JsonPrimitive(text))
         val stamped = synthesizedIdentity.stampDelta(delta)
         // The feed is the sole row source of its viewers, so the prompt belongs in the journal too. That is not parking:
         // the initiator's redial replay skips it (FeedJournalStore.replayForInitiator).
@@ -657,16 +645,12 @@ internal class ConversationTurnFanout(
         }
     }
 
-    /**
-     * Partition a viewer snapshot into the initiator (0 or 1 entry)
-     * and the observers (the rest). Centralized here so the call site
-     * doesn't need to repeat the `===` / `connectionId` identity dance
-     * — the same identity check [broadcastDeltaBodyNoPark] used inline.
-     */
+    /** The original handle, even after a new connection claims its peer id. */
+    internal val liveInitiator: ViewerHandle? get() = initiatorViewer.takeUnless { initiatorDetached }
+
     private fun partitionViewersByInitiator(
         viewers: Set<ViewerHandle>,
     ): Pair<List<ViewerHandle>, List<ViewerHandle>> {
-        val initiatorId = initiatorViewer?.connectionId
         val detached = initiatorDetached
         val initiators = mutableListOf<ViewerHandle>()
         val observers = mutableListOf<ViewerHandle>()
@@ -675,7 +659,7 @@ internal class ConversationTurnFanout(
                 // letta-mobile-qygvv.3: the dead initiator handle gets nothing more. A NEW
                 // handle from the same peer (its redial) is an ordinary observer.
                 detached && viewer === initiatorViewer -> Unit
-                !detached && (viewer === initiatorViewer || (initiatorId != null && viewer.connectionId == initiatorId)) ->
+                viewer === liveInitiator ->
                     initiators += viewer
                 // A feed reader takes this conversation from feed_delta alone: streaming it too would send every row twice.
                 // The live initiator above keeps its own turn's stream (its send and redial parking ride on it).
@@ -725,11 +709,10 @@ internal class ConversationTurnFanout(
     }
 
     private suspend fun snapshotViewers(): Set<ViewerHandle> {
-        val fromRegistry = viewersFor(conversationId)
-        if (fromRegistry.isNotEmpty()) return fromRegistry
-        // Legacy / no-registry path: fan out to just the initiator so the
-        // single-connection behavior is preserved when no registry is wired.
-        return initiatorViewer?.let { setOf(it) } ?: emptySet()
+        val viewers = viewersFor(conversationId)
+        // A second connection can own the subscription without owning this input.
+        val initiator = liveInitiator ?: return viewers
+        return if (initiator in viewers) viewers else viewers + initiator
     }
 
     private suspend fun writeToViewer(viewer: ViewerHandle, delta: JsonObject): Boolean {
@@ -773,11 +756,19 @@ internal class ConversationTurnFanout(
         // append (see [broadcastUserEcho]). Zero cannot collide with an assistant
         // row (distinct serverId + message_type), so the reducer never conflates
         // the two.
-        const val USER_ECHO_SEQ_ID = 0
 
         // eaczz.6: bound one OBSERVER write so a wedged QUIC stream cannot stall
         // the fanout. Generous enough for a healthy remote peer's writeAll to
         // complete; a peer that exceeds it is treated as dead and de-registered.
         // The INITIATOR is never subject to this — it must get every frame.
     }
+}
+
+internal fun journalUserEchoDelta(clientMessageId: RequestId, content: JsonElement): JsonObject = buildJsonObject {
+    put("message_type", "user_message")
+    put("id", "cm-user-${clientMessageId.value}")
+    put("otid", clientMessageId.value)
+    // A complete snapshot, including when this same input is replayed.
+    put("seq_id", 0)
+    put("content", content)
 }

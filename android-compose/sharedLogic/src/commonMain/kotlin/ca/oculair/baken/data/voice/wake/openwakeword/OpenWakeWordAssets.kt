@@ -37,7 +37,7 @@ import kotlin.text.CharacterCodingException
  * Requests do not follow redirects and time out after [requestTimeoutMillis]; the caller owns the
  * HTTP engine and must call [close].
  */
-class OpenWakeWordAssets(
+internal class OpenWakeWordAssets(
     origin: String,
     engine: HttpClientEngine,
     private val fileSystem: FileSystem,
@@ -247,7 +247,7 @@ private fun decodeCatalog(document: ByteArray): OpenWakeWordCatalog? {
 }
 
 /** Result of fetching and validating a host model catalog. */
-sealed interface OpenWakeWordCatalogResult {
+internal sealed interface OpenWakeWordCatalogResult {
     /** The catalog available for selection. */
     data class Ready(/** Validated entries. */ val catalog: OpenWakeWordCatalog) : OpenWakeWordCatalogResult
 

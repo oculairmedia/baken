@@ -12,7 +12,7 @@ data class StreamingMarkdownPartition(
     val activeTail: String,
 )
 
-data class StreamingMarkdownRenderPlan(
+internal data class StreamingMarkdownRenderPlan(
     val committedBlocks: List<MarkdownBlock>,
     val activeTail: String,
 )
@@ -227,7 +227,7 @@ private val markdownLinkSourceRegex = Regex("""\[([^]]+)]\([^)]+\)""")
 private val markdownCodeSourceRegex = Regex("""`([^`\n]+)`""")
 private val markdownMarkerSourceRegex = Regex("""\*\*|__|\*|_|~~""")
 
-fun buildStreamingMarkdownRenderPlan(
+internal fun buildStreamingMarkdownRenderPlan(
     partition: StreamingMarkdownPartition,
     isStreaming: Boolean,
 ): StreamingMarkdownRenderPlan {
@@ -405,7 +405,7 @@ private class PipeRun(private val source: String) {
  *
  * Returns an empty list for an empty prefix.
  */
-fun splitMarkdownBlocks(prefix: String): List<MarkdownBlock> =
+internal fun splitMarkdownBlocks(prefix: String): List<MarkdownBlock> =
     if (prefix.isEmpty()) emptyList() else CommittedBlocks(prefix).split()
 
 private class CommittedBlocks(private val source: String) {

@@ -33,7 +33,7 @@ import ca.oculair.baken.ui.host.LettaPaneKind
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.theme.LettaDimens
 
-data class ProviderFormActions(
+internal data class ProviderFormActions(
     val onChange: (ProviderConnectForm) -> Unit,
     val onSubmit: () -> Unit,
     val onDismiss: () -> Unit,
@@ -45,7 +45,7 @@ data class ProviderFormActions(
  * Secret fields are password inputs; validation lives in [ProviderConnectForm].
  */
 @Composable
-fun ProviderConnectDialog(form: ProviderConnectForm, busy: Boolean, actions: ProviderFormActions) {
+internal fun ProviderConnectDialog(form: ProviderConnectForm, busy: Boolean, actions: ProviderFormActions) {
     val buttons = LettaPaneButtons(
         confirm = LettaPaneButton("Connect", actions.onSubmit, enabled = form.canSubmit && !busy, testTag = ProviderPaneTags.SUBMIT),
         dismiss = LettaPaneButton("Cancel", actions.onDismiss),

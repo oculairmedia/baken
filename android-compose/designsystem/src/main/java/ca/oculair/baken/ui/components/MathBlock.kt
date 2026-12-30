@@ -54,7 +54,7 @@ import ca.oculair.baken.ui.theme.MathDisplayMinHeight
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun MathBlock(
+internal fun MathBlock(
     source: String,
     modifier: Modifier = Modifier,
     displayMode: Boolean = true,

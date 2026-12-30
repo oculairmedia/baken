@@ -1,6 +1,5 @@
 package ca.oculair.baken.data.chat.send
 
-import ca.oculair.baken.data.transport.BridgeTurnStatus
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.AssistantMessage
 import ca.oculair.baken.data.model.Conversation
@@ -14,8 +13,11 @@ import ca.oculair.baken.data.model.ToolCall
 import ca.oculair.baken.data.model.ToolCallMessage
 import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.runtime.TurnFailureNotices
+import ca.oculair.baken.data.runtime.delivery.InputAcceptance
+import ca.oculair.baken.data.runtime.delivery.isRefusedByEndingTurn
 import ca.oculair.baken.data.timeline.RecentMessagesReconcileOutcome
 import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
+import ca.oculair.baken.data.transport.BridgeTurnStatus
 import ca.oculair.baken.data.transport.ChannelTransportState
 import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.data.transport.TransportFrameEvent
@@ -24,29 +26,34 @@ import ca.oculair.baken.data.transport.WsTimelineEvent
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.data.transport.api.RedialAwareChannelTransport
 import ca.oculair.baken.data.transport.api.RedialWhileTurnActive
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
+import ca.oculair.baken.data.transport.iroh.RuntimeEventServerFrameMapper
+import ca.oculair.baken.data.transport.toTimelineEvent
+import ca.oculair.baken.runtime.RuntimeEventPayload
+import ca.oculair.baken.runtime.RuntimeRunStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatSendCoordinatorCleanupTest {
@@ -1300,6 +1307,63 @@ class ChatSendCoordinatorCleanupTest {
 
         assertEquals(listOf("hello", "hello"), transport.sentTexts)
         assertEquals(1, timeline.externalLocals.map { it.otid }.distinct().size, "the retry reuses the otid and its row")
+        assertNull(coordinator.sendQueue.state.value[QueueConversationId("conv-1")])
+    }
+
+    // letta-mobile-jdsqf: the host refuses a message sent while its last turn is still ending. The refusal
+    // reaches the app as the engine's failed lifecycle, through the frame mapper, which replaces its text.
+    @Test
+    fun aMessageRefusedWhileTheLastTurnEndsIsHeldAndSentAgain() = runTest(UnconfinedTestDispatcher()) {
+        val timeline = RecordingTimelineWriter()
+        val ui = RecordingUiSink()
+        val transport = FakeChannelTransport(sendResults = mutableListOf(true, true))
+        val coordinator = coordinator(timeline = timeline, ui = ui, transport = transport, scope = backgroundScope)
+        val refusal = InputAcceptance.NotEnqueued("Previous turn is already active: engine_has_no_active_turn")
+
+        coordinator.send("hello").join()
+        coordinator.handleEvent(WsTimelineEvent.TurnStarted("turn-1", AGENT_ID, "conv-1", "run-1"))
+        RuntimeEventServerFrameMapper.map(
+            RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Failed, reason = refusal.failureReason),
+            RuntimeEventServerFrameMapper.Context(AGENT_ID, "conv-1", turnId = "turn-1", runId = "run-1"),
+        ).mapNotNull { it.toTimelineEvent() }.forEach { coordinator.handleEvent(it) }
+
+        val held = coordinator.sendQueue.state.value.getValue(QueueConversationId("conv-1"))
+        assertEquals(listOf("hello"), held.items.map { it.text }, "the message waits instead of failing")
+        assertNull(ui.currentError(), "nothing is shown as an error")
+        assertTrue(timeline.failedLocals.isEmpty(), "the row is not marked failed")
+
+        advanceTimeBy(2_001)
+        runCurrent()
+
+        assertEquals(listOf("hello", "hello"), transport.sentTexts, "it goes again by itself")
+        assertEquals(1, timeline.externalLocals.map { it.otid }.distinct().size, "under the same id and row")
+    }
+
+    // The host keeps the id of a message it refused for another device's turn, so a resend would never run.
+    @Test
+    fun aRefusalForAnotherDevicesTurnIsNotSentAgainOnThisPath() {
+        assertFalse(isRefusedByEndingTurn(InputAcceptance.NotEnqueued("An App Server turn is already active for a/c.").failureReason))
+        assertFalse(isRefusedByEndingTurn("engine_has_no_active_turn"), "only an explicit refusal counts")
+        assertTrue(isRefusedByEndingTurn(InputAcceptance.NotEnqueued("engine_has_no_active_turn").failureReason), "today's host")
+    }
+
+    // The same words from a turn that started: the message was delivered, so sending it again could run it twice.
+    @Test
+    fun aStartedTurnThatFailsWithBusyWordsIsNotSentAgain() = runTest(UnconfinedTestDispatcher()) {
+        val timeline = RecordingTimelineWriter()
+        val transport = FakeChannelTransport(sendResults = mutableListOf(true, true))
+        val coordinator = coordinator(timeline = timeline, ui = RecordingUiSink(), transport = transport, scope = backgroundScope)
+
+        coordinator.send("hello").join()
+        coordinator.handleEvent(WsTimelineEvent.TurnStarted("turn-1", AGENT_ID, "conv-1", "run-1"))
+        RuntimeEventServerFrameMapper.map(
+            RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Failed, reason = "Model provider error: a request is already active"),
+            RuntimeEventServerFrameMapper.Context(AGENT_ID, "conv-1", turnId = "turn-1", runId = "run-1"),
+        ).mapNotNull { it.toTimelineEvent() }.forEach { coordinator.handleEvent(it) }
+        advanceTimeBy(60_000)
+        runCurrent()
+
+        assertEquals(listOf("hello"), transport.sentTexts)
         assertNull(coordinator.sendQueue.state.value[QueueConversationId("conv-1")])
     }
 

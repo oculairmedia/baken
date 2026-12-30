@@ -73,6 +73,7 @@ tasks.withType<Test>().configureEach {
     // the Jupiter engine (kotlin-test-junit5 is inferred) and the few JUnit 4 tests on the Vintage
     // engine, side by side with the Kotest specs. See testing/contract/ContractSpec.kt.
     useJUnitPlatform()
+    System.getProperty("feedHeapProbe")?.let { systemProperty("feedHeapProbe", it) }
     System.getProperty("runIrohLiveE2E")?.let { systemProperty("runIrohLiveE2E", it) }
     // A planted host secret (letta-mobile-cdgpr.10): PluginTrustTest asserts a plugin process
     // never inherits it. Fake value; nothing reads it but that test.
@@ -451,6 +452,10 @@ abstract class SpeakerModelArgument : CommandLineArgumentProvider {
 }
 
 tasks.named<Test>("jvmTest") {
+    listOf("joined.test.node", "joined.smoke.bundle").forEach { name ->
+        System.getProperty(name)?.let { systemProperty(name, it) }
+    }
+    testLogging.events("skipped")
     bakenCoreLibrary?.let { library ->
         inputs.file(library).withPropertyName("bakenCoreLibrary").withPathSensitivity(PathSensitivity.RELATIVE)
         systemProperty("bakenCore.libraryDir", library.parent)

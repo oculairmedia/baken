@@ -7,6 +7,7 @@ import ca.oculair.baken.data.plugin.catalog.PluginsPageEvent.Done
 import ca.oculair.baken.data.plugin.catalog.PluginsPageEvent.Failed
 import ca.oculair.baken.data.plugin.catalog.PluginsPageEvent.InstallRefused
 import ca.oculair.baken.data.plugin.catalog.PluginsPageEvent.Started
+import ca.oculair.baken.data.plugin.catalog.actions.InstalledPluginActions
 import ca.oculair.baken.data.settings.SettingValue
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
 /** What the Plugins page asks for; [PluginsPageController] answers over a [PluginCatalog]. */
-interface PluginsPageActions {
+interface PluginsPageActions : InstalledPluginActions<PluginId> {
     /** The host's file picker hands over the chosen package; its sha256 is shown before anything is uploaded. */
     fun pick(file: PluginPackageFile) = Unit
     fun discardPicked() = Unit
@@ -27,9 +28,6 @@ interface PluginsPageActions {
     fun decide(item: PluginConsentItem, allow: Boolean) = Unit
     fun installConsented() = Unit
     fun cancelConsent() = Unit
-    fun setEnabled(id: PluginId, on: Boolean) = Unit
-    fun askRemove(id: PluginId?) = Unit
-    fun confirmRemove() = Unit
     fun askDisableAll(open: Boolean) = Unit
     fun confirmDisableAll() = Unit
     fun checkHealth(id: PluginId) = Unit
@@ -128,7 +126,21 @@ class PluginsPageController(
         scope.launch { call { catalog.cancelInstall(sheet.request.id) } }
     }
 
-    override fun setEnabled(id: PluginId, on: Boolean) = launchCall { if (on) catalog.enable(id) else catalog.disable(id) }
+    override fun setEnabled(id: PluginId, on: Boolean) {
+        val pending = catalog.plugins.value.firstOrNull { on && it.id == id && it.needsAppConsent }
+        val manifest = pending?.manifest
+        if (pending != null && manifest != null) {
+            val request = PluginInstallRequest(
+                id, pending.name, pending.version, manifest.publisher, pending.changes.last().sha256, "pages",
+                capabilities = manifest.capabilities, pages = manifest.pages.keys.toList(),
+            )
+            send(PluginsPageEvent.Staged(request))
+        } else {
+            launchCall { if (on) catalog.enable(id) else catalog.disable(id) }
+        }
+    }
+
+    override fun undo(id: PluginId) = launchCall { catalog.undo(id) }
 
     override fun askRemove(id: PluginId?) = send(PluginsPageEvent.RemoveAsked(id))
 

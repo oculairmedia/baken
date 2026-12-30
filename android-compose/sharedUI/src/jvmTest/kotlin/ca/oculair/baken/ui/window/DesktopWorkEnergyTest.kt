@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
+import dev.nucleusframework.core.runtime.Platform
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -40,6 +41,18 @@ class DesktopWorkEnergyTest {
             mounted.value = false
         }
         runOnIdle { assertEquals(2, energy.closed) }
+    }
+
+    /** An ordinary Linux user can lower a program's priority but not raise it again. */
+    @Test
+    fun linuxKeepsItsPriorityWhileNobodyWorks() {
+        val asked = mutableListOf<Pair<Platform, Boolean>>()
+        for (platform in listOf(Platform.Linux, Platform.Windows, Platform.MacOS)) {
+            val policy = NucleusDesktopEnergyPolicy(platform) { asked += platform to it }
+            policy.setLightEfficiency(true)
+            policy.setLightEfficiency(false)
+        }
+        assertEquals(listOf(Platform.Windows, Platform.MacOS).flatMap { listOf(it to true, it to false) }, asked)
     }
 
     private class FakeEnergy : DesktopEnergyPolicy {

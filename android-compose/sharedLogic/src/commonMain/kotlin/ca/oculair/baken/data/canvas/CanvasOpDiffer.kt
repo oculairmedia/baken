@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * Computes the delta [CanvasOp] operations between two DrawBox scene JSON strings.
  */
-object CanvasOpDiffer {
+internal object CanvasOpDiffer {
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -69,9 +69,10 @@ object CanvasOpDiffer {
         }
     }
 
-    private data class DiffTarget(
+    internal data class DiffTarget(
         val actorId: String,
         val lamportSupplier: () -> Long,
+        val followThemeChange: Boolean?,
     )
 
     /**
@@ -91,32 +92,40 @@ object CanvasOpDiffer {
         actorId: CanvasActorId,
         lamportSupplier: () -> Long,
     ): List<CanvasOp> {
-        if (oldSceneJson == newSceneJson) return emptyList()
+        return diffDraft(oldSceneJson, newSceneJson, DiffTarget(actorId.value, lamportSupplier, null))
+    }
+
+    internal fun diffDraft(
+        oldSceneJson: String,
+        newSceneJson: String,
+        target: DiffTarget,
+    ): List<CanvasOp> {
+        if (oldSceneJson == newSceneJson && target.followThemeChange == null) return emptyList()
 
         val oldParsed = cleanScene(parseScene(oldSceneJson))
         val newParsed = cleanScene(parseScene(newSceneJson))
-        if (oldParsed == newParsed) return emptyList()
 
         val ops = mutableListOf<CanvasOp>()
-        val target = DiffTarget(actorId.value, lamportSupplier)
         diffBackground(oldParsed, newParsed, target)?.let { ops.add(it) }
         diffElements(oldParsed, newParsed, target, ops)
         return ops
     }
+
+    private fun JsonObject.backgroundColor(): String? = runCatching { get("bgColor")?.jsonPrimitive?.content }.getOrNull()
 
     private fun diffBackground(
         oldParsed: JsonObject,
         newParsed: JsonObject,
         target: DiffTarget,
     ): CanvasOp.SetBackgroundOp? {
-        val oldBg = runCatching { oldParsed["bgColor"]?.jsonPrimitive?.content }.getOrNull()
-        val newBg = runCatching { newParsed["bgColor"]?.jsonPrimitive?.content }.getOrNull()
-        if (newBg == null || newBg == oldBg) return null
+        val newBg = newParsed.backgroundColor() ?: return null
+        if (target.followThemeChange == null && newBg == oldParsed.backgroundColor()) return null
         return CanvasOp.SetBackgroundOp(
             opId = generateOpId(),
             actorId = target.actorId,
             lamport = target.lamportSupplier(),
             colorHex = newBg,
+            followTheme = target.followThemeChange == true,
         )
     }
 

@@ -29,6 +29,10 @@ pub struct ReplicationStatus {
     /// How many entries the highest head a peer that may hold a copy announced, at or above the
     /// canonical epoch, is ahead of the local tip (R-4); zero when none is.
     pub behind: u64,
+    /// Local recovery folders for changes discovered after sealing a move.
+    pub late_write_folders: Vec<String>,
+    /// Source recovery is incomplete. Repair local storage and retry the move.
+    pub late_write_scan_failed: bool,
 }
 
 /// Peers' announced heads of one log: per peer, the highest seq it named in each epoch.
@@ -37,6 +41,8 @@ pub type Heads = BTreeMap<NodeId, BTreeMap<Epoch, u64>>;
 #[derive(Default)]
 struct State {
     closed: bool,
+    local: Option<watch::Sender<u64>>,
+    late_failures: std::collections::BTreeSet<LogId>,
     heads: BTreeMap<LogId, Heads>,
     wakes: BTreeMap<LogId, watch::Sender<u64>>,
 }
@@ -109,6 +115,22 @@ impl Replication {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    pub(crate) fn late_failure(&self, id: LogId) -> bool {
+        self.lock().late_failures.contains(&id)
+    }
+
+    pub(crate) fn set_late_failure(&self, id: LogId, failed: bool) {
+        let mut state = self.lock();
+        let changed = if failed {
+            state.late_failures.insert(id)
+        } else {
+            state.late_failures.remove(&id)
+        };
+        if changed {
+            wake(&mut state, id);
+        }
+    }
+
     /// `peer` announced `head` of `log_id` on its own session (R-2).
     /// Only the highest seq per peer and epoch is kept; a lower one changes nothing.
     pub fn announced(&self, log_id: LogId, peer: NodeId, head: AnnouncedHead) {
@@ -149,16 +171,28 @@ impl Replication {
     pub fn touch(&self, log_id: LogId) {
         let mut state = self.lock();
         wake(&mut state, log_id);
+        Self::wake_local(&state);
     }
 
     /// Membership changed (e.g. a peer was revoked): wake every active subscriber so `behind` and
     /// eligibility are recomputed without waiting for another log event.
     pub fn touch_all(&self) {
         let mut state = self.lock();
+        Self::wake_local(&state);
         let logs: Vec<LogId> = state.wakes.keys().copied().collect();
         for log_id in logs {
             wake(&mut state, log_id);
         }
+    }
+
+    fn wake_local(state: &State) {
+        if let Some(sender) = &state.local {
+            sender.send_modify(|revision| *revision = revision.wrapping_add(1));
+        }
+    }
+
+    pub(crate) fn subscribe_local(&self) -> Option<watch::Receiver<u64>> {
+        self.subscribe_to(None)
     }
 
     /// The heads peers announced for `log_id`.
@@ -171,17 +205,22 @@ impl Replication {
     /// coalesced like a watch, and an error once the tracker closed. `None` after [`Self::close`].
     #[must_use]
     pub fn subscribe(&self, log_id: LogId) -> Option<watch::Receiver<u64>> {
+        self.subscribe_to(Some(log_id))
+    }
+
+    fn subscribe_to(&self, log_id: Option<LogId>) -> Option<watch::Receiver<u64>> {
         let mut state = self.lock();
         if state.closed {
             return None;
         }
-        Some(
-            state
+        let sender = match log_id {
+            Some(log_id) => state
                 .wakes
                 .entry(log_id)
-                .or_insert_with(|| watch::Sender::new(0))
-                .subscribe(),
-        )
+                .or_insert_with(|| watch::Sender::new(0)),
+            None => state.local.get_or_insert_with(|| watch::Sender::new(0)),
+        };
+        Some(sender.subscribe())
     }
 
     /// Ends every subscription (the node stops, R-7): each receiver's next wait fails, and no
@@ -189,6 +228,7 @@ impl Replication {
     pub fn close(&self) {
         let mut state = self.lock();
         state.closed = true;
+        state.local = None;
         state.wakes.clear();
         state.heads.clear();
     }

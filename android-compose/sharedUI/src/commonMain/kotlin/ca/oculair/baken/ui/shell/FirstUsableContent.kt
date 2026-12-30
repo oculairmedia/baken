@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.seconds
  * How long the shell waits for its first usable content before it tells the host the first frame is
  * as drawn as it will get, so an offline backend that never fills the screen still reports.
  */
-val FIRST_USABLE_TIMEOUT: Duration = 10.seconds
+private val FIRST_USABLE_TIMEOUT: Duration = 10.seconds
 
 /** Why the host was told the first usable content is drawn. */
 enum class FirstUsableReason { Content, Timeout }
@@ -28,7 +28,7 @@ enum class FirstUsableReason { Content, Timeout }
  * its source is bound and the backend is there. A connecting or failed backend leaves the connection
  * hero or the waiting page up, which the timeout ([FIRST_USABLE_TIMEOUT]) then covers.
  */
-fun shellFirstScreenUsable(
+internal fun shellFirstScreenUsable(
     destination: ShellDestination,
     connection: BackendConnectionStatus,
     sourceReady: Boolean,

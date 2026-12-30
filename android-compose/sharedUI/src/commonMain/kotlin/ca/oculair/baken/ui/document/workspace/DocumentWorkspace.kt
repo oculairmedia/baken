@@ -54,7 +54,7 @@ import org.jetbrains.compose.resources.stringResource
  * The required trusted opener supplies authorization and capability; this UI invents neither.
  */
 @Composable
-fun DocumentWorkspace(controller: DocumentWorkspaceController, modifier: Modifier = Modifier) {
+internal fun DocumentWorkspace(controller: DocumentWorkspaceController, modifier: Modifier = Modifier) {
     val state by controller.state.collectAsState()
     val operationScope = rememberCoroutineScope()
     LettaPageScaffold(

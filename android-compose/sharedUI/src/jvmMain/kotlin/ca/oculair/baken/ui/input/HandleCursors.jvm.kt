@@ -7,7 +7,7 @@ import dev.nucleusframework.window.tao.TaoPointerIcons
 // the rest, so every cursor here is one of Tao's native icons. Tao has no diagonal resize cursor:
 // a corner handle resizes both ways at once, so it shows the four-way move cursor.
 
-actual val platformHandleCursors: HandleCursors = object : HandleCursors {
+internal actual val platformHandleCursors: HandleCursors = object : HandleCursors {
     override fun resize(direction: ResizeDirection): PointerIcon = when (direction) {
         ResizeDirection.Horizontal -> TaoPointerIcons.ResizeEastWest
         ResizeDirection.Vertical -> TaoPointerIcons.ResizeNorthSouth

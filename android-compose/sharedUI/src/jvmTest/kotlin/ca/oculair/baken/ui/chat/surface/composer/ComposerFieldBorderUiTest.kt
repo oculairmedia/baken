@@ -52,6 +52,44 @@ class ComposerFieldBorderUiTest {
     }
 
     @Test
+    fun allPlacementsUseOneOutlinedField() {
+        for (case in listOf("phone", "desktop", "phoneCard", "desktopCard", "mini", "home")) runComposeUiTest {
+            val touch = case.startsWith("phone")
+            val dock = case.endsWith("Card") || case == "mini"
+            val mode = if (dock) ChatSurfaceMode.Docked else ChatSurfaceMode.FullScreen
+            val mini = if (case == "mini") MinimisedBarLayout(96.dp, null) else null
+            val inputs = ComposerInputs(composer, RecordingChatActions(), mode = mode, inChat = case != "home")
+            setContent {
+                MaterialTheme {
+                    CompositionLocalProvider(
+                        LocalLettaHost provides if (touch) LettaHost.Touch else LettaHost.Pointer,
+                        LocalMinimisedBarLayout provides mini,
+                    ) { ChatComposerPanel(inputs) }
+                }
+            }
+            verifyPlacement(touch, dock, case == "home")
+        }
+    }
+
+    private fun ComposeUiTest.verifyPlacement(touch: Boolean, dock: Boolean, home: Boolean) {
+        val tag = when {
+            touch -> ComposerTestTags.TOUCH_BAR
+            dock -> ComposerTestTags.DOCKED_BAR
+            else -> ComposerTestTags.CARD
+        }
+        waitForLook(tag, LettaFieldState.Rest)
+        if (!touch) {
+            onNodeWithTag(tag).performMouseInput { moveTo(center) }
+            waitForLook(tag, LettaFieldState.Hover)
+        }
+        val field = if (dock) ComposerTestTags.DOCKED_INPUT else ComposerTestTags.INPUT
+        onNodeWithTag(field).requestFocus()
+        waitForLook(tag, LettaFieldState.Focus)
+        if (home) onNodeWithTag(ComposerTestTags.TOUCH_PLUS).assertDoesNotExist()
+        if (dock) onNodeWithTag(if (touch) ComposerTestTags.TOUCH_RESTORE else ComposerTestTags.EXPAND).assertExists()
+    }
+
+    @Test
     fun theCardRestsThenFollowsThePointer() = runComposeUiTest {
         showPanel()
         waitForLook(ComposerTestTags.CARD, LettaFieldState.Rest)

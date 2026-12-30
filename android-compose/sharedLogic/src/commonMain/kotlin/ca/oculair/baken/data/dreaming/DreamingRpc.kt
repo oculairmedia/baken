@@ -16,7 +16,7 @@ import kotlinx.serialization.Serializable
  * `reflection.run` answers "Unknown method"; one without a native App Server client answers
  * `capability_unavailable`.
  */
-object DreamingRpc {
+internal object DreamingRpc {
     const val GET: String = "reflection.get"
     const val SET: String = "reflection.set"
     const val RUN: String = "reflection.run"

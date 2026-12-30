@@ -17,7 +17,7 @@ import ca.oculair.baken.data.repository.api.ISettingsRepository
 internal const val DEBUG_FORCE_IROH_URL = ""
 
 /** Whether [url] routes through an Iroh host (or the [DEBUG_FORCE_IROH_URL] override is set). */
-fun shouldUseIrohTransport(url: String?): Boolean = DEBUG_FORCE_IROH_URL.isNotBlank() || isIrohBackendUrl(url)
+internal fun shouldUseIrohTransport(url: String?): Boolean = DEBUG_FORCE_IROH_URL.isNotBlank() || isIrohBackendUrl(url)
 
 /**
  * True when the active backend is an App Server Android reaches through

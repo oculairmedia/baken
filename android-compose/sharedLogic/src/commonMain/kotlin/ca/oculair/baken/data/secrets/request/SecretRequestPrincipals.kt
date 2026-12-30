@@ -3,7 +3,7 @@ package ca.oculair.baken.data.secrets.request
 import ca.oculair.baken.data.model.AgentId
 
 /** How a call reached the host, as the serving transport knows it (never as the caller claims it). */
-enum class PrincipalOrigin {
+internal enum class PrincipalOrigin {
     /** A human-initiated call on a paired device's authenticated control connection. */
     HUMAN_PAIRED_DEVICE,
 
@@ -25,7 +25,7 @@ enum class PrincipalOrigin {
 }
 
 /** The access level the serving transport verified for the caller. */
-enum class PrincipalAccess {
+internal enum class PrincipalAccess {
     /** The paired device holds `admin.full`. */
     ADMIN_FULL,
 
@@ -43,7 +43,7 @@ enum class PrincipalAccess {
  *
  * The service refuses every principal for which [mayAnswer] is false, including every agent origin.
  */
-data class SecretRequestPrincipal(
+internal data class SecretRequestPrincipal(
     /** The verified endpoint id of the device. */
     val endpoint: VerifiedEndpointId,
     /** How the call reached the host. */

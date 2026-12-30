@@ -19,7 +19,7 @@ import kotlinx.serialization.json.put
  * `canvas:read`, and `host.emit` `canvas:place` for placements, updates and removals and
  * `assets:write` for images and inline snapshot bytes. [granted] is what the owner consented to.
  */
-class LcpCapabilityGuard(private val granted: Set<PluginCapability>) : LcpGuard {
+internal class LcpCapabilityGuard(private val granted: Set<PluginCapability>) : LcpGuard {
     override fun incoming(method: LcpMethod, params: JsonObject): LcpAdmission {
         val missing = required(method, params).firstOrNull { it !in granted } ?: return LcpAdmission.Admit(params)
         return LcpAdmission.Refuse(refusal(method, missing))
@@ -44,7 +44,10 @@ class LcpCapabilityGuard(private val granted: Set<PluginCapability>) : LcpGuard 
             LcpMethod.READ_ELEMENTS to PluginCapability.CANVAS_READ,
         )
 
-        /** The capabilities a call of [method] with [params] needs; params that do not decode need none here (their handler refuses them). */
+        /**
+         * The capabilities a call of [method] with [params] needs; params that do not decode need none here
+         * (their handler refuses them).
+         */
         fun required(method: LcpMethod, params: JsonObject): Set<PluginCapability> = when (method) {
             LcpMethod.EMIT -> emitNeeds(params)
             else -> setOfNotNull(byMethod[method])
@@ -61,7 +64,8 @@ class LcpCapabilityGuard(private val granted: Set<PluginCapability>) : LcpGuard 
         private fun PluginEmit.touchesElements(): Boolean = place.isNotEmpty() || update.isNotEmpty() || remove.isNotEmpty()
 
         private fun PluginEmit.carriesBytes(): Boolean =
-            placeImages.isNotEmpty() || place.any { it.snapshot is SnapshotSource.Bytes } || update.any { it.snapshot is SnapshotSource.Bytes }
+            placeImages.isNotEmpty() ||
+                place.any { it.snapshot is SnapshotSource.Bytes } || update.any { it.snapshot is SnapshotSource.Bytes }
     }
 }
 
@@ -73,7 +77,7 @@ class LcpCapabilityGuard(private val granted: Set<PluginCapability>) : LcpGuard 
  * replaced by [SecretScrubber.REFUSED]; any other call, or a result, that holds a secret is refused
  * whole with [LcpErrorCode.SECRET_REFUSED]; an error's message is scrubbed and its data dropped.
  */
-class LcpSecretGuard(private val scrubber: SecretScrubber) : LcpGuard {
+internal class LcpSecretGuard(private val scrubber: SecretScrubber) : LcpGuard {
     override fun incoming(method: LcpMethod, params: JsonObject): LcpAdmission = when {
         method == LcpMethod.LOG -> LcpAdmission.Admit(scrub(params) as JsonObject)
         leaks(params) -> LcpAdmission.Refuse(JsonRpcError(LcpErrorCode.SECRET_REFUSED, "${method.wire} held a secret and was refused"))

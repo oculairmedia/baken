@@ -292,4 +292,4 @@ object LettaDimens {
 }
 
 /** The page's side inset: the bar title and the rows under the header (filters, legends, lists) line up on it. */
-fun lettaPageGutter(wide: Boolean): Dp = if (wide) LettaDimens.Space.xl else LettaDimens.Space.lg
+internal fun lettaPageGutter(wide: Boolean): Dp = if (wide) LettaDimens.Space.xl else LettaDimens.Space.lg

@@ -83,6 +83,7 @@ internal class AdminChatSessionPort(
     )
     private val extensions = ChatSessionExtensions(options, scope)
 
+    override val stop = viewModel.chatStop
     override val uiState: StateFlow<ChatUiState> = viewModel.uiState
 
     /**

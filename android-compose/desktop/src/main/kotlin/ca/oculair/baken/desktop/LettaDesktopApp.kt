@@ -152,7 +152,6 @@ private fun desktopHeaderIdentity(context: DesktopShellContext, frame: DesktopSh
         ),
         actions = NowActiveBarHostActions(
             onOpenConversation = { context.router.openConversation(ConversationId(it)) },
-            onStopRun = context.core.chatController::stopActiveRun,
         ),
     )
 /** Keep every owner tab visible even while its catalog row is absent. */

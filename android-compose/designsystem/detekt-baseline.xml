@@ -2,23 +2,14 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>ComplexCondition:StreamingMarkdownParser.kt$atLineStart &amp;&amp; i + 2 &lt; n &amp;&amp; prefix[i] == '`' &amp;&amp; prefix[i + 1] == '`' &amp;&amp; prefix[i + 2] == '`'</ID>
     <ID>ComplexCondition:StreamingMarkdownText.kt$StreamingAppendedDeltaFadeState$!isStreaming || isReducedMotion || !isEligibleBlockKind || activeBlockId == null || activeSource.isEmpty()</ID>
-    <ID>CyclomaticComplexMethod:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
-    <ID>CyclomaticComplexMethod:StreamingMarkdownParser.kt$internal fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock&gt;</ID>
     <ID>CyclomaticComplexMethod:StreamingMarkdownText.kt$@Composable private fun StreamingMarkdownDocumentBlocks( blocks: List&lt;StreamingMarkdownDocumentBlock&gt;, textColor: Color, stabilizeTables: Boolean, isStreaming: Boolean, tailTransform: (String) -&gt; String, cursorText: String?, cursorAlpha: Float, repairIncompleteMarkdown: Boolean, fadeAppendedText: Boolean = false, )</ID>
     <ID>ForbiddenComment:StreamingMarkdownStructuralInvariantTest.kt$StreamingMarkdownInvariantHelpers$* Reusable pure helper for asserting streaming markdown structural invariants. * KMP-portable (Android-free). * * TODO: move to commonMain testFixtures once StreamingMarkdownText is extracted * to shared code.</ID>
-    <ID>InvalidPackageDeclaration:HoldToDictateButtonTest.kt$package ca.oculair.baken.ui.components.audio</ID>
-    <ID>LongMethod:ActionSheet.kt$@Composable fun ActionSheetItem( text: String, icon: ImageVector, onClick: () -&gt; Unit, destructive: Boolean = false, enabled: Boolean = true, supportingText: String? = null, )</ID>
     <ID>LongMethod:AmbientShaderAgentBackground.kt$@Composable fun AmbientShaderAgentBackground( agentStatus: String, modifier: Modifier = Modifier, /** Monotonic pulse incremented when visible assistant content grows. */ streamActivityPulse: Long = 0L, /** * Optional per-agent identity color: when set, NON-TERMINAL states * (idle/running/active) harmonize toward it, so the ambient background * says who you're talking to, not just what state it's in. Failed and * Completed always harmonize toward the theme seed — error semantics must * survive every agent palette. */ identitySeed: Color? = null, /** * The composer's measured height, read at draw time: the glow stays above a composer taller * than the tenth of the screen it assumes (see AmbientMotion.bandAboveComposer). */ composerHeight: () -&gt; androidx.compose.ui.unit.Dp = { androidx.compose.ui.unit.Dp.Unspecified }, content: @Composable BoxScope.() -&gt; Unit, )</ID>
     <ID>LongMethod:ChatTextGeometry.kt$ChatTextGeometryMeasurer$fun clipToVisualLines( text: String, style: TextStyle, widthPx: Int, density: Density, layoutDirection: LayoutDirection, mode: ChatTextLayoutMode, maxLines: Int, maxChars: Int, ): ChatTextVisualClip</ID>
     <ID>LongMethod:HapticEffects.kt$HapticEffects$@SuppressLint("NewApi") internal fun platformSpecFor(cue: LettaHapticCue): PlatformHapticSpec?</ID>
-    <ID>LongMethod:HoldToDictateButton.kt$@Composable fun HoldToDictateButton( isRecognizing: Boolean, onStart: () -&gt; Unit, onStop: () -&gt; Unit, onCancel: () -&gt; Unit, enabled: Boolean = true, modifier: Modifier = Modifier, cancelThresholdDp: Int = 100, )</ID>
     <ID>LongMethod:MarkdownText.kt$@Composable private fun MarkdownTextRaw( text: String, modifier: Modifier = Modifier, textColor: Color = MaterialTheme.colorScheme.onSurface, )</ID>
-    <ID>LongMethod:MermaidDiagram.kt$@Composable fun MermaidDiagram( source: String, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:MermaidDiagram.kt$@Composable private fun MermaidFullscreenDialog( request: ImageRequest, onDismiss: () -&gt; Unit, onCopy: () -&gt; Unit, )</ID>
-    <ID>LongMethod:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
-    <ID>LongMethod:StreamingMarkdownParser.kt$internal fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock&gt;</ID>
     <ID>LongMethod:StreamingMarkdownText.kt$@Composable fun StreamingMarkdownText( text: String, modifier: Modifier = Modifier, textColor: Color = MaterialTheme.colorScheme.onSurface, tailTransform: (String) -&gt; String = { it }, cursorText: String? = null, cursorAlpha: Float = 1f, deferUnstableMarkdown: Boolean = true, stabilizeTables: Boolean = false, isStreaming: Boolean = true, animateSettledSize: Boolean = true, fadeAppendedText: Boolean = false, onStableFloorHeightPxChanged: (Int) -&gt; Unit = {}, )</ID>
     <ID>LongMethod:StreamingMarkdownText.kt$@Composable private fun StreamingMarkdownDocumentBlocks( blocks: List&lt;StreamingMarkdownDocumentBlock&gt;, textColor: Color, stabilizeTables: Boolean, isStreaming: Boolean, tailTransform: (String) -&gt; String, cursorText: String?, cursorAlpha: Float, repairIncompleteMarkdown: Boolean, fadeAppendedText: Boolean = false, )</ID>
     <ID>LongMethod:Theme.kt$@VisibleForTesting internal fun deriveCustomColors(colorScheme: ColorScheme): CustomColors</ID>
@@ -26,44 +17,24 @@
     <ID>LongParameterList:ChatTextGeometry.kt$ChatTextGeometryMeasurer$( text: String, style: TextStyle, widthPx: Int, density: Density, layoutDirection: LayoutDirection, mode: ChatTextLayoutMode, maxLines: Int, maxChars: Int, )</ID>
     <ID>LongParameterList:ChatTextGeometry.kt$ChatTextGeometryMeasurer$( text: String, style: TextStyle, widthPx: Int, density: Density, layoutDirection: LayoutDirection, mode: ChatTextLayoutMode, softWrap: Boolean = true, maxLines: Int = Int.MAX_VALUE, )</ID>
     <ID>LongParameterList:MermaidNativeRenderer.kt$MermaidNativeRenderer$( source: String, darkTheme: Boolean, textArgb: Int, borderArgb: Int, surfaceArgb: Int, primaryArgb: Int, secondaryArgb: Int, tertiaryArgb: Int, )</ID>
-    <ID>LongParameterList:Theme.kt$( primary: Color, primaryContainer: Color, secondary: Color, tertiary: Color, background: Color, surface: Color, surfaceVariant: Color, outline: Color, )</ID>
-    <ID>LoopWithTooManyJumpStatements:StreamingMarkdownParser.kt$for</ID>
-    <ID>LoopWithTooManyJumpStatements:StreamingMarkdownParser.kt$while</ID>
     <ID>MatchingDeclarationName:AmbientShaderAgentBackground.kt$AmbientAgentStatus</ID>
-    <ID>MatchingDeclarationName:Color.kt$HslColor</ID>
     <ID>MatchingDeclarationName:IconSizing.kt$LettaIconSizing</ID>
-    <ID>MatchingDeclarationName:Motion.kt$LettaMotion</ID>
     <ID>MatchingDeclarationName:Sizing.kt$LettaSizing</ID>
     <ID>MatchingDeclarationName:Spacing.kt$LettaSpacing</ID>
-    <ID>MatchingDeclarationName:Theme.kt$PresetThemeColors</ID>
     <ID>MatchingDeclarationName:TopBarTheme.kt$LettaTopBarDefaults</ID>
-    <ID>MaxLineLength:CardGroup.kt$Box</ID>
     <ID>MaxLineLength:DesignSystemDisclosureChevronContractTest.kt$DesignSystemDisclosureChevronContractTest.Companion$"""Icon\s*\(.*?(LettaIcons\.(ExpandMore|ExpandLess|ChevronDown|ChevronUp)|Lucide\.(ChevronDown|ChevronUp)|Icons\.[A-Za-z0-9_]+\.Expand)"""</ID>
     <ID>MaxLineLength:HapticEffectsContractTest.kt$HapticEffectsContractTest$assertEquals(HapticFeedbackConstants.CONTEXT_CLICK, HapticEffects.platformSpecFor(LettaHapticCue.ApprovalNeeded)?.fallbackPlatformType)</ID>
-    <ID>MaxLineLength:Previews.kt$thinkingText = "Let me analyze this step by step:\n1. First consideration\n2. Second point\n3. **Conclusion**: this approach works best."</ID>
-    <ID>MaxLineLength:SplitMarkdownBlocksTest.kt$SplitMarkdownBlocksTest$val text = "Before\n\n| Language | Runtime | UI |\n| --- | --- | --- |\n| Kotlin | JVM | Compose |\n| Swift | Native | SwiftUI |\nAfter"</ID>
-    <ID>MaxLineLength:StreamingFlickerTest.kt$StreamingFlickerTest$val text = "Here is **bold** and *italic* and `code` mixed together in one paragraph that goes on for a while and then continues with **another bold span** before ending.\n\nNext paragraph here."</ID>
     <ID>MaxLineLength:UrlAutolinkTest.kt$UrlAutolinkTest$val expected = "Check [https://example.com](https://example.com). Also see [https://test.org](https://test.org), and ([https://another.com](https://another.com))."</ID>
-    <ID>MaxLineLength:VoiceRecognizerOverlay.kt$Row</ID>
     <ID>NestedBlockDepth:ChatTextGeometry.kt$private fun estimateCodeVisualClip( text: String, style: TextStyle, widthPx: Int, density: Density, maxLines: Int, ): EstimatedCodeClip?</ID>
     <ID>NestedBlockDepth:RichInlineText.kt$internal fun prepareRichInlineItems(items: List&lt;RichInlineItem&gt;): List&lt;PreparedRichInlineItem&gt;</ID>
-    <ID>NestedBlockDepth:StreamingFlickerTest.kt$StreamingFlickerTest$@Test fun `active tail is byte-append-only across consecutive ticks`()</ID>
-    <ID>NestedBlockDepth:StreamingFlickerTest.kt$StreamingFlickerTest$private fun unmatchedInlineMarker(line: String): String?</ID>
-    <ID>NestedBlockDepth:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
-    <ID>NestedBlockDepth:StreamingMarkdownParser.kt$internal fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock&gt;</ID>
     <ID>ReturnCount:ChatTextGeometry.kt$ChatTextGeometryMeasurer$fun clipToVisualLines( text: String, style: TextStyle, widthPx: Int, density: Density, layoutDirection: LayoutDirection, mode: ChatTextLayoutMode, maxLines: Int, maxChars: Int, ): ChatTextVisualClip</ID>
-    <ID>ReturnCount:StreamingFlickerTest.kt$StreamingFlickerTest$private fun unmatchedInlineMarker(line: String): String?</ID>
-    <ID>ReturnCount:StreamingMarkdownParser.kt$internal fun parseMarkdownTable(text: String): ParsedMarkdownTable?</ID>
     <ID>ReturnCount:TableCellInlineMarkdown.kt$private fun String.parseDelimitedTableCellSpan( start: Int, marker: String, kind: TableCellInlineSpanKind, allowWordBoundary: Boolean, ): TableCellInlineSpan?</ID>
     <ID>ReturnCount:TableCellInlineMarkdown.kt$private fun String.parseTableCellLinkSpan(start: Int): TableCellInlineSpan?</ID>
     <ID>TooManyFunctions:HapticEffects.kt$HapticEffects</ID>
     <ID>TooManyFunctions:MarkdownText.kt$ca.oculair.baken.ui.components.MarkdownText.kt</ID>
     <ID>TooManyFunctions:Previews.kt$ca.oculair.baken.ui.components.Previews.kt</ID>
-    <ID>TooManyFunctions:StreamingMarkdownParser.kt$ca.oculair.baken.ui.components.StreamingMarkdownParser.kt</ID>
     <ID>UnusedImports:Accordions.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:ColorTest.kt$import kotlin.math.abs</ID>
-    <ID>UnusedImports:FormItem.kt$import androidx.compose.ui.unit.dp</ID>
-    <ID>UnusedImports:IconSizing.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:MarkdownText.kt$import ca.oculair.baken.ui.theme.scaledBy</ID>
     <ID>UnusedImports:StreamingMarkdownDocumentParserTest.kt$import ca.oculair.baken.ui.markdown.StreamingMarkdownDocument</ID>
     <ID>UnusedImports:StreamingMarkdownDocumentParserTest.kt$import ca.oculair.baken.ui.markdown.StreamingMarkdownDocumentBlock</ID>
@@ -81,14 +52,6 @@
     <ID>UnusedImports:StreamingMarkdownStructuralInvariantTest.kt$import org.junit.Assert.assertTrue</ID>
     <ID>UnusedImports:StreamingMarkdownText.kt$import ca.oculair.baken.ui.theme.scaledBy</ID>
     <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun AccordionsPreview()</ID>
-    <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun DateSeparatorPreview()</ID>
-    <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun EmptyStatePreview()</ID>
-    <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun ErrorDialogPreview()</ID>
-    <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun LiveStatusTextPreview()</ID>
     <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun MessageBubblePreview()</ID>
-    <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun MessageSenderPreview()</ID>
-    <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun StatusTimelinePreview()</ID>
-    <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun TelemetryGridPreview()</ID>
-    <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun ThinkingSectionPreview()</ID>
   </CurrentIssues>
 </SmellBaseline>

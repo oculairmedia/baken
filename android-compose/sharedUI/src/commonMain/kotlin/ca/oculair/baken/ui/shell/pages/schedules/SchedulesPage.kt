@@ -44,7 +44,7 @@ import kotlin.time.Duration.Companion.seconds
  * Hosts own the data: sharedLogic's ScheduleLibraryController (plus, on desktop, its cron panel).
  */
 @Composable
-fun SchedulesPage(
+internal fun SchedulesPage(
     state: SchedulesPageState,
     actions: SchedulesPageActions,
     modifier: Modifier = Modifier,
@@ -59,7 +59,7 @@ fun SchedulesPage(
 
 /** Everything the page shows. [crons] are cron tasks the host loads beside the library's own. */
 @Immutable
-data class SchedulesPageState(
+internal data class SchedulesPageState(
     val library: ScheduleLibraryState = ScheduleLibraryState(isLoading = false),
     val crons: List<CronTask> = emptyList(),
     /** The agent the host is focused on: the page loads and shows only its schedules. */
@@ -99,7 +99,7 @@ data class SchedulesPageState(
  * has to guess the backend from a bare id.
  */
 @Immutable
-data class SchedulesPageActions(
+internal data class SchedulesPageActions(
     val onRefresh: () -> Unit = {},
     /** The "All agents" switch: true widens the page to every agent's schedules, false narrows it to the focused agent. */
     val onAllAgents: (Boolean) -> Unit = {},
@@ -111,11 +111,11 @@ data class SchedulesPageActions(
 
 /** A cron task's id, as the host's cron API names it. */
 @JvmInline
-value class CronTaskId(val value: String)
+internal value class CronTaskId(val value: String)
 
 /** A native schedule and the agent that owns it. */
 @Immutable
-data class NativeScheduleRef(val agentId: String, val scheduleId: String)
+internal data class NativeScheduleRef(val agentId: String, val scheduleId: String)
 
 /** The row a delete confirmation was opened from; null when it is no longer listed. */
 internal sealed interface ScheduleDeleteTarget {
@@ -179,7 +179,7 @@ internal fun SchedulesPageActions.delete(target: ScheduleDeleteTarget?) {
 
 /** Host presentation: [showTitle] false when the host already titles the screen; [touch] sizes chips for fingers. */
 @Immutable
-data class SchedulesPageOptions(
+internal data class SchedulesPageOptions(
     val showTitle: Boolean = true,
     val touch: Boolean = false,
     /** The view the page opens on; null picks by width (Week on a wide page, Agenda on a phone). */
@@ -189,7 +189,7 @@ data class SchedulesPageOptions(
 )
 
 /** Test tags for the shared Schedules page. */
-object SchedulesPageTags {
+internal object SchedulesPageTags {
     const val PAGE = "schedules_page"
     const val NEW = LETTA_PAGE_PRIMARY_ACTION_TAG
     /** Pages the calendar back / forward by the view's range (a week, a month, an agenda page). */

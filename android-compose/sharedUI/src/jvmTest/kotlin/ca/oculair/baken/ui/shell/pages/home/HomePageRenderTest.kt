@@ -8,10 +8,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.ExperimentalTestApi
+import ca.oculair.baken.data.presence.AgentPresence
+import ca.oculair.baken.ui.host.LettaPane
+import ca.oculair.baken.ui.host.LettaPaneKind
+import ca.oculair.baken.ui.mascot.LocalMascotRegistry
+import ca.oculair.baken.ui.mascot.MascotIdentityRegistry
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import ca.oculair.baken.data.home.FleetAgentStat
@@ -98,6 +107,74 @@ class HomePageRenderTest {
         val file = File("build/home-render").apply { mkdirs() }.resolve(name)
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
         println("home snapshot: ${file.absolutePath}")
+    }
+
+    private fun tap(current: Int, shown: Int): String {
+        val outcomes = mutableListOf<String>()
+        val navigation = InertHomeCallbacks.navigation.copy(
+            onOpenAgent = { outcomes.add(it) },
+            onOpenConversation = { outcomes.add(it.conversationId) },
+        )
+        fun rows(count: Int, prefix: String) = List(count) { conversation("$prefix$it", now) }
+        runningTap(RunningChats(rows(current, "now"), rows(shown, "shown")), "agent", navigation) { outcomes.add("list") }
+        return outcomes.single()
+    }
+
+    @Test fun endedMeanwhileOpensShownChat() = assertEquals("shown0", tap(0, 1))
+    @Test fun unknownConversationOpensAgent() = assertEquals("agent", tap(0, 0))
+    @Test fun oneOfTwoOpensTheRightOne() = assertEquals("now0", tap(1, 2))
+
+    @Test
+    fun noStateIsDead() {
+        for (current in 0..2) for (shown in 0..2) assertTrue(tap(current, shown).isNotEmpty())
+    }
+
+    @Test fun twoRunningShowTitlesAndTime() = runningRender(COMPACT_PX, true)
+    @Test fun tileFollowsTheSameRule() = runningRender(WIDE_PX, false)
+    @Test fun phoneLight() = runningRender(COMPACT_PX, false)
+    @Test fun desktopDark() = runningRender(WIDE_PX, true)
+
+    private fun runningRender(width: Int, dark: Boolean) = runDesktopComposeUiTest(width = width, height = HEIGHT_PX) {
+        val registry = MascotIdentityRegistry()
+        val opened = mutableListOf<String>()
+        val navigation = InertHomeCallbacks.navigation.copy(onOpenConversation = { opened.add(it.conversationId) })
+        val callbacks = InertHomeCallbacks.copy(navigation = navigation)
+        val options = HomePageOptions(runningPane = { dismiss, content ->
+            LettaPane(LettaPaneKind.Adaptive(), onDismiss = dismiss) { content() }
+        })
+        val titles = mapOf("first" to "Review migration", "second" to "Fix dashboard")
+        val base = state()
+        val model = base.copy(fleet = base.fleet.copy(conversationTitles = titles))
+        fun publish(count: Int) {
+            val chats = titles.keys.take(count).associateWith { (now - 4.minutes).toEpochMilliseconds() }
+            registry.updatePresence(mapOf("a-1" to AgentPresence(runningChats = chats)))
+        }
+        publish(1)
+        setContent {
+            SharedMaterialTheme(darkTheme = dark) {
+                ProvideLettaHost(if (width == COMPACT_PX) LettaHost.Touch else LettaHost.Pointer) {
+                    CompositionLocalProvider(LocalMascotRegistry provides registry) {
+                        Surface(Modifier.fillMaxSize()) { HomePage(model, callbacks, options = options) }
+                    }
+                }
+            }
+        }
+        fun capture(stage: String) {
+            waitForIdle()
+            val file = File("build/home-running").apply { mkdirs() }.resolve("$width-$dark-$stage.png")
+            val root = if (stage == "list") onAllNodes(isRoot())[1] else onRoot()
+            ImageIO.write(root.captureToImage().toAwtImage(), "png", file)
+        }
+        capture("one")
+        onNodeWithTag(HomePageTags.NOW_STRIP).performClick()
+        runOnIdle { publish(2) }
+        capture("two")
+        onNodeWithTag(HomePageTags.NOW_STRIP).performClick()
+        capture("list")
+        onNodeWithTag("running-first").performClick()
+        onNodeWithTag(HomePageTags.stat("Running now")).performScrollTo().performClick()
+        onNodeWithTag("running-second").performClick()
+        runOnIdle { assertEquals(listOf("first", "first", "second"), opened) }
     }
 
     private fun state(): HomePageState {

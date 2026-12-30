@@ -82,4 +82,4 @@ enum class ShellCanvasPickOutcome {
 }
 
 /** The window's canvas mounts; null (the default) is a host without them, where a pick opens as before. */
-val LocalShellCanvasMounts = staticCompositionLocalOf<ShellCanvasMounts?> { null }
+internal val LocalShellCanvasMounts = staticCompositionLocalOf<ShellCanvasMounts?> { null }

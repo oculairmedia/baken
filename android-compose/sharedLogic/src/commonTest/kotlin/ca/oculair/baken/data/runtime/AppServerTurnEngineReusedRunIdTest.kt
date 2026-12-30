@@ -11,6 +11,7 @@ import ca.oculair.baken.runtime.RuntimeId
 import ca.oculair.baken.runtime.RuntimeRunStatus
 import ca.oculair.baken.runtime.TurnCommand
 import ca.oculair.baken.runtime.TurnInput
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -34,7 +35,7 @@ class AppServerTurnEngineReusedRunIdTest {
 
     /** The relay's `turn_finished`: its turn id is the run id. */
     private fun TestRun.relayFinished(key: String = "terminal-${++terminals}") =
-        turnFinished(1).copy(turnId = requireNotNull(id), idempotencyKey = key)
+        turnFinished(1).copy(turnId = AppServerTurnId(requireNotNull(id)), idempotencyKey = key)
 
     private suspend fun TestScope.finishRunTwoThenRestartTheHost() {
         engine.runTurn(TestInput.Local1.command()).test {

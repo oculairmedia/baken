@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.timeline.presentation.FeedFrame
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.map
@@ -33,18 +34,16 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -185,17 +184,37 @@ class CanonicalTimelinePresentation private constructor(
         pending.filter { (parseTimestampEpochMillis(it.sentAt) ?: 0L) < residents.newestTimestamp }
     }.distinctUntilChanged()
 
-    /** Pending prompts occupy their send-time position in the same paged list as history. */
-    val settled: Flow<PagingData<Row>> = feedRows?.let(::feedHistory) ?: combine(settledRows, pendingInHistory) { rows, pending ->
-        rows.insertPending(pending, owner.selection.scope)
+    private val mutableFeedFrame = feedRows?.let { MutableStateFlow<FeedFrame<List<ChatRenderItem>, Row>?>(null) }
+
+    /** Paired rows and archive for UI rendering; null flow selects the ledger, null value means no active feed frame. */
+    val feedFrame: StateFlow<FeedFrame<List<ChatRenderItem>, Row>?>? = mutableFeedFrame?.asStateFlow()
+
+    private suspend fun publishFeedFrames(rows: StateFlow<List<ChatRenderItem>?>) {
+        val frames = checkNotNull(mutableFeedFrame)
+        var previousArchive: Flow<PagingData<Row>>? = null
+        try {
+            feedFrames(rows, ::feedProjection) { initial ->
+                feedArchive(owner.selection, owner.session.transport, owner.session.engine.budget, initial)
+            }.collect { frame ->
+                val archive = frame?.settled
+                if (previousArchive != null && previousArchive !== archive) viewport = null
+                previousArchive = archive
+                frames.value = frame
+            }
+        } finally {
+            frames.value = null
+        }
     }
 
-    /** Pin the archive boundary once: live tokens must not restart paging or move the reader. */
+    /** Pending prompts occupy their send-time position in the same paged list as history. */
+    val settled: Flow<PagingData<Row>> = settledPages()
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private fun feedHistory(rows: StateFlow<List<ChatRenderItem>?>): Flow<PagingData<Row>> =
-        rows.filterNotNull().take(1).flatMapLatest { initial ->
-            feedArchive(owner.selection, owner.session.transport, owner.session.engine.budget, initial)
-        }.cachedIn(scope)
+    private fun settledPages(): Flow<PagingData<Row>> = feedFrame?.map { it?.settled }?.distinctUntilChanged()?.flatMapLatest { pages ->
+        pages ?: kotlinx.coroutines.flow.flowOf(PagingData.empty())
+    } ?: combine(settledRows, pendingInHistory) { rows, pending ->
+        rows.insertPending(pending, owner.selection.scope)
+    }
 
     /** Retry only this conversation's failed prompt, retaining its original transport identity. */
     suspend fun retry(identity: MessageId): Boolean {
@@ -258,14 +277,19 @@ class CanonicalTimelinePresentation private constructor(
     }
 
     // Durability alone is not presentation: retain live until the settled ledger is at the turn's revision.
-    private val liveProjection: Flow<List<ChatRenderItem>> = feedRows?.let(::feedProjection) ?: createLiveProjection()
+    private val liveProjection = liveRows()
+
+    private fun liveRows(): Flow<List<ChatRenderItem>> = feedFrame?.map { it?.live.orEmpty() } ?: createLiveProjection()
 
     /**
      * The feed's rows with the prompts still being sent that the feed does not carry yet, placed by send time. A row the
      * feed did not change is the instance it already was, so the list redraws only the rows that changed.
      */
-    private fun feedProjection(rows: StateFlow<List<ChatRenderItem>?>): Flow<List<ChatRenderItem>> =
-        combine(rows.filterNotNull(), owner.session.pending) { feedItems, pending ->
+    private fun feedProjection(
+        rows: StateFlow<List<ChatRenderItem>?>,
+        belongsToWindow: (List<ChatRenderItem>) -> Boolean,
+    ): Flow<List<ChatRenderItem>> =
+        combine(rows.filterNotNull().filter(belongsToWindow), owner.session.pending) { feedItems, pending ->
             val echoed = feedItems.flatMapTo(HashSet()) { item -> item.messagesInOrder().mapNotNull { it.clientMessageId } }
             val sending = pending.filterNot { it.otid in echoed }.map { it.toRenderItem(owner.selection.scope.agentId) }
             positionPendingInLive(feedItems, sending.asReversed())
@@ -381,7 +405,10 @@ class CanonicalTimelinePresentation private constructor(
                 liveReport.offer(it.size to it.firstOrNull()?.key)
             }
         }
-        feedRows?.let { rows -> scope.launch { confirmFeedEchoes(rows) } }
+        feedRows?.let { rows ->
+            scope.launch { publishFeedFrames(rows) }
+            scope.launch { confirmFeedEchoes(rows) }
+        }
     }
 
     /** Each prompt the feed echoes leaves the pending store, as a ledger echo would take it out. */

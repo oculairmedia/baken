@@ -237,7 +237,7 @@ internal class IrohObserverIngestor(
         if (localTurn != null) {
             // The observer fallback must obey the engine's run ownership fence.
             val matches = turnFinished.runId?.takeIf { it.isNotBlank() }?.let { it == localTurn.runId }
-                ?: (turnFinished.turnId == localTurn.turnId)
+                ?: (turnFinished.turnId?.value == localTurn.turnId)
             if (!matches) return
             observedTurns.clearConversation(ConversationId(scope.conversationId))
             engineOwnedSkipTelemetry.record(
@@ -256,11 +256,15 @@ internal class IrohObserverIngestor(
         val scope = loopStatusFrame.runtime
         val localTurn = turnRegistry.getActiveTurn(IrohConversationId(scope.conversationId))
         recordFrameOwnership(scope.conversationId, localTurn)
+        val status = loopStatusFrame.loopStatus
         if (localTurn != null) {
             observedTurns.clearConversation(ConversationId(scope.conversationId))
             return
         }
-        val status = loopStatusFrame.loopStatus
+        if (status.status == "UNKNOWN") {
+            observeUnknown(scope, generation)
+            return
+        }
         if (replayedTurns?.accepts(generation, scope, status) == false) return
         val replay = replayedTurns?.current(generation, scope.conversationId)
         val activeRun = status.activeRunIds.firstOrNull { it.isNotBlank() }
@@ -269,6 +273,13 @@ internal class IrohObserverIngestor(
             !idle -> activeRun?.let { observeRunningTurn(scope, it, status, generation) }
             activeRun == null -> observeIdleLoop(scope, status, generation, replay)
         }
+    }
+
+    private fun observeUnknown(scope: AppServerRuntimeScope, generation: Long) {
+        observedTurns.markUncertain(ConversationId(scope.conversationId), scope.agentId)
+        val replays = replayedTurns ?: return
+        val replay = replays.current(generation, scope.conversationId) ?: return
+        if (replay.agentId.value == scope.agentId) replays.finish(generation, replay, HostTurnState.Unobserved)
     }
 
     private suspend fun observeIdleLoop(
@@ -446,7 +457,7 @@ internal class IrohObserverIngestor(
         scope: AppServerRuntimeScope,
     ): Boolean {
         val run = turnFinished.runId?.takeIf { it.isNotBlank() }
-        val turn = turnFinished.turnId.takeIf { it.isNotBlank() }
+        val turn = turnFinished.turnId?.value?.takeIf { it.isNotBlank() }
         val retiredRun = run != null && turnRegistry.isRetiredRun(IrohRunId(run))
         val retiredTurn = turn != null && turnRegistry.isRetiredTurn(IrohTurnId(turn))
         if (!retiredRun && !retiredTurn) return false
@@ -505,7 +516,7 @@ internal class IrohObserverIngestor(
     ) {
         val generation = checkNotNull(received.connectionGeneration)
         val replay = replayedTurns?.current(generation, scope.conversationId)
-        val turn = turnFinished.turnId.takeIf { it.isNotBlank() }
+        val turn = turnFinished.turnId?.value?.takeIf { it.isNotBlank() }
         val run = turnFinished.runId?.takeIf { it.isNotBlank() }
         if (replay != null && !replay.matches(scope, turn, run)) return
         // A relayed turn_finished can repeat the server run in both fields.

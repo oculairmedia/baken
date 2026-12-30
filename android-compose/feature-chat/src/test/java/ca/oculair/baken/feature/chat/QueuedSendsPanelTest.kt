@@ -120,7 +120,7 @@ class QueuedSendsPanelTest {
     fun `a queue waiting on another device says so`() {
         render(ConversationSendQueue(items = listOf(send("a", "first")), heldByOtherClient = true))
 
-        composeRule.onNodeWithText("Waiting for another device · 1 message").assertIsDisplayed()
+        composeRule.onNodeWithText("Waiting for the current turn · 1 message").assertIsDisplayed()
         composeRule.onNodeWithText("first").assertIsDisplayed()
     }
 

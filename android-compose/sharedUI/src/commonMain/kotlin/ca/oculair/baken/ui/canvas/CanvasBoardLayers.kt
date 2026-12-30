@@ -2,6 +2,8 @@ package ca.oculair.baken.ui.canvas
 
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -112,7 +114,17 @@ private fun CanvasBoard.watchInitialPress(event: PointerEvent) {
 internal fun BoxScope.CanvasBoardLayers(board: CanvasBoard) {
     // DrawBox Canvas layer. A press that reaches the drawing (not a note card, not the chrome
     // above it) is a click on the board, which lets the active note go.
-    CanvasDrawingLayer(board)
+    val card = remember { androidx.compose.runtime.mutableStateOf(false) }
+    CompositionLocalProvider(LocalCardPress provides card) {
+        Box(Modifier.fillMaxSize().touchNavigation(board.controller, card)) {
+            CanvasDrawingLayer(board)
+        }
+    }
+    CanvasPresence(board)
+}
+
+@Composable
+private fun BoxScope.CanvasDrawingOverlay(board: CanvasBoard) {
     CanvasTextEditingLayer(board)
     // The stroke under the nib, until DrawBox owns it.
     CanvasPenPreview(
@@ -122,6 +134,10 @@ internal fun BoxScope.CanvasBoardLayers(board: CanvasBoard) {
     )
     CanvasBoardNotes(board)
     CanvasBoardPlugins(board)
+}
+
+@Composable
+private fun BoxScope.CanvasPresence(board: CanvasBoard) {
     // Presence layer (Card I3.5)
     PresenceLayer(
         presences = board.flows.sharing.presences.value.map { presence ->
@@ -147,7 +163,8 @@ private fun CanvasDrawingLayer(board: CanvasBoard) {
     val ui = board.ui
     val pattern = board.docs.backgroundPattern
     DrawBox(
-        state = state,
+        state = board.displayState,
+        overlay = { CanvasDrawingOverlay(board) },
         onIntent = board.controller::onIntent,
         // Shapes and notes share one selection look; see CanvasSelectionChrome.
         selectionStyle = canvasSelectionStyle(),
@@ -176,7 +193,6 @@ private fun CanvasDrawingLayer(board: CanvasBoard) {
 
 @Composable
 private fun Modifier.canvasDrawingGestures(board: CanvasBoard): Modifier {
-    val controller = board.controller
     return this
         .boardContextGesture(
             onContext = { board.openBoardMenu(it) },
@@ -187,13 +203,6 @@ private fun Modifier.canvasDrawingGestures(board: CanvasBoard): Modifier {
         .touchDoubleTapZoom(
             canZoomAt = { screen -> board.isOpenBoardAt(screen) },
             onZoom = { focal -> board.easeZoom(DOUBLE_TAP_ZOOM, focal) },
-        )
-        // On a phone one finger on open board in the select tool pans: dragging is how you move
-        // around a board on a phone. (Two-finger pinch is DrawBox's.)
-        .touchNavigation(
-            enabled = board.view.compact,
-            canPanFrom = { screen -> board.isOpenBoardAt(screen) },
-            onPan = { delta -> controller.panBy(delta) },
         )
         .pointerInput(Unit) {
             awaitPointerEventScope {

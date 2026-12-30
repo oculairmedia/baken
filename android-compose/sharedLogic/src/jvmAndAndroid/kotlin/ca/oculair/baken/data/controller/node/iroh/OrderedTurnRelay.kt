@@ -145,5 +145,4 @@ internal suspend fun relayServerTail(
     }
     if (synthesize) fanout.onDraft(terminal.payload, terminal.runId)
     fanout.markTerminalWritten()
-    protocol.finishWithServerFrame(tail.turnFinished)
 }

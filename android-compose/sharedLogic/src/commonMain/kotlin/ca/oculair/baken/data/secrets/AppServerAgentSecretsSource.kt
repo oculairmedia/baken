@@ -91,7 +91,7 @@ private data class SecretApplyResponse(
  * `oauth_config`, as `connect_provider` or as a relayed `provider.connect` admin_rpc; those are
  * blanked as well. Other frames pass through untouched.
  */
-object AgentSecretsRedaction {
+internal object AgentSecretsRedaction {
     private const val SECRET_LIST_RESPONSE = "secret_list_response"
     private const val SECRET_APPLY = "secret_apply"
     private const val CONNECT_PROVIDER = "connect_provider"
@@ -118,7 +118,9 @@ object AgentSecretsRedaction {
     /** A `secret.apply` admin_rpc carries the values in `params.set`; a `provider.connect` its credentials. */
     private fun redactRelayedRequest(frame: JsonObject): JsonObject = when (frame.text("method")) {
         RELAYED_SECRET_APPLY -> frame.replace("params") { params -> (params as? JsonObject)?.replace("set", ::redactValues) ?: Redacted }
-        RELAYED_PROVIDER_CONNECT -> frame.replace("params") { params -> (params as? JsonObject)?.let(::redactProviderCredentials) ?: Redacted }
+        RELAYED_PROVIDER_CONNECT -> frame.replace("params") { params ->
+            (params as? JsonObject)?.let(::redactProviderCredentials) ?: Redacted
+        }
         else -> frame
     }
 

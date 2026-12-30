@@ -27,6 +27,8 @@ import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellHomePrompt
 import ca.oculair.baken.data.shell.ShellHomeShortcuts
 import ca.oculair.baken.data.shell.ShellSkillsSection
+import ca.oculair.baken.ui.host.LettaPane
+import ca.oculair.baken.ui.host.LettaPaneKind
 import ca.oculair.baken.ui.host.LocalHostTitlesPage
 import ca.oculair.baken.ui.mascot.LocalMascotRegistry
 import ca.oculair.baken.ui.shell.ShellPageContent
@@ -70,7 +72,7 @@ class ShellHomeFleet(
  * The fleet from backend [conversations] (hosts that list them straight from the backend: Android,
  * the browser): hidden ones dropped, and a conversation without an agent name named from [roster].
  */
-fun shellHomeFleet(
+internal fun shellHomeFleet(
     conversations: List<Conversation>,
     roster: List<Agent>,
     runningAgentIds: Set<String> = emptySet(),
@@ -135,7 +137,9 @@ internal fun shellHomeBinding(
         val state by controller.state.collectAsState()
         val callbacks = HomePageCallbacks(actions = controller, navigation = homeNavigation(graph, host))
         // A window header that already names the page (the compact desktop title bar) leaves Home untitled.
-        val options = host.home.options.withPromptBar().withGreeting()
+        val options = host.home.options.copy(runningPane = { dismiss, content ->
+            LettaPane(LettaPaneKind.Adaptive(), onDismiss = dismiss) { content() }
+        }).withPromptBar().withGreeting()
             .let { if (LocalHostTitlesPage.current) it.copy(showTitle = false) else it }
         ProvidePlazaAnchorStorage(host.settings) { shellHomePage(state, callbacks, options).Content(destination, modifier) }
     }

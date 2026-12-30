@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.mascot
 
+import ca.oculair.baken.ui.mascot.motion.LocalSeatAppearance
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -116,7 +117,7 @@ private fun seatPresence(agentId: String?, stage: MascotStage, identity: MascotI
  * stand-in then.
  */
 @Composable
-fun mascotDrawnAt(agentId: String?, stage: MascotStage): Boolean = seatPresence(agentId, stage).drawn
+internal fun mascotDrawnAt(agentId: String?, stage: MascotStage): Boolean = seatPresence(agentId, stage).drawn
 
 /**
  * [agentId]'s character, live, at a place that must show it while the transported one stands at
@@ -126,7 +127,7 @@ fun mascotDrawnAt(agentId: String?, stage: MascotStage): Boolean = seatPresence(
  * the agent's scene.
  */
 @Composable
-fun MascotMirror(
+internal fun MascotMirror(
     agentId: String?,
     size: Dp,
     modifier: Modifier = Modifier,
@@ -140,7 +141,7 @@ fun MascotMirror(
 }
 
 /** Why a seat draws [MascotSeat]'s `empty` content instead of the character. */
-enum class MascotSeatVacancy {
+internal enum class MascotSeatVacancy {
     /** The agent has no mascot the host can draw here: show a stand-in (an orb, a sphere). */
     NO_MASCOT,
     /** The character exists but stands at another seat right now: leave the seat bare. */
@@ -156,7 +157,7 @@ enum class MascotSeatVacancy {
  * editor previews an unsaved pick this way and the live mascot morphs into it).
  */
 @Composable
-fun MascotSeat(
+internal fun MascotSeat(
     agentId: String?,
     stage: MascotStage,
     size: Dp,
@@ -196,12 +197,15 @@ fun MascotSeat(
     var layoutWidth by remember { mutableFloatStateOf(0f) }
     val seatKey = key?.takeIf { presence != SeatPresence.NoMascot }
     val inTransit = LocalMascotSeatInTransit.current
-    LaunchedEffect(transport, seatKey, bounds, layoutWidth, overscale, identity, live, inTransit) {
-        transport.publishSeat(seatKey, bounds) { MascotSeatInfo(it, overscale, identity, handlers, layoutWidth, live, inTransit) }
+    val appearance = LocalSeatAppearance.current
+    LaunchedEffect(transport, seatKey, bounds, layoutWidth, overscale, identity, live, inTransit, appearance) {
+        transport.publishSeat(seatKey, bounds) {
+            MascotSeatInfo(it, overscale, identity, handlers, layoutWidth, live, inTransit, appearance)
+        }
     }
     Box(
         modifier = modifier.requiredSize(size).onGloballyPositioned {
-            bounds = it.boundsInWindow()
+            bounds = if (appearance == null) it.boundsInWindow() else appearance.resting
             layoutWidth = it.size.width.toFloat()
         },
         contentAlignment = Alignment.Center,

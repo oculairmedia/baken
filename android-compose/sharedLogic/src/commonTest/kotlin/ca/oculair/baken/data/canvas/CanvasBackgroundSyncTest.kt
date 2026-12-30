@@ -21,7 +21,10 @@ class CanvasBackgroundSyncTest {
     }
 
     private suspend fun session(id: String, transport: CanvasSyncTransport? = null) =
-        CanvasSession.create(InMemoryCanvasDocumentStore(), CanvasCreateOptions(title = "t", canvasId = CanvasId(id), syncTransport = transport))
+        CanvasSession.create(
+            InMemoryCanvasDocumentStore(),
+            CanvasCreateOptions(title = "t", canvasId = CanvasId(id), syncTransport = transport),
+        )
 
     /** What the relay does to an op between two apps: encode it on one side, decode it on the other. */
     private fun overTheWire(op: CanvasOp): CanvasOp {
@@ -38,7 +41,7 @@ class CanvasBackgroundSyncTest {
         val receiver = session("b")
         val dots = CanvasBackgroundPattern(CanvasBackgroundPattern.DOTS, spacing = 64f, colorHex = "#e5484d")
         sender.setBackgroundPattern(dots)
-        val op = relay.published.single { it is CanvasOp.SetBackgroundPatternOp }
+        val op = relay.published.single()
         receiver.applyRemote(overTheWire(op))
         assertEquals(dots, receiver.backgroundPattern())
     }

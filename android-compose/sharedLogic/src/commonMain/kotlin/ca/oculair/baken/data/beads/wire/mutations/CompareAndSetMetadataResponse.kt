@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /** A missing current value differs from a present JSON null, represented by JsonNull. */
 @Serializable(with = CompareAndSetMetadataResponseSerializer::class)
-data class CompareAndSetMetadataResponse(
+internal data class CompareAndSetMetadataResponse(
     val swapped: Boolean,
     val current: JsonElement? = null,
 )

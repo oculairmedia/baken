@@ -42,4 +42,4 @@ object ChannelTransportDefaults {
  * redialling and reports the failure's message as a final disconnect. The on-device runtime's
  * single launch ending is one; only restarting the app recovers from it.
  */
-interface TerminalConnectionFailure
+internal interface TerminalConnectionFailure

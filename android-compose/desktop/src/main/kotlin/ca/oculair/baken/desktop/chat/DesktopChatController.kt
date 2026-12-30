@@ -1,5 +1,7 @@
 package ca.oculair.baken.desktop.chat
 
+
+import ca.oculair.baken.ui.chat.surface.timeline.collectReplyPreview
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.attachment.AttachmentLimits
 import ca.oculair.baken.data.chat.conversations.ConversationManagement
@@ -35,6 +37,7 @@ import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.conversationChanges
 import ca.oculair.baken.data.repository.observeConversationInvalidations
 import ca.oculair.baken.data.transport.api.IChannelTransport
+import ca.oculair.baken.data.transport.appserver.stop.PresentedConversationStops
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.timeline.Timeline
 import ca.oculair.baken.data.timeline.holdTimelinePresentation
@@ -44,7 +47,6 @@ import ca.oculair.baken.ui.chat.render.ChatTimelinePresenter
 import ca.oculair.baken.ui.chat.render.TimelineProjection
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.data.chat.send.QueueConversationId
-import kotlinx.coroutines.flow.filter
 import ca.oculair.baken.ui.chat.session.ChatApprovalAnswer
 import ca.oculair.baken.ui.chat.session.ChatSendQueueSource
 import ca.oculair.baken.ui.chat.session.ChatSendQueueTarget
@@ -169,6 +171,10 @@ class DesktopChatController(
     private val activeTurns = DesktopActiveTurnBinding(
         scope, runRegistry, _thinkingConversationId,
     ) { forceLocalStopClear(it, "Local clear") }
+    /** Stop controls bound to this controller generation. */
+    internal val stops = PresentedConversationStops(
+        scope, conversationChanges, { activeTurns.directStop(it, this) }, this::showStopRefusal, this::holdStopQueue,
+    )
     val thinkingConversationId get() = activeTurns.thinkingConversationId
 
     internal fun bindActiveTurns(sessions: StateFlow<ca.oculair.baken.data.presence.ActiveTurnSession?>) =
@@ -348,7 +354,9 @@ class DesktopChatController(
     private var conversationPushJob: Job? = null
 
     private var started = false
-    private var closed = false
+    /** Whether this controller may still dispatch actions. */
+    internal var closed = false
+        private set
 
     private fun closeActiveLoopAsync() {
         val loop = activeLoop ?: return
@@ -411,6 +419,7 @@ class DesktopChatController(
     fun close() {
         if (closed) return
         closed = true
+        stops.close()
         presenceJob.cancel()
         conversationPushJob?.cancel()
         runPhases.close()
@@ -686,16 +695,6 @@ class DesktopChatController(
         }
     }
 
-    fun stopActiveRun(conversationId: String) {
-        if (closed) return
-        val coordinator = activeTurnCoordinator(conversationId) ?: return
-        val captured = coordinator.state.value
-        val turn = ActiveTurnIdentity(captured.runId ?: return, captured.turnId ?: return)
-        coordinator.interrupt(turn, java.util.UUID.randomUUID().toString()) {
-            activeTurns.abortCaptured(captured, turn, gateway as? DesktopTurnAborter, conversationChanges)
-        }
-    }
-
     /** Releases local send resources after the shared owner records LocalClear. */
     private fun forceLocalStopClear(conversationId: String, reason: String) {
         if (streamingConversationId.value == null || streamingConversationId.value == conversationId) sendJob?.cancel()
@@ -747,7 +746,7 @@ class DesktopChatController(
             workspaceOwner?.page?.kind == ca.oculair.baken.data.shell.ShellPageKind.Chat)
 
     private fun stopBlocksSend(): Boolean =
-        activeTurnStates.value[_state.value.selectedConversationId]?.phase == ActiveTurnPhase.Cancelling
+        observeStop(_state.value.selectedConversation).value == ca.oculair.baken.data.chat.stop.ChatStop.Stopping
 
     /** [draft]'s nextState is the composer after the send: emptied by [send], untouched by [sendText]. */
     private fun dispatchSend(draft: ChatComposerSendDraft, onRefused: (String) -> Unit, onNotConnected: () -> Unit) {
@@ -769,9 +768,10 @@ class DesktopChatController(
         launchRemoteSend(loop, draft)
     }
 
-    /** The shared send coordinator uses the selected conversation's canonical presentation transport. */
-    internal fun selectedCanonicalCoordinator(): ca.oculair.baken.data.chat.send.ChatSendCoordinator? {
-        val conversationId = _state.value.selectedConversationId
+    /** The shared send coordinator uses the conversation's canonical presentation transport; the selected one by default. */
+    internal fun canonicalCoordinator(
+        conversationId: String? = _state.value.selectedConversationId,
+    ): ca.oculair.baken.data.chat.send.ChatSendCoordinator? {
         val conversation = _state.value.conversations.firstOrNull { it.id == conversationId } ?: return null
         val agentId = conversation.agentId ?: return null
         val activeGateway = gateway ?: return null
@@ -781,13 +781,13 @@ class DesktopChatController(
     /** letta-mobile-1n5py: the canonical route's queue for the selected conversation, else null. */
     private fun selectedQueueTarget(): ChatSendQueueTarget? {
         val selectedId = _state.value.selectedConversationId ?: return null
-        val controls = selectedCanonicalCoordinator()?.sendQueue ?: return null
+        val controls = canonicalCoordinator()?.sendQueue ?: return null
         return ChatSendQueueTarget(controls, QueueConversationId(selectedId))
     }
 
     private fun launchCanonicalSend(draft: ChatComposerSendDraft, onRefused: (String) -> Unit) {
         val conversationId = _state.value.selectedConversationId
-        val coordinator = selectedCanonicalCoordinator()
+        val coordinator = canonicalCoordinator()
         if (coordinator == null) {
             onRefused(CANONICAL_SEND_UNAVAILABLE_MESSAGE)
             return
@@ -1023,7 +1023,7 @@ class DesktopChatController(
                 isCurrent = { isActiveSelection(generation) },
                 publish = { presentation ->
                     _canonicalPresentation.value = presentation
-                    launch { presentation.live.filter(List<*>::isNotEmpty).collect { liveReply = conversationId to it } }
+                    launch { presentation.collectReplyPreview(ConversationId(conversationId)) { liveReply = it } }
                     hydrateCompleted(generation)
                 },
                 close = { presentation ->

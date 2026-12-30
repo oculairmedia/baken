@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.canvas
 
+import ca.oculair.baken.ui.canvas.lifetime.DrawingBaseline
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -18,8 +19,12 @@ import androidx.compose.ui.platform.testTag
 import ca.oculair.baken.data.canvas.CanvasBackgroundPattern
 import ca.oculair.baken.data.canvas.CanvasCheckpoint
 import ca.oculair.baken.data.canvas.CanvasDeletedElement
+import ca.oculair.baken.data.canvas.CanvasOp
+import ca.oculair.baken.data.canvas.CanvasSession
+import io.ak1.drawbox.domain.model.toHexString
 import ca.oculair.baken.data.canvas.CanvasOpProjector
 import ca.oculair.baken.data.canvas.CanvasSceneDocument
+import ca.oculair.baken.data.canvas.followsCanvasTheme
 import ca.oculair.baken.ui.theme.LettaDimens
 import io.ak1.drawbox.ui.controls.ControlsBarIntent
 import io.ak1.drawbox.ui.controls.ControlsBarState
@@ -164,16 +169,29 @@ private fun CanvasBoard.exportJsonToHost() {
     }
 }
 
-private fun CanvasBoard.backgroundActions(): CanvasBackgroundActions {
+internal fun CanvasBoard.backgroundActions(): CanvasBackgroundActions {
     return CanvasBackgroundActions(
-        color = state.bgColor,
+        color = displayState.bgColor,
         onColor = { color ->
-            controller.setBgColor(color)
-            ui.statusMessage = "Background changed"
+            if (session == null) controller.setBgColor(color) else chooseBackground(color)
         },
         pattern = docs.backgroundPattern,
         onPattern = { pattern -> chooseBackgroundPattern(pattern) },
     )
+}
+
+private fun CanvasBoard.chooseBackground(color: androidx.compose.ui.graphics.Color) {
+    val previous = CanvasOp.SetBackgroundOp(
+        "", CanvasSession.LOCAL_USER_ACTOR_ID, 0L, controller.state.value.bgColor.toHexString(), ui.followsTheme,
+    )
+    val choice = previous.copy(colorHex = color.toHexString(), followTheme = false)
+    if (previous == choice) return
+    // Order pending ink before this choice without acknowledging it or forcing a write.
+    recordPendingInk()
+    ui.followsTheme = false
+    controller.setBgColor(color)
+    recordStep(ca.oculair.baken.data.canvas.CanvasHistory.Step.Documents(listOf(previous), listOf(choice), "background changed"))
+    ui.statusMessage = "Background changed"
 }
 
 private fun CanvasBoard.chooseBackgroundPattern(pattern: CanvasBackgroundPattern) {
@@ -274,13 +292,17 @@ private fun CanvasBoard.restorerContext(): CanvasHistoryRestorer.WorkspaceContex
     return CanvasHistoryRestorer.WorkspaceContext(session, host.assets, controller, kept.history)
 }
 
-private fun CanvasBoard.keepRestoredScene(restored: CanvasHistoryRestorer.RestoredSceneState) {
+internal fun CanvasBoard.keepRestoredScene(restored: CanvasHistoryRestorer.RestoredSceneState) {
     ui.lastExportedJson = restored.sceneJson
     ui.lastSyncedScene = restored.sceneJson
+    // The revision sync skips a scene the board already has, so the policy is read here.
+    val scene = CanvasOpProjector.parseSceneOrNull(restored.sceneJson)
+    ui.followsTheme = restored.sceneJson.isBlank() || scene?.followsCanvasTheme() == true
     ui.lastDrawing = CanvasOpProjector.parseSceneOrNull(restored.cleanDrawing)
-    ui.lastSavedElements = restored.elements
+    ui.historyElements = restored.elements
     // The session wrote the restored scene itself, so the drawing on the board is already stored:
     // an autosave (or a handoff) would otherwise write it back over the peer as a new edit.
+    ui.drawingBaseline = DrawingBaseline(restored.cleanDrawing, ui.followsTheme)
     ui.acknowledgeDrawing(restored.elements, controller.state.value.bgColor)
 }
 

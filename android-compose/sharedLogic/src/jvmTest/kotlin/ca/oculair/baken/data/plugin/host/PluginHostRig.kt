@@ -22,7 +22,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 /** A real host canvas backend over an in-memory relay, one board, and the handlers of [PLUGIN]. */
-class PluginHostRig(
+internal class PluginHostRig(
     val limits: PluginRateLimits = PluginRateLimits(),
     val quota: PluginAssetQuota = PluginAssetQuota(),
     secrets: List<String> = emptyList(),
@@ -35,8 +35,12 @@ class PluginHostRig(
     var board: HostCanvasEntry? = null
     private var nextId = 0
 
-    val placement = PlacementCompiler(PLUGIN_ID, catalog, backend, PluginCanvasAccess { _, _ -> board }, refusals, newIdSuffix = { "e${++nextId}" })
-    val handlers = HostLcpHandlers(PLUGIN_ID, placement, assets, SecretScrubber(secrets), limits, quota, refusals) { id, line -> logged += id.value to line }
+    val placement = PlacementCompiler(
+        PLUGIN_ID, catalog, backend, PluginCanvasAccess { _, _ -> board }, refusals, newIdSuffix = { "e${++nextId}" }
+    )
+    val handlers = HostLcpHandlers(PLUGIN_ID, placement, assets, SecretScrubber(secrets), limits, quota, refusals) { id, line ->
+        logged += id.value to line
+    }
 
     suspend fun openBoard(): HostCanvasEntry = backend.create(HostCanvasCaller("agent-1"), "Board").also { board = it }
 
@@ -51,7 +55,8 @@ class PluginHostRig(
         const val TYPE = "ext:letta.chart/chart"
 
         private val schema: JsonObject = Json.parseToJsonElement(
-            """{"type":"object","additionalProperties":false,"required":["title"],"properties":{"title":{"type":"string","maxLength":1024}}}""",
+            """{"type":"object","additionalProperties":false,"required":["title"],""" +
+                """"properties":{"title":{"type":"string","maxLength":1024}}}""",
         ).jsonObject
 
         val catalog = InMemoryPluginKindCatalog(

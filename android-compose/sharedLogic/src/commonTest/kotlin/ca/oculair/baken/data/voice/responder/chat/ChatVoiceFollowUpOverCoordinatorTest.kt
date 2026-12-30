@@ -185,7 +185,7 @@ internal class ChatVoiceFollowUpOverCoordinatorTest : ChatSendCoordinatorConvers
     @Test
     fun aSendAfterASettledStopIsDispatchedAndAnswered() = runTest(UnconfinedTestDispatcher()) {
         val rig = rig(sends = mutableListOf(true))
-        rig.page.onStop = { rig.coordinator.cancel()?.let {} }
+        rig.page.onStop = { backgroundScope.launch { rig.coordinator.sendQueue.holdForStop(QueueConversationId(CONV))(true) }; Unit }
         val (first, firstOtid) = speakingFirstAnswer(rig)
 
         val outcome = cancelLater(first)
@@ -214,7 +214,7 @@ internal class ChatVoiceFollowUpOverCoordinatorTest : ChatSendCoordinatorConvers
     @Test
     fun aSendRightAfterAStopIsQueuedNotSweptAndRunsOnceTheStoppedTurnEnds() = runTest(UnconfinedTestDispatcher()) {
         val rig = rig()
-        rig.page.onStop = { rig.coordinator.cancel()?.let {} }
+        rig.page.onStop = { backgroundScope.launch { rig.coordinator.sendQueue.holdForStop(QueueConversationId(CONV))(true) }; Unit }
         val (first, _) = speakingFirstAnswer(rig)
 
         cancelLater(first)

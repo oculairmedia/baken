@@ -2,6 +2,7 @@ package ca.oculair.baken.data.transport.appserver
 
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.runtime.delivery.InputPlacementRefusal
+import ca.oculair.baken.data.transport.appserver.turn.AppServerTurnId
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -90,6 +91,8 @@ sealed interface AppServerInboundFrame {
         val aborted: Boolean,
         val success: Boolean,
         val error: String? = null,
+        /** Why nothing was cancelled, for example `stale_turn`; null when the App Server gives no reason. */
+        val reason: String? = null,
     ) : AppServerInboundFrame {
         @Transient
         override val type: String = "abort_message_response"
@@ -179,7 +182,7 @@ sealed interface AppServerInboundFrame {
         @SerialName("event_seq") val eventSeq: Long,
         @SerialName("emitted_at") val emittedAt: String,
         @SerialName("idempotency_key") val idempotencyKey: String,
-        @SerialName("turn_id") val turnId: String,
+        @SerialName("turn_id") val turnId: AppServerTurnId? = null,
         @SerialName("stop_reason") val stopReason: String,
         @SerialName("run_id") val runId: String? = null,
         val error: String? = null,
@@ -189,6 +192,8 @@ sealed interface AppServerInboundFrame {
          * to until each answers with `turn_finished_ack`. Empty on older servers.
          */
         @SerialName("terminal_consumer_ids") val terminalConsumerIds: List<String> = emptyList(),
+        /** The client message ids this turn answered; empty when the server names none. */
+        @SerialName("client_message_ids") val clientMessageIds: List<String> = emptyList(),
     ) : AppServerInboundFrame {
         @Transient
         override val type: String = "turn_finished"

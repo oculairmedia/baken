@@ -325,7 +325,7 @@ sealed class Element {
  * path tessellation); reach for [Element.Path.samples] directly when widths
  * are also needed.
  */
-val Element.Path.positions: List<Offset> get() = samples.map { it.position }
+internal val Element.Path.positions: List<Offset> get() = samples.map { it.position }
 
 /**
  * Stamp [Element.modifiedAt] with [now] (defaults to current epoch ms).

@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.dp
  * Where the agent's mascot stands on the shared chat page, at the sizes
  * the desktop chat drew it. They are the character's seats, not spacing choices.
  */
-object ChatMascotDimens {
+internal object ChatMascotDimens {
     /** The composer companion's live size beside the prompt; the body spans ~60 % of it. */
     val composerCompanion: Dp = 120.dp
 

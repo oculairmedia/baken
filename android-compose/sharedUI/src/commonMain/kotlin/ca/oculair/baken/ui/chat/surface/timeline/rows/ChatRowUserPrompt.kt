@@ -278,9 +278,11 @@ private fun RowScope.PromptBody(
 @Composable
 private fun PromptImages(message: UiMessage, callbacks: ChatRowCallbacks) {
     val attachments = remember(message.attachments) { message.attachments.toImmutableList() }
-    // Docked at the top of the timeline, they shrink to thumbnails as the copy docks, so the
+    // Docked at the top of the timeline, they are cut to a strip as the copy docks, so the
     // prompt never eats the reply's room; the row in the list keeps them full size.
-    val docked = Modifier.dockedCompaction(LocalDockedPromptCompaction.current, ChatRowDimens.dockedPromptImageMaxHeight)
+    val docked = Modifier.dockedCompaction(
+        LocalDockedPromptCompaction.current, ChatRowDimens.dockedPromptImageMaxHeight, attachmentShape(),
+    )
     // One image is bounded and several are a carousel, as in every row. Only the docked copy of a
     // prompt with several images shrinks them to a compact strip (with a "+N" for any it cannot fit).
     val compact = LocalDockedPromptCompaction.current != null

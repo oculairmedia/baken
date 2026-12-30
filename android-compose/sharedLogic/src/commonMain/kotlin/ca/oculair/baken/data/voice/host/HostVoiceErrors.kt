@@ -108,7 +108,7 @@ enum class HostVoiceErrorCode(
 }
 
 /** A host voice request failed with [code]. The message names the code only. */
-class HostVoiceException(
+internal class HostVoiceException(
     /** Why the request failed. */
     val code: HostVoiceErrorCode,
 ) : Exception("Host voice request failed: ${code.wire}")

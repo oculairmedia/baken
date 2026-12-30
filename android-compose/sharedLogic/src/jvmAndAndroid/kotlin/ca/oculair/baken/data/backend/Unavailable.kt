@@ -27,12 +27,12 @@ fun <T : Any> unavailable(contract: Class<T>, route: SessionRoute): T {
 
 /** True when [candidate] is an [unavailable] stand-in (the matrix tests' probe). */
 @Suppress("NoAnyType") // Any object may be probed.
-fun isUnavailable(candidate: Any?): Boolean =
+internal fun isUnavailable(candidate: Any?): Boolean =
     candidate != null && Proxy.isProxyClass(candidate.javaClass) && Proxy.getInvocationHandler(candidate) is UnavailableRoute
 
 /** The route an [unavailable] stand-in answers for, or null for anything else. */
 @Suppress("NoAnyType") // Any object may be probed.
-fun unavailableRouteOf(candidate: Any?): SessionRoute? =
+internal fun unavailableRouteOf(candidate: Any?): SessionRoute? =
     if (isUnavailable(candidate)) (Proxy.getInvocationHandler(candidate) as UnavailableRoute).route else null
 
 @Suppress("NoAnyType") // InvocationHandler's signature is fixed by java.lang.reflect.

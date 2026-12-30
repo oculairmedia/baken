@@ -3,10 +3,10 @@ package ca.oculair.baken.data.model.provider.wire
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-const val PROVIDER_MANAGEMENT_CONTRACT_VERSION = 1
+internal const val PROVIDER_MANAGEMENT_CONTRACT_VERSION = 1
 
 @Serializable
-data class ProviderFieldSchemaDto(
+internal data class ProviderFieldSchemaDto(
     @SerialName("id") val id: String,
     @SerialName("label") val label: String,
     @SerialName("description") val description: String? = null,
@@ -16,7 +16,7 @@ data class ProviderFieldSchemaDto(
 )
 
 @Serializable
-data class ProviderDefinitionDto(
+internal data class ProviderDefinitionDto(
     @SerialName("id") val id: String,
     @SerialName("display_name") val displayName: String,
     @SerialName("description") val description: String? = null,
@@ -26,14 +26,14 @@ data class ProviderDefinitionDto(
 )
 
 @Serializable
-data class ProviderDefinitionsListResponseDto(
+internal data class ProviderDefinitionsListResponseDto(
     @SerialName("contract_version") val contractVersion: Int,
     @SerialName("definitions") val definitions: List<ProviderDefinitionDto> = emptyList(),
 )
 
 /** Strictly redacted provider state: values and credential material are not representable. */
 @Serializable
-data class RedactedProviderInstanceDto(
+internal data class RedactedProviderInstanceDto(
     @SerialName("id") val id: String,
     @SerialName("host_id") val hostId: String,
     @SerialName("definition_id") val definitionId: String,
@@ -47,20 +47,20 @@ data class RedactedProviderInstanceDto(
 )
 
 @Serializable
-data class ProviderInstancesListResponseDto(
+internal data class ProviderInstancesListResponseDto(
     @SerialName("contract_version") val contractVersion: Int,
     @SerialName("host_id") val hostId: String,
     @SerialName("instances") val instances: List<RedactedProviderInstanceDto> = emptyList(),
 )
 
 @Serializable
-data class ProviderInstanceResponseDto(
+internal data class ProviderInstanceResponseDto(
     @SerialName("contract_version") val contractVersion: Int,
     @SerialName("instance") val instance: RedactedProviderInstanceDto,
 )
 
 @Serializable
-data class ModelRouteDto(
+internal data class ModelRouteDto(
     @SerialName("id") val id: String,
     @SerialName("host_id") val hostId: String,
     @SerialName("provider_instance_id") val providerInstanceId: String,
@@ -74,20 +74,8 @@ data class ModelRouteDto(
 )
 
 @Serializable
-data class ModelRoutesListResponseDto(
+internal data class ModelRoutesListResponseDto(
     @SerialName("contract_version") val contractVersion: Int,
     @SerialName("host_id") val hostId: String,
     @SerialName("routes") val routes: List<ModelRouteDto> = emptyList(),
-)
-
-@Serializable
-data class CatalogRevisionDto(
-    @SerialName("host_id") val hostId: String,
-    @SerialName("revision") val revision: String,
-)
-
-@Serializable
-data class ProviderRevisionDto(
-    @SerialName("instance_id") val instanceId: String,
-    @SerialName("revision") val revision: String,
 )

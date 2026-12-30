@@ -79,6 +79,8 @@ data class AdminRpcRequestContext(
     // Background work must recheck the connection that authorized this dispatch.
     internal var refreshFromConnection: (() -> AdminRpcRequestContext?)? = null
 
+    internal var observeAuthorizedFeed: (suspend () -> Unit)? = null
+
     fun canAccessConversation(conversationId: String): Boolean =
         authenticated && (authorizedConversationIds == null || conversationId in authorizedConversationIds)
 
@@ -103,7 +105,9 @@ data class AdminRpcInvocation(
 class AdminRpcRouter(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
-    private val handlers = mutableMapOf<String, suspend (JsonObject?, AdminRpcRequestContext) -> JsonElement>()
+    /** Where chat discovery repeats a failed load; the host sets its own scope, without one a repeat runs in the request. */
+    internal var discoveryScope: kotlinx.coroutines.CoroutineScope? = null
+    internal val handlers = mutableMapOf<String, suspend (JsonObject?, AdminRpcRequestContext) -> JsonElement>()
     private val streamedHandlers = mutableMapOf<String, AdminRpcStreamedHandler>()
 
     /** The host control binding checks the live administrator and samples the running core on each call. */
@@ -206,6 +210,7 @@ class AdminRpcRouter(
         dispatch: suspend (AdminRpcInvocation) -> String,
         settle: suspend ((suspend (Boolean) -> Unit)?, Boolean) -> Unit,
     ): String {
+        if (invocation.method == "feed.subscribe") return dispatchObservingFeed(invocation, observe, dispatch, settle)
         val observesFirst = mayObserveBeforeDispatch(invocation)
         val early = if (observesFirst) observe() else null
         var answered = false
@@ -219,6 +224,25 @@ class AdminRpcRouter(
         val late = if (!observesFirst && succeeded) observe() else null
         settle(early ?: late, succeeded)
         return response
+    }
+
+    private suspend fun dispatchObservingFeed(
+        invocation: AdminRpcInvocation,
+        observe: suspend () -> (suspend (Boolean) -> Unit)?,
+        dispatch: suspend (AdminRpcInvocation) -> String,
+        settle: suspend ((suspend (Boolean) -> Unit)?, Boolean) -> Unit,
+    ): String {
+        var registration: (suspend (Boolean) -> Unit)? = null
+        var succeeded = false
+        val context = invocation.context.copy().also {
+            it.refreshFromConnection = invocation.context.refreshFromConnection
+            it.observeAuthorizedFeed = { registration = observe() }
+        }
+        try {
+            return dispatch(invocation.copy(context = context)).also { succeeded = !isAdminRpcFailureEnvelope(it) }
+        } finally {
+            settle(registration, succeeded)
+        }
     }
 
     /** The streamed handler of [invocation]'s method, or null when it answers with a single response. */
@@ -270,6 +294,7 @@ class AdminRpcRouter(
             return json.encodeFailure(invocation.requestId, AdminRpcErrors.unknownMethod(invocation.method))
         }
         val denial = when {
+            !invocation.allowsTurnCommand() -> "authz.turn_command_denied"
             isAgentScopeDenied(invocation) -> "authz.agent_scope_denied"
             !conversationsInScope(invocation.method, invocation.params, invocation.context) -> "authz.conversation_owner_denied"
             !recordOwnedInScope(recordOwners[invocation.method], invocation) -> "authz.record_owner_denied"
@@ -352,7 +377,7 @@ class AdminRpcRouter(
                     put("type", "admin_rpc_response")
                     put("request_id", invocation.requestId)
                     put("success", true)
-                    put("result", result)
+                    put("result", projectConversationList(invocation, result))
                 },
             ).also { response -> reportIfSlow(invocation, startedNs, response.length, phases) }
         } catch (cancelled: CancellationException) {

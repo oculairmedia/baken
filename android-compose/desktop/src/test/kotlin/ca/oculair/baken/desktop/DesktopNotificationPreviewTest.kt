@@ -4,6 +4,9 @@ import ca.oculair.baken.data.chat.projection.ChatDisplayMode
 import ca.oculair.baken.data.chat.projection.buildChatRenderModel
 import ca.oculair.baken.data.chat.projection.chronologicalMessages
 import ca.oculair.baken.data.model.UiMessage
+import ca.oculair.baken.ui.chat.surface.timeline.collectReplyPreview
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -16,6 +19,20 @@ class DesktopNotificationPreviewTest {
         content = content,
         timestamp = "2026-07-24T11:35:00Z",
     )
+
+    @Test
+    fun previewClearsForAnEmptyNewHolderButNotAnEmptyFrameOnTheSameHolder() = runTest {
+        var preview: List<String>? = null
+        flow {
+            emit("A" to listOf("old reply"))
+            emit("A" to emptyList())
+            assertEquals(listOf("old reply"), preview)
+            emit(null)
+            assertNull(preview)
+            emit("B" to emptyList())
+            assertNull(preview)
+        }.collectReplyPreview({ it.first }, { it.second }) { preview = it }
+    }
 
     @Test
     fun picksLastSubstantiveAssistantReply() {

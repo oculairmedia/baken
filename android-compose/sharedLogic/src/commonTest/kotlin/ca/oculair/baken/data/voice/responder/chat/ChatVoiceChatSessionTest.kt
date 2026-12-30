@@ -3,6 +3,7 @@ package ca.oculair.baken.data.voice.responder.chat
 import ca.oculair.baken.data.chat.sentruns.SentMessageId
 import ca.oculair.baken.data.chat.sentruns.SentMessageRuns
 import ca.oculair.baken.data.chat.sentruns.SentRunId
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.UiApprovalRequest
 import ca.oculair.baken.data.model.UiToolCall
@@ -63,6 +64,22 @@ class ChatVoiceChatSessionTest {
     fun stopIsThePagesOwnStop() {
         session.stopRun()
         assertEquals(1, page.stops)
+    }
+
+    @Test
+    fun voicePressesOnlyTheCurrentOffer() {
+        val stop = MutableStateFlow<ChatStop>(ChatStop.Hidden)
+        page.stop = stop
+        session.stopRun()
+        var presses = 0
+        stop.value = object : ChatStop.Offered {
+            override fun press() { presses++ }
+        }
+        session.stopRun()
+        stop.value = ChatStop.Stopping
+        session.stopRun()
+        assertEquals(1, presses)
+        assertEquals(0, page.stops)
     }
 
     @Test

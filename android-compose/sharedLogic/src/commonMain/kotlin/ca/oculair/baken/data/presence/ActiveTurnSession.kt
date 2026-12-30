@@ -31,10 +31,10 @@ class ActiveTurnSession(
     /** Bound by the session graph before the first owner is created. Standalone clients retain recovery. */
     internal var legacyRunRecovery: Flow<Boolean> = flowOf(true)
 
+    internal val heldFeeds = ca.oculair.baken.data.feed.client.HeldFeeds(scope)
     private var closed = false
     private val lock = kotlinx.atomicfu.locks.SynchronizedObject()
     private val collectorJobs = mutableListOf<Job>()
-    private val approvalJobs = mutableListOf<Job>()
     private val registries = mutableSetOf<ConversationRunRegistry>()
     private val deleted = mutableSetOf<ConversationId>()
     private val owners = mutableMapOf<ConversationId, ActiveTurnCoordinator>()
@@ -42,7 +42,6 @@ class ActiveTurnSession(
     private val bindings = SessionRunBindings()
     /** Turns this owner shows only through the host's reports: their stream is gone, or this client never had it. */
     private val hostFollowed = mutableSetOf<Pair<ConversationId, ActiveTurnIdentity>>()
-    private val acknowledgedAnswers = mutableMapOf<Triple<ConversationId, ActiveTurnIdentity, String>, Boolean>()
     private val snapshots = MutableStateFlow<Map<ConversationId, ActiveTurnState>>(emptyMap())
     /** Complete owner snapshots, keyed by verified conversation identity. */
     val states = snapshots.asStateFlow()
@@ -117,7 +116,7 @@ class ActiveTurnSession(
      * report's server run is bound when the report (re)starts the turn, when the turn has none yet, or when the turn is
      * followed only through these reports; a live stream names its own runs. An ending report closes only that turn.
      */
-    fun onHostTurn(conversationId: ConversationId, agentId: AgentId, report: ActiveTurnHostReport) {
+    internal fun onHostTurn(conversationId: ConversationId, agentId: AgentId, report: ActiveTurnHostReport) {
         kotlinx.atomicfu.locks.synchronized(lock) {
             val (key, run) = report.keys() ?: return
             if (!acceptsScope(conversationId, agentId)) return
@@ -182,19 +181,10 @@ class ActiveTurnSession(
             }
             is RuntimeEventPayload.ApprovalRequested -> owner.awaitApproval(turn, ActiveTurnApproval(
                 payload.request.approvalId, payload.request.callId,
-            ) { answer -> kotlinx.atomicfu.locks.synchronized(lock) {
-                acknowledgedAnswers.remove(Triple(conversationId, turn, payload.request.approvalId.value)) == answer
-            } })
+            ) { false })
             is RuntimeEventPayload.ApprovalResolved -> {
-                approvalJobs += scope.launch {
-                    // Transport acceptance is the authority; rendering/submitting a card never resolves it optimistically.
-                    val approved = payload.decision.decision == ToolApprovalDecisionValue.Approved
-                    kotlinx.atomicfu.locks.synchronized(lock) {
-                        acknowledgedAnswers[Triple(conversationId, turn, payload.decision.approvalId.value)] = approved
-                    }
-                    owner.submitApproval(turn, payload.decision.approvalId, approved)
-                    refresh(owner)
-                }
+                val approved = payload.decision.decision == ToolApprovalDecisionValue.Approved
+                owner.resolveApproval(turn, payload.decision.approvalId, approved)
             }
             else -> Unit // Timeline, typing and transport loss are not activity boundaries.
         }
@@ -245,10 +235,10 @@ class ActiveTurnSession(
     }
 
     override fun close() = kotlinx.atomicfu.locks.synchronized(lock) {
+        heldFeeds.close()
         closed = true
         registries.forEach { registry -> owners.values.forEach(registry::unbindActiveTurn) }
         collectorJobs.forEach(Job::cancel)
-        approvalJobs.forEach(Job::cancel)
     }
 }
 
@@ -275,7 +265,7 @@ data class ActiveTurnRuntimeEvent(
  * @property ended Null while the host runs the turn, else how it ended; [ActiveTurnTerminalKind.Detached] when the host
  *   stopped watching it.
  */
-data class ActiveTurnHostReport(
+internal data class ActiveTurnHostReport(
     val logicalRunId: RunId,
     val serverRunId: RunId,
     val ended: ActiveTurnTerminalKind?,

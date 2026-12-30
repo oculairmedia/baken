@@ -35,7 +35,7 @@ import kotlin.io.encoding.Base64
  *
  * The host's model id for an asset is its file name without `.onnx`.
  */
-class HostWakeAssets(
+internal class HostWakeAssets(
     private val link: HostVoiceLink,
     private val fileSystem: FileSystem,
     private val directory: Path,

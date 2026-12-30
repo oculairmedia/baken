@@ -18,6 +18,7 @@ import ca.oculair.baken.data.timeline.Timeline
 import ca.oculair.baken.data.timeline.TimelineMutation
 import ca.oculair.baken.data.timeline.TimelineReducerState
 import ca.oculair.baken.data.timeline.TimelineEvent
+import ca.oculair.baken.data.timeline.TimelineInstant
 import ca.oculair.baken.data.timeline.feedItemsFromMessages
 import ca.oculair.baken.data.timeline.reduceLive
 import ca.oculair.baken.data.timeline.reduceProductionMutation
@@ -59,7 +60,12 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
     var pointerEntries: Int = 0
         private set
 
-    fun reset() {
+    private var previousDates = emptyMap<String, TimelineInstant>()
+
+    fun reset(replaying: Boolean = false) {
+        previousDates = if (replaying) {
+            reduction.timeline.events.filterIsInstance<TimelineEvent.Confirmed>().associate { it.logicalId to it.date }
+        } else emptyMap()
         reduction = empty
         projectedEvents = mutableMapOf()
         pointerEntries = 0
@@ -79,7 +85,7 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         if (!admitsParentStreamDelta(payload, AppServerRuntimeScope(agent.value, conversationId))) return emptyList()
         return messagesOf(entry, payload).also { messages ->
             messages.forEach { message ->
-                reduction = reduction.reduceLive(message, agent.value)
+                reduction = reduction.reduceLive(message, agent.value, previousDates.takeUnless { payload.hasServerDate() })
                 rememberToolCalls(entry.turn, message)
             }
         }
@@ -152,7 +158,14 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         private set
 
     /** The rows now, newest first (what the chat list takes). */
+    // Charge the current projection, not the cumulative stream of superseded deltas.
+    fun estimatedBytes(): Long = reduction.timeline.events.sumOf { 4096L + 2L * it.toString().length } +
+        reduction.pendingToolReturnsByCallId.entries.sumOf { (id, result) -> 512L + 2L * (id.length + result.toString().length) }
+
+    val pendingReturns get() = reduction.pendingToolReturnsByCallId
+
     fun items(): List<ChatRenderItem> {
+        previousDates = emptyMap()
         val events = reduction.timeline.events.filterIsInstance<TimelineEvent.Confirmed>()
         val receipts = CanvasArtifactReceipts.attach(events)
         val messages = events.mapNotNull { event -> projectedMessage(event, receipts.forEvent(event)) }
@@ -204,7 +217,7 @@ data class FeedRowDiff(
 }
 
 /** Keeps a row's identity across publications, so the list below it redraws only what changed. */
-object FeedRowIdentity {
+internal object FeedRowIdentity {
     /** [next] with each row [previous] already holds, equal, replaced by that instance. */
     fun reconcile(previous: List<ChatRenderItem>, next: List<ChatRenderItem>): FeedRowDiff {
         val before = previous.associateBy { it.key }
@@ -218,5 +231,13 @@ object FeedRowIdentity {
             removed = previous.size - kept.size,
             reordered = previous.map { it.key }.filter { it in keptKeys } != kept.map { it.key },
         )
+    }
+}
+
+// The transport mapper fills in the device time when none of these wire fields exists.
+private fun JsonObject.hasServerDate(): Boolean {
+    val delta = this["delta"] as? JsonObject ?: this
+    return listOf(this["emitted_at"], delta["date"], delta["created_at"]).any {
+        (it as? JsonPrimitive)?.contentOrNull != null
     }
 }

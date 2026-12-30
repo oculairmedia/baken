@@ -540,7 +540,7 @@ private fun TimelineEvent.Confirmed.sharesRunIdentityWith(
     return existingRunId == incomingRunId
 }
 
-fun Timeline.positionForServerMessageDate(message: LettaMessage): Double {
+private fun Timeline.positionForServerMessageDate(message: LettaMessage): Double {
     val messageDate = message.date?.let { parseTimelineInstantOrNull(it) }
         ?: return nextLocalPosition()
     val nextIndex = events.indexOfFirst { event ->

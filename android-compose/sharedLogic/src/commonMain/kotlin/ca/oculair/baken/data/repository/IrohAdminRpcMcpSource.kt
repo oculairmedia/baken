@@ -13,7 +13,7 @@ import kotlinx.serialization.json.Json
  * P4 purity client batch (letta-mobile): server handlers exist (McpAdminHandlers
  * registers mcp.list); this is the client wiring.
  */
-class IrohAdminRpcMcpSource(
+internal class IrohAdminRpcMcpSource(
     private val channelTransport: IChannelTransport,
     private val settingsRepository: ISettingsRepository,
     private val json: Json = LettaJson.adminRpc,

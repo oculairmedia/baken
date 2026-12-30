@@ -39,6 +39,23 @@ class SharedChatSessionResolver(
     private val conversationRepository: IConversationRepository,
     private val backgroundRefreshScope: CoroutineScope? = null,
 ) {
+    suspend fun resolveFocus(
+        owner: ca.oculair.baken.data.shell.ShellWorkspaceState,
+        request: ca.oculair.baken.data.shell.CurrentFocusRequest,
+        maxAgeMs: Long,
+        repository: IConversationRepository?,
+    ): ca.oculair.baken.data.model.ConversationId? {
+        val conversations = repository ?: conversationRepository
+        if (!owner.accepts(request)) return null
+        val agent = request.requestedAgent ?: return null
+        return when (request.mode) {
+            ca.oculair.baken.data.shell.CurrentFocusChatMode.Exact -> request.exactConversation
+            ca.oculair.baken.data.shell.CurrentFocusChatMode.New -> null
+            ca.oculair.baken.data.shell.CurrentFocusChatMode.Resume -> {
+                conversations.resumeFocus(owner, agent, maxAgeMs, backgroundRefreshScope) { owner.accepts(request) }
+            }
+        }
+    }
     fun cachedAgentName(agentId: String): String? {
         return agentRepository.getCachedAgent(AgentId(agentId))
             ?.name

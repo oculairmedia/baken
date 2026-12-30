@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonElement
 
 /** Wire representation of the bd serve ApplyBatchResponse schema. */
 @Serializable
-data class ApplyBatchResponse(
+internal data class ApplyBatchResponse(
     val keys: JsonElement,
     val items: List<ApplyItemResult>,
 )

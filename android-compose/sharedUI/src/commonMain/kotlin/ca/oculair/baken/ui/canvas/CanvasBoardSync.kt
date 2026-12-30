@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.canvas
 
 import ca.oculair.baken.util.attr
+import ca.oculair.baken.data.canvas.followsCanvasTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,9 +64,11 @@ internal fun CanvasBoardSessionEffects(board: CanvasBoard) {
     LaunchedEffect(pattern) { board.applyBackgroundPattern(pattern) }
     // Load the initial JSON diagram or the session document and observe external session updates.
     LaunchedEffect(session, board.host.initialJson) { board.loadBoard() }
+    // A new edit after undo abandons the redo branch immediately, even before autosave.
+    LaunchedEffect(state.elements, session) { board.recordHistoryBranch() }
     // Autosave and viewer handoff use the same acknowledged drawing save. Both elements and
     // background colour are drawing edits; a tool or camera change is not.
-    LaunchedEffect(state.elements, state.bgColor, ui.initialLoadDone, session) { board.autosave() }
+    LaunchedEffect(state.elements, state.bgColor, ui.followsTheme, ui.initialLoadDone, session) { board.autosave() }
     // Images placed on this board, and those of boards made before it kept images as assets, are
     // moved into the asset store: their bytes stored once under their hash.
     LaunchedEffect(state.elements, board.host.assets, ui.initialLoadDone) { board.adoptImages() }
@@ -176,7 +179,7 @@ private suspend fun CanvasBoard.loadPreview() {
         ui.statusMessage = "Loaded diagram (${state.elements.size} elements)"
     }
     delay(LOAD_SETTLE_MS)
-    ui.lastSavedElements = controller.state.value.elements
+    ui.historyElements = controller.state.value.elements
     ui.initialLoadDone = true
 }
 
@@ -191,9 +194,14 @@ private suspend fun CanvasBoard.openSession(s: CanvasSession) {
     beforeSessionImport(s)
     // Known even for an empty canvas, or the first note placed on it would read as an external
     // change to the drawing and reload the board.
+    ui.followsTheme = opened.followsTheme || s.document.value?.themeCreation != null
     ui.lastDrawing = opened.drawing
     ui.lastSyncedScene = sessionJson
-    if (sessionJson.isNotBlank()) {
+    if (sessionJson.isBlank() && opened.parsed != null) {
+        // Start from the projector's empty drawing, not DrawBox defaults. Otherwise the first
+        // stroke projects onto a different background and its own echo clears undo history.
+        controller.importExternal(opened.parsed)
+    } else {
         importOpenedScene(opened, s, openStarted)
     }
     ui.importedRevision = lastImportedRev
@@ -208,7 +216,7 @@ private suspend fun CanvasBoard.openSession(s: CanvasSession) {
 }
 
 /** The scene a session opened with: as stored, stripped for DrawBox (kept parsed), and decoded. */
-private class OpenedScene(val json: String, val drawing: JsonObject?, val parsed: PayLoad?)
+private class OpenedScene(val json: String, val drawing: JsonObject?, val parsed: PayLoad?, val followsTheme: Boolean)
 
 /**
  * Elements DrawBox cannot read are dropped (and reported) first: one of them would otherwise fail
@@ -219,11 +227,11 @@ private class OpenedScene(val json: String, val drawing: JsonObject?, val parsed
 private fun CanvasBoard.parseOpenedScene(sessionJson: String): OpenedScene {
     val root = CanvasOpProjector.parseSceneOrNull(sessionJson)
     val parsed = when {
-        sessionJson.isBlank() -> null
         root != null -> CanvasImageAssets.parse(kept.sceneGuard.drawable(root, sessionJson.length), host.assets)
         else -> CanvasImageAssets.parse(kept.sceneGuard.drawable(sessionJson), host.assets)
     }
-    return OpenedScene(sessionJson, root?.let(CanvasOpProjector::stripMetadataForDrawBox), parsed)
+    val follows = sessionJson.isBlank() || root?.followsCanvasTheme() == true
+    return OpenedScene(sessionJson, root?.let(CanvasOpProjector::stripMetadataForDrawBox), parsed, follows)
 }
 
 private fun CanvasBoard.importOpenedScene(
@@ -251,19 +259,32 @@ private suspend fun CanvasBoard.syncExternalRevision(doc: CanvasDocument?, lastI
         if (doc == null || doc.revision <= lastImportedRev) lastImportedRev else importLatestRevision(lastImportedRev)
     }
 
+internal suspend fun CanvasBoard.updateBackgroundPolicy(result: ExternalSyncResult, latest: CanvasDocument?) {
+    if (latest == null) return
+    // An acknowledgement can settle the preview without changing a byte of the drawing.
+    val follows = latest.themeCreation != null || latest.sceneJson.isBlank() ||
+        (result.scene ?: CanvasOpProjector.parseSceneOrNull(latest.sceneJson))?.followsCanvasTheme() == true
+    if (follows == ui.followsTheme) return
+    ui.followsTheme = follows
+    // A policy-only revision (white to white) skips import, but still changes the baseline.
+    if (!result.shouldImport) acceptDrawingBaseline()
+}
+
 private suspend fun CanvasBoard.importLatestRevision(lastImportedRev: Long): Long {
     // Preserve pending local edits before importing a remote drawing. While parsing off the
     // UI thread, another edit can arrive; retry with that edit saved before replacing state.
     while (true) {
         if (!flushDrawingLocked()) return lastImportedRev
         val drawing = controller.state.value
+        val follows = ui.followsTheme
         val latest = session?.document?.value
         val params = ExternalSyncParams(latest, lastImportedRev, ui.lastExportedJson, ui.lastDrawing, ui.lastSyncedScene)
         val evaluated = withContext(Dispatchers.Default) { evaluateExternal(params) } ?: return lastImportedRev
-        if (!drawing.matchesDrawing(controller.state.value)) continue
+        if (follows != ui.followsTheme || !drawing.matchesDrawing(controller.state.value)) continue
         val (result, parsedExternal) = evaluated
         ui.importedRevision = result.newImportedRev
         ui.lastSyncedScene = latest?.sceneJson
+        updateBackgroundPolicy(result, latest)
         if (result.shouldImport) {
             importExternalScene(ExternalScene(latest, result, parsedExternal), TimeSource.Monotonic.markNow())
             acceptDrawingBaseline()

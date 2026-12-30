@@ -25,11 +25,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Shield
 import ca.oculair.baken.data.runtime.PermissionModeRuntime
 import ca.oculair.baken.data.transport.appserver.AppServerPermissionMode
 import ca.oculair.baken.sharedui.resources.Res
@@ -44,22 +42,25 @@ import ca.oculair.baken.sharedui.resources.composer_permission_mode_on_start
 import ca.oculair.baken.sharedui.resources.composer_permission_mode_runtime_host
 import ca.oculair.baken.sharedui.resources.composer_permission_mode_runtime_host_unknown
 import ca.oculair.baken.sharedui.resources.composer_permission_mode_runtime_local
-import ca.oculair.baken.sharedui.resources.composer_permission_mode_unconfirmed
 import ca.oculair.baken.sharedui.resources.composer_permission_mode_standard
 import ca.oculair.baken.sharedui.resources.composer_permission_mode_standard_hint
 import ca.oculair.baken.sharedui.resources.composer_permission_mode_strict
 import ca.oculair.baken.sharedui.resources.composer_permission_mode_strict_hint
+import ca.oculair.baken.sharedui.resources.composer_permission_mode_unconfirmed
 import ca.oculair.baken.sharedui.resources.composer_permission_mode_unrestricted
 import ca.oculair.baken.sharedui.resources.composer_permission_mode_unrestricted_hint
 import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
 import ca.oculair.baken.ui.chat.session.ChatPermissionModeUiState
+import ca.oculair.baken.ui.components.foundation.LettaClickTarget
+import ca.oculair.baken.ui.components.foundation.StatusGlyph
+import ca.oculair.baken.ui.components.foundation.lettaClickable
+import ca.oculair.baken.ui.components.line.StatusTone
 import ca.oculair.baken.ui.theme.ChatComposerDimens
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.TouchComposerDimens
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Shield
 import org.jetbrains.compose.resources.stringResource
-import ca.oculair.baken.ui.components.line.StatusTone
-import ca.oculair.baken.ui.components.foundation.StatusGlyph
-import ca.oculair.baken.ui.components.foundation.LettaClickTarget
-import ca.oculair.baken.ui.components.foundation.lettaClickable
 
 // The permission mode is one entry, drawn two ways: a quiet line under the pointer card, and a row of
 // the Touch bar's "+" sheet. Both show the mode the server confirmed (or, while a change waits for
@@ -68,7 +69,7 @@ import ca.oculair.baken.ui.components.foundation.lettaClickable
 
 /** The mode's name as the picker and the settings show it. */
 @Composable
-fun AppServerPermissionMode.displayName(): String = stringResource(
+internal fun AppServerPermissionMode.displayName(): String = stringResource(
     when (this) {
         AppServerPermissionMode.Standard -> Res.string.composer_permission_mode_standard
         AppServerPermissionMode.AcceptEdits -> Res.string.composer_permission_mode_accept_edits
@@ -79,7 +80,7 @@ fun AppServerPermissionMode.displayName(): String = stringResource(
 
 /** One line on what the mode does. */
 @Composable
-fun AppServerPermissionMode.description(): String = stringResource(
+internal fun AppServerPermissionMode.description(): String = stringResource(
     when (this) {
         AppServerPermissionMode.Standard -> Res.string.composer_permission_mode_standard_hint
         AppServerPermissionMode.AcceptEdits -> Res.string.composer_permission_mode_accept_edits_hint
@@ -135,8 +136,8 @@ internal fun ComposerPermissionModeLine(
     Box(modifier) {
         Row(
             modifier = Modifier
-                .then(if (compact) Modifier.size(LettaDimens.Control.iconButton) else Modifier)
-                .clip(MaterialTheme.shapes.small)
+                .then(if (compact) Modifier.size(TouchComposerDimens.attachButton) else Modifier)
+                .clip(if (compact) TouchComposerDimens.controlShape else MaterialTheme.shapes.small)
                 .lettaClickable(
                     role = Role.Button,
                     onClickLabel = entry.title,
@@ -152,7 +153,8 @@ internal fun ComposerPermissionModeLine(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs, Alignment.CenterHorizontally),
         ) {
-            Icon(entry.icon, contentDescription = null, tint = muted, modifier = Modifier.size(LettaDimens.Control.iconSm))
+            val glyph = if (compact) TouchComposerDimens.attachIcon else LettaDimens.Control.iconSm
+            Icon(entry.icon, contentDescription = null, tint = muted, modifier = Modifier.size(glyph))
             if (!compact) Text(
                 text = entry.label,
                 style = MaterialTheme.typography.labelSmall,

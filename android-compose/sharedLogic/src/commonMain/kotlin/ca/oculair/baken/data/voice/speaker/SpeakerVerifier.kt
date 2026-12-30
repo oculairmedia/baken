@@ -79,7 +79,7 @@ interface SpeakerVerifier {
  * A [SpeakerVerifier] over an opened [model]: Kaldi filterbank features, the model, unit length, on
  * [dispatcher] (the model blocks; one call at a time).
  */
-class ModelSpeakerVerifier(
+internal class ModelSpeakerVerifier(
     private val model: SpeakerEmbeddingModel,
     override val modelId: String = SpeakerModels.MODEL_ID,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -117,7 +117,7 @@ class ModelSpeakerVerifier(
  * publishes. Delivered like the wake front end: the host serves it from its wake model catalog
  * (`voice.v2.wake.asset`, model id [HOST_MODEL_ID]) and the client accepts only these exact bytes.
  */
-object SpeakerModels {
+internal object SpeakerModels {
     /** The id recorded in an enrollment template; a template of another id is discarded. */
     const val MODEL_ID: String = "campplus_en_voxceleb_16k_v1"
 

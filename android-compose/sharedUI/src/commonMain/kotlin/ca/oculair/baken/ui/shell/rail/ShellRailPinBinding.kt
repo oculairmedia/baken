@@ -11,7 +11,7 @@ import ca.oculair.baken.data.objectverbs.binding.PinBinding
 
 /** The shared rail's grouping/badges read the provider; hosts supply only a session binding. */
 @Composable
-fun rememberPinnedRailState(state: ShellLibraryRailState, pins: PinBinding?): ShellLibraryRailState {
+internal fun rememberPinnedRailState(state: ShellLibraryRailState, pins: PinBinding?): ShellLibraryRailState {
     if (pins == null) return state
     val refs = pins.references.collectAsState().value
     val source = pins.source.collectAsState().value

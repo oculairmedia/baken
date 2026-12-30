@@ -78,7 +78,7 @@ sealed interface CanvasRelayDecoded {
 }
 
 @Serializable
-data class CanvasRelayFrame(val v: Int, val message: CanvasRelayMessage)
+private data class CanvasRelayFrame(val v: Int, val message: CanvasRelayMessage)
 
 @Serializable
 sealed interface CanvasRelayMessage {
@@ -102,7 +102,7 @@ sealed interface CanvasRelayMessage {
     /** An op for [topic]; answered by [Ack] once durable on the host, or [Rejected]. */
     @Serializable
     @SerialName("publish")
-    data class Publish(val topic: String, val op: CanvasOp) : CanvasRelayMessage
+    data class Publish(val topic: String, val op: CanvasOp, val createWithTheme: Boolean = false) : CanvasRelayMessage
 
     @Serializable
     @SerialName("leave")
@@ -149,7 +149,13 @@ sealed interface CanvasRelayMessage {
      */
     @Serializable
     @SerialName("op")
-    data class Op(val topic: String, val cursor: Long, val origin: String, val op: CanvasOp) : CanvasRelayMessage
+    data class Op(
+        val topic: String,
+        val cursor: Long,
+        val origin: String,
+        val op: CanvasOp,
+        val followTheme: Boolean = false,
+    ) : CanvasRelayMessage
 
     /** Catch-up for [topic] is complete up to [cursor]. */
     @Serializable
@@ -159,7 +165,13 @@ sealed interface CanvasRelayMessage {
     /** [opId] is durable on the host at [cursor] ([duplicate]: it already was). */
     @Serializable
     @SerialName("ack")
-    data class Ack(val topic: String, val opId: String, val cursor: Long, val duplicate: Boolean = false) : CanvasRelayMessage
+    data class Ack(
+        val topic: String,
+        val opId: String,
+        val cursor: Long,
+        val duplicate: Boolean = false,
+        val followTheme: Boolean = false,
+    ) : CanvasRelayMessage
 
     /** [opId] will not be stored ([reason]); the app stops resending it. */
     @Serializable
@@ -206,6 +218,6 @@ sealed interface CanvasRelayMessage {
  * The relay topic [id] syncs under in this store: its conversation's (every app opening that
  * conversation shares one canvas), or its own for a canvas that belongs to no conversation.
  */
-suspend fun CanvasDocumentStore.relayTopicOf(id: CanvasId): String =
+internal suspend fun CanvasDocumentStore.relayTopicOf(id: CanvasId): String =
     get(id)?.conversationId?.takeIf { it.isNotBlank() }?.let { CanvasRelayProtocol.conversationTopic(ConversationId(it)) }
         ?: CanvasRelayProtocol.canvasTopic(id)

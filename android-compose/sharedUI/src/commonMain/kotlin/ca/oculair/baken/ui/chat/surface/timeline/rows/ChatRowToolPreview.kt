@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import ca.oculair.baken.data.chat.tools.ToolPresenterRegistry
 import ca.oculair.baken.data.chat.tools.ToolPreviewTarget
 import ca.oculair.baken.data.chat.tools.ToolStepLine
 import ca.oculair.baken.data.model.UiToolCall
@@ -37,7 +38,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import org.jetbrains.compose.resources.stringResource
 
 /** The host's [MemoryPreview] of tool steps; null where it has no Memory view, and memory steps show no chip. */
-val LocalMemoryPreview = staticCompositionLocalOf<MemoryPreview<UiToolCall>?> { null }
+internal val LocalMemoryPreview = staticCompositionLocalOf<MemoryPreview<UiToolCall>?> { null }
 
 /**
  * The detail panes tool steps open, drawn once per timeline where the window keeps its detail
@@ -49,12 +50,16 @@ internal fun ToolPreviewPanes(calls: () -> List<UiToolCall>) {
     WorkspaceFilePreview()
     val memory = LocalMemoryPreview.current ?: return
     val presenters = LocalToolPresenters.current
-    // Read only while an entry is open: the steps that touched it, newest first.
+    // Read only while an entry is open.
     memory.Pane(
-        edits = { target -> calls().filter { target in presenters.line(it.facts()).previews }.asReversed() },
+        edits = { target -> calls().touching(target, presenters) },
         draw = { call -> MemoryEditStep(call) },
     )
 }
+
+/** The calls whose presenter says they touched [target], newest first. */
+private fun List<UiToolCall>.touching(target: ToolPreviewTarget, presenters: ToolPresenterRegistry): List<UiToolCall> =
+    filter { target in presenters.line(it.facts()).previews }.asReversed()
 
 /** One memory step in the Memory view's inspector: its line, then the inset of what it changed. */
 @Composable

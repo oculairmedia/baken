@@ -18,7 +18,7 @@ import ca.oculair.baken.data.model.RunId
  * directly; with no store configured they fail closed with a typed capability
  * error and never dial:8291.
  */
-object RunAdminHandlers {
+internal object RunAdminHandlers {
     internal fun register(router: AdminRpcRouter, store: LocalBackendAdminStore?) {
         if (store == null) {
             CapabilityUnavailable.register(router, METHODS, service = "local_backend_store")

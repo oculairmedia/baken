@@ -1,5 +1,7 @@
 # feed.subscribe: conversation feed v1
 
+> Matched release: [turn authority v1](../turn.command/turn-authority-v1.md) replaces feature negotiation, compatibility, restart closure, turn identity and inferred client state; read authorization still applies.
+
 - Method: `feed.subscribe` over the authenticated Iroh `admin_rpc` channel. Capability: `chat.read`.
 - Contract: [conversation feed v1](../conversation-feed-v1.md). The host advertises `conversation_feed_v1`.
 - Params: `{"conversation_id", "agent_id"?, "from"?: {"epoch", "seq"}, "limit"?: 1..500}`.
@@ -17,3 +19,5 @@ types. The cases name their own host state (`host_state.feed.turns`): each turn 
 Live push: a host that advertises `conversation_feed_push_v1` also pushes `feed_delta` frames to the connections that have read
 this method for a conversation (see the contract's Live push section; fixture `feed-delta/v1.json`). Calling this method for a
 conversation registers the caller as a viewer of it; a refused call does not.
+
+An empty page describes the retained feed journal only. It does not establish that the underlying conversation has no messages. A holder without a journal cannot serve earlier transcript history through this method.

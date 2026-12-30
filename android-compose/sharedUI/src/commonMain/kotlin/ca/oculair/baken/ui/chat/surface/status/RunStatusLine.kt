@@ -12,11 +12,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -43,8 +46,6 @@ import ca.oculair.baken.sharedui.resources.run_status_compacted
 import ca.oculair.baken.sharedui.resources.run_status_compacted_counts
 import ca.oculair.baken.sharedui.resources.run_status_compacting
 import ca.oculair.baken.sharedui.resources.run_status_hint_approval
-import ca.oculair.baken.sharedui.resources.run_status_hint_command
-import ca.oculair.baken.sharedui.resources.run_status_hint_tool
 import ca.oculair.baken.sharedui.resources.run_status_hint_unreported
 import ca.oculair.baken.sharedui.resources.run_status_hint_waiting
 import ca.oculair.baken.sharedui.resources.run_status_latest_phase
@@ -55,6 +56,7 @@ import ca.oculair.baken.sharedui.resources.run_status_retry_provider
 import ca.oculair.baken.sharedui.resources.run_status_retrying
 import ca.oculair.baken.sharedui.resources.run_status_sending
 import ca.oculair.baken.sharedui.resources.run_status_tool
+import ca.oculair.baken.sharedui.resources.run_status_unavailable
 import ca.oculair.baken.sharedui.resources.run_status_waiting
 import ca.oculair.baken.sharedui.resources.run_status_working
 import ca.oculair.baken.ui.theme.LettaDimens
@@ -79,6 +81,9 @@ internal object RunStatusTestTags {
     const val COMPACTION = "run-status-compaction"
 }
 
+/** Whose status the line tells; what it remembers about one conversation's turn does not carry over to another. */
+internal val LocalRunStatusConversation = staticCompositionLocalOf<String?> { null }
+
 /**
  * One line above the composer naming the latest phase the server reported ("Waiting for the model…",
  * "Retrying (2/5) in 4 s"), with what to expect while it lasts ("There may be no new messages while it
@@ -92,7 +97,7 @@ internal object RunStatusTestTags {
  * Draws nothing when [status] has nothing to say, so it costs no space between turns.
  */
 @Composable
-fun RunStatusLine(
+internal fun RunStatusLine(
     status: RuntimeLiveStatus,
     modifier: Modifier = Modifier,
     companionShowing: Boolean = false,
@@ -100,8 +105,13 @@ fun RunStatusLine(
 ) {
     var dismissed by remember { mutableStateOf(emptySet<String>()) }
     val commands = status.commands.filter { it.running || it.commandId !in dismissed }
-    val phase = phaseLabel(status).takeUnless { companionShowing && it is PhaseLabel.Fixed }
-    val hint = phaseHint(status)
+    // The companion and the runtime status clear independently, and the phase may still move on in between.
+    // Until the loop is idle again the companion has spoken for the turn, so the line does not flash up in that gap.
+    var covered by remember(status.phase == null, LocalRunStatusConversation.current) { mutableStateOf(false) }
+    if (companionShowing) SideEffect { covered = true }
+    val spokenFor = companionShowing || (covered && status.phase !in SaidWithoutCompanion)
+    val phase = phaseLabel(status).takeUnless { spokenFor && it is PhaseLabel.Fixed }
+    val hint = rememberDueHint(status)
     if (nothingToShow(phase, hint, status, commands)) return
     Column(
         modifier = modifier
@@ -126,6 +136,25 @@ private fun StatusDetails(status: RuntimeLiveStatus, phase: PhaseLabel?, hint: S
     status.notice?.let { NoticeText(it) }
 }
 
+/**
+ * [phaseHint] once its phase has gone on long enough for the quiet it explains to be noticed. Most waits are over within a
+ * fraction of a second, and a hint for those would only push the messages up and back. An approval waits on the person,
+ * so its hint is there at once.
+ */
+@Composable
+private fun rememberDueHint(status: RuntimeLiveStatus): StringResource? {
+    val hint = phaseHint(status)
+    val atOnce = status.phase == LoopPhase.WaitingOnApproval
+    var due by remember(hint) { mutableStateOf(atOnce) }
+    LaunchedEffect(hint) {
+        if (hint != null && !atOnce) {
+            delay(HINT_AFTER_MILLIS)
+            due = true
+        }
+    }
+    return hint.takeIf { due }
+}
+
 private fun nothingToShow(
     phase: PhaseLabel?,
     hint: StringResource?,
@@ -138,38 +167,37 @@ private fun RuntimeLiveStatus.hasNoDetail(): Boolean = notice == null && compact
 /** What the phase row says, before any retry countdown is filled in; null when nothing runs. */
 internal sealed interface PhaseLabel {
     data class Fixed(val text: StringResource) : PhaseLabel
+    data object Unavailable : PhaseLabel
 
     data class Retry(val retry: LiveRetry) : PhaseLabel
 }
 
 internal fun phaseLabel(status: RuntimeLiveStatus): PhaseLabel? {
     status.retry?.let { return PhaseLabel.Retry(it) }
-    val text = when (status.phase ?: return null) {
-        LoopPhase.SendingRequest -> Res.string.run_status_sending
-        LoopPhase.WaitingForResponse -> Res.string.run_status_waiting
-        LoopPhase.Retrying -> Res.string.run_status_retrying
-        LoopPhase.ProcessingResponse -> Res.string.run_status_processing
-        LoopPhase.ExecutingClientTool -> Res.string.run_status_tool
-        LoopPhase.ExecutingCommand -> Res.string.run_status_command
-        LoopPhase.WaitingOnApproval -> Res.string.run_status_approval
-        LoopPhase.WaitingOnInput -> return null
-        LoopPhase.Unknown -> Res.string.run_status_working
+    return when (status.phase ?: return null) {
+        LoopPhase.SendingRequest -> PhaseLabel.Fixed(Res.string.run_status_sending)
+        LoopPhase.WaitingForResponse -> PhaseLabel.Fixed(Res.string.run_status_waiting)
+        LoopPhase.Retrying -> PhaseLabel.Fixed(Res.string.run_status_retrying)
+        LoopPhase.ProcessingResponse -> PhaseLabel.Fixed(Res.string.run_status_processing)
+        LoopPhase.ExecutingClientTool -> PhaseLabel.Fixed(Res.string.run_status_tool)
+        LoopPhase.ExecutingCommand -> PhaseLabel.Fixed(Res.string.run_status_command)
+        LoopPhase.WaitingOnApproval -> PhaseLabel.Fixed(Res.string.run_status_approval)
+        LoopPhase.WaitingOnInput -> null
+        LoopPhase.Unknown -> PhaseLabel.Fixed(Res.string.run_status_working)
+        LoopPhase.Indeterminate -> PhaseLabel.Unavailable
     }
-    return PhaseLabel.Fixed(text)
 }
 
 /**
  * What the person should expect while the reported phase lasts ("There may be no new messages while it generates."),
- * for the phases where the transcript can go quiet or the run is paused on them; null for the brief ones and during a
- * retry, whose countdown already says what happens next. It stays even when the companion carries the phase label,
- * since the companion does not say it.
+ * for the phases where the transcript can go quiet or the run is paused on them; null for the brief ones, for a
+ * running tool or command, and during a retry, whose countdown already says what happens next. It stays even when the
+ * companion carries the phase label, since the companion does not say it.
  */
 internal fun phaseHint(status: RuntimeLiveStatus): StringResource? {
     if (status.retry != null) return null
     return when (status.phase) {
         LoopPhase.WaitingForResponse -> Res.string.run_status_hint_waiting
-        LoopPhase.ExecutingClientTool -> Res.string.run_status_hint_tool
-        LoopPhase.ExecutingCommand -> Res.string.run_status_hint_command
         LoopPhase.WaitingOnApproval -> Res.string.run_status_hint_approval
         LoopPhase.Unknown -> Res.string.run_status_hint_unreported
         else -> null
@@ -189,7 +217,7 @@ private fun PhaseRow(phase: PhaseLabel, now: () -> Long) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {
-        LatestPhaseSpinner()
+        if (phase != PhaseLabel.Unavailable) LatestPhaseSpinner()
         Text(
             text = phaseText(phase, now),
             style = MaterialTheme.typography.bodySmall,
@@ -235,6 +263,7 @@ private fun PhaseHint(hint: StringResource) {
 @Composable
 private fun phaseText(phase: PhaseLabel, now: () -> Long): String = when (phase) {
     is PhaseLabel.Fixed -> stringResource(phase.text)
+    PhaseLabel.Unavailable -> stringResource(Res.string.run_status_unavailable)
     is PhaseLabel.Retry -> retryText(phase.retry, now)
 }
 
@@ -352,5 +381,11 @@ private fun CommandActivity.headline(): StringResource = when (state) {
 private const val MILLIS_PER_SECOND = 1_000L
 private const val COUNTDOWN_TICK_MS = 250L
 private const val OUTPUT_MAX_LINES = 12
+/** Phases the person has to hear about even when the companion has just left: it cannot say them any more. */
+private val SaidWithoutCompanion = setOf(LoopPhase.WaitingOnApproval, LoopPhase.Retrying)
+
 private const val HINT_MAX_LINES = 2
+
+/** How long a phase lasts before its hint shows. */
+internal const val HINT_AFTER_MILLIS = 2_000L
 private const val DIM_ALPHA = 0.6f

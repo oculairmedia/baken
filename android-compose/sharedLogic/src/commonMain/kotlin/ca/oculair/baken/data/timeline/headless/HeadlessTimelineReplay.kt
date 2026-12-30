@@ -222,7 +222,7 @@ class HeadlessTimelineReplaySession(
         return ingestEvent(event, captureTimeline)
     }
 
-    suspend fun ingestEvent(
+    internal suspend fun ingestEvent(
         event: HeadlessReplayEvent,
         captureTimeline: Boolean = false,
     ): HeadlessReplayStep {
@@ -832,7 +832,7 @@ private data class ObservedToolReturn(
 private val TERMINAL_RUN_STATUSES = setOf("completed", "cancelled", "failed")
 private const val CURSOR_EXPIRED_ERROR_CODE = "cursor_expired"
 
-sealed class HeadlessReplayEvent {
+internal sealed class HeadlessReplayEvent {
     abstract val sourceIndex: Int
     abstract val timestamp: String?
 

@@ -30,7 +30,7 @@ import ca.oculair.baken.ui.shell.tokens.ShellDimens
 import ca.oculair.baken.ui.chat.AGENT_TILE_OVERSCALE
 import ca.oculair.baken.ui.chat.agentOrbBrush
 import ca.oculair.baken.ui.chat.agentTileStill
-import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.decorationMoves
 
 /**
  * The thinking indicator, drawn BEHIND an agent's tile: the character's own silhouette (its captured
@@ -39,7 +39,7 @@ import ca.oculair.baken.ui.theme.LocalReducedMotion
  * [shape] is the orb's own corner, so the gradient glow matches the tile it sits behind.
  */
 @Composable
-fun ShellThinkingAura(
+internal fun ShellThinkingAura(
     entry: ShellRailEntry,
     size: Dp,
     modifier: Modifier = Modifier,
@@ -80,7 +80,7 @@ fun ShellThinkingAura(
 /** 0 at rest, 1 at the breath's peak; held at the midpoint under reduced motion. */
 @Composable
 private fun auraBreath(): State<Float> {
-    if (LocalReducedMotion.current) return remember { mutableFloatStateOf(HELD) }
+    if (!decorationMoves()) return remember { mutableFloatStateOf(HELD) }
     return rememberInfiniteTransition(label = "thinkingAura").animateFloat(
         initialValue = 0f,
         targetValue = 1f,

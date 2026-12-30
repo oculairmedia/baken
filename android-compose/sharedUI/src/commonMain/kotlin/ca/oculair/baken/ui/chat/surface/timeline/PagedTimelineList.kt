@@ -19,9 +19,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
-import ca.oculair.baken.ui.chat.surface.collectForChatSurface
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.render.ConversationState
 import androidx.paging.CombinedLoadStates
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -81,26 +80,15 @@ internal class PagedTimelineParams(
     val topReserve: Dp = 0.dp,
 )
 
-/**
- * The canonical paged timeline. Paging owns load hints, retries and page
- * dropping; this never materializes the settled history, so a 28k-message conversation costs the
- * same to open as a 30-message one. Lifted from desktop's DesktopCanonicalMessageList and
- * Android's PagedChatMessageList (live/settled de-duplication through TimelineRowAssembly).
- *
- * A new presentation is a new conversation: list state, follow mode and anchor are not inherited.
- */
 @Composable
-internal fun PagedTimelineList(params: PagedTimelineParams, modifier: Modifier = Modifier) {
-    key(params.presentation) { PagedTimelineContent(params, modifier) }
-}
-
-@Composable
-private fun PagedTimelineContent(params: PagedTimelineParams, modifier: Modifier) {
+internal fun PagedTimelineFrame(
+    params: PagedTimelineParams,
+    modifier: Modifier,
+    live: List<ChatRenderItem>,
+    settled: PagedTimelineItems<CanonicalTimelinePresentation.Row>,
+) {
     val presentation = params.presentation
-    val queued = remember(params.state.sendQueue) { params.state.queuedPromptIdentities() }
-    // Keep the page flow stable while filtering queued prompts during row assembly.
-    val settled = presentation.settled.collectAsPagedTimelineItems()
-    val live by presentation.live.collectForChatSurface()
+    val queued = rememberUndrawnQueue(params, live)
     val visibleLive = remember(live, queued) { live.filterNot(queued::containsQueuedPrompt) }
     val rows = rememberPagedRows(visibleLive, settled, if (params.thinking) 1 else 0, queued)
     TimelineOpenSettleEffect(presentation, rows)
@@ -108,10 +96,20 @@ private fun PagedTimelineContent(params: PagedTimelineParams, modifier: Modifier
         residentReport(settled.itemSnapshotList.items, settled.loadState.refresh)
     }
 
-    when (pagedOpeningOf(settled.loadState, rows.size - rows.leading)) {
-        PagedOpening.Loading -> TimelineLoading(params.state.agentId, modifier.fillMaxSize().padding(top = params.topReserve))
-        PagedOpening.Empty -> Box(modifier.padding(top = params.topReserve)) { params.emptyContent() }
-        PagedOpening.Ready -> PagedTimelineBody(params, settled, rows, modifier)
+    val opening = pagedOpeningOf(settled.loadState, rows.size - rows.leading)
+    val waitingForEmpty = opening == PagedOpening.Empty &&
+        (params.state.isLoadingMessages || params.state.conversationState is ConversationState.Loading)
+    TimelineOpeningPlaceholder(
+        params.state.agentId,
+        modifier.fillMaxSize().padding(top = params.topReserve),
+        loading = opening == PagedOpening.Loading || waitingForEmpty,
+        failed = settled.loadState.refresh is LoadState.Error,
+    ) {
+        when (opening) {
+            PagedOpening.Loading -> Unit
+            PagedOpening.Empty -> Box(modifier.padding(top = params.topReserve)) { params.emptyContent() }
+            PagedOpening.Ready -> PagedTimelineBody(params, settled, rows, modifier)
+        }
     }
 }
 

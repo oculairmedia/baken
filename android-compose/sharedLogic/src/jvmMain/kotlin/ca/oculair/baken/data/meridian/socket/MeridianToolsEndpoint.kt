@@ -41,7 +41,7 @@ import java.security.SecureRandom
  * Off unless some agent is on `agent-tools-mode cli`: [start] then does nothing, so the default host
  * is unchanged.
  */
-class MeridianToolsEndpoint(
+internal class MeridianToolsEndpoint(
     private val config: MeridianToolsConfig,
     private val registry: ExternalToolRegistry,
     private val frames: Flow<AppServerReceivedFrame>,

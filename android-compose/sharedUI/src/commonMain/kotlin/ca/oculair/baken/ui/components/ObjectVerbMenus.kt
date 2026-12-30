@@ -30,7 +30,7 @@ fun ObjectVerbMenus.items(ref: ObjectRef, lens: String, desiredPinState: Boolean
     invoke(ref, lens, desiredPinState)
 
 /** One shared, source-bound renderer. The registry owns state, labels, availability and mutations. */
-fun objectVerbMenus(
+internal fun objectVerbMenus(
     pins: PinBinding,
     onOutcome: (VerbOutcome, (() -> Unit)?) -> Unit = { _, _ -> },
 ): ObjectVerbMenus {
@@ -67,11 +67,11 @@ private fun invokeObjectVerb(registry: VerbRegistry, request: VerbInvocation, on
 }
 
 /** Every lens in the workspace reads the same trusted binding. Absent owners expose no actions. */
-val LocalObjectVerbs = staticCompositionLocalOf<ObjectVerbMenus?> { null }
+internal val LocalObjectVerbs = staticCompositionLocalOf<ObjectVerbMenus?> { null }
 
 /** Refresh descriptors from confirmed state, and withdraw callbacks when the source changes. */
 @Composable
-fun ProvideObjectVerbs(
+internal fun ProvideObjectVerbs(
     pins: PinBinding?,
     onOutcome: (VerbOutcome, (() -> Unit)?) -> Unit = { _, _ -> },
     content: @Composable () -> Unit,

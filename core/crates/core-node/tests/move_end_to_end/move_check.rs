@@ -18,6 +18,13 @@ use core_projection::testing::FixtureStore;
 
 /// A holder (A) and an online member (B) that replicates A's line, idle (no turn in flight).
 async fn holder_and_member(root: &Path) -> (TestNode, TestNode, AgentId, InProcessNetwork) {
+    holder_and_member_with_policy(root, None).await
+}
+
+async fn holder_and_member_with_policy(
+    root: &Path,
+    policy: Option<core_proto::bcbor::Value>,
+) -> (TestNode, TestNode, AgentId, InProcessNetwork) {
     let fixture: Value = serde_json::from_str(
         &std::fs::read_to_string(contract_path("projection/projection-v1-store.json"))
             .expect("fixture"),
@@ -26,7 +33,7 @@ async fn holder_and_member(root: &Path) -> (TestNode, TestNode, AgentId, InProce
     let store = FixtureStore::from_json(&fixture);
     let agent = AgentId::new(store.agent.clone());
     let network = InProcessNetwork::new();
-    let (constellation, ops) = membership(None);
+    let (constellation, ops) = membership(policy);
     let a = start_node(1, root, &network, constellation, &ops).await;
     let b = start_node(2, root, &network, constellation, &ops).await;
     store.write(&Gitoxide, &a.backend).expect("fixture store");
@@ -289,6 +296,78 @@ async fn an_old_node_drops_the_check_and_reads_unconfirmed() {
         "no answer is unconfirmed, never refused"
     );
     assert!(started.elapsed() < core_node::CHECK_TIMEOUT + Duration::from_secs(1));
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn move_request_cannot_name_a_different_target() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, network) = holder_and_member(temp.path()).await;
+    let carrier = network.carrier(VerifiedPeer::Node(a.node.id()));
+    send_one(
+        &carrier,
+        &NodeAddr::new(a.node.id()),
+        PLACE_ALPN,
+        encode_place(&PlaceMessage::MoveRequest {
+            log_id: core_log::hashes::log_id(&agent),
+            target: b.node.id(),
+        }),
+    )
+    .await
+    .expect("delivered");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn failed_dial_returns_before_the_request_deadline() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, network) = holder_and_member(temp.path()).await;
+    network.stop(&a.node.id());
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        b.node.request_move(&agent, b.node.id()),
+    )
+    .await
+    .expect("definitive failure returns early");
+    assert_eq!(result, Err(core_node::NodeError::HolderNotReachable));
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn observed_request_without_a_move_waits_until_the_deadline() {
+    use core_proto::bcbor::Value as Cbor;
+    let temp = tempfile::tempdir().expect("tempdir");
+    let policy = Cbor::Map(std::collections::BTreeMap::from([(8, Cbor::Uint(100))]));
+    let (a, b, agent, network) = holder_and_member_with_policy(temp.path(), Some(policy)).await;
+    let recorder = Recorder::default();
+    network.serve(
+        a.node.id(),
+        Protocols::builder()
+            .accept_stream(PLACE_ALPN, recorder.clone())
+            .build(),
+    );
+    let started = std::time::Instant::now();
+    let result = tokio::time::timeout(
+        Duration::from_secs(15),
+        b.node.request_move(&agent, b.node.id()),
+    )
+    .await
+    .expect("request bounded by deadline");
+    assert_eq!(result, Err(core_node::NodeError::MoveRequestTimedOut));
+    assert!(started.elapsed() >= Duration::from_millis(10_100));
+    assert!(
+        recorder
+            .0
+            .lock()
+            .expect("frames")
+            .iter()
+            .any(|message| matches!(message, PlaceMessage::MoveRequest { .. }))
+    );
     a.node.shutdown().await;
     b.node.shutdown().await;
 }

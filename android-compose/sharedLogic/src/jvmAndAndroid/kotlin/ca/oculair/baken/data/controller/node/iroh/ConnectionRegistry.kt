@@ -121,6 +121,7 @@ class ViewerRegistration internal constructor(
     /** Close the read fence before attempting registry cleanup. */
     internal suspend fun closeWith(registry: ConnectionRegistry?) {
         isCurrent = false
+        (viewer as? IrohViewerHandle)?.liveWire?.clear()
         runCatching { registry?.release(this) }
     }
 }
@@ -185,15 +186,23 @@ class ConnectionRegistry {
      * true for a join, false for a repeat of a registration already in place (a later
      * `message.list` page), null when the registration is stale and was refused.
      */
+    internal var lifecycle: HostLifecycle? = null
+
     internal suspend fun registerJoining(conversation: ConversationId, registration: ViewerRegistration): Boolean? {
-        val joined = mutex.withLock {
-            if (activeByEndpoint[registration.endpointId] !== registration) return null
-            val viewers = viewersByConversation.getOrPut(conversation.value) { mutableMapOf() }
-            val previous = viewers.put(registration.endpointId, registration)
-            publishViewed()
-            previous !== registration
+        val install = suspend {
+            mutex.withLock {
+                if (activeByEndpoint[registration.endpointId] !== registration) return@withLock null
+                val viewers = viewersByConversation.getOrPut(conversation.value) { mutableMapOf() }
+                val previous = viewers.put(registration.endpointId, registration)
+                publishViewed()
+                previous !== registration
+            }
         }
-        if (joined) joinListeners.forEach { it.onViewerJoined(conversation.value, registration.viewer) }
+        val relay = lifecycle
+        val joined = if (relay == null) install() else {
+            relay.register(conversation, registration.viewer, install)
+        }
+        if (joined == true) joinListeners.forEach { it.onViewerJoined(conversation.value, registration.viewer) }
         return joined
     }
 

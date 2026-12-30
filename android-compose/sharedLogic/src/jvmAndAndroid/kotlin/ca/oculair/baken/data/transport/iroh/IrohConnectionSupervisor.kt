@@ -71,9 +71,7 @@ data class IrohConnectionHandle(
         kotlinx.coroutines.flow.Flow<kotlinx.serialization.json.JsonObject>)? = null,
 ) {
     /** A borrowed local endpoint and the verified remote identity for this exact dial. */
-    internal val refusedDraft = kotlinx.coroutines.flow.MutableStateFlow<IrohTurnSubmission?>(null)
-
-    internal var pairedEndpoint: Pair<computer.iroh.Endpoint, StateFlow<(() -> String?)?>>? = null
+    internal var pairedEndpoint: Pair<BoundEndpoint, StateFlow<(() -> String?)?>>? = null
 
     /** The flow the observer ingests: the test override if present, else the live transport's stream. */
     val effectiveObserverStreamFrames: kotlinx.coroutines.flow.Flow<ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame>?
@@ -93,7 +91,7 @@ data class IrohConnectionHandle(
             ?: error("Iroh admin_rpc requested without an active transport")
 }
 
-sealed interface IrohConnectionState {
+internal sealed interface IrohConnectionState {
     data object Disconnected : IrohConnectionState
     data object Dialing : IrohConnectionState
     data object Handshaking : IrohConnectionState
@@ -134,7 +132,7 @@ val DEFAULT_READY_TIMEOUT: kotlin.time.Duration = 30_000L.milliseconds
 /** One outage, including backoff and failed retries. The configuration is only used to reject a different session. */
 private class PendingReconnect(val config: IrohConnectConfig, val startedAt: TimeMark)
 
-class IrohConnectionSupervisor(
+internal class IrohConnectionSupervisor(
     private val scope: CoroutineScope,
     private val configProvider: () -> IrohConnectConfig?,
     private val dialer: suspend (IrohConnectConfig) -> IrohConnectionHandle,

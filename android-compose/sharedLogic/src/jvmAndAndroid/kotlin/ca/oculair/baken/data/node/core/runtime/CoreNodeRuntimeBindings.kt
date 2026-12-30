@@ -25,10 +25,13 @@ abstract class CoreNodeRuntimeBindings {
     internal var scratch: ScratchWriter? = null
         private set
 
-    internal fun reserve(writer: ScratchWriter) {
+    private var joinedProfiles: Map<String, String>? = null
+
+    internal fun reserve(writer: ScratchWriter, profiles: Map<String, String>? = null) {
         check(scratch == null && appServer.runningLaunch == null && turns is TurnLedgerRegistry)
         writer.verifyBackend(backendDir())
         scratch = writer
+        joinedProfiles = profiles?.toMap()
     }
 
     /** The platform's App Server. */
@@ -56,6 +59,7 @@ abstract class CoreNodeRuntimeBindings {
     protected open fun runtimeProfileDirectory(): File? = null
 
     private fun <T> fromLaunch(read: (Map<String, String>, (String) -> JsonObject?) -> T): T {
+        joinedProfiles?.let { return read(it) { path -> smallJsonObject(File(path)) } }
         val running = appServer.runningLaunch
         val directory = if (running == null) launchWorkingDirectory() else running.workingDirectory?.let { File(it) }
         val environment = if (running == null) launchEnvironment() else System.getenv() + running.environment
@@ -81,6 +85,9 @@ abstract class CoreNodeRuntimeBindings {
      * stale one. Empty when the host writes no files.
      */
     fun profileLaunchEnvironment(): Map<String, String> {
+        // The joined writer can restart. Its immutable profile files do not consume
+        // the single-use scratch App Server launch token.
+        joinedProfiles?.let { return it + checkNotNull(scratch).joinedChildEnvironment(backendDir()) }
         val child = scratch?.childEnvironment(backendDir()).orEmpty()
         return child + profileFiles()
     }
@@ -109,10 +116,14 @@ abstract class CoreNodeRuntimeBindings {
     /** Boot summary shipped with the package, or the status file written by the host's loader. */
     protected open fun patchStatusFile(): File? = packageDir?.let { File(it, PATCH_STATUS) }
 
+    internal open val runtimeVersion: String? get() = version
+
+    internal open val runtimePatchSummary: String? get() = patchStatusFile()?.takeIf(File::isFile)?.readText()
+
     /** What the installed letta-code reports to a core node. */
     val info: CoreRuntimeInfo = CoreRuntimeInfo(
-        lettaCodeVersion = { version },
-        patches = RuntimePatchStatusFileSource { patchStatusFile()?.takeIf(File::isFile)?.readText() },
+        lettaCodeVersion = { runtimeVersion },
+        patches = RuntimePatchStatusFileSource { runtimePatchSummary },
         models = { availableProfiles().keys.toList() },
     )
 

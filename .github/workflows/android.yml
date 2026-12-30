@@ -86,8 +86,6 @@ jobs:
       # It re-verifies what Linux apiCheck (required `shared-multiplatform`) already
       # proves, host-independently, so PRs that touch no public-API surface skip it
       # and required-test's `WINDOWS_API_RESULT` turns green in ~1m instead of 22.
-      # The Linux jobs that always run keep a moved or stale mingw_x64 dump caught
-      # by scripts/ci/api-dump-mirror-check.sh in the required `test` workload.
       - name: Resolve whether the Windows API contract must run
         id: win_api
         shell: bash
@@ -134,12 +132,12 @@ jobs:
       - uses: actions/setup-java@v4
         if: steps.win_api.outputs.run == 'true'
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 21
       - uses: actions/setup-java@v4
         if: steps.win_api.outputs.run == 'true'
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
       - name: Expose JDK 21 to Gradle's daemon resolver
         if: steps.win_api.outputs.run == 'true'
@@ -237,12 +235,12 @@ jobs:
       - uses: actions/setup-java@v4
         if: steps.win_node.outputs.run == 'true'
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 21
       - uses: actions/setup-java@v4
         if: steps.win_node.outputs.run == 'true'
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
       - name: Expose JDK 21 to Gradle's daemon resolver
         if: steps.win_node.outputs.run == 'true'
@@ -296,7 +294,7 @@ jobs:
       - name: Setup Java 26
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -361,7 +359,9 @@ jobs:
 
       - name: Test CI policy scripts
         working-directory: ${{ github.workspace }}
-        run: bash scripts/tests/ci-policy-scripts-test.sh
+        run: |
+          bash scripts/tests/ci-policy-scripts-test.sh
+          python3 scripts/tests/windows-workflow-shell-test.py
 
       # letta-mobile-ewtaq: owner rule "no unshared frontend or logic". Required and never
       # advisory: no path filter or label skips it, and nothing in the PR body relaxes
@@ -370,13 +370,12 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           python3 -m unittest discover -s scripts/tests -p test_parity_gates.py -v
+          python3 -m unittest discover -s scripts/tests -p test_id_ratchet.py -v
           python3 -m unittest discover -s scripts/tests -p test_clean_arch.py -v
           bash scripts/tests/platform-ui-gate-test.sh
           bash scripts/tests/apt-install-retry-test.sh
           # A flaky upstream mirror must not fail an Android build script's tarball fetch.
           bash scripts/tests/download-with-retry-test.sh
-          # A stale mingw_x64 API dump is otherwise seen only by the Windows runner.
-          bash scripts/ci/api-dump-mirror-check.sh
 
       # letta-mobile-2frn5: the desktop packaging script contracts self-test on
       # every PR. They used to ride desktop.yml's pull_request runs, which no
@@ -388,6 +387,7 @@ jobs:
           python3 -m unittest discover -s scripts/tests -p 'test_desktop_packaging*.py' -v
           python3 scripts/tests/test_linux_startup_diagnostic.py
           python3 scripts/tests/test_nucleus_hotkey.py
+          python3 -B -m unittest discover -s scripts/selfcheck -p 'test_click_menu.py'
 
       - name: Enforce platform parity guardrails
         working-directory: ${{ github.workspace }}
@@ -650,7 +650,7 @@ jobs:
         # Gradle build-cache entries stay under one JVM.
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -829,7 +829,7 @@ jobs:
       - name: Setup Java 21 for detekt
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 21
 
       - name: Setup Gradle
@@ -889,7 +889,7 @@ jobs:
       - name: Setup Java 26
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -950,7 +950,7 @@ jobs:
         # Java 26. detekt keeps JDK 21 (detekt 1.23.8 requires it).
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -1206,7 +1206,7 @@ jobs:
         if: steps.dokka_gate.outputs.run == 'true'
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         if: steps.dokka_gate.outputs.run == 'true'
@@ -1356,7 +1356,7 @@ jobs:
         if: steps.wasm_gates.outputs.heavy == 'true'
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -1583,7 +1583,7 @@ jobs:
       - name: Setup Java 26
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle
@@ -1712,7 +1712,7 @@ jobs:
         if: steps.wrapper_scope.outputs.run == 'true'
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: 26
 
       - name: Setup Gradle

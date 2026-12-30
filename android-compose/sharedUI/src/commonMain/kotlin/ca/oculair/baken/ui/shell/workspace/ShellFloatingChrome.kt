@@ -15,7 +15,7 @@ import ca.oculair.baken.ui.shell.header.ShellHeaderDefaults
  * ([ca.oculair.baken.ui.shell.LocalShellFloatingChromeInset]) folded into its top chrome inset, so
  * the timeline rests its rows and holds its sticky prompt below the floating controls.
  */
-fun ChatSurfacePlatform.underFloatingChrome(inset: Dp): ChatSurfacePlatform =
+internal fun ChatSurfacePlatform.underFloatingChrome(inset: Dp): ChatSurfacePlatform =
     if (inset > topChromeInset) copy(topChromeInset = inset) else this
 
 /** The compact inline window's floating header: the minimal header, below the status bar [statusBar]. */

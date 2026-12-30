@@ -19,6 +19,10 @@ facilities. Android, host-native and wasmJs actuals implement their declared sea
 appearing here does not mean its native runtime is available on every target. These package
 overviews describe responsibilities, not deployment health or remote-server capabilities.
 
+# Package ca.oculair.baken.data.controller.node.iroh.ingress
+
+Keeps one reservation per incoming message, so a resend is told apart from the attempt it replaces.
+
 # Package ca.oculair.baken.data.controller.node.iroh.join
 
 Host-side Iroh browser-join transport, pending requests and administrative approval handlers.
@@ -135,7 +139,7 @@ Persisted layout preferences for canvas-attached chat bubbles. These describe us
 
 # Package ca.oculair.baken.data.canvas.compose
 
-The versioned semantic canvas composer: validation, Markdown conversion, geometry reservation, placement, compilation and receipts. It converts content-oriented requests into canvas operations; renderers draw and fit the resulting content. Keep pixel rendering outside semantic composition; extend accepted requests through [CanvasComposeContract](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.canvas.compose/-canvas-compose-contract/index.html) and compile them with [CanvasComposeCompiler](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.canvas.compose/-canvas-compose-compiler/index.html).
+The versioned semantic canvas composer: validation, Markdown conversion, geometry reservation, placement, compilation and receipts. It converts content-oriented requests into canvas operations; renderers draw and fit the resulting content. Keep pixel rendering outside semantic composition; extend accepted requests through [CanvasComposeContract](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.canvas.compose/-canvas-compose-contract/index.html) and compile them with `CanvasComposeCompiler`.
 
 # Package ca.oculair.baken.data.canvas.library
 
@@ -211,7 +215,7 @@ Conversation fork, edit-and-resend and rerun orchestration. The branch controlle
 
 # Package ca.oculair.baken.data.chat.conversations
 
-Conversation row actions every host runs on its backend: [ConversationManagement](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.conversations/-conversation-management/index.html) renames, pins, archives, deletes, recompiles and (through [ConversationBranches](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.conversations/-conversation-branches/index.html)) forks, edits and reruns over the host's chat gateway; the host keeps the list through [ConversationListHost](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.conversations/-conversation-list-host/index.html) (desktop's chat controller, the web's TimelineConversations owner). [AgentConversationFleet](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.util/-agent-conversation-fleet/index.html) retains per-agent paging and legacy read-through behavior; visible recents are a separate host opt-in, not an unfiltered raw window that worker transcripts can crowd out. The composer's `/` palette is built here too. Push invalidation is shared: `observeConversationInvalidations` retains typed dirty identities and coalesces queued bursts; `AgentConversationFleet.refreshForInvalidations` reads each owning agent once per batch and preserves other agents and loaded pages. Legacy fleets reconcile the roster; the bounded timeline owner reconciles only recents, pins and cached agents. Gateways expose existing channel conversation pushes to `TimelineConversations`, including the browser's channel bridge. Keep navigation, storage and the transport choice with the host.
+Conversation row actions every host runs on its backend: [ConversationManagement](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.conversations/-conversation-management/index.html) renames, pins, archives, deletes, recompiles and (through [ConversationBranches](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.conversations/-conversation-branches/index.html)) forks, edits and reruns over the host's chat gateway; the host keeps the list through [ConversationListHost](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.conversations/-conversation-list-host/index.html) (desktop's chat controller, the web's TimelineConversations owner). `AgentConversationFleet` retains per-agent paging and legacy read-through behavior; visible recents are a separate host opt-in, not an unfiltered raw window that worker transcripts can crowd out. The composer's `/` palette is built here too. Push invalidation is shared: `observeConversationInvalidations` retains typed dirty identities and coalesces queued bursts; `AgentConversationFleet.refreshForInvalidations` reads each owning agent once per batch and preserves other agents and loaded pages. Legacy fleets reconcile the roster; the bounded timeline owner reconciles only recents, pins and cached agents. Gateways expose existing channel conversation pushes to `TimelineConversations`, including the browser's channel bridge. Keep navigation, storage and the transport choice with the host.
 
 The timeline owner bootstraps one visible recents page (30 rows) plus pinned agents' first pages, then reads agent pages on explicit focus or search demand. Search reads unvisited agents rather than narrowing title matches to recents. Pushes for unloaded agents retrieve only the changed row; loaded owners refresh individually. Reconnect refreshes recents, pins and cached agents only. A partial list is loaded but not globally authoritative, so missing recents never prune tabs or remembered selections. Completed agent page sequences carry an agent-scoped authority set; shell reconciliation prunes only known rows and last-active memories for those owners. A refreshed full first page is not proof of completeness, even when older pages remain cached. Remembered ids for incomplete owners still resolve through the chat port's targeted lookup instead of silently falling back to a newer row. Legacy hosts (unsupported capability or agent-free raw rows proving the flag was ignored) retain eager fleet reads with one fallback telemetry event per owner. Bootstrap telemetry reports start, first published rows, and completion using monotonic elapsed milliseconds. Desktop and Android retain their existing eager fleets until their separate migration.
 
@@ -253,7 +257,7 @@ Target-conversation selection when following an inter-agent message. Sender and 
 
 # Package ca.oculair.baken.data.chat.runtime
 
-Chat-session state, reducers and host-facing runtime contracts. Backend selection, conversation loading, composer gates, interruption and viewport-follow policy live outside platform screen implementations. Keep platform ViewModels and composable rendering outside session state; provide backend effects through [ChatGateway](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.runtime/-chat-gateway/index.html), [BackendConfigStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.runtime/-backend-config-store/index.html) and [ChatRunInterruptHost](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.runtime/-chat-run-interrupt-host/index.html).
+Chat-session state, reducers and host-facing runtime contracts. Backend selection, conversation loading, composer gates, interruption and viewport-follow policy live outside platform screen implementations. Keep platform ViewModels and composable rendering outside session state; provide backend effects through [ChatGateway](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.runtime/-chat-gateway/index.html), [BackendConfigStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.runtime/-backend-config-store/index.html) and `ChatRunInterruptHost`.
 
 # Package ca.oculair.baken.data.chat.send.kinds
 
@@ -263,7 +267,7 @@ Local message and placement operations held by the per-conversation chat queue.
 
 Portable chat send orchestration shared by Android and Desktop. `ChatSendCoordinator` owns lifecycle serialization, agent/generation gates and ordered routing. `ConversationTurnRegistry` is the sole conversation/alias index; `ConversationTurnState` retains each conversation's identity, replay fences and delivery evidence. Incoming ownership and delivery policies operate on those existing objects, and `IncomingTurnProjection` writes transport content and retains the existing pre-conversation delta buffer. `ConversationChatUi` applies the single dynamic foreground rule at each effect, after suspending writes; no active selection remains permissive, while global disconnect callbacks retain their global semantics.
 
-`QueuedSendDriver` owns scheduling through the existing [ChatSendQueue](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.send/-chat-send-queue/index.html); `CoordinatorQueueTurns` adapts transport readiness, dispatch and abort under the coordinator's lifecycle boundary. `TurnTerminalPolicy` evaluates completion/failure evidence, `TurnSettlement` applies ordered timeline/UI effects, and `TurnSettlementOwnership` retires identity and pending send ownership. Mandatory local retirement precedes queue release; captured cancellation and caller/scope liveness gate the drain, while ordinary write failures remain retryable. Runtime audit batching uses the injected sink and existing caller scope.
+`QueuedSendDriver` owns scheduling through the existing `ChatSendQueue`; `CoordinatorQueueTurns` adapts transport readiness, dispatch and abort under the coordinator's lifecycle boundary. `TurnTerminalPolicy` evaluates completion/failure evidence, `TurnSettlement` applies ordered timeline/UI effects, and `TurnSettlementOwnership` retires identity and pending send ownership. Mandatory local retirement precedes queue release; captured cancellation and caller/scope liveness gate the drain, while ordinary write failures remain retryable. Runtime audit batching uses the injected sink and existing caller scope.
 
 Lock order is coordinator lifecycle mutex, registry index lock, then per-turn identity lock. Registry/index and identity critical sections do not suspend, acquire the lifecycle mutex, or call presentation callbacks. No collaborator creates an independent lifecycle scope or a second ownership index. Extend transport events through the existing subscription/generation gates, resolve the conversation before projection, preserve replay fences, and route visible effects through [ChatSendUiSink](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.send/-chat-send-ui-sink/index.html) via the same foreground rule. Timeline, transport, runtime recording and presentation remain injected capability seams; these internal policy helpers introduce no plugin runtime or mandatory Canvas dependency.
 
@@ -273,13 +277,17 @@ Retention remains unchanged: registry aliases are capped at 64, settled OTIDs at
 
 Which run each message this client sent started, by identity only. The send pipeline's turn state publishes an entry when the send's echo pairs its otid with a run, adds every later id of the same turn (a durable id promoting a provisional one), and ends the entry when the turn completes, fails, is stopped or is replaced. An echo that arrives only after its turn settled is still paired, as an ended run, when that run is among the recently settled ones. Entries are bounded; one whose run is in flight is never dropped. [IdentifiedChatSend](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.sentruns/-identified-chat-send/index.html) is what a chat owner offers when it can name the message a send enqueued; the shared send coordinator offers one as `identifiedSend`, returning the otid read under the same lock hold that enqueued the message.
 
+# Package ca.oculair.baken.data.chat.stop
+
+The state of the chat's Stop control. A control presses the value it drew, which names one reply.
+
 # Package ca.oculair.baken.data.chat.tools
 
 The tool presenter plugin contract: how a tool call reads as a timeline step on every host. A presenter claims calls by tool name (exact or globbed) and argument shape, and gives a cheap step line (verb, target, preview targets, failure) and an inset built only when the step opens. Shell tools hand each command they run to a second-level command presenter registry keyed on the program and its subcommands. Bundled presenters and the ones a plugin's manifest contributes register through the same calls; keep painting in `sharedUI`; register through [ToolPresenterRegistry](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools/-tool-presenter-registry/index.html) and implement [ToolPresenter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools/-tool-presenter/index.html) or [CommandPresenter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools/-command-presenter/index.html).
 
 # Package ca.oculair.baken.data.chat.tools.bundled
 
-The presenters every host ships, one file per tool or CLI, each listed in its area's registration file (shell, files, tasks and agents, memory, canvas CLI) that [BundledToolPresenters](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools.bundled/-bundled-tool-presenters/index.html) combines through the same registry calls a plugin's contributions use, so adding a presenter never edits a list another area owns. Keep each presenter to its own tool and leave rendering to `sharedUI`; start a new one from [BashToolPresenter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools.bundled/-bash-tool-presenter/index.html).
+The presenters every host ships, one file per tool or CLI, each listed in its area's registration file (shell, files, tasks and agents, memory, canvas CLI) that [BundledToolPresenters](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools.bundled/-bundled-tool-presenters/index.html) combines through the same registry calls a plugin's contributions use, so adding a presenter never edits a list another area owns. Keep each presenter to its own tool and leave rendering to `sharedUI`; start a new one from `BashToolPresenter`.
 
 # Package ca.oculair.baken.data.chat.tools.links
 
@@ -287,7 +295,7 @@ The URLs and file paths in a tool's output, found so a step's inset can make the
 
 # Package ca.oculair.baken.data.chat.tools.shell
 
-A lenient reader of the shell scripts agents pass to their shell tools: quotes, separators, heredocs and `bash -lc` wrappers, never expanding or throwing. Tool presenters and the meridian recogniser read shell calls through it so they agree on what ran; read a call's script with [ShellTools](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools.shell/-shell-tools/index.html) and its commands as [ShellCommandLine](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools.shell/-shell-command-line/index.html).
+A lenient reader of the shell scripts agents pass to their shell tools: quotes, separators, heredocs and `bash -lc` wrappers, never expanding or throwing. Tool presenters and the meridian recogniser read shell calls through it so they agree on what ran; read a call's script with `ShellTools` and its commands as [ShellCommandLine](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.tools.shell/-shell-command-line/index.html).
 
 # Package ca.oculair.baken.data.chat.tools.steps
 
@@ -299,7 +307,7 @@ The only persistent state a client may keep, declared in ClientStoreEntries: con
 
 # Package ca.oculair.baken.data.commands
 
-Slash-command contracts and commands answered by the client itself. Navigation/local actions remain distinct from commands requiring active backend support. Keep arbitrary shell execution outside slash-command discovery; provide backend command capabilities through [SlashCommandsApi](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.commands.api/-slash-commands-api/index.html) and client commands through [ClientSlashCommands](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.commands/-client-slash-commands/index.html).
+Slash-command contracts and commands answered by the client itself. Navigation/local actions remain distinct from commands requiring active backend support. Keep arbitrary shell execution outside slash-command discovery; provide backend command capabilities through [SlashCommandsApi](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.commands.api/-slash-commands-api/index.html) and client commands through `ClientSlashCommands`.
 
 # Package ca.oculair.baken.data.compaction
 
@@ -315,7 +323,7 @@ Context-window readings, usage snapshots and breakdown loading for the selected 
 
 # Package ca.oculair.baken.data.context.estimate
 
-Local transcript token and context-section estimation. These calculations operate over supplied content and are not authoritative provider billing or server measurements. Keep authoritative provider accounting outside local estimates; substitute estimation policy through [TokenEstimator](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.context.estimate/-token-estimator/index.html) and supply transcript data through [LocalTranscriptContext](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.context.estimate/-local-transcript-context/index.html).
+Local transcript token and context-section estimation. These calculations operate over supplied content and are not authoritative provider billing or server measurements. Keep authoritative provider accounting outside local estimates; substitute estimation policy through `TokenEstimator` and supply transcript data through `LocalTranscriptContext`.
 
 # Package ca.oculair.baken.data.context.limit
 
@@ -323,15 +331,15 @@ Context-limit choices, controller state and backend operations. App Server/Iroh 
 
 # Package ca.oculair.baken.data.controller
 
-App Server controller coordination, device status, approval decisions and synchronization budgets. Runtime registration and routed events cross this shared boundary before reaching individual client consumers. Keep process launching and platform UI outside controller policy; bind runtime control through [AppServerController](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller/-app-server-controller/index.html) and status publication through [DeviceStatusRepository](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller/-device-status-repository/index.html).
+App Server controller coordination, approval decisions and synchronization budgets. Runtime registration and routed events cross this shared boundary before reaching individual client consumers. Keep process launching and platform UI outside controller policy; bind runtime control through [AppServerController](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller/-app-server-controller/index.html).
 
 # Package ca.oculair.baken.data.controller.capability
 
-Capability advertisement and negotiation contracts with conservative defaults. Capability models describe supported operations; they do not prove what an arbitrary remote deployment implements. Keep authorization and deployment-health claims outside capability advertisement; provide offers through [CapabilityAdvertiser](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.capability/-capability-advertiser/index.html) and reconcile them with [CapabilityNegotiator](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.capability/-capability-negotiator/index.html).
+Capability advertisement and negotiation contracts with conservative defaults. Capability models describe supported operations; they do not prove what an arbitrary remote deployment implements. Keep authorization and deployment-health claims outside capability advertisement; provide offers through `CapabilityAdvertiser` and reconcile them with `CapabilityNegotiator`.
 
 # Package ca.oculair.baken.data.controller.channels
 
-Enabled-channel account caching and restoration across App Server connection generations. Restoration binds ingress to the current connection while preserving information needed for recovery attempts. Keep a second independent channel host outside restore coordination; reconnect existing account state through [ChannelAccountCache](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.channels/-channel-account-cache/index.html) and [ChannelRestoreCoordinator](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.channels/-channel-restore-coordinator/index.html).
+Enabled-channel account caching and restoration across App Server connection generations. Restoration binds ingress to the current connection while preserving information needed for recovery attempts. Keep a second independent channel host outside restore coordination; reconnect existing account state through `ChannelAccountCache` and `ChannelRestoreCoordinator`.
 
 # Package ca.oculair.baken.data.controller.extras
 
@@ -347,11 +355,11 @@ The app-tool relay: an Iroh host offers agents the tools that act on the app on 
 
 # Package ca.oculair.baken.data.controller.fanout
 
-Runtime-scoped event fanout, inbound control-request tracking and stream-integrity monitoring. Generation changes, sequence gaps and replayed approval decisions are handled before delivery to consumers. Keep transcript interpretation and durable storage outside frame fanout; attach runtime connections through [RuntimeSessionLink](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.fanout/-runtime-session-link/index.html) and route events through [AppServerRuntimeEventRouter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.fanout/-app-server-runtime-event-router/index.html).
+Runtime-scoped event fanout, inbound control-request tracking and stream-integrity monitoring. Generation changes, sequence gaps and replayed approval decisions are handled before delivery to consumers. Keep transcript interpretation and durable storage outside frame fanout; attach runtime connections through `RuntimeSessionLink` and route events through [AppServerRuntimeEventRouter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.fanout/-app-server-runtime-event-router/index.html).
 
 # Package ca.oculair.baken.data.controller.node
 
-Node identity, client/server contracts and relay configuration. These abstractions describe controller nodes without requiring every shared target to instantiate a native Iroh endpoint. Keep platform endpoint construction outside shared node contracts; supply implementations of [NodeClient](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.node/-node-client/index.html), [NodeServer](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.node/-node-server/index.html) and [NodeIdentity](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.node/-node-identity/index.html).
+Node identity, client/server contracts and relay configuration. These abstractions describe controller nodes without requiring every shared target to instantiate a native Iroh endpoint. Keep platform endpoint construction outside shared node contracts; supply implementations of `NodeClient`, `NodeServer` and `NodeIdentity`.
 
 # Package ca.oculair.baken.data.controller.node.agentfiles
 
@@ -365,6 +373,10 @@ Full App Server lists the host holds and reuses while the files they are built f
 
 The seam under each connection the JVM/Android node serves. `NodeConnectionWire` is what the node's protocol code reads frames from and writes frames to: an accepted Iroh QUIC connection or a carrier's node end. Auth, capability gates, the admin router, turns and the feed are the same code over either; a wire never interprets, rewrites or authenticates a frame, and its peer id is the identity the transport verified. Keep protocol handling in the node packages; this package holds only the transport seam.
 
+# Package ca.oculair.baken.data.controller.node.iroh.holder
+
+Tracks holder turns and ownership within the host lifecycle mutex without depending on transport framing.
+
 # Package ca.oculair.baken.data.controller.node.iroh
 
 JVM/Android Iroh controller hosting: authentication, pairing, viewer fanout and explicit admin-RPC handlers. Native App Server commands and read-only local storage are separate ownership tiers; sensitive workspace/plugin operations use dedicated handlers. Keep product UI and direct backend-file mutation outside protocol handling; add routes through [AdminRpcRoutes](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.node.iroh/-admin-rpc-routes/index.html) and inject trust/storage policy through [IrohAuthPolicy](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.node.iroh.auth/-iroh-auth-policy/index.html) and [PairedPeerStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.node.iroh/-paired-peer-store/index.html).
@@ -375,7 +387,7 @@ Host construction separates endpoint network/identity binding (`IrohEndpointBind
 
 # Package ca.oculair.baken.data.controller.node.iroh.secrets
 
-The secret request admin RPC routes and the agent's `secret_request` tool on the JVM host. [SecretRequestFeature](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.node.iroh.secrets/-secret-request-feature/index.html) builds both only for a paired-peers-only auth policy (as the caller passes it) with a keystore provider and an explicit item scope, and nothing in production calls it yet; the human principal comes from the serving connection (a paired device holding `admin.full`), the agent principal only from the runtime-stamped tool call, and no route returns or logs a value.
+The secret request admin RPC routes and the agent's `secret_request` tool on the JVM host. `SecretRequestFeature` builds both only for a paired-peers-only auth policy (as the caller passes it) with a keystore provider and an explicit item scope, and nothing in production calls it yet; the human principal comes from the serving connection (a paired device holding `admin.full`), the agent principal only from the runtime-stamped tool call, and no route returns or logs a value.
 
 # Package ca.oculair.baken.data.controller.node.iroh.discovery
 
@@ -395,7 +407,7 @@ Reconnect supervision and forwarding App Server clients. Backoff, synchronizatio
 
 # Package ca.oculair.baken.data.controller.registry
 
-Runtime records and registry coordination. The in-memory implementation supports ephemeral state and tests; persistence must be supplied rather than inferred from the interface. Keep durable persistence assumptions outside the in-memory registry; consumers depend on [RuntimeRegistry](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.registry/-runtime-registry/index.html) and coordinate mutations through [RuntimeRegistryCoordinator](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.registry/-runtime-registry-coordinator/index.html).
+Runtime records and registry coordination. The in-memory implementation supports ephemeral state and tests; persistence must be supplied rather than inferred from the interface. Keep durable persistence assumptions outside the in-memory registry; consumers depend on [RuntimeRegistry](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.controller.registry/-runtime-registry/index.html) and coordinate mutations through `RuntimeRegistryCoordinator`.
 
 # Package ca.oculair.baken.data.desktopshell
 
@@ -407,11 +419,11 @@ Unified-diff parsing and presentation models. Consumers classify additions, remo
 
 # Package ca.oculair.baken.data.document
 
-Shared document operations, access control, presence, storage ports and bounded history. Canvas and other document kinds build on these mutation/history primitives. Keep platform painting and storage mechanisms outside document semantics; add document behavior through [DocumentReducer](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.document/-document-reducer/index.html) and effects through [DocumentStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.document/-document-store/index.html), [OpLog](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.document/-op-log/index.html) and [PresenceTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.document/-presence-transport/index.html).
+Shared document operations, access control, presence, storage ports and bounded history. Canvas and other document kinds build on these mutation/history primitives. Keep platform painting and storage mechanisms outside document semantics; add document behavior through `DocumentReducer` and effects through [DocumentStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.document/-document-store/index.html), [OpLog](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.document/-op-log/index.html) and [PresenceTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.document/-presence-transport/index.html).
 
 # Package ca.oculair.baken.data.document.markdown
 
-A Markdown text/title document kind over the shared document primitives. Persistent panels can use it without adopting the canvas scene model. Keep canvas-specific elements and text widgets outside the Markdown document kind; integrate shared backing through [openMarkdownDocument](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.document.markdown/open-markdown-document.html) and apply operations through [MarkdownReducer](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.document.markdown/-markdown-reducer/index.html).
+A Markdown text/title document kind over the shared document primitives. Persistent panels can use it without adopting the canvas scene model. Keep canvas-specific elements and text widgets outside the Markdown document kind; integrate shared backing through `openMarkdownDocument` and apply operations through `MarkdownReducer`.
 
 # Package ca.oculair.baken.data.dreaming
 
@@ -419,7 +431,7 @@ Dreaming settings, history, notifications and controller state. App Server and a
 
 # Package ca.oculair.baken.data.health
 
-Server health probing, state and repository contracts. Service availability is reported separately from whether a conversation currently has an active turn. Keep active-turn state distinct from reachability; provide probes through [AppServerReachability](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.health/-app-server-reachability/index.html) and consume updates through [ServerHealthListener](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.health/-server-health-listener/index.html).
+Server health probing, state and repository contracts. Service availability is reported separately from whether a conversation currently has an active turn. Keep active-turn state distinct from reachability; provide probes through `AppServerReachability` and consume updates through `ServerHealthListener`.
 
 # Package ca.oculair.baken.data.home
 
@@ -455,19 +467,19 @@ MemFS file/history/diff sources and browser/editor state, including an App Serve
 
 # Package ca.oculair.baken.data.meridian
 
-Meridian command catalog, parser/router and tool-offer modes. Requests are mapped to host tools and validated before endpoint or shell adapters execute them. Keep UI rendering and tool-policy bypasses outside command dispatch; route accepted calls through [MeridianCommandRouter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.meridian/-meridian-command-router/index.html) and constrain them with [MeridianRateLimiter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.meridian/-meridian-rate-limiter/index.html).
+Meridian command catalog, parser/router and tool-offer modes. Requests are mapped to host tools and validated before endpoint or shell adapters execute them. Keep UI rendering and tool-policy bypasses outside command dispatch; route accepted calls through `MeridianCommandRouter` and constrain them with `MeridianRateLimiter`.
 
 # Package ca.oculair.baken.data.meridian.endpoint
 
-Caller-bound Meridian tool service and request/response wire handling. Live-call tracking and token comparison support the local command endpoint; a display label does not authenticate a caller. Keep caller identity independent of display labels; bind authenticated callers through [MeridianCallerBinder](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.meridian.endpoint/-meridian-caller-binder/index.html) and expose tool execution through [MeridianToolsService](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.meridian.endpoint/-meridian-tools-service/index.html).
+Caller-bound Meridian tool service and request/response wire handling. Live-call tracking and token comparison support the local command endpoint; a display label does not authenticate a caller. Keep caller identity independent of display labels; bind authenticated callers through `MeridianCallerBinder` and expose tool execution through `MeridianToolsService`.
 
 # Package ca.oculair.baken.data.meridian.socket
 
-The host's local `meridian/tools/1` endpoint on JVM hosts: a Unix socket where the platform has one, else loopback TCP whose port and bearer token sit in a file only the host's user can read. Callers are bound to live `meridian` shell calls before any tool runs. Keep platform transport choice in the node's host bindings; start the endpoint through [MeridianToolsEndpoint](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.meridian.socket/-meridian-tools-endpoint/index.html) with a [MeridianToolsConfig](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.meridian.socket/-meridian-tools-config/index.html).
+The host's local `meridian/tools/1` endpoint on JVM hosts: a Unix socket where the platform has one, else loopback TCP whose port and bearer token sit in a file only the host's user can read. Callers are bound to live `meridian` shell calls before any tool runs. Keep platform transport choice in the node's host bindings; start the endpoint through `MeridianToolsEndpoint` with a [MeridianToolsConfig](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.meridian.socket/-meridian-tools-config/index.html).
 
 # Package ca.oculair.baken.data.messaging
 
-Inter-agent delivery routing and structured provenance. Stable sender/recipient relationships and delivery state remain separate from display-only labels used by presentation. Keep display labels out of routing trust decisions; carry identity and provenance through [AgentMessageClientId](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.messaging/-agent-message-client-id/index.html) and [AgentMessageProvenanceProjection](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.messaging/-agent-message-provenance-projection/index.html) when integrating [IrohAgentMessageRouter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.messaging/-iroh-agent-message-router/index.html).
+Inter-agent delivery routing and structured provenance. Stable sender/recipient relationships and delivery state remain separate from display-only labels used by presentation. Keep display labels out of routing trust decisions; carry identity and provenance through [AgentMessageClientId](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.messaging/-agent-message-client-id/index.html) and `AgentMessageProvenanceProjection` when integrating [IrohAgentMessageRouter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.messaging/-iroh-agent-message-router/index.html).
 
 `IrohAgentMessageRouter` reserves identities before delivery and exposes bounded snapshots for the
 JVM receiver's atomic receipt journal. Only definite application refusal releases an identity;
@@ -486,7 +498,7 @@ Shared models for agents, conversations, messages, models, tools and related res
 
 # Package ca.oculair.baken.data.model.provider
 
-Provider-management domain models and model-route availability. Canonical route identity is shared by catalog composition, selection and management workflows. Keep credential access and network execution outside provider descriptions; adapters construct [ProviderDefinition](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.model.provider/-provider-definition/index.html) and [CanonicalModelRoute](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.model.provider/-canonical-model-route/index.html) values under [VisibilityPolicy](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.model.provider/-visibility-policy/index.html).
+Provider-management domain models and model-route availability. Canonical route identity is shared by catalog composition, selection and management workflows. Keep credential access and network execution outside provider descriptions; adapters construct `ProviderDefinition` and `CanonicalModelRoute` values under `VisibilityPolicy`.
 
 # Package ca.oculair.baken.data.model.reflection
 
@@ -494,15 +506,15 @@ Reflection-settings-v2 values shared by dreaming repositories and UI. Model choi
 
 # Package ca.oculair.baken.data.model.provider.composer
 
-Pure projection of provider/catalog inputs into a canonical catalog. Cache and selection state enter explicitly rather than hiding inside platform picker code. Keep fetching and hidden caching outside catalog composition; supply [CatalogScope](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.model.provider.composer/-catalog-scope/index.html) inputs to [CanonicalCatalogComposer](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.model.provider.composer/-canonical-catalog-composer/index.html) and consume [SelectionResolution](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.model.provider.composer/-selection-resolution/index.html) results.
+Pure projection of provider/catalog inputs into a canonical catalog. Cache and selection state enter explicitly rather than hiding inside platform picker code. Keep fetching and hidden caching outside catalog composition; supply `CatalogScope` inputs to `CanonicalCatalogComposer` and consume `SelectionResolution` results.
 
 # Package ca.oculair.baken.data.model.provider.rpc
 
-Provider-management RPC contracts, granular capabilities and client gating. Callers can distinguish supported management operations from host limitations before mutation. Keep permission bypasses and host UI outside provider RPC; supply requests through [ProviderRpcTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.model.provider.rpc/-provider-rpc-transport/index.html) with explicit [ProviderRpcAuthContext](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.model.provider.rpc/-provider-rpc-auth-context/index.html) and availability.
+Provider-management RPC contracts, granular capabilities and client gating. Callers can distinguish supported management operations from host limitations before mutation. Keep permission bypasses and host UI outside provider RPC; supply requests through `ProviderRpcTransport` with explicit `ProviderRpcAuthContext` and availability.
 
 # Package ca.oculair.baken.data.model.provider.wire
 
-Provider-management JSON models, codec, errors and domain mappers. Wire normalization and mutation serialization are centralized rather than repeated in screens. Keep RPC execution and secret presentation outside wire encoding; translate mutation payloads through [ProviderManagementWireCodec](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.model.provider.wire/-provider-management-wire-codec/index.html) and represent secret writes with [SecretWriteValue](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.model.provider.wire/-secret-write-value/index.html).
+Provider-management JSON models, codec, errors and domain mappers. Wire normalization and mutation serialization are centralized rather than repeated in screens. Keep RPC execution and secret presentation outside wire encoding; translate mutation payloads through `ProviderManagementWireCodec` and represent secret writes with `SecretWriteValue`.
 
 # Package ca.oculair.baken.data.modelvalidation
 
@@ -526,10 +538,6 @@ Attention preferences, event gating and notification copy. Shared policy identif
 
 JVM-side Kotzilla monitoring bootstrap via reflective generated initialization. Desktop integration stays out of portable source sets and does not require common code to import JVM SDK classes. Keep JVM monitoring SDK dependencies outside common code; the desktop host starts the JVM-only reflective integration through [startKotzillaMonitoring](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.observability/start-kotzilla-monitoring.html).
 
-# Package ca.oculair.baken.data.onboarding
-
-First-run agent setup tasks and onboarding models. These describe work offered to an agent, not a separate backend or agent identity. Keep agent creation and task execution outside onboarding suggestions; hosts interpret [OnboardingTask](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.onboarding/-onboarding-task/index.html) values produced by [AgentOnboarding](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.onboarding/-agent-onboarding/index.html).
-
 # Package ca.oculair.baken.data.objectverbs
 
 Accepted object-verbs v1 values for canonical references, descriptors, read-only facets,
@@ -545,6 +553,10 @@ One Baken node composed from configuration and ports: the runtime controller ove
 
 The node carrier SPI and the one client stack on top of it. A carrier (`NodeCarrier`, `NodeLink`, `NodePeerLink`) moves node protocol frames on three lanes (control, push, one per admin_rpc call) between a shell and a node and reports the verified identity of the other end; it never authenticates or interprets frames. `NodeSession` speaks the node protocol over any carrier: auth and capability negotiation, control requests, admin_rpc and feed resume, with close as a detach. Contract: `docs/reference/contracts/node-carrier/node-carrier-v1.md`. No Iroh types and no in-process object references belong here.
 
+# Package ca.oculair.baken.data.node.carrier.turn
+
+Carrier-neutral holder turn requests and durable record exchange contracts for transferring chat history between devices.
+
 # Package ca.oculair.baken.data.node.control
 
 Shared requests, responses and failure details for the admin-only placement, adoption and move methods in `docs/reference/contracts/node/move-check-v1.md`. Treat a future gate or state as unknown. Never derive local execution permission from it.
@@ -552,6 +564,10 @@ Shared requests, responses and failure details for the admin-only placement, ado
 The execution picker's host binding (`ExecutionPickerSource`, `executionPickerSource`): a host publishes its core node and gets the picker factory of the open agent. The roster is the node's own membership stream with its own presence, placement is read when a picker starts being observed, after each membership, presence or replicated placement change (not on tip or lag alone) and once after each local move, and Move now is `CoreNodeHandle.moveAgent`, the placement-v1 §5 move; nothing polls. The holder's move targets (`MoveTargets`, the `node.move.targets` answer) decide who Move now is offered to: active members with `node.execute` and `store`, reachable by the holder's own presence; teleport probes are not read. A refused move keeps its code (`MoveRefusedException`) and blocks only that row until the epoch, membership heads or that member's presence change (`MoveRefusals`). A loopback node offers no move.
 
 Manual takeover and the failover setting (`node.agent.takeover`, `docs/reference/contracts/placement/placement-v1.md` P-45 and P-46): `CoreNodeHandle.takeOverAgent` takes an agent over by hand and lists the tool calls the old holder left unfinished, `failoverSetting` reads whether another device takes over by itself or only on request, and `TakeoverText` is the one set of plain words for both, so every host says the same thing. Strings and a model only; no screen is built here.
+
+# Package ca.oculair.baken.data.node.control.fetch
+
+Host-side return previews and requests for the current remote holder.
 
 # Package ca.oculair.baken.data.node.control.profile
 
@@ -651,17 +667,21 @@ The one pairing composition every client shares: the join flow, the invite sessi
 
 # Package ca.oculair.baken.data.platform
 
-Heap and memory-pressure signals for shared consumers. Platform observers produce the signals so cache-release policy does not import operating-system monitoring APIs. Keep OS metric collection outside common policy; hosts publish pressure through [MemoryPressureHub](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.platform/-memory-pressure-hub/index.html) and consumers apply [HeapPressureGate](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.platform/-heap-pressure-gate/index.html).
+Heap and memory-pressure signals for shared consumers. Platform observers produce the signals so cache-release policy does not import operating-system monitoring APIs. Keep OS metric collection outside common policy; hosts publish pressure through `MemoryPressureHub` and consumers apply [HeapPressureGate](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.platform/-heap-pressure-gate/index.html).
 
 # Package ca.oculair.baken.data.plugin
 
-Plugin manifests, capabilities, packages, registry transitions and settings/secrets templates. These describe installation and consent; platform package readers and host drivers supply execution where available. Keep native process execution and product widgets outside portable plugin state; provide packages through [PluginPackageReader](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin/-plugin-package-reader/index.html) and action effects through [PluginActionInvoker](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin/-plugin-action-invoker/index.html).
+Plugin manifests, capabilities, packages, registry transitions and settings/secrets templates. These describe installation and consent; platform package readers and host drivers supply execution where available. Keep native process execution and product widgets outside portable plugin state; provide packages through `PluginPackageReader` and action effects through [PluginActionInvoker](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin/-plugin-action-invoker/index.html).
 
 Runtime view bindings live on `InstalledPlugin` and change through `PluginRegistryReducer.configureView` / `unbindView`. Configuration selects trusted code only; it cannot consent, enable, install, or retarget an occupied mount. Configuration and unbinding honor the package-update guard. Canonical object content stays with its source.
 
 # Package ca.oculair.baken.data.plugin.catalog
 
 Plugin catalog ports and management-page state. Controllers expose inspection and consent workflows while the connected host remains authoritative for installed state. Keep locally inferred installation authority outside catalog state; supply host-backed inventory through [HostPluginCatalog](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.catalog/-host-plugin-catalog/index.html) and mutations through [PluginsPageActions](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.catalog/-plugins-page-actions/index.html).
+
+# Package ca.oculair.baken.data.plugin.catalog.actions
+
+Actions scoped to a single installed plugin, including undo and removal confirmation.
 
 # Package ca.oculair.baken.data.plugin.host
 
@@ -687,7 +707,7 @@ The shared lcp-view/1 bridge: handshake, validated messages, lifecycle, rate lim
 
 # Package ca.oculair.baken.data.plugin.wire
 
-JVM LCP JSON-RPC codecs, framing, typed calls and sessions. NDJSON/WebSocket transports share protocol envelopes, deadlines, cancellation and capability/secret guards. Keep plugin lifecycle and permission expansion outside framing; supply bytes through [LcpByteSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.wire/-lcp-byte-source/index.html) and [LcpByteSink](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.wire/-lcp-byte-sink/index.html) and dispatch allowed calls through [LcpHostHandlers](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.wire/-lcp-host-handlers/index.html).
+JVM LCP JSON-RPC codecs, framing, typed calls and sessions. NDJSON/WebSocket transports share protocol envelopes, deadlines, cancellation and capability/secret guards. Keep plugin lifecycle and permission expansion outside framing; supply bytes through `LcpByteSource` and `LcpByteSink` and dispatch allowed calls through [LcpHostHandlers](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.wire/-lcp-host-handlers/index.html).
 
 # Package ca.oculair.baken.data.presence
 
@@ -721,7 +741,7 @@ App Server repository adapters and local admin gateway. They translate shared re
 
 # Package ca.oculair.baken.data.repository.iroh
 
-Admin-RPC repository and chat-gateway adapters for Iroh sessions. Resource operations use the connected channel rather than creating a separate REST backend. Keep silent REST fallback and a second session lifecycle outside these adapters; bind RPC through the injected [IChannelTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-i-channel-transport/index.html) and supply agent directory access through [IrohAgentRepository](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.repository.iroh/-iroh-agent-repository/index.html)'s `directoryProvider`.
+Admin-RPC repository and chat-gateway adapters for Iroh sessions. Resource operations use the connected channel rather than creating a separate REST backend. Keep silent REST fallback and a second session lifecycle outside these adapters; bind RPC through the injected [IChannelTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-i-channel-transport/index.html) and supply agent directory access through `IrohAgentRepository`'s `directoryProvider`.
 
 # Package ca.oculair.baken.data.repository.modelcontrol
 
@@ -729,11 +749,15 @@ Model/provider management state, selection, connection forms and OAuth flows. Sh
 
 # Package ca.oculair.baken.data.repository.subagent
 
-Parent Agent-tool dispatch/return correlation keyed by tool-call identity. The reducer backfills known context without inventing child identity, and a dispatch return does not declare the spawned child's lifecycle complete. Keep tool-return completion distinct from child-run completion; callers supply [ParentContext](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.repository.subagent/-parent-context/index.html) to [SubagentCorrelator](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.repository.subagent/-subagent-correlator/index.html) for identity correlation.
+Parent Agent-tool dispatch/return correlation keyed by tool-call identity. The reducer backfills known context without inventing child identity, and a dispatch return does not declare the spawned child's lifecycle complete. Keep tool-return completion distinct from child-run completion; callers supply `ParentContext` to `SubagentCorrelator` for identity correlation.
 
 # Package ca.oculair.baken.data.runs
 
-Run-monitor controller state and run/step formatting. Sources provide execution records; inspection does not transfer ownership of the execution engine. Keep platform detail widgets outside run monitoring; hosts drive [RunMonitorController](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-monitor-controller/index.html) and consume [RunSummary](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-summary/index.html), [RunDetail](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-detail/index.html) and [RunFilter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-filter/index.html) values.
+Run-monitor controller state and run/step formatting. Sources provide execution records; inspection does not transfer ownership of the execution engine. Keep platform detail widgets outside run monitoring; hosts drive [RunMonitorController](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-monitor-controller/index.html) and consume [RunSummary](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-summary/index.html), [RunDetail](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runs/-run-detail/index.html) and `RunFilter` values.
+
+# Package ca.oculair.baken.data.runtime.routing
+
+Runtime input dispatch boundary for turns owned by another node.
 
 # Package ca.oculair.baken.data.runtime
 
@@ -741,7 +765,7 @@ App Server turn execution, scoped leases, approval dispatch, queued input and te
 
 # Package ca.oculair.baken.data.runtime.delivery
 
-Whether a user message reached the host, and what the person is told when it did not, kept apart from turn execution. The internal `InputAcceptance` is what the App Server said about one input (started, queued, refused, never acknowledged, or unconfirmed once the delivery gate closed); [DeliveryFailureNotices](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.runtime.delivery/-delivery-failure-notices/index.html) holds the copy for a message that was unconfirmed, refused by the host's queue, or never left a device without a host link. It imports nothing from `data.runtime` or the transports, so the turn engine depends on it and never the reverse.
+Whether a user message reached the host, and what the person is told when it did not, kept apart from turn execution. The internal `InputAcceptance` is what the App Server said about one input (started, queued, refused, never acknowledged, or unconfirmed once the delivery gate closed); `DeliveryFailureNotices` holds the copy for a message that was unconfirmed, refused by the host's queue, or never left a device without a host link. It imports nothing from `data.runtime` or the transports, so the turn engine depends on it and never the reverse.
 
 # Package ca.oculair.baken.data.runtime.host
 
@@ -761,11 +785,11 @@ Pure crash/backoff policy and runtime health models. Exit decisions describe ign
 
 # Package ca.oculair.baken.data.schedules
 
-Cron construction, next-run projection, formatting and schedule-library state. Backend ports keep editing policy independent of the renderer and transport serving cron commands. Keep schedule execution in the backend rather than client timers; provide schedule reads through [CronScheduleSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schedules/-cron-schedule-source/index.html) and control through [CronApi](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schedules/-cron-api/index.html).
+Cron construction, next-run projection, formatting and schedule-library state. Backend ports keep editing policy independent of the renderer and transport serving cron commands. Keep schedule execution in the backend rather than client timers; provide schedule reads through [CronScheduleSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schedules/-cron-schedule-source/index.html).
 
 # Package ca.oculair.baken.data.schema
 
-Checks and example generation for supported JSON-schema features. Structured problems identify invalid input paths before callers dispatch malformed payloads. Keep backend mutation and unsupported full-schema assumptions outside schema helpers; supply optional integrations through [JsonSchemaHooks](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schema/-json-schema-hooks/index.html) and consume [JsonSchemaCheck](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schema/-json-schema-check/index.html) results.
+Checks and example generation for supported JSON-schema features. Structured problems identify invalid input paths before callers dispatch malformed payloads. Keep backend mutation and unsupported full-schema assumptions outside schema helpers; supply optional integrations through [JsonSchemaHooks](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.schema/-json-schema-hooks/index.html) and consume `JsonSchemaCheck` results.
 
 # Package ca.oculair.baken.data.search
 
@@ -777,11 +801,11 @@ Agent secret sources and vault state/controller logic. Secret values have redact
 
 # Package ca.oculair.baken.data.secrets.client
 
-Client side of the secure secret-input flow. `SecretRequestClient` is the port the form uses to list pending requests, submit a value and decline; [AdminRpcSecretRequestClient](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.secrets.client/-admin-rpc-secret-request-client/index.html) implements it over the host's admin RPC routes, inert when the host does not advertise them. `SecretBuffer` is the one place a typed value lives and `SecretInput` carries it to the port once: both redact themselves, are never saved or logged, and are zeroed on every exit path. `SecretFormMachine` is the pure state machine and `SecretFormController` applies it. Nothing in this package registers a route or a tool.
+Client side of the secure secret-input flow. `SecretRequestClient` is the port the form uses to list pending requests, submit a value and decline; `AdminRpcSecretRequestClient` implements it over the host's admin RPC routes, inert when the host does not advertise them. `SecretBuffer` is the one place a typed value lives and `SecretInput` carries it to the port once: both redact themselves, are never saved or logged, and are zeroed on every exit path. `SecretFormMachine` is the pure state machine and `SecretFormController` applies it. Nothing in this package registers a route or a tool.
 
 # Package ca.oculair.baken.data.secrets.host
 
-Host side of the secure secret-input flow: agents create requests, the human answers them from a dedicated surface, and the host writes the value to a keystore provider and returns only a receipt. The value travels only inside the keystore secret type and is wiped on every path; single use, expiry and the human-only principal are enforced by [SecretRequestService](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.secrets.host/-secret-request-service/index.html), which is host-only (JVM) because the keystore SPI is.
+Host side of the secure secret-input flow: agents create requests, the human answers them from a dedicated surface, and the host writes the value to a keystore provider and returns only a receipt. The value travels only inside the keystore secret type and is wiped on every path; single use, expiry and the human-only principal are enforced by `SecretRequestService`, which is host-only (JVM) because the keystore SPI is.
 
 # Package ca.oculair.baken.data.secrets.journal
 
@@ -789,11 +813,11 @@ Durable storage of secret requests so single use and expiry survive a host resta
 
 # Package ca.oculair.baken.data.secrets.request
 
-Shared models of the secret request contract: typed ids and names with the keystore grammar, the agent request and receipt, the request record clients see, validation of agent-authored purposes, and the lifecycle as pure functions in [SecretRequestLifecycle](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.secrets.request/-secret-request-lifecycle/index.html). Nothing here carries a secret value; clients and the host share these types.
+Shared models of the secret request contract: typed ids and names with the keystore grammar, the agent request and receipt, the request record clients see, validation of agent-authored purposes, and the lifecycle as pure functions in `SecretRequestLifecycle`. Nothing here carries a secret value; clients and the host share these types.
 
 # Package ca.oculair.baken.data.secrets.wire
 
-The admin RPC wire of the secret request routes, shared by host and client: method sets, capabilities and params fields in [SecretRequestRouteWire](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.secrets.wire/-secret-request-route-wire/index.html), and the submitted value's base64 codec in [SecretValueBase64](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.secrets.wire/-secret-value-base64/index.html), which encodes into and decodes from arrays its caller zeroes and never makes a string of a value.
+The admin RPC wire of the secret request routes, shared by host and client: method sets, capabilities and params fields in [SecretRequestRouteWire](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.secrets.wire/-secret-request-route-wire/index.html), and the submitted value's base64 codec in `SecretValueBase64`, which encodes into and decodes from arrays its caller zeroes and never makes a string of a value.
 
 # Package ca.oculair.baken.data.serialization
 
@@ -809,7 +833,7 @@ The internal session-readiness projection lets page data sources follow connecti
 
 # Package ca.oculair.baken.data.session.graph
 
-Shared host repository graph construction and session-client adapters. Explicit unserved repositories preserve unsupported-route behavior when a host cannot provide a backend capability. Keep unsupported sources explicit instead of fabricating host capabilities; bind clients through [HostAppServerClients](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.session.graph/-host-app-server-clients/index.html) and repository implementations through [HostRepositoryAdapters](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.session.graph/-host-repository-adapters/index.html).
+Shared host repository graph construction and session-client adapters. Explicit unserved repositories preserve unsupported-route behavior when a host cannot provide a backend capability. Keep unsupported sources explicit instead of fabricating host capabilities; bind clients through [HostAppServerClients](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.session.graph/-host-app-server-clients/index.html) and repository implementations through `HostRepositoryAdapters`.
 
 # Package ca.oculair.baken.data.settings
 
@@ -867,7 +891,7 @@ Unattended launches of a packaged build (CI smoke runs, GraalVM native-image met
 
 # Package ca.oculair.baken.data.storage
 
-Key/value, secure-settings and content-addressed asset ports. Large payloads can live outside document histories; file-backed implementations are platform bindings rather than universal storage. Keep filesystem and secure-store mechanisms behind effect contracts; implement [KeyValueStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-key-value-store/index.html), [AssetStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-asset-store/index.html), [ImageBlobStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-image-blob-store/index.html) and [SecureSettingsStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-secure-settings-store/index.html) for each host.
+Key/value, secure-settings and content-addressed asset ports. Large payloads can live outside document histories; file-backed implementations are platform bindings rather than universal storage. Keep filesystem and secure-store mechanisms behind effect contracts; implement [KeyValueStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-key-value-store/index.html), [AssetStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-asset-store/index.html) and [SecureSettingsStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.storage/-secure-settings-store/index.html) for each host.
 
 # Package ca.oculair.baken.data.stream
 
@@ -889,7 +913,7 @@ letta-code's `teleport_*` frames on Baken nodes, verbatim from the teleport-v1 c
 
 # Package ca.oculair.baken.data.system1
 
-Optional System 1 decision/reflex contracts and turn interception. Auxiliary decisions degrade when unavailable rather than becoming a mandatory chat dependency. Keep the optional interceptor from becoming a requirement for ordinary chat; bind decisions through [System1DecisionEngine](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.system1/-system1-decision-engine/index.html) and backend calls through [System1Client](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.system1/-system1-client/index.html).
+Optional System 1 decision/reflex contracts and turn interception. Auxiliary decisions degrade when unavailable rather than becoming a mandatory chat dependency. Keep the optional interceptor from becoming a requirement for ordinary chat; bind decisions through `System1DecisionEngine` and backend calls through `System1Client`.
 
 # Package ca.oculair.baken.data.templates
 
@@ -900,6 +924,10 @@ Starter-agent template models and controller operations. Templates describe init
 Timeline reducers, synchronization and bounded canonical storage/presentation. Gateway loops and the paged canonical ledger are distinct APIs; live overlays, pending locals, durable rows and generation fences retain their respective ownership. Keep painting and direct host mutations outside timeline authority; supply persistence through [TimelineBoundedStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline/-timeline-bounded-store/index.html), ingress through [TimelineTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline/-timeline-transport/index.html) and canonical commits through [TimelineCanonicalWriter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline/-timeline-canonical-writer/index.html).
 
 Canonical pending prompts retain their send-time position in paged history. Reconnect and history recovery preserve unconfirmed prompts as Not sent; only a persisted user echo with the same OTID confirms one. `CanonicalTimelinePresentation.retry(MessageId)` routes a failed prompt through its agent's captured send coordinator, preserving its conversation, OTID, text and attachments. `CanonicalTimelinePresentation.dismiss(MessageId)` explicitly removes only that conversation's failed prompt through `CanonicalPendingLocalStore.discardFailed`. Retry and Dismiss are available on both live and paged failed rows. Active streaming rows retain their established order while pending records are positioned by send time. A fresh send never implicitly discards an earlier failure.
+
+# Package ca.oculair.baken.data.timeline.presentation
+
+Transport-independent feed frames and route generations. A routed publication carries its live rows and the archive reader for the same holder.
 
 # Package ca.oculair.baken.data.timeline.session
 
@@ -947,6 +975,18 @@ accidental encoding. Keep frame contracts in `data.transport` and byte framing i
 
 Channel/control interfaces consumed by session, chat and repository code. Explicit no-op/unavailable implementations support hosts lacking a particular connection capability. Keep unsupported optional operations explicit rather than simulating them; implement [IChannelTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-i-channel-transport/index.html) and opt into capability interfaces such as [CronControlTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-cron-control-transport/index.html) or [LivenessProbingChannelTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.api/-liveness-probing-channel-transport/index.html) only when supported.
 
+# Package ca.oculair.baken.data.transport.appserver.connection
+
+Connection-level failures shared by App Server request registration and reconnecting clients. A not-connected failure means the request was not sent.
+
+# Package ca.oculair.baken.data.transport.appserver.turn
+
+The App Server's own turn identity and the definite outcomes of stopping a named turn.
+
+# Package ca.oculair.baken.data.transport.appserver.observation
+
+Generation-scoped observation of active App Server turn identities, separate from timeline row identity.
+
 # Package ca.oculair.baken.data.transport.appserver
 
 App Server commands/frames, correlated requests, WebSocket transport and client adapters. Generations/retry classes constrain replay; workspace/provider operations share client boundaries with chat. Keep blind retries of non-idempotent operations outside client dispatch; supply a connection through [AppServerTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.appserver/-app-server-transport/index.html) and adapt it with [AppServerTransportAdapter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.appserver/-app-server-transport-adapter/index.html).
@@ -993,7 +1033,7 @@ The audio port voice mode and live calls share: what a platform supplies for cap
 
 # Package ca.oculair.baken.data.voice.audio.android
 
-Android microphone and speaker behind the voice audio ports: [AndroidAudio](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.audio.android/-android-audio/index.html) opens `AudioRecord` frame sources on the voice-recognition path or the communication path with echo cancellation and noise suppression attached when the device has them (reported as [CaptureEffects](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.audio.android/-capture-effects/index.html)), and plays clips on a streaming `AudioTrack` with assistant usage under transient, duck-allowing audio focus. It never requests a permission: capture fails with PERMISSION_REQUIRED until the app holds `RECORD_AUDIO`.
+Android microphone and speaker behind the voice audio ports: `AndroidAudio` opens `AudioRecord` frame sources on the voice-recognition path or the communication path with echo cancellation and noise suppression attached when the device has them (reported as `CaptureEffects`), and plays clips on a streaming `AudioTrack` with assistant usage under transient, duck-allowing audio focus. It never requests a permission: capture fails with PERMISSION_REQUIRED until the app holds `RECORD_AUDIO`.
 
 # Package ca.oculair.baken.data.voice.audio.android.clientstore
 
@@ -1001,11 +1041,11 @@ Where an Android device keeps the wake models the host provisions: a disposable 
 
 # Package ca.oculair.baken.data.voice.audio.desktop
 
-Desktop microphone and speaker on Java Sound behind the voice audio ports: [DesktopAudio](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.audio.desktop/-desktop-audio/index.html) opens `TargetDataLine` frame sources in exactly the engine format (or fails typed), plays WAVE and raw PCM clips on a `SourceDataLine`, resampling when the device refuses the clip's rate, and lists and polls mixers for device selection and change detection.
+Desktop microphone and speaker on Java Sound behind the voice audio ports: `DesktopAudio` opens `TargetDataLine` frame sources in exactly the engine format (or fails typed), plays WAVE and raw PCM clips on a `SourceDataLine`, resampling when the device refuses the clip's rate, and lists and polls mixers for device selection and change detection.
 
 # Package ca.oculair.baken.data.voice.audio.device
 
-Device selection and recovery shared by every platform: typed device identifiers with a system-default choice, a frame source that reports dropped frames, an [AudioCapture](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.audio/-audio-capture/index.html) built on frame sources, and [RecoveringFrameSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.audio.device/-recovering-frame-source/index.html), which reopens a lost device with bounded exponential backoff, ends the wait early on a debounced device change, keeps sample positions monotonic, and never retries a missing permission or a wrong format.
+Device selection and recovery shared by every platform: typed device identifiers with a system-default choice, a frame source that reports dropped frames, an [AudioCapture](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.audio/-audio-capture/index.html) built on frame sources, and `RecoveringFrameSource`, which reopens a lost device with bounded exponential backoff, ends the wait early on a debounced device change, keeps sample positions monotonic, and never retries a missing permission or a wrong format.
 
 # Package ca.oculair.baken.data.voice.audio.line
 
@@ -1017,7 +1057,7 @@ Streaming Ogg/Opus codec interfaces and page framing. Android supplies a provisi
 
 # Package ca.oculair.baken.data.voice.audio.pcm
 
-Pure PCM utilities for voice audio: a robust WAVE reader and writer ([WavCodec](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.audio.pcm/-wav-codec/index.html)) that skips unknown chunks and tolerates streaming placeholder sizes, a clip decoder that judges audio by its bytes and refuses compressed formats instead of playing noise, a chunk-independent windowed-sinc [StreamingResampler](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.audio.pcm/-streaming-resampler/index.html), loudness levels for meters and the avatar, and the typed [VoiceAudioException](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.audio.pcm/-voice-audio-exception/index.html).
+Pure PCM utilities for voice audio: a robust WAVE reader and writer (`WavCodec`) that skips unknown chunks and tolerates streaming placeholder sizes, a clip decoder that judges audio by its bytes and refuses compressed formats instead of playing noise, a chunk-independent windowed-sinc `StreamingResampler`, loudness levels for meters and the avatar, and the typed `VoiceAudioException`.
 
 # Package ca.oculair.baken.data.voice.backend.manifest
 
@@ -1077,11 +1117,11 @@ The client side of the voice-endpoint v1 contract, in which the host keeps one s
 
 # Package ca.oculair.baken.data.voice.host.v2
 
-The client side of the voice-endpoint v2 contract (`voice_endpoint_v2`): host-owned voice settings (primary agent, per-agent wake phrases), the wake catalog and its model bytes, and this device's active or standby standing. [HostVoiceV2Endpoint](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.host.v2/-host-voice-v2-endpoint/index.html) is the interface the hands-free engines and the live call use. Interface and wire types only.
+The client side of the voice-endpoint v2 contract (`voice_endpoint_v2`): host-owned voice settings (primary agent, per-agent wake phrases), the wake catalog and its model bytes, and this device's active or standby standing. `HostVoiceV2Endpoint` is the interface the hands-free engines and the live call use. Interface and wire types only.
 
 # Package ca.oculair.baken.data.voice.host.v2.base
 
-Names, limits, error codes and value types shared by every v2 message: [HostVoiceV2Wire](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.host.v2.base/-host-voice-v2-wire/index.html) holds the method names, capability and call ALPN, [CallSample](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.host.v2.base/-call-sample/index.html) counts audio positions in whole samples, never float seconds, `VoiceAgentId` and `VoiceConversationId` are the agent and conversation ids as the wire names them (kept apart from `data.model`'s ids so the voice contract stays out of that package's dependency cycle; the host converts at its routes), and [HostVoiceV2ErrorCode](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.host.v2.base/-host-voice-v2-error-code/index.html) is the closed set of v2-only failures.
+Names, limits, error codes and value types shared by every v2 message: [HostVoiceV2Wire](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.host.v2.base/-host-voice-v2-wire/index.html) holds the method names, capability and call ALPN, `CallSample` counts audio positions in whole samples, never float seconds, `VoiceAgentId` and `VoiceConversationId` are the agent and conversation ids as the wire names them (kept apart from `data.model`'s ids so the voice contract stays out of that package's dependency cycle; the host converts at its routes), and `HostVoiceV2ErrorCode` is the closed set of v2-only failures.
 
 # Package ca.oculair.baken.data.voice.host.client.turn
 
@@ -1089,11 +1129,11 @@ The hands-free pipeline's narrow view of the host: [HostTurnLink](https://oculai
 
 # Package ca.oculair.baken.data.voice.host.v2.turn
 
-One hands-free turn: the request bound to an agent by wake phrase or by name, the streamed frames (accepted, decision, quick action, reply text, speech), the final summary, and the [VoiceDecisionModel](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.host.v2.turn/-voice-decision-model/index.html) seam (typed questions in, probabilities out) the host implements, by default with TypeSafe Jev.
+One hands-free turn: the request bound to an agent by wake phrase or by name, the streamed frames (accepted, decision, quick action, reply text, speech), the final summary, and the `VoiceDecisionModel` seam (typed questions in, probabilities out) the host implements, by default with TypeSafe Jev.
 
 # Package ca.oculair.baken.data.voice.host.v2.live
 
-One live session, in the shape of the OpenAI Realtime API: starting, ending and reading the state of a call, and [LiveEvent](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.host.v2.live/-live-event/index.html), the one JSON event type of the dedicated stream, with Realtime's names for session, input audio buffer, response and item events and a few `voice.*` extensions. Positions are integer samples, never seconds. [LiveSession](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.host.v2.live/-live-session/index.html) is what the live-session pipeline drives, and [LiveAudioLedger](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.host.v2.live/-live-audio-ledger/index.html) keeps the honest played and dropped sample counts that barge-in truncation reports.
+One live session, in the shape of the OpenAI Realtime API: starting, ending and reading the state of a call, and `LiveEvent`, the one JSON event type of the dedicated stream, with Realtime's names for session, input audio buffer, response and item events and a few `voice.*` extensions. Positions are integer samples, never seconds. `LiveSession` is what the live-session pipeline drives, and `LiveAudioLedger` keeps the honest played and dropped sample counts that barge-in truncation reports.
 
 # Package ca.oculair.baken.data.voice.host.client
 
@@ -1101,11 +1141,11 @@ The client of the voice-endpoint v1 contract over the host connection. `IrohHost
 
 # Package ca.oculair.baken.data.voice.local
 
-Local listening for voice mode on every client: the [LocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.local/-local-speech-recognizer/index.html) port each platform implements over its own recogniser (no platform types in it), and the one [LocalVoiceEar](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.local/-local-voice-ear/index.html) over it that owns all the policy: words so far as partial transcripts, a final result as one utterance, restarting after silence, retrying a failing recogniser, pausing while the app speaks (unless the recogniser reports echo cancellation, when it keeps listening and speaking interrupts the reply) so the app's own speech is not transcribed, and handing over to the server ear when the recogniser is unavailable or cannot go on.
+Local listening for voice mode on every client: the [LocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.local/-local-speech-recognizer/index.html) port each platform implements over its own recogniser (no platform types in it), and the one `LocalVoiceEar` over it that owns all the policy: words so far as partial transcripts, a final result as one utterance, restarting after silence, retrying a failing recogniser, pausing while the app speaks (unless the recogniser reports echo cancellation, when it keeps listening and speaking interrupts the reply) so the app's own speech is not transcribed, and handing over to the server ear when the recogniser is unavailable or cannot go on.
 
 # Package ca.oculair.baken.data.voice.local.nucleus
 
-The local recognition port over Nucleus speech recognition: [NucleusLocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.local.nucleus/-nucleus-local-speech-recognizer/index.html) drives the platform's own recogniser (Android's `SpeechRecognizer`, Windows SAPI dictation, macOS `SFSpeechRecognizer`) and recognises one utterance per recognition, mapping Nucleus' transcripts, levels and error kinds onto the port. Linux has no recogniser and reports it unavailable; the platform runs one session at a time, and on Android a session ends when its activity pauses. Voice mode and dictation both listen through it; the speech server stays the fallback and the Server setting's ear.
+The local recognition port over Nucleus speech recognition: `NucleusLocalSpeechRecognizer` drives the platform's own recogniser (Android's `SpeechRecognizer`, Windows SAPI dictation, macOS `SFSpeechRecognizer`) and recognises one utterance per recognition, mapping Nucleus' transcripts, levels and error kinds onto the port. Linux has no recogniser and reports it unavailable; the platform runs one session at a time, and on Android a session ends when its activity pauses. Voice mode and dictation both listen through it; the speech server stays the fallback and the Server setting's ear.
 
 # Package ca.oculair.baken.data.voice.loop
 
@@ -1151,7 +1191,7 @@ Voice mode's diagnostics, as `VoiceMode` events timed from the session's start: 
 
 Conversational speaker-match decision: a verifier score maps to accept, uncertain or reject. The result only gates intake of a conversational reply and is not accepted by approval, purchase or send paths.
 
-Barge-in by the enrolled voice: on-device, text-independent speaker verification with the pinned CAM++ model (3D-Speaker, Apache-2.0) behind the [SpeakerVerifier](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.speaker/-speaker-verifier/index.html) port (Kaldi filterbank features in common code, the ONNX call per platform). [SpeakerEnrollment](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.speaker/-speaker-enrollment/index.html) turns three to five prompted utterances into one normalised mean embedding, wiping the audio at once; [SpeakerGate](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.speaker/-speaker-gate/index.html) admits a proposed barge-in only when it sounds like that embedding. Off until someone enrolls. An interruption preference, not authentication.
+Barge-in by the enrolled voice: on-device, text-independent speaker verification with the pinned CAM++ model (3D-Speaker, Apache-2.0) behind the [SpeakerVerifier](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.speaker/-speaker-verifier/index.html) port (Kaldi filterbank features in common code, the ONNX call per platform). [SpeakerEnrollment](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.speaker/-speaker-enrollment/index.html) turns three to five prompted utterances into one normalised mean embedding, wiping the audio at once; `SpeakerGate` admits a proposed barge-in only when it sounds like that embedding. Off until someone enrolls. An interruption preference, not authentication.
 
 # Package ca.oculair.baken.data.voice.speaker.clientstore
 
@@ -1167,15 +1207,15 @@ Inline tone cues in a reply: `[module]` at the start of a sentence, where `modul
 
 # Package ca.oculair.baken.data.voice.vad
 
-Voice-activity detection for the voice ear: the [SpeechDetector](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad/-speech-detector/index.html) seam (one hop of PCM in, a speech probability out) so a model-based detector can replace the built-in [EnergySpeechDetector](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad/-energy-speech-detector/index.html) (energy and zero-crossing rate over a calibrated, slowly tracked noise floor, with a separate floor for the app's own echo and a low/normal/high sensitivity), and the [EndOfTurnPolicy](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad/-end-of-turn-policy/index.html) with hysteresis, a sustained onset, a minimum of voiced audio below which a sound is dropped untranscribed, trailing silence, pre-roll, a hard cap and an echo guard, all measured in audio time from sample positions.
+Voice-activity detection for the voice ear: the [SpeechDetector](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad/-speech-detector/index.html) seam (one hop of PCM in, a speech probability out) so a model-based detector can replace the built-in `EnergySpeechDetector` (energy and zero-crossing rate over a calibrated, slowly tracked noise floor, with a separate floor for the app's own echo and a low/normal/high sensitivity), and the [EndOfTurnPolicy](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad/-end-of-turn-policy/index.html) with hysteresis, a sustained onset, a minimum of voiced audio below which a sound is dropped untranscribed, trailing silence, pre-roll, a hard cap and an echo guard, all measured in audio time from sample positions.
 
 # Package ca.oculair.baken.data.voice.vad.ear
 
-[VadVoiceEar](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad.ear/-vad-voice-ear/index.html), a hearing engine composed of a frame source, a speech detector, the end-of-turn policy and a [SpeechTranscriber](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad.ear/-speech-transcriber/index.html): it decides end of turn itself, transcribes each turn with its pre-roll, drops transcripts that are not words (a [TranscriptPolicy](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad.ear/-transcript-policy/index.html) for empty text and stock noise phrases from short quiet turns), reports its turn decisions to an [EarObserver](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad.ear/-ear-observer/index.html), offers a failed turn for one retry from memory only, and releases the microphone before a cancelled listen completes.
+`VadVoiceEar`, a hearing engine composed of a frame source, a speech detector, the end-of-turn policy and a [SpeechTranscriber](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad.ear/-speech-transcriber/index.html): it decides end of turn itself, transcribes each turn with its pre-roll, drops transcripts that are not words (a [TranscriptPolicy](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad.ear/-transcript-policy/index.html) for empty text and stock noise phrases from short quiet turns), reports its turn decisions to an [EarObserver](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.vad.ear/-ear-observer/index.html), offers a failed turn for one retry from memory only, and releases the microphone before a cancelled listen completes.
 
 # Package ca.oculair.baken.data.voice.wake
 
-The wake-word stack. Engines implement [WakeWordEngine](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.wake/-wake-word-engine/index.html), pure signal processing over frames that never touches the microphone, files or network; a registry selects the preferred engine and falls back with reasons; [WakeWordListener](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.wake/-wake-word-listener/index.html) owns the frame source, refuses a format mismatch, applies phrase changes live and gates hits by sensitivity, cooldown, suppression while the app speaks and an optional confirmer. Audio is never stored or sent.
+The wake-word stack. Engines implement [WakeWordEngine](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.wake/-wake-word-engine/index.html), pure signal processing over frames that never touches the microphone, files or network; a registry selects the preferred engine and falls back with reasons; `WakeWordListener` owns the frame source, refuses a format mismatch, applies phrase changes live and gates hits by sensitivity, cooldown, suppression while the app speaks and an optional confirmer. Audio is never stored or sent.
 
 # Package ca.oculair.baken.data.voice.wake.assets
 
@@ -1199,7 +1239,7 @@ Workspace command routing through a direct client or Iroh host relay. Sources re
 
 # Package ca.oculair.baken.qr
 
-QR encoding for pairing codes. The common [QrCodeGenerator](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.qr/-qr-code-generator/index.html) implements ISO/IEC 18004 in pure Kotlin for every target, the browser included, and reports oversized content as a typed result rather than an exception carrying the text. Hosts draw invite codes through the pairing [QrEncoder](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.pairing/-qr-encoder/index.html) contract with [PortableQrEncoder](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.qr/-portable-qr-encoder/index.html). The JVM/Android `QrCode` facade over ZXing remains for the command-line PNG and terminal renderers. Keep pairing trust decisions outside QR generation; these types only produce module grids.
+QR encoding for pairing codes. The common `QrCodeGenerator` implements ISO/IEC 18004 in pure Kotlin for every target, the browser included, and reports oversized content as a typed result rather than an exception carrying the text. Hosts draw invite codes through the pairing [QrEncoder](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.pairing/-qr-encoder/index.html) contract with [PortableQrEncoder](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.qr/-portable-qr-encoder/index.html). The JVM/Android `QrCode` facade over ZXing remains for the command-line PNG and terminal renderers. Keep pairing trust decisions outside QR generation; these types only produce module grids.
 
 # Package ca.oculair.baken.runtime.iroh
 
@@ -1211,7 +1251,7 @@ Portable status-to-motion and shader inputs for ambient agent effects. Android/S
 
 # Package ca.oculair.baken.ui.chat.render
 
-Chat render models, timeline projection/presentation helpers and streaming-text smoothing. These are UI-facing transformations; composable row painting belongs to sharedUI. Keep composable painting and durable timeline writes outside presentation; bind transport inputs through [ChatTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.render/-chat-transport/index.html) and derive state through [ChatTimelinePresenter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.render/-chat-timeline-presenter/index.html) and [ChatTimelineProjector](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.render/-chat-timeline-projector/index.html).
+Chat render models, timeline projection/presentation helpers and streaming-text smoothing. These are UI-facing transformations; composable row painting belongs to sharedUI. Keep composable painting and durable timeline writes outside presentation; bind transport inputs through [ChatTransport](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.render/-chat-transport/index.html) and derive state through [ChatTimelinePresenter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.ui.chat.render/-chat-timeline-presenter/index.html) and `ChatTimelineProjector`.
 
 # Package ca.oculair.baken.ui.chat.session
 
@@ -1410,7 +1450,7 @@ Internal spring endpoints shared by force tuning and cluster ownership collectio
 
 # Package ca.oculair.baken.data.feed.client
 
-The client of the conversation feed (`docs/reference/contracts/conversation-feed-v1.md`): `FeedTimelineSource` keeps one ordered list of rows per conversation from `feed.subscribe` pages and `feed_delta` pushes, resyncing from its cursor whenever a frame cannot be followed, and applies a cumulative snapshot over its predecessor in place so only the changed row redraws. `FeedFollower` holds the cursor and the rules, `FeedLink` is the part of the host connection it uses, and `FeedTimelineMetrics` counts list replacements and redrawn rows. Keep transport and presentation outside it; it is used only against a host that advertises the feed and its push, and `channelFeedTimelineSource` returns null against any other.
+The client of the conversation feed (`docs/reference/contracts/conversation-feed-v1.md`): `FeedTimelineSource` keeps one ordered list of rows per conversation from `feed.subscribe` pages and `feed_delta` pushes, resyncing from its cursor whenever a frame cannot be followed, and applies a cumulative snapshot over its predecessor in place so only the changed row redraws. `FeedFollower` holds the cursor and the rules, `FeedLink` is the part of the host connection it uses, and `FeedTimelineMetrics` counts list replacements and redrawn rows. Keep transport and presentation outside it; it is used only against a host that advertises the feed and its push, and `channelFeedRows` returns null against any other.
 
 # Package ca.oculair.baken.data.model.notification
 
@@ -1418,7 +1458,7 @@ Internal parsed-notification wire vocabulary. It centralizes the fixed tag expre
 
 # Package ca.oculair.baken.data.feed.channel
 
-The binding of the feed client to a session's channel transport: `channelFeedLink` sends `feed.subscribe` over the connected host's admin RPC and hands the host's `feed_delta` pushes to the client. Keep feed rules outside it.
+The binding of the feed client to a session's channel transport: `ChannelFeedLink` sends `feed.subscribe` over the connected host's admin RPC and hands the host's `feed_delta` pushes to the client. Keep feed rules outside it.
 
 # Package ca.oculair.baken.data.voice.routing
 
@@ -1527,3 +1567,56 @@ Checks whether the embedded node may claim a backend directory.
 # Package ca.oculair.baken.data.node.managed
 
 Coordinates desktop enrollment, writer ownership, and startup of the managed trial host.
+
+# Package ca.oculair.baken.data.transport.appserver.stop
+
+A displayed Stop captures the scoped App Server turn and its feed endpoint. The session controller serializes button state and answers independently of the transport request, so a later reply cannot inherit an earlier cancellation.
+
+# Package ca.oculair.baken.data.node.core.device
+
+Internal JVM managed Desktop membership journal, bootstrap validation and generation transitions.
+
+# Package ca.oculair.baken.data.node.devicejoin
+
+This package implements the internal managed-device enrollment carrier for authenticated Iroh endpoints. It bounds JOIN and resume frames, ties route lifetime to the connection, and delegates durable membership decisions to the slot adapter.
+
+# Package ca.oculair.baken.data.node.joinwriter
+
+Isolates joined desktop storage, core activation and managed child supervision.
+
+# Package ca.oculair.baken.data.plugin.app
+
+Standalone page declarations and versioned documents for enabled plugins. Resolve HTML through the page transport and apply its CSP in an isolated page host without a canvas bridge.
+
+# Package ca.oculair.baken.data.plugin.tools
+
+Host-only app commands. Verified tool callers own their app namespace entries and the wrapper decides who may skip interactive activation.
+
+# Package ca.oculair.baken.data.plugin.transactions
+
+Serializes app changes under the plugin host lock. Versioned directories are staged before committing ownership and rollback metadata to the registry.
+
+# Package ca.oculair.baken.data.node.joinwriter.turn
+
+Executes holder turns and relays their results over the joined device connection.
+
+# Package ca.oculair.baken.data.node.managed.turn
+
+Holds the exchange of questions and answers with the device that holds an agent.
+
+# Package ca.oculair.baken.data.node.managed.routing
+
+Resolves the active placement and connected holder for a managed question.
+
+# Package ca.oculair.baken.data.node.carrier.device
+
+Defines device enrollment and holder protocol operations independently of the transport binding.
+
+# Package ca.oculair.baken.data.controller.node.iroh.lifecycle
+
+Orders host connection generations and rejects stale lifecycle frames after a disconnect.
+
+# Package ca.oculair.baken.data.controller.node.iroh.feed.notice
+
+Localized text for retained holder history and move failures.
+The server writes a notice into the normal conversation feed after the holder archives refused history. The holder reports when storage or connectivity prevents a safe move.

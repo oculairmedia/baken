@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * Letta Code's Codex-compatible update_plan uses `plan/step`. Other tool names are
  * not evidence of a plan. Malformed or partial arguments leave the prior snapshot intact.
  */
-fun parseAgentTodos(toolName: String, arguments: String): List<SubagentTodo>? {
+internal fun parseAgentTodos(toolName: String, arguments: String): List<SubagentTodo>? {
     val textKey = agentTodoTextKey(toolName) ?: return null
     return runCatching {
         val root = Json.parseToJsonElement(arguments) as? JsonObject ?: return null

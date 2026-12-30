@@ -6,6 +6,10 @@ import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import java.io.File
 import java.util.Base64
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,10 +27,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
-import kotlin.io.path.createTempDirectory
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class ConversationDiscoveryBoundsTest {
     @Test
@@ -131,7 +131,18 @@ class ConversationDiscoveryBoundsTest {
             val id = "local-conv-retry"
             directory(root, "conversation:$id")
             val server = RecordingClient(root, fail = true)
-            assertRetriedWithoutRescan(root, id, server) { server.fail = false }
+            val watched = CountingDirectory(root)
+            var now = 0L
+            val discovery = ConversationDiscovery(watched, null, ::decodeTestKey) { now }
+            discovery.prime(server, true)
+            server.fail = false
+            now += 5_000
+            discovery.prime(server, true)
+            assertEquals(listOf(id), server.ids, "an unchanged failed chat waits out its pause")
+            assertEquals(1, watched.reads)
+            now += 55_000
+            discovery.prime(server, true)
+            assertEquals(listOf(id, id), server.ids)
         } finally {
             root.deleteRecursively()
         }
@@ -281,6 +292,7 @@ class ConversationDiscoveryBoundsTest {
         }
     }
 
+    /** Runs a retry before prime returns, so the attempts can be counted. */
     private suspend fun assertRetriedWithoutRescan(root: File, id: String, server: RecordingClient, repair: () -> Unit) {
         val watched = CountingDirectory(root)
         var now = 0L

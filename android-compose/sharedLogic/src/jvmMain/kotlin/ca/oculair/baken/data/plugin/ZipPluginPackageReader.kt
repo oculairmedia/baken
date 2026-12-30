@@ -13,12 +13,15 @@ import java.util.zip.ZipInputStream
  * reading it, and hashes the package so it is pinned by sha256 (R3). The layout and the manifest
  * are then held by [PluginPackages.assemble].
  */
-class ZipPluginPackageReader(
+internal class ZipPluginPackageReader(
     private val maxUnpackedBytes: Long = PluginPackageLimits.MAX_UNPACKED_BYTES,
 ) : PluginPackageReader {
     override fun read(bytes: ByteArray, expectedSha256: String?): PluginPackageResult {
         if (bytes.size > PluginPackageLimits.MAX_PACKAGE_BYTES) {
-            return refused(PluginPackageProblemCode.TOO_LARGE, "a package is at most ${PluginPackageLimits.MAX_PACKAGE_BYTES} bytes (got ${bytes.size})")
+            return refused(
+                PluginPackageProblemCode.TOO_LARGE,
+                "a package is at most ${PluginPackageLimits.MAX_PACKAGE_BYTES} bytes (got ${bytes.size})"
+            )
         }
         val sha256 = sha256Hex(bytes)
         if (expectedSha256 != null && expectedSha256 != sha256) {
@@ -27,7 +30,9 @@ class ZipPluginPackageReader(
         return try {
             when (val unpacked = Unpacker(maxUnpackedBytes).unpack(bytes)) {
                 is Unpacked.Files -> PluginPackages.assemble(PluginPackageRef(sha256), unpacked.entries)
-                is Unpacked.Refused -> PluginPackageResult.Refused(listOf(PluginPackageProblem(unpacked.code, unpacked.message, unpacked.entry)))
+                is Unpacked.Refused -> PluginPackageResult.Refused(
+                    listOf(PluginPackageProblem(unpacked.code, unpacked.message, unpacked.entry))
+                )
             }
         } catch (broken: ZipException) {
             refused(PluginPackageProblemCode.NOT_A_PACKAGE, "not a zip: ${broken.message}")
@@ -61,10 +66,15 @@ class ZipPluginPackageReader(
         }
 
         private fun entryProblem(name: String): Unpacked.Refused? = when {
-            !PluginPackagePaths.isInside(name) -> Unpacked.Refused(PluginPackageProblemCode.UNSAFE_PATH, "'$name' points outside the package", name)
+            !PluginPackagePaths.isInside(name) -> Unpacked.Refused(
+                PluginPackageProblemCode.UNSAFE_PATH, "'$name' points outside the package", name
+            )
             name in entries -> Unpacked.Refused(PluginPackageProblemCode.DUPLICATE_ENTRY, "'$name' is in the package twice", name)
             entries.size >= PluginPackageLimits.MAX_ENTRIES ->
-                Unpacked.Refused(PluginPackageProblemCode.TOO_MANY_ENTRIES, "a package has at most ${PluginPackageLimits.MAX_ENTRIES} files")
+                Unpacked.Refused(
+                    PluginPackageProblemCode.TOO_MANY_ENTRIES,
+                    "a package has at most ${PluginPackageLimits.MAX_ENTRIES} files"
+                )
             else -> null
         }
 
@@ -82,7 +92,10 @@ class ZipPluginPackageReader(
             return out.toByteArray()
         }
 
-        private fun tooLarge() = Unpacked.Refused(PluginPackageProblemCode.TOO_LARGE, "the package unpacks to more than $maxUnpackedBytes bytes")
+        private fun tooLarge() = Unpacked.Refused(
+            PluginPackageProblemCode.TOO_LARGE,
+            "the package unpacks to more than $maxUnpackedBytes bytes"
+        )
     }
 
     companion object {

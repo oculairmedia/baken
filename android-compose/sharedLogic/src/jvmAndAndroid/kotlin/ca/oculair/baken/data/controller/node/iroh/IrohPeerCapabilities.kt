@@ -33,13 +33,15 @@ object IrohPeerCapabilities {
     internal const val NODE_PLACEMENT_VIEW = "node.placement.view"
     internal const val NODE_TELEPORT_TARGETS = "node.teleport.targets"
     internal const val NODE_AGENT_ADOPT = "node.agent.adopt"
+    internal const val NODE_AGENT_FETCH = "node.agent.fetch"
     internal const val NODE_AGENT_MOVE = "node.agent.move"
     internal const val NODE_AGENT_TAKEOVER = "node.agent.takeover"
     internal const val NODE_MOVE_TARGETS = "node.move.targets"
     internal const val NODE_PROFILES_BOUND = "node.profiles.bound"
     private val NODE_CONTROL_METHODS = setOf(
         NODE_PROFILES_BOUND,
-        NODE_PLACEMENT_GET, NODE_TELEPORT_TARGETS, NODE_AGENT_ADOPT, NODE_AGENT_MOVE, NODE_AGENT_TAKEOVER, NODE_MOVE_TARGETS,
+        NODE_PLACEMENT_GET, NODE_TELEPORT_TARGETS, NODE_AGENT_ADOPT, NODE_AGENT_MOVE, NODE_AGENT_FETCH,
+        NODE_AGENT_TAKEOVER, NODE_MOVE_TARGETS,
     )
 
     private val NOTEBOOK_METHODS = setOf(
@@ -376,7 +378,7 @@ object IrohPeerCapabilities {
 
     // Voice endpoint v1: speaking and listening through the host act for the device like a chat send.
     private val CHAT_SEND_METHODS = setOf(
-        "approval.submit", "voice.transcribe", "voice.speech",
+        TURN_COMMAND, "approval.submit", "voice.transcribe", "voice.speech",
         HostVoiceV2Wire.DEVICE_SELECT, HostVoiceV2Wire.DEVICE_RELEASE,
         HostVoiceV2Wire.TURN_START, HostVoiceV2Wire.TURN_CANCEL, HostVoiceV2Wire.TURN_REJOIN,
         HostVoiceV2Wire.LIVE_START, HostVoiceV2Wire.LIVE_END,

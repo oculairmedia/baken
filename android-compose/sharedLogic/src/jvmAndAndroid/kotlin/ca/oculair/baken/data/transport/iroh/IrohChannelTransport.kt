@@ -21,6 +21,7 @@ import ca.oculair.baken.data.repository.shouldUseIrohTransport
 import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.data.transport.TransportFrameEvent
 import ca.oculair.baken.data.transport.api.ActiveTurnSteeringOutcome
+import ca.oculair.baken.data.transport.api.AttachedFeeds
 import ca.oculair.baken.data.transport.api.FrameCollectorOverflowAwareChannelTransport
 import ca.oculair.baken.data.transport.api.FrameCollectorOverflowIncident
 import ca.oculair.baken.data.transport.api.IChannelTransport
@@ -163,12 +164,17 @@ class IrohChannelTransport(
             } ?: false
         },
     )
-    override val activeTurnEvents: ca.oculair.baken.data.transport.api.RuntimeTurnEventSource get() = turnEvents
+    override val activeTurnEvents: ca.oculair.baken.data.transport.api.RuntimeTurnEventSource = AttachedFeeds(this, turnEvents)
 
     private val _state = MutableStateFlow<ChannelTransportState>(ChannelTransportState.Idle)
     override val state: StateFlow<ChannelTransportState> = _state.asStateFlow()
 
     private val framePublisher = IrohFramePublisher(connectionGeneration = ::currentConnectionGeneration)
+    internal suspend fun refreshDisplayedTurn(runtime: ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope) {
+        checkNotNull(supervisor.ready().turnEngine).refreshDisplayedTurn(runtime)
+    }
+
+    internal val runningServerTurns get() = connectionSession.serverTurns.running
     override val deviceStatuses get() = connectionSession.deviceStatuses
     override val events: SharedFlow<ServerFrame> = framePublisher.events
 

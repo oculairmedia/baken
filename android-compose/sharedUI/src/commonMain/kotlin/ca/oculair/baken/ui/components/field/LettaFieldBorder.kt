@@ -1,9 +1,14 @@
 package ca.oculair.baken.ui.components.field
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -61,22 +66,41 @@ internal fun Modifier.lettaField(field: LettaFieldInteraction, state: LettaField
         .semantics { lettaFieldState = state }
 
 /**
- * A text input's border for [state]: `outlineVariant` as a hairline at
- * rest, `outline` under the pointer, `primary` while focused, always [LettaFieldTokens.border] wide so
- * nothing inside moves. The colour eases between looks, at once under reduced motion.
+ * A field's look is a quiet hairline along its top edge only, never a ring around it. It runs between the
+ * [corner]s and fades out towards both, a little stronger while the field is focused.
  */
 @Composable
-internal fun lettaFieldBorder(state: LettaFieldState): BorderStroke {
+internal fun Modifier.lettaFieldTopLine(
+    state: LettaFieldState,
+    corner: () -> Dp,
+    landing: androidx.compose.runtime.State<Float?>?,
+    tracking: Boolean,
+): Modifier {
     val scheme = MaterialTheme.colorScheme
-    val target = when (state) {
-        LettaFieldState.Rest -> scheme.outlineVariant.copy(alpha = LettaFieldTokens.REST_ALPHA)
-        LettaFieldState.Hover -> scheme.outline
-        LettaFieldState.Focus -> scheme.primary
+    val focused = state == LettaFieldState.Focus
+    val engaged = scheme.primary.copy(alpha = LettaFieldTokens.TOP_LINE_FOCUS_ALPHA)
+    val rest = scheme.outlineVariant.copy(alpha = LettaFieldTokens.REST_ALPHA)
+    val fallback = androidx.compose.runtime.key(tracking) { easedFieldColor(if (focused) engaged else rest) }
+    return drawWithContent {
+        val color = landing?.value?.let { androidx.compose.ui.graphics.lerp(rest, engaged, it) } ?: fallback
+        drawContent()
+        val height = LettaFieldTokens.border.toPx()
+        val inset = corner().toPx().coerceAtMost(size.width / 2)
+        val line = Brush.horizontalGradient(
+            listOf(color.copy(alpha = 0f), color, color, color.copy(alpha = 0f)),
+            startX = inset,
+            endX = size.width - inset,
+        )
+        drawRect(line, topLeft = Offset(inset, 0f), size = Size(size.width - 2 * inset, height))
     }
+}
+
+@Composable
+private fun easedFieldColor(target: Color): Color {
     val color by animateColorAsState(
         targetValue = target,
         animationSpec = if (LocalLettaReducedMotion.current) snap() else tween(LettaFieldTokens.BORDER_MILLIS),
         label = "lettaFieldBorder",
     )
-    return BorderStroke(LettaFieldTokens.border, color)
+    return color
 }

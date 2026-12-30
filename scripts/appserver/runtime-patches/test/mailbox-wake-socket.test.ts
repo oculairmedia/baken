@@ -19,8 +19,7 @@ test('recent interactive route ignores binding, fork and archived root across re
       const record = {id, agent_id:'agent-a', created_at:'t', archived:false};
       const dir = join(f.dir, 'conversations', Buffer.from(`conversation:${id}`).toString('base64url'));
       mkdirSync(dir, {recursive:true});
-      if (id !== 'fork') globalThis.__mailboxChatReceipt('created', record, {});
-      globalThis.__mailboxChatReceipt('sent', record, 'cm-android-123');
+      if (id !== 'fork') globalThis.__mailboxChatReceipt('sent', record, 'cm-android-123');
       writeFileSync(join(dir, 'conversation.json'), JSON.stringify({...record, archived:id === 'archived'}));
     }
     await close(server);

@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.chat.send.QueueConversationId
 import ca.oculair.baken.data.attachment.AttachmentLimits
 import ca.oculair.baken.data.chat.runtime.ChatComposerError
 import ca.oculair.baken.data.model.AgentId
@@ -126,3 +127,17 @@ private val DEFAULT_SHIM_CONVERSATION_PREFIX = ConversationIdPrefix("conv-defaul
 
 /** Safety cap so the thinking indicator can't get stuck if no reply arrives. */
 internal const val THINKING_TIMEOUT_MS = 180_000L
+
+/** Observe the desktop row's shared Stop. */
+internal fun DesktopChatController.observeStop(row: DesktopConversationSummary?) = stops.observeStop(
+    row?.agentId?.takeIf(String::isNotBlank)?.let(::AgentId), row?.id?.let(::ConversationId),
+)
+
+/** Holds the waiting messages of [conversation], whichever chat is selected; the result settles the hold. */
+internal suspend fun DesktopChatController.holdStopQueue(conversation: ConversationId): suspend (Boolean) -> Unit =
+    canonicalCoordinator(conversation.value)?.sendQueue?.holdForStop(QueueConversationId(conversation.value)) ?: {}
+
+/** A refused Stop is reported in its own chat only, not in whichever chat is open by then. */
+internal fun DesktopChatController.showStopRefusal(conversation: ConversationId, message: String) {
+    if (state.value.selectedConversationId == conversation.value) showComposerError(message)
+}

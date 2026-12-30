@@ -308,8 +308,9 @@ sealed interface AppServerControllerState {
 
     /**
      * Controller is disconnected. Commands will fail.
+     * [failedGeneration] identifies the failed frame stream when known.
      */
-    data class Disconnected(val reason: String? = null) : AppServerControllerState
+    data class Disconnected(val reason: String? = null, val failedGeneration: Long? = null) : AppServerControllerState
 
     /**
      * Controller encountered an error.
@@ -348,7 +349,7 @@ data class CanonicalRuntime(
 /**
  * Exception thrown when App Server controller operations fail.
  */
-class AppServerControllerException(
+internal class AppServerControllerException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)

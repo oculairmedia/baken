@@ -36,7 +36,7 @@ import ca.oculair.baken.ui.theme.tokens.LocalLettaReducedMotion
  * Every builder takes `reduced` (the reduced-motion preference): then nothing moves in space and the
  * panel only fades, briefly. Every animation is finite, so it settles under a paused test clock.
  */
-object LettaPanelMotion {
+internal object LettaPanelMotion {
     /** The panel unfolding from its anchor: the emphasized-decelerate duration. */
     const val ENTER_MILLIS: Int = 400
 
@@ -106,7 +106,7 @@ object LettaPanelMotion {
  * seam's glow brightened by it) so the settle redraws without recomposing.
  */
 @Composable
-fun rememberPanelSettle(shown: Boolean): () -> Float {
+internal fun rememberPanelSettle(shown: Boolean): () -> Float {
     val reduced = LocalLettaReducedMotion.current
     val settle = remember { Animatable(0f) }
     val firstShown = remember { booleanArrayOf(shown) }

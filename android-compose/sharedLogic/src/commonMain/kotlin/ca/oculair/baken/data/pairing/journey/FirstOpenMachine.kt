@@ -124,7 +124,7 @@ sealed interface FirstOpenEvent {
  * cannot look for your other devices ([canListen] false: no nearby discovery on this platform yet) goes to scanning a
  * code wherever another would listen, and one without a camera ([canScan] false) to pasting the link.
  */
-class FirstOpenMachine(private val canListen: Boolean = true, private val canScan: Boolean = true) {
+internal class FirstOpenMachine(private val canListen: Boolean = true, private val canScan: Boolean = true) {
     fun next(step: FirstOpenStep, event: FirstOpenEvent): FirstOpenStep = when (event) {
         is FirstOpenEvent.Nearby -> if (step.joining()) nearby(step, event.state) else step
         is FirstOpenEvent.Link -> link(step, event.state, event.ignoredLinks)

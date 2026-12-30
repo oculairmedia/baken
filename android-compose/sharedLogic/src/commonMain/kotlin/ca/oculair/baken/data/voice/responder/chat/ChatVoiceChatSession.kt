@@ -3,6 +3,7 @@ package ca.oculair.baken.data.voice.responder.chat
 import ca.oculair.baken.data.chat.projection.chronologicalMessages
 import ca.oculair.baken.data.chat.sentruns.IdentifiedChatSend
 import ca.oculair.baken.data.chat.sentruns.SentMessageId
+import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.flow.DerivedStateFlow
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.UiMessage
@@ -75,7 +76,11 @@ class ChatVoiceChatSession(
     }
 
     override fun stopRun() {
-        page.actions.stopRun()
+        when (val stop = page.stop?.value) {
+            null -> page.actions.stopRun()
+            is ChatStop.Offered -> stop.press()
+            ChatStop.Hidden, ChatStop.Stopping -> Unit
+        }
     }
 
     /** The agent of the chat that is open now. */
@@ -103,4 +108,4 @@ internal fun withLiveRows(rows: List<UiMessage>, live: List<UiMessage>): List<Ui
 }
 
 /** The chat session refused a message before enqueuing it, so it has no identity to follow. */
-class ChatSendRefusedException : IllegalStateException("The chat session refused the message")
+internal class ChatSendRefusedException : IllegalStateException("The chat session refused the message")

@@ -7,6 +7,8 @@ import ca.oculair.baken.data.model.ToolCall
 import ca.oculair.baken.data.model.ToolCallMessage
 import ca.oculair.baken.data.model.UserMessage
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
+import kotlinx.coroutines.CancellationException
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
@@ -14,6 +16,29 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** letta-mobile-ckmub.3.9: the unified search finds message text, not only titles and names. */
 class ConversationMessageIndexTest {
+    @Test
+    fun partialReadNotEmpty() = runTest {
+        val partial = ConversationMessageReader { id, _ -> if (id == "c-2") error("offline") else messages[id].orEmpty() }
+        val result = ConversationMessageIndex(partial, { conversations }).search(MessageSearchQuery("shipped"))
+        assertEquals(1, result.failedReads)
+        assertEquals(2, result.attemptedReads)
+        assertEquals("m-2", result.hits.single().messageId)
+    }
+
+    @Test
+    fun closedGatewayUnavailable() = runTest {
+        val closed = ConversationMessageReader { _, _ -> error("closed") }
+        val result = ConversationMessageIndex(closed, { conversations }).search(MessageSearchQuery("hi"))
+        assertTrue(result.unavailable)
+    }
+
+    @Test
+    fun cancellationNotFailure() = runTest {
+        val cancelled = ConversationMessageReader { _, _ -> throw CancellationException() }
+        val index = ConversationMessageIndex(cancelled, { conversations })
+        assertFailsWith<CancellationException> { index.search(MessageSearchQuery("hi")) }
+    }
+
     private val messages = mapOf(
         "c-1" to listOf(user("m-1", "Ask Emmanuel about the release"), assistant("m-2", "Done, shipped it.")),
         "c-2" to listOf(
@@ -35,7 +60,7 @@ class ConversationMessageIndexTest {
     @Test
     fun findsWhatThePersonAndTheAgentSaidButNotReasoning() = runTest {
         val index = ConversationMessageIndex(reader, { conversations })
-        val hits = index.search(MessageSearchQuery("emmanuel"))
+        val hits = index.search(MessageSearchQuery("emmanuel")).hits
         assertEquals(listOf("m-1"), hits.map { it.messageId })
         assertEquals("c-1", hits.single().conversationId)
         assertEquals("a-1", hits.single().agentId)
@@ -44,16 +69,16 @@ class ConversationMessageIndexTest {
     @Test
     fun reasoningAndToolRolesAreFoundWhenSelected() = runTest {
         val index = ConversationMessageIndex(reader, { conversations })
-        val reasoning = index.search(query("emmanuel", MessageSearchRole.Reasoning))
+        val reasoning = index.search(query("emmanuel", MessageSearchRole.Reasoning)).hits
         assertEquals(listOf("m-4"), reasoning.map { it.messageId })
-        val tool = index.search(query("emmanuel", MessageSearchRole.Tool))
+        val tool = index.search(query("emmanuel", MessageSearchRole.Tool)).hits
         assertEquals(listOf("m-5"), tool.map { it.messageId })
     }
 
     @Test
     fun anAgentScopeReadsOnlyThatAgentsConversations() = runTest {
         val index = ConversationMessageIndex(reader, { conversations })
-        assertTrue(index.search(MessageSearchQuery("report", agentId = "a-1")).isEmpty())
+        assertTrue(index.search(MessageSearchQuery("report", agentId = "a-1")).hits.isEmpty())
         assertEquals(listOf("c-1"), reads)
     }
 
@@ -72,8 +97,8 @@ class ConversationMessageIndexTest {
     fun aBlankQueryReadsNothingAndAFailedReadIsSkipped() = runTest {
         val failing = ConversationMessageReader { id, _ -> if (id == "c-2") error("offline") else messages[id].orEmpty() }
         val index = ConversationMessageIndex(failing, { conversations })
-        assertTrue(index.search(MessageSearchQuery("  ")).isEmpty())
-        assertEquals(listOf("m-2"), index.search(MessageSearchQuery("shipped")).map { it.messageId })
+        assertTrue(index.search(MessageSearchQuery("  ")).hits.isEmpty())
+        assertEquals(listOf("m-2"), index.search(MessageSearchQuery("shipped")).hits.map { it.messageId })
     }
 
     @Test
@@ -93,8 +118,8 @@ class ConversationMessageIndexTest {
             { conversations.take(1) },
             MessageIndexLimits(charactersPerMessage = 20),
         )
-        assertTrue(index.search(MessageSearchQuery("needle")).isEmpty())
-        assertEquals(20, index.search(MessageSearchQuery("aaaa")).single().text.length)
+        assertTrue(index.search(MessageSearchQuery("needle")).hits.isEmpty())
+        assertEquals(20, index.search(MessageSearchQuery("aaaa")).hits.single().text.length)
     }
 
     private fun query(text: String, role: MessageSearchRole) =

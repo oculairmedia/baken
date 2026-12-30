@@ -14,6 +14,8 @@ import ca.oculair.baken.data.transport.appserver.AppServerWorkspaceCommand
 abstract class ForwardingAppServerClient : AppServerClient {
     protected abstract fun target(): AppServerClient
 
+    override val currentConnection: AppServerClient get() = target().currentConnection
+
     /** The current connection's trust; false while there is none. */
     override val vouchesForRuntimeScope: Boolean
         get() = runCatching { target() }.getOrNull()?.vouchesForRuntimeScope ?: false

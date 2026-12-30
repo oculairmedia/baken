@@ -38,7 +38,7 @@ import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 /** The note view of a notebook-backed canvas. */
-val NOTEBOOK_NOTE_VIEWER_ID = CanvasDocumentViewerId("note")
+internal val NOTEBOOK_NOTE_VIEWER_ID = CanvasDocumentViewerId("note")
 
 internal const val NOTEBOOK_NOTE_MISSING_TAG = "notebook-note-viewer-missing"
 internal const val NOTEBOOK_NOTE_FAILED_TAG = "notebook-note-viewer-failed"
@@ -114,7 +114,8 @@ private fun AuthorizedNote(session: NotebookNoteSession, modifier: Modifier) {
     val checked by produceState<NoteLookup>(NoteLookup.Resolving, session, attempt) {
         value = NoteLookup.Resolving
         session.refresh()
-        value = if (session.state.value.error != null) NoteLookup.Failed else NoteLookup.Found(session.id)
+        val loaded = session.state.value
+        value = if (loaded.error != null || loaded.baseline == null) NoteLookup.Failed else NoteLookup.Found(session.id)
     }
     val state by session.state.collectAsState()
     when {

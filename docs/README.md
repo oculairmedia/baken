@@ -395,6 +395,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 ### reference/contracts/node
 
+- [Managed device join v1](reference/contracts/node/device-join-v1.md)
 - [Move check v1 and node control methods v1](reference/contracts/node/move-check-v1.md)
 - [Node v1: the composition root \(core-node\)](reference/contracts/node/node-v1.md)
 - [Pairing enrollment v1](reference/contracts/node/pairing-enrollment-v1.md)
@@ -416,6 +417,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/node.agent.adopt
 
 - [node.agent.adopt v1](reference/contracts/node.agent.adopt/control-v1.md)
+
+### reference/contracts/node.agent.fetch
+
+- [node.agent.fetch v1](reference/contracts/node.agent.fetch/control-v1.md)
 
 ### reference/contracts/node.agent.move
 
@@ -464,6 +469,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/placement
 
 - [Placement v1: placement, handoff and failover \(X1/X6\)](reference/contracts/placement/placement-v1.md)
+
+### reference/contracts/plugins.undo
+
+- [Plugin undo v1](reference/contracts/plugins.undo/plugins-v1.md)
 
 ### reference/contracts/presence
 
@@ -580,6 +589,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/toolset.update
 
 - [toolset.update v1](reference/contracts/toolset.update/toolset-v1.md)
+
+### reference/contracts/turn.command
+
+- [Turn authority v1: letta-mobile-p3hlw](reference/contracts/turn.command/turn-authority-v1.md)
 
 ### reference/contracts/voice-backend-plugin-v1
 

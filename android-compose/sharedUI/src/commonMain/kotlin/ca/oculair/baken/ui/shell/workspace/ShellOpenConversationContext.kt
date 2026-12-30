@@ -58,7 +58,7 @@ class OpenConversation(
 
 /** The composer's meter for [conversation], handed back through [onUsage] as the port's host input. */
 @Composable
-fun OpenConversationContextMeter(
+private fun OpenConversationContextMeter(
     session: OpenConversationContextSession,
     conversation: OpenConversation,
     onUsage: (ContextWindowUsageState) -> Unit,
@@ -77,7 +77,10 @@ fun OpenConversationContextMeter(
  * chip: the session's admin catalog first, the recent models it keeps heading the list.
  */
 @Composable
-fun rememberOpenConversationModelPicker(session: OpenConversationContextSession, conversation: OpenConversation?): ModelPickerBinding? {
+private fun rememberOpenConversationModelPicker(
+    session: OpenConversationContextSession,
+    conversation: OpenConversation?,
+): ModelPickerBinding? {
     val models = conversation?.models ?: return null
     val addProvider by rememberUpdatedState(session.onAddProvider)
     return remember(session.modelControl, models) {

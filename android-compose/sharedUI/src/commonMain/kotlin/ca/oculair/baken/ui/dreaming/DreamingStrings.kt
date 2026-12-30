@@ -11,7 +11,7 @@ import ca.oculair.baken.data.model.reflection.ReflectionLastOutcome
 import ca.oculair.baken.data.model.reflection.ReflectionLastOutcomeStatus
 
 /** The Dreaming surface's text. Our own words over letta-code's behaviour. */
-object DreamingStrings {
+internal object DreamingStrings {
     const val TITLE = "Dreaming"
     const val INTRO = "After a turn, a background run reviews recent conversations " +
         "and folds what it learned into memory, without interrupting your work."
@@ -86,8 +86,10 @@ object DreamingStrings {
     }
 
     fun unsupported(reason: DreamUnsupportedReason): String = when (reason) {
-        DreamUnsupportedReason.NoConnection -> "Dreaming needs a connection to letta-code: the bundled local runtime, an App Server, or an Iroh host."
-        DreamUnsupportedReason.HostNeedsUpdate -> "This Iroh host is too old for dreaming controls. Update the host (meridian-iroh-wrapper)."
+        DreamUnsupportedReason.NoConnection ->
+            "Dreaming needs a connection to letta-code: the bundled local runtime, an App Server, or an Iroh host."
+        DreamUnsupportedReason.HostNeedsUpdate ->
+            "This Iroh host is too old for dreaming controls. Update the host (meridian-iroh-wrapper)."
         DreamUnsupportedReason.NoNativeAppServer -> "This host has no App Server connection to letta-code, so it can't manage dreaming."
         DreamUnsupportedReason.RuntimeTooOld ->
             "This letta-code runtime can't dream on request yet (the on-phone runtime included); " +

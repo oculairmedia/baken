@@ -35,11 +35,11 @@ class LettaClickTarget(val shape: Shape = RectangleShape, val minimumTouchTarget
  * small text action. No minimum, so the row keeps its height.
  */
 @Composable
-fun lettaRowTarget(): LettaClickTarget {
+internal fun lettaRowTarget(): LettaClickTarget {
     val shape = MaterialTheme.shapes.small
     return remember(shape) { LettaClickTarget(shape, minimumTouchTarget = false) }
 }
 
 /** An inline target clipped to [shape]: a rounded cell (an image) whose press must not square it off. */
 @Composable
-fun lettaInlineTarget(shape: Shape): LettaClickTarget = remember(shape) { LettaClickTarget(shape, minimumTouchTarget = false) }
+internal fun lettaInlineTarget(shape: Shape): LettaClickTarget = remember(shape) { LettaClickTarget(shape, minimumTouchTarget = false) }

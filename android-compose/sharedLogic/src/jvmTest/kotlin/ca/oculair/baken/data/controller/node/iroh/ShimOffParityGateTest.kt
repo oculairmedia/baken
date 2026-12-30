@@ -100,7 +100,9 @@ class ShimOffParityGateTest {
 
         override suspend fun sync(command: AppServerCommand.Sync) = error("unused")
 
-        override suspend fun abort(command: AppServerCommand.AbortMessage) = error("unused")
+        override suspend fun abort(command: AppServerCommand.AbortMessage) = AppServerInboundFrame.AbortMessageResponse(
+            requireNotNull(command.requestId), command.runtime, aborted = true, success = true,
+        )
 
         override suspend fun adminRpc(command: AppServerCommand.AdminRpc) = error("unused")
 
@@ -727,7 +729,14 @@ class ShimOffParityGateTest {
     }
 
     private suspend fun dispatch(router: AdminRpcRouter, method: String) = Json.parseToJsonElement(
-        router.dispatch(AdminRpcInvocation("g", method, params(method), AdminRpcRequestContext.Authenticated)),
+        router.dispatch(
+            if (method == TURN_COMMAND) {
+                val context = AdminRpcRequestContext(true, grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_SEND))
+                AdminRpcInvocation("g", method, stopParams(), context)
+            } else {
+                AdminRpcInvocation("g", method, params(method), AdminRpcRequestContext.Authenticated)
+            },
+        ),
     ).jsonObject
 
     private suspend fun dispatchJoin(router: AdminRpcRouter, method: String): JsonObject {

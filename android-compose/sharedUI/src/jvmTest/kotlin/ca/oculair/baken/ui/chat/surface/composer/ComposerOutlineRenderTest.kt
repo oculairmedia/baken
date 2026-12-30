@@ -128,34 +128,6 @@ class ComposerOutlineRenderTest {
         }
     }
 
-    /** The controller is never started: all unused engine operations reject calls. */
-    @Composable
-    private fun pinnedVoice(state: MutableStateFlow<VoiceModeState>): VoiceModeHandle {
-        val scope = rememberCoroutineScope()
-        return remember {
-            val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore())
-            val ear = object : VoiceEar {
-                override fun listen(): Flow<VoiceEarEvent> = error("unused visual fixture")
-                override fun commitTurn(): Unit = error("unused visual fixture")
-            }
-            val mouth = object : VoiceMouth {
-                override val events: Flow<VoiceMouthEvent> = emptyFlow()
-                override fun speak(segment: SpeechSegment): Unit = error("unused visual fixture")
-                override fun flush(): Unit = error("unused visual fixture")
-                override suspend fun stop() = Unit
-            }
-            val responder = object : VoiceResponder {
-                override fun respond(utterance: VoiceUtterance): VoiceReply = error("unused visual fixture")
-            }
-            val engines = VoiceEngineFactory { VoiceEngineSet(VoiceEngines(ear, responder, mouth)) {} }
-            val controller = VoiceModeController(
-                VoiceChatSessions { null }, store, engines, MicrophoneAccess.Granted,
-                VoiceLoopRuntime(scope, Dispatchers.Default),
-            )
-            VoiceModeHandle(controller, state = state)
-        }
-    }
-
     @Test
     fun phaseModesHavePixelsAndSemantics() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
         var phase by mutableStateOf(RunPhase.IDLE)
@@ -319,5 +291,33 @@ class ComposerOutlineRenderTest {
         const val FADE_FINISH_MS = 2000L
         const val MOVEMENT_MS = 1000L
         val SHAPE = RoundedCornerShape(16.dp)
+    }
+}
+
+/** The controller is never started: all unused engine operations reject calls. */
+@Composable
+internal fun pinnedVoice(state: MutableStateFlow<VoiceModeState>): VoiceModeHandle {
+    val scope = rememberCoroutineScope()
+    return remember {
+        val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore())
+        val ear = object : VoiceEar {
+            override fun listen(): Flow<VoiceEarEvent> = error("unused visual fixture")
+            override fun commitTurn(): Unit = error("unused visual fixture")
+        }
+        val mouth = object : VoiceMouth {
+            override val events: Flow<VoiceMouthEvent> = emptyFlow()
+            override fun speak(segment: SpeechSegment): Unit = error("unused visual fixture")
+            override fun flush(): Unit = error("unused visual fixture")
+            override suspend fun stop() = Unit
+        }
+        val responder = object : VoiceResponder {
+            override fun respond(utterance: VoiceUtterance): VoiceReply = error("unused visual fixture")
+        }
+        val engines = VoiceEngineFactory { VoiceEngineSet(VoiceEngines(ear, responder, mouth)) {} }
+        val controller = VoiceModeController(
+            VoiceChatSessions { null }, store, engines, MicrophoneAccess.Granted,
+            VoiceLoopRuntime(scope, Dispatchers.Default),
+        )
+        VoiceModeHandle(controller, state = state)
     }
 }

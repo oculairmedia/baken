@@ -31,7 +31,7 @@ data class ToolsetState(
 )
 
 /** No toolset status has been observed on this connection. */
-val EmptyToolsets: StateFlow<Map<ToolsetRuntime, ToolsetState>> =
+internal val EmptyToolsets: StateFlow<Map<ToolsetRuntime, ToolsetState>> =
     MutableStateFlow<Map<ToolsetRuntime, ToolsetState>>(emptyMap()).asStateFlow()
 
 /**

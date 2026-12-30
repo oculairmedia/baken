@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.shell.nowactive
 
+import ca.oculair.baken.data.chat.stop.ChatStop
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -37,6 +39,7 @@ import ca.oculair.baken.data.presence.ActiveTurnState
 import ca.oculair.baken.data.chat.runtime.NowActiveStatus
 import ca.oculair.baken.ui.mascot.AgentAvatar
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.decorationMoves
 
 /**
  * The now-active identity — the conversation the user last prompted
@@ -59,26 +62,26 @@ data class NowActiveBarActions(
     val onOpenConversation: () -> Unit,
     /** Jump to the conversation doing background work (chip click). */
     val onJumpToBackgroundWork: () -> Unit,
-    /** Interrupt the pinned conversation's in-flight run (stop button). */
-    val onStopRun: () -> Unit = {},
+    /** Exact Stop for hosts that observe the displayed reply. */
+    val stop: ChatStop,
 ) {
     companion object {
-        val None = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = {})
+        val None = NowActiveBarActions(onOpenConversation = {}, onJumpToBackgroundWork = {}, stop = ChatStop.Hidden)
     }
 }
 
-object NowActiveBarTags {
+internal object NowActiveBarTags {
     const val IDENTITY = "now_active_identity"
     const val STOP = "now_active_stop"
     const val BACKGROUND_WORK = "now_active_background_work"
 }
 
 /** A run is live (and so stoppable) while the agent thinks, streams or is being stopped. */
-val NowActiveStatus.isLiveRun: Boolean
+internal val NowActiveStatus.isLiveRun: Boolean
     get() = this == NowActiveStatus.Thinking || this == NowActiveStatus.Streaming || this == NowActiveStatus.Stopping
 
 /** The words under the agent name; empty while idle. */
-val NowActiveStatus.label: String
+private val NowActiveStatus.label: String
     get() = when (this) {
         NowActiveStatus.Idle -> ""
         NowActiveStatus.Thinking -> "thinking…"
@@ -92,7 +95,7 @@ val NowActiveStatus.label: String
  * over the agent name and live status. Clicking anywhere brings the pinned conversation on screen.
  */
 @Composable
-fun NowActiveIdentity(state: NowActiveBarState, actions: NowActiveBarActions, modifier: Modifier = Modifier) {
+internal fun NowActiveIdentity(state: NowActiveBarState, actions: NowActiveBarActions, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
@@ -151,7 +154,7 @@ private fun AgentStatusLine(state: NowActiveBarState) {
  * while a run is live).
  */
 @Composable
-fun NowActiveRunControls(state: NowActiveBarState, actions: NowActiveBarActions, modifier: Modifier = Modifier) {
+internal fun NowActiveRunControls(state: NowActiveBarState, actions: NowActiveBarActions, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -160,8 +163,10 @@ fun NowActiveRunControls(state: NowActiveBarState, actions: NowActiveBarActions,
         state.backgroundWorkAgentName?.let { name ->
             BackgroundWorkChip(agentName = name, onClick = actions.onJumpToBackgroundWork)
         }
-        if (state.status.isLiveRun) {
-            StopRunButton(stopping = state.status == NowActiveStatus.Stopping, onClick = actions.onStopRun)
+        when (val stop = actions.stop) {
+            ChatStop.Hidden -> Unit
+            ChatStop.Stopping -> StopRunButton(stopping = true, onClick = {})
+            is ChatStop.Offered -> StopRunButton(stopping = false, onClick = stop::press)
         }
     }
 }
@@ -171,10 +176,11 @@ private fun StopRunButton(stopping: Boolean, onClick: () -> Unit) {
     LettaIconButton(
         icon = LettaButtonIcon(
             imageVector = Icons.Outlined.StopCircle,
-            contentDescription = if (stopping) "Stopping run — click again to force stop" else "Stop run",
+            contentDescription = if (stopping) "Stopping run" else "Stop run",
             glyph = LettaIconStyle(tint = MaterialTheme.colorScheme.error),
         ),
         onClick = onClick,
+        enabled = !stopping,
         modifier = Modifier.testTag(NowActiveBarTags.STOP),
     )
 }
@@ -185,6 +191,10 @@ private fun statusColor(status: NowActiveStatus): Color =
 
 @Composable
 private fun StatusDot(status: NowActiveStatus) {
+    if (!decorationMoves()) {
+        LettaStatusDot(if (status == NowActiveStatus.Error) LettaStatusTone.Error else LettaStatusTone.Running)
+        return
+    }
     val transition = rememberInfiniteTransition(label = "nowActiveDot")
     val alpha by transition.animateFloat(
         initialValue = 0.35f,

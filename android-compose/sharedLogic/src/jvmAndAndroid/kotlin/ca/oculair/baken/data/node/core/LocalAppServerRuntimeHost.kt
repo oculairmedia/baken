@@ -57,19 +57,23 @@ interface RuntimeTurnControl {
  * is not the directory the App Server runs on ([launchBackendDir]), since the core would then export
  * a tree the runtime does not write (runtime-host-v1 RH-1).
  */
-class LocalAppServerRuntimeHost(
+internal class LocalAppServerRuntimeHost(
     private val appServer: LocalAppServerHost,
     private val runtimeInfo: () -> RuntimeInfo,
     private val launchBackendDir: () -> File,
     private val turns: RuntimeTurnControl = RuntimeTurnControl.Untracked,
     private val cron: CronPlacementFence? = null,
 ) : RuntimeHost {
+    internal var deferred = false
     private val leases = ConcurrentHashMap<String, LocalAppServerLease>()
 
     override fun info(): RuntimeInfo = runtimeInfo()
 
     override suspend fun start(spec: AgentRuntimeSpec): String = hostCall {
         if (appServer.runningLaunch?.backendDir == null) requireLaunchBackend(spec, launchBackendDir())
+        // The actor awaits start before publishing the active gate. Joined activation must not
+        // spawn here. No server endpoint exists until the placement subscriber launches a child.
+        if (deferred) return@hostCall ""
         val lease = appServer.acquireChecked { actual -> requireLaunchBackend(spec, File(actual)) }
         leases.put(spec.agentId, lease)?.close()
         lease.serverUrl

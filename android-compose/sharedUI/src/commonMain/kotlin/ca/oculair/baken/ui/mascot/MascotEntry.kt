@@ -124,7 +124,7 @@ abstract class MascotEntry internal constructor(
     fun apply(presence: AgentPresence) = presenceSignals.apply(director, presence)
 
     /** What the live surface knows about the platform (reduced motion, a pointer in the window). */
-    fun setPlatformFacts(facts: MascotPlatformFacts) = presenceSignals.setPlatform(director, facts)
+    internal fun setPlatformFacts(facts: MascotPlatformFacts) = presenceSignals.setPlatform(director, facts)
 
     /** The composer's running keystroke count, for how intently the mascot listens. */
     fun setKeystrokes(total: Int) = director.setKeystrokes(total)
