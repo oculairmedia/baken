@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -166,11 +167,21 @@ class TimelineChatSessionPort(
 ) : ChatSessionPort {
     private val presenter = ChatTimelinePresenter()
     private val memory = options.memory ?: MutableStateFlow(ChatSessionState())
-    private val initial = memory.value.switchDraft(target.conversationId, target.agentId).also { memory.value = it }
-    private val draft = MutableStateFlow(TimelineComposerDraft(initial.composer))
+    private val draft = MutableStateFlow(TimelineComposerDraft(memory.value.forTarget().composer))
+
+    // Opening a port is only a preview. Claim the field atomically on edit or send.
+    private fun ChatSessionState.forTarget() = switchDraft(target.conversationId, target.agentId)
 
     private fun rememberDraft() {
-        memory.update { if (it.draftKey == initial.draftKey) it.copy(composer = draft.value.state) else it }
+        val state = draft.value.state
+        memory.update { it.forTarget().copy(composer = state) }
+    }
+
+    private fun restoreDraft(send: TimelineSend) {
+        val failed = ChatComposerPolicy.restoreAfterSendFailure(send.text, send.attachments)
+        val origin = ca.oculair.baken.data.chat.drafts.DraftKey(target.agentId, target.conversationId)
+        val restored = memory.updateAndGet { it.recoverDraft(origin, failed) }
+        draft.update { it.copy(state = restored.forTarget().composer) }
     }
 
     /** Mirrors [draft]'s text to the host; null when the owner keeps no drafts there. */
@@ -344,9 +355,8 @@ class TimelineChatSessionPort(
         val gate = sendGate()
         if (gate.blocked) return
         val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return
-        if (memory.value.draftKey != initial.draftKey) return
-        memory.update { it.takeDraft() }
-        draft.value = TimelineComposerDraft(memory.value.composer)
+        val next = memory.updateAndGet { it.forTarget().takeDraft() }
+        draft.value = TimelineComposerDraft(next.composer)
         val onDelivered = draftClearOnDelivery()
         launchSend(TimelineSend(sendDraft.text, sendDraft.attachments), queued = gate.runInFlight, onDelivered = onDelivered)
     }
@@ -381,12 +391,7 @@ class TimelineChatSessionPort(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                if (onDelivered != null) {
-                    val failed = ChatComposerPolicy.restoreAfterSendFailure(send.text, send.attachments)
-                    memory.update { it.recoverDraft(initial.draftKey, failed) }
-                    val current = memory.value
-                    if (current.draftKey == initial.draftKey) draft.update { it.copy(state = current.composer) }
-                }
+                onDelivered?.let { restoreDraft(send) }
                 run.update { it.copy(error = failure.message ?: SEND_FAILED) }
             }
         }

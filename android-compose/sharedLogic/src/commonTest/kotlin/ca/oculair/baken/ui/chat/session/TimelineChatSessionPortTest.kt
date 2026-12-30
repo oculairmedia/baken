@@ -46,6 +46,25 @@ class TimelineChatSessionPortTest {
     private val target = TimelineChatTarget(agentId = "agent-1", agentName = "Nora", conversationId = "conv-1")
 
     @Test
+    fun previewingOtherPortsDoesNotStealTheActiveDraft() = runTest {
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val options = TimelineChatSessionOptions(memory = memory)
+        fun open(id: String) = TimelineChatSessionPort(
+            FakeTimelineChatSession(), target.copy(conversationId = id), backgroundScope, options,
+        )
+        val active = open("a")
+        active.actions.updateComposerText("first")
+        val before = memory.value
+        val other = open("b")
+        open("c")
+        assertEquals(before, memory.value)
+        active.actions.updateComposerText("second")
+        other.actions.updateComposerText("other")
+        assertEquals("second", open("a").composer.value.text)
+        assertEquals("other", open("b").composer.value.text)
+    }
+
+    @Test
     fun loadsTheConversationAndNamesItsAgent() = runTest {
         val session = FakeTimelineChatSession()
         val port = port(session)
