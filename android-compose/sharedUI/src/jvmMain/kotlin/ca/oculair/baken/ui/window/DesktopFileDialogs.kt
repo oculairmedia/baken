@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.Properties
+import org.freedesktop.dbus.types.UInt32
 
 /** Desktop file dialogs with cancellation represented by an empty selection. */
 interface DesktopFileDialogs {
@@ -71,7 +72,7 @@ private class FileKitDesktopFileDialogs(
 private suspend fun requireFileChooserPortal() = withContext(Dispatchers.IO) {
     DBusConnectionBuilder.forSessionBus().build().use { bus ->
         val portal = bus.getRemoteObject("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", Properties::class.java)
-        portal.Get<Any>("org.freedesktop.portal.FileChooser", "version")
+        portal.Get<UInt32>("org.freedesktop.portal.FileChooser", "version")
     }
 }
 
