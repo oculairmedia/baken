@@ -158,7 +158,9 @@ class TimelineScrollToLatestUiTest {
         }.filterNotNull()
         mainClock.autoAdvance = true
         waitForIdle()
-        runOnIdle { assertTrue(listState.atNewestEdge(), "landed at ${listState.firstVisibleItemIndex}/${listState.firstVisibleItemScrollOffset}") }
+        runOnIdle {
+            assertTrue(listState.atNewestEdge(), "landed at ${listState.firstVisibleItemIndex}/${listState.firstVisibleItemScrollOffset}")
+        }
         val restingTop = assertNotNull(newestRowTop())
         assertTrue(newestTops.min() < restingTop - 1f, "the rows spring a little past the newest edge, then settle back")
         assertEquals(restingTop, newestTops.last(), "the springback is over within the glide")

@@ -45,7 +45,8 @@ class TouchpadScrollTest(private val run: Int) {
             assertTrue(!direct.containsMatchIn(text), file.name)
             lazy.findAll(text).forEach { call ->
                 val args = text.substring(call.range.last + 1).trimStart()
-                assertTrue((file.name == "HomePinnedGrid.kt" && args.contains("userScrollEnabled = false")) || file.name == "LettaImageCarousel.kt", file.name)
+                val staticGrid = file.name == "HomePinnedGrid.kt" && args.contains("userScrollEnabled = false")
+                assertTrue(staticGrid || file.name == "LettaImageCarousel.kt", file.name)
             }
         }
     }
