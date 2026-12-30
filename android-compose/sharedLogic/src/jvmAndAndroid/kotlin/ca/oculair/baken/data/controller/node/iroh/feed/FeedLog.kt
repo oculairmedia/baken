@@ -78,6 +78,14 @@ internal class FeedEntry(
 
 /** What the host knows of one turn of a journal. */
 internal class FeedTurn {
+    fun duplicate() = FeedTurn().also {
+        it.opened = opened
+        it.closed = closed
+        it.terminalObserved = terminalObserved
+        it.initiatorMissed = initiatorMissed
+        it.delivered = delivered
+    }
+
     /** Its `turn_open` entry was written. */
     var opened: Boolean = false
 
@@ -102,6 +110,11 @@ internal class FeedLog(val key: JournalKey, val file: Path?) {
     /** The file ended in a partial line (a write the process died in); a rewrite makes it appendable again. */
     var tornTail: Boolean = false
 
+    val holderMarks = linkedMapOf<String, Long>()
+    val holderTurns = linkedSetOf<JournalTurn>()
+
+    var fallbackEchoIds: Map<String, Int>? = null
+    val echoIds = mutableMapOf<String, Int>()
     val entries = ArrayDeque<FeedEntry>()
     val turns = LinkedHashMap<JournalTurn, FeedTurn>()
 
@@ -143,6 +156,7 @@ internal class FeedLog(val key: JournalKey, val file: Path?) {
     fun tail(): FeedEntry? = entries.lastOrNull()
 
     fun add(entry: FeedEntry) {
+        entry.payload?.let { echoId(it, entry.turn) }?.let { id -> echoIds[id] = (echoIds[id] ?: 0) + 1 }
         entries.addLast(entry)
         bytes += entry.bytes
     }
@@ -150,6 +164,7 @@ internal class FeedLog(val key: JournalKey, val file: Path?) {
     /** Replaces the tail entry with [entry]; the replaced one is garbage when it was already written. */
     fun replaceTail(entry: FeedEntry) {
         val old = entries.removeLast()
+        removeEcho(old)
         bytes -= old.bytes
         if (old.persisted) garbageBytes += old.bytes
         add(entry)
@@ -174,9 +189,16 @@ internal class FeedLog(val key: JournalKey, val file: Path?) {
         turns.entries.removeAll { (turn, state) -> state.closed && turn !in held }
     }
 
+    private fun removeEcho(entry: FeedEntry) {
+        val id = entry.payload?.let { echoId(it, entry.turn) } ?: return
+        val count = echoIds.getValue(id)
+        if (count == 1) echoIds.remove(id) else echoIds[id] = count - 1
+    }
+
     /** Drops the oldest entry whatever its turn: the hard bound on a single enormous turn. */
     fun dropFront() {
         val dropped = entries.removeFirst()
+        removeEcho(dropped)
         bytes -= dropped.bytes
         if (dropped.persisted) garbageBytes += dropped.bytes
         baseSeq = dropped.seq

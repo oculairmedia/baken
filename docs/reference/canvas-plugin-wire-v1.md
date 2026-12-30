@@ -191,3 +191,12 @@ refusal carries `data.reason` and is counted per plugin.
   (`content_type` or `asset_quota`). The day's usage is kept beside the registry
   (`asset-quota.json`), so a host restart does not reset it.
 - `host.readElements` is refused with `-32006` (`canvas:read`): contract v1 grants no reads.
+
+## App pages v1 (manifest v1 extension)
+
+[Shared example](../../android-compose/sharedLogic/src/commonTest/resources/canvas/plugin/v1/app-page-v1.json). A manifest may omit `runtime` only with
+nonempty pages, no element kinds or actions and only `ui:pages` capability.
+No driver starts. Optional `app` names one declared `page`, a `title` and an
+`icon` name. Resolve the enabled version as an immutable document, using the
+same page CSP and isolated origin without a canvas bridge. Updates affect
+subsequent opens; never mix versions within one document.

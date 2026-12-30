@@ -5795,6 +5795,13 @@ abstract interface <#A: kotlin/Any?> ca.oculair.baken.data.document/DocumentSnap
         abstract fun <get-updatedAtEpochMs>(): kotlin/Long // ca.oculair.baken.data.document/DocumentSnapshot.updatedAtEpochMs.<get-updatedAtEpochMs>|<get-updatedAtEpochMs>(){}[0]
 }
 
+abstract interface <#A: kotlin/Any?> ca.oculair.baken.data.plugin.catalog.actions/InstalledPluginActions { // ca.oculair.baken.data.plugin.catalog.actions/InstalledPluginActions|null[0]
+    open fun askRemove(#A?) // ca.oculair.baken.data.plugin.catalog.actions/InstalledPluginActions.askRemove|askRemove(1:0?){}[0]
+    open fun confirmRemove() // ca.oculair.baken.data.plugin.catalog.actions/InstalledPluginActions.confirmRemove|confirmRemove(){}[0]
+    open fun setEnabled(#A, kotlin/Boolean) // ca.oculair.baken.data.plugin.catalog.actions/InstalledPluginActions.setEnabled|setEnabled(1:0;kotlin.Boolean){}[0]
+    open fun undo(#A) // ca.oculair.baken.data.plugin.catalog.actions/InstalledPluginActions.undo|undo(1:0){}[0]
+}
+
 abstract interface <#A: out ca.oculair.baken.data.session/SessionRepositoryGraph> ca.oculair.baken.data.session/SessionRepositoryGraphFactory { // ca.oculair.baken.data.session/SessionRepositoryGraphFactory|null[0]
     abstract fun create(): #A // ca.oculair.baken.data.session/SessionRepositoryGraphFactory.create|create(){}[0]
 }
@@ -6044,20 +6051,6 @@ abstract interface ca.oculair.baken.data.chat.branch/CatalogLineageLink { // ca.
 
 abstract interface ca.oculair.baken.data.chat.branch/ConversationForkGateway { // ca.oculair.baken.data.chat.branch/ConversationForkGateway|null[0]
     abstract suspend fun forkConversation(ca.oculair.baken.data.chat.branch/ConversationForkRequest): ca.oculair.baken.data.model/Conversation // ca.oculair.baken.data.chat.branch/ConversationForkGateway.forkConversation|forkConversation(ca.oculair.baken.data.chat.branch.ConversationForkRequest){}[0]
-}
-
-abstract interface ca.oculair.baken.data.chat.branch/ConversationHolder { // ca.oculair.baken.data.chat.branch/ConversationHolder|null[0]
-    abstract val state // ca.oculair.baken.data.chat.branch/ConversationHolder.state|{}state[0]
-        abstract fun <get-state>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.branch/HolderPrompt?> // ca.oculair.baken.data.chat.branch/ConversationHolder.state.<get-state>|<get-state>(){}[0]
-
-    abstract fun detach() // ca.oculair.baken.data.chat.branch/ConversationHolder.detach|detach(){}[0]
-    abstract fun select(kotlin/String) // ca.oculair.baken.data.chat.branch/ConversationHolder.select|select(kotlin.String){}[0]
-    abstract fun send(kotlin/String, kotlin/Function0<kotlin/Unit>) // ca.oculair.baken.data.chat.branch/ConversationHolder.send|send(kotlin.String;kotlin.Function0<kotlin.Unit>){}[0]
-    open suspend fun awaitQueueAttachment(kotlin/String): kotlin/String? // ca.oculair.baken.data.chat.branch/ConversationHolder.awaitQueueAttachment|awaitQueueAttachment(kotlin.String){}[0]
-}
-
-abstract interface ca.oculair.baken.data.chat.branch/ConversationHolderSource { // ca.oculair.baken.data.chat.branch/ConversationHolderSource|null[0]
-    abstract fun holder(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.model/ConversationId, kotlinx.coroutines/CoroutineScope): ca.oculair.baken.data.chat.branch/ConversationHolder? // ca.oculair.baken.data.chat.branch/ConversationHolderSource.holder|holder(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.model.ConversationId;kotlinx.coroutines.CoroutineScope){}[0]
 }
 
 abstract interface ca.oculair.baken.data.chat.conversations/ConversationListHost { // ca.oculair.baken.data.chat.conversations/ConversationListHost|null[0]
@@ -6795,21 +6788,19 @@ abstract interface ca.oculair.baken.data.plugin.catalog/PluginCatalog { // ca.oc
     abstract suspend fun health(ca.oculair.baken.data.model/PluginId): ca.oculair.baken.data.plugin.catalog/PluginCatalogResult<ca.oculair.baken.data.plugin/PluginHealth> // ca.oculair.baken.data.plugin.catalog/PluginCatalog.health|health(ca.oculair.baken.data.model.PluginId){}[0]
     abstract suspend fun install(kotlin/ByteArray, kotlin/String): ca.oculair.baken.data.plugin.catalog/PluginCatalogResult<ca.oculair.baken.data.plugin.catalog/PluginInstallRequest> // ca.oculair.baken.data.plugin.catalog/PluginCatalog.install|install(kotlin.ByteArray;kotlin.String){}[0]
     abstract suspend fun remove(ca.oculair.baken.data.model/PluginId): ca.oculair.baken.data.plugin.catalog/PluginCatalogResult<kotlin/Unit> // ca.oculair.baken.data.plugin.catalog/PluginCatalog.remove|remove(ca.oculair.baken.data.model.PluginId){}[0]
+    open suspend fun undo(ca.oculair.baken.data.model/PluginId): ca.oculair.baken.data.plugin.catalog/PluginCatalogResult<kotlin/Unit> // ca.oculair.baken.data.plugin.catalog/PluginCatalog.undo|undo(ca.oculair.baken.data.model.PluginId){}[0]
 }
 
-abstract interface ca.oculair.baken.data.plugin.catalog/PluginsPageActions { // ca.oculair.baken.data.plugin.catalog/PluginsPageActions|null[0]
+abstract interface ca.oculair.baken.data.plugin.catalog/PluginsPageActions : ca.oculair.baken.data.plugin.catalog.actions/InstalledPluginActions<ca.oculair.baken.data.model/PluginId> { // ca.oculair.baken.data.plugin.catalog/PluginsPageActions|null[0]
     open fun askDisableAll(kotlin/Boolean) // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.askDisableAll|askDisableAll(kotlin.Boolean){}[0]
-    open fun askRemove(ca.oculair.baken.data.model/PluginId?) // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.askRemove|askRemove(ca.oculair.baken.data.model.PluginId?){}[0]
     open fun cancelConsent() // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.cancelConsent|cancelConsent(){}[0]
     open fun checkHealth(ca.oculair.baken.data.model/PluginId) // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.checkHealth|checkHealth(ca.oculair.baken.data.model.PluginId){}[0]
     open fun confirmDisableAll() // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.confirmDisableAll|confirmDisableAll(){}[0]
-    open fun confirmRemove() // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.confirmRemove|confirmRemove(){}[0]
     open fun decide(ca.oculair.baken.data.plugin.catalog/PluginConsentItem, kotlin/Boolean) // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.decide|decide(ca.oculair.baken.data.plugin.catalog.PluginConsentItem;kotlin.Boolean){}[0]
     open fun discardPicked() // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.discardPicked|discardPicked(){}[0]
     open fun dismissError() // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.dismissError|dismissError(){}[0]
     open fun installConsented() // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.installConsented|installConsented(){}[0]
     open fun pick(ca.oculair.baken.data.plugin.catalog/PluginPackageFile) // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.pick|pick(ca.oculair.baken.data.plugin.catalog.PluginPackageFile){}[0]
-    open fun setEnabled(ca.oculair.baken.data.model/PluginId, kotlin/Boolean) // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.setEnabled|setEnabled(ca.oculair.baken.data.model.PluginId;kotlin.Boolean){}[0]
     open fun setLiveViews(kotlin/Boolean) // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.setLiveViews|setLiveViews(kotlin.Boolean){}[0]
     open fun uploadPicked() // ca.oculair.baken.data.plugin.catalog/PluginsPageActions.uploadPicked|uploadPicked(){}[0]
 }
@@ -7516,7 +7507,7 @@ abstract interface ca.oculair.baken.data.search/MessageSearchSource { // ca.ocul
     abstract val capabilities // ca.oculair.baken.data.search/MessageSearchSource.capabilities|{}capabilities[0]
         abstract fun <get-capabilities>(): ca.oculair.baken.data.search/MessageSearchCapabilities // ca.oculair.baken.data.search/MessageSearchSource.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
 
-    abstract suspend fun search(ca.oculair.baken.data.search/MessageSearchQuery): kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> // ca.oculair.baken.data.search/MessageSearchSource.search|search(ca.oculair.baken.data.search.MessageSearchQuery){}[0]
+    abstract suspend fun search(ca.oculair.baken.data.search/MessageSearchQuery): ca.oculair.baken.data.search/RecentResult // ca.oculair.baken.data.search/MessageSearchSource.search|search(ca.oculair.baken.data.search.MessageSearchQuery){}[0]
 }
 
 abstract interface ca.oculair.baken.data.secrets.client/SecretRequestClient { // ca.oculair.baken.data.secrets.client/SecretRequestClient|null[0]
@@ -15733,7 +15724,7 @@ sealed interface ca.oculair.baken.data.plugin/PluginRuntime { // ca.oculair.bake
     }
 
     final object Companion : kotlinx.serialization.internal/SerializerFactory { // ca.oculair.baken.data.plugin/PluginRuntime.Companion|null[0]
-        final fun kindOf(ca.oculair.baken.data.plugin/PluginRuntime): kotlin/String // ca.oculair.baken.data.plugin/PluginRuntime.Companion.kindOf|kindOf(ca.oculair.baken.data.plugin.PluginRuntime){}[0]
+        final fun kindOf(ca.oculair.baken.data.plugin/PluginRuntime?): kotlin/String // ca.oculair.baken.data.plugin/PluginRuntime.Companion.kindOf|kindOf(ca.oculair.baken.data.plugin.PluginRuntime?){}[0]
         final fun serializer(): kotlinx.serialization/KSerializer<ca.oculair.baken.data.plugin/PluginRuntime> // ca.oculair.baken.data.plugin/PluginRuntime.Companion.serializer|serializer(){}[0]
         final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // ca.oculair.baken.data.plugin/PluginRuntime.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
     }
@@ -33771,21 +33762,6 @@ final class ca.oculair.baken.data.chat.branch/EditBranch { // ca.oculair.baken.d
     final fun toString(): kotlin/String // ca.oculair.baken.data.chat.branch/EditBranch.toString|toString(){}[0]
 }
 
-final class ca.oculair.baken.data.chat.branch/HolderPrompt { // ca.oculair.baken.data.chat.branch/HolderPrompt|null[0]
-    constructor <init>(kotlin.collections/List<kotlin/String>, kotlin/String? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...) // ca.oculair.baken.data.chat.branch/HolderPrompt.<init>|<init>(kotlin.collections.List<kotlin.String>;kotlin.String?;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
-
-    final val busy // ca.oculair.baken.data.chat.branch/HolderPrompt.busy|{}busy[0]
-        final fun <get-busy>(): kotlin/Boolean // ca.oculair.baken.data.chat.branch/HolderPrompt.busy.<get-busy>|<get-busy>(){}[0]
-    final val endpoints // ca.oculair.baken.data.chat.branch/HolderPrompt.endpoints|{}endpoints[0]
-        final fun <get-endpoints>(): kotlin.collections/List<kotlin/String> // ca.oculair.baken.data.chat.branch/HolderPrompt.endpoints.<get-endpoints>|<get-endpoints>(){}[0]
-    final val error // ca.oculair.baken.data.chat.branch/HolderPrompt.error|{}error[0]
-        final fun <get-error>(): kotlin/Boolean // ca.oculair.baken.data.chat.branch/HolderPrompt.error.<get-error>|<get-error>(){}[0]
-    final val refusedDraft // ca.oculair.baken.data.chat.branch/HolderPrompt.refusedDraft|{}refusedDraft[0]
-        final fun <get-refusedDraft>(): kotlin/String? // ca.oculair.baken.data.chat.branch/HolderPrompt.refusedDraft.<get-refusedDraft>|<get-refusedDraft>(){}[0]
-    final val selected // ca.oculair.baken.data.chat.branch/HolderPrompt.selected|{}selected[0]
-        final fun <get-selected>(): kotlin/String? // ca.oculair.baken.data.chat.branch/HolderPrompt.selected.<get-selected>|<get-selected>(){}[0]
-}
-
 final class ca.oculair.baken.data.chat.branch/LineageBranch { // ca.oculair.baken.data.chat.branch/LineageBranch|null[0]
     constructor <init>(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.catalog.lineage/LineageKind, ca.oculair.baken.data.model/MessageId? = ...) // ca.oculair.baken.data.chat.branch/LineageBranch.<init>|<init>(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.catalog.lineage.LineageKind;ca.oculair.baken.data.model.MessageId?){}[0]
 
@@ -47363,7 +47339,7 @@ final class ca.oculair.baken.data.node.control/ExecutionPicker { // ca.oculair.b
 }
 
 final class ca.oculair.baken.data.node.control/ExecutionPickerInput { // ca.oculair.baken.data.node.control/ExecutionPickerInput|null[0]
-    constructor <init>(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.membership/ConstellationRoster?, ca.oculair.baken.data.node.placement/AgentPlacement?, ca.oculair.baken.data.node.control/MoveTargets? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // ca.oculair.baken.data.node.control/ExecutionPickerInput.<init>|<init>(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.membership.ConstellationRoster?;ca.oculair.baken.data.node.placement.AgentPlacement?;ca.oculair.baken.data.node.control.MoveTargets?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
+    constructor <init>(ca.oculair.baken.data.model/AgentId, ca.oculair.baken.data.node.membership/ConstellationRoster?, ca.oculair.baken.data.node.placement/AgentPlacement?, ca.oculair.baken.data.node.control/MoveTargets? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...) // ca.oculair.baken.data.node.control/ExecutionPickerInput.<init>|<init>(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.membership.ConstellationRoster?;ca.oculair.baken.data.node.placement.AgentPlacement?;ca.oculair.baken.data.node.control.MoveTargets?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
 
     final val agent // ca.oculair.baken.data.node.control/ExecutionPickerInput.agent|{}agent[0]
         final fun <get-agent>(): ca.oculair.baken.data.model/AgentId // ca.oculair.baken.data.node.control/ExecutionPickerInput.agent.<get-agent>|<get-agent>(){}[0]
@@ -47379,6 +47355,8 @@ final class ca.oculair.baken.data.node.control/ExecutionPickerInput { // ca.ocul
         final fun <get-placement>(): ca.oculair.baken.data.node.placement/AgentPlacement? // ca.oculair.baken.data.node.control/ExecutionPickerInput.placement.<get-placement>|<get-placement>(){}[0]
     final val placementUnknown // ca.oculair.baken.data.node.control/ExecutionPickerInput.placementUnknown|{}placementUnknown[0]
         final fun <get-placementUnknown>(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.placementUnknown.<get-placementUnknown>|<get-placementUnknown>(){}[0]
+    final val returnUnavailable // ca.oculair.baken.data.node.control/ExecutionPickerInput.returnUnavailable|{}returnUnavailable[0]
+        final fun <get-returnUnavailable>(): kotlin/String? // ca.oculair.baken.data.node.control/ExecutionPickerInput.returnUnavailable.<get-returnUnavailable>|<get-returnUnavailable>(){}[0]
     final val roster // ca.oculair.baken.data.node.control/ExecutionPickerInput.roster|{}roster[0]
         final fun <get-roster>(): ca.oculair.baken.data.node.membership/ConstellationRoster? // ca.oculair.baken.data.node.control/ExecutionPickerInput.roster.<get-roster>|<get-roster>(){}[0]
 
@@ -47390,7 +47368,8 @@ final class ca.oculair.baken.data.node.control/ExecutionPickerInput { // ca.ocul
     final fun component6(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.component6|component6(){}[0]
     final fun component7(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.component7|component7(){}[0]
     final fun component8(): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.component8|component8(){}[0]
-    final fun copy(ca.oculair.baken.data.model/AgentId = ..., ca.oculair.baken.data.node.membership/ConstellationRoster? = ..., ca.oculair.baken.data.node.placement/AgentPlacement? = ..., ca.oculair.baken.data.node.control/MoveTargets? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): ca.oculair.baken.data.node.control/ExecutionPickerInput // ca.oculair.baken.data.node.control/ExecutionPickerInput.copy|copy(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.membership.ConstellationRoster?;ca.oculair.baken.data.node.placement.AgentPlacement?;ca.oculair.baken.data.node.control.MoveTargets?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
+    final fun component9(): kotlin/String? // ca.oculair.baken.data.node.control/ExecutionPickerInput.component9|component9(){}[0]
+    final fun copy(ca.oculair.baken.data.model/AgentId = ..., ca.oculair.baken.data.node.membership/ConstellationRoster? = ..., ca.oculair.baken.data.node.placement/AgentPlacement? = ..., ca.oculair.baken.data.node.control/MoveTargets? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/String? = ...): ca.oculair.baken.data.node.control/ExecutionPickerInput // ca.oculair.baken.data.node.control/ExecutionPickerInput.copy|copy(ca.oculair.baken.data.model.AgentId;ca.oculair.baken.data.node.membership.ConstellationRoster?;ca.oculair.baken.data.node.placement.AgentPlacement?;ca.oculair.baken.data.node.control.MoveTargets?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.String?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.node.control/ExecutionPickerInput.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.node.control/ExecutionPickerInput.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.node.control/ExecutionPickerInput.toString|toString(){}[0]
@@ -49515,6 +49494,78 @@ final class ca.oculair.baken.data.platform/HeapPressureGate { // ca.oculair.bake
     final fun offer(kotlin/Long, kotlin/Long): ca.oculair.baken.data.platform/MemoryPressureLevel? // ca.oculair.baken.data.platform/HeapPressureGate.offer|offer(kotlin.Long;kotlin.Long){}[0]
 }
 
+final class ca.oculair.baken.data.plugin.app/AppChange { // ca.oculair.baken.data.plugin.app/AppChange|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/Long, kotlin/String, kotlin.collections/List<kotlin/String>) // ca.oculair.baken.data.plugin.app/AppChange.<init>|<init>(kotlin.String;kotlin.String;kotlin.Long;kotlin.String;kotlin.collections.List<kotlin.String>){}[0]
+
+    final val action // ca.oculair.baken.data.plugin.app/AppChange.action|{}action[0]
+        final fun <get-action>(): kotlin/String // ca.oculair.baken.data.plugin.app/AppChange.action.<get-action>|<get-action>(){}[0]
+    final val agent // ca.oculair.baken.data.plugin.app/AppChange.agent|{}agent[0]
+        final fun <get-agent>(): kotlin/String // ca.oculair.baken.data.plugin.app/AppChange.agent.<get-agent>|<get-agent>(){}[0]
+    final val permissions // ca.oculair.baken.data.plugin.app/AppChange.permissions|{}permissions[0]
+        final fun <get-permissions>(): kotlin.collections/List<kotlin/String> // ca.oculair.baken.data.plugin.app/AppChange.permissions.<get-permissions>|<get-permissions>(){}[0]
+    final val sha256 // ca.oculair.baken.data.plugin.app/AppChange.sha256|{}sha256[0]
+        final fun <get-sha256>(): kotlin/String // ca.oculair.baken.data.plugin.app/AppChange.sha256.<get-sha256>|<get-sha256>(){}[0]
+    final val timeMs // ca.oculair.baken.data.plugin.app/AppChange.timeMs|{}timeMs[0]
+        final fun <get-timeMs>(): kotlin/Long // ca.oculair.baken.data.plugin.app/AppChange.timeMs.<get-timeMs>|<get-timeMs>(){}[0]
+
+    final fun component1(): kotlin/String // ca.oculair.baken.data.plugin.app/AppChange.component1|component1(){}[0]
+    final fun component2(): kotlin/String // ca.oculair.baken.data.plugin.app/AppChange.component2|component2(){}[0]
+    final fun component3(): kotlin/Long // ca.oculair.baken.data.plugin.app/AppChange.component3|component3(){}[0]
+    final fun component4(): kotlin/String // ca.oculair.baken.data.plugin.app/AppChange.component4|component4(){}[0]
+    final fun component5(): kotlin.collections/List<kotlin/String> // ca.oculair.baken.data.plugin.app/AppChange.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Long = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ...): ca.oculair.baken.data.plugin.app/AppChange // ca.oculair.baken.data.plugin.app/AppChange.copy|copy(kotlin.String;kotlin.String;kotlin.Long;kotlin.String;kotlin.collections.List<kotlin.String>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.plugin.app/AppChange.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.plugin.app/AppChange.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.plugin.app/AppChange.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<ca.oculair.baken.data.plugin.app/AppChange> { // ca.oculair.baken.data.plugin.app/AppChange.$serializer|null[0]
+        final val descriptor // ca.oculair.baken.data.plugin.app/AppChange.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // ca.oculair.baken.data.plugin.app/AppChange.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // ca.oculair.baken.data.plugin.app/AppChange.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): ca.oculair.baken.data.plugin.app/AppChange // ca.oculair.baken.data.plugin.app/AppChange.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, ca.oculair.baken.data.plugin.app/AppChange) // ca.oculair.baken.data.plugin.app/AppChange.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;ca.oculair.baken.data.plugin.app.AppChange){}[0]
+    }
+
+    final object Companion { // ca.oculair.baken.data.plugin.app/AppChange.Companion|null[0]
+        final val $childSerializers // ca.oculair.baken.data.plugin.app/AppChange.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<ca.oculair.baken.data.plugin.app/AppChange> // ca.oculair.baken.data.plugin.app/AppChange.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class ca.oculair.baken.data.plugin.app/PluginApp { // ca.oculair.baken.data.plugin.app/PluginApp|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String) // ca.oculair.baken.data.plugin.app/PluginApp.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
+
+    final val icon // ca.oculair.baken.data.plugin.app/PluginApp.icon|{}icon[0]
+        final fun <get-icon>(): kotlin/String // ca.oculair.baken.data.plugin.app/PluginApp.icon.<get-icon>|<get-icon>(){}[0]
+    final val page // ca.oculair.baken.data.plugin.app/PluginApp.page|{}page[0]
+        final fun <get-page>(): kotlin/String // ca.oculair.baken.data.plugin.app/PluginApp.page.<get-page>|<get-page>(){}[0]
+    final val title // ca.oculair.baken.data.plugin.app/PluginApp.title|{}title[0]
+        final fun <get-title>(): kotlin/String // ca.oculair.baken.data.plugin.app/PluginApp.title.<get-title>|<get-title>(){}[0]
+
+    final fun component1(): kotlin/String // ca.oculair.baken.data.plugin.app/PluginApp.component1|component1(){}[0]
+    final fun component2(): kotlin/String // ca.oculair.baken.data.plugin.app/PluginApp.component2|component2(){}[0]
+    final fun component3(): kotlin/String // ca.oculair.baken.data.plugin.app/PluginApp.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): ca.oculair.baken.data.plugin.app/PluginApp // ca.oculair.baken.data.plugin.app/PluginApp.copy|copy(kotlin.String;kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.plugin.app/PluginApp.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.plugin.app/PluginApp.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.plugin.app/PluginApp.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<ca.oculair.baken.data.plugin.app/PluginApp> { // ca.oculair.baken.data.plugin.app/PluginApp.$serializer|null[0]
+        final val descriptor // ca.oculair.baken.data.plugin.app/PluginApp.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // ca.oculair.baken.data.plugin.app/PluginApp.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // ca.oculair.baken.data.plugin.app/PluginApp.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): ca.oculair.baken.data.plugin.app/PluginApp // ca.oculair.baken.data.plugin.app/PluginApp.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, ca.oculair.baken.data.plugin.app/PluginApp) // ca.oculair.baken.data.plugin.app/PluginApp.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;ca.oculair.baken.data.plugin.app.PluginApp){}[0]
+    }
+
+    final object Companion { // ca.oculair.baken.data.plugin.app/PluginApp.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<ca.oculair.baken.data.plugin.app/PluginApp> // ca.oculair.baken.data.plugin.app/PluginApp.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final class ca.oculair.baken.data.plugin.catalog/PickedPluginPackage { // ca.oculair.baken.data.plugin.catalog/PickedPluginPackage|null[0]
     constructor <init>(kotlin/String, kotlin/Int, kotlin/String) // ca.oculair.baken.data.plugin.catalog/PickedPluginPackage.<init>|<init>(kotlin.String;kotlin.Int;kotlin.String){}[0]
 
@@ -49725,8 +49776,10 @@ final class ca.oculair.baken.data.plugin.catalog/PluginRequestWire { // ca.ocula
 }
 
 final class ca.oculair.baken.data.plugin.catalog/PluginSummary { // ca.oculair.baken.data.plugin.catalog/PluginSummary|null[0]
-    constructor <init>(ca.oculair.baken.data.model/PluginId, kotlin/String, kotlin/String, ca.oculair.baken.data.plugin/PluginState, ca.oculair.baken.data.plugin/PluginHealth = ..., kotlin/String? = ..., ca.oculair.baken.data.plugin/PluginManifest? = ...) // ca.oculair.baken.data.plugin.catalog/PluginSummary.<init>|<init>(ca.oculair.baken.data.model.PluginId;kotlin.String;kotlin.String;ca.oculair.baken.data.plugin.PluginState;ca.oculair.baken.data.plugin.PluginHealth;kotlin.String?;ca.oculair.baken.data.plugin.PluginManifest?){}[0]
+    constructor <init>(ca.oculair.baken.data.model/PluginId, kotlin/String, kotlin/String, ca.oculair.baken.data.plugin/PluginState, ca.oculair.baken.data.plugin/PluginHealth = ..., kotlin/String? = ..., ca.oculair.baken.data.plugin/PluginManifest? = ..., kotlin.collections/List<ca.oculair.baken.data.plugin.app/AppChange> = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // ca.oculair.baken.data.plugin.catalog/PluginSummary.<init>|<init>(ca.oculair.baken.data.model.PluginId;kotlin.String;kotlin.String;ca.oculair.baken.data.plugin.PluginState;ca.oculair.baken.data.plugin.PluginHealth;kotlin.String?;ca.oculair.baken.data.plugin.PluginManifest?;kotlin.collections.List<ca.oculair.baken.data.plugin.app.AppChange>;kotlin.Boolean;kotlin.Boolean){}[0]
 
+    final val changes // ca.oculair.baken.data.plugin.catalog/PluginSummary.changes|{}changes[0]
+        final fun <get-changes>(): kotlin.collections/List<ca.oculair.baken.data.plugin.app/AppChange> // ca.oculair.baken.data.plugin.catalog/PluginSummary.changes.<get-changes>|<get-changes>(){}[0]
     final val enabled // ca.oculair.baken.data.plugin.catalog/PluginSummary.enabled|{}enabled[0]
         final fun <get-enabled>(): kotlin/Boolean // ca.oculair.baken.data.plugin.catalog/PluginSummary.enabled.<get-enabled>|<get-enabled>(){}[0]
     final val faultReason // ca.oculair.baken.data.plugin.catalog/PluginSummary.faultReason|{}faultReason[0]
@@ -49741,19 +49794,26 @@ final class ca.oculair.baken.data.plugin.catalog/PluginSummary { // ca.oculair.b
         final fun <get-manifest>(): ca.oculair.baken.data.plugin/PluginManifest? // ca.oculair.baken.data.plugin.catalog/PluginSummary.manifest.<get-manifest>|<get-manifest>(){}[0]
     final val name // ca.oculair.baken.data.plugin.catalog/PluginSummary.name|{}name[0]
         final fun <get-name>(): kotlin/String // ca.oculair.baken.data.plugin.catalog/PluginSummary.name.<get-name>|<get-name>(){}[0]
+    final val needsAppConsent // ca.oculair.baken.data.plugin.catalog/PluginSummary.needsAppConsent|{}needsAppConsent[0]
+        final fun <get-needsAppConsent>(): kotlin/Boolean // ca.oculair.baken.data.plugin.catalog/PluginSummary.needsAppConsent.<get-needsAppConsent>|<get-needsAppConsent>(){}[0]
+    final val removed // ca.oculair.baken.data.plugin.catalog/PluginSummary.removed|{}removed[0]
+        final fun <get-removed>(): kotlin/Boolean // ca.oculair.baken.data.plugin.catalog/PluginSummary.removed.<get-removed>|<get-removed>(){}[0]
     final val state // ca.oculair.baken.data.plugin.catalog/PluginSummary.state|{}state[0]
         final fun <get-state>(): ca.oculair.baken.data.plugin/PluginState // ca.oculair.baken.data.plugin.catalog/PluginSummary.state.<get-state>|<get-state>(){}[0]
     final val version // ca.oculair.baken.data.plugin.catalog/PluginSummary.version|{}version[0]
         final fun <get-version>(): kotlin/String // ca.oculair.baken.data.plugin.catalog/PluginSummary.version.<get-version>|<get-version>(){}[0]
 
     final fun component1(): ca.oculair.baken.data.model/PluginId // ca.oculair.baken.data.plugin.catalog/PluginSummary.component1|component1(){}[0]
+    final fun component10(): kotlin/Boolean // ca.oculair.baken.data.plugin.catalog/PluginSummary.component10|component10(){}[0]
     final fun component2(): kotlin/String // ca.oculair.baken.data.plugin.catalog/PluginSummary.component2|component2(){}[0]
     final fun component3(): kotlin/String // ca.oculair.baken.data.plugin.catalog/PluginSummary.component3|component3(){}[0]
     final fun component4(): ca.oculair.baken.data.plugin/PluginState // ca.oculair.baken.data.plugin.catalog/PluginSummary.component4|component4(){}[0]
     final fun component5(): ca.oculair.baken.data.plugin/PluginHealth // ca.oculair.baken.data.plugin.catalog/PluginSummary.component5|component5(){}[0]
     final fun component6(): kotlin/String? // ca.oculair.baken.data.plugin.catalog/PluginSummary.component6|component6(){}[0]
     final fun component7(): ca.oculair.baken.data.plugin/PluginManifest? // ca.oculair.baken.data.plugin.catalog/PluginSummary.component7|component7(){}[0]
-    final fun copy(ca.oculair.baken.data.model/PluginId = ..., kotlin/String = ..., kotlin/String = ..., ca.oculair.baken.data.plugin/PluginState = ..., ca.oculair.baken.data.plugin/PluginHealth = ..., kotlin/String? = ..., ca.oculair.baken.data.plugin/PluginManifest? = ...): ca.oculair.baken.data.plugin.catalog/PluginSummary // ca.oculair.baken.data.plugin.catalog/PluginSummary.copy|copy(ca.oculair.baken.data.model.PluginId;kotlin.String;kotlin.String;ca.oculair.baken.data.plugin.PluginState;ca.oculair.baken.data.plugin.PluginHealth;kotlin.String?;ca.oculair.baken.data.plugin.PluginManifest?){}[0]
+    final fun component8(): kotlin.collections/List<ca.oculair.baken.data.plugin.app/AppChange> // ca.oculair.baken.data.plugin.catalog/PluginSummary.component8|component8(){}[0]
+    final fun component9(): kotlin/Boolean // ca.oculair.baken.data.plugin.catalog/PluginSummary.component9|component9(){}[0]
+    final fun copy(ca.oculair.baken.data.model/PluginId = ..., kotlin/String = ..., kotlin/String = ..., ca.oculair.baken.data.plugin/PluginState = ..., ca.oculair.baken.data.plugin/PluginHealth = ..., kotlin/String? = ..., ca.oculair.baken.data.plugin/PluginManifest? = ..., kotlin.collections/List<ca.oculair.baken.data.plugin.app/AppChange> = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): ca.oculair.baken.data.plugin.catalog/PluginSummary // ca.oculair.baken.data.plugin.catalog/PluginSummary.copy|copy(ca.oculair.baken.data.model.PluginId;kotlin.String;kotlin.String;ca.oculair.baken.data.plugin.PluginState;ca.oculair.baken.data.plugin.PluginHealth;kotlin.String?;ca.oculair.baken.data.plugin.PluginManifest?;kotlin.collections.List<ca.oculair.baken.data.plugin.app.AppChange>;kotlin.Boolean;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.plugin.catalog/PluginSummary.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.plugin.catalog/PluginSummary.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.plugin.catalog/PluginSummary.toString|toString(){}[0]
@@ -49816,6 +49876,7 @@ final class ca.oculair.baken.data.plugin.catalog/PluginsPageController : ca.ocul
     final fun pick(ca.oculair.baken.data.plugin.catalog/PluginPackageFile) // ca.oculair.baken.data.plugin.catalog/PluginsPageController.pick|pick(ca.oculair.baken.data.plugin.catalog.PluginPackageFile){}[0]
     final fun setEnabled(ca.oculair.baken.data.model/PluginId, kotlin/Boolean) // ca.oculair.baken.data.plugin.catalog/PluginsPageController.setEnabled|setEnabled(ca.oculair.baken.data.model.PluginId;kotlin.Boolean){}[0]
     final fun setLiveViews(kotlin/Boolean) // ca.oculair.baken.data.plugin.catalog/PluginsPageController.setLiveViews|setLiveViews(kotlin.Boolean){}[0]
+    final fun undo(ca.oculair.baken.data.model/PluginId) // ca.oculair.baken.data.plugin.catalog/PluginsPageController.undo|undo(ca.oculair.baken.data.model.PluginId){}[0]
     final fun uploadPicked() // ca.oculair.baken.data.plugin.catalog/PluginsPageController.uploadPicked|uploadPicked(){}[0]
 }
 
@@ -50711,10 +50772,12 @@ final class ca.oculair.baken.data.plugin/PluginElementSize { // ca.oculair.baken
 }
 
 final class ca.oculair.baken.data.plugin/PluginManifest { // ca.oculair.baken.data.plugin/PluginManifest|null[0]
-    constructor <init>(kotlin/Int, kotlin/String, kotlin/String, kotlin/String, kotlin/String, ca.oculair.baken.data.plugin/PluginContract, ca.oculair.baken.data.plugin/PluginRuntime, kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginSettingField> = ..., kotlin.collections/List<ca.oculair.baken.data.plugin/PluginSecretDecl> = ..., kotlin.collections/List<ca.oculair.baken.data.plugin/PluginCapability> = ..., ca.oculair.baken.data.plugin/PluginNet = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginElementKind> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginAction> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginPage> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.chat.tools/ToolPresenterSpec> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.chat.tools/CommandPresenterSpec> = ...) // ca.oculair.baken.data.plugin/PluginManifest.<init>|<init>(kotlin.Int;kotlin.String;kotlin.String;kotlin.String;kotlin.String;ca.oculair.baken.data.plugin.PluginContract;ca.oculair.baken.data.plugin.PluginRuntime;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginSettingField>;kotlin.collections.List<ca.oculair.baken.data.plugin.PluginSecretDecl>;kotlin.collections.List<ca.oculair.baken.data.plugin.PluginCapability>;ca.oculair.baken.data.plugin.PluginNet;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginElementKind>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginAction>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginPage>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.chat.tools.ToolPresenterSpec>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.chat.tools.CommandPresenterSpec>){}[0]
+    constructor <init>(kotlin/Int, kotlin/String, kotlin/String, kotlin/String, kotlin/String, ca.oculair.baken.data.plugin/PluginContract, ca.oculair.baken.data.plugin/PluginRuntime? = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginSettingField> = ..., kotlin.collections/List<ca.oculair.baken.data.plugin/PluginSecretDecl> = ..., kotlin.collections/List<ca.oculair.baken.data.plugin/PluginCapability> = ..., ca.oculair.baken.data.plugin/PluginNet = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginElementKind> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginAction> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginPage> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.chat.tools/ToolPresenterSpec> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.chat.tools/CommandPresenterSpec> = ..., ca.oculair.baken.data.plugin.app/PluginApp? = ...) // ca.oculair.baken.data.plugin/PluginManifest.<init>|<init>(kotlin.Int;kotlin.String;kotlin.String;kotlin.String;kotlin.String;ca.oculair.baken.data.plugin.PluginContract;ca.oculair.baken.data.plugin.PluginRuntime?;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginSettingField>;kotlin.collections.List<ca.oculair.baken.data.plugin.PluginSecretDecl>;kotlin.collections.List<ca.oculair.baken.data.plugin.PluginCapability>;ca.oculair.baken.data.plugin.PluginNet;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginElementKind>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginAction>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginPage>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.chat.tools.ToolPresenterSpec>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.chat.tools.CommandPresenterSpec>;ca.oculair.baken.data.plugin.app.PluginApp?){}[0]
 
     final val actions // ca.oculair.baken.data.plugin/PluginManifest.actions|{}actions[0]
         final fun <get-actions>(): kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginAction> // ca.oculair.baken.data.plugin/PluginManifest.actions.<get-actions>|<get-actions>(){}[0]
+    final val app // ca.oculair.baken.data.plugin/PluginManifest.app|{}app[0]
+        final fun <get-app>(): ca.oculair.baken.data.plugin.app/PluginApp? // ca.oculair.baken.data.plugin/PluginManifest.app.<get-app>|<get-app>(){}[0]
     final val capabilities // ca.oculair.baken.data.plugin/PluginManifest.capabilities|{}capabilities[0]
         final fun <get-capabilities>(): kotlin.collections/List<ca.oculair.baken.data.plugin/PluginCapability> // ca.oculair.baken.data.plugin/PluginManifest.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
     final val commandPresenters // ca.oculair.baken.data.plugin/PluginManifest.commandPresenters|{}commandPresenters[0]
@@ -50740,7 +50803,7 @@ final class ca.oculair.baken.data.plugin/PluginManifest { // ca.oculair.baken.da
     final val publisher // ca.oculair.baken.data.plugin/PluginManifest.publisher|{}publisher[0]
         final fun <get-publisher>(): kotlin/String // ca.oculair.baken.data.plugin/PluginManifest.publisher.<get-publisher>|<get-publisher>(){}[0]
     final val runtime // ca.oculair.baken.data.plugin/PluginManifest.runtime|{}runtime[0]
-        final fun <get-runtime>(): ca.oculair.baken.data.plugin/PluginRuntime // ca.oculair.baken.data.plugin/PluginManifest.runtime.<get-runtime>|<get-runtime>(){}[0]
+        final fun <get-runtime>(): ca.oculair.baken.data.plugin/PluginRuntime? // ca.oculair.baken.data.plugin/PluginManifest.runtime.<get-runtime>|<get-runtime>(){}[0]
     final val secrets // ca.oculair.baken.data.plugin/PluginManifest.secrets|{}secrets[0]
         final fun <get-secrets>(): kotlin.collections/List<ca.oculair.baken.data.plugin/PluginSecretDecl> // ca.oculair.baken.data.plugin/PluginManifest.secrets.<get-secrets>|<get-secrets>(){}[0]
     final val settings // ca.oculair.baken.data.plugin/PluginManifest.settings|{}settings[0]
@@ -50758,15 +50821,16 @@ final class ca.oculair.baken.data.plugin/PluginManifest { // ca.oculair.baken.da
     final fun component14(): kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginPage> // ca.oculair.baken.data.plugin/PluginManifest.component14|component14(){}[0]
     final fun component15(): kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.chat.tools/ToolPresenterSpec> // ca.oculair.baken.data.plugin/PluginManifest.component15|component15(){}[0]
     final fun component16(): kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.chat.tools/CommandPresenterSpec> // ca.oculair.baken.data.plugin/PluginManifest.component16|component16(){}[0]
+    final fun component17(): ca.oculair.baken.data.plugin.app/PluginApp? // ca.oculair.baken.data.plugin/PluginManifest.component17|component17(){}[0]
     final fun component2(): kotlin/String // ca.oculair.baken.data.plugin/PluginManifest.component2|component2(){}[0]
     final fun component3(): kotlin/String // ca.oculair.baken.data.plugin/PluginManifest.component3|component3(){}[0]
     final fun component4(): kotlin/String // ca.oculair.baken.data.plugin/PluginManifest.component4|component4(){}[0]
     final fun component5(): kotlin/String // ca.oculair.baken.data.plugin/PluginManifest.component5|component5(){}[0]
     final fun component6(): ca.oculair.baken.data.plugin/PluginContract // ca.oculair.baken.data.plugin/PluginManifest.component6|component6(){}[0]
-    final fun component7(): ca.oculair.baken.data.plugin/PluginRuntime // ca.oculair.baken.data.plugin/PluginManifest.component7|component7(){}[0]
+    final fun component7(): ca.oculair.baken.data.plugin/PluginRuntime? // ca.oculair.baken.data.plugin/PluginManifest.component7|component7(){}[0]
     final fun component8(): kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginSettingField> // ca.oculair.baken.data.plugin/PluginManifest.component8|component8(){}[0]
     final fun component9(): kotlin.collections/List<ca.oculair.baken.data.plugin/PluginSecretDecl> // ca.oculair.baken.data.plugin/PluginManifest.component9|component9(){}[0]
-    final fun copy(kotlin/Int = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., ca.oculair.baken.data.plugin/PluginContract = ..., ca.oculair.baken.data.plugin/PluginRuntime = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginSettingField> = ..., kotlin.collections/List<ca.oculair.baken.data.plugin/PluginSecretDecl> = ..., kotlin.collections/List<ca.oculair.baken.data.plugin/PluginCapability> = ..., ca.oculair.baken.data.plugin/PluginNet = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginElementKind> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginAction> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginPage> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.chat.tools/ToolPresenterSpec> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.chat.tools/CommandPresenterSpec> = ...): ca.oculair.baken.data.plugin/PluginManifest // ca.oculair.baken.data.plugin/PluginManifest.copy|copy(kotlin.Int;kotlin.String;kotlin.String;kotlin.String;kotlin.String;ca.oculair.baken.data.plugin.PluginContract;ca.oculair.baken.data.plugin.PluginRuntime;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginSettingField>;kotlin.collections.List<ca.oculair.baken.data.plugin.PluginSecretDecl>;kotlin.collections.List<ca.oculair.baken.data.plugin.PluginCapability>;ca.oculair.baken.data.plugin.PluginNet;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginElementKind>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginAction>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginPage>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.chat.tools.ToolPresenterSpec>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.chat.tools.CommandPresenterSpec>){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., ca.oculair.baken.data.plugin/PluginContract = ..., ca.oculair.baken.data.plugin/PluginRuntime? = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginSettingField> = ..., kotlin.collections/List<ca.oculair.baken.data.plugin/PluginSecretDecl> = ..., kotlin.collections/List<ca.oculair.baken.data.plugin/PluginCapability> = ..., ca.oculair.baken.data.plugin/PluginNet = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginElementKind> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginAction> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.plugin/PluginPage> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.chat.tools/ToolPresenterSpec> = ..., kotlin.collections/Map<kotlin/String, ca.oculair.baken.data.chat.tools/CommandPresenterSpec> = ..., ca.oculair.baken.data.plugin.app/PluginApp? = ...): ca.oculair.baken.data.plugin/PluginManifest // ca.oculair.baken.data.plugin/PluginManifest.copy|copy(kotlin.Int;kotlin.String;kotlin.String;kotlin.String;kotlin.String;ca.oculair.baken.data.plugin.PluginContract;ca.oculair.baken.data.plugin.PluginRuntime?;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginSettingField>;kotlin.collections.List<ca.oculair.baken.data.plugin.PluginSecretDecl>;kotlin.collections.List<ca.oculair.baken.data.plugin.PluginCapability>;ca.oculair.baken.data.plugin.PluginNet;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginElementKind>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginAction>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.plugin.PluginPage>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.chat.tools.ToolPresenterSpec>;kotlin.collections.Map<kotlin.String,ca.oculair.baken.data.chat.tools.CommandPresenterSpec>;ca.oculair.baken.data.plugin.app.PluginApp?){}[0]
     final fun elementType(kotlin/String): kotlin/String // ca.oculair.baken.data.plugin/PluginManifest.elementType|elementType(kotlin.String){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.plugin/PluginManifest.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.plugin/PluginManifest.hashCode|hashCode(){}[0]
@@ -55076,7 +55140,7 @@ final class ca.oculair.baken.data.search/ConversationMessageIndex : ca.oculair.b
     final val capabilities // ca.oculair.baken.data.search/ConversationMessageIndex.capabilities|{}capabilities[0]
         final fun <get-capabilities>(): ca.oculair.baken.data.search/MessageSearchCapabilities // ca.oculair.baken.data.search/ConversationMessageIndex.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
 
-    final suspend fun search(ca.oculair.baken.data.search/MessageSearchQuery): kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> // ca.oculair.baken.data.search/ConversationMessageIndex.search|search(ca.oculair.baken.data.search.MessageSearchQuery){}[0]
+    final suspend fun search(ca.oculair.baken.data.search/MessageSearchQuery): ca.oculair.baken.data.search/RecentResult // ca.oculair.baken.data.search/ConversationMessageIndex.search|search(ca.oculair.baken.data.search.MessageSearchQuery){}[0]
 }
 
 final class ca.oculair.baken.data.search/IndexedConversation { // ca.oculair.baken.data.search/IndexedConversation|null[0]
@@ -55227,6 +55291,27 @@ final class ca.oculair.baken.data.search/MessageSearchSelection { // ca.oculair.
     final fun keeps(ca.oculair.baken.data.search/MessageSearchRole?): kotlin/Boolean // ca.oculair.baken.data.search/MessageSearchSelection.keeps|keeps(ca.oculair.baken.data.search.MessageSearchRole?){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.search/MessageSearchSelection.toString|toString(){}[0]
     final fun toggled(ca.oculair.baken.data.search/MessageSearchRole): ca.oculair.baken.data.search/MessageSearchSelection // ca.oculair.baken.data.search/MessageSearchSelection.toggled|toggled(ca.oculair.baken.data.search.MessageSearchRole){}[0]
+}
+
+final class ca.oculair.baken.data.search/RecentResult { // ca.oculair.baken.data.search/RecentResult|null[0]
+    constructor <init>(kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> = ..., kotlin/Int = ..., kotlin/Int = ...) // ca.oculair.baken.data.search/RecentResult.<init>|<init>(kotlin.collections.List<ca.oculair.baken.data.search.MessageSearchHit>;kotlin.Int;kotlin.Int){}[0]
+
+    final val attemptedReads // ca.oculair.baken.data.search/RecentResult.attemptedReads|{}attemptedReads[0]
+        final fun <get-attemptedReads>(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.attemptedReads.<get-attemptedReads>|<get-attemptedReads>(){}[0]
+    final val failedReads // ca.oculair.baken.data.search/RecentResult.failedReads|{}failedReads[0]
+        final fun <get-failedReads>(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.failedReads.<get-failedReads>|<get-failedReads>(){}[0]
+    final val hits // ca.oculair.baken.data.search/RecentResult.hits|{}hits[0]
+        final fun <get-hits>(): kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> // ca.oculair.baken.data.search/RecentResult.hits.<get-hits>|<get-hits>(){}[0]
+    final val unavailable // ca.oculair.baken.data.search/RecentResult.unavailable|{}unavailable[0]
+        final fun <get-unavailable>(): kotlin/Boolean // ca.oculair.baken.data.search/RecentResult.unavailable.<get-unavailable>|<get-unavailable>(){}[0]
+
+    final fun component1(): kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> // ca.oculair.baken.data.search/RecentResult.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.component3|component3(){}[0]
+    final fun copy(kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> = ..., kotlin/Int = ..., kotlin/Int = ...): ca.oculair.baken.data.search/RecentResult // ca.oculair.baken.data.search/RecentResult.copy|copy(kotlin.collections.List<ca.oculair.baken.data.search.MessageSearchHit>;kotlin.Int;kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.search/RecentResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.search/RecentResult.toString|toString(){}[0]
 }
 
 final class ca.oculair.baken.data.secrets.client/SecretBuffer { // ca.oculair.baken.data.secrets.client/SecretBuffer|null[0]
@@ -75169,6 +75254,7 @@ final fun (kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.context/ContextRea
 final fun (kotlinx.coroutines/CoroutineScope).ca.oculair.baken.data.context/observeContextReadings(kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.transport/ServerFrame>, ca.oculair.baken.data.context/ContextTokenReadings): kotlinx.coroutines/Job // ca.oculair.baken.data.context/observeContextReadings|observeContextReadings@kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.flow.Flow<ca.oculair.baken.data.transport.ServerFrame>;ca.oculair.baken.data.context.ContextTokenReadings){}[0]
 final fun (kotlinx.serialization.json/JsonObject).ca.oculair.baken.data.canvas/followsCanvasTheme(): kotlin/Boolean // ca.oculair.baken.data.canvas/followsCanvasTheme|followsCanvasTheme@kotlinx.serialization.json.JsonObject(){}[0]
 final fun <#A: kotlin/Any> (#A).ca.oculair.baken.data.backend/bound(): ca.oculair.baken.data.backend/RemoteRoute<#A> // ca.oculair.baken.data.backend/bound|bound@0:0(){0§<kotlin.Any>}[0]
+final fun <#A: kotlin/Any?> (kotlin.collections/List<#A>).ca.oculair.baken.data.search/rankCatalog(kotlin/String, kotlin/Int, kotlin/Function1<#A, kotlin/String>): kotlin.collections/List<#A> // ca.oculair.baken.data.search/rankCatalog|rankCatalog@kotlin.collections.List<0:0>(kotlin.String;kotlin.Int;kotlin.Function1<0:0,kotlin.String>){0§<kotlin.Any?>}[0]
 final fun <#A: kotlin/Any?> ca.oculair.baken.ui.common/groupMessages(kotlin.collections/List<#A>, kotlin/Function1<#A, kotlin/String>, kotlin/Function1<#A, kotlin/String>): kotlin.collections/List<kotlin/Pair<#A, ca.oculair.baken.ui.common/GroupPosition>> // ca.oculair.baken.ui.common/groupMessages|groupMessages(kotlin.collections.List<0:0>;kotlin.Function1<0:0,kotlin.String>;kotlin.Function1<0:0,kotlin.String>){0§<kotlin.Any?>}[0]
 final fun ca.oculair.baken.data.a2ui/decodeA2uiMessages(kotlinx.serialization.json/Json, kotlinx.serialization.json/JsonElement): kotlin.collections/List<ca.oculair.baken.data.a2ui/A2uiMessage> // ca.oculair.baken.data.a2ui/decodeA2uiMessages|decodeA2uiMessages(kotlinx.serialization.json.Json;kotlinx.serialization.json.JsonElement){}[0]
 final fun ca.oculair.baken.data.a2ui/resolveA2uiActionContext(kotlinx.serialization.json/JsonElement?, ca.oculair.baken.data.a2ui/A2uiSurfaceState): kotlinx.serialization.json/JsonObject // ca.oculair.baken.data.a2ui/resolveA2uiActionContext|resolveA2uiActionContext(kotlinx.serialization.json.JsonElement?;ca.oculair.baken.data.a2ui.A2uiSurfaceState){}[0]

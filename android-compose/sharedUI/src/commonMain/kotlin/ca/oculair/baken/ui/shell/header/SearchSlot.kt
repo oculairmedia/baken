@@ -16,6 +16,7 @@ import ca.oculair.baken.data.home.HomeShortcut
 import ca.oculair.baken.data.search.MessageSearchCapabilities
 import ca.oculair.baken.data.search.MessageSearchSelection
 import ca.oculair.baken.ui.search.LettaSearchConfig
+import ca.oculair.baken.ui.search.SearchSelection
 import ca.oculair.baken.ui.search.LettaSearchOpenRequest
 import ca.oculair.baken.ui.search.LettaSearchRow
 import ca.oculair.baken.ui.search.LettaSearchSection
@@ -100,17 +101,20 @@ fun rememberShellSearchSlot(
         scopeId = filters.scopeId,
         message = filters.message,
     )
-    val sections = rememberUnifiedSearchSections(query, sources)
+    val results = rememberUnifiedSearch(query, sources)
+    val status = results.status
+    val sections = if (status == null) results.sections else results.sections + LettaSearchSection(status, emptyList())
     return SearchSlot(
         query = state.query,
         onQuery = search::updateQuery,
         config = if (state.showsShellResults) {
-            unifiedSearchConfig(filters, filterToAgent, sources.messageCapabilities)
+            val config = unifiedSearchConfig(filters, filterToAgent, sources.messageCapabilities)
+            if (status == null) config else config.copy(emptyText = { status })
         } else {
             HomeSearchConfig
         },
         sections = if (state.showsShellResults) sections else emptyList(),
-        onRowSelected = { row ->
+        onRowSelected = SearchSelection(results.pending?.let { pending -> { action -> pending.open = action } }) { row ->
             search.resultOpened()
             UnifiedShellSearch.hitOf(row)?.let(onOpen)
         },

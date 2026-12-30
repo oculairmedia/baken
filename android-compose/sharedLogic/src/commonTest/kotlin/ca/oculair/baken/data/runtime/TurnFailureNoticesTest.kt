@@ -15,6 +15,26 @@ import kotlin.test.assertTrue
  */
 class TurnFailureNoticesTest {
     @Test
+    fun holderRefusalsSurviveTheSanitizedFailurePath() {
+        val cases = mapOf(
+            "device offline; not sent" to "device is offline",
+            "moving; not sent" to "agent is moving",
+            "busy" to "agent is busy",
+            "delivery unknown" to "Refresh to check",
+            "not supported yet" to "not supported yet",
+            "not_holder: agent lives on private-node" to "server does not hold the agent",
+        )
+        cases.forEach { (error, expected) ->
+            val reason = InputAcceptance.NotEnqueued(error).failureReason
+            val notice = assertNotNull(TurnFailureNotices.forFailedTerminal(reason, false))
+            assertTrue(notice.message.contains(expected), notice.message)
+            assertFalse(notice.message.contains("private-node"))
+            if (error == "delivery unknown") assertFalse(notice.message.contains("not sent"))
+            assertEquals(notice, TurnFailureNotices.forFailedTerminal(notice.message, false, kindHint = notice.kind))
+        }
+    }
+
+    @Test
     fun providerRefusalWithoutDeliveredContentGetsRefusalCopy() {
         val notice = TurnFailureNotices.forFailedTerminal(
             reason = "Model provider error: Provider finish_reason: content_filter",

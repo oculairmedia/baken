@@ -1,6 +1,5 @@
 package ca.oculair.baken.data.node.joinwriter
 
-import ca.oculair.baken.data.node.deviceCarrier
 import ca.oculair.baken.data.node.joinwriter.turn.JoinedDial
 import ca.oculair.baken.data.node.joinwriter.turn.HolderExecutor
 import ca.oculair.baken.data.node.joinwriter.turn.deferredHolderExecutor
@@ -70,7 +69,10 @@ internal class JoinedOwner private constructor(
             val bundle = local("Runtime refused") { JoinedBundle.fromInstallation(root, node, entry) }
             val desktop = DesktopRuntime(bundle.desktop(server.coreAddress), bundle.bindings(scope), library)
             val executor = holderExecutor ?: deferredHolderExecutor(desktop::holderExecutor)
-            val dial = joinedDeviceDial(deviceCarrier, device, server.ticket, server.pins.shell, executor, desktop::holderActive)
+            val dial = joinedDeviceDial(
+                ca.oculair.baken.data.node.deviceCarrier, device, server.ticket, server.pins.shell,
+                executor, desktop::holderActive, root.holderRecords,
+            )
             launchConnection(scope, desktop, dial)
         }
     }

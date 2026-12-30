@@ -41,7 +41,7 @@ interface MessageSearchSource {
     /** The modes and roles this source can search; the search UI draws only these chips. */
     val capabilities: MessageSearchCapabilities
 
-    suspend fun search(query: MessageSearchQuery): List<MessageSearchHit>
+    suspend fun search(query: MessageSearchQuery): RecentResult
 }
 
 /** A conversation the index may read: its id, its agent and a [revision] that changes when it gets new messages. */
@@ -91,8 +91,8 @@ class ConversationMessageIndex(
 
     override val capabilities: MessageSearchCapabilities get() = MessageSearchCapabilities.LOCAL
 
-    override suspend fun search(query: MessageSearchQuery): List<MessageSearchHit> {
-        if (query.text.isBlank()) return emptyList()
+    override suspend fun search(query: MessageSearchQuery): RecentResult {
+        if (query.text.isBlank()) return RecentResult()
         val targets = conversations()
             .filter { query.agentId == null || it.agentId == query.agentId }
             .take(limits.conversations)
@@ -100,16 +100,17 @@ class ConversationMessageIndex(
             coroutineScope { batch.map { async { messagesOf(it) } }.awaitAll() }
         }
         val roles = query.selection.effectiveRoles()
-        return indexed.asSequence()
+        val hits = indexed.filterNotNull().asSequence()
             .flatMap { it.hits.asSequence() }
             .filter { it.role in roles && TextMatch.matches(query.text, it.text) }
             .take(limits.results)
             .toList()
+        return RecentResult(hits, indexed.count { it == null }, targets.size)
     }
 
-    private suspend fun messagesOf(conversation: IndexedConversation): IndexedMessages {
+    private suspend fun messagesOf(conversation: IndexedConversation): IndexedMessages? {
         mutex.withLock { cachedAt(conversation) }?.let { return it }
-        val read = readOrNull(conversation) ?: return IndexedMessages(conversation.revision, emptyList())
+        val read = readOrNull(conversation) ?: return null
         val hits = read.mapNotNull { it.toHit(conversation, limits.charactersPerMessage) }
         val messages = IndexedMessages(conversation.revision, hits)
         mutex.withLock { keep(conversation.id, messages) }
@@ -163,3 +164,12 @@ private fun ToolReturnMessage.toolReturnText(): String =
     listOfNotNull(toolReturn.funcResponse, toolReturn.stdout?.joinToString(" "), toolReturn.stderr?.joinToString(" "))
         .joinToString(" ")
 
+
+/** Failed chats are distinct from successful reads containing no matches. */
+data class RecentResult(
+    val hits: List<MessageSearchHit> = emptyList(),
+    val failedReads: Int = 0,
+    val attemptedReads: Int = 0,
+) {
+    val unavailable: Boolean get() = failedReads > 0 && failedReads == attemptedReads
+}

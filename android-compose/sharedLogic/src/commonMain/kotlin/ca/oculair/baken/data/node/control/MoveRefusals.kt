@@ -54,7 +54,7 @@ class MoveRefusals internal constructor(
 /** Holder-side refusals say nothing about the target, so they never block its row. */
 private fun sticks(code: String): Boolean = code !in HOLDER_SIDE
 
-private val HOLDER_SIDE = setOf("busy", "not_holder", "bad_epoch", "same_node")
+private val HOLDER_SIDE = setOf("busy", "not_holder", "bad_epoch", "same_node", "holder_offline", "unknown")
 
 /** The plain words for a move refusal code (move-check-v1 NC-4, NC-5); an unknown code still reads as a refusal. */
 internal fun refusalText(code: String): String = REFUSAL_TEXT[code] ?: "That device refused the move"
@@ -64,6 +64,8 @@ private val REFUSAL_TEXT = mapOf(
     "target_ineligible" to "That device can't run agents in this constellation",
     "store_format" to "That device stores agents in a different format",
     "runtime_parity" to "That device runs a different letta-code version",
+    "holder_offline" to "The device running this agent is not reachable. Reconnect it and try again.",
+    "unknown" to "The move timed out. Refresh to see where the agent is running before trying again.",
     "missing_profiles" to "That device has no model set up for this agent",
     "h1_violations" to "This agent has files that can't be moved yet",
     "path_conflicts" to "Another agent's files are in the way on that device",

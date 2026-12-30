@@ -36,6 +36,7 @@ interface PluginCatalog {
 
     suspend fun disable(id: PluginId): PluginCatalogResult<Unit>
 
+    suspend fun undo(id: PluginId): PluginCatalogResult<Unit> = PluginCatalogResult.Refused("Undo not available")
     suspend fun remove(id: PluginId): PluginCatalogResult<Unit>
 
     /** The host-wide kill switch: every plugin off at once. */
@@ -67,6 +68,9 @@ data class PluginSummary(
     val lastFault: String? = null,
     /** The installed version's manifest, when the host sent it: its element kinds and pages. */
     val manifest: PluginManifest? = null,
+    val changes: List<ca.oculair.baken.data.plugin.app.AppChange> = emptyList(),
+    val needsAppConsent: Boolean = false,
+    val removed: Boolean = false,
 ) {
     /** Whether the plugin is switched on (its tools advertised). */
     val enabled: Boolean get() = state.advertises
