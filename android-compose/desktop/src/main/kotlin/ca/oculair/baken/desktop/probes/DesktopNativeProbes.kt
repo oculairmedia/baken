@@ -12,6 +12,7 @@ import ca.oculair.baken.data.smoke.NativeProbeRun
 import ca.oculair.baken.data.voice.audio.opus.LiveOpusCodec
 import ca.oculair.baken.data.smoke.NativeProbeSet
 import ca.oculair.baken.desktop.security.DesktopSecretVaults
+import ca.oculair.baken.ui.canvas.probeOpaqueAttachment
 import dev.nucleusframework.core.runtime.Platform
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
@@ -40,6 +41,11 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
         put("clipboard-text", suspend { clipboardRoundTrip() })
         put("secret-vault", suspend { vaultRoundTrip() })
         put("imageio-png", suspend { pngRoundTrip() })
+        put("attachment-jpeg", suspend {
+            val rgb = BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB)
+            val png = ByteArrayOutputStream().also { check(ImageIO.write(rgb, "png", it)) }
+            probeOpaqueAttachment(png.toByteArray())
+        })
         put("baken-core-identity", ::coreIdentity)
         put("live-call-opus", suspend { opusRoundTrip() })
         if (Platform.Current == Platform.Windows) put("awt-clipboard-flavors", suspend { awtClipboardFlavors() })

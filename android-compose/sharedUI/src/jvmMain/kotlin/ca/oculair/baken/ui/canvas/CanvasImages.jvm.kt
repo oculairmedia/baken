@@ -40,3 +40,12 @@ private fun Image.scaledImage(maxEdge: Int): CanvasImage {
 }
 
 private const val JPEG_QUALITY = 85
+
+/** Exercise the production attachment path in packaged builds, including opaque PNG to JPEG conversion. */
+fun probeOpaqueAttachment(png: ByteArray): String {
+    val photo = checkNotNull(prepareCanvasImage(png)) { "opaque PNG conversion failed" }
+    check(imageFormat(photo.bytes) == "jpeg") { "expected JPEG output" }
+    val decoded = checkNotNull(prepareCanvasImage(photo.bytes)) { "JPEG import failed" }
+    check(decoded.width == 2 && decoded.height == 2)
+    return "${photo.bytes.size} bytes ${decoded.width}x${decoded.height}"
+}
