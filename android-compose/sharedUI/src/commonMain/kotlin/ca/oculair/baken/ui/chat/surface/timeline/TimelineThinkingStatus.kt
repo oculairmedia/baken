@@ -1,8 +1,8 @@
 package ca.oculair.baken.ui.chat.surface.timeline
 
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -94,9 +94,10 @@ internal fun rememberThinkingSweep(): (() -> Float)? {
     val elapsed = remember { mutableLongStateOf(0L) }
     if (!decorationMoves()) return null
     LaunchedEffect(Unit) {
-        var previous = withFrameMillis { it }
+        // Marked as endless, as an infinite transition is: a test clock that runs by itself does not wait for it.
+        var previous = withInfiniteAnimationFrameMillis { it }
         while (true) {
-            withFrameMillis { now ->
+            withInfiniteAnimationFrameMillis { now ->
                 elapsed.longValue = (elapsed.longValue + now - previous) % THINKING_SWEEP_MILLIS
                 previous = now
             }
