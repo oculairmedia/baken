@@ -57,8 +57,7 @@ private val MinimumWindowSize = DpSize(360.dp, 560.dp)
 /**
  * Native desktop frame with the shared header in Nucleus's title bar. Nucleus supplies window
  * controls, snapping and native dragging; Main binds close-to-tray through [onCloseRequest].
- * [header] stays a state holder here so a title-only update cannot restart window content. Files dropped on the window and pasted images go to the chat that
- * registered for them ([DesktopImageIngressRouter]).
+ * [header] isolates title changes. [DesktopImageIngressRouter] routes drops and pastes.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -142,11 +141,7 @@ private fun DesktopHostedTitleBarHeader(title: String, header: State<ShellWorksp
 }
 /** Always leaves an unobstructed title-bar lane for native window dragging. */
 private val MinimumTitleBarDragWidth = ca.oculair.baken.ui.theme.tokens.desktop.DesktopWindowTokens.titleBarMinDragWidth
-/**
- * The shared workspace header in the title bar (letta-mobile-ckmub.17.4): the workspace hoists it
- * here because the title bar composes as a sibling of the content. The free width the header leaves
- * stays the native drag lane; with tabs the strip reserves that lane itself ([MinimumTitleBarDragWidth]).
- */
+/** Sibling of content; tabs reserve their own drag lane, otherwise leftover width is draggable. */
 @Composable
 internal fun DesktopTitleBarHeader(title: String, header: State<ShellWorkspaceHeaderState?>, modifier: Modifier) {
     ShellWorkspaceHeader(
@@ -178,10 +173,7 @@ private fun titleBarStyle(colorScheme: ColorScheme, tabbed: Boolean, height: Dp)
     metrics = TitleBarMetrics(height = height),
 )
 
-/**
- * The window's touch and touchpad handling. It draws nodes, so it stands inside the window:
- * the application's own composition takes none.
- */
+/** Compose inside the window: the application composition accepts no nodes. */
 @Composable
 private fun DesktopWindowInput(dropZone: Modifier, content: @Composable () -> Unit) {
     ca.oculair.baken.ui.scroll.TouchpadHost(Platform.Current == Platform.Linux) {
