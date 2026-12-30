@@ -11,10 +11,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlin.math.abs
 
 /** Observe wheel bursts without consuming them; enabled by hosts lacking native pan phases. */
@@ -26,8 +22,7 @@ fun TouchpadHost(enabled: Boolean, content: @Composable () -> Unit) {
         else WheelBurst()
     }
     CompositionLocalProvider(LocalWheel provides wheel) {
-        val meter = remember(wheel) { WheelMeter(wheel) }
-        Box(Modifier.nestedScroll(meter).observeWheel(wheel), propagateMinConstraints = true) { content() }
+        Box(Modifier.observeWheel(wheel), propagateMinConstraints = true) { content() }
     }
 }
 
@@ -45,18 +40,10 @@ private fun Modifier.observeWheel(wheel: WheelBurst): Modifier = onPreviewKeyEve
                     val delta = change.scrollDelta
                     val dominant = if (abs(delta.x) > abs(delta.y)) delta.x else delta.y
                     val ctrl = event.keyboardModifiers.isCtrlPressed
-                    if (!ctrl && wheel.subpixelTail(dominant)) change.consume()
                     wheel.record(change.uptimeMillis, dominant, ctrl)
                 }
             }
         }
-    }
-}
-
-private class WheelMeter(private val wheel: WheelBurst) : NestedScrollConnection {
-    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (source == NestedScrollSource.UserInput) wheel.measure(maxOf(abs(available.x), abs(available.y)))
-        return Offset.Zero
     }
 }
 

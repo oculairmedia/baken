@@ -14,10 +14,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.CoroutineStart
+import kotlin.math.sqrt
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.ScrollableDefaults
@@ -91,25 +92,32 @@ internal fun Modifier.wheelTarget(
     val wheel = LocalWheel.current ?: return this
     if (LocalLettaReducedMotion.current) return this
     val scope = rememberCoroutineScope()
-    return nestedScroll(remember(wheel, state, reverse, horizontal, scope) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                val movement = if (horizontal) consumed.x else consumed.y
-                if (source == NestedScrollSource.UserInput && movement != 0f && wheel.active) {
-                    val ticket = ++wheel.ticket
-                    scope.launch { wheel.coast(ticket, state, if (reverse) movement else -movement) }
-                }
-                return Offset.Zero
+    return pointerInput(wheel, state, reverse, horizontal) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type != PointerEventType.Scroll || !wheel.active) continue
+                val change = event.changes.firstOrNull() ?: continue
+                val delta = change.scrollDelta
+                if (change.isConsumed || horizontal != (abs(delta.x) > abs(delta.y))) continue
+                // DesktopScrollable.LinuxGnomeConfig scales fractional units by sqrt(viewport).
+                val pixels = if (horizontal) delta.x * sqrt(size.width.toFloat()) else delta.y * sqrt(size.height.toFloat())
+                val step = if (reverse) -pixels else pixels
+                if (state.dispatchRawDelta(step) == 0f) continue
+                change.consume()
+                wheel.measure(step)
+                val ticket = wheel.version
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { wheel.coast(ticket, state, step) }
             }
         }
-    })
+    }
 }
 
 private suspend fun WheelBurst.coast(owner: Long, state: ScrollableState, direction: Float) {
     var previous = withFrameNanos { it }
-    if (ticket != owner) return
+    if (version != owner) return
     var now = withFrameNanos { it }
-    if (ticket != owner) return
+    if (version != owner) return
     var speed = launchVelocity(direction, false)
     val generation = version
     while (abs(speed) > STOP && generation == version) {
@@ -139,8 +147,7 @@ internal data class CoastConfig(
 private data class Sample(val time: Long, val delta: Float)
 
 internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val log: ((String) -> Unit)? = null) {
-    var ticket = 0L
-    val active get() = samples.size >= MIN_SAMPLES
+    val active get() = samples.isNotEmpty()
     var version = 0L
         private set
     var touch = false
@@ -155,7 +162,6 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
     private val trace = log?.let { StringBuilder() }
 
     fun interrupt(isTouch: Boolean = false) {
-        ticket++
         version++
         touch = isTouch
         samples.clear()
@@ -166,17 +172,9 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
         carry = 0f
     }
 
-    // Foundation's nested pre-scroll is already in content pixels, including compositor
-    // scaling and LinuxGnomeConfig's sqrt(viewport). Integrate even animated substeps:
-    // MouseWheelScrollingLogic drains them before calling performFling.
     fun measure(distance: Float) {
-        if (samples.isNotEmpty()) pixels += abs(distance)
+        if (active) pixels += abs(distance)
     }
-
-    // Foundation can abort dispatch (including onScrollStopped) on a subpixel tail.
-    // Keep its timestamp for velocity but leave the pending wheel transaction intact.
-    fun subpixelTail(delta: Float): Boolean = samples.size >= MIN_SAMPLES &&
-        direction * delta > 0 && pixels > 0 && abs(delta) * pixels / units < 0.5f
 
     fun record(time: Long, delta: Float, ctrl: Boolean) {
         val gap = time - last
@@ -186,7 +184,6 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
             carry = residual
         }
         if (ctrl || delta % 1f == 0f) return interrupt()
-        if (!subpixelTail(delta)) ticket++
         touch = false
         version++
         direction = delta

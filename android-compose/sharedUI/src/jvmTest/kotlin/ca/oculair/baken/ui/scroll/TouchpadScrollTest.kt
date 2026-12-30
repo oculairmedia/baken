@@ -207,6 +207,7 @@ class TouchpadScrollTest(private val run: Int) {
             )
         }
         mainClock.advanceTimeByFrame()
+        if (!enabled || delta % 1f == 0f) mainClock.advanceTimeBy(128)
         val start = position()
         println("run=$run input=$input start=$start wallNs=${System.nanoTime() - started}")
         if (replacement != null) {
