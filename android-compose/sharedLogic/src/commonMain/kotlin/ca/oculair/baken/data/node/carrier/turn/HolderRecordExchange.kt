@@ -154,7 +154,7 @@ internal fun classifyHolderPlacement(
 internal class NoticeHolder(
     val peer: String,
     val name: String = peer.take(12),
-    val previous: (HolderRecordKey) -> Boolean = { false },
+    val authorized: (HolderRecordKey) -> Boolean = { false },
 )
 
 private suspend fun HolderRecordSink.saveNotice(
@@ -165,6 +165,6 @@ private suspend fun HolderRecordSink.saveNotice(
     if (!Regex("[a-f0-9]{64}").matches(fields[1])) malformedRecords()
     val key = decodeRecordKey(fields[2])
     val refusal = placement(key).refusal()
-    if (refusal != null && !holder.previous(key)) return refusal
+    if (!holder.authorized(key)) return refusal ?: HolderImport.Rejected(0, RecordRefusal.FOREIGN)
     return if (notice(key, holder.peer, holder.name)) HolderImport.Committed(0) else HolderImport.Unavailable
 }

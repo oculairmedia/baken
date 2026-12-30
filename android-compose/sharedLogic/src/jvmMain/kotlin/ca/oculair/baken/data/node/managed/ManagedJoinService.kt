@@ -32,6 +32,7 @@ internal class ManagedJoinService(
     private val scope: CoroutineScope, carrier: DeviceCarrier<IrohNodeProtocolHandler>,
     private val root: java.nio.file.Path? = null,
 ) {
+    private val placements = ca.oculair.baken.data.node.managed.turn.NoticePlacements(root)
     private val lifetime = SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
     @Volatile private var host: GenerationHost? = null
 
@@ -62,6 +63,8 @@ internal class ManagedJoinService(
         ca.oculair.baken.data.controller.node.iroh.RemoteInputDispatcher {
         val resolver = holderResolver(core, { host }, { holderTurns })
         return ManagedChatDispatcher(scope + lifetime, resolver, root = root) { peer, request, accepted, current ->
+            val key = ca.oculair.baken.data.node.carrier.turn.HolderRecordKey(request.agent, request.conversation, request.epoch)
+            placements.remember(peer, key)
             (holderTurns.ask(peer, request, accepted, current) as? HolderTurnResult.Refused)?.reason
         }
     }

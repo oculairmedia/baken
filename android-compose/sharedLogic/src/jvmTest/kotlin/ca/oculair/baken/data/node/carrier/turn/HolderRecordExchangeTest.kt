@@ -11,6 +11,21 @@ import kotlinx.coroutines.test.runTest
 
 internal class HolderRecordExchangeTest {
     @Test
+    fun onlyServerRecordedPeerAndConversationCanUsePriorPlacement() {
+        val root = java.nio.file.Files.createTempDirectory("placement")
+        try {
+            val key = HolderRecordKey(AgentId("agent"), ConversationId("chat"), 2u)
+            ca.oculair.baken.data.node.managed.turn.NoticePlacements(root).remember("peer", key)
+            val reopened = ca.oculair.baken.data.node.managed.turn.NoticePlacements(root)
+            assertEquals(true, reopened.has("peer", key))
+            assertEquals(false, reopened.has("other", key))
+            assertEquals(false, reopened.has("peer", key.copy(conversation = ConversationId("foreign"))))
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun onlyConclusivePlacementCanReject() {
         assertEquals(HolderRecordPlacement.Unknown, classifyHolderPlacement(null, 2u, "peer", null, false))
         assertEquals(HolderRecordPlacement.Unknown, classifyHolderPlacement(1u, 2u, "peer", "other", true))
@@ -36,7 +51,8 @@ internal class HolderRecordExchangeTest {
             }
         }
         val server = launch {
-            serveHolderRecords({ requests.receiveCatching().getOrNull() }, { responses.send(it) }, sink) {
+            val holder = NoticeHolder("peer") { it == key }
+            serveHolderRecords({ requests.receiveCatching().getOrNull() }, { responses.send(it) }, sink, holder) {
                 when {
                     it == key -> HolderRecordPlacement.Current
                     it.epoch < key.epoch -> HolderRecordPlacement.Stale
