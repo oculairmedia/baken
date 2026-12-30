@@ -234,6 +234,57 @@ class ChatSessionReducerTest {
         val state = ChatSessionState(composer = ChatComposerState(text = "new"))
         val failed = ChatSessionReducer.sendFailed(state, "old", emptyList(), "error")
         assertEquals("new", failed.composer.text)
+        val next = ChatSessionReducer.beginSend(failed, requireNotNull(ChatComposerPolicy.beginSend(failed.composer)))
+        assertEquals("old", next.composer.text)
+    }
+
+    @Test
+    fun lateSuccessKeepsNewerText() {
+        val state = ChatSessionState(composer = ChatComposerState(text = "new"))
+        assertEquals("new", ChatSessionReducer.sendSucceeded(state).composer.text)
+    }
+
+    @Test
+    fun draftSurvivesAListReload() {
+        val state = ChatSessionState(selectedConversationId = "a", composer = ChatComposerState(text = "mine"))
+        val loaded = ChatSessionReducer.conversationsLoaded(state, listOf(conversation("a")))
+        assertEquals("mine", loaded.composer.text)
+    }
+
+    @Test
+    fun newChatHandsTextOver() {
+        val state = ChatSessionState(composer = ChatComposerState(text = "mine"))
+        assertEquals("mine", state.handOverDraft("a").composer.text)
+    }
+
+    @Test
+    fun otherAgentSameConversationIdSeesNothing() {
+        val state = ChatSessionState().switchDraft("a", "one").copy(composer = ChatComposerState(text = "mine"))
+        val other = state.switchDraft("a", "two")
+        assertEquals("", other.composer.text)
+        assertEquals("mine", other.switchDraft("a", "one").composer.text)
+    }
+
+    @Test
+    fun unlistedChatKeepsItsText() {
+        val state = ChatSessionState().switchDraft("a", "one").copy(composer = ChatComposerState(text = "mine"))
+        val other = state.switchDraft("b", "two")
+        val listed = other.copy(conversations = listOf(conversation("a").copy(agentId = "one")))
+        assertEquals("mine", ChatSessionReducer.selectConversation(listed, "a").composer.text)
+    }
+
+    @Test
+    fun failedSendReturnsToItsChat() {
+        val state = ChatSessionState().switchDraft("a", "one")
+        val other = state.switchDraft("b", "two").recoverDraft(state.draftKey, ChatComposerState(text = "failed"))
+        assertEquals("", other.composer.text)
+        assertEquals("failed", other.switchDraft("a", "one").composer.text)
+    }
+
+    @Test
+    fun signOutForgets() {
+        val state = ChatSessionState(composer = ChatComposerState(text = "mine")).switchDraft("b", "two")
+        assertEquals("", state.forgetDrafts().switchDraft(null, null).composer.text)
     }
 
     @Test
