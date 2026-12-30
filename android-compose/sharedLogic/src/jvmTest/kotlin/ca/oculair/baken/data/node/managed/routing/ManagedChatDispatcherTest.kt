@@ -52,6 +52,18 @@ class ManagedChatDispatcherTest {
     }
 
     @Test
+    fun explicitStorageRefusalDoesNotPinTheMessage() = runTest {
+        for (reason in listOf("full: journal", "request store unavailable")) {
+            val rig = RoutingRig(backgroundScope)
+            rig.result = reason
+            assertEquals("holder storage; not sent", rig.router.send(input("failed"))?.error)
+            rig.epoch++
+            rig.result = null
+            assertTrue(rig.router.send(input("failed"))!!.accepted)
+        }
+    }
+
+    @Test
     fun pressureDoesNotForgetUnknownDelivery() = runTest {
         val rig = RoutingRig(backgroundScope, capacity = 1)
         rig.result = "lost"

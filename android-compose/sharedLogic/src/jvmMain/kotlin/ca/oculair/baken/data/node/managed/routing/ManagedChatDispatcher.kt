@@ -55,7 +55,7 @@ internal class ManagedChatDispatcher(
 
         val id = input.holderRequestId()
         if (previous?.replayable == false || id != null && synchronized(requests) { ledger.isSpent(id) }) {
-            return previous?.ack?.await() ?: rejected("delivery unknown")
+            return previous?.ack?.await() ?: rejected("delivery spent")
         }
         val agent = AgentId(input.runtime.agentId)
         val target = resolver.resolve(agent)
@@ -162,7 +162,8 @@ private fun AppServerCommand.Input.holderRequest(target: HolderRoute.Remote): Ho
     return runCatching { HolderTurnWire.encode(request); request }.getOrNull()
 }
 
-private fun appReason(reason: String) = when (reason) {
+private fun appReason(reason: String) = when (reason.substringBefore(':')) {
+    "full", "request store unavailable" -> "holder storage; not sent"
     "busy" -> "busy"
     "holder not connected" -> "device offline; not sent"
     "wrong epoch", "moving; not sent" -> "moving; not sent"
