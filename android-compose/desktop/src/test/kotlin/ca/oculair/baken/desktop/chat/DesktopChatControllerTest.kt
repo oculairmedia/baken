@@ -44,6 +44,42 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopChatControllerTest {
     @Test
+    fun oldSendEndingCannotSettleAnotherChat() = runTest {
+        for (outcome in RemoteSendOutcome.entries) {
+            val first = CompletableDeferred<Unit>()
+            val second = CompletableDeferred<Unit>()
+            val controller = testController(
+                gateway = FakeDesktopChatGateway(conversationIds = listOf("conv-1", "conv-2")),
+                loopFactory = { _, row, _ -> FakeDesktopTimelineLoop(row.id).also {
+                    it.completeHydrate()
+                    it.sendGate = if (row.id == "conv-1") first else second
+                } },
+            )
+            controller.start()
+            runCurrent()
+            for (id in listOf("conv-1", "conv-2")) {
+                controller.selectConversation(id)
+                runCurrent()
+                controller.updateComposerText(id)
+                controller.send()
+                runCurrent()
+            }
+            when (outcome) {
+                RemoteSendOutcome.Failed -> first.completeExceptionally(IllegalStateException("failed"))
+                RemoteSendOutcome.Completed -> first.complete(Unit)
+                RemoteSendOutcome.Cancelled -> first.cancel()
+            }
+            runCurrent()
+            assertTrue(controller.state.value.isSending)
+            assertNull(controller.state.value.errorMessage)
+            second.complete(Unit)
+            runCurrent()
+            assertFalse(controller.state.value.isSending)
+            controller.close()
+        }
+    }
+
+    @Test
     fun backgroundFailureDoesNotBlockTheNextChat() = runTest {
         val gate = CompletableDeferred<Unit>()
         val controller = testController(

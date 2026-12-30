@@ -1,8 +1,8 @@
 package ca.oculair.baken.ui.chat.session
 
+import ca.oculair.baken.data.attachment.AttachmentLimits
 import ca.oculair.baken.data.chat.projection.withPendingApprovalDetails
 import ca.oculair.baken.data.chat.projection.withQueuedApprovals
-import ca.oculair.baken.data.attachment.AttachmentLimits
 import ca.oculair.baken.data.chat.runtime.ChatComposerError
 import ca.oculair.baken.data.chat.runtime.ChatComposerPolicy
 import ca.oculair.baken.data.chat.runtime.ChatComposerState
@@ -32,6 +32,9 @@ data class TimelineComposerDraft(
     val hostError: String? = null,
 ) {
     fun withText(text: String) = copy(state = ChatComposerPolicy.updateText(state, text))
+
+    fun withImage(image: MessageContentPart.Image, limits: AttachmentLimits = AttachmentLimits.Default) =
+        copy(state = ChatComposerPolicy.attachImage(state, image, limits), hostError = null)
 
     fun withoutImage(index: Int) = copy(state = ChatComposerPolicy.removeImageAttachment(state, index), hostError = null)
 
