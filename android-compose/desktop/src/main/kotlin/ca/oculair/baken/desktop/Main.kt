@@ -72,10 +72,8 @@ internal val CrashReportingExceptionHandlerFactory = desktopWindowExceptionHandl
     userMessage = DesktopCrashReporter::userMessage,
     crashLogPath = DesktopCrashReporter::crashLogPath,
 )
-
 private const val LINUX_APP_ID = "ca.oculair.baken.desktop"
 internal const val DESKTOP_APP_NAME = ca.oculair.baken.data.model.DisplayNames.PRODUCT
-
 /** How long packaging's AOT training run keeps the app open, so startup's loads finish too. */
 private val AOT_TRAINING_SETTLE = 15.seconds
 internal val LocalDesktopCoreIdentity = staticCompositionLocalOf<CoreIdentityProcess?> { null }
@@ -98,6 +96,7 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         ca.oculair.baken.data.shell.layout.edit.ShellLayoutRelay.install()
         val platform = DesktopPlatformSignals(NativeDesktopLifecycle.connectivity())
+        val joined = ca.oculair.baken.desktop.runtime.OptionalJoinedOwnerSupplier.apply(this)
         try {
             withCoreIdentity(
                 DesktopIrohIdentity::loadOrCreate, platform.signals, ca.oculair.baken.desktop.core.DesktopCoreRuntime::activate,
@@ -120,6 +119,7 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
                 runDesktopApplication(args, DesktopWindowActivationHandler(), coreIdentity, platform)
             }
         } finally {
+            joined?.close()
             ca.oculair.baken.desktop.runtime.DesktopBundledRuntimeNode.stopAndJoin()
             ca.oculair.baken.desktop.runtime.DesktopLocalRuntimeHost.appServer.close()
         }
