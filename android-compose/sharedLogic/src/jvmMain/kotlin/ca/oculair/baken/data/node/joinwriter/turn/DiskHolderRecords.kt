@@ -180,8 +180,7 @@ internal class DiskHolderRecords(
         val state = states.getValue(key)
         val row = state.records.find { it.seq == seq } as? HolderRecord.Delta ?: return retryOrRefuse(key)
         val id = archive.save(key, listOf(row)) ?: return
-        val text = HolderHistoryText().run { text("notice", text("other")) }
-        val marker = row.copy(json = """{"message_type":"assistant_message","logical_message_id":"notice-$id","text":"$text"}""")
+        val marker = row.copy(json = markerText(id))
         if (row == marker || row.json.contains("notice-")) return retryOrRefuse(key)
         storage.compact(replacements = key to mapOf(seq to marker))
         state.records[state.records.indexOf(row)] = marker
@@ -259,18 +258,36 @@ internal class DiskHolderRecords(
             check(Files.size(file) <= maxBytes)
             val bytes = Files.readAllBytes(file)
             val end = bytes.indexOfLast { it == '\n'.code.toByte() } + 1
-            bytes.decodeToString(endIndex = end).lineSequence().filter(String::isNotEmpty).forEach {
-                val row = try {
-                    Json.decodeFromString<HolderRecordRow>(it)
-                } catch (_: IllegalArgumentException) {
-                    java.util.logging.Logger.getLogger("JoinedHolderRecords").warning("Damaged history row in $file")
-                    return@forEach
+            var start = 0
+            val damaged = mutableMapOf<HolderRecordKey, Pair<RequestId, String>>()
+            for (index in 0 until end) {
+                if (bytes[index] != 10.toByte()) continue
+                val line = bytes.copyOfRange(start, index + 1)
+                start = index + 1
+                if (!recoverLine(line)) {
+                    val id = archive.damaged(line) ?: throw HolderRecordCapacity()
+                    states.forEach { (key, state) -> state.open.keys.firstOrNull()?.let { damaged[key] = it to id } }
                 }
-                val state = states.getOrPut(row.key(), { HolderRecordState(closedLimit) })
-                reserved += state.recover(row)
             }
             if (end != bytes.size) FileChannel.open(file, StandardOpenOption.WRITE).use { it.truncate(end.toLong()).force(true) }
             size = end.toLong()
+            damaged.forEach { (key, loss) ->
+                if (loss.first in states.getValue(key).open) append(key, loss.first, markerText(loss.second))
+            }
+        }
+
+        private fun recoverLine(line: ByteArray): Boolean = try {
+            val row = Json.decodeFromString<HolderRecordRow>(line.decodeToString(throwOnInvalidSequence = true))
+            if (row.turn != null && row.seq > 0) row.record()
+            val state = states.getOrPut(row.key()) { HolderRecordState(closedLimit) }
+            reserved += state.recover(row)
+            true
+        } catch (_: java.nio.charset.CharacterCodingException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
         }
     }
 
@@ -298,4 +315,9 @@ private suspend fun MutableStateFlow<Long>.awaitProgress(idleMs: Long, progress:
         } ?: return false
     }
     return true
+}
+
+private fun markerText(id: String): String {
+    val text = HolderHistoryText().run { text("notice", text("other")) }
+    return """{"message_type":"assistant_message","logical_message_id":"notice-$id","text":"$text"}"""
 }

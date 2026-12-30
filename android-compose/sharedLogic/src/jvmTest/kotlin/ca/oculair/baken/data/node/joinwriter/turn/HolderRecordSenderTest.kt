@@ -80,6 +80,19 @@ internal class HolderRecordSenderTest {
     }
 
     @Test
+    fun damagedFinalDeltaIsArchivedAndMarkedBeforeClose() {
+        val path = directory.resolve("records")
+        DiskHolderRecords(path).begin(key, RequestId("turn"))
+        val bytes = byteArrayOf(-1, 10)
+        java.nio.file.Files.write(path, bytes, java.nio.file.StandardOpenOption.APPEND)
+        val source = DiskHolderRecords(path)
+        val rows = source.after(key, 0, 3)
+        assertEquals(true, (rows.first() as HolderRecord.Delta).json.contains("notice-"))
+        assertEquals(2L, rows.last().seq)
+        assertEquals("/wo=", java.nio.file.Files.readString(source.archive.list().single()))
+    }
+
+    @Test
     fun corruptMiddleLineKeepsTheTail() {
         val file = directory.resolve("records")
         val source = DiskHolderRecords(file)

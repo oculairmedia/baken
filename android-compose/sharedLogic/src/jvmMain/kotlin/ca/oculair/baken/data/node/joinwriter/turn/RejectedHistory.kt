@@ -24,13 +24,19 @@ internal class RejectedHistory(private val file: Path, private val limit: Long =
 
     fun save(key: HolderRecordKey, rows: List<HolderRecord>): String? {
         val text = rows.joinToString("") { it.row(key).line().decodeToString() }
+        return store(text, rows.size)
+    }
+
+    fun damaged(bytes: ByteArray) = store(java.util.Base64.getEncoder().encodeToString(bytes), 1, ".base64")
+
+    private fun store(text: String, count: Int, suffix: String = ""): String? {
         val bytes = text.encodeToByteArray()
         val id = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        val path = file.resolveSibling(prefix + id)
+        val path = file.resolveSibling(prefix + id + suffix)
         if (Files.notExists(path)) {
             if (list().sumOf { Files.size(it) } + bytes.size > limit) {
                 blocked = HolderHistoryText().text(
-                    "space", rows.size.toString(), bytes.size.toString(), file.toAbsolutePath().parent.toString(),
+                    "space", count.toString(), bytes.size.toString(), file.toAbsolutePath().parent.toString(),
                 )
                 return null
             }
