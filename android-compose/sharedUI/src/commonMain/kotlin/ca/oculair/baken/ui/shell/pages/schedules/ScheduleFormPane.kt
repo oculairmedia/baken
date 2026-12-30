@@ -1,7 +1,7 @@
 package ca.oculair.baken.ui.shell.pages.schedules
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Add
@@ -174,7 +174,11 @@ private fun TimeOfDay(state: CronBuilderState, onChange: (CronBuilderState) -> U
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
         Stepper(StepperSpec("Hour", state.hour, HOURS) { onChange(state.copy(hour = it)) })
         Stepper(StepperSpec("Minute", state.minute, MINUTES) { onChange(state.copy(minute = it)) })
-        Text(ScheduleFormat.clockLabel(state.hour, state.minute), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.customColors.onSurfaceMutedColor)
+        Text(
+            ScheduleFormat.clockLabel(state.hour, state.minute),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.customColors.onSurfaceMutedColor
+        )
     }
 }
 

@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -188,7 +188,7 @@ private fun VaultBodyContent(page: AgentVaultPageScope) {
             OutlinedButton(onClick = page.actions::refresh) { Text(RETRY_LABEL) }
         }
         empty != null -> VaultMessage(empty, Modifier.testTag(AgentVaultPageTags.EMPTY))
-        else -> LazyColumn(
+        else -> WheelColumn(
             modifier = Modifier.fillMaxSize().testTag(AgentVaultPageTags.LIST),
             contentPadding = ListPadding,
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
