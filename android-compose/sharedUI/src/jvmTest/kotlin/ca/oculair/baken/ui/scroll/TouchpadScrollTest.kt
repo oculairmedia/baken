@@ -91,6 +91,18 @@ class TouchpadScrollTest(private val run: Int) {
         assertTrue(position() > lifted + 100, "stopped at $lifted")
     }
 
+    /** A real swipe of 2026-12-30: one of its movements is exactly -2.0 and used to end it as a mouse notch. */
+    @Test
+    fun wholeNumberInsideASwipeKeepsTheGlide() {
+        val burst = WheelBurst()
+        listOf(0 to -1.34f, 10 to -1.61f, 16 to -1.65f, 30 to -2.0f, 30 to -2.1f).forEach { (time, delta) ->
+            burst.record(time.toLong(), delta, false)
+            burst.measure(delta * 39.6f)
+        }
+        burst.record(47L, -0f, false)
+        assertTrue(burst.launchVelocity(-1f, false) < -5000f)
+    }
+
     @Test
     fun wholeStepsStop() = checkBurst(1f)
 

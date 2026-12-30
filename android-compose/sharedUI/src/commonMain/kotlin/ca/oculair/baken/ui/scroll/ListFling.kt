@@ -298,7 +298,8 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
             interrupt()
             carry = residual
         }
-        if (ctrl || delta % 1f == 0f) return interrupt()
+        // A whole step is a mouse notch, but only on its own: a running swipe can hit a whole number too.
+        if (ctrl || (delta % 1f == 0f && samples.isEmpty())) return interrupt()
         touch = false
         version++
         if (lifted.isCompleted) lifted = CompletableDeferred()
