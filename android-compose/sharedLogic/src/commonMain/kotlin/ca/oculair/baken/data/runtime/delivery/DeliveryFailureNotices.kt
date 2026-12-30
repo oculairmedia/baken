@@ -51,7 +51,7 @@ internal object DeliveryFailureNotices {
         val error = reason.removePrefix(INPUT_NOT_ENQUEUED_MARKER)
         return when {
             error == "delivery unknown" -> DELIVERY_UNCONFIRMED_KIND
-            error in holderRefusals || error == "not_holder" || error.startsWith("not_holder: ") -> ENQUEUE_FAILED_KIND
+            error in holderRefusals || isNotHolder(error) -> ENQUEUE_FAILED_KIND
             else -> null
         }
     }
@@ -93,19 +93,25 @@ internal object DeliveryFailureNotices {
 
     /** The delivery family whose copy [text] is, or null. Enqueue copy varies with the error, so it is matched by shape. */
     internal fun kindForCopy(text: String): String? = when {
-        isEnqueueFailedCopy(text) || text in holderRefusals.values || text == NOT_HOLDER_COPY -> ENQUEUE_FAILED_KIND
+        isRefusalCopy(text) -> ENQUEUE_FAILED_KIND
         text == DELIVERY_UNCONFIRMED_MESSAGE -> DELIVERY_UNCONFIRMED_KIND
         else -> null
     }
 
     private fun enqueueFailureCopy(reason: String?): String {
         val text = reason?.trim().orEmpty()
-        if (isEnqueueFailedCopy(text) || text in holderRefusals.values || text == NOT_HOLDER_COPY) return text
+        if (isRefusalCopy(text)) return text
         val error = text.removePrefix(INPUT_NOT_ENQUEUED_MARKER)
         holderRefusals[error]?.let { return it }
-        if (error == "not_holder" || error.startsWith("not_holder: ")) return NOT_HOLDER_COPY
+        if (isNotHolder(error)) return NOT_HOLDER_COPY
         return enqueueFailedMessage(text.substringAfter(INPUT_NOT_ENQUEUED_MARKER.trim()))
     }
+
+    /** [text] is already what the person reads about a message that was not sent. */
+    private fun isRefusalCopy(text: String): Boolean =
+        isEnqueueFailedCopy(text) || text in holderRefusals.values || text == NOT_HOLDER_COPY
+
+    private fun isNotHolder(error: String): Boolean = error == "not_holder" || error.startsWith("not_holder: ")
 
     private fun isEnqueueFailedCopy(text: String): Boolean =
         text.startsWith(ENQUEUE_FAILED_PREFIX) && text.endsWith(ENQUEUE_FAILED_SUFFIX)
