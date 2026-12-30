@@ -3,7 +3,6 @@ package ca.oculair.baken.ui.window
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import ca.oculair.baken.util.Telemetry
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -21,6 +20,7 @@ import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
 import io.github.vinceglb.filekit.dialogs.openFilePicker
 import io.github.vinceglb.filekit.dialogs.openFileSaver
 import java.io.File
+import java.util.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,7 +81,7 @@ internal suspend fun <T> fileDialogResult(onFailure: () -> Unit, open: suspend (
     throw cancelled
 } catch (failure: Exception) {
     // Platform and portal exceptions can escape FileKit unwrapped and otherwise terminate the scene.
-    Telemetry.error("DesktopFileDialogs", "dialog.failed", failure)
+    Logger.getLogger("DesktopFileDialogs").warning("dialog.failed: ${failure.javaClass.simpleName}")
     onFailure()
     null
 }
