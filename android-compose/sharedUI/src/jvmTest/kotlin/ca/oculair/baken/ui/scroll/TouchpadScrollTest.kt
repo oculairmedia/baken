@@ -102,6 +102,51 @@ class TouchpadScrollTest {
     @Test
     fun zeroVelocityUp() = checkBurst(-0.75f, glide = true, end = -0.01f, zero = true)
 
+    @Test
+    fun slowScrollPreservesDistance() {
+        for (direction in listOf(-1, 1)) {
+            for (prefix in listOf(0, 3)) {
+                val baseline = slowDistance(direction, prefix, false)
+                val hosted = slowDistance(direction, prefix, true)
+                println("direction=$direction prefix=$prefix baseline=$baseline hosted=$hosted")
+                assertTrue(hosted >= baseline)
+            }
+            assertEquals(100, slowDistance(direction, 0, true, 0.05f))
+        }
+    }
+
+    private fun slowDistance(direction: Int, prefix: Int, enabled: Boolean, step: Float = 0.01f): Int {
+        var distance = 0
+        runDesktopComposeUiTest(width = 400, height = 400) {
+            val state = LazyListState(50)
+            setContent {
+                TouchpadHost(enabled) {
+                    LazyColumn(state = state, flingBehavior = rememberListFling()) {
+                        items(500) { Box(Modifier.size(100.dp)) }
+                    }
+                }
+            }
+            waitForIdle()
+            mainClock.autoAdvance = false
+            repeat(prefix + 100) { index ->
+                mainClock.advanceTimeByFrame()
+                runOnUiThread {
+                    scene.sendPointerEvent(
+                        PointerEventType.Scroll, Offset(40f, 40f),
+                        scrollDelta = Offset(0f, direction * (if (index < prefix) 0.75f else step)),
+                        type = PointerType.Mouse, timeMillis = mainClock.currentTime,
+                    )
+                }
+            }
+            fun position() = direction * ((state.firstVisibleItemIndex - 50) * 100 + state.firstVisibleItemScrollOffset)
+            mainClock.advanceTimeBy(160)
+            distance = position()
+            mainClock.advanceTimeBy(1200)
+            assertEquals(distance, position())
+        }
+        return distance
+    }
+
     private class Probe(val delegate: FlingBehavior, val zero: Boolean) : FlingBehavior {
         override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
             println("Compose velocity=$initialVelocity forceZero=$zero")
