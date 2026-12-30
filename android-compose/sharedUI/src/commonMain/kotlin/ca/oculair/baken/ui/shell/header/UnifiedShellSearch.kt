@@ -172,7 +172,7 @@ object UnifiedShellSearch {
         }
     }
 
-    private const val YIELD_INTERVAL = 128
+    internal const val YIELD_INTERVAL = 128
 
     private inline fun collectSections(
         query: UnifiedSearchQuery,

@@ -73,8 +73,12 @@ internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSe
 
 @Composable
 private fun rememberMetadata(query: UnifiedSearchQuery, sources: UnifiedSearchSources): List<LettaSearchSection>? {
-    // Keep the initial picker populated on its first layout, as before.
-    if (query.text.isBlank()) return remember(query, sources) { UnifiedShellSearch.sections(query, sources) }
+    // Never insert a transient empty layout between keystrokes for a single batch.
+    val size = sources.conversations.size + sources.agents.size + sources.settings.size +
+        sources.canvases.size + sources.destinations.size
+    if (query.text.isBlank() || size < UnifiedShellSearch.YIELD_INTERVAL) {
+        return remember(query, sources) { UnifiedShellSearch.sections(query, sources) }
+    }
     var rows by remember(query, sources) { mutableStateOf<List<LettaSearchSection>?>(null) }
     LaunchedEffect(query, sources) { rows = UnifiedShellSearch.metadata(query, sources) }
     return rows

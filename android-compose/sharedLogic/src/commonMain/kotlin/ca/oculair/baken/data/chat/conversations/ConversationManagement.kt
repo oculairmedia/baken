@@ -127,19 +127,19 @@ class ConversationManagement(
             val gateway = host.gateway.takeUnless { host.isClosed }
             val generation = (host as? SessionConversationHost<*>)?.undo?.backendGeneration
             val cached = readerBinding
-            if (cached != null && cached.gateway === gateway && cached.generation == generation) return cached
-            return ReaderBinding(gateway, generation).also { readerBinding = it }
+            if (cached != null && cached.gateway === gateway && cached.generation == generation) return cached.reader
+            return ReaderBinding(gateway, generation).also { readerBinding = it }.reader
         }
 
     private var readerBinding: ReaderBinding? = null
 
-    private inner class ReaderBinding(val gateway: ChatGateway?, val generation: Long?) : ConversationMessageReader {
-        override suspend fun recentMessages(conversationId: String, limit: Int): List<ca.oculair.baken.data.model.LettaMessage> {
-            check(gateway != null && messageReader === this) { "Message search unavailable" }
+    private inner class ReaderBinding(val gateway: ChatGateway?, val generation: Long?) {
+        val reader = ConversationMessageReader { conversationId, limit ->
+            check(gateway != null && readerBinding === this) { "Message search unavailable" }
             val id = ConversationId(conversationId)
             val messages = gateway.listConversationMessages(id, limit = limit, after = null, order = NEWEST_FIRST)
-            check(messageReader === this) { "Message source changed" }
-            return messages
+            check(readerBinding === this) { "Message source changed" }
+            messages
         }
     }
 
