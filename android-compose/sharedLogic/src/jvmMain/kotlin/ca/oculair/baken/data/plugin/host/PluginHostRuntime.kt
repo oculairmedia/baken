@@ -61,7 +61,8 @@ data class PluginHealthSnapshot(
 
 /**
  * The host's plugin runtime: the registry persisted at
- * `<pluginsDir>/plugins.json` ([PluginPackageStore]), the asset quota's usage beside it ([PluginAssetQuotaFile]), every transition decided by
+ * `<pluginsDir>/plugins.json` ([PluginPackageStore]), the asset quota's usage beside it ([PluginAssetQuotaFile]), every transition
+ * decided by
  * [PluginRegistryReducer], one driver per enabled plugin ([PluginDriverHost]), and the enabled
  * plugins' agent actions published as tools into [toolSource] (register it with the live
  * `ExternalToolRegistry`).
@@ -84,7 +85,9 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     val kinds = PluginRegistryKinds { registry.value }
 
     /** Every plugin's asset bytes of the trailing day, kept at `<pluginsDir>/asset-quota.json` across restarts. */
-    private val quota = PluginAssetQuota(nowMs = config.nowMs, file = PluginAssetQuotaFile(config.pluginsDir.resolve(PluginAssetQuotaFile.FILE)))
+    private val quota = PluginAssetQuota(
+        nowMs = config.nowMs, file = PluginAssetQuotaFile(config.pluginsDir.resolve(PluginAssetQuotaFile.FILE)),
+    )
 
     private val drivers = PluginDriverHost(config.backend, config.assets, kinds, config.driverProviders, scope, quota)
     private val invoker = PluginToolInvoker(drivers::live)
@@ -104,10 +107,16 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     suspend fun install(path: Path, expected: PluginPackageRef? = null): PluginHostResult =
         install(withContext(Dispatchers.IO) { Files.readAllBytes(path) }, expected)
 
-    /** Installs a `.lcp` package (pinned to [expected] when given), or updates the installed plugin to it; a new install waits for [consent]. */
+    /**
+     * Installs a `.lcp` package (pinned to [expected] when given), or updates the installed plugin to it;
+     * a new install waits for [consent].
+     */
     suspend fun install(bytes: ByteArray, expected: PluginPackageRef? = null): PluginHostResult = mutex.withLock {
         val pkg = when (val read = reader.read(bytes, expected?.sha256)) {
-            is PluginPackageResult.Refused -> return refused(PluginHostEvent.INSTALL, UNREAD, PluginHostResult.Refused(read.problems.joinToString("; ") { it.message }))
+            is PluginPackageResult.Refused -> {
+                val problems = read.problems.joinToString("; ") { it.message }
+                return refused(PluginHostEvent.INSTALL, UNREAD, PluginHostResult.Refused(problems))
+            }
             is PluginPackageResult.Read -> read.pkg
         }
         val problems = PluginManifestRules.check(pkg.manifest).joinToString("; ") { "${it.path}: ${it.message}" }
@@ -205,7 +214,10 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         }
         withContext(Dispatchers.IO) { store.unpack(pkg) }
         commit(next)
-        PluginHostEvents.record(PluginHostEvent.INSTALL, pkg.manifest.pluginId, "version" to pkg.manifest.version, "sha256" to pkg.ref.sha256)
+        PluginHostEvents.record(
+            PluginHostEvent.INSTALL, pkg.manifest.pluginId,
+            "version" to pkg.manifest.version, "sha256" to pkg.ref.sha256,
+        )
         return PluginHostResult.Done(next[pkg.manifest.pluginId])
     }
 
@@ -218,10 +230,14 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         }
         withContext(Dispatchers.IO) { store.unpack(pkg) }
         drivers.stop(installed.pluginId)
-        val completed = (PluginRegistryReducer.reduce(staged, PluginCommand.CompleteUpdate(installed.pluginId)) as PluginTransition.Applied).state
+        val complete = PluginCommand.CompleteUpdate(installed.pluginId)
+        val completed = (PluginRegistryReducer.reduce(staged, complete) as PluginTransition.Applied).state
         commit(completed)
         val plugin = requireNotNull(completed[installed.pluginId])
-        PluginHostEvents.record(PluginHostEvent.UPDATE, plugin.pluginId, "version" to plugin.version, "needsConsent" to (!plugin.consented).toString())
+        PluginHostEvents.record(
+            PluginHostEvent.UPDATE, plugin.pluginId,
+            "version" to plugin.version, "needsConsent" to (!plugin.consented).toString(),
+        )
         if (plugin.state.advertises) launch(plugin)
         return PluginHostResult.Done(registry.value[plugin.pluginId])
     }
@@ -240,8 +256,12 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     /** A driver state as registry facts: running is Active, faulted is Faulted (tools unpublished). */
     private suspend fun onDriverState(pluginId: PluginId, state: PluginDriverState) {
         when (state) {
-            is PluginDriverState.Running -> if (registry.value[pluginId]?.state != PluginState.Active) apply(PluginHostEvent.ACTIVE, PluginCommand.Activated(pluginId))
-            is PluginDriverState.Restarting -> PluginHostEvents.record(PluginHostEvent.RESTART, pluginId, "reason" to state.reason, "attempt" to state.attempt.toString())
+            is PluginDriverState.Running -> if (registry.value[pluginId]?.state != PluginState.Active) {
+                apply(PluginHostEvent.ACTIVE, PluginCommand.Activated(pluginId))
+            }
+            is PluginDriverState.Restarting -> PluginHostEvents.record(
+                PluginHostEvent.RESTART, pluginId, "reason" to state.reason, "attempt" to state.attempt.toString(),
+            )
             is PluginDriverState.Faulted -> {
                 drivers.forget(pluginId)
                 apply(PluginHostEvent.FAULT, PluginCommand.Fault(pluginId, state.reason))
@@ -274,7 +294,8 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
 
     private fun decide(command: PluginCommand): PluginTransition = PluginRegistryReducer.reduce(registry.value, command)
 
-    private fun refusalOf(refused: PluginTransition.Refused) = PluginHostResult.Refused("${refused.refusal}: ${refused.message}", refused.consentDiff)
+    private fun refusalOf(refused: PluginTransition.Refused) =
+        PluginHostResult.Refused("${refused.refusal}: ${refused.message}", refused.consentDiff)
 
     private fun refused(event: PluginHostEvent, pluginId: PluginId, refusal: PluginHostResult.Refused): PluginHostResult =
         refusal.also { PluginHostEvents.refused(event, pluginId, it.message) }

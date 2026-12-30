@@ -231,6 +231,8 @@ class PluginsPageControllerTest {
 
         override suspend fun health(id: PluginId) = answer("health:$id") { PluginHealth.Ok }
 
-        private fun set(id: PluginId, state: PluginState) = list.update { all -> all.map { if (it.id == id) it.copy(state = state) else it } }
+        private fun set(id: PluginId, state: PluginState) = list.update { all ->
+            all.map { if (it.id == id) it.copy(state = state) else it }
+        }
     }
 }

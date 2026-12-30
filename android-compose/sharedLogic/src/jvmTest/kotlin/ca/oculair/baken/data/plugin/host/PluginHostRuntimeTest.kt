@@ -119,7 +119,8 @@ class PluginHostRuntimeTest {
     fun anUpdateAddingACapabilityNeedsConsentAgain() = withHost { fixture, runtime ->
         runtime.running()
         val oldPid = runtime.pid()
-        val update = assertNotNull(assertIs<PluginHostResult.Done>(runtime.install(pkg("1.1.0", listOf("canvas:place", "assets:write")))).plugin)
+        val installed = runtime.install(pkg("1.1.0", listOf("canvas:place", "assets:write")))
+        val update = assertNotNull(assertIs<PluginHostResult.Done>(installed).plugin)
         assertEquals("1.1.0", update.version)
         assertEquals(PluginState.Installed, update.state)
         assertFalse(update.consented)
