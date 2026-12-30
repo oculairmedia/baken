@@ -94,6 +94,7 @@ internal fun LettaSearchScaffold(
     modifier: Modifier,
     config: LettaSearchConfig,
     parts: LettaSearchParts,
+    fieldModifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
     if (config.autoFocus && parts != LettaSearchParts.PanelOnly) {
@@ -102,7 +103,7 @@ internal fun LettaSearchScaffold(
 
     Column(modifier = modifier) {
         if (parts != LettaSearchParts.PanelOnly) {
-            LettaSearchHeader(query, onQueryChange, config, focusRequester)
+            Column(fieldModifier) { LettaSearchHeader(query, onQueryChange, config, focusRequester) }
         }
         if (parts == LettaSearchParts.FieldOnly) return@Column
 

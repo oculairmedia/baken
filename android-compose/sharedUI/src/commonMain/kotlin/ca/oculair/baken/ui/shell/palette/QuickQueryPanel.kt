@@ -135,7 +135,7 @@ private fun handleQuickQueryKey(event: KeyEvent, highlighted: PickerItem<LettaSe
 
 private fun KeyEvent.isEnterDown(): Boolean = type == KeyEventType.KeyDown && key in ENTER_KEYS
 
-private val ENTER_KEYS = setOf(Key.Enter, Key.NumPadEnter)
+internal val ENTER_KEYS = setOf(Key.Enter, Key.NumPadEnter)
 
 @Composable
 private fun QuickQueryFooter() {

@@ -187,7 +187,8 @@ private fun AnchoredSearchPane(
             onQueryChange = source.onQueryChange,
             sections = source.sections,
             onRowSelected = { row -> source.select(row, onClose) },
-            modifier = placement.contentModifier().onPreviewKeyEvent { event ->
+            modifier = placement.contentModifier(),
+            fieldModifier = Modifier.onPreviewKeyEvent { event ->
                 val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
                 enter && event.type == KeyEventType.KeyDown && source.enter(onClose)
             },

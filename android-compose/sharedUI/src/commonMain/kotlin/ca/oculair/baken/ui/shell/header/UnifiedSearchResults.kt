@@ -76,40 +76,42 @@ internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSe
     }
     val pending = asked != null && source != null && answer == null
     LaunchedEffect(metadata, sections) {
-        if (metadata.ready) {
+        if (metadata.text == query.text) {
             val action = pick.open
             pick.open = null
             sections.firstOrNull()?.rows?.firstOrNull()?.let { action?.invoke(it) }
         }
     }
-    val status = if (!metadata.ready && sections.isEmpty()) {
+    val status = if (metadata.text != query.text && sections.isEmpty()) {
         stringResource(Res.string.search_catalog_pending)
     } else {
         searchStatus(incomplete, asked != null, source, answer)
     }
-    return UnifiedSearchResults(sections, pending, status, pick.takeUnless { metadata.ready })
+    return UnifiedSearchResults(sections, pending, status, pick.takeUnless { metadata.text == query.text })
 }
 
-private class CatalogPage(val sections: List<LettaSearchSection>, val ready: Boolean)
+private const val SYNC_CATALOG_LIMIT = 1_000
+
+private class CatalogPage(val sections: List<LettaSearchSection>, val text: String)
 
 @Composable
 private fun rememberMetadata(query: UnifiedSearchQuery, sources: UnifiedSearchSources): CatalogPage {
     val previous = remember(sources.messageSearch, sources.prepareConversations, sources.agentId) {
-        mutableStateOf(emptyList<LettaSearchSection>())
+        mutableStateOf(CatalogPage(emptyList(), ""))
     }
-    // Never insert a transient empty layout between keystrokes for a single batch.
+    // Keep ordinary catalogs synchronous; larger searches retain rows tagged with the text that produced them.
     val size = sources.conversations.size + sources.agents.size + sources.settings.size +
         sources.canvases.size + sources.destinations.size
-    if (query.text.isBlank() || size < UnifiedShellSearch.YIELD_INTERVAL) {
-        val page = remember(query, sources) { CatalogPage(UnifiedShellSearch.sections(query, sources), true) }
-        androidx.compose.runtime.SideEffect { previous.value = page.sections }
+    if (query.text.isBlank() || size <= SYNC_CATALOG_LIMIT) {
+        val page = remember(query, sources) { CatalogPage(UnifiedShellSearch.sections(query, sources), query.text) }
+        androidx.compose.runtime.SideEffect { previous.value = page }
         return page
     }
-    var page by remember(query, sources) { mutableStateOf(CatalogPage(previous.value, false)) }
+    var page by remember(query, sources) { mutableStateOf(previous.value) }
     LaunchedEffect(query, sources) {
         val rows = UnifiedShellSearch.metadata(query, sources)
-        previous.value = rows
-        page = CatalogPage(rows, true)
+        page = CatalogPage(rows, query.text)
+        previous.value = page
     }
     return page
 }

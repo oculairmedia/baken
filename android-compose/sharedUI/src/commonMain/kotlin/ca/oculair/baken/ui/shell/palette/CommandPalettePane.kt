@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import ca.oculair.baken.ui.shell.header.PendingPick
 import androidx.compose.runtime.Immutable
@@ -89,7 +91,9 @@ internal class PaletteResults(
     val pending: PendingPick?,
 ) {
     fun deferEnter(event: KeyEvent, open: (LettaSearchRow) -> Unit): Boolean {
-        if (pending == null || (event.key != Key.Enter && event.key != Key.NumPadEnter)) return false
+        if (event.type != KeyEventType.KeyDown || event.key !in ENTER_KEYS) return false
+        if (event.isCtrlPressed) return true
+        if (pending == null) return false
         pending.open = open
         return true
     }
