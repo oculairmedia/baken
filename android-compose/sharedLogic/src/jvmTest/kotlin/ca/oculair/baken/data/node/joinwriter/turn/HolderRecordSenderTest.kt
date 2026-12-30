@@ -17,6 +17,26 @@ import org.junit.jupiter.api.io.TempDir
 internal class HolderRecordSenderTest {
     @TempDir lateinit var directory: Path
 
+    private val key = HolderRecordKey(AgentId("agent"), ConversationId("chat"), 1u)
+
+    @Test
+    fun closureRetriesAfterDiskRecovery() = runTest {
+        val file = directory.resolve("records")
+        val backup = directory.resolve("backup")
+        val source = DiskHolderRecords(file)
+        val turn = RequestId("turn")
+        source.begin(key, turn)
+        java.nio.file.Files.move(file, backup)
+        java.nio.file.Files.createDirectory(file)
+        kotlin.test.assertFailsWith<java.io.IOException> { source.close(key, turn, false) }
+        backgroundScope.launch { sendPendingHolderRecords(source) { _, _ -> HolderImport.Committed(1) } }
+        testScheduler.runCurrent()
+        java.nio.file.Files.delete(file)
+        java.nio.file.Files.move(backup, file)
+        assertEquals(true, source.awaitCommitted(key.agent, 2000))
+        assertEquals(emptyList(), DiskHolderRecords(file).pendingKeys())
+    }
+
     @Test
     fun stalePlacementRetriesWhenTheRouteRecovers() = runTest {
         val source = DiskHolderRecords(directory.resolve("records"))

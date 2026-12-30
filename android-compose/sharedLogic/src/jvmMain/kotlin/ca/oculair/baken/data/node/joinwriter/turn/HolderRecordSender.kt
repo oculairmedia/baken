@@ -16,11 +16,35 @@ internal suspend fun sendPendingHolderRecords(
     source: DiskHolderRecords,
     exchange: suspend (HolderRecordKey, (Long) -> List<HolderRecord>) -> HolderImport,
 ) {
+    var delayMs = FIRST_RETRY
+    while (true) {
+        try {
+            pumpRecords(source, exchange)
+        } catch (failure: LocalRecordFailure) {
+            if (delayMs == FIRST_RETRY) recordLog.warning("Cannot save holder history. Check free space: ${failure.cause}")
+            kotlinx.coroutines.delay(delayMs)
+            delayMs = (delayMs * 2).coerceAtMost(MAX_RETRY)
+        }
+    }
+}
+
+private class LocalRecordFailure(cause: java.io.IOException) : RuntimeException(cause)
+
+private inline fun <T> localRecordWrite(action: () -> T): T = try {
+    action()
+} catch (failure: java.io.IOException) {
+    throw LocalRecordFailure(failure)
+}
+
+private suspend fun pumpRecords(
+    source: DiskHolderRecords,
+    exchange: suspend (HolderRecordKey, (Long) -> List<HolderRecord>) -> HolderImport,
+) {
     val cursors = mutableMapOf<HolderRecordKey, Long>()
     var backoff = FIRST_RETRY
     while (true) {
         val revision = source.revision.value
-        val keys = source.pendingKeys()
+        val keys = localRecordWrite { source.pendingKeys() }
         cursors.keys.retainAll(keys.toSet())
         var progressed = false
         for (key in keys) {
@@ -48,7 +72,7 @@ private suspend fun deliverHolderBatch(
     exchange: suspend (HolderRecordKey, (Long) -> List<HolderRecord>) -> HolderImport,
 ) {
     val result = exchange(key) { watermark -> source.after(key, cursors[key] ?: watermark, HOLDER_RECORD_BATCH_COUNT) }
-    when (result) {
+    localRecordWrite { when (result) {
         is HolderImport.Committed -> {
             if (!source.acceptCommit(key, result.watermark)) refuseKey(source, key)
             cursors.remove(key)
@@ -63,7 +87,7 @@ private suspend fun deliverHolderBatch(
             }
         }
         HolderImport.Unavailable -> Unit
-    }
+    } }
 }
 
 private fun refuseKey(source: DiskHolderRecords, key: HolderRecordKey) {

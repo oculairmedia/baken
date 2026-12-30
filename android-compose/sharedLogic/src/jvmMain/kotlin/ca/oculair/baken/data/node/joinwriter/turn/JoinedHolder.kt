@@ -89,7 +89,16 @@ internal suspend fun runJoinedHolder(
     while (active()) {
         currentCoroutineContext().ensureActive()
         try {
-            dial { link -> if (link.peer == shell && active()) serveWithRecords(link, executor, records) }
+            dial { link ->
+                if (link.peer == shell && active()) {
+                    val connected = kotlin.time.TimeSource.Monotonic.markNow()
+                    try {
+                        serveWithRecords(link, executor, records)
+                    } finally {
+                        if (connected.elapsedNow().inWholeSeconds >= 30) backoff = 250L
+                    }
+                }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
