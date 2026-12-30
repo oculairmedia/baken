@@ -11,6 +11,7 @@ import ca.oculair.baken.data.search.MessageSearchHit
 import ca.oculair.baken.data.search.MessageSearchSelection
 import ca.oculair.baken.data.search.MessageSearchSource
 import ca.oculair.baken.data.search.TextMatch
+import ca.oculair.baken.data.search.rankCatalog
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.search.LettaSearchLeading
 import ca.oculair.baken.ui.search.LettaSearchRow
@@ -203,7 +204,7 @@ object UnifiedShellSearch {
             .inScope { it.agentId }
             .filter { TextMatch.matches(query, it.displayTitle(), agentNameOf(it)) }
             .sortedByDescending { conversationRecency(it.updatedAtLabel) }
-            .take(limit)
+            .rankCatalog(query, limit) { it.displayTitle() }
             .map { conversation ->
                 LettaSearchRow(
                     id = rowId(UnifiedSearchKind.Conversations, conversation.id),
@@ -237,7 +238,7 @@ object UnifiedShellSearch {
 
         private fun agents(): List<LettaSearchRow> = sources.agents
             .filter { TextMatch.matches(query, it.name, it.description, it.model) }
-            .take(limit)
+            .rankCatalog(query, limit) { it.name }
             .map { agent ->
                 LettaSearchRow(
                     id = rowId(UnifiedSearchKind.Agents, agent.id.value),
@@ -252,7 +253,7 @@ object UnifiedShellSearch {
             .inScope { it.agentId ?: scopedAgentId }
             .filter { TextMatch.matches(query, it.title) }
             .sortedByDescending { it.updatedAtEpochMs }
-            .take(limit)
+            .rankCatalog(query, limit) { it.title }
             .map { canvas ->
                 LettaSearchRow(
                     id = rowId(UnifiedSearchKind.Canvases, canvas.id.value),
@@ -264,7 +265,7 @@ object UnifiedShellSearch {
 
         private fun destinations(): List<LettaSearchRow> = sources.destinations
             .filter { TextMatch.matches(query, it.label) }
-            .take(limit)
+            .rankCatalog(query, limit) { it.label }
             .map { LettaSearchRow(id = rowId(UnifiedSearchKind.Destinations, it.id), label = it.label, leading = LettaSearchLeading.Icon(LettaIcons.ArrowForward)) }
 
         /**
@@ -273,7 +274,7 @@ object UnifiedShellSearch {
          */
         private fun settings(): List<LettaSearchRow> = sources.settings
             .filter { TextMatch.matches(query, it.title, it.helper, it.section) }
-            .take(limit)
+            .rankCatalog(query, limit) { it.title }
             .map { option ->
                 LettaSearchRow(
                     id = rowId(UnifiedSearchKind.Settings, "${option.group}$ROW_ID_SEPARATOR${option.title}"),

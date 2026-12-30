@@ -13,6 +13,32 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class UnifiedShellSearchTest {
+    @Test
+    fun exactBeyondTwenty() {
+        val titles = List(21) { "Rebuild $it" } + listOf("Build log", "Build")
+        val sources = UnifiedSearchSources(settings = titles.map { UnifiedSettingsOption("group", "section", it) })
+        val rows = UnifiedShellSearch.sections(UnifiedSearchQuery(" build "), sources).single().rows
+        assertEquals(listOf("Build", "Build log", "Rebuild 0"), rows.take(3).map { it.label })
+    }
+
+    @Test
+    fun ownerOnlyLast() {
+        val sources = UnifiedSearchSources(conversations = listOf(
+            conversation("1", "Other", "a").copy(agentName = "Build"),
+            conversation("2", "Rebuild", "b"),
+        ))
+        val rows = UnifiedShellSearch.sections(UnifiedSearchQuery("build"), sources).single().rows
+        assertEquals(listOf("Rebuild", "Other"), rows.map { it.label })
+    }
+
+    @Test
+    fun blankAndScopesStable() {
+        val options = listOf("Z", "A").map { UnifiedSettingsOption("group", "section", it) }
+        val sources = UnifiedSearchSources(settings = options, conversations = listOf(conversation("1", "Z", "a")))
+        val query = UnifiedSearchQuery(" ", scopeId = UnifiedSearchKind.Settings.id, filterToAgent = true)
+        assertEquals(listOf("Z", "A"), UnifiedShellSearch.sections(query, sources).single().rows.map { it.label })
+    }
+
     private val sources = UnifiedSearchSources(
         conversations = listOf(
             conversation("c-1", "Plan the release", agentId = "a-1"),
