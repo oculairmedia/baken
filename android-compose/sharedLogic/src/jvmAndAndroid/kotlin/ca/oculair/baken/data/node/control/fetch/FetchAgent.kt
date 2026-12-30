@@ -55,7 +55,8 @@ private suspend fun CoreNodeHandle.requireOnlineHolder(holder: String) {
 }
 
 private fun PlacementStatus.requireUnchanged(input: FetchInput, self: String) {
-    if (agentId != input.agentId || gate != "not_holder" || state != "active") adminError("scope_changed")
+    if (agentId != input.agentId) adminError("scope_changed")
+    if (gate != "not_holder" || state != "active") adminError("scope_changed")
     if (holderNodeId == self || holderNodeId != input.epoch.claimant) adminError("scope_changed")
     if (FetchEpoch(epochN, epochClaimant) != input.epoch) adminError("scope_changed")
 }

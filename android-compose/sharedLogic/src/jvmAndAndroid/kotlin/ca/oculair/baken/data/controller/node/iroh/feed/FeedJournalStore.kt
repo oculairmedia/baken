@@ -200,18 +200,21 @@ class FeedJournalStore internal constructor(
         existingLog(JournalKey.of(agent, conversation))?.turns?.get(journalTurn(turn))?.opened == true
     }
 
-    override fun replayForInitiator(agent: AgentId, conversation: ConversationId, turn: String): InitiatorReplay? = synchronized(lock) {
-        val key = JournalKey.of(agent, conversation)
-        val turnId = journalTurn(turn)
-        val log = existingLog(key) ?: return null
-        val state = log.turns[turnId]
-        if (state == null || !state.closed || !state.initiatorMissed || state.delivered) return null
-        val own = log.entries.filter { it.turn == turnId }
-        val skipped = own.count { it.pointer != null }
-        if (skipped > 0) Telemetry.event(TAG, "replay.pointer_skipped", "count" attr skipped)
-        // The user echo is the initiator's own prompt, which it re-owns; replaying it would only restate it.
-        val replayed = own.filter { it.isStreamDelta && !it.isUserEcho }
-        InitiatorReplay(replayed.map { it.payload.toString() }, state.terminalObserved) { delivered(key, turnId) }
+    override fun replayForInitiator(agent: AgentId, conversation: ConversationId, turn: String): InitiatorReplay? {
+        return synchronized(lock) {
+            val key = JournalKey.of(agent, conversation)
+            val turnId = journalTurn(turn)
+            val log = existingLog(key) ?: return null
+            val state = log.turns[turnId] ?: return null
+            if (!state.closed) return null
+            if (!state.initiatorMissed || state.delivered) return null
+            val own = log.entries.filter { it.turn == turnId }
+            val skipped = own.count { it.pointer != null }
+            if (skipped > 0) Telemetry.event(TAG, "replay.pointer_skipped", "count" attr skipped)
+            // The user echo is the initiator's own prompt, which it re-owns; replaying it would only restate it.
+            val replayed = own.filter { it.isStreamDelta && !it.isUserEcho }
+            InitiatorReplay(replayed.map { it.payload.toString() }, state.terminalObserved) { delivered(key, turnId) }
+        }
     }
 
     /**
