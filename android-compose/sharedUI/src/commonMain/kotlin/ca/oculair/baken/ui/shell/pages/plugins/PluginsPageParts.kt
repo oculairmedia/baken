@@ -1,5 +1,8 @@
 package ca.oculair.baken.ui.shell.pages.plugins
 
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -104,7 +107,7 @@ internal fun PluginsList(state: PluginsPageState, actions: PluginsPageActions, m
         modifier = modifier,
     ) { plugin, row ->
         RosterListRow(
-            LettaListRowSpec(title = plugin.name, subtitle = plugin.subtitle, trailing = plugin.health.label),
+            LettaListRowSpec(title = plugin.name, subtitle = plugin.subtitle, trailing = plugin.statusLabel),
             row,
             RosterRowSlots(end = { PluginRowEnd(plugin, state.busy, actions) }),
         )
@@ -114,6 +117,10 @@ internal fun PluginsList(state: PluginsPageState, actions: PluginsPageActions, m
 @Composable
 private fun PluginRowEnd(plugin: PluginSummary, busy: Boolean, actions: PluginsPageActions) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        if (plugin.changes.lastOrNull()?.let { it.action != "undo" } == true) {
+            TextButton(onClick = { actions.undo(plugin.id) }, enabled = !busy) { Text("Undo") }
+        }
+        if (plugin.removed) return@Row
         plugin.faultReason?.let { FaultBadge(plugin.id, it) }
         TextButton(onClick = { actions.checkHealth(plugin.id) }, enabled = !busy, modifier = Modifier.testTag(PluginsPageTags.health(plugin.id))) {
             Text(CHECK)
@@ -181,8 +188,18 @@ internal fun RemoveConfirm(name: String, actions: PluginsPageActions) {
 }
 
 /** The id and version, then why it is faulted or else its state. */
+private val PluginSummary.statusLabel: String
+    get() = if (removed) "Removed" else health.label
+
 private val PluginSummary.subtitle: String
-    get() = "$id · $version · " + (faultReason?.let { "$FAULT: $it" } ?: state.label)
+    get() = "$id · $version" + (if (removed) "" else " · " + (faultReason?.let { "$FAULT: $it" } ?: state.label)) +
+        changes.lastOrNull()?.let {
+            val at = Instant.fromEpochMilliseconds(it.timeMs).toLocalDateTime(TimeZone.currentSystemDefault())
+            val extra = it.permissions.filterNot { permission -> permission == "ui:pages" }
+                .joinToString().ifEmpty { "no extra permissions" }
+            val who = it.agent.substringAfter('-').take(8)
+            " · ${it.action} by $who at ${at.date} ${at.time.toString().take(5)} · $extra"
+        }.orEmpty()
 
 private val PluginState.label: String
     get() = when (this) {

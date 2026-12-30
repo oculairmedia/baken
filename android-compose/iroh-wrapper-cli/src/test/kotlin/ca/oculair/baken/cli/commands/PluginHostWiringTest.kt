@@ -27,6 +27,14 @@ import java.nio.file.Path
 
 /** serve-iroh's plugin host wiring (letta-mobile-cdgpr.6): `--plugins=off` is the global kill switch. */
 class PluginHostWiringTest {
+    @Test
+    fun appAgentListRejectsTheEntireMalformedSetting() {
+        for (value in listOf(null, "", "one,", "one, two", "*,two")) {
+            assertTrue(PluginHostFlags(appAgents = value).allowedAgents.isEmpty())
+        }
+        assertEquals(setOf("one", "two"), PluginHostFlags(appAgents = "one,two").allowedAgents)
+    }
+
     private fun canvas(): PluginHostCanvas {
         val store = InMemoryCanvasRelayStore()
         val kinds = LateBoundPluginKinds()

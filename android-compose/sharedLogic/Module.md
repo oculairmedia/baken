@@ -679,6 +679,10 @@ Runtime view bindings live on `InstalledPlugin` and change through `PluginRegist
 
 Plugin catalog ports and management-page state. Controllers expose inspection and consent workflows while the connected host remains authoritative for installed state. Keep locally inferred installation authority outside catalog state; supply host-backed inventory through [HostPluginCatalog](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.catalog/-host-plugin-catalog/index.html) and mutations through [PluginsPageActions](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.catalog/-plugins-page-actions/index.html).
 
+# Package ca.oculair.baken.data.plugin.catalog.actions
+
+Actions scoped to a single installed plugin, including undo and removal confirmation.
+
 # Package ca.oculair.baken.data.plugin.host
 
 JVM host-side plugin lifecycle, process drivers, placement, quotas and telemetry. Launch/environment policy and capability checks apply at the host boundary rather than executing plugins inside product UI. Keep product rendering outside JVM plugin lifecycle management; bind execution through [PluginDriver](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.host/-plugin-driver/index.html), confinement through [ProcessConfinementSource](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.host/-process-confinement-source/index.html) and canvas access through [PluginCanvasAccess](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.host/-plugin-canvas-access/index.html).
@@ -1579,6 +1583,18 @@ This package implements the internal managed-device enrollment carrier for authe
 # Package ca.oculair.baken.data.node.joinwriter
 
 Isolates joined desktop storage, core activation and managed child supervision.
+
+# Package ca.oculair.baken.data.plugin.app
+
+Standalone page declarations and versioned documents for enabled plugins. Resolve HTML through the page transport and apply its CSP in an isolated page host without a canvas bridge.
+
+# Package ca.oculair.baken.data.plugin.tools
+
+Host-only app commands. Verified tool callers own their app namespace entries and the wrapper decides who may skip interactive activation.
+
+# Package ca.oculair.baken.data.plugin.transactions
+
+Serializes app changes under the plugin host lock. Versioned directories are staged before committing ownership and rollback metadata to the registry.
 
 # Package ca.oculair.baken.data.node.joinwriter.turn
 
