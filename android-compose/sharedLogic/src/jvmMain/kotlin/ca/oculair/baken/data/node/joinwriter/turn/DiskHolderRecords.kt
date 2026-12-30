@@ -31,7 +31,8 @@ internal class DiskHolderRecords(
         private set
     internal val revision = MutableStateFlow(0L)
     private val retries = mutableMapOf<HolderRecordKey, Int>()
-    private val refused = mutableSetOf<HolderRecordKey>()
+    val archive = RejectedHistory(file)
+    private val refused = mutableMapOf<HolderRecordKey, Pair<String, Long>>()
     private val interrupted = mutableMapOf<HolderRecordKey, MutableSet<RequestId>>()
     private var size = 0L
     private var reserved = 0L
@@ -137,13 +138,26 @@ internal class DiskHolderRecords(
     @Synchronized
     fun refuse(key: HolderRecordKey): Boolean {
         if (key in refused) return false
-        states.getValue(key).records.archive(file, key)
-        return refused.add(key)
+        val records = states.getValue(key).records
+        val id = archive.save(key, records) ?: return false
+        refused[key] = id to records.last().seq
+        revision.value++
+        return true
     }
 
     @Synchronized
-    fun checkpointFailure(agent: AgentId): String = if (refused.any { it.agent == agent }) {
-        "holder history rejected; archived on this device, repair history before moving"
+    fun notices() = refused.toMap()
+
+    @Synchronized
+    fun confirmed(key: HolderRecordKey, seq: Long) {
+        acknowledged(key, seq)
+        refused.remove(key)
+        revision.value++
+    }
+
+    @Synchronized
+    fun checkpointFailure(agent: AgentId): String = archive.blocked ?: if (refused.keys.any { it.agent == agent }) {
+        "Connect to the server to save a history notice before moving."
     } else {
         "joined holder records not committed before checkpoint"
     }
@@ -151,13 +165,14 @@ internal class DiskHolderRecords(
     @Synchronized
     fun quarantine(key: HolderRecordKey, seq: Long) {
         val state = states.getValue(key)
-        val replacements = state.archiveRejectedTurn(file, key, seq) ?: return
-        storage.compact(replacements = key to replacements)
-        state.records.replaceAll { replacements[it.seq] ?: it }
-        replacements.values.forEach { if (it.turn in state.closed) state.closed[it.turn] = it }
+        val row = state.records.find { it.seq == seq } as? HolderRecord.Delta ?: return retryOrRefuse(key)
+        val id = archive.save(key, listOf(row)) ?: return
+        val marker = row.copy(json = """{"message_type":"assistant_message","logical_message_id":"notice-$id","text":"Part of the history is only on the other device."}""")
+        if (row == marker || row.json.contains("notice-")) return retryOrRefuse(key)
+        storage.compact(replacements = key to mapOf(seq to marker))
+        state.records[state.records.indexOf(row)] = marker
         revision.value++
     }
-
 
     @Synchronized
     private fun commitProgress(agent: AgentId): CommitProgress {
@@ -205,7 +220,7 @@ internal class DiskHolderRecords(
             advancing: HolderRecordKey? = null,
             watermark: Long = 0,
             excluding: Set<HolderRecordKey> = emptySet(),
-            replacements: Pair<HolderRecordKey, Map<Long, HolderRecord.Closed>>? = null,
+            replacements: Pair<HolderRecordKey, Map<Long, HolderRecord.Delta>>? = null,
         ) {
             val text = buildString {
                 states.forEach { (key, state) ->
@@ -213,7 +228,7 @@ internal class DiskHolderRecords(
                     val floor = if (key == advancing) watermark else state.watermark
                     val interrupted = replacements?.takeIf { it.first == key }?.second.orEmpty()
                     state.compacted(key, floor).forEach { row ->
-                        val saved = interrupted[row.seq]?.let { row.copy(json = null, terminal = false) } ?: row
+                        val saved = interrupted[row.seq]?.let { it.row(key) } ?: row
                         append(saved.line().decodeToString())
                     }
                 }
@@ -244,8 +259,13 @@ internal class DiskHolderRecords(
             check(Files.size(file) <= maxBytes)
             val bytes = Files.readAllBytes(file)
             val end = bytes.indexOfLast { it == '\n'.code.toByte() } + 1
-            bytes.decodeToString(endIndex = end, throwOnInvalidSequence = true).lineSequence().filter(String::isNotEmpty).forEach {
-                val row = Json.decodeFromString<HolderRecordRow>(it)
+            bytes.decodeToString(endIndex = end).lineSequence().filter(String::isNotEmpty).forEach {
+                val row = try {
+                    Json.decodeFromString<HolderRecordRow>(it)
+                } catch (_: IllegalArgumentException) {
+                    java.util.logging.Logger.getLogger("JoinedHolderRecords").warning("Damaged history row in $file")
+                    return@forEach
+                }
                 val state = states.getOrPut(row.key(), { HolderRecordState(closedLimit) })
                 reserved += state.recover(row)
             }

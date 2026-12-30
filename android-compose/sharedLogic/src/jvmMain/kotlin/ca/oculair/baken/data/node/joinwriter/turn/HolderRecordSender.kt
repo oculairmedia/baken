@@ -15,12 +15,13 @@ private val recordLog = Logger.getLogger("JoinedHolderRecords")
 
 internal suspend fun sendPendingHolderRecords(
     source: DiskHolderRecords,
+    notice: suspend (HolderRecordKey, String) -> Boolean = { _, _ -> false },
     exchange: suspend (HolderRecordKey, (Long) -> List<HolderRecord>) -> HolderImport,
 ) {
     var delayMs = FIRST_RETRY
     while (true) {
         try {
-            pumpRecords(source, exchange)
+            pumpRecords(source, notice, exchange)
         } catch (failure: LocalRecordFailure) {
             if (delayMs == FIRST_RETRY) recordLog.warning("Cannot save holder history. Check free space: ${failure.cause}")
             kotlinx.coroutines.delay(delayMs)
@@ -39,6 +40,7 @@ private inline fun <T> localRecordWrite(action: () -> T): T = try {
 
 private suspend fun pumpRecords(
     source: DiskHolderRecords,
+    notice: suspend (HolderRecordKey, String) -> Boolean = { _, _ -> false },
     exchange: suspend (HolderRecordKey, (Long) -> List<HolderRecord>) -> HolderImport,
 ) {
     val cursors = mutableMapOf<HolderRecordKey, Long>()
@@ -52,9 +54,13 @@ private suspend fun pumpRecords(
             deliverHolderBatch(source, key, cursors, exchange)
             progressed = progressed || source.revision.value != revision
         }
+        val notices = source.notices()
+        for ((key, item) in notices) {
+            if (notice(key, item.first)) localRecordWrite { source.confirmed(key, item.second) }
+        }
         backoff = when {
             progressed -> FIRST_RETRY
-            keys.isEmpty() -> {
+            keys.isEmpty() && notices.isEmpty() -> {
                 source.revision.first { it != revision }
                 FIRST_RETRY
             }

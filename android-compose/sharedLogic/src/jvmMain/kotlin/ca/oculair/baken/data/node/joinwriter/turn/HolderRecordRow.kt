@@ -84,6 +84,7 @@ internal class HolderRecordState(private val closedLimit: Int) {
             open[id] = room
             return room
         }
+        if (row.seq > next) next = row.seq
         add(row)
         return if (row.terminal != null) -(open.remove(id) ?: 0L) else 0L
     }

@@ -56,6 +56,30 @@ internal class HolderRecordSenderTest {
     }
 
     @Test
+    fun rejectedRecordDoesNotReplaceNextDelta() {
+        val file = directory.resolve("records")
+        val source = DiskHolderRecords(file)
+        val turn = RequestId("turn")
+        source.append(key, turn, "bad")
+        val good = source.append(key, turn, "good")
+        source.close(key, turn, true)
+        source.quarantine(key, 1)
+        assertEquals(good, DiskHolderRecords(file).after(key, 1, 1).single())
+    }
+
+    @Test
+    fun corruptMiddleLineKeepsTheTail() {
+        val file = directory.resolve("records")
+        val source = DiskHolderRecords(file)
+        source.close(key, RequestId("first"), false)
+        val last = source.close(key, RequestId("last"), false)
+        val lines = java.nio.file.Files.readAllLines(file).toMutableList()
+        lines.add(1, "broken")
+        java.nio.file.Files.write(file, lines)
+        assertEquals(last, DiskHolderRecords(file).after(key, 1, 1).single())
+    }
+
+    @Test
     fun stalePlacementRetriesWhenTheRouteRecovers() = runTest {
         val source = DiskHolderRecords(directory.resolve("records"))
         val key = HolderRecordKey(AgentId("agent"), ConversationId("chat"), 1u)
@@ -79,7 +103,7 @@ internal class HolderRecordSenderTest {
         backgroundScope.launch {
             sendPendingHolderRecords(source) { _, next ->
                 val batch = next(0)
-                if (batch.first() is HolderRecord.Delta) HolderImport.Rejected(1, RecordRefusal.BAD_DELTA)
+                if ((batch.first() as? HolderRecord.Delta)?.json == "bad") HolderImport.Rejected(1, RecordRefusal.BAD_DELTA)
                 else HolderImport.Committed(batch.last().seq)
             }
         }

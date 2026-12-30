@@ -4,23 +4,38 @@ import ca.oculair.baken.data.controller.node.iroh.AtomicJsonFile
 import ca.oculair.baken.data.node.carrier.turn.HolderRecord
 import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
 import java.nio.file.Path
-import java.util.UUID
-import java.util.logging.Logger
+import java.nio.file.Files
+import java.security.MessageDigest
 
-/** Archive before replacing undeliverable suffix slots with idempotent, interrupted closures. */
-internal fun HolderRecordState.archiveRejectedTurn(
-    file: Path, key: HolderRecordKey, seq: Long,
-): Map<Long, HolderRecord.Closed>? {
-    val rejected = records.firstOrNull { it.seq == seq } as? HolderRecord.Delta ?: return null
-    if (rejected.turn in open) return null
-    val suffix = records.filter { it.turn == rejected.turn && it.seq >= seq }
-    suffix.archive(file, key)
-    return suffix.associate { it.seq to HolderRecord.Closed(it.seq, it.turn, false) }
-}
+internal class RejectedHistory(private val file: Path, private val limit: Long = 32L * 1024 * 1024) {
+    private val prefix = "${file.fileName}.rejected-"
+    var blocked: String? = null
+        private set
 
-internal fun List<HolderRecord>.archive(file: Path, key: HolderRecordKey) {
-    val archive = file.resolveSibling("${file.fileName}.rejected-${UUID.randomUUID()}")
-    val text = joinToString("") { it.row(key).line().decodeToString() }
-    AtomicJsonFile.write(archive, text, requireAtomic = true)
-    Logger.getLogger("JoinedHolderRecords").warning("Rejected holder history retained in ${archive.fileName}")
+    fun list(): List<Path> = Files.newDirectoryStream(file.toAbsolutePath().parent) {
+        it.fileName.toString().startsWith(prefix)
+    }.use { it.toList().sorted() }
+
+    fun read(path: Path): List<HolderRecordRow> {
+        require(path in list())
+        return Files.readAllLines(path).map { kotlinx.serialization.json.Json.decodeFromString<HolderRecordRow>(it) }
+    }
+
+    fun save(key: HolderRecordKey, rows: List<HolderRecord>): String? {
+        val text = rows.joinToString("") { it.row(key).line().decodeToString() }
+        val bytes = text.encodeToByteArray()
+        val id = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val path = file.resolveSibling(prefix + id)
+        if (Files.notExists(path)) {
+            if (list().sumOf { Files.size(it) } + bytes.size > limit) {
+                blocked = "Make space for ${rows.size} records (${bytes.size} bytes) in ${file.toAbsolutePath().parent}"
+                return null
+            }
+            AtomicJsonFile.write(path, text, requireAtomic = true)
+        } else {
+            check(Files.readString(path) == text)
+        }
+        blocked = null
+        return id
+    }
 }

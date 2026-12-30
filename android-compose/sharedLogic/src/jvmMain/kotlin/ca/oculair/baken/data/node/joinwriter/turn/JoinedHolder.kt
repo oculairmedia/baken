@@ -140,7 +140,7 @@ private suspend fun serveWithRecords(link: HolderLink, executor: HolderExecutor,
                     { stream.readFrame(HOLDER_RECORD_FRAME_BYTES) },
                     { stream.writeFrame(it, HOLDER_RECORD_FRAME_BYTES) },
                 )
-                sendPendingHolderRecords(source, exchange::exchange)
+                sendPendingHolderRecords(source, exchange::notice, exchange::exchange)
             }
         }
     }

@@ -24,6 +24,11 @@ internal const val HOLDER_RECORD_BATCH_COUNT = 32
 private const val BATCH_BYTES = 262_144
 
 internal class HolderRecordExchange(private val read: suspend () -> String?, private val write: suspend (String) -> Unit) {
+    suspend fun notice(key: HolderRecordKey, id: String): Boolean {
+        write("notice\n${key.agent}\n$id")
+        return read() == "saved"
+    }
+
     suspend fun exchange(key: HolderRecordKey, next: (Long) -> List<HolderRecord>): HolderImport {
         write("${key.agent}\n${key.conversation}\n${key.epoch}")
         val initial = readImport(read())
@@ -37,10 +42,18 @@ internal class HolderRecordExchange(private val read: suspend () -> String?, pri
 
 internal suspend fun serveHolderRecords(
     read: suspend () -> String?, write: suspend (String) -> Unit, sink: HolderRecordSink,
+    device: String = "device",
     placement: suspend (HolderRecordKey) -> HolderRecordPlacement,
 ) {
     while (true) {
-        val key = decodeRecordKey(read() ?: return)
+        val text = read() ?: return
+        if (text.startsWith("notice\n")) {
+            val fields = text.split('\n')
+            if (fields.size != 3 || !holderWireId.matches(fields[1]) || !Regex("[a-f0-9]{64}").matches(fields[2])) malformedRecords()
+            write(if (sink.notice(AgentId(fields[1]), fields[2], device)) "saved" else "unavailable")
+            continue
+        }
+        val key = decodeRecordKey(text)
         val refusal = placement(key).refusal()
         if (refusal != null) {
             write(encodeImport(refusal))

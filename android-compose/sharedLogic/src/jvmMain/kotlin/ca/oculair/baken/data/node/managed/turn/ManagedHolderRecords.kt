@@ -17,7 +17,7 @@ internal class ManagedHolderRecords(private val core: CoreNodeHandle, private va
     suspend fun receive(link: HolderLink, host: GenerationHost) = link.records { stream ->
         serveHolderRecords({ stream.readFrame(HOLDER_RECORD_FRAME_BYTES) }, {
             stream.writeFrame(it, HOLDER_RECORD_FRAME_BYTES)
-        }, sink) { key -> placement(host, link.peer, key) }
+        }, sink, link.peer.take(12)) { key -> placement(host, link.peer, key) }
     }
 
     private suspend fun placement(host: GenerationHost, peer: String, key: HolderRecordKey): HolderRecordPlacement {

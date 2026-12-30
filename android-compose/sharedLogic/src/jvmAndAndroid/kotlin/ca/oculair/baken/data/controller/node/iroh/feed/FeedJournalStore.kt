@@ -106,6 +106,34 @@ class FeedJournalStore internal constructor(
 
         private val importEditor = FeedLogEditor(FeedLogFiles(null, 0), retention, FeedEpoch(epoch))
 
+        override fun notice(agent: AgentId, id: String, device: String): Boolean {
+            val feed = JournalKey.of(agent, ConversationId("default"))
+            val turn = journalTurn("notice-$id")
+            val head = try {
+                synchronized(lock) {
+                    val live = logFor(feed)
+                    if (live.file == null || live.degraded) return false
+                    if (live.turns[turn]?.closed == true) {
+                        files.checkedImports.syncImport(live)
+                        return true
+                    }
+                    val stage = live.stageImport()
+                    val fields = mapOf("message_type" to "assistant_message", "logical_message_id" to turn.value,
+                        "text" to "Part of the history is only on $device.")
+                    importEditor.open(stage, turn)
+                    importEditor.append(stage, turn, JsonObject(fields.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }))
+                    importEditor.close(stage, turn, TurnEnd(true))
+                    val previous = live.headSeq.value
+                    files.checkedImports.commitImport(live, stage)
+                    previous
+                }
+            } catch (_: IOException) {
+                return false
+            }
+            onAppended(feed, head)
+            return true
+        }
+
         override fun watermark(key: HolderRecordKey): Long = synchronized(lock) {
             loadedLog(key.feedKey())?.holderMarks?.get(key.source()) ?: 0
         }
