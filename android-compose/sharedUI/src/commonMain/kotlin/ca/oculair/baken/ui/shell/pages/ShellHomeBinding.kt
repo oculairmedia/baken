@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.shell.pages
 
+import ca.oculair.baken.ui.shell.pages.conversations.FirstAgentOffer
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState

@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.shell.pages
+package ca.oculair.baken.ui.shell.pages.conversations
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth

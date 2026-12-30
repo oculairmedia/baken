@@ -2,6 +2,8 @@
 
 package ca.oculair.baken.ui.shell.pages
 
+import ca.oculair.baken.ui.shell.pages.conversations.FirstAgentOffer
+
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
