@@ -43,7 +43,15 @@ class TouchpadScrollTest {
     fun wholeStepsStop() = checkBurst(1f)
 
     @Test
-    fun smallTailContinues() = checkBurst(0.75f, end = 0.01f, glide = true)
+    fun smallTailContinues() {
+        val burst = WheelBurst()
+        repeat(8) {
+            val delta = if (it == 7) 0.01f else 0.75f
+            burst.record(it * 16L, delta, false)
+            burst.measure(delta * 20)
+        }
+        assertEquals(805.36f, burst.launchVelocity(0f, false), 0.1f)
+    }
 
     @Test
     fun replayWindow() {
@@ -85,7 +93,6 @@ class TouchpadScrollTest {
 
     private fun checkBurst(
         delta: Float,
-        end: Float = delta,
         enabled: Boolean = true,
         glide: Boolean = false,
         click: Boolean = false,
@@ -101,17 +108,17 @@ class TouchpadScrollTest {
         waitForIdle()
         mainClock.autoAdvance = false
         val point = Offset(40f, 40f)
-        repeat(8) { index ->
+        repeat(8) {
             mainClock.advanceTimeByFrame()
             runOnUiThread {
                 scene.sendPointerEvent(
-                    PointerEventType.Scroll, point, scrollDelta = Offset(0f, if (index == 7) end else delta),
+                    PointerEventType.Scroll, point, scrollDelta = Offset(0f, delta),
                     type = PointerType.Mouse, timeMillis = mainClock.currentTime,
                 )
             }
         }
         fun position() = state.firstVisibleItemIndex * 100 + state.firstVisibleItemScrollOffset
-        if (glide && delta == end) {
+        if (glide) {
             // Linux sqrt(400) and Windows 400/20 both give 20 px/unit. The wheel
             // timeout varies; find the first frame beyond the eight input steps.
             val step = delta * 20f
@@ -120,7 +127,7 @@ class TouchpadScrollTest {
             assertEquals(step, position() - input, step * 0.1f)
         } else {
             mainClock.advanceTimeBy(160)
-            if (glide || click) {
+            if (click) {
                 val before = position()
                 mainClock.advanceTimeUntil(2000) { position() > before }
             }

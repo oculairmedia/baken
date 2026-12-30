@@ -136,11 +136,11 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
             distance * (pixels / units) * 1000 / span * config.gain
         } else 0f
         val boost = if (carry * speed > 0) minOf(abs(carry), magnitude) * 0.5f else 0f
-        val launch = if (magnitude >= config.minimum && speed != 0f) minOf(config.limit, magnitude + boost) else 0f
+        val launch = if (magnitude >= config.minimum) minOf(config.limit, magnitude + boost) else 0f
         val duration = ln(maxOf(launch, STOP) / STOP) / config.friction
         val distance = (launch - STOP).coerceAtLeast(0f) / config.friction
         log?.invoke("events=$trace speed=$launch distance=$distance seconds=$duration")
         interrupt()
-        return if (speed < 0) -launch else launch
+        return if (speed < 0 || (speed == 0f && direction < 0)) -launch else launch
     }
 }
