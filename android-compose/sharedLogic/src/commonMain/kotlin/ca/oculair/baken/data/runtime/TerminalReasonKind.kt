@@ -35,7 +35,11 @@ private val TERMINAL_REASON_FAMILIES = listOf(
     ReasonFamily(DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND, anyOf = listOf(INPUT_DELIVERY_UNCONFIRMED_REASON.lowercase())),
     // Provider refusal surfaced as an OpenAI-compat finish_reason
     // (e.g. "Model provider error: Provider finish_reason: content_filter").
-    ReasonFamily("content_filter", anyOf = listOf("content_filter", "refusal")),
+    // OpenAI refuses a prompt before answering, as an error text instead of a finish_reason.
+    ReasonFamily(
+        "content_filter",
+        anyOf = listOf("content_filter", "refusal", "invalid_prompt", "flagged as potentially violating"),
+    ),
     // letta-mobile-qygvv.16: SESSION_LOST_TERMINAL_REASON, before the generic families it
     // would otherwise fall into.
     ReasonFamily("connection_lost", anyOf = listOf("connection lost")),
