@@ -35,19 +35,18 @@ internal class HostLifecycle(
     private val initiators: (AppServerRuntimeScope) -> List<NodeTurn> = { emptyList() },
 ) {
     private val playback = HolderPlayback(
-        openHolders, ::releaseLocal,
+        openHolders,
+        releaseLocal = { key ->
+            syncing.remove(key)?.cancel()
+            leases.remove(key)
+            awaitingEnd.remove(key)
+        },
         running = { key, turn -> publish(key, turn.running()) },
         ended = { key, turn, end ->
             publish(key, turn.ended(key, end))
             state[key] = IDLE
         },
     )
-
-    private fun releaseLocal(key: AppServerRuntimeScope) {
-        syncing.remove(key)?.cancel()
-        leases.remove(key)
-        awaitingEnd.remove(key)
-    }
 
     suspend fun holderAccepted(
         input: AppServerCommand.Input,
