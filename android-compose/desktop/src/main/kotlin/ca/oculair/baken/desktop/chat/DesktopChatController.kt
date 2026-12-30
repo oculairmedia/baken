@@ -50,6 +50,7 @@ import ca.oculair.baken.ui.chat.render.ChatPresenceSignals
 import ca.oculair.baken.ui.chat.render.ChatTimelinePresenter
 import ca.oculair.baken.ui.chat.render.TimelineProjection
 import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.render.visibleAppPrompt
 import ca.oculair.baken.data.chat.send.QueueConversationId
 import ca.oculair.baken.ui.chat.session.ChatApprovalAnswer
 import ca.oculair.baken.ui.chat.session.ChatSendQueueSource
@@ -728,16 +729,18 @@ class DesktopChatController(
         runPhases.publish(conversationId, RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Cancelled, reason))
     }
 
-    fun send() {
-        if (!isSelectionCurrent()) return
+    fun send(appContext: String = ""): Boolean {
+        if (!isSelectionCurrent()) return false
         _state.update { it.withoutComposerError() }
         if (stopBlocksSend()) {
             showComposerError(STOPPING_SEND_BLOCKED_MESSAGE)
-            return
+            return false
         }
-        val draft = ChatComposerPolicy.beginSend(_state.value.composer) ?: return
+        val draft = ChatComposerPolicy.beginSend(_state.value.composer) ?: return false
+        val wire = ca.oculair.baken.ui.chat.render.withAppContext(draft.text, appContext)
         // As before, a draft send with no connection is a no-op: the composer cannot send then.
-        dispatchSend(draft, onRefused = ::showComposerError, onNotConnected = {})
+        return dispatchSend(draft.copy(text = wire), onRefused = ::showComposerError, onNotConnected = {}) &&
+            (appContext.isEmpty() || wire != draft.text)
     }
 
     /**
@@ -766,23 +769,23 @@ class DesktopChatController(
         observeStop(_state.value.selectedConversation).value == ca.oculair.baken.data.chat.stop.ChatStop.Stopping
 
     /** [draft]'s nextState is the composer after the send: emptied by [send], untouched by [sendText]. */
-    private fun dispatchSend(draft: ChatComposerSendDraft, onRefused: (String) -> Unit, onNotConnected: () -> Unit) {
+    private fun dispatchSend(draft: ChatComposerSendDraft, onRefused: (String) -> Unit, onNotConnected: () -> Unit): Boolean {
         // The canonical route owns its own send. It deliberately runs no legacy loop, so falling
         // through to the loop check below would drop the message on the floor.
         if (_canonicalPresentation.value != null) {
-            launchCanonicalSend(draft, onRefused)
-            return
+            return launchCanonicalSend(draft, onRefused)
         }
         val loop = activeLoop
         if (loop == null || !_state.value.isRemoteBacked) {
             if (_state.value.connectionState == DesktopChatConnectionState.Demo) {
                 _state.update { it.sendLocalMessage(draft) }
-            } else {
-                onNotConnected()
+                return true
             }
-            return
+            onNotConnected()
+            return false
         }
         launchRemoteSend(loop, draft)
+        return true
     }
 
     /** The shared send coordinator uses the conversation's canonical presentation transport; the selected one by default. */
@@ -802,22 +805,23 @@ class DesktopChatController(
         return ChatSendQueueTarget(controls, QueueConversationId(selectedId))
     }
 
-    private fun launchCanonicalSend(draft: ChatComposerSendDraft, onRefused: (String) -> Unit) {
-        val conversationId = _state.value.selectedConversationId ?: return onRefused(CANONICAL_SEND_UNAVAILABLE_MESSAGE)
+    private fun launchCanonicalSend(draft: ChatComposerSendDraft, onRefused: (String) -> Unit): Boolean {
+        val conversationId = _state.value.selectedConversationId
         val coordinator = canonicalCoordinator(conversationId)
-        if (coordinator == null) {
+        if (conversationId == null || coordinator == null) {
             onRefused(CANONICAL_SEND_UNAVAILABLE_MESSAGE)
-            return
+            return false
         }
         listHost.roster.titleCandidate(ConversationId(conversationId), draft.text)?.let { title ->
             conversationManagement.persistTitle(ConversationId(conversationId), title)
         }
         clearUnsentIfMatching(conversationId)
-        val id = SendId(_state.value.draftKey, ChatComposerPolicy.restoreAfterSendFailure(draft.text, draft.attachments))
+        val id = SendId(_state.value.draftKey, ChatComposerPolicy.restoreAfterSendFailure(visibleAppPrompt(draft.text), draft.attachments))
         _state.update { it.withRuntimeState(ChatSessionReducer.beginSend(it.runtimeState, draft, id = id)) }
         // The coordinator accepts the input synchronously; its Job has no per-send refusal signal.
         _state.update { it.withRuntimeState(id.handOver(it.runtimeState)) }
         trackSend(id, coordinator.send(draft.text, draft.attachments))
+        return true
     }
 
     private fun launchRemoteSend(loop: DesktopTimelineLoop, draft: ChatComposerSendDraft) {
@@ -826,7 +830,7 @@ class DesktopChatController(
         val sendingConversationId = _state.value.selectedConversationId ?: return
         val titleToPersist = listHost.roster.titleCandidate(ConversationId(sendingConversationId), text)
         clearUnsentIfMatching(sendingConversationId)
-        val id = SendId(_state.value.draftKey, ChatComposerPolicy.restoreAfterSendFailure(draft.text, draft.attachments))
+        val id = SendId(_state.value.draftKey, ChatComposerPolicy.restoreAfterSendFailure(visibleAppPrompt(draft.text), draft.attachments))
         _state.update { it.withRuntimeState(ChatSessionReducer.beginSend(it.runtimeState, draft, id = id)) }
         beginThinking(sendingConversationId)
         val identity = "desktop-send-${java.util.UUID.randomUUID()}"

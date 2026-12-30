@@ -348,21 +348,23 @@ class TimelineChatSessionPort(
 
     internal fun updateRun(transform: (TimelineRunState) -> TimelineRunState) = run.update(transform)
 
-    internal fun sendDraft() {
+    internal fun sendDraft(appContext: String = ""): Boolean {
         if (options.branching?.runBranchCommand(draft.value.state.text) == true) {
             draft.update { it.withText("") }
             rememberDraft()
             autosave?.clear()
-            return
+            return false
         }
         val gate = sendGate()
-        if (gate.blocked) return
-        val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return
+        if (gate.blocked) return false
+        val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return false
         val reservation = ChatComposerPolicy.restoreAfterSendFailure(sendDraft.text, sendDraft.attachments)
         val id = SendId(memory.value.forTarget().draftKey, reservation)
         val next = memory.updateAndGet { id.reserve(it.forTarget().takeDraft()) }
         draft.value = TimelineComposerDraft(next.composer)
-        launchSend(TimelineSend(sendDraft.text, sendDraft.attachments), queued = gate.runInFlight, id = id)
+        val text = ca.oculair.baken.ui.chat.render.withAppContext(sendDraft.text, appContext)
+        launchSend(TimelineSend(text, sendDraft.attachments), queued = gate.runInFlight, id = id)
+        return text != sendDraft.text || appContext.isEmpty()
     }
 
     /** What clears the host's saved draft once the send that just took it went out; nothing without an autosave. */

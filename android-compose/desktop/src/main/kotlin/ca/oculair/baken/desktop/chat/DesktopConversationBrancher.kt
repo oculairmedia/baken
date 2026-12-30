@@ -19,9 +19,11 @@ internal fun DesktopChatController.applyBranchDraft(pending: PendingDraft?) {
 }
 
 /** The composer's send: a `/fork [name]` runs as a branch (the App Server does not run it), anything else is sent. */
-internal fun DesktopChatController.sendOrBranch() {
-    if (!isSelectionCurrent()) return
-    if (conversationManagement.branches.runBranchCommand(state.value.composerText)) updateComposerText("") else send()
+internal fun DesktopChatController.sendOrBranch(appContext: String): Boolean {
+    if (!isSelectionCurrent()) return false
+    if (!conversationManagement.branches.runBranchCommand(state.value.composerText)) return send(appContext)
+    updateComposerText("")
+    return false
 }
 
 /** The fork works in the folder the source did (the reference app carries the cwd over too). */
