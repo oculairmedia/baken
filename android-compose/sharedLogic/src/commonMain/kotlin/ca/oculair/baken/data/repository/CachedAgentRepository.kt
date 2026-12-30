@@ -17,6 +17,7 @@ import ca.oculair.baken.data.repository.api.AgentLocalCache
 import ca.oculair.baken.data.repository.api.AgentRemoteSource
 import kotlin.time.Clock
 import ca.oculair.baken.data.session.BackendScopedCache
+import ca.oculair.baken.data.session.SessionRepositoryGraph
 import ca.oculair.baken.data.repository.api.IAgentRepository
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.util.Telemetry
@@ -724,3 +725,7 @@ open class CachedAgentRepository(
         agentFetchedAt.keys.toList().forEach { agentFetchedAt[it] = epochMs }
     }
 }
+
+/** Android graphs use a session-scoped [CachedAgentRepository]. Its first complete read survives later errors. */
+fun SessionRepositoryGraph.homeRoster(): StateFlow<Result<Unit>?> =
+    (agentRepository as CachedAgentRepository).homeRoster

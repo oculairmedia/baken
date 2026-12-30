@@ -1,7 +1,7 @@
 package ca.oculair.baken.ui.navigation
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import ca.oculair.baken.data.session.homeRoster
+import ca.oculair.baken.data.repository.homeRoster
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState

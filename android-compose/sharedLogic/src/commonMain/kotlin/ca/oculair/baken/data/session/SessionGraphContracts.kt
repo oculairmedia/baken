@@ -21,7 +21,6 @@ import ca.oculair.baken.data.repository.api.ISubagentRepository
 import ca.oculair.baken.data.repository.api.IToolRepository
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.runtime.BackendDescriptor
-import ca.oculair.baken.data.repository.CachedAgentRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -102,7 +101,3 @@ interface SessionRepositoryGraphProvider<Graph : SessionRepositoryGraph> {
 
     suspend fun <T> withCurrentSession(block: suspend (Graph) -> T): T
 }
-
-/** Android graphs use a session-scoped [CachedAgentRepository]. Its first complete read survives later errors. */
-fun SessionRepositoryGraph.homeRoster(): StateFlow<Result<Unit>?> =
-    (agentRepository as CachedAgentRepository).homeRoster

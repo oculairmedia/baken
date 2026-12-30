@@ -40326,6 +40326,10 @@ public class ca/oculair/baken/data/repository/CachedAgentRepository : ca/oculair
 	public fun updateAgent-eyoZST0 (Ljava/lang/String;Lca/oculair/baken/data/model/AgentUpdateParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/data/repository/CachedAgentRepositoryKt {
+	public static final fun homeRoster (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/StateFlow;
+}
+
 public class ca/oculair/baken/data/repository/CachedAllConversationsRepository : ca/oculair/baken/data/repository/api/IAllConversationsRepository, ca/oculair/baken/data/session/BackendScopedCache {
 	public static final field Companion Lca/oculair/baken/data/repository/CachedAllConversationsRepository$Companion;
 	public fun <init> (Lkotlin/jvm/functions/Function1;Lca/oculair/baken/data/backend/ConversationListingFactory;Lca/oculair/baken/data/backend/RemoteRoute;Lkotlin/jvm/functions/Function0;Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/repository/IrohAdminRpcConversationListSource;Lca/oculair/baken/data/transport/api/IChannelTransport;Lkotlin/jvm/functions/Function1;)V
@@ -47150,7 +47154,6 @@ public final class ca/oculair/baken/data/session/SessionChannelTransportsKt {
 
 public final class ca/oculair/baken/data/session/SessionGraphContractsKt {
 	public static final fun agentRosterOrEmpty (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/StateFlow;
-	public static final fun homeRoster (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/StateFlow;
 	public static final fun ifSupported (Lca/oculair/baken/data/session/SessionRepositoryGraph;Lca/oculair/baken/data/backend/SessionRoute;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public static final fun llmModelsOrEmpty (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/StateFlow;
 }
