@@ -1,48 +1,38 @@
 package ca.oculair.baken.data.controller.node.iroh.holder
 
-import ca.oculair.baken.data.controller.node.iroh.IDLE
-import ca.oculair.baken.data.controller.node.iroh.ended
-import ca.oculair.baken.data.controller.node.iroh.holderLifecycleTurn
-import ca.oculair.baken.data.controller.node.iroh.running
-import ca.oculair.baken.data.transport.appserver.AppServerCommand
-import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
-import kotlinx.serialization.json.JsonObject
-
 /** Orders holder updates and replies under the host lifecycle lock. */
-internal class HolderPlayback(
-    private val openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn>,
-    private val releaseLocal: (AppServerRuntimeScope) -> Unit,
-    private val publish: suspend (AppServerRuntimeScope, JsonObject) -> Unit,
-    private val rememberIdle: (AppServerRuntimeScope) -> Unit,
+internal class HolderPlayback<Key>(
+    private val openHolders: (Key) -> List<HolderLifecycleTurn>,
+    private val releaseLocal: (Key) -> Unit,
+    private val running: suspend (Key, HolderLifecycleTurn) -> Unit,
+    private val ended: suspend (Key, HolderLifecycleTurn, Boolean) -> Unit,
 ) {
-    private val remote = HolderLifecycle<AppServerRuntimeScope>()
+    private val remote = HolderLifecycle<Key>()
 
-    fun restore(key: AppServerRuntimeScope): JsonObject {
+    fun restore(key: Key): HolderLifecycleTurn? {
         openHolders(key).forEach { remote.start(key, it) }
-        return remote.active(key)?.running() ?: IDLE
+        return remote.active(key)
     }
 
-    fun remove(key: AppServerRuntimeScope): Boolean = remote.remove(key)
+    fun remove(key: Key): Boolean = remote.remove(key)
 
     suspend fun accept(
-        input: AppServerCommand.Input,
-        endOf: (AppServerRuntimeScope, String) -> Boolean?,
+        key: Key,
+        turn: HolderLifecycleTurn?,
+        endOf: (Key, String) -> Boolean?,
         enqueueReply: () -> Unit,
     ) {
-        val turn = input.holderLifecycleTurn() ?: return enqueueReply()
-        val key = input.runtime.copy(actingUserId = null)
-        if (!remote.start(key, turn)) return enqueueReply()
+        if (turn == null || !remote.start(key, turn)) return enqueueReply()
         releaseLocal(key)
-        if (remote.active(key) == turn) publish(key, turn.running())
+        if (remote.active(key) == turn) running(key, turn)
         enqueueReply()
         settle(key, endOf)
     }
 
-    suspend fun settle(key: AppServerRuntimeScope, endOf: (AppServerRuntimeScope, String) -> Boolean?) {
+    suspend fun settle(key: Key, endOf: (Key, String) -> Boolean?) {
         remote.drain(key, endOf) { turn, end ->
-            publish(key, turn.ended(key, end))
-            rememberIdle(key)
-            remote.active(key)?.let { publish(key, it.running()) }
+            ended(key, turn, end)
+            remote.active(key)?.let { running(key, it) }
         }
     }
 }

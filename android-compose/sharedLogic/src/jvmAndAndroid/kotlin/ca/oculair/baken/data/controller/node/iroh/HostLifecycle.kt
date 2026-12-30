@@ -34,7 +34,14 @@ internal class HostLifecycle(
     openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn> = { emptyList() },
     private val initiators: (AppServerRuntimeScope) -> List<NodeTurn> = { emptyList() },
 ) {
-    private val playback = HolderPlayback(openHolders, ::releaseLocal, ::publish) { state[it] = IDLE }
+    private val playback = HolderPlayback(
+        openHolders, ::releaseLocal,
+        running = { key, turn -> publish(key, turn.running()) },
+        ended = { key, turn, end ->
+            publish(key, turn.ended(key, end))
+            state[key] = IDLE
+        },
+    )
 
     private fun releaseLocal(key: AppServerRuntimeScope) {
         syncing.remove(key)?.cancel()
@@ -47,7 +54,7 @@ internal class HostLifecycle(
         endOf: (AppServerRuntimeScope, String) -> Boolean?,
         enqueueReply: () -> Unit,
     ) = lock.withLock {
-        playback.accept(input, endOf, enqueueReply)
+        playback.accept(input.runtime.copy(actingUserId = null), input.holderLifecycleTurn(), endOf, enqueueReply)
     }
 
     suspend fun holderChanged(key: AppServerRuntimeScope, endOf: (AppServerRuntimeScope, String) -> Boolean?) {
@@ -120,7 +127,7 @@ internal class HostLifecycle(
         val key = agent?.let { AppServerRuntimeScope(it, conversation.value) }
             ?: state.keys.singleOrNull { it.conversationId == conversation.value } ?: return false
         if (key !in state && heldAway(key)) {
-            state[key] = playback.restore(key)
+            state[key] = playback.restore(key)?.running() ?: IDLE
         }
         val fields = state.getOrPut(key) { UNKNOWN }
         send(viewer, key, fields)
