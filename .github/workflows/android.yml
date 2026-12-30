@@ -253,10 +253,12 @@ jobs:
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
           cache-cleanup: on-success
+      # In-process compiles share Gradle's heap; the project's 4 GB ran out in compileTestKotlinJvm (2026-12-30).
       - name: Run the node host, tools socket and embedded node tests on Windows
         if: steps.win_node.outputs.run == 'true'
         run: >-
           ./gradlew.bat --no-daemon --max-workers=2 "-Pkotlin.compiler.execution.strategy=in-process"
+          "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED"
           :sharedLogic:jvmTest
           --tests "ca.oculair.baken.data.node.host.*"
           --tests "ca.oculair.baken.data.meridian.socket.*"
