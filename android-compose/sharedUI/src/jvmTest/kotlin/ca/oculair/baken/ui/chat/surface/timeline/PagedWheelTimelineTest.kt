@@ -27,14 +27,28 @@ import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.resetMain
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 
 @OptIn(ExperimentalCoroutinesApi::class, InternalComposeUiApi::class, ExperimentalTestApi::class)
-class PagedWheelTimelineTest {
+@RunWith(Parameterized::class)
+class PagedWheelTimelineTest(private val latency: Long) {
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "read {0} ms, run {index}")
+        fun runs() = List(Integer.getInteger("touchpadRuns", 1)) { 25L } + 3000L
+    }
+
+    private val clock = TestCoroutineScheduler()
+    private val domain = StandardTestDispatcher(clock)
     private val main = ManualMainDispatcher()
     private lateinit var list: LazyListState
     private val history = (30 downTo 1).flatMap { i ->
@@ -55,11 +69,17 @@ class PagedWheelTimelineTest {
         id = "live", contentRaw = JsonPrimitive(text), date = "2026-09-25T03:45:01.000Z",
     )
 
-
+    private fun awaitFrames(frame: () -> Unit, label: String, ready: () -> Boolean) {
+        repeat(60) {
+            frame()
+            if (ready()) return
+        }
+        error("$label absent after 60 frames; rows=${list.layoutInfo.totalItemsCount}, domainMs=${clock.currentTime}")
+    }
 
     @Test
     fun streamReturnPageAndSend() = runDesktopComposeUiTest(width = 420, height = 640) {
-        val rig = runBlocking { TimelineDomainRig.open(TimelineScope("backend", "wheel", "agent")) }
+        val rig = runBlocking { TimelineDomainRig.open(TimelineScope("backend", "wheel", "agent"), domain, latency) }
         try {
             runBlocking { rig.openOn(history.take(40)) }
             mainClock.autoAdvance = false
@@ -67,6 +87,7 @@ class PagedWheelTimelineTest {
                 mount(rig)
             }
             fun frame() {
+                clock.advanceUntilIdle()
                 main.drain()
                 mainClock.advanceTimeByFrame()
             }
@@ -79,7 +100,7 @@ class PagedWheelTimelineTest {
                     )
                 }
             }
-            waitUntil { frame(); list.canScrollForward }
+            awaitFrames(::frame, "initial page") { list.canScrollForward }
             val stream = runBlocking { rig.beginStream() }
             swipe(-1.25f, 6)
             runBlocking { stream.emit(reply("first")) }
@@ -99,8 +120,7 @@ class PagedWheelTimelineTest {
             assertTrue(!list.canScrollBackward, "return to newest")
             val incoming = runBlocking { rig.beginStream() }
             runBlocking { incoming.emit(reply("next streamed line").copy(id = "live-next")) }
-            waitUntil {
-                frame()
+            awaitFrames(::frame, "new streamed line at newest edge") {
                 onAllNodesWithText("next streamed line", substring = true).fetchSemanticsNodes().isNotEmpty() &&
                     !list.canScrollBackward
             }
@@ -109,7 +129,7 @@ class PagedWheelTimelineTest {
             repeat(4) { frame() }
             checkSend(rig, ::frame)
         } finally {
-            runBlocking { rig.close() }
+            runTest(domain) { rig.close() }
         }
     }
 

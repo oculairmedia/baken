@@ -17,6 +17,7 @@ import ca.oculair.baken.data.timeline.TimelineRemoteRecord
 import ca.oculair.baken.data.timeline.TimelineStreamFrame
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -106,12 +107,16 @@ internal class TimelineDomainRig private constructor(
     companion object {
         private const val READ_LATENCY_MILLIS = 25L
 
-        suspend fun open(scope: TimelineScope): TimelineDomainRig {
+        suspend fun open(
+            scope: TimelineScope,
+            dispatcher: CoroutineDispatcher = Dispatchers.Default,
+            readLatencyMillis: Long = READ_LATENCY_MILLIS,
+        ): TimelineDomainRig {
             val transport = MutableDurableTransport(scope)
-            val store = UiFrameTimelineStore(READ_LATENCY_MILLIS)
+            val store = UiFrameTimelineStore(readLatencyMillis)
             val coordinator = CanonicalTimelineCoordinator(store, transport)
             val owner = coordinator.acquire(scope)
-            val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val ui = CoroutineScope(SupervisorJob() + dispatcher)
             val presentation = CanonicalTimelinePresentation.open(coordinator, owner, ui)
             return TimelineDomainRig(coordinator, owner, ui, presentation, transport, store)
         }
