@@ -3,7 +3,6 @@ package ca.oculair.baken.ui.chat.surface.timeline
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.withFrameMillis
-import ca.oculair.baken.ui.theme.LocalDecorationActive
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +31,7 @@ import ca.oculair.baken.ui.a11y.politeLiveRegion
 import ca.oculair.baken.ui.theme.ChatRowAlpha
 import ca.oculair.baken.ui.theme.ChatRowSpacing
 import ca.oculair.baken.ui.theme.ChatTimelineDimens
-import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.decorationMoves
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -93,7 +92,7 @@ internal fun ThinkingStatusText(
 @Composable
 internal fun rememberThinkingSweep(): (() -> Float)? {
     val elapsed = remember { mutableLongStateOf(0L) }
-    if (!LocalDecorationActive.current || LocalReducedMotion.current) return null
+    if (!decorationMoves()) return null
     LaunchedEffect(Unit) {
         var previous = withFrameMillis { it }
         while (true) {

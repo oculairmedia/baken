@@ -32,6 +32,7 @@ import ca.oculair.baken.ui.ambient.AmbientMotionStatus
 import ca.oculair.baken.ui.ambient.ambientGlowShaderSource
 import ca.oculair.baken.ui.ambient.LocalThinkingGlowStyle
 import ca.oculair.baken.ui.ambient.LocalAmbientVoice
+import ca.oculair.baken.ui.theme.decorationMoves
 import ca.oculair.baken.util.Telemetry
 import org.jetbrains.skia.Paint as SkiaPaint
 import org.jetbrains.skia.Rect as SkiaRect
@@ -113,7 +114,7 @@ internal fun DesktopAmbientChatBackground(
 
     var phase by remember { mutableFloatStateOf(0f) }
     val visible = tint.alpha > HiddenAlpha
-    if (glowMotionAllowed(visible)) {
+    if (visible && decorationMoves()) {
         LaunchedEffect(Unit) {
             var last = 0L
             while (true) {

@@ -39,6 +39,7 @@ import ca.oculair.baken.data.presence.ActiveTurnState
 import ca.oculair.baken.data.chat.runtime.NowActiveStatus
 import ca.oculair.baken.ui.mascot.AgentAvatar
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.decorationMoves
 
 /**
  * The now-active identity — the conversation the user last prompted
@@ -190,7 +191,7 @@ private fun statusColor(status: NowActiveStatus): Color =
 
 @Composable
 private fun StatusDot(status: NowActiveStatus) {
-    if (!ca.oculair.baken.ui.theme.LocalDecorationActive.current || ca.oculair.baken.ui.theme.LocalReducedMotion.current) {
+    if (!decorationMoves()) {
         LettaStatusDot(if (status == NowActiveStatus.Error) LettaStatusTone.Error else LettaStatusTone.Running)
         return
     }

@@ -68,12 +68,12 @@ import ca.oculair.baken.ui.shell.ShellConversationMenuActions
 import ca.oculair.baken.ui.shell.ShellRowMenus
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.components.foundation.LettaSpinner
-import ca.oculair.baken.ui.theme.LocalReducedMotion
 import androidx.compose.runtime.collectAsState
 import ca.oculair.baken.data.lanes.ConversationLane
 import ca.oculair.baken.data.lanes.ConversationPurpose
 import ca.oculair.baken.data.lanes.LaneActivity
 import ca.oculair.baken.ui.components.LocalConversationLanes
+import ca.oculair.baken.ui.theme.decorationMoves
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -333,7 +333,7 @@ private fun conversationIconColor(thinking: Boolean, selected: Boolean): Color =
  */
 @Composable
 private fun thinkingPulseAlpha(): Float {
-    if (!ca.oculair.baken.ui.theme.LocalDecorationActive.current || LocalReducedMotion.current) return 1f
+    if (!decorationMoves()) return 1f
     val pulse by rememberInfiniteTransition(label = "convThinking").animateFloat(
         initialValue = PULSE_MIN_ALPHA,
         targetValue = 1f,
