@@ -19,34 +19,38 @@ class CoastScrollTest {
     @Test
     fun framesAndDistance() {
         for (hz in listOf(60, 120)) for (start in CoastStart.entries) {
-            val config = CoastConfig(start = start)
-            val motion = CoastMotion(config)
-            var position = 0f
-            val steps = mutableListOf<Float>()
-            var frame = 0
-            do {
-                val now = ++frame * 1000000000L / hz
-                val waiting = now < config.quiet * 1000000L
-                val step = if (waiting) motion.waitFrame(now, 1200f) else {
-                    motion.begin(1200f)
-                    motion.advance(now)
-                }
-                steps.add(step)
-                position += step
-                val elapsed = when (start) {
-                    CoastStart.Catchup -> if (waiting) 0 else frame
-                    CoastStart.Smooth -> (frame - if (hz == 60) 1 else 2).coerceAtLeast(0)
-                    CoastStart.Bridge -> frame
-                }
-                assertEquals(240f * (1f - exp(-5f * elapsed / hz)), position, 0.001f)
-            } while (waiting || motion.speed > 15f)
-            val peak = steps.indexOf(steps.max())
-            val normal = 1200f / hz
-            assertTrue(steps[peak] > steps[peak + 1])
-            assertTrue(steps[peak] > steps.getOrElse(peak - 1) { 0f })
-            assertTrue(abs(steps[peak] - normal) < normal / 10 || start == CoastStart.Catchup)
-            assertEquals(237f, position, 0.3f)
+            checkFrames(hz, start)
         }
+    }
+
+    private fun checkFrames(hz: Int, start: CoastStart) {
+        val config = CoastConfig(start = start)
+        val motion = CoastMotion(config)
+        var position = 0f
+        val steps = mutableListOf<Float>()
+        var frame = 0
+        do {
+            val now = ++frame * 1000000000L / hz
+            val waiting = now < config.quiet * 1000000L
+            val step = if (waiting) motion.waitFrame(now, 1200f) else {
+                motion.begin(1200f)
+                motion.advance(now)
+            }
+            steps.add(step)
+            position += step
+            val elapsed = when (start) {
+                CoastStart.Catchup -> if (waiting) 0 else frame
+                CoastStart.Smooth -> (frame - if (hz == 60) 1 else 2).coerceAtLeast(0)
+                CoastStart.Bridge -> frame
+            }
+            assertEquals(240f * (1f - exp(-5f * elapsed / hz)), position, 0.001f)
+        } while (waiting || motion.speed > 15f)
+        val peak = steps.indexOf(steps.max())
+        val normal = 1200f / hz
+        assertTrue(steps[peak] > steps[peak + 1])
+        assertTrue(steps[peak] > steps.getOrElse(peak - 1) { 0f })
+        assertTrue(abs(steps[peak] - normal) < normal / 10 || start == CoastStart.Catchup)
+        assertEquals(237f, position, 0.3f)
     }
 
     @Test

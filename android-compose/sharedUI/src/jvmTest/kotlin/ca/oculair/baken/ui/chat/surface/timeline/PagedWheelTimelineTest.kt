@@ -7,7 +7,7 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.onAllNodesWithText
 import ca.oculair.baken.ui.scroll.TouchpadHost
 import androidx.compose.ui.test.ExperimentalTestApi
