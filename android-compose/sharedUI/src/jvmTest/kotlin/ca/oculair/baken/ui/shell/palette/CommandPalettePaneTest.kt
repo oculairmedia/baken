@@ -81,7 +81,7 @@ class CommandPalettePaneTest {
             override suspend fun search(query: MessageSearchQuery): RecentResult =
                 RecentResult(listOf(MessageSearchHit("c1", "a1", "m1", "Ask Emmanuel about the ${query.text} release")))
                     .takeIf { query.text == "emmanuel" }
-                    .orEmpty()
+                    ?: RecentResult()
         }
         setContent {
             ProvideLettaHost(LettaHost.Pointer) {
