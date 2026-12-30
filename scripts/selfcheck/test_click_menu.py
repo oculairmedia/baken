@@ -69,36 +69,41 @@ class LauncherTest(unittest.TestCase):
 class PackageTest(unittest.TestCase):
     """The step around the launcher, with the folder names the packager really uses."""
 
-    def click(self, folder, count=1, verdict_code=0, unpack='mkdir squashfs-root && touch squashfs-root/AppRun', says='echo clicked'):
+    UNPACKS = 'mkdir squashfs-root && touch squashfs-root/AppRun'
+    CLICKS = 'test -e "$4" || exit 9; echo clicked'
+
+    def run_step(self, packages, check=CLICKS):
+        """Every entry of packages is the shell line of one AppImage; check stands in for the click check."""
         script = Path(__file__).parents[1] / 'desktop' / 'click-package.sh'
         with tempfile.TemporaryDirectory() as tmp:
-            packages = Path(tmp, 'main', folder)
-            packages.mkdir(parents=True)
-            Path(tmp, 'main', 'graalvm-app').mkdir(exist_ok=True)
-            for index in range(count):
-                Path(packages, f'baken-{index}.AppImage').write_text('#!/bin/bash\n' + unpack + '\n')
+            folder = Path(tmp, 'main', 'graalvm-AppImage')
+            folder.mkdir(parents=True)
+            Path(tmp, 'main', 'graalvm-app').mkdir()
+            for index, line in enumerate(packages):
+                Path(folder, f'baken-{index}.AppImage').write_text(f'#!/bin/bash\n{line}\n')
             stub = Path(tmp, 'dbus-run-session')
-            stub.write_text(f'#!/bin/bash\ntest -e "$4" || exit 9\n{says}\nexit {verdict_code}\n')
+            stub.write_text(f'#!/bin/bash\n{check}\n')
             stub.chmod(0o755)
             env = dict(os.environ, PATH=tmp + ':' + os.environ['PATH'])
-            result = subprocess.run(['bash', str(script), tmp + '/main', tmp + '/out'], env=env, capture_output=True, text=True, timeout=30)
+            result = subprocess.run(['bash', str(script), tmp + '/main', tmp + '/out'],
+                                    env=env, capture_output=True, text=True, timeout=30)
             return result.returncode, Path(tmp, 'out', 'verdict.txt').read_text()
 
     def test_the_packagers_folder_name(self):
-        self.assertEqual(self.click('graalvm-AppImage'), (0, 'clicked\n'))
+        self.assertEqual(self.run_step([self.UNPACKS]), (0, 'clicked\n'))
 
     def test_the_verdict_is_passed_on(self):
-        for verdict_code in (1, 2):
-            self.assertEqual(self.click('graalvm-AppImage', verdict_code=verdict_code)[0], verdict_code)
+        for code in (1, 2):
+            self.assertEqual(self.run_step([self.UNPACKS], f'{self.CLICKS}; exit {code}'), (code, 'clicked\n'))
 
     def test_no_or_several_packages_fail_with_a_reason(self):
         for count in (0, 2):
-            code, verdict_text = self.click('graalvm-AppImage', count)
+            code, verdict_text = self.run_step([self.UNPACKS] * count)
             self.assertEqual(code, 1)
             self.assertIn(f'found {count}', verdict_text)
 
     def test_every_early_stop_leaves_a_verdict(self):
-        self.assertEqual(self.click('graalvm-AppImage', unpack='exit 7'),
+        self.assertEqual(self.run_step(['exit 7']),
                          (7, 'fail: stopped while unpacking the package (exit 7)\n'))
-        self.assertEqual(self.click('graalvm-AppImage', verdict_code=5, says=':'),
+        self.assertEqual(self.run_step([self.UNPACKS], 'exit 5'),
                          (5, 'fail: stopped while starting the click check (exit 5)\n'))
