@@ -56,6 +56,7 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
         }
         router.register(PluginAdminRpc.ENABLE) { params -> written { runtime.enable(pluginId(params)) } }
         router.register(PluginAdminRpc.DISABLE) { params -> written { runtime.disable(pluginId(params)) } }
+        router.register(PluginAdminRpc.UNDO) { params -> written { runtime.undo(pluginId(params)) } }
         router.register(PluginAdminRpc.REMOVE) { params -> written { runtime.remove(pluginId(params)) } }
         router.register(PluginAdminRpc.DISABLE_ALL) {
             runtime.disableAll()
@@ -120,15 +121,25 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
 
     private fun summaries(): List<PluginSummaryWire> {
         val drivers = runtime.health().associate { it.pluginId to it.driver }
-        return runtime.state.value.plugins.map { plugin ->
+        val snapshot = runtime.state.value
+        val removed = snapshot.apps.mapNotNull { (id, history) ->
+            if (snapshot[PluginId(id)] != null) return@mapNotNull null
+            PluginSummaryWire(
+                id, history.previous?.manifest?.name ?: id, "1.0.${history.revision}", PluginState.Installed,
+                changes = history.changes.takeLast(RECENT), removed = true,
+            )
+        }
+        return removed + snapshot.plugins.map { plugin ->
             PluginSummaryWire(
                 plugin.id, plugin.manifest.name, plugin.version, plugin.state, healthOf(plugin, drivers[plugin.id]),
                 plugin.consented, plugin.lastFault, plugin.manifest,
+                snapshot.apps[plugin.id]?.changes.orEmpty().takeLast(RECENT),
             )
         }
     }
 
     private companion object {
+        const val RECENT = 5
         fun pluginId(params: JsonObject?): PluginId = PluginId(params.requireParam(AdminParamKey(PluginAdminRpc.PLUGIN_ID)))
 
         /** The health to show: the driver's view when one runs, else the registry's. */

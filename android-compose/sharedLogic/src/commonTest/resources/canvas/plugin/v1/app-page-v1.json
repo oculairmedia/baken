@@ -1,0 +1,6 @@
+{
+  "manifestVersion": 1, "id": "example.map", "name": "Map", "version": "1.0.0",
+  "publisher": "example", "contract": {"version": 1}, "capabilities": ["ui:pages"],
+  "pages": {"main": {"html": "pages/index.html"}},
+  "app": {"page": "main", "title": "Map", "icon": "map"}
+}

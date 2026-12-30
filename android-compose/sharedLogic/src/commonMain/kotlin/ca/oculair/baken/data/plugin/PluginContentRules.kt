@@ -33,7 +33,10 @@ internal object PluginContentRules {
 
     fun check(manifest: PluginManifest): List<SchemaProblem> =
         manifest.elements.flatMap { (kind, declared) -> element(manifest, declared, ManifestPointer.of("elements", kind)) } +
-            manifest.pages.flatMap { (id, page) -> page(manifest, page, ManifestPointer.of("pages", id)) }
+            listOfNotNull(manifest.app?.let { app ->
+                PluginManifestProblem.UNKNOWN_PAGE.at(ManifestPointer.of("app", "page"), "undeclared page '${app.page}'")
+                    .takeUnless { app.page in manifest.pages }
+            }) + manifest.pages.flatMap { (id, page) -> page(manifest, page, ManifestPointer.of("pages", id)) }
 
     private fun element(manifest: PluginManifest, declared: PluginElementKind, at: ManifestPointer): List<SchemaProblem> {
         val unknownPage = PluginManifestProblem.UNKNOWN_PAGE.at(at / "page", "no page '${declared.page}' in pages; declare it or drop the reference")

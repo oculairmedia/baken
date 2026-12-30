@@ -26,7 +26,7 @@ data class PluginManifest(
     val version: String,
     val publisher: String,
     val contract: PluginContract,
-    val runtime: PluginRuntime,
+    val runtime: PluginRuntime? = null,
     val settings: Map<String, PluginSettingField> = emptyMap(),
     val secrets: List<PluginSecretDecl> = emptyList(),
     val capabilities: List<PluginCapability> = emptyList(),
@@ -38,6 +38,7 @@ data class PluginManifest(
     val toolPresenters: Map<String, ToolPresenterSpec> = emptyMap(),
     /** How the CLI commands it knows read when a shell tool runs them, by presenter name. */
     val commandPresenters: Map<String, CommandPresenterSpec> = emptyMap(),
+    val app: ca.oculair.baken.data.plugin.app.PluginApp? = null,
 ) {
     /** [id] typed: what the registry, its commands and the kind catalog are keyed by. */
     val pluginId: PluginId get() = PluginId(id)
@@ -82,7 +83,8 @@ sealed interface PluginRuntime {
 
     companion object {
         /** The manifest's `runtime.kind` of [runtime]. */
-        fun kindOf(runtime: PluginRuntime): String = when (runtime) {
+        fun kindOf(runtime: PluginRuntime?): String = when (runtime) {
+            null -> "pages"
             is Jvm -> "jvm"
             is Process -> "process"
             is Service -> "service"

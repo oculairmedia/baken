@@ -77,6 +77,10 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     private val registry = MutableStateFlow(PluginRegistryState())
 
     /** The installed plugins' element kinds, for the canvas backend's validator. */
+    internal val apps = ca.oculair.baken.data.plugin.transactions.AppTransactions(
+        store, { registry.value }, ::commit, config.nowMs,
+    )
+    internal val transactionLock get() = mutex
     val kinds = PluginRegistryKinds { registry.value }
 
     /** Every plugin's asset bytes of the trailing day, kept at `<pluginsDir>/asset-quota.json` across restarts. */
@@ -108,6 +112,7 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         }
         val problems = PluginManifestRules.check(pkg.manifest).joinToString("; ") { "${it.path}: ${it.message}" }
         if (problems.isNotEmpty()) return refused(PluginHostEvent.INSTALL, pkg.manifest.pluginId, PluginHostResult.Refused(problems))
+        if (pkg.manifest.id in registry.value.apps) return PluginHostResult.Refused("agent-owned app")
         val installed = registry.value[pkg.manifest.pluginId]
         when {
             installed == null -> installNew(pkg)
@@ -135,13 +140,25 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
 
     /** Disables [pluginId], then deletes its packages and its registry entry. */
     suspend fun remove(pluginId: PluginId): PluginHostResult = mutex.withLock {
+        if (pluginId.value in registry.value.apps) {
+            apps.remove(pluginId, null)
+            return PluginHostResult.Done(null)
+        }
         drivers.stop(pluginId)
         apply(PluginHostEvent.REMOVE, PluginCommand.Remove(pluginId)).also {
             if (it is PluginHostResult.Done) withContext(Dispatchers.IO) { store.delete(pluginId) }
         }
     }
 
-    /** Disables every plugin: the runtime kill switch. */
+    internal suspend fun undo(pluginId: PluginId): PluginHostResult = mutex.withLock {
+        val history = registry.value.apps[pluginId.value]
+        if (history == null || history.changes.lastOrNull()?.action == "undo") {
+            return PluginHostResult.Refused("nothing to undo")
+        }
+        apps.rollback(pluginId, null, trusted = true)
+        PluginHostResult.Done(registry.value[pluginId])
+    }
+
     suspend fun disableAll() = mutex.withLock {
         val on = registry.value.plugins.filter { it.state.advertises || drivers.live(it.pluginId) != null }
         on.forEach { disableLocked(it.pluginId) }
@@ -196,6 +213,10 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     }
 
     private suspend fun launch(plugin: InstalledPlugin) {
+        if (plugin.manifest.runtime == null) {
+            apply(PluginHostEvent.ACTIVE, PluginCommand.Activated(plugin.pluginId))
+            return
+        }
         val state = drivers.launch(plugin, store.dirOf(plugin.manifest)) { driver, state ->
             mutex.withLock { if (drivers.owns(plugin.pluginId, driver)) onDriverState(plugin.pluginId, state) }
         }
@@ -218,7 +239,16 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     private suspend fun apply(event: PluginHostEvent, command: PluginCommand): PluginHostResult = when (val decided = decide(command)) {
         is PluginTransition.Refused -> refused(event, command.pluginId, refusalOf(decided))
         is PluginTransition.Applied -> {
-            commit(decided.state)
+            val next = decided.state
+            val id = command.pluginId
+            val history = next.apps[id.value]
+            if (command is PluginCommand.RecordConsent && history?.requiresConsent == true &&
+                next[id]?.consented == true
+            ) {
+                commit(next.copy(apps = next.apps + (id.value to history.copy(requiresConsent = false))))
+            } else {
+                commit(next)
+            }
             PluginHostEvents.record(event, command.pluginId)
             PluginHostResult.Done(decided.state[command.pluginId])
         }
@@ -232,9 +262,11 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         refusal.also { PluginHostEvents.refused(event, pluginId, it.message) }
 
     private suspend fun commit(next: PluginRegistryState) {
-        registry.value = next
-        withContext(Dispatchers.IO) { store.save(next) }
-        publishTools()
+        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+            store.save(next)
+            registry.value = next
+            publishTools()
+        }
     }
 
     private fun publishTools() = PluginActionTools.publish(toolSource, registry.value, invoker)

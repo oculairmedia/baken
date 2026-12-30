@@ -72,10 +72,29 @@ impl<S: Store + 'static> Actor<S> {
             return;
         };
         let view = self.inner.membership.view();
+        let source = prepare.from;
+        let requested_here = prepare.proposed.claimant == self.me()
+            && record_accepts_prepare(record.as_ref(), &prepare);
         let checked = check_prepare(&prepare, &view, &self.me(), &facts)
             .and_then(|complete| self.prepare_receiver(prepare, record.as_ref(), (complete, id)));
+        self.notify_refused_fetch(requested_here, source, &checked);
         self.inner
             .send_place(from, &Self::prepare_response(checked, id));
+    }
+
+    fn notify_refused_fetch(
+        &self,
+        requested_here: bool,
+        source: Epoch,
+        checked: &Result<Pos, PrepareRefusal>,
+    ) {
+        // A fetch waits here on the target, not on the holder's move reply channel.
+        if requested_here && let Err(refusal) = checked {
+            let _ = self
+                .inner
+                .prepare_refusals
+                .send((self.log_id, source, refusal.code()));
+        }
     }
 
     fn prepare_response(checked: Result<Pos, PrepareRefusal>, id: MoveId) -> PlaceMessage {

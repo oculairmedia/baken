@@ -18,7 +18,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.search.MessageSearchCapabilities
-import ca.oculair.baken.data.search.MessageSearchHit
+import ca.oculair.baken.data.search.RecentResult
 import ca.oculair.baken.data.search.MessageSearchQuery
 import ca.oculair.baken.data.search.MessageSearchSource
 import ca.oculair.baken.ui.host.LettaHost
@@ -51,9 +51,9 @@ class CommandPaletteStatesUiTest {
         val answer = CompletableDeferred<Unit>()
         override val capabilities = MessageSearchCapabilities.LOCAL
 
-        override suspend fun search(query: MessageSearchQuery): List<MessageSearchHit> {
+        override suspend fun search(query: MessageSearchQuery): RecentResult {
             answer.await()
-            return emptyList()
+            return RecentResult()
         }
     }
 

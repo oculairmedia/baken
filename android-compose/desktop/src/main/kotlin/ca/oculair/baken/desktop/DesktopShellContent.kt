@@ -87,7 +87,6 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
         LocalShellTaskRegistry provides context.panels.subagents.repository,
         LocalShellPairing provides desktopPairingBindings(context, frame),
         ca.oculair.baken.ui.shell.workspace.LocalSharedNotebooks provides context.core.bootstrap.dataBindings.sharedNotebooks,
-        confirmations = context.core.confirmedHosts,
     ) {
         PlainContextMenus(enabled = Platform.Current == Platform.Windows && !nativeContextMenusActive()) {
             ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {

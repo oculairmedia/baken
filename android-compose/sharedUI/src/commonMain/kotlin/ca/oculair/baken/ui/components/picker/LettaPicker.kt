@@ -157,13 +157,18 @@ internal fun <T> ColumnScope.LettaPickerContent(
     slots: PickerSlots<T> = PickerSlots(),
 ) {
     val layout = remember(spec.sections, spec.query, spec.filterLocally) { PickerLayout.of(spec.sections, spec.query, spec.filterLocally) }
-    // letta-mobile-by4vm.47: keyed on the layout itself, so new rows of the same count start fresh.
-    val highlight = remember(spec.query, layout) { mutableIntStateOf(PickerKeys.initial(spec.mode, spec.query, layout.rows.size)) }
+    val highlighted = remember(spec.query, spec.mode) { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val highlight = remember(spec.query, layout, spec.mode) {
+        val retained = layout.rows.indexOfFirst { it.key == highlighted.value }
+        val initial = PickerKeys.initial(spec.mode, spec.query, layout.rows.size)
+        mutableIntStateOf(if (spec.mode == PickMode.Command && retained >= 0) retained else initial)
+    }
+
     val listState = rememberLazyListState()
     LaunchedEffect(highlight.intValue, layout) {
         if (highlight.intValue != PickerKeys.NONE) listState.reveal(layout.lineOf(highlight.intValue))
     }
-    val keys = PickerKeyHandler(layout, highlight, spec.level, callbacks)
+    val keys = PickerKeyHandler(layout, highlight, spec.level, callbacks) { highlighted.value = it }
     Column(modifier.weight(1f, fill = false).onPreviewKeyEvent(keys::handle).testTag(spec.tags.root)) {
         spec.level?.let { PickerBackHeader(it) }
         spec.search?.let { search ->
@@ -185,6 +190,7 @@ private class PickerKeyHandler<T>(
     private val highlight: MutableIntState,
     private val level: PickerLevel?,
     private val callbacks: PickerCallbacks<T>,
+    private val moved: (String?) -> Unit,
 ) {
     fun handle(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown) return false
@@ -210,6 +216,7 @@ private class PickerKeyHandler<T>(
 
     private fun move(delta: Int): Boolean {
         highlight.intValue = PickerKeys.move(highlight.intValue, delta, layout.rows.size)
+        moved(layout.rows.getOrNull(highlight.intValue)?.key)
         return true
     }
 }

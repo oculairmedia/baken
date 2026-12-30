@@ -15,6 +15,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal class JoinedTurnConnection(
     private val timeoutMs: Long,
+    private val source: DiskHolderRecords,
     private val connect: (JoinedSocket) -> CompletableFuture<WebSocket>,
 ) {
     suspend fun run(
@@ -23,16 +24,23 @@ internal class JoinedTurnConnection(
         redact: (String) -> String,
     ): List<HolderTurnFrame> {
         val input = request.input()
+        val recording = JoinedRecordTurn(source, request, redact)
         val inbox = JoinedTurnInbox(input.runtime)
         val socket = inbox.socket
         return try {
+            recording.begin()
             val ws = connect(socket).also { socket.handshake = it }.await()
             ws.sendText(AppServerProtocol.encodeCommand(input), true).await()
-            val result = withTimeoutOrNull(timeoutMs) { collectJoinedTurn(request, inbox, accepted, redact) }
-            if (result == null || result == request.failed("approval needed")) {
+            val result = collectOrAbort(ws, inbox, input.runtime) {
+                collectJoinedTurn(inbox, accepted, redact, recording)
+            }
+            if (request.needsAbort(result)) {
                 if (!abortJoinedTurn(ws, inbox, input.runtime)) return request.failed("child abort unconfirmed")
             }
-            result ?: request.failed("child turn timed out")
+            request.completedOrTimeout(result)
+        } catch (_: HolderRecordCapacity) {
+            RECORD_LOG.warning("Joined holder record capacity reached")
+            request.failed("holder record capacity reached")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -40,9 +48,25 @@ internal class JoinedTurnConnection(
         } finally {
             inbox.close()
             socket.close()
+            recording.close()
         }
     }
 
+    private suspend fun collectOrAbort(
+        ws: WebSocket,
+        inbox: JoinedTurnInbox,
+        runtime: AppServerRuntimeScope,
+        collect: suspend () -> List<HolderTurnFrame>,
+    ) = try {
+        withTimeoutOrNull(timeoutMs) { collect() }
+    } catch (full: HolderRecordCapacity) {
+        abortJoinedTurn(ws, inbox, runtime)
+        throw full
+    }
+
+    private companion object {
+        val RECORD_LOG: java.util.logging.Logger = java.util.logging.Logger.getLogger(JoinedTurnConnection::class.java.name)
+    }
 }
 
 private fun HolderTurnFrame.Request.input() = AppServerCommand.Input(
@@ -59,3 +83,9 @@ private fun HolderTurnFrame.Request.childConversation(): String =
     if (IdFormats.isDefaultConversation(conversation.value)) IdFormats.DEFAULT_CONVERSATION_ID else conversation.value
 
 internal fun HolderTurnFrame.Request.failed(reason: String) = listOf(HolderTurnFrame.Failed(id, reason))
+
+private fun HolderTurnFrame.Request.needsAbort(result: List<HolderTurnFrame>?) =
+    result == null || result == failed("approval needed")
+
+private fun HolderTurnFrame.Request.completedOrTimeout(result: List<HolderTurnFrame>?) =
+    result ?: failed("child turn timed out")
