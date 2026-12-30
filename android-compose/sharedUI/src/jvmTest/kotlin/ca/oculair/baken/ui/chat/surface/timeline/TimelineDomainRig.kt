@@ -71,7 +71,8 @@ internal class TimelineDomainRig private constructor(
 
     /** A prompt the user just sent, before the server has seen it: [echo] carries its otid, text and time. */
     suspend fun send(echo: UserMessage) {
-        coordinator.appendPending(owner, CanonicalPendingLocalStore.Record(echo.otid.orEmpty(), echo.content, emptyList(), echo.date.orEmpty()))
+        val record = CanonicalPendingLocalStore.Record(echo.otid.orEmpty(), echo.content, emptyList(), echo.date.orEmpty())
+        coordinator.appendPending(owner, record)
     }
 
     /** Begins a turn's live stream. */
