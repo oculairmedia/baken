@@ -2,6 +2,7 @@
 
 package ca.oculair.baken.ui.theme
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -16,6 +17,7 @@ import ca.oculair.baken.data.shellstate.HostAppearance
 import ca.oculair.baken.data.shellstate.ShellStateEditOutcome
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -44,6 +46,25 @@ class HostAppearanceThemeTest {
             waitForIdle()
         }
         return primary to background
+    }
+
+    /** The colour of a text that names none and stands in no Surface, against the background it is drawn on. */
+    @Test
+    fun textWithoutAColourFollowsTheTheme() {
+        for (dark in listOf(true, false)) {
+            var text = Color.Unspecified
+            var expected = Color.Unspecified
+            runComposeUiTest {
+                setContent {
+                    HostAppearanceTheme(host, systemDark = dark) {
+                        text = LocalContentColor.current
+                        expected = MaterialTheme.colorScheme.onBackground
+                    }
+                }
+                waitForIdle()
+            }
+            assertEquals(expected, text, "dark=$dark")
+        }
     }
 
     private fun isDark(background: Color) = background.luminance() < DARK_BELOW
