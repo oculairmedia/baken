@@ -199,7 +199,7 @@ internal class DiskHolderRecords(
         val belonging = states.filterKeys { it.agent == agent }.values
         return CommitProgress(
             belonging.sumOf { it.watermark },
-            belonging.none { it.open.isNotEmpty() || it.records.isNotEmpty() },
+            belonging.none { it.open.isNotEmpty() || it.records.isNotEmpty() } && archive.flushDamage(),
         )
     }
 
@@ -239,8 +239,9 @@ internal class DiskHolderRecords(
                     }
                 }
             }
-            AtomicJsonFile.write(file, text, requireAtomic = true)
-            size = text.encodeToByteArray().size.toLong()
+            val bytes = archive.withDeferredDamage(text.encodeToByteArray())
+            AtomicJsonFile.writeBytes(file, bytes, requireAtomic = true)
+            size = bytes.size.toLong()
             states.values.forEach { it.resetGarbage() }
             compactions++
         }
@@ -277,7 +278,7 @@ internal class DiskHolderRecords(
         }
 
         private fun retainDamage(line: ByteArray, damaged: MutableMap<HolderRecordKey, Pair<RequestId, String>>) {
-            val id = archive.damaged(line) ?: throw HolderRecordCapacity()
+            val id = archive.retain(line)
             states.forEach { (key, state) -> state.open.keys.firstOrNull()?.let { damaged[key] = it to id } }
         }
 

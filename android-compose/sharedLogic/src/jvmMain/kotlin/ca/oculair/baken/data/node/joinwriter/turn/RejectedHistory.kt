@@ -10,6 +10,32 @@ import java.security.MessageDigest
 
 internal class RejectedHistory(private val file: Path, private val limit: Long = 32L * 1024 * 1024) {
     private val prefix = "${file.fileName}.rejected-"
+    private val deferred = mutableListOf<ByteArray>()
+
+    fun retain(line: ByteArray): String {
+        damaged(line)?.let { return it }
+        deferred.add(line)
+        return digest(line)
+    }
+
+    fun flushDamage(): Boolean {
+        val rows = deferred.iterator()
+        while (rows.hasNext()) {
+            if (damaged(rows.next()) == null) return false
+            rows.remove()
+        }
+        return true
+    }
+
+    fun withDeferredDamage(records: ByteArray): ByteArray {
+        if (flushDamage()) return records
+        val bytes = java.nio.ByteBuffer.allocate(records.size + deferred.sumOf { it.size })
+        deferred.forEach { bytes.put(it) }
+        return bytes.put(records).array()
+    }
+
+    private fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
     var blocked: String? = null
         private set
 
@@ -31,7 +57,7 @@ internal class RejectedHistory(private val file: Path, private val limit: Long =
 
     private fun store(text: String, count: Int, suffix: String = ""): String? {
         val bytes = text.encodeToByteArray()
-        val id = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val id = digest(bytes)
         val path = file.resolveSibling(prefix + id + suffix)
         if (Files.notExists(path)) {
             if (list().sumOf { Files.size(it) } + bytes.size > limit) {
