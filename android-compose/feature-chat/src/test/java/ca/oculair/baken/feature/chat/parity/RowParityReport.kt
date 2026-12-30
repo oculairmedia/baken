@@ -3,6 +3,8 @@ package ca.oculair.baken.feature.chat.parity
 import java.io.File
 import java.util.Locale
 
+internal const val ROW_DIFF_LIMIT_PERCENT = 2.0
+
 /** One row's outcome under one theme, as a results-<theme>.tsv line. */
 internal data class ParityResult(
     val theme: String,
@@ -13,11 +15,13 @@ internal data class ParityResult(
     val sharedHeightDp: Int?,
     val note: String = "",
 ) {
+    val exceedsLimit: Boolean get() = diffPercent?.let { it > ROW_DIFF_LIMIT_PERCENT } ?: false
+
     fun toTsv(): String = listOf(
         theme,
         rowId,
         label,
-        diffPercent?.let { String.format(Locale.US, "%.2f", it) }.orEmpty(),
+        diffPercent?.toString().orEmpty(),
         goldenHeightDp?.toString().orEmpty(),
         sharedHeightDp?.toString().orEmpty(),
         note.replace('\t', ' ').replace('\n', ' '),
@@ -52,6 +56,7 @@ internal object RowParityReport {
     private val INTRO =
         "Pixel diff % per row type against the committed golden: each side cropped to its own content, top-aligned, a pixel " +
             "differs when any channel moves by more than ${RowParityImages.CHANNEL_TOLERANCE}/255. " +
+            "FAIL means the unrounded diff exceeds $ROW_DIFF_LIMIT_PERCENT% or the row did not render. " +
             "Phone width (412dp, xhdpi). Heights are each side's content height in dp. " +
             "Images: `<theme>/<row>.{golden,shared,diff,side-by-side}.png`."
 
@@ -81,15 +86,21 @@ internal object RowParityReport {
     private fun tableRow(rowId: String, results: List<ParityResult>, themes: List<String>): String {
         val perTheme = results.associateBy { it.theme }
         val cells = themes.joinToString("") { theme -> cells(perTheme[theme]) }
-        val notes = results.map { it.note }.filter { it.isNotBlank() }.distinct().joinToString("; ")
+        val notes = results.filter { it.note.isNotBlank() }.joinToString("; ") {
+            "${it.theme}: ${it.note.replace("|", "\\|")}"
+        }
         return "| ${results.first().label} (`$rowId`) |$cells $notes |"
     }
 
     private fun cells(result: ParityResult?): String {
         val pct = result?.diffPercent?.let { String.format(Locale.US, "%.2f", it) } ?: NOT_AVAILABLE
         val heights = result?.heights() ?: NOT_AVAILABLE
-        return " $pct | $heights |"
+        val status = if (result.passes()) "" else " **FAIL**"
+        return " $pct$status | $heights |"
     }
+
+    /** A row that was not compared does not pass. */
+    private fun ParityResult?.passes(): Boolean = this?.diffPercent != null && !exceedsLimit
 
     private fun ParityResult.heights(): String? {
         val golden = goldenHeightDp ?: return null

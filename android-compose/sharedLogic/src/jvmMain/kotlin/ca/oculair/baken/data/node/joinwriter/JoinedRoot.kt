@@ -51,6 +51,16 @@ internal class JoinedRoot private constructor(val path: Path, private val lock: 
         }
     }
 
+    @Synchronized
+    fun updateProfiles(profiles: JoinedProfiles?) {
+        check(owned)
+        if (profiles == null) {
+            Files.deleteIfExists(path.resolve(PROFILES))
+        } else if (!profiles.matches(profileEnvironment())) {
+            installProfiles(profiles.catalog, profiles.handles)
+        }
+    }
+
     /** Publish both files together. Already running nodes keep their generation until restart. */
     @Synchronized
     fun installProfiles(catalog: JsonObject, handles: Map<String, String>) {
