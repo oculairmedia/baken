@@ -67,7 +67,7 @@ class SendFlightChatSurfaceTest {
         override val composer = MutableStateFlow(ChatComposerUiState(text = SENT, canSend = true))
         val recorded = RecordingChatActions()
         override val actions: ChatActions = object : ChatActions by recorded {
-            override fun send() {
+            override fun send(appContext: String): Boolean {
                 recorded.send()
                 val prompt = UiMessage(
                     id = promptId,
@@ -78,6 +78,7 @@ class SendFlightChatSurfaceTest {
                 )
                 uiState.value = uiState.value.copy(messages = (uiState.value.messages + prompt).toPersistentList())
                 if (!clearsDraftLate) composer.value = composer.value.copy(text = "")
+                return true
             }
         }
     }

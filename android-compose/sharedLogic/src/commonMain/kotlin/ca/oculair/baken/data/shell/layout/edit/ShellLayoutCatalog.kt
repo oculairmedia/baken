@@ -70,6 +70,9 @@ object ShellLayoutCatalog {
         "The notebook note of a canvas board; object is the same canvas id used by shell.canvas. Shown only in a wide window.",
         needsObject = true,
     )
+    private val app = ShellLayoutViewSpec(
+        ShellViews.APP, "App", "A web app on the conversation canvas; object is its HTTP(S) URL.", needsObject = true,
+    )
     private val browser = ShellLayoutViewSpec(
         ShellViews.BROWSER, "Browser", "A web page; object is its HTTP(S) URL.", needsObject = true,
     )
@@ -139,14 +142,14 @@ object ShellLayoutCatalog {
             ShellLanes.MAIN,
             "Main area",
             "Beside the navigation; its modules share the width in a wide window, a phone shows the page alone.",
-            listOf(page, canvas, note, tasks, document, browser, members, execution, pairing),
+            listOf(page, canvas, note, tasks, document, browser, app, members, execution, pairing),
             maxSlots = 4,
         ),
         ShellLayoutLaneSpec(
             ShellLanes.SIDE,
             "Side area",
             "After the main area, each module at its own width; a canvas or tasks here shows only in a wide window.",
-            listOf(sidePane, canvas, note, tasks, document, browser, members, execution, pairing),
+            listOf(sidePane, canvas, note, tasks, document, browser, app, members, execution, pairing),
             maxSlots = 3,
         ),
         ShellLayoutLaneSpec(ShellLanes.HOME, "Home", "The Home page's sections, top to bottom.", homeViews, homeViews.size),
