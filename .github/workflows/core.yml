@@ -330,6 +330,7 @@ jobs:
             21
       - name: Read the desktop Node version
         id: desktop-node
+        shell: bash
         working-directory: android-compose
         run: |
           version=$(awk -F'"' '/^val desktopNodeVersion = / {print $2}' desktop/build.gradle.kts)
@@ -346,7 +347,7 @@ jobs:
         run: |
           git.exe --version
           ./gradlew :sharedLogic:jvmTest --tests '*PhoneTransferEndToEndTest.phoneTransfersChatAndHistory' \
-            "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")" "-Djoined.test.node=$(node -p process.execPath | tr -d '\r')"
+            "-DbakenCore.libraryDir=$(dirname "${BAKEN_CORE_LIBRARY//\\//}")" "-Djoined.test.node=$(node -p process.execPath | tr -d '\r')"
           python.exe - <<'PY'
           from pathlib import Path
           from xml.etree import ElementTree
@@ -365,7 +366,7 @@ jobs:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
           ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' --tests '*BakenCoreFailoverTest' \
-            "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
+            "-DbakenCore.libraryDir=$(dirname "${BAKEN_CORE_LIBRARY//\\//}")"
       - name: Size report (report-only)
         shell: bash
         env:
