@@ -39,6 +39,18 @@ internal class HolderRecordSenderTest {
     }
 
     @Test
+    fun retriesSurviveEachRestartUntilNoticeIsSaved() = runTest {
+        val path = directory.resolve("records")
+        DiskHolderRecords(path).close(key, RequestId("turn"), false)
+        repeat(3) { DiskHolderRecords(path).retryOrRefuse(key) }
+        val source = DiskHolderRecords(path)
+        assertEquals(emptyList(), source.pendingKeys())
+        assertEquals(1, source.notices().size)
+        source.confirmed(key, 1)
+        assertEquals(true, DiskHolderRecords(path).awaitCommitted(key.agent, 10))
+    }
+
+    @Test
     fun unknownCodeCannotLoop() = runTest {
         val source = DiskHolderRecords(directory.resolve("records"))
         source.close(key, RequestId("turn"), false)

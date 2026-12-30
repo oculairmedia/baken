@@ -30,7 +30,9 @@ internal class DiskHolderRecords(
     internal var appendForces = 0L
         private set
     internal val revision = MutableStateFlow(0L)
-    private val retries = mutableMapOf<HolderRecordKey, Int>()
+    private val retryFile = file.resolveSibling("${file.fileName}.retries")
+    private var retries = if (Files.notExists(retryFile)) emptyMap() else
+        Json.decodeFromString<Map<String, Int>>(Files.readString(retryFile))
     val archive = RejectedHistory(file)
     private val refused = mutableMapOf<HolderRecordKey, Pair<String, Long>>()
     private val interrupted = mutableMapOf<HolderRecordKey, MutableSet<RequestId>>()
@@ -107,7 +109,6 @@ internal class DiskHolderRecords(
             revision.value++
             return
         }
-        retries.remove(key)
         state.acknowledge(key, seq, bytes)
         if (states.values.sumOf { it.garbageBytes } > size / 2) storage.compact()
         revision.value++
@@ -125,13 +126,27 @@ internal class DiskHolderRecords(
     fun pendingKeys(): List<HolderRecordKey> {
         interrupted.forEach { (key, turns) -> turns.forEach { close(key, it, false) } }
         interrupted.clear()
-        return states.keys.filter { it !in refused && states.getValue(it).records.isNotEmpty() }
+        val pending = states.keys.filter { it !in refused && states.getValue(it).records.isNotEmpty() }
+        return pending.filterNot { key ->
+            val exhausted = retries.getOrDefault(retryId(key), 0) >= 3
+            if (exhausted) refuse(key)
+            exhausted && key in refused
+        }
+    }
+
+    private fun retryId(key: HolderRecordKey): String {
+        val first = states.getValue(key).records.first()
+        return Json.encodeToString(HolderRecordRow.watermark(key, first.seq))
     }
 
     @Synchronized
     fun retryOrRefuse(key: HolderRecordKey) {
-        val count = retries.getOrDefault(key, 0) + 1
-        retries[key] = count
+        val id = retryId(key)
+        val count = (retries.getOrDefault(id, 0) + 1).coerceAtMost(3)
+        val next = states.keys.filter { states.getValue(it).records.isNotEmpty() }.map(::retryId).toSet()
+        val saved = retries.filterKeys { it in next } + (id to count)
+        AtomicJsonFile.write(retryFile, Json.encodeToString(saved), requireAtomic = true)
+        retries = saved
         if (count >= 3) refuse(key)
     }
 
