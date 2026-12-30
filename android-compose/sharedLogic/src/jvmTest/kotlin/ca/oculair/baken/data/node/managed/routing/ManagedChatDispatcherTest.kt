@@ -18,6 +18,24 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.serialization.json.JsonArray
 
 class ManagedChatDispatcherTest {
+    @org.junit.jupiter.api.io.TempDir lateinit var root: java.nio.file.Path
+
+    @Test
+    fun restartPinsUnknownAndAcceptedAcrossLocalRoutes() = runTest {
+        val first = RoutingRig(backgroundScope, root = root)
+        first.router.send(input("accepted"))
+        first.result = "lost"
+        first.router.send(input("lost"))
+        val second = RoutingRig(backgroundScope, root = root)
+        second.here = true
+        assertTrue(second.router.handles(input("accepted")))
+        assertTrue(second.router.handles(input("lost")))
+        second.here = false
+        second.epoch++
+        assertFalse(second.router.send(input("lost"))!!.accepted)
+        assertTrue(second.sent.isEmpty())
+    }
+
     @Test
     fun unknownDeliveryCannotFollowAnAgentHomeOrToAnotherEpoch() = runTest {
         val rig = RoutingRig(backgroundScope)
@@ -39,7 +57,7 @@ class ManagedChatDispatcherTest {
         rig.result = "lost"
         rig.router.send(input("uncertain"))
         rig.result = null
-        assertEquals("busy", rig.router.send(input("new"))?.error)
+        assertTrue(rig.router.send(input("new"))?.accepted == true)
     }
 
     @Test
@@ -128,7 +146,7 @@ private fun input(conversation: String, request: String = "request") = AppServer
     AppServerInputPayload.CreateMessage(listOf(AppServerInputMessage.userText("hello", "client"))), request,
 )
 
-private class RoutingRig(scope: CoroutineScope, capacity: Int = 65_536) {
+private class RoutingRig(scope: CoroutineScope, capacity: Int = 65_536, root: java.nio.file.Path? = null) {
     private val id = "ab".repeat(32)
     var epoch = 4uL
     var online = true
@@ -142,7 +160,7 @@ private class RoutingRig(scope: CoroutineScope, capacity: Int = 65_536) {
     var afterAccepted: suspend (HolderTurnFrame.Request) -> Unit = {}
     val completed = CompletableDeferred<Unit>()
     private val resolver = HolderResolver({ placement() }, { "local" }, { "shell".takeIf { online } })
-    val router = ManagedChatDispatcher(scope, resolver, capacity) { _, request, accepted, current ->
+    val router = ManagedChatDispatcher(scope, resolver, capacity, root) { _, request, accepted, current ->
         if (moveBeforeSend) {
             moving = true
             moveBeforeSend = false

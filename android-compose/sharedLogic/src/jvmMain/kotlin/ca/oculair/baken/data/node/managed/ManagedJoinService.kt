@@ -28,7 +28,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 
-internal class ManagedJoinService(private val scope: CoroutineScope, carrier: DeviceCarrier<IrohNodeProtocolHandler>) {
+internal class ManagedJoinService(
+    private val scope: CoroutineScope, carrier: DeviceCarrier<IrohNodeProtocolHandler>,
+    private val root: java.nio.file.Path? = null,
+) {
     private val lifetime = SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
     @Volatile private var host: GenerationHost? = null
 
@@ -58,7 +61,7 @@ internal class ManagedJoinService(private val scope: CoroutineScope, carrier: De
     fun remoteInput(core: ca.oculair.baken.data.node.core.CoreNodeHandle):
         ca.oculair.baken.data.controller.node.iroh.RemoteInputDispatcher {
         val resolver = holderResolver(core, { host }, { holderTurns })
-        return ManagedChatDispatcher(scope + lifetime, resolver) { peer, request, accepted, current ->
+        return ManagedChatDispatcher(scope + lifetime, resolver, root = root) { peer, request, accepted, current ->
             (holderTurns.ask(peer, request, accepted, current) as? HolderTurnResult.Refused)?.reason
         }
     }

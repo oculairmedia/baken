@@ -19,25 +19,42 @@ internal class ManagedChatDispatcher(
     private val scope: CoroutineScope,
     private val resolver: HolderResolver,
     private val capacity: Int = 65_536,
+    root: java.nio.file.Path? = null,
     private val dispatch: suspend (String, HolderTurnFrame.Request, () -> Unit, suspend () -> Boolean) -> String?,
 ) : ca.oculair.baken.data.runtime.routing.RemoteInputDispatcher<AppServerCommand.Input, TurnInputAcknowledgement, AgentId> {
+    private val ledger = DispatchLedger(root)
     private val requests = linkedMapOf<RequestId, DispatchEntry>()
 
     override suspend fun handles(input: AppServerCommand.Input): Boolean =
-        existing(input) != null || when (resolver.resolve(AgentId(input.runtime.agentId))) {
+        known(input) || when (resolver.resolve(AgentId(input.runtime.agentId))) {
             HolderRoute.Here, HolderRoute.Missing -> false
             else -> true
         }
 
     override suspend fun refusesStop(agent: AgentId): Boolean = resolver.foreign(agent)
 
+    private fun known(input: AppServerCommand.Input) = input.holderRequestId()?.let { id ->
+        synchronized(requests) { id in requests || ledger.pending(id) != null || ledger.isSpent(id) }
+    } == true
+
     private fun existing(input: AppServerCommand.Input) = input.holderRequestId()?.let { id ->
-        synchronized(requests) { requests[id] }
+        synchronized(requests) {
+            ledger.expire(System.currentTimeMillis())
+            requests[id] ?: ledger.pending(id)?.let { pin ->
+                DispatchEntry(pin.target()).apply {
+                    created = pin.created
+                    complete(rejected("delivery unknown"))
+                    settled = true
+                }
+            }
+        }
     }
 
     override suspend fun send(input: AppServerCommand.Input): TurnInputAcknowledgement? {
         val previous = existing(input)
         previous?.takeUnless { it.replayable }?.let { return it.ack.await() }
+        val id = input.holderRequestId()
+        if (id != null && synchronized(requests) { ledger.isSpent(id) }) return rejected("already sent or delivery unknown")
         val agent = AgentId(input.runtime.agentId)
         val target = resolver.resolve(agent)
         if (target !is HolderRoute.Remote || previous?.target?.let { it != target } == true) {
@@ -60,12 +77,16 @@ internal class ManagedChatDispatcher(
         val entry = DispatchEntry(target)
         val current = synchronized(requests) {
             val prior = requests[id]
+            val pinned = ledger.pending(id)
+            if (prior == null && ledger.isSpent(id)) return rejected("already sent or delivery unknown")
+            if (pinned != null && pinned.target() != target) return rejected("delivery unknown")
             when {
                 prior != null && !prior.canRetry(target) -> prior
                 prior == null && !makeRoom() -> return rejected("busy")
                 else -> entry.also {
-                    it.retry = prior != null
-                    it.created = prior?.created ?: it.created
+                    it.retry = pinned != null
+                    it.created = pinned?.created ?: it.created
+                    if (pinned == null) ledger.pin(id, target, it.created)
                     requests[id] = it
                 }
             }
@@ -86,7 +107,14 @@ internal class ManagedChatDispatcher(
             entry.complete(rejected("delivery unknown"))
             entry.settled = true
             val result = entry.resolution ?: return
-            if (!result.accepted && result.error != "delivery unknown") requests.remove(id, entry)
+            when {
+                result.accepted -> ledger.finish(id)
+                result.error == "delivery unknown" -> requests.remove(id, entry)
+                else -> {
+                    ledger.forget(id)
+                    requests.remove(id, entry)
+                }
+            }
         }
     }
 

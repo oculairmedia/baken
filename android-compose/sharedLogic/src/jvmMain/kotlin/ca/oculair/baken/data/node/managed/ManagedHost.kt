@@ -65,7 +65,7 @@ public suspend fun runManagedHost(
             stageManagedProfiles(spec.root, settings.child, settings.entry) { profileBindings = it },
             command = managedHostCommand(settings.child, settings.entry), hostOnly = true)
         val pairing = managedPairing(dir)
-        val join = ManagedJoinService(this, deviceCarrier)
+        val join = ManagedJoinService(this, deviceCarrier, dir.toPath())
         lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
         runManagedNode(runtime, settings.library, pairing, settings, join, control = { running, ticket ->
             val handle = running.startedHandle()
