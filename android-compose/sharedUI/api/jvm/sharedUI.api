@@ -6891,6 +6891,10 @@ public final class ca/oculair/baken/ui/window/DesktopApplicationMenuKt {
 	public static final fun DesktopApplicationMenu (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 }
 
+public final class ca/oculair/baken/ui/window/DesktopDecorationActivityKt {
+	public static final fun decorationActive (Ldev/nucleusframework/application/NucleusDecoratedWindowScope;ZLandroidx/compose/runtime/Composer;I)Z
+}
+
 public abstract interface class ca/oculair/baken/ui/window/DesktopEnergyPolicy {
 	public abstract fun acquireSystemAwake ()Ljava/lang/AutoCloseable;
 	public abstract fun setLightEfficiency (Z)V
