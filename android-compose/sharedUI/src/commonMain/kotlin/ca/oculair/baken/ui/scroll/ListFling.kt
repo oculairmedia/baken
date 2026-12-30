@@ -49,7 +49,7 @@ private class WheelFling(
         var previous = if (speed != 0f) withFrameNanos { it } else 0L
         while (abs(speed) > STOP && version == wheel.version) {
             val now = withFrameNanos { it }
-            if (version != wheel.version) break
+            if (version != wheel.version) return 0f
             val next = speed * exp(-wheel.config.friction * (now - previous) / 1e9f)
             val step = (speed - next) / wheel.config.friction
             if (abs(scrollBy(step) - step) > 0.5f) break
@@ -123,7 +123,7 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
         units += abs(delta)
         trace?.append(time)?.append(':')?.append(delta)?.append(',')
         samples.addLast(Sample(time, abs(delta)))
-        while (samples.size > 1 && time - samples[1].time >= config.window) samples.removeFirst()
+        while (samples.size > 1 && time - samples[1].time > config.window) samples.removeFirst()
     }
 
     // As in GTK gtkeventcontrollerscroll.c, average recent motion rather than a terminal pair.

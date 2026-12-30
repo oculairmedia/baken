@@ -111,17 +111,17 @@ class TouchpadScrollTest {
             }
         }
         fun position() = state.firstVisibleItemIndex * 100 + state.firstVisibleItemScrollOffset
-        mainClock.advanceTimeBy(112)
+        mainClock.advanceTimeBy(160)
         if (glide || click) {
             // Wait for the first coast frame, not the wheel animation or its timeout.
             val before = position()
             mainClock.advanceTimeUntil(2000) { position() > before }
+            if (glide && delta == end) {
+                val step = before / 8f
+                assertEquals(step, (position() - before).toFloat(), step * 0.1f)
+            }
         }
         val start = position()
-        if (glide && delta == end) {
-            mainClock.advanceTimeByFrame()
-            assertEquals(delta * 20, (position() - start).toFloat(), delta * 5)
-        }
         assertTrue(start > 0)
         if (click) runOnUiThread { scene.sendPointerEvent(PointerEventType.Press, point) }
         mainClock.advanceTimeBy(96)
