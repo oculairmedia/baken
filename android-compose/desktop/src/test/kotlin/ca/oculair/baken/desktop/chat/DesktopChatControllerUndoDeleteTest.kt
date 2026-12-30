@@ -96,6 +96,19 @@ class DesktopChatControllerUndoDeleteTest {
     }
 
     @Test
+    fun cancelledAttemptCannotSettleIdenticalReplacement() = runTest {
+        val jobs = mutableMapOf<String, Job>()
+        val controller = sending(jobs)
+        startSend(controller, "conv-1")
+        controller.retryConnection()
+        runCurrent()
+        startSend(controller, "conv-1")
+        controller.sendSurface.settleSend(false)
+        assertTrue(controller.state.value.isSending)
+        controller.close()
+    }
+
+    @Test
     fun stopDeadlineCancelsOnlyItsOwnSend() = runTest {
         val jobs = mutableMapOf<String, Job>()
         val controller = sending(jobs)
