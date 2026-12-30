@@ -61,10 +61,7 @@ internal class WebApp(scope: CoroutineScope) {
  * [ShellWorkspaceState], not this.
  */
 internal class WebBackend(initialConfig: LettaConfig) {
-    val config: MutableState<LettaConfig> = mutableStateOf(initialConfig)
-    val drafts = androidx.compose.runtime.derivedStateOf {
-        config.value.let { kotlinx.coroutines.flow.MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState()) }
-    }
+    val config = WebSessionConfig(initialConfig)
     val agents: MutableState<List<Agent>> = mutableStateOf(emptyList())
     /** Bumped to fetch the roster again (Retry). */
     val rosterRequest = mutableIntStateOf(0)
@@ -79,7 +76,7 @@ internal class WebBackend(initialConfig: LettaConfig) {
     /** Fetches the roster for the current backend and hands it to [workspace]; a new backend resets the workspace. */
     suspend fun loadRoster(gateway: WasmAppServerClientGateway, workspace: ShellWorkspaceState) {
         val current = config.value
-        workspace.sessionChanged(webSessionKey(current))
+        workspace.sessionChanged(config.sessionKey)
         val fetched = runCatching { gateway.listAgents(current) }
         // A cancelled load (the backend changed again) ends here instead of reading as a failure.
         currentCoroutineContext().ensureActive()
@@ -100,7 +97,7 @@ internal fun webTimelineChat(
     app: WebApp, shell: WebShell, connection: BackendConnectionStatus, home: ca.oculair.baken.data.home.HomePageState,
 ) = ShellTimelineChatBinding(
     workspace = shell.workspace,
-    session = webSessionKey(shell.backend.config.value),
+    session = shell.backend.config.sessionKey,
     connection = connection,
     agents = shell.backend.agents.value,
     preferences = ca.oculair.baken.ui.shell.conversations.TimelineConversationPreferences(management = app.conversationPrefs,
@@ -112,7 +109,7 @@ internal fun webTimelineChat(
     open = { owner, target, scope ->
         val model = shell.backend.agents.value.firstOrNull { it.id.value == target.agentId }?.model
         val chat = TimelineConversationChat(owner, shell.navigator.shellComposerCommands(owner))
-        app.gateway.chatBinding(target, model, chat)?.let { WebChatSessionPort(it, scope, shell.backend.drafts.value) }
+        app.gateway.chatBinding(target, model, chat)?.let { WebChatSessionPort(it, scope, shell.backend.config.drafts) }
     },
     close = WebChatSessionPort::close,
 )
@@ -161,6 +158,3 @@ internal class WebShell(
         layout.dispatch(ShellLayoutEvent.SetSidebarCollapsed(false))
     }
 }
-
-/** The session the workspace runs over: a new backend resets it. */
-internal fun webSessionKey(config: LettaConfig): String = "${config.mode}|${config.serverUrl}"
