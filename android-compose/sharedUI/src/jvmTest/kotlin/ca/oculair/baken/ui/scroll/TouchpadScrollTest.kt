@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.scroll
 
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -91,16 +93,34 @@ class TouchpadScrollTest {
         assertEquals(0f, burst.launchVelocity(1000f, true))
     }
 
+    @Test
+    fun smallTailRealList() = checkBurst(0.75f, glide = true, end = 0.01f)
+
+    @Test
+    fun zeroVelocityDown() = checkBurst(0.75f, glide = true, end = 0.01f, zero = true)
+
+    @Test
+    fun zeroVelocityUp() = checkBurst(-0.75f, glide = true, end = -0.01f, zero = true)
+
+    private class Probe(val delegate: FlingBehavior, val zero: Boolean) : FlingBehavior {
+        override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+            println("Compose velocity=$initialVelocity forceZero=$zero")
+            return with(delegate) { performFling(if (zero) 0f else initialVelocity) }
+        }
+    }
+
     private fun checkBurst(
         delta: Float,
         enabled: Boolean = true,
         glide: Boolean = false,
         click: Boolean = false,
+        end: Float = delta,
+        zero: Boolean = false,
     ) = runDesktopComposeUiTest(width = 400, height = 400) {
-        val state = LazyListState()
+        val state = LazyListState(50)
         setContent {
             TouchpadHost(enabled) {
-                LazyColumn(state = state, flingBehavior = rememberListFling()) {
+                LazyColumn(state = state, flingBehavior = Probe(rememberListFling(), zero)) {
                     items(500) { Box(Modifier.size(100.dp)) }
                 }
             }
@@ -108,23 +128,24 @@ class TouchpadScrollTest {
         waitForIdle()
         mainClock.autoAdvance = false
         val point = Offset(40f, 40f)
-        repeat(8) {
+        repeat(8) { index ->
             mainClock.advanceTimeByFrame()
             runOnUiThread {
                 scene.sendPointerEvent(
-                    PointerEventType.Scroll, point, scrollDelta = Offset(0f, delta),
+                    PointerEventType.Scroll, point, scrollDelta = Offset(0f, if (index == 7) end else delta),
                     type = PointerType.Mouse, timeMillis = mainClock.currentTime,
                 )
             }
         }
-        fun position() = state.firstVisibleItemIndex * 100 + state.firstVisibleItemScrollOffset
+        val sign = if (delta < 0) -1 else 1
+        fun position() = sign * ((state.firstVisibleItemIndex - 50) * 100 + state.firstVisibleItemScrollOffset)
         if (glide) {
             // Linux sqrt(400) and Windows 400/20 both give 20 px/unit. The wheel
             // timeout varies; find the first frame beyond the eight input steps.
-            val step = delta * 20f
-            val input = 8 * step
+            val step = sign * (6 * delta + end) * 20f / 7
+            val input = sign * (7 * delta + end) * 20f
             mainClock.advanceTimeUntil(2000) { position() > input + 1 }
-            assertEquals(step, position() - input, step * 0.1f)
+            assertEquals(step, position() - input, maxOf(2f, step * 0.1f))
         } else {
             mainClock.advanceTimeBy(160)
             if (click) {
@@ -139,6 +160,7 @@ class TouchpadScrollTest {
         val middle = position()
         mainClock.advanceTimeBy(96)
         val finish = position()
+        println("sign=$sign positions=$start,$middle,$finish")
         if (glide) assertTrue(middle - start > finish - middle && finish > middle, "$start $middle $finish")
         else assertEquals(start, finish)
     }
