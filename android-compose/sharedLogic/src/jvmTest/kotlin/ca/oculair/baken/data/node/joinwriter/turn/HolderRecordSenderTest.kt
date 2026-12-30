@@ -110,6 +110,18 @@ internal class HolderRecordSenderTest {
     }
 
     @Test
+    fun incompleteRecordIsArchivedInsteadOfBreakingStartup() {
+        val path = directory.resolve("records")
+        val turn = RequestId("turn")
+        DiskHolderRecords(path).begin(key, turn)
+        val invalid = HolderRecordRow.start(key, turn).copy(seq = 1)
+        java.nio.file.Files.write(path, invalid.line(), java.nio.file.StandardOpenOption.APPEND)
+        val recovered = DiskHolderRecords(path)
+        assertEquals(1, recovered.archive.list().size)
+        assertEquals(2, recovered.after(key, 0, 2).size)
+    }
+
+    @Test
     fun corruptMiddleLineKeepsTheTail() {
         val file = directory.resolve("records")
         val source = DiskHolderRecords(file)

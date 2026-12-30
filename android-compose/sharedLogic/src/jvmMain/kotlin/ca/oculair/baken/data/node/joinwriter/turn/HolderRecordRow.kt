@@ -22,7 +22,7 @@ internal data class HolderRecordRow(
     fun closure(seq: Long, terminal: Boolean) = copy(seq = seq, terminal = terminal)
     fun record(): HolderRecord {
         val id = RequestId(checkNotNull(turn))
-        return if (json != null) HolderRecord.Delta(seq, id, json) else HolderRecord.Closed(seq, id, checkNotNull(terminal))
+        return if (json != null) HolderRecord.Delta(seq, id, json) else HolderRecord.Closed(seq, id, requireNotNull(terminal))
     }
 
     companion object {
