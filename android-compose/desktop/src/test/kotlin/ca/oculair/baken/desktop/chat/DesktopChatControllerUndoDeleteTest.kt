@@ -7,6 +7,9 @@ import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.desktop.defaultDesktopBootstrapState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,7 +27,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopChatControllerUndoDeleteTest {
 
-    private class ArchivingGateway(
+    private open class ArchivingGateway(
         private val behavior: ConversationDeleteBehavior,
         archived: Set<String> = emptySet(),
         private val deleteStarted: CompletableDeferred<Unit>? = null,
@@ -62,6 +65,107 @@ class DesktopChatControllerUndoDeleteTest {
     }
 
     private fun DesktopChatController.listed() = state.value.conversations.associate { it.id to it.archived }
+
+    private fun TestScope.sending(jobs: MutableMap<String, Job>): DesktopChatController {
+        val gateway = object : ArchivingGateway(ConversationDeleteBehavior.Permanent), DesktopTurnAborter {
+            override suspend fun abortConversationTurn(conversationId: String) = true
+        }
+        val controller = DesktopChatController(
+            defaultDesktopBootstrapState(), backgroundScope, rosterProvider = TEST_ROSTER, gatewayFactory = { gateway },
+            loopFactory = { _, row, _ ->
+                val loop = FakeDesktopTimelineLoop(row.id).also { it.completeHydrate() }
+                object : DesktopTimelineLoop by loop {
+                    override suspend fun send(request: DesktopTimelineSendRequest): String {
+                        jobs[row.id] = kotlinx.coroutines.currentCoroutineContext().job
+                        kotlinx.coroutines.awaitCancellation()
+                    }
+                }
+            },
+        )
+        controller.start()
+        runCurrent()
+        return controller
+    }
+
+    private fun TestScope.startSend(controller: DesktopChatController, id: String) {
+        controller.selectConversation(id)
+        runCurrent()
+        controller.updateComposerText(id)
+        controller.send()
+        runCurrent()
+    }
+
+    @Test
+    fun stopDeadlineCancelsOnlyItsOwnSend() = runTest {
+        val jobs = mutableMapOf<String, Job>()
+        val controller = sending(jobs)
+        startSend(controller, "conv-1")
+        DesktopChatSessionPort(controller, backgroundScope).actions.stopRun()
+        runCurrent()
+        startSend(controller, "conv-2")
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertTrue(jobs.getValue("conv-1").isCancelled)
+        assertTrue(jobs.getValue("conv-2").isActive)
+        controller.close()
+    }
+
+    @Test
+    fun deletingOneChatLeavesTheOtherSendRunning() = runTest {
+        val jobs = mutableMapOf<String, Job>()
+        val controller = sending(jobs)
+        startSend(controller, "conv-1")
+        startSend(controller, "conv-2")
+        controller.selectConversation("conv-1")
+        runCurrent()
+        controller.deleteConversation("conv-1")
+        runCurrent()
+        assertTrue(jobs.getValue("conv-2").isActive)
+        assertTrue(jobs.getValue("conv-1").isCancelled)
+        controller.close()
+    }
+
+    @Test
+    fun retryCancelsBothSendsWithoutDuplicatingHandedOffText() = runTest {
+        val jobs = mutableMapOf<String, Job>()
+        val controller = sending(jobs)
+        startSend(controller, "conv-1")
+        startSend(controller, "conv-2")
+        controller.retryConnection()
+        runCurrent()
+        assertEquals(2, jobs.values.count { it.isCancelled })
+        assertEquals("", controller.state.value.composerText)
+        assertTrue(controller.state.value.parked.isEmpty())
+        controller.close()
+    }
+
+    @Test
+    fun closeCancelsBothSends() = runTest {
+        val jobs = mutableMapOf<String, Job>()
+        val controller = sending(jobs)
+        startSend(controller, "conv-1")
+        startSend(controller, "conv-2")
+        controller.close()
+        runCurrent()
+        assertEquals(2, jobs.values.count { it.isCancelled })
+    }
+
+    @Test
+    fun retryBeforeDispatchRestoresUnsentText() = runTest {
+        val jobs = mutableMapOf<String, Job>()
+        val controller = sending(jobs)
+        controller.selectConversation("conv-1")
+        runCurrent()
+        controller.updateComposerText("not sent")
+        controller.send()
+        controller.retryConnection()
+        runCurrent()
+        controller.selectConversation("conv-1")
+        runCurrent()
+        assertTrue(jobs.isEmpty())
+        assertEquals("not sent", controller.state.value.composerText)
+        controller.close()
+    }
 
     @Test
     fun deletingTheOpenChatDoesNotSelectAnotherConversation() = runTest {

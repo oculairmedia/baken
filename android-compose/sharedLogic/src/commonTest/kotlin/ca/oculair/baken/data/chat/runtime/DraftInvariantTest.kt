@@ -17,7 +17,7 @@ class DraftInvariantTest {
         repeat(2000) { step ->
             val id = state.selectedConversationId ?: "0"
             val other = random.nextInt(4).toString()
-            state = when (random.nextInt(9)) {
+            state = when (random.nextInt(11)) {
                 0 -> state.switchDraft(other, other)
                 1 -> type(id, step)
                 2 -> ChatSessionReducer.attachImage(state, image)
@@ -26,10 +26,22 @@ class DraftInvariantTest {
                 5 -> succeed()
                 6 -> create(step.toString())
                 7 -> state.withoutUnsentConversation(ConversationId(id))
+                8 -> stop()
+                9 -> retry()
                 else -> state.forgetDrafts().also { expected.clear() }
             }
             verify()
         }
+    }
+
+    private fun stop(): ChatSessionState {
+        state.inFlight[state.draftKey]?.firstOrNull()?.let { expected.remove(it.text) }
+        return ChatSessionReducer.sendSettled(state, failed = false)
+    }
+
+    private fun retry(): ChatSessionState {
+        state.inFlight.values.flatten().forEach { expected.remove(it.text) }
+        return ChatSessionReducer.retryConnection(state, ChatSessionState())
     }
 
     private fun type(id: String, step: Int): ChatSessionState {
