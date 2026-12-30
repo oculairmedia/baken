@@ -599,10 +599,7 @@ class DesktopChatController(
         models.picks.seedFromHost(listOf(conversation))
         conversationList.hold(source, listOf(conversation))
         val row = listOf(conversation).toChatConversationSummaries(mapOf(agent.id.value to agent.name)).single()
-        _state.update {
-                    it.withRuntimeState(it.runtimeState.handOverDraft(created.id.value))
-                        .copy(conversations = it.conversations.withConversationFirst(row))
-                }
+        _state.update { it.copy(conversations = it.conversations.withConversationFirst(row)) }
         return ca.oculair.baken.data.agenteditor.AgentCreated(agent.id.value, conversation.id.value)
     }
 
