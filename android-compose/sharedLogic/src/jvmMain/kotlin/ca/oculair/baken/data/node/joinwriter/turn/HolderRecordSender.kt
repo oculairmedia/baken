@@ -57,8 +57,7 @@ private suspend fun pumpRecords(
         val notices = source.notices
         for ((key, item) in notices) {
             val result = notice(key, item.first)
-            if (result == HolderImport.Unavailable) source.retrying.add(key) else source.retrying.remove(key)
-            if (result is HolderImport.Committed) localRecordWrite { source.confirmed(key, item.second) }
+            source.applyNotice(key, item.second, result)
         }
         backoff = when {
             progressed -> FIRST_RETRY
@@ -72,6 +71,11 @@ private suspend fun pumpRecords(
             }
         }
     }
+}
+
+private fun DiskHolderRecords.applyNotice(key: HolderRecordKey, seq: Long, result: HolderImport) {
+    if (result == HolderImport.Unavailable) retrying.add(key) else retrying.remove(key)
+    if (result is HolderImport.Committed) localRecordWrite { confirmed(key, seq) }
 }
 
 private suspend fun deliverHolderBatch(

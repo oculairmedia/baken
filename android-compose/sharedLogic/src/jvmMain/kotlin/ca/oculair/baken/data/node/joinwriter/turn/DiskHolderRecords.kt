@@ -265,12 +265,8 @@ internal class DiskHolderRecords(
             check(Files.size(file) <= maxBytes)
             val bytes = Files.readAllBytes(file)
             val end = bytes.indexOfLast { it == '\n'.code.toByte() } + 1
-            var start = 0
             val damaged = mutableMapOf<HolderRecordKey, Pair<RequestId, String>>()
-            for (index in 0 until end) {
-                if (bytes[index] != 10.toByte()) continue
-                val line = bytes.copyOfRange(start, index + 1)
-                start = index + 1
+            for (line in bytes.completeRows(end)) {
                 if (!recoverLine(line)) retainDamage(line, damaged)
             }
             if (end != bytes.size) FileChannel.open(file, StandardOpenOption.WRITE).use { it.truncate(end.toLong()).force(true) }
@@ -303,6 +299,15 @@ internal class DiskHolderRecords(
 }
 
 internal fun HolderRecordRow.line(): ByteArray = (Json.encodeToString(this) + "\n").encodeToByteArray()
+
+private fun ByteArray.completeRows(end: Int): Sequence<ByteArray> = sequence {
+    var start = 0
+    for (index in 0 until end) {
+        if (this@completeRows[index] != '\n'.code.toByte()) continue
+        yield(this@completeRows.copyOfRange(start, index + 1))
+        start = index + 1
+    }
+}
 
 private fun hasTerminal(json: String): Boolean {
     val body = runCatching { Json.parseToJsonElement(json) }.getOrNull() as? JsonObject ?: return false
