@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -83,7 +83,8 @@ internal class SettingsPageModel(
     @Composable
     private fun MediumBody(active: SettingsGroup?) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            val bar = Modifier.widthIn(max = LettaDimens.Pane.settingsColumnMaxWidth).padding(horizontal = LettaDimens.Space.xl, vertical = LettaDimens.Space.sm)
+            val bar = Modifier.widthIn(max = LettaDimens.Pane.settingsColumnMaxWidth)
+                .padding(horizontal = LettaDimens.Space.xl, vertical = LettaDimens.Space.sm)
             SearchAbove(bar) { SettingsChips(groupList, active, search.onOpen) }
             Content(SettingsLayout.Medium, Modifier.weight(1f).fillMaxWidth())
         }

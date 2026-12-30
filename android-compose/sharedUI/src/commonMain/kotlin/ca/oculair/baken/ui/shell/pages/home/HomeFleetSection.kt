@@ -13,7 +13,7 @@ import ca.oculair.baken.ui.components.foundation.lettaClickable
 import ca.oculair.baken.ui.components.items
 import ca.oculair.baken.data.objectverbs.ObjectRef
 
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,7 +93,8 @@ private fun SortHeaderCell(key: FleetSortKey, page: HomePageScope, modifier: Mod
             .testTag(HomePageTags.sort(key))
             .padding(vertical = LettaDimens.Space.xs, horizontal = LettaDimens.Space.hair),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (alignEnd) Arrangement.spacedBy(LettaDimens.Space.xs, Alignment.End) else Arrangement.spacedBy(LettaDimens.Space.xs),
+        horizontalArrangement = if (alignEnd) Arrangement.spacedBy(LettaDimens.Space.xs, Alignment.End)
+            else Arrangement.spacedBy(LettaDimens.Space.xs),
     ) {
         Text(
             text = key.label.uppercase(),
@@ -185,7 +186,13 @@ private fun FleetAgentIdentity(agent: FleetAgentStat, page: HomePageScope, modif
                 overflow = TextOverflow.Ellipsis,
             )
             if (!page.wide) {
-                Text("${agent.modelLabel} · ${agent.conversationCount} chats", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${agent.modelLabel} · ${agent.conversationCount} chats",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
         // Only running agents get a dot; idle is the absence of a marker.

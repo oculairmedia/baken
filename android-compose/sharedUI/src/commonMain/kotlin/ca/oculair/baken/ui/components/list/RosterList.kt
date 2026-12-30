@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -78,7 +78,7 @@ internal fun <T> RosterList(
     val gap = with(LocalDensity.current) { spec.options.spacing.toPx() }
     val roster = RosterScope(RosterLayouts(base, layout), spec, state, RosterFocus(focused, drag, gap))
     RevealCursor(state.cursor, layout, listState)
-    LazyColumn(
+    WheelColumn(
         state = listState,
         modifier = modifier
             .onFocusChanged { focused = it.hasFocus }

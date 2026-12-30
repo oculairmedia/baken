@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -90,7 +90,12 @@ private fun SkillsHeaderChips(page: SkillsPageScope) {
         }
         Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
         val assignedOnly = page.filter.assignedOnly
-        LettaChipTab(ALL_SKILLS, !assignedOnly, { page.controls.onAssignedOnlyChange(false) }, chipModifier.testTag(SkillsPageTags.ALL_SKILLS))
+        LettaChipTab(
+            ALL_SKILLS,
+            !assignedOnly,
+            { page.controls.onAssignedOnlyChange(false) },
+            chipModifier.testTag(SkillsPageTags.ALL_SKILLS)
+        )
         LettaChipTab(
             "Assigned · ${page.state.installedSkillNames.size}",
             assignedOnly,
@@ -253,7 +258,8 @@ private fun LoadMoreTools(row: SkillsPageRow.LoadMoreTools, page: SkillsPageScop
 internal fun SkillDetail(skill: Skill, page: SkillsPageScope) {
     val installed = skill.name in page.state.installedSkillNames
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(LettaDimens.Space.lg).testTag(SkillsPageTags.DETAIL),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(LettaDimens.Space.lg).testTag(SkillsPageTags.DETAIL),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -264,7 +270,10 @@ internal fun SkillDetail(skill: Skill, page: SkillsPageScope) {
                 modifier = Modifier.testTag(SkillsPageTags.DETAIL_CLOSE),
             )
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+            verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)
+        ) {
             skill.version?.takeIf { it.isNotBlank() }?.let { LettaPill("v$it", MaterialTheme.colorScheme.secondary) }
             skill.author?.takeIf { it.isNotBlank() }?.let { LettaPill("@$it", MaterialTheme.colorScheme.tertiary) }
             skill.installedCount?.let { LettaPill("$it installs", MaterialTheme.colorScheme.onSurfaceVariant) }

@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
+import ca.oculair.baken.ui.scroll.WheelRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -118,7 +118,7 @@ internal fun LettaTabStrip(
         }
     }
     Row(modifier = modifier.padding(end = dragLaneWidth).testTag(LettaTabStripTags.STRIP), verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(
+        WheelRow(
             state = lazyListState,
             modifier = Modifier.weight(1f, fill = false).fillMaxHeight(),
             // Room for the open tab's fillets at both ends of the strip, which would otherwise cut them off.

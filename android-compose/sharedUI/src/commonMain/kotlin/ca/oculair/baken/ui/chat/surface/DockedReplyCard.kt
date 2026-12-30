@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -106,7 +106,7 @@ internal fun DockedReplyCard(params: DockedReplyParams, modifier: Modifier = Mod
         canBouncePastPositiveEdge = { !listState.canScrollForward },
         canBouncePastNegativeEdge = { !listState.canScrollBackward },
     )
-    LazyColumn(
+    WheelColumn(
         state = listState,
         reverseLayout = true,
         overscrollEffect = overscroll,

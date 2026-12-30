@@ -1,7 +1,7 @@
 package ca.oculair.baken.ui.shell.pages.memfs
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
@@ -68,7 +68,9 @@ internal fun MemfsCommitList(page: MemfsPageScope) {
         if (history.hasNoCommits) {
             MemfsDetailHint(NO_COMMITS)
         }
-        LazyColumn(contentPadding = HistoryPadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair)) {
+        WheelColumn(
+            contentPadding = HistoryPadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
+        ) {
             items(history.commits, key = { it.sha }) { commit ->
                 CommitRow(commit, selected = commit.sha == history.selectedSha) { page.actions.selectCommit(commit.sha) }
             }
@@ -115,7 +117,9 @@ internal fun MemfsDiffPane(page: MemfsPageScope) {
         if (history.diffLoading) LettaBusyBar()
         history.diffError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(LettaDimens.Space.lg)) }
         if (history.hasEmptyDiff) MemfsDetailHint(EMPTY_COMMIT)
-        LazyColumn(contentPadding = HistoryPadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
+        WheelColumn(
+            contentPadding = HistoryPadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+        ) {
             items(history.diff, key = { it.path }) { file -> MemfsFileDiffView(file) }
         }
     }
@@ -125,7 +129,13 @@ internal fun MemfsDiffPane(page: MemfsPageScope) {
 internal fun MemfsFileDiffView(file: MemfsFileDiff) {
     Column(Modifier.fillMaxWidth().testTag(MemfsPageTags.diffFile(file.path))) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
-            Text(file.path, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                file.path,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Text(changeLabel(file), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(
