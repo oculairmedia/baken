@@ -5,6 +5,16 @@ import struct
 import time
 
 
+def receive(sock, count):
+    data = bytearray()
+    while len(data) < count:
+        chunk = sock.recv(count - len(data))
+        if not chunk:
+            raise OSError('Wayland socket closed during event')
+        data.extend(chunk)
+    return bytes(data)
+
+
 class Pointer:
     def __init__(self):
         self.sock = socket.socket(socket.AF_UNIX)
@@ -14,8 +24,8 @@ class Pointer:
         self.request(1, 0, 3)  # sync after globals
         found = False
         while True:
-            obj, header = struct.unpack('II', self.sock.recv(8, socket.MSG_WAITALL))
-            data = self.sock.recv((header >> 16) - 8, socket.MSG_WAITALL)
+            obj, header = struct.unpack('II', receive(self.sock, 8))
+            data = receive(self.sock, (header >> 16) - 8)
             if obj == 3:
                 break
             if obj == 2 and data[8:-4].rstrip(b'\0') == b'zwlr_virtual_pointer_manager_v1':

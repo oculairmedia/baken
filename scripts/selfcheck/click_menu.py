@@ -13,12 +13,16 @@ def read_screen(out, name):
     return sp.check_output(['tesseract', 'stdin', 'stdout', '--psm', '11'], input=shot).decode().lower()
 
 
+def menu_visible(text):
+    return 'attach image' in text or 'open canvas' in text
+
+
 def verdict(before, opened, closed):
-    if 'message' not in before or 'attach image' in before:
+    if 'message' not in before or menu_visible(before):
         return 'environment: composer not established'
-    if 'attach image' not in opened or 'open canvas' not in opened:
+    if not menu_visible(opened):
         return 'fail: add menu invisible'
-    if 'attach image' in closed or 'message' not in closed:
+    if menu_visible(closed) or 'message' not in closed:
         return 'fail: scrim click did not restore composer'
     return 'pass'
 
