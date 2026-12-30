@@ -157,6 +157,16 @@ class TimelineChatSessionPortTest {
     }
 
     @Test
+    fun failedDraftReturnsToTheField() = runTest {
+        val port = port(FakeTimelineChatSession(sendFailure = IllegalStateException("offline")))
+        runCurrent()
+        port.actions.updateComposerText("mine")
+        port.actions.send()
+        runCurrent()
+        assertEquals("mine", port.composer.value.text)
+    }
+
+    @Test
     fun aFailedSendIsShownOnceAndKeepsTheRunFailed() = runTest {
         val session = FakeTimelineChatSession(sendFailure = IllegalStateException("socket closed"))
         val port = port(session)
