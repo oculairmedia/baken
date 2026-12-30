@@ -8,6 +8,7 @@ import ca.oculair.baken.data.node.devicejoin.DEVICE_JOIN
 import ca.oculair.baken.data.node.devicejoin.DEVICE_RESUME
 import ca.oculair.baken.data.node.devicejoin.isJoinHex
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -57,10 +58,19 @@ internal class JoinedOwnerStore(private val root: JoinedRoot) {
     }
 
     private fun create(server: JoinedServer): JoiningDevice {
+        discardUnsavedDevice()
         val home = Files.createDirectory(deviceHome).toFile()
         val device = JoiningDevice.create(home, server.pins, server.genesis)
         savePrivate(journal, Json.encodeToString(Saved.serializer(), Saved(server, device.pins)))
         return device
+    }
+
+    /** A setup cut off before owner.json was saved never sent its keys: they can go. After an attempt they must stay. */
+    private fun discardUnsavedDevice() {
+        check(root.owned && !attempted.exists()) { "Joined setup needs a look: it may already have been sent" }
+        if (Files.isDirectory(deviceHome, LinkOption.NOFOLLOW_LINKS)) {
+            Files.walk(deviceHome).use { tree -> tree.sorted(Comparator.reverseOrder()).forEach(Files::delete) }
+        }
     }
 
     private fun reopen(server: JoinedServer?): Pair<JoinedServer, JoiningDevice> {
