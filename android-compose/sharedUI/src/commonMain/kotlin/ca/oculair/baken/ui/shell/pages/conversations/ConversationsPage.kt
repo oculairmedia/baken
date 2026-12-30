@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import ca.oculair.baken.ui.shell.pages.FirstAgentOffer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -81,7 +79,9 @@ internal fun ConversationsPage(state: ConversationsPageState, actions: Conversat
                     onRetry = actions.onReload,
                 )
             }
-            state.noAgents && !state.loading -> ConversationsPageRefreshable(actions) { ConversationsPageNoAgents(actions.onCreateAgent) }
+            state.noAgents && !state.loading -> ConversationsPageRefreshable(actions) {
+                FirstAgentOffer(actions.onCreateAgent, button = Modifier.testTag(ConversationsPageTags.CREATE_AGENT))
+            }
             else -> ConversationsRoster(state, actions)
         }
     }
@@ -186,20 +186,5 @@ private fun ConversationsFilterRow(filter: ShellArchiveFilter, actions: Conversa
             modifier = Modifier.weight(1f).testTag(ConversationsPageTags.FILTER),
         )
         LettaRefreshAction(refreshing = false, onRefresh = actions.onReload, modifier = Modifier.testTag(ConversationsPageTags.REFRESH))
-    }
-}
-
-@Composable
-private fun ConversationsPageNoAgents(onCreateAgent: (() -> Unit)?) {
-    Column(Modifier.fillMaxWidth().padding(LettaDimens.Space.lg)) {
-        Text("No agents yet", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Create an agent to start your first chat.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        onCreateAgent?.let { create ->
-            TextButton(onClick = create, modifier = Modifier.testTag(ConversationsPageTags.CREATE_AGENT)) { Text("Create agent") }
-        }
     }
 }
