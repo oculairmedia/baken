@@ -22,6 +22,11 @@ class HolderDurabilityTest : FeedJournalTestBase() {
     private val id = RequestId("message")
     private val target = HolderRoute.Remote("shell", 1u, CoreNodeId("ab".repeat(32)))
 
+    @Test fun noticeNamesTheDevice() {
+        assertEquals("Part of the history is only on Desk.", HolderHistoryText(java.util.Locale.ENGLISH).text("notice", "Desk"))
+        assertEquals("Une partie de la conversation reste sur Desk.", HolderHistoryText(java.util.Locale.FRENCH).text("notice", "Desk"))
+    }
+
     @Test fun replaySeeds() {
         for (seed in 0 until 200) {
             try {

@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.joinwriter.turn
 
 import ca.oculair.baken.data.controller.node.iroh.AtomicJsonFile
+import ca.oculair.baken.data.controller.node.iroh.feed.HolderHistoryText
 import ca.oculair.baken.data.node.carrier.turn.HolderRecord
 import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
 import java.nio.file.Path
@@ -28,7 +29,7 @@ internal class RejectedHistory(private val file: Path, private val limit: Long =
         val path = file.resolveSibling(prefix + id)
         if (Files.notExists(path)) {
             if (list().sumOf { Files.size(it) } + bytes.size > limit) {
-                blocked = "Make space for ${rows.size} records (${bytes.size} bytes) in ${file.toAbsolutePath().parent}"
+                blocked = HolderHistoryText().text("space", rows.size.toString(), bytes.size.toString(), file.toAbsolutePath().parent.toString())
                 return null
             }
             AtomicJsonFile.write(path, text, requireAtomic = true)

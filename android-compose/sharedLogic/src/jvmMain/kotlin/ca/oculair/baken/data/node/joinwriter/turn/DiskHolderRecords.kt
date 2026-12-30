@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.joinwriter.turn
 
 import ca.oculair.baken.data.controller.node.iroh.AtomicJsonFile
+import ca.oculair.baken.data.controller.node.iroh.feed.HolderHistoryText
 import ca.oculair.baken.data.controller.node.iroh.deltaEndsRun
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.RequestId
@@ -172,9 +173,9 @@ internal class DiskHolderRecords(
 
     @Synchronized
     fun checkpointFailure(agent: AgentId): String = archive.blocked ?: if (refused.keys.any { it.agent == agent }) {
-        "Connect to the server to save a history notice before moving."
+        HolderHistoryText().text("connect")
     } else {
-        "joined holder records not committed before checkpoint"
+        HolderHistoryText().text("wait")
     }
 
     @Synchronized
@@ -182,7 +183,7 @@ internal class DiskHolderRecords(
         val state = states.getValue(key)
         val row = state.records.find { it.seq == seq } as? HolderRecord.Delta ?: return retryOrRefuse(key)
         val id = archive.save(key, listOf(row)) ?: return
-        val text = "Part of the history is only on the other device."
+        val text = HolderHistoryText().run { text("notice", text("other")) }
         val marker = row.copy(json = """{"message_type":"assistant_message","logical_message_id":"notice-$id","text":"$text"}""")
         if (row == marker || row.json.contains("notice-")) return retryOrRefuse(key)
         storage.compact(replacements = key to mapOf(seq to marker))

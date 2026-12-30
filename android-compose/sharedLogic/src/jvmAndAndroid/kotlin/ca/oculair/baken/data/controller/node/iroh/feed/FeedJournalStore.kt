@@ -119,7 +119,7 @@ class FeedJournalStore internal constructor(
                     }
                     val stage = live.stageImport()
                     val fields = mapOf("message_type" to "assistant_message", "logical_message_id" to turn.value,
-                        "text" to "Part of the history is only on $device.")
+                        "text" to HolderHistoryText().text("notice", device))
                     importEditor.open(stage, turn)
                     importEditor.append(stage, turn, JsonObject(fields.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }))
                     importEditor.close(stage, turn, TurnEnd(true))
