@@ -15,12 +15,20 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import java.io.File
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(InternalComposeUiApi::class, ExperimentalTestApi::class)
-class TouchpadScrollTest {
+@RunWith(Parameterized::class)
+class TouchpadScrollTest(private val run: Int) {
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters
+        fun runs() = (1..Integer.getInteger("touchpadRuns", 1)).toList()
+    }
     @Test
     fun sharedListsKeepWheelPolicy() {
         val root = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
@@ -147,9 +155,9 @@ class TouchpadScrollTest {
         return distance
     }
 
-    private class Probe(val delegate: FlingBehavior, val zero: Boolean) : FlingBehavior {
+    private class Probe(val delegate: FlingBehavior, val zero: Boolean, val clock: () -> String) : FlingBehavior {
         override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
-            println("Compose velocity=$initialVelocity forceZero=$zero")
+            println("Compose velocity=$initialVelocity forceZero=$zero ${clock()}")
             return with(delegate) { performFling(if (zero) 0f else initialVelocity) }
         }
     }
@@ -163,9 +171,14 @@ class TouchpadScrollTest {
         zero: Boolean = false,
     ) = runDesktopComposeUiTest(width = 400, height = 400) {
         val state = LazyListState(50)
+        val started = System.nanoTime()
         setContent {
             TouchpadHost(enabled) {
-                LazyColumn(state = state, flingBehavior = Probe(rememberListFling(), zero)) {
+                val wheel = LocalWheel.current
+                val probe = Probe(rememberListFling(), zero) {
+                    "run=$run version=${wheel?.version} frame=${mainClock.currentTime} elapsed=${System.nanoTime() - started}"
+                }
+                LazyColumn(state = state, flingBehavior = probe) {
                     items(500) { Box(Modifier.size(100.dp)) }
                 }
             }
@@ -189,8 +202,15 @@ class TouchpadScrollTest {
             // timeout varies; find the first frame beyond the eight input steps.
             val step = sign * (6 * delta + end) * 20f / 7
             val input = sign * (7 * delta + end) * 20f
-            waitUntil(timeoutMillis = 2000) {
-                mainClock.advanceTimeByFrame()
+            val deadline = System.nanoTime() + 2_000_000_000L
+            // In stress runs replay the former tight virtual-clock loop before yielding to desktop dispatch.
+            if (zero && run > 1) {
+                val until = mainClock.currentTime + 2000
+                while (mainClock.currentTime < until && position() <= input + 1) mainClock.advanceTimeByFrame()
+                println("tight run=$run frame=${mainClock.currentTime} elapsed=${System.nanoTime() - started} pos=${position()}")
+            }
+            waitUntil(timeoutMillis = (deadline - System.nanoTime()) / 1_000_000L) {
+                if (position() <= input + 1) mainClock.advanceTimeByFrame()
                 position() > input + 1
             }
             assertEquals(step, position() - input, maxOf(2f, step * 0.1f))

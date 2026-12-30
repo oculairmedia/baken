@@ -215,3 +215,10 @@ kotlin {
         }
     }
 }
+
+providers.gradleProperty("touchpadRuns").orNull?.let { runs ->
+    tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
+        systemProperty("touchpadRuns", runs)
+        systemProperty("baken.touchpad.debug", true)
+    }
+}
