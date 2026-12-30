@@ -8,6 +8,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import ca.oculair.baken.ui.scroll.TouchpadHost
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -50,6 +57,50 @@ class TimelineScrollToLatestUiTest {
     private val rowCount: Int = timelineRowsNewestFirst(
         IncrementalChatRenderItemsCache().renderItems(messages, ChatDisplayMode.Interactive, ChatMessageListChange.Full, null),
     ).size
+
+    @OptIn(InternalComposeUiApi::class)
+    @Test
+    fun streamingWheel() = runDesktopComposeUiTest(width = 420, height = 640) {
+        val rows = mutableStateOf(messages.toPersistentList())
+        lateinit var listState: LazyListState
+        setContent {
+            listState = rememberLazyListState()
+            TouchpadHost(true) {
+                MaterialTheme {
+                    ChatTimeline(
+                        state = ChatUiState(
+                            conversationState = ConversationState.Ready("c1"), isLoadingMessages = false,
+                            messages = rows.value,
+                        ),
+                        pagedTimeline = null, actions = RecordingChatActions(),
+                        capabilities = ChatSurfaceCapabilities.Default, host = ChatSurfaceHost(),
+                        appearance = ChatSurfaceAppearance(), listState = listState,
+                    )
+                }
+            }
+        }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        fun append(text: String) {
+            val reply = messages.last().copy(content = text)
+            rows.value = (messages.dropLast(1) + reply).toPersistentList()
+        }
+        repeat(10) {
+            mainClock.advanceTimeByFrame()
+            runOnUiThread {
+                scene.sendPointerEvent(
+                    PointerEventType.Scroll, Offset(200f, 300f), scrollDelta = Offset(0f, -2.75f),
+                    type = PointerType.Mouse, timeMillis = mainClock.currentTime,
+                )
+                if (it == 6) append("streaming")
+            }
+        }
+        assertTrue(listState.isScrollInProgress && !listState.atNewestEdge())
+        mainClock.advanceTimeBy(80)
+        append("streaming more")
+        mainClock.advanceTimeBy(80)
+        assertTrue(listState.isScrollInProgress && !listState.atNewestEdge())
+    }
 
     private fun ComposeUiTest.showFarUp(reducedMotion: Boolean): LazyListState {
         lateinit var listState: LazyListState

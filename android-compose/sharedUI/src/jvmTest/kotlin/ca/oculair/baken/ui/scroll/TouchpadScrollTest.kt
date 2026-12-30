@@ -1,6 +1,13 @@
 package ca.oculair.baken.ui.scroll
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.InternalComposeUiApi
@@ -164,6 +171,85 @@ class TouchpadScrollTest(private val run: Int) {
             wheel.measure(delta * 20)
         }
         assertEquals(0f, wheel.launchVelocity(1f, false))
+    }
+
+    @Test
+    fun nestedWheel() = runDesktopComposeUiTest(width = 400, height = 400) {
+        val outer = LazyListState()
+        val inner = ScrollState(0)
+        val wide = ScrollState(0)
+        val sources = mutableSetOf<NestedScrollSource>()
+        val observer = object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                sources.add(source)
+                return Offset.Zero
+            }
+        }
+        setContent {
+            TouchpadHost(true) {
+                WheelColumn(Modifier.nestedScroll(observer), outer) {
+                    item {
+                        Box(Modifier.size(400.dp).verticalScroll(inner).horizontalScroll(wide)) {
+                            Box(Modifier.size(500.dp))
+                        }
+                    }
+                    items(20) { Box(Modifier.size(400.dp)) }
+                }
+            }
+        }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        fun send(delta: Offset) {
+            mainClock.advanceTimeByFrame()
+            runOnUiThread {
+                scene.sendPointerEvent(
+                    PointerEventType.Scroll, Offset(40f, 40f), scrollDelta = delta,
+                    type = PointerType.Mouse, timeMillis = mainClock.currentTime,
+                )
+            }
+        }
+        send(Offset(0.75f, 0f))
+        assertTrue(wide.value > 0)
+        send(Offset(0f, 0.75f))
+        assertTrue(inner.value > 0)
+        assertEquals(0, outer.firstVisibleItemScrollOffset)
+        repeat(10) { send(Offset(0f, 0.75f)) }
+        assertEquals(inner.maxValue, inner.value)
+        assertTrue(outer.firstVisibleItemScrollOffset > 0)
+        mainClock.advanceTimeBy(96)
+        assertTrue(sources.containsAll(listOf(NestedScrollSource.UserInput, NestedScrollSource.SideEffect)))
+    }
+
+    @Test
+    fun wheelOwnership() = runDesktopComposeUiTest(width = 400, height = 400) {
+        val state = LazyListState(50)
+        lateinit var scope: CoroutineScope
+        setContent {
+            scope = rememberCoroutineScope()
+            TouchpadHost(true) {
+                WheelColumn(state = state) { items(500) { Box(Modifier.size(100.dp)) } }
+            }
+        }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        val animation = runOnUiThread { scope.launch { state.animateScrollToItem(10) } }
+        repeat(6) {
+            mainClock.advanceTimeByFrame()
+            runOnUiThread {
+                scene.sendPointerEvent(
+                    PointerEventType.Scroll, Offset(40f, 40f), scrollDelta = Offset(0f, 0.75f),
+                    type = PointerType.Mouse, timeMillis = mainClock.currentTime,
+                )
+            }
+        }
+        assertTrue(animation.isCancelled)
+        assertTrue(state.isScrollInProgress)
+        mainClock.advanceTimeBy(96)
+        assertTrue(state.isScrollInProgress)
+        runOnUiThread { scope.launch { state.scrollToItem(15) } }
+        mainClock.advanceTimeBy(160)
+        assertEquals(15, state.firstVisibleItemIndex)
+        assertEquals(0, state.firstVisibleItemScrollOffset)
     }
 
     private fun checkBurst(
