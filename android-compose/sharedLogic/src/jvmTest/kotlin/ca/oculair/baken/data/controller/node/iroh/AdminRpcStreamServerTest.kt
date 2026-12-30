@@ -99,6 +99,7 @@ class AdminRpcStreamServerTest {
             IrohPeerCapabilities.NODE_PLACEMENT_GET,
             IrohPeerCapabilities.NODE_AGENT_ADOPT,
             IrohPeerCapabilities.NODE_AGENT_MOVE,
+            IrohPeerCapabilities.NODE_AGENT_FETCH,
         )
         val grants = setOf(IrohPeerCapabilities.CHAT_READ)
         val dispatched = AtomicBoolean(false)

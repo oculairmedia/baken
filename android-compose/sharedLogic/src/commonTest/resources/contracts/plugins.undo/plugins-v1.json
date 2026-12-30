@@ -1,0 +1,132 @@
+{
+  "method": "plugins.undo",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmMain/kotlin/ca/oculair/baken/data/controller/node/iroh/PluginAdminHandlers.kt",
+  "contract": "plugins",
+  "capability": "plugins_v1",
+  "required_capability": "admin.full",
+  "streamed": false,
+  "spec": "docs/reference/contracts/plugins.undo/plugins-v1.md",
+  "cases": [
+    {
+      "name": "undo restores earlier version",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "app_undo_state": "updated"
+      },
+      "params": {
+        "plugin_id": "app.contract"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "plugins": [
+            {
+              "id": "app.contract",
+              "name": "Contract",
+              "version": "1.0.1",
+              "state": {
+                "kind": "installed"
+              },
+              "manifest": {
+                "manifestVersion": 1,
+                "id": "app.contract",
+                "name": "Contract",
+                "version": "1.0.1",
+                "publisher": "baken",
+                "contract": {
+                  "version": 1
+                },
+                "capabilities": [
+                  "ui:pages"
+                ],
+                "pages": {
+                  "main": {
+                    "html": "pages/index.html"
+                  }
+                },
+                "app": {
+                  "page": "main",
+                  "title": "Contract",
+                  "icon": "map"
+                }
+              },
+              "changes": [
+                {
+                  "action": "install",
+                  "agent": "agent-contract",
+                  "timeMs": 1760000000000,
+                  "sha256": "609a231e0ba8b1727fa25a605fccaa7b1830edf9b278159228926e597cf50427",
+                  "permissions": [
+                    "ui:pages"
+                  ]
+                },
+                {
+                  "action": "update",
+                  "agent": "agent-contract",
+                  "timeMs": 1760000000000,
+                  "sha256": "2063e46d005b4659ac8b7b5e653f26f9f85f0ca5922cd8a7890c40ae9dd8f1a3",
+                  "permissions": [
+                    "ui:pages"
+                  ]
+                },
+                {
+                  "action": "undo",
+                  "agent": "person",
+                  "timeMs": 1760000000000,
+                  "sha256": "609a231e0ba8b1727fa25a605fccaa7b1830edf9b278159228926e597cf50427",
+                  "permissions": [
+                    "ui:pages"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "undo already consumed",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "app_undo_state": "consumed"
+      },
+      "params": {
+        "plugin_id": "app.contract"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "refused: nothing to undo"
+      }
+    },
+    {
+      "name": "unknown app",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "app_undo_state": "unknown"
+      },
+      "params": {
+        "plugin_id": "app.unknown"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "refused: nothing to undo"
+      }
+    }
+  ]
+}

@@ -42,7 +42,7 @@ internal object FeedLineParser {
         val pointer = fields[FeedLogCodec.POINTER_FIELD] as? JsonObject
         val body = EntryBody.of(payload, pointer) ?: return FeedLine.Invalid("entry needs exactly one of payload and pointer")
         val position = position(fields) ?: return FeedLine.Invalid("entry without epoch, seq or kind")
-        val draft = EntryDraft(turn, position.kind, body)
+        val draft = EntryDraft(turn, position.kind, body, payload?.let(TextKeys::of))
         val entry = FeedEntry(position.epoch, position.seq, draft, draft.encodedSize())
         return FeedLine.Entry(entry, fields[FeedLogCodec.SUPERSEDES_FIELD].long()?.let(::FeedSeq))
     }

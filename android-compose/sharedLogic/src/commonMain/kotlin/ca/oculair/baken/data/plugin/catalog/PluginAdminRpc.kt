@@ -32,12 +32,13 @@ object PluginAdminRpc {
     const val CONSENT = "plugins.consent"
     const val ENABLE = "plugins.enable"
     const val DISABLE = "plugins.disable"
+    internal const val UNDO = "plugins.undo"
     const val REMOVE = "plugins.remove"
     const val DISABLE_ALL = "plugins.disableAll"
     const val PAGE_READ = "plugins.page.read"
     const val VIEW_ACTION = "plugins.view.action"
 
-    val MANAGEMENT: Set<String> = setOf(LIST, INSPECT, INSTALL, CONSENT, ENABLE, DISABLE, REMOVE, DISABLE_ALL)
+    val MANAGEMENT: Set<String> = setOf(LIST, INSPECT, INSTALL, CONSENT, ENABLE, DISABLE, REMOVE, UNDO, DISABLE_ALL)
     val METHODS: Set<String> = MANAGEMENT + PAGE_READ + VIEW_ACTION
 
     const val PLUGIN_ID = "plugin_id"
@@ -59,8 +60,13 @@ internal data class PluginSummaryWire(
     @SerialName("last_fault") val lastFault: String? = null,
     /** The installed version's manifest, so a client knows its element kinds and pages. */
     val manifest: PluginManifest? = null,
+    val changes: List<ca.oculair.baken.data.plugin.app.AppChange> = emptyList(),
+    val removed: Boolean = false,
 ) {
-    fun toSummary(): PluginSummary = PluginSummary(PluginId(id), name, version, state, health, lastFault, manifest)
+    fun toSummary(): PluginSummary = PluginSummary(
+        PluginId(id), name, version, state, health, lastFault, manifest, changes,
+        needsAppConsent = !removed && changes.isNotEmpty() && !consented, removed = removed,
+    )
 }
 
 /** What an installed version asks the owner to consent to, from its manifest. */

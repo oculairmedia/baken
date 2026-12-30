@@ -63,7 +63,7 @@ class WrapperRecordsProductionWiringTest {
             tool.create tool.delete tool.get tool.list tool.update cron.delete cron.get cron.runs cron.trigger cron.pause cron.resume
             pair.invite.create pair.invite.list pair.invite.revoke pair.peer.get pair.peer.list pair.peer.rename
             pair.peer.revoke pair.peer.set_agents pair.peer.set_capabilities
-            plugins.list plugins.inspect plugins.install plugins.consent plugins.enable plugins.disable plugins.remove
+            plugins.list plugins.inspect plugins.install plugins.consent plugins.enable plugins.disable plugins.remove plugins.undo
             plugins.disableAll plugins.page.read plugins.view.action
             beads.ready beads.ready.count beads.issues.get beads.issues.list beads.dependencies.tree
             beads.dependencies.cycles beads.events.list beads.stats beads.context beads.config.get beads.memories.list

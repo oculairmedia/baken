@@ -1,0 +1,44 @@
+package ca.oculair.baken.data.node.joinwriter.turn
+
+import ca.oculair.baken.data.controller.node.iroh.AtomicJsonFile
+import ca.oculair.baken.data.controller.node.iroh.feed.notice.HolderHistoryText
+import ca.oculair.baken.data.node.carrier.turn.HolderRecord
+import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
+import java.nio.file.Path
+import java.nio.file.Files
+import java.security.MessageDigest
+
+internal class RejectedHistory(private val file: Path, private val limit: Long = 32L * 1024 * 1024) {
+    private val prefix = "${file.fileName}.rejected-"
+    var blocked: String? = null
+        private set
+
+    fun list(): List<Path> = Files.newDirectoryStream(file.toAbsolutePath().parent) {
+        it.fileName.toString().startsWith(prefix)
+    }.use { it.toList().sorted() }
+
+    fun read(path: Path): List<HolderRecordRow> {
+        require(path in list())
+        return Files.readAllLines(path).map { kotlinx.serialization.json.Json.decodeFromString<HolderRecordRow>(it) }
+    }
+
+    fun save(key: HolderRecordKey, rows: List<HolderRecord>): String? {
+        val text = rows.joinToString("") { it.row(key).line().decodeToString() }
+        val bytes = text.encodeToByteArray()
+        val id = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val path = file.resolveSibling(prefix + id)
+        if (Files.notExists(path)) {
+            if (list().sumOf { Files.size(it) } + bytes.size > limit) {
+                blocked = HolderHistoryText().text(
+                    "space", rows.size.toString(), bytes.size.toString(), file.toAbsolutePath().parent.toString(),
+                )
+                return null
+            }
+            AtomicJsonFile.write(path, text, requireAtomic = true)
+        } else {
+            check(Files.readString(path) == text)
+        }
+        blocked = null
+        return id
+    }
+}

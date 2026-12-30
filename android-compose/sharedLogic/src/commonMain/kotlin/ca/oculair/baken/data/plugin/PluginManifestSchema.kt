@@ -127,7 +127,7 @@ object PluginManifestSchema {
             "flag":$ARG_NAME}}}}"""
 
     private val manifest = """{"type":"object","additionalProperties":false,
-        "required":["manifestVersion","id","name","version","publisher","contract","runtime"],"properties":{
+        "required":["manifestVersion","id","name","version","publisher","contract"],"properties":{
         "manifestVersion":{"enum":[1]},
         "id":{"type":"string","maxLength":64,"pattern":"${ID_PATTERN.replace("\\", "\\\\")}"},
         "name":$text,
@@ -135,6 +135,9 @@ object PluginManifestSchema {
         "publisher":$text,
         "contract":{"type":"object","additionalProperties":false,"required":["version"],"properties":{
             "version":{"type":"integer","minimum":1}}},
+        "app":{"type":"object","additionalProperties":false,"required":["page","title","icon"],"properties":{
+            "page":{"type":"string"},"title":{"type":"string","minLength":1,"maxLength":80},
+            "icon":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,47}$"}}},
         "runtime":{"anyOf":[$jvm,$process,$service]},
         "settings":${map(NAME_PATTERN, 64, setting)},
         "secrets":{"type":"array","maxItems":32,"items":$secret},

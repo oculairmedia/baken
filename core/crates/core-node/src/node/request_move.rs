@@ -53,6 +53,7 @@ impl<S: Store + 'static> super::Inner<S> {
             )
             .map_err(|reason| NodeError::Refused(reason.code().into()))?;
         }
+        let mut refusals = self.prepare_refusals.subscribe();
         let budget = view
             .policy()
             .quiesce_timeout_ms
@@ -81,6 +82,11 @@ impl<S: Store + 'static> super::Inner<S> {
                 && current.may_append(&target)
             {
                 return Ok(current.epoch.n);
+            }
+            while let Ok((log, source, code)) = refusals.try_recv() {
+                if log == log_id && source == record.epoch {
+                    return Err(NodeError::Refused(code.into()));
+                }
             }
             let now = Instant::now();
             if now >= deadline {

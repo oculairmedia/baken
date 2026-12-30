@@ -105,7 +105,7 @@ jobs:
             host=true
           elif grep -Eq '^android-compose/iroh-wrapper-cli/((build|core-library)\.gradle\.kts$|src/(main|test)/kotlin/ca/oculair/baken/cli/commands/(runtime/|AppServerServeIrohCommand\.kt$))' <<<"$changed"; then
             host=true
-          elif grep -Eq '^android-compose/sharedLogic/(build\.gradle\.kts$|src/(commonMain|jvmMain|jvmAndAndroid|jvmTest)/kotlin/ca/oculair/baken/data/node/(core|managed)/|src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/Iroh(NodeIdentity|SecretKeyStore)\.kt$)|^android-compose/gradle/libs\.versions\.toml$' <<<"$changed"; then
+          elif grep -Eq '^android-compose/sharedLogic/(build\.gradle\.kts$|src/(commonMain|jvmMain|jvmAndAndroid|jvmTest)/kotlin/ca/oculair/baken/data/(node/(core|managed|joinwriter|carrier)|controller/node/iroh)/)|^android-compose/gradle/libs\.versions\.toml$' <<<"$changed"; then
             host=true
           fi
           printf 'rust=%s\nhost=%s\n' "$rust" "$host" >> "$GITHUB_OUTPUT"
@@ -186,6 +186,38 @@ jobs:
           ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' --tests '*BakenCoreFailoverTest' \
             --tests '*ManagedHostAdmissionTest' --tests '*ManagedJoinMembershipTest' --tests '*ManagedHostRecoveryTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
+      - name: Read the desktop Node version
+        id: desktop-node
+        working-directory: android-compose
+        run: |
+          version=$(awk -F'"' '/^val desktopNodeVersion = / {print $2}' desktop/build.gradle.kts)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.desktop-node.outputs.version }}
+      - name: Check offline refusal and reconnects during and after moves (none may be skipped)
+        shell: bash
+        working-directory: android-compose
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
+        run: |
+          ./gradlew :sharedLogic:jvmTest \
+            --tests '*PhoneTransferEndToEndTest.offlineDeviceRefusesFetch' \
+            --tests '*PhoneTransferEndToEndTest.phoneReconnectsDuringMove' \
+            --tests '*PhoneTransferEndToEndTest.phoneReconnectsAfterMove' \
+            "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")" "-Djoined.test.node=$(node -p process.execPath)"
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          report = Path("sharedLogic/build/test-results/jvmTest").glob("*PhoneTransferEndToEndTest.xml")
+          cases = [case for file in report for case in ElementTree.parse(file).getroot().iter("testcase")]
+          bad = [case.get("name") for case in cases if any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))]
+          print(f"{len(cases)} phone cases, {len(bad)} skipped or failed")
+          if len(cases) != 15 or bad:
+              raise SystemExit(f"expected 15 passing phone cases: {bad}")
+          PY
       - name: Run managed host recovery in a dedicated cgroup v2 scope
         shell: bash
         working-directory: android-compose
@@ -296,6 +328,37 @@ jobs:
           java-version: |
             17
             21
+      - name: Read the desktop Node version
+        id: desktop-node
+        shell: bash
+        working-directory: android-compose
+        run: |
+          version=$(awk -F'"' '/^val desktopNodeVersion = / {print $2}' desktop/build.gradle.kts)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.desktop-node.outputs.version }}
+      - name: Move an agent from a phone and back (none may be skipped)
+        shell: bash
+        working-directory: android-compose
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
+        run: |
+          git.exe --version
+          ./gradlew :sharedLogic:jvmTest --tests '*PhoneTransferEndToEndTest.phoneTransfersChatAndHistory' \
+            "-DbakenCore.libraryDir=$(dirname "${BAKEN_CORE_LIBRARY//\\//}")" "-Djoined.test.node=$(node -p process.execPath | tr -d '\r')"
+          python.exe - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          report = Path("sharedLogic/build/test-results/jvmTest").glob("*PhoneTransferEndToEndTest.xml")
+          cases = [case for file in report for case in ElementTree.parse(file).getroot().iter("testcase")]
+          bad = [case.get("name") for case in cases if any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))]
+          print(f"{len(cases)} phone cases, {len(bad)} skipped or failed")
+          if len(cases) != 5 or bad:
+              raise SystemExit(f"expected 5 passing phone cases: {bad}")
+          PY
       - name: Run the Kotlin core contracts (membership, runtime host, loopback failover)
         shell: bash
         working-directory: android-compose
@@ -303,7 +366,7 @@ jobs:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
           ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' --tests '*BakenCoreFailoverTest' \
-            "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
+            "-DbakenCore.libraryDir=$(dirname "${BAKEN_CORE_LIBRARY//\\//}")"
       - name: Size report (report-only)
         shell: bash
         env:
