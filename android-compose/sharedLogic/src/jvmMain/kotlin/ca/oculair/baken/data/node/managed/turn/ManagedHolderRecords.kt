@@ -14,11 +14,16 @@ import ca.oculair.baken.data.node.core.device.snapshot
 import ca.oculair.baken.data.node.carrier.turn.NoticeHolder
 import kotlinx.coroutines.CancellationException
 
-internal class ManagedHolderRecords(private val core: CoreNodeHandle, private val sink: HolderRecordSink) {
+internal class ManagedHolderRecords(
+    private val core: CoreNodeHandle, private val sink: HolderRecordSink, private val root: java.nio.file.Path?,
+) {
+    private val peers = root?.let { ca.oculair.baken.data.controller.node.iroh.FilePairedPeerStore(it.resolve("peers.json")) }
+
     suspend fun receive(link: HolderLink, host: GenerationHost) = link.records { stream ->
+        val device = peers?.get(link.peer)?.name?.takeIf { it.isNotBlank() } ?: link.peer.take(12)
         serveHolderRecords({ stream.readFrame(HOLDER_RECORD_FRAME_BYTES) }, {
             stream.writeFrame(it, HOLDER_RECORD_FRAME_BYTES)
-        }, sink, NoticeHolder(link.peer)) { key -> placement(host, link.peer, key) }
+        }, sink, NoticeHolder(link.peer, device)) { key -> placement(host, link.peer, key) }
     }
 
     private suspend fun placement(host: GenerationHost, peer: String, key: HolderRecordKey): HolderRecordPlacement {

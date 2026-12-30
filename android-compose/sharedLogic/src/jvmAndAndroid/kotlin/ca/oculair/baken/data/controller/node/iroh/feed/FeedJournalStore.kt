@@ -112,7 +112,11 @@ class FeedJournalStore internal constructor(
             val agent = key.agent
             val identity = "${agent.value}:${key.conversation.value}:$peer"
             val id = java.util.UUID.nameUUIDFromBytes(identity.encodeToByteArray())
-            val feed = JournalKey.of(agent, ConversationId(IdFormats.DEFAULT_CONVERSATION_ID))
+            val requested = key.feedKey()
+            val feed = synchronized(lock) {
+                requested.takeIf { it.agentId == agent && existingLog(it) != null }
+                    ?: JournalKey.of(agent, ConversationId(IdFormats.DEFAULT_CONVERSATION_ID))
+            }
             val turn = journalTurn("notice-$id")
             val head = try {
                 synchronized(lock) {

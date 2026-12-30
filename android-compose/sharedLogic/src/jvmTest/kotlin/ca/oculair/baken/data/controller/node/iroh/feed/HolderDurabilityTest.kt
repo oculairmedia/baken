@@ -24,6 +24,19 @@ class HolderDurabilityTest : FeedJournalTestBase() {
     private val id = RequestId("message")
     private val target = HolderRoute.Remote("shell", 1u, CoreNodeId("ab".repeat(32)))
 
+    @Test fun oneNoticePerPeerInExistingConversation() {
+        val root = directory()
+        val before = start(root)
+        before.openTurn(key.agent, key.conversation, "first").close(true)
+        val feed = JournalKey.of(key.agent, key.conversation)
+        val first = before.page(feed, null, 100)
+        assertTrue(before.holderRecordSink.notice(key, "peer", "Desk"))
+        val after = before.page(feed, null, 100)
+        assertTrue(after != first)
+        assertTrue(before.holderRecordSink.notice(key, "peer", "Renamed"))
+        assertEquals(after, before.page(feed, null, 100))
+    }
+
     @Test fun noticeNamesTheDevice() {
         assertEquals("Part of the history is only on Desk.", HolderHistoryText(java.util.Locale.ENGLISH).text("notice", "Desk"))
         assertEquals("Une partie de la conversation reste sur Desk.", HolderHistoryText(java.util.Locale.FRENCH).text("notice", "Desk"))

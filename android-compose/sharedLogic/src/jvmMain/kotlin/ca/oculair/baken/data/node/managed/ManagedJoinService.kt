@@ -67,7 +67,7 @@ internal class ManagedJoinService(
     }
 
     fun attachRecords(core: CoreNodeHandle, sink: HolderRecordSink) {
-        recordReceiver = ManagedHolderRecords(core, sink)
+        recordReceiver = ManagedHolderRecords(core, sink, root)
     }
 
     fun start(generationHost: GenerationHost) {
