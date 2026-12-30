@@ -811,6 +811,8 @@ internal abstract class ChatSendCoordinatorConversationFixture {
     protected val selectedConversations = mutableListOf<String>()
     protected val observedConversations = mutableListOf<String>()
     protected var onSelection: (String) -> Unit = {}
+    protected var configAvailable = true
+    protected var failCreate = false
     protected var composerClears = 0
     protected var prepareConversation: suspend (String) -> Unit = {}
 
@@ -827,10 +829,10 @@ internal abstract class ChatSendCoordinatorConversationFixture {
     ) = ChatSendCoordinator(
         scope = scope,
         agentId = AGENT_ID,
-        activeConfig = { LettaConfig("shim", LettaConfig.Mode.SELF_HOSTED, "http://localhost:8291", "token") },
+        activeConfig = { if (configAvailable) LettaConfig("shim", LettaConfig.Mode.SELF_HOSTED, "http://localhost:8291", "token") else null },
         wsChatBridge = WsChatBridge(transport),
         timelineRepository = timeline,
-        conversationRepository = FakeConversationRepository(),
+        conversationRepository = FakeConversationRepository(failCreate),
         ui = ui,
         clearComposerAfterSend = { composerClears++ },
         activeConversationId = activeConversationId,
@@ -1013,8 +1015,7 @@ internal abstract class ChatSendCoordinatorConversationFixture {
         var activeChatTurn: Boolean = false,
         val activeChatTurnConversations: MutableSet<String> = mutableSetOf(),
     ) : IChannelTransport {
-        override val state: StateFlow<ChannelTransportState> =
-            MutableStateFlow(ChannelTransportState.Connected("server", "session", "device"))
+        override val state = MutableStateFlow<ChannelTransportState>(ChannelTransportState.Connected("server", "session", "device"))
         override val events = MutableSharedFlow<ServerFrame>()
         override val frameEvents = MutableSharedFlow<TransportFrameEvent>()
         override fun hasActiveChatTurn(conversationId: String): Boolean =
@@ -1082,7 +1083,7 @@ internal abstract class ChatSendCoordinatorConversationFixture {
         override suspend fun sendSubagentTodos(toolCallId: String, timeoutMs: Long) = error("unused")
     }
 
-    private class FakeConversationRepository : IConversationRepository {
+    private class FakeConversationRepository(private val failCreate: Boolean) : IConversationRepository {
         override fun getConversations(agentId: AgentId): Flow<List<Conversation>> = emptyFlow()
         override fun getCachedConversations(agentId: AgentId): List<Conversation> = emptyList()
         override fun hasFreshConversations(agentId: AgentId, maxAgeMs: Long): Boolean = true
@@ -1092,7 +1093,10 @@ internal abstract class ChatSendCoordinatorConversationFixture {
         override suspend fun createConversation(
             agentId: AgentId,
             summary: String?,
-        ): Conversation = conversation("conv-created", agentId.value)
+        ): Conversation {
+            check(!failCreate) { "creation failed" }
+            return conversation("conv-created", agentId.value)
+        }
         override suspend fun deleteConversation(id: ConversationId, agentId: AgentId) = Unit
         override suspend fun updateConversation(id: ConversationId, agentId: AgentId, summary: String) = Unit
         override suspend fun setConversationArchived(id: ConversationId, agentId: AgentId, archived: Boolean) = Unit

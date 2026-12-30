@@ -21,6 +21,33 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Foreground UI follows the current selection; timeline ownership follows the frame. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorConversationFixture() {
+    @Test fun noBackendKeepsDraft() = runTest {
+        configAvailable = false
+        assertNotAdmitted()
+    }
+
+    @Test fun failedCreationKeepsDraft() = runTest {
+        failCreate = true
+        assertNotAdmitted(target = null)
+    }
+
+    @Test fun failedPreparationKeepsDraft() = runTest {
+        prepareConversation = { error("not ready") }
+        assertNotAdmitted()
+    }
+
+    @Test fun disconnectedTransportKeepsDraft() = runTest { assertNotAdmitted(offline = true) }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.assertNotAdmitted(target: String? = CONV_A, offline: Boolean = false) {
+        val transport = FakeChannelTransport(mutableListOf(true))
+        if (offline) transport.state.value = ca.oculair.baken.data.transport.ChannelTransportState.Disconnected(1000, "drop")
+        val sender = coordinator(RecordingTimelineWriter(), RecordingUiSink(), transport, backgroundScope) { target }
+        var visible = false
+        sender.sendTracked("mine", emptyList(), { visible = true }, { error("never queued") }).join()
+        assertFalse(visible)
+        assertTrue(transport.sentTexts.isEmpty())
+    }
+
     @Test
     fun observerDoesNotFollowSelectionChangedReentrantlyDuringAdoption() = runTest(UnconfinedTestDispatcher()) {
         val ui = RecordingUiSink()

@@ -21,10 +21,7 @@ internal data class RemoteSendAttempt(
     var refusal: String? = null
 }
 
-/**
- * Handles executing a remote send attempt over the active [DesktopTimelineLoop],
- * persisting conversation titles, and invoking completion/error callbacks.
- */
+/** Drive one attempt through its captured loop, not the currently selected chat. */
 internal class DesktopChatRemoteSender(
     private val onSendFailed: (attempt: RemoteSendAttempt, errorMessage: String) -> Unit,
     private val persistConversationTitle: (conversationId: String, title: String) -> Unit,
@@ -41,7 +38,7 @@ internal class DesktopChatRemoteSender(
                     onAppended = attempt.accepted,
                 ),
             )
-            if (!attempt.appended) attempt.accepted()
+            attempt.accepted()
             val conversationId = attempt.conversationId
             val title = attempt.titleToPersist
             if (conversationId != null && title != null) {
