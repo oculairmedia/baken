@@ -23,6 +23,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.requestFocus
+import kotlin.test.assertEquals
 import androidx.compose.ui.unit.dp
 import ca.oculair.baken.ui.host.LettaPaneTags
 import kotlin.math.abs
@@ -37,6 +39,23 @@ import kotlin.test.assertTrue
  */
 class LettaSearchAnchoredFieldTest {
     private val row = LettaSearchRow(id = "agent:a-1", label = "Planner")
+    @Test
+    fun enterOpensFocusedRow() = runComposeUiTest {
+        val second = LettaSearchRow("agents:b", "Builder")
+        val opened = mutableListOf<String>()
+        val selection = SearchSelection(null) { opened += it.label }
+        val sections = listOf(LettaSearchSection("Agents", listOf(row, second)))
+        setContent {
+            MaterialTheme {
+                LettaSearchAnchoredField(LettaSearchSource("", {}, sections, selection), Modifier.width(FIELD_WIDTH))
+            }
+        }
+        onNodeWithTag(SearchTriggerTestTag).performClick()
+        onNodeWithText("Builder").requestFocus()
+        onNodeWithText("Builder").performKeyInput { pressKey(Key.Enter) }
+        runOnIdle { assertEquals(listOf("Builder"), opened) }
+    }
+
     private val toggle = LettaSearchToggle(label = TOGGLE, checked = true, onCheckedChange = {})
 
     private fun ComposeUiTest.open(showResults: Boolean, initialQuery: String = "") {

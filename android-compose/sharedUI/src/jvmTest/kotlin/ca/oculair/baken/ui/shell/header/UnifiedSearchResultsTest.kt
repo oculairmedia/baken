@@ -42,7 +42,7 @@ import kotlin.test.assertNull
 
 /** The unified search carries the requested scopes, message mode, roles and preparation status. */
 class UnifiedSearchResultsTest {
-    private val large = UnifiedSearchSources(settings = List(500) {
+    private val large = UnifiedSearchSources(settings = List(1500) {
         UnifiedSettingsOption("group$it", "section", if (it == 499) "Ada" else "Adam $it")
     })
 
@@ -87,6 +87,27 @@ class UnifiedSearchResultsTest {
             assertEquals("Ada", top)
             assertTrue(counts.all { it > 0 })
         }
+    }
+
+    @Test
+    fun sameTextRefreshKeepsClicks() = runComposeUiTest {
+        val catalog = mutableStateOf(large)
+        val opened = mutableListOf<String>()
+        lateinit var slot: SearchSlot
+        var clicked = false
+        setContent {
+            slot = rememberShellSearchSlot(null, ShellSearchContext(), catalog.value) { opened += it.id }
+            val current = rememberUnifiedSearch(UnifiedSearchQuery(slot.query), catalog.value)
+            SideEffect {
+                if (catalog.value !== large && !clicked && current.sections.isNotEmpty()) {
+                    clicked = true
+                    slot.onRowSelected(slot.sections.first().rows[1])
+                }
+            }
+        }
+        runOnIdle { slot.onQuery("ada") }
+        runOnIdle { catalog.value = large.copy(settings = large.settings.reversed()) }
+        runOnIdle { assertEquals(listOf("group0"), opened) }
     }
 
     @Test

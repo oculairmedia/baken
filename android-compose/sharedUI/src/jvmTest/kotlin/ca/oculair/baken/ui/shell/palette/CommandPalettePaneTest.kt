@@ -5,6 +5,10 @@ package ca.oculair.baken.ui.shell.palette
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import ca.oculair.baken.ui.shell.header.PendingPick
+import kotlin.test.assertNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -40,7 +44,7 @@ import kotlin.test.assertEquals
 class CommandPalettePaneTest {
     @Test
     fun enterAfterTypingAndAfterReorderUsesCurrentHighlight() = runComposeUiTest {
-        val entries = List(500) { UnifiedSearchDestination("d$it", if (it == 499) "Ada" else "Adam $it") }
+        val entries = List(1500) { UnifiedSearchDestination("d$it", if (it == 499) "Ada" else "Adam $it") }
         val catalog = mutableStateOf(UnifiedSearchSources(destinations = entries))
         val opened = mutableListOf<String>()
         setContent {
@@ -56,6 +60,17 @@ class CommandPalettePaneTest {
         runOnIdle { catalog.value = catalog.value.copy(destinations = entries.drop(1).take(5) + entries.take(1) + entries.drop(6)) }
         field.performKeyInput { pressKey(Key.Enter) }
         runOnIdle { assertEquals(listOf("d499", "d0"), opened) }
+    }
+
+    @Test
+    @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+    fun modifiedEnterNeverQueuesAPick() {
+        val pending = PendingPick()
+        val results = PaletteResults(emptyList(), false, null, pending)
+        results.deferEnter(KeyEvent(Key.Enter, KeyEventType.KeyDown, isCtrlPressed = true)) {}
+        assertNull(pending.open)
+        results.deferEnter(KeyEvent(Key.Enter, KeyEventType.KeyUp)) {}
+        assertNull(pending.open)
     }
 
     private val items = UnifiedSearchSources(
