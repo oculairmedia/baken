@@ -506,10 +506,9 @@ class IrohNodeEndpoint(
     }
 
     internal fun startTurnHost(controller: AppServerController): NodeTurnHost {
-        val host = NodeTurnHost.childOf(scope, turnJournal, placementRefusal)
+        val host = NodeTurnHost.childOf(scope, turnJournal, placementRefusal, openHolders)
         host.remoteInput = remoteInput
         host.holderEnd = holderEnd
-        host.lifecycle.openHolders = openHolders
         turnHost = host
         servingController = controller
         host.lifecycle.owner = { adminRpcRouter.recordedOwnerOf(it) }

@@ -3,7 +3,7 @@ package ca.oculair.baken.data.controller.node.iroh
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
 import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.controller.node.iroh.lifecycle.ConnectionGeneration
-import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycle
+import ca.oculair.baken.data.controller.node.iroh.holder.HolderPlayback
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.controller.AppServerControllerState
 import ca.oculair.baken.data.model.ConversationId
@@ -31,43 +31,32 @@ internal class HostLifecycle(
     private val scope: CoroutineScope,
     private val writes: ObserverWriteQueue,
     private val heldAway: suspend (AppServerRuntimeScope) -> Boolean = { false },
+    openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn> = { emptyList() },
     private val initiators: (AppServerRuntimeScope) -> List<NodeTurn> = { emptyList() },
 ) {
-    /** Reads durable holder state lazily when a phone follows a conversation after restart. */
-    var openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn> = { emptyList() }
-    private val remote = HolderLifecycle<AppServerRuntimeScope>()
+    private val playback = HolderPlayback(openHolders, ::releaseLocal, ::publish) { state[it] = IDLE }
+
+    private fun releaseLocal(key: AppServerRuntimeScope) {
+        syncing.remove(key)?.cancel()
+        leases.remove(key)
+        awaitingEnd.remove(key)
+    }
 
     suspend fun holderAccepted(
         input: AppServerCommand.Input,
         endOf: (AppServerRuntimeScope, String) -> Boolean?,
         enqueueReply: () -> Unit,
     ) = lock.withLock {
-        val turn = input.holderLifecycleTurn() ?: return@withLock enqueueReply()
-        val key = input.runtime.copy(actingUserId = null)
-        if (!remote.start(key, turn)) return@withLock enqueueReply()
-        syncing.remove(key)?.cancel()
-        leases.remove(key)
-        awaitingEnd.remove(key)
-        if (remote.active(key) == turn) publish(key, turn.running())
-        enqueueReply()
-        settleHolder(key, endOf)
+        playback.accept(input, endOf, enqueueReply)
     }
 
-    val holderChanged: suspend (AppServerRuntimeScope, (AppServerRuntimeScope, String) -> Boolean?) -> Unit = { key, endOf ->
-        lock.withLock { settleHolder(key, endOf) }
+    suspend fun holderChanged(key: AppServerRuntimeScope, endOf: (AppServerRuntimeScope, String) -> Boolean?) {
+        lock.withLock { playback.settle(key, endOf) }
     }
 
-    val localInput: suspend (AppServerRuntimeScope) -> Unit = { runtime ->
+    suspend fun localInput(runtime: AppServerRuntimeScope) {
         val key = runtime.copy(actingUserId = null)
-        lock.withLock { if (remote.remove(key)) invalidate(key) }
-    }
-
-    private val settleHolder: suspend (AppServerRuntimeScope, (AppServerRuntimeScope, String) -> Boolean?) -> Unit = { key, endOf ->
-        remote.drain(key, endOf) { turn, end ->
-            publish(key, turn.ended(key, end))
-            state[key] = IDLE
-            remote.active(key)?.let { publish(key, it.running()) }
-        }
+        lock.withLock { if (playback.remove(key)) invalidate(key) }
     }
 
     private val lock = Mutex()
@@ -131,8 +120,7 @@ internal class HostLifecycle(
         val key = agent?.let { AppServerRuntimeScope(it, conversation.value) }
             ?: state.keys.singleOrNull { it.conversationId == conversation.value } ?: return false
         if (key !in state && heldAway(key)) {
-            openHolders(key).forEach { remote.start(key, it) }
-            state[key] = remote.active(key)?.running() ?: IDLE
+            state[key] = playback.restore(key)
         }
         val fields = state.getOrPut(key) { UNKNOWN }
         send(viewer, key, fields)

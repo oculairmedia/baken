@@ -45,13 +45,14 @@ class HolderLifecycleTest {
 
     @Test
     fun reconnectRestoresJournalTurnBeforeClose() = kotlinx.coroutines.test.runTest {
-        val host = testTurnHost { placed("active").refusalFields() }
+        val host = NodeTurnHost.childOf(
+            backgroundScope, NoTurnJournal, { placed("active").refusalFields() },
+        ) { listOf(HolderLifecycleTurn("one", "client")) }
         val viewer = ServerStartedTurnViewer("phone")
         val key = ServerStartedTurnFixtures.RUNTIME_SCOPE
         val lifecycle = host.lifecycle
         lifecycle.owner = { key.agentId }
         lifecycle.delivery = TurnFanoutDelivery(viewersFor = { setOf(viewer) })
-        lifecycle.openHolders = { listOf(HolderLifecycleTurn("one", "client")) }
         host.replayLoopStatus(ServerStartedTurnFixtures.CONVERSATION, viewer)
         lifecycle.holderChanged(key) { _, id -> id == "one" }
         testScheduler.runCurrent()

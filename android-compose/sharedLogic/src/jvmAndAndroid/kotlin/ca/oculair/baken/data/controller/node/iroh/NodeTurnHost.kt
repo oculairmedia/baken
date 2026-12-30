@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.controller.node.iroh.ingress.InputAdmission
 import ca.oculair.baken.data.model.ConversationId
@@ -51,6 +52,7 @@ class NodeTurnHost internal constructor(
      * fields of the `input_accepted` refusal to answer, or null to admit the input. The default admits every input.
      */
     val placementRefusal: suspend (AgentId) -> JsonObject? = { null },
+    openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn> = { emptyList() },
 ) {
     /** Serialized writes to observer viewers; node-owned so a detached turn still reaches them. */
     internal val observerWrites = ObserverWriteQueue(scope)
@@ -238,7 +240,7 @@ class NodeTurnHost internal constructor(
     internal fun clientSent(conversation: ConversationId, clientMessageIds: Collection<String>): Boolean =
         clientTurns[conversation]?.any { it.clientMessageId in clientMessageIds } == true
 
-    internal val lifecycle = HostLifecycle(scope, observerWrites, heldAway = {
+    internal val lifecycle = HostLifecycle(scope, observerWrites, openHolders = openHolders, heldAway = {
         placementRefusal(AgentId(it.agentId))?.namesAnotherHolder() == true
     }) { runtime ->
         clientTurns[ConversationId(runtime.conversationId)].orEmpty()
@@ -313,17 +315,25 @@ class NodeTurnHost internal constructor(
          * A host whose turns are children of [parent] (the endpoint's scope) but of no connection, recording in
          * [journal] and refusing input as [placementRefusal] says.
          */
-        @Suppress("NoDetachedCoroutineLifecycle") // Node-owned scope tied to parent endpoint lifecycle.
         fun childOf(
             parent: CoroutineScope,
             journal: TurnJournal = NoTurnJournal,
             placementRefusal: suspend (AgentId) -> JsonObject? = { null },
+        ): NodeTurnHost = childOf(parent, journal, placementRefusal) { emptyList() }
+
+        @Suppress("NoDetachedCoroutineLifecycle") // Node-owned scope tied to parent endpoint lifecycle.
+        internal fun childOf(
+            parent: CoroutineScope,
+            journal: TurnJournal,
+            placementRefusal: suspend (AgentId) -> JsonObject?,
+            openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn>,
         ): NodeTurnHost = NodeTurnHost(
             CoroutineScope(
                 parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]) + handler,
             ),
             journal,
             placementRefusal,
+            openHolders,
         )
 
         /** Process-scoped fallback for constructions without an endpoint (legacy/tests). */
