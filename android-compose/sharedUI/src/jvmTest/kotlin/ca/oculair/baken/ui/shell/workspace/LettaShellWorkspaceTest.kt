@@ -48,6 +48,9 @@ import ca.oculair.baken.ui.shell.rail.ShellLibraryRailState
 import ca.oculair.baken.ui.shell.rail.ShellRailFocus
 import ca.oculair.baken.ui.shell.sidebar.ShellAgentPanelState
 import ca.oculair.baken.ui.shell.sidebar.ShellPanelAgent
+import ca.oculair.baken.ui.shell.sidebar.ShellAgentPanelActions
+import ca.oculair.baken.data.shell.ShellDestination
+import ca.oculair.baken.data.shell.ShellWorkspaceState
 import kotlin.test.Test
 import ca.oculair.baken.ui.theme.LettaDimens
 import kotlin.test.assertEquals
@@ -257,6 +260,39 @@ class LettaShellWorkspaceTest {
         onNodeWithTag(ShellWorkspaceHeaderTags.MENU_BUTTON).performClick()
         waitForIdle()
         assertTrue(drawer.open)
+    }
+
+    @Test
+    fun drawerPickDuringOpeningSurvivesBinding() = pickDuringOpening(ShellWindowChrome.Inline)
+
+    @Test
+    fun smallDesktopDrawerPickDuringOpeningSurvivesBinding() = pickDuringOpening(ShellWindowChrome.Hoisted {})
+
+    private fun pickDuringOpening(chrome: ShellWindowChrome) = runComposeUiTest {
+        val drawer = ShellWorkspaceDrawer()
+        val workspace = ShellWorkspaceState()
+        val title = mutableStateOf("Starting")
+        setContent {
+            val panel = ShellAgentPanelActions(onOpenSettings = { workspace.navigate(ShellDestination.Settings()) })
+            val host = workspaceHost(chrome, drawer, actions = ShellWorkspaceNavigationActions(panel = panel))
+            LettaShellWorkspace(workspaceState(title = title.value), host, sized(500.dp))
+        }
+        mainClock.autoAdvance = false
+        runOnIdle { drawer.open = true }
+        repeat(10) { mainClock.advanceTimeByFrame() }
+        val row = onNodeWithText("Settings").assertIsDisplayed()
+        row.performTouchInput { down(center) }
+        runOnIdle { title.value = "Ready" }
+        mainClock.advanceTimeByFrame()
+        row.performTouchInput { up() }
+        runOnIdle {
+            assertEquals(ShellDestination.Settings(), workspace.page, "the row must receive the tap before binding")
+            workspace.bindSource("local", 1L)
+        }
+        mainClock.autoAdvance = true
+        waitForIdle()
+        assertEquals(ShellDestination.Settings(), workspace.page)
+        assertTrue(!drawer.open)
     }
 
     @Test
