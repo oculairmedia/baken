@@ -89,7 +89,10 @@ internal class SendLiftPort(
         private fun seed(pairs: Int): List<UiMessage> = (0 until pairs).flatMap { i ->
             listOf(
                 UiMessage(id = "u$i", role = "user", content = "Question number $i", timestamp = STAMP, clientMessageId = "seed-u$i"),
-                UiMessage(id = "a$i", role = "assistant", content = "Answer number $i, a sentence long.", timestamp = STAMP, runId = "seed-run-$i"),
+                UiMessage(
+                    id = "a$i", role = "assistant", content = "Answer number $i, a sentence long.",
+                    timestamp = STAMP, runId = "seed-run-$i",
+                ),
             )
         }
     }

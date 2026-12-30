@@ -1062,7 +1062,10 @@ internal class AdminChatViewModel @Inject constructor(
         runRegistry.runs
             .map(::liveStatusIn)
             .distinctUntilChanged()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LIVE_STATUS_STOP_TIMEOUT_MS), ca.oculair.baken.data.runtime.RuntimeLiveStatus.Idle)
+            .stateIn(
+                viewModelScope, SharingStarted.WhileSubscribed(LIVE_STATUS_STOP_TIMEOUT_MS),
+                ca.oculair.baken.data.runtime.RuntimeLiveStatus.Idle,
+            )
     private fun liveStatusIn(
         runs: Map<String, ca.oculair.baken.data.presence.ConversationRunState>,
     ): ca.oculair.baken.data.runtime.RuntimeLiveStatus =

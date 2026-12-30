@@ -54,7 +54,10 @@ class DesktopSharedChatKeybindingTest {
     private class RecordingPort(text: String, commands: List<ChatComposerCommand> = emptyList()) : ChatSessionPort {
         val calls = mutableListOf<String>()
         private val composerState = MutableStateFlow(
-            ChatComposerUiState(text = text, canSend = text.isNotBlank(), commands = persistentListOf<ChatComposerCommand>().addAll(commands)),
+            ChatComposerUiState(
+                text = text, canSend = text.isNotBlank(),
+                commands = persistentListOf<ChatComposerCommand>().addAll(commands),
+            ),
         )
         override val uiState: StateFlow<ChatUiState> = MutableStateFlow(
             ChatUiState(conversationState = ConversationState.Ready("conv-1"), isLoadingMessages = false, agentId = "agent-1"),
