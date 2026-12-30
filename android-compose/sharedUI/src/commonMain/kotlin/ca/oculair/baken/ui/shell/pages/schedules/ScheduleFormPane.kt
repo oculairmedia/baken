@@ -174,7 +174,11 @@ private fun TimeOfDay(state: CronBuilderState, onChange: (CronBuilderState) -> U
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
         Stepper(StepperSpec("Hour", state.hour, HOURS) { onChange(state.copy(hour = it)) })
         Stepper(StepperSpec("Minute", state.minute, MINUTES) { onChange(state.copy(minute = it)) })
-        Text(ScheduleFormat.clockLabel(state.hour, state.minute), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.customColors.onSurfaceMutedColor)
+        Text(
+            ScheduleFormat.clockLabel(state.hour, state.minute),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.customColors.onSurfaceMutedColor
+        )
     }
 }
 

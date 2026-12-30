@@ -87,7 +87,11 @@ internal fun ChannelsHeader(page: ChannelsPageScope) {
         context = { ChannelsSearch(page, if (page.wide) Modifier.width(ShellDimens.pageSearchWidth) else Modifier.fillMaxWidth()) },
         refresh = {
             // Pointer only: touch pulls the list (ChannelsPage's LettaRefreshable).
-            LettaRefreshAction(refreshing = false, onRefresh = page.actions::refresh, modifier = Modifier.testTag(ChannelsPageTags.REFRESH)) { onRefresh, modifier ->
+            LettaRefreshAction(
+                refreshing = false,
+                onRefresh = page.actions::refresh,
+                modifier = Modifier.testTag(ChannelsPageTags.REFRESH)
+            ) { onRefresh, modifier ->
                 page.slots.refreshAction.Content(onRefresh, modifier)
             }
         },
@@ -110,9 +114,19 @@ private fun ChannelsFilterChips(page: ChannelsPageScope) {
     val chipModifier = if (page.options.touch) Modifier.minimumInteractiveComponentSize() else Modifier
     LettaChipTabRow(Modifier.fillMaxWidth()) {
         val filter = page.state.statusFilter
-        LettaChipTab(ALL_CHANNELS, filter == null, { page.actions.selectStatusFilter(null) }, chipModifier.testTag(ChannelsPageTags.filter(ALL_CHANNELS)))
+        LettaChipTab(
+            ALL_CHANNELS,
+            filter == null,
+            { page.actions.selectStatusFilter(null) },
+            chipModifier.testTag(ChannelsPageTags.filter(ALL_CHANNELS))
+        )
         page.state.projection.statuses.forEach { status ->
-            LettaChipTab(status.label, filter == status, { page.actions.selectStatusFilter(status) }, chipModifier.testTag(ChannelsPageTags.filter(status.label)))
+            LettaChipTab(
+                status.label,
+                filter == status,
+                { page.actions.selectStatusFilter(status) },
+                chipModifier.testTag(ChannelsPageTags.filter(status.label))
+            )
         }
     }
 }
@@ -130,7 +144,12 @@ internal fun ChannelCard(channel: ChannelDisplayItem, page: ChannelsPageScope, r
         modifier = modifier.testTag(ChannelsPageTags.card(channel.id)),
         // A phone card is too narrow for the pills beside the text, so they wrap under it.
         footer = { if (!page.wide) PillFlow { pills() } },
-        trailing = { if (page.wide) Row(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm), verticalAlignment = Alignment.CenterVertically) { pills() } },
+        trailing = {
+            if (page.wide) Row(
+                horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) { pills() }
+        },
     )
 }
 
@@ -156,7 +175,8 @@ private fun PillFlow(content: @Composable () -> Unit) {
 internal fun ChannelDetail(channel: ChannelDisplayItem, page: ChannelsPageScope) {
     val accent = channel.status.accent()
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(LettaDimens.Space.lg).testTag(ChannelsPageTags.DETAIL),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(LettaDimens.Space.lg).testTag(ChannelsPageTags.DETAIL),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -174,7 +194,11 @@ internal fun ChannelDetail(channel: ChannelDisplayItem, page: ChannelsPageScope)
             Text(STALE_NOTICE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
         // Pointer only: on touch the user pulls the list behind the sheet.
-        LettaRefreshAction(refreshing = false, onRefresh = page.actions::refresh, modifier = Modifier.testTag(ChannelsPageTags.DETAIL_REFRESH)) { onRefresh, modifier ->
+        LettaRefreshAction(
+            refreshing = false,
+            onRefresh = page.actions::refresh,
+            modifier = Modifier.testTag(ChannelsPageTags.DETAIL_REFRESH)
+        ) { onRefresh, modifier ->
             OutlinedButton(onClick = onRefresh, modifier = modifier) { Text(REFRESH_LABEL) }
         }
     }

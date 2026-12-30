@@ -100,7 +100,9 @@ private fun ToolsPane(inputs: AgentEditorPaneInputs, onClose: () -> Unit) {
         ),
         callbacks = PickerCallbacks(
             onQuery = { query = it },
-            onPick = { item -> inputs.actions.update { copy(toolIds = if (item.value in toolIds) toolIds - item.value else toolIds + item.value) } },
+            onPick = { item ->
+                inputs.actions.update { copy(toolIds = if (item.value in toolIds) toolIds - item.value else toolIds + item.value) }
+            },
             onDismiss = onClose,
         ),
         pane = PickerPane(title = "Tools", testTag = AgentEditorPageTags.TOOLS_PANE),

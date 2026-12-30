@@ -162,7 +162,14 @@ internal object MemoryGraphKnobs {
         MemoryGraphKnob("Strength", 0f..20_000f, { it.repulsion }, { t, v -> t.copy(repulsion = v) }),
         MemoryGraphKnob("Cut-off distance (0 = none)", 0f..1_000f, { it.repulsionCutoff }, { t, v -> t.copy(repulsionCutoff = v) }),
         MemoryGraphKnob("Strength scale (crowded)", 0.5f..6f, { it.crowdedRepulsionScale }, { t, v -> t.copy(crowdedRepulsionScale = v) }),
-        MemoryGraphKnob("Barnes–Hut above nodes", 0f..2_000f, { it.barnesHutAbove }, { t, v -> t.copy(barnesHutAbove = v) }, whole = true),
+        MemoryGraphKnob(
+            "Barnes–Hut above nodes",
+            0f..2_000f,
+            { it.barnesHutAbove },
+            { t,
+            v -> t.copy(barnesHutAbove = v) },
+            whole = true
+        ),
         MemoryGraphKnob("Barnes–Hut theta", 0.1f..1.5f, { it.barnesHutTheta }, { t, v -> t.copy(barnesHutTheta = v) }),
         MemoryGraphKnob(
             "Barnes–Hut rebuild every N frames",

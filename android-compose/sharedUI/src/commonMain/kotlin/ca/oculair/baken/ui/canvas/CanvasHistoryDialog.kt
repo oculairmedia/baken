@@ -40,7 +40,12 @@ internal fun CanvasHistoryDialog(
     onRestoreElement: (CanvasDeletedElement) -> Unit = {},
 ) {
     if (!state.show) return
-    val spec = LettaAlertSpec("Revision History", LettaPaneButtons(confirm = LettaPaneButton("Close", onDismiss)), kind = LettaPaneKind.Modal)
+    val spec = LettaAlertSpec(
+        "Revision History",
+        LettaPaneButtons(confirm = LettaPaneButton("Close",
+        onDismiss)),
+        kind = LettaPaneKind.Modal
+    )
     LettaAlertPane(spec, onDismiss) {
         CanvasHistoryContent(state.checkpoints, onRestore, state.deletedElements, onRestoreElement)
     }

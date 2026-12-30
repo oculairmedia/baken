@@ -35,8 +35,13 @@ internal fun ToolDetailPane(tool: Tool, onClose: () -> Unit) {
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(LettaDimens.Space.lg),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
         ) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-                listOfNotNull(tool.toolType, tool.sourceType).filter(String::isNotBlank).forEach { LettaPill(it, MaterialTheme.colorScheme.onSurfaceVariant) }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+                verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)
+            ) {
+                listOfNotNull(tool.toolType, tool.sourceType).filter(String::isNotBlank).forEach {
+                    LettaPill(it, MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 tool.tags.forEach { LettaPill(it, MaterialTheme.colorScheme.secondary) }
             }
             tool.description?.takeIf { it.isNotBlank() }?.let {

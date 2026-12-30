@@ -83,7 +83,8 @@ internal class SettingsPageModel(
     @Composable
     private fun MediumBody(active: SettingsGroup?) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            val bar = Modifier.widthIn(max = LettaDimens.Pane.settingsColumnMaxWidth).padding(horizontal = LettaDimens.Space.xl, vertical = LettaDimens.Space.sm)
+            val bar = Modifier.widthIn(max = LettaDimens.Pane.settingsColumnMaxWidth)
+                .padding(horizontal = LettaDimens.Space.xl, vertical = LettaDimens.Space.sm)
             SearchAbove(bar) { SettingsChips(groupList, active, search.onOpen) }
             Content(SettingsLayout.Medium, Modifier.weight(1f).fillMaxWidth())
         }

@@ -80,7 +80,8 @@ internal fun CanvasCompactToolbar(
         shadowElevation = LettaDimens.Space.sm,
     ) {
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+                .padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {

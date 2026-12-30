@@ -132,7 +132,13 @@ internal fun MemfsDiffPane(page: MemfsPageScope) {
 internal fun MemfsFileDiffView(file: MemfsFileDiff) {
     Column(Modifier.fillMaxWidth().testTag(MemfsPageTags.diffFile(file.path))) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
-            Text(file.path, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                file.path,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Text(changeLabel(file), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(

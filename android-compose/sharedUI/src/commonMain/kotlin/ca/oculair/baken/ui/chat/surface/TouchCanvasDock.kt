@@ -687,7 +687,10 @@ internal fun TouchInputTray(content: @Composable ColumnScope.() -> Unit) {
             color = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurface,
             shadowElevation = ChatSurfaceDimens.dockedReplyElevation,
-            border = BorderStroke(LettaDimens.Stroke.hairline, MaterialTheme.colorScheme.outlineVariant.copy(alpha = LettaDimens.Alpha.hairline)),
+            border = BorderStroke(
+                LettaDimens.Stroke.hairline,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = LettaDimens.Alpha.hairline)
+            ),
         ) {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(LettaDimens.Space.lg),

@@ -175,7 +175,13 @@ private fun PinnedTile(item: HomePinnedItem, page: HomePageScope, dragging: Bool
 }
 
 /** A tile's picture is its [icon], or the pinned [agent]'s [AgentAvatar] when it stands for an agent. */
-private class TileContent(val icon: ImageVector, val headline: String?, val label: String, val agent: HomeAgentRef? = null, val onClick: () -> Unit)
+private class TileContent(
+    val icon: ImageVector,
+    val headline: String?,
+    val label: String,
+    val agent: HomeAgentRef? = null,
+    val onClick: () -> Unit
+)
 
 private fun HomePinnedItem.tileContent(page: HomePageScope): TileContent = when (this) {
     is HomePinnedItem.Shortcut -> TileContent(shortcut.icon, page.state.shortcutInfo(shortcut), shortcut.label) {
@@ -195,16 +201,33 @@ private fun TileBody(tile: TileContent) {
     ) {
         val agent = tile.agent
         if (agent != null) {
-            AgentAvatar(agentId = agent.id, name = agent.name, size = LettaDimens.Control.iconButtonSm, cornerRadius = LettaDimens.Radius.sm)
+            AgentAvatar(
+                agentId = agent.id,
+                name = agent.name,
+                size = LettaDimens.Control.iconButtonSm,
+                cornerRadius = LettaDimens.Radius.sm
+            )
         } else {
             val glyph = LettaIconStyle(LettaDimens.Control.iconButtonSm, MaterialTheme.colorScheme.primary)
             LettaIcon(tile.icon, contentDescription = null, style = glyph)
         }
         Spacer(Modifier.height(LettaDimens.Space.xs))
         tile.headline?.let {
-            Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                it,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        Text(tile.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            tile.label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

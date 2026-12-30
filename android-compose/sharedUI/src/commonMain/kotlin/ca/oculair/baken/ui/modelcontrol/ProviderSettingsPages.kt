@@ -191,7 +191,9 @@ private fun CredentialAction(kind: CredentialsKind, provider: ConnectableProvide
     OutlinedButton(
         onClick = { if (editsEndpoint) context.actions.onEdit(provider) else context.actions.management.onConnect(provider) },
         enabled = !context.state.busy,
-        modifier = Modifier.testTag("${if (connected) ProviderSettingsTags.EDIT_PREFIX else ProviderSettingsTags.ADD_PREFIX}${provider.id}"),
+        modifier = Modifier.testTag(
+            "${if (connected) ProviderSettingsTags.EDIT_PREFIX else ProviderSettingsTags.ADD_PREFIX}${provider.id}"
+        ),
     ) { Text(if (connected) kind.replaceLabel else kind.addLabel) }
 }
 

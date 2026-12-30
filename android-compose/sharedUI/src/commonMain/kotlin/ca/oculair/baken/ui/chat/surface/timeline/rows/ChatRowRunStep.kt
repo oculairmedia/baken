@@ -111,7 +111,9 @@ private fun StepGroupLabel(toolCalls: List<UiToolCall>) {
 @Composable
 internal fun ToolStepList(calls: ToolRunCalls, row: RunRowScope, modifier: Modifier = Modifier) {
     val toolCalls: ImmutableList<UiToolCall> = calls.toolCalls
-    val states = remember(toolCalls, calls.approvals) { toolCalls.map { call -> call.runState(calls.approvals.requestFor(call), toolCalls) } }
+    val states = remember(toolCalls, calls.approvals) {
+        toolCalls.map { call -> call.runState(calls.approvals.requestFor(call), toolCalls) }
+    }
     val live = states.any { it == ToolTimelineState.Running }
     val scroll = rememberTailFollowingScroll(live)
     val bounded = if (toolCalls.size > 1) Modifier.heightIn(max = ChatRowDimens.toolGroupMaxHeight).verticalScroll(scroll) else Modifier
