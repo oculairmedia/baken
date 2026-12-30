@@ -69,16 +69,16 @@ class LauncherTest(unittest.TestCase):
 class PackageTest(unittest.TestCase):
     """The step around the launcher, with the folder names the packager really uses."""
 
-    def click(self, folder, count=1, verdict_code=0):
+    def click(self, folder, count=1, verdict_code=0, unpack='mkdir squashfs-root && touch squashfs-root/AppRun', says='echo clicked'):
         script = Path(__file__).parents[1] / 'desktop' / 'click-package.sh'
         with tempfile.TemporaryDirectory() as tmp:
             packages = Path(tmp, 'main', folder)
             packages.mkdir(parents=True)
             Path(tmp, 'main', 'graalvm-app').mkdir(exist_ok=True)
             for index in range(count):
-                Path(packages, f'baken-{index}.AppImage').write_text('#!/bin/bash\nmkdir squashfs-root && touch squashfs-root/AppRun\n')
+                Path(packages, f'baken-{index}.AppImage').write_text('#!/bin/bash\n' + unpack + '\n')
             stub = Path(tmp, 'dbus-run-session')
-            stub.write_text(f'#!/bin/bash\ntest -e "$4" || exit 9\necho clicked\nexit {verdict_code}\n')
+            stub.write_text(f'#!/bin/bash\ntest -e "$4" || exit 9\n{says}\nexit {verdict_code}\n')
             stub.chmod(0o755)
             env = dict(os.environ, PATH=tmp + ':' + os.environ['PATH'])
             result = subprocess.run(['bash', str(script), tmp + '/main', tmp + '/out'], env=env, capture_output=True, text=True, timeout=30)
@@ -96,3 +96,9 @@ class PackageTest(unittest.TestCase):
             code, verdict_text = self.click('graalvm-AppImage', count)
             self.assertEqual(code, 1)
             self.assertIn(f'found {count}', verdict_text)
+
+    def test_every_early_stop_leaves_a_verdict(self):
+        self.assertEqual(self.click('graalvm-AppImage', unpack='exit 7'),
+                         (7, 'fail: stopped while unpacking the package (exit 7)\n'))
+        self.assertEqual(self.click('graalvm-AppImage', verdict_code=5, says=':'),
+                         (5, 'fail: stopped while starting the click check (exit 5)\n'))
