@@ -13,6 +13,27 @@ import kotlin.test.assertTrue
 
 class ChatSessionReducerTest {
     @Test
+    fun unavailableSelectionNeverShowsNeighbourText() {
+        val state = ChatSessionState(conversations = listOf(conversation("a"), conversation("b")))
+            .switchDraft("b", null).copy(composer = ChatComposerState(text = "private")).switchDraft("a", null)
+        val deleted = state.withoutUnsentConversation(ConversationId("a"))
+        assertEquals(deleted.selectedConversationId, deleted.draftKey.conversation)
+        assertEquals("", deleted.composer.text)
+        assertEquals("private", deleted.switchDraft("b", null).composer.text)
+    }
+
+    @Test
+    fun sendingStillReservesTheLastImage() {
+        val image = MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
+        val draft = ChatComposerState(pendingImageAttachments = listOf(image))
+        val key = ChatSessionState().draftKey.copy(conversation = "b")
+        val full = ChatSessionState(composer = draft, parked = mapOf(key to List(31) { draft }))
+        val sending = ChatSessionReducer.beginSend(full, requireNotNull(ChatComposerPolicy.beginSend(draft)))
+        assertTrue(ChatSessionReducer.attachImage(sending, image).composer.pendingImageAttachments.isEmpty())
+        assertEquals(listOf(image), ChatSessionReducer.sendFailed(sending, "", listOf(image), "failed").composer.pendingImageAttachments)
+    }
+
+    @Test
     fun configNeededAndOfflineStatesDoNotFallBackToDemoData() {
         val state = ChatSessionState(
             conversations = listOf(conversation("old")),
@@ -206,7 +227,7 @@ class ChatSessionReducerTest {
     }
 
     @Test
-    fun selectingRemoteConversationClearsComposerAndStartsHydrateGeneration() {
+    fun switchAwayAndBackKeepsText() {
         val state = ChatSessionState(
             conversations = listOf(conversation("a"), conversation("b", unreadCount = 3)),
             selectedConversationId = "a",
@@ -226,6 +247,78 @@ class ChatSessionReducerTest {
         assertEquals(SnapshotAvailability.None, selected.snapshotAvailability)
         assertEquals(RemoteSyncState.Refreshing, selected.remoteSyncState)
         assertEquals(10, selected.selectionGeneration)
+        assertEquals("draft", ChatSessionReducer.selectConversation(selected, "a").composer.text)
+    }
+
+    @Test
+    fun failedSendNeverOverwritesNewerText() {
+        val state = ChatSessionState(composer = ChatComposerState(text = "new"))
+        val failed = ChatSessionReducer.sendFailed(state, "old", emptyList(), "error")
+        assertEquals("new", failed.composer.text)
+        val next = ChatSessionReducer.beginSend(failed, requireNotNull(ChatComposerPolicy.beginSend(failed.composer)))
+        assertEquals("old", next.composer.text)
+    }
+
+    @Test
+    fun lateSuccessKeepsNewerText() {
+        val state = ChatSessionState(composer = ChatComposerState(text = "new"))
+        assertEquals("new", ChatSessionReducer.sendSucceeded(state).composer.text)
+    }
+
+    @Test
+    fun draftSurvivesAListReload() {
+        val state = ChatSessionState(selectedConversationId = "a", composer = ChatComposerState(text = "mine"))
+        val loaded = ChatSessionReducer.conversationsLoaded(state, listOf(conversation("a")))
+        assertEquals("mine", loaded.composer.text)
+    }
+
+    @Test
+    fun newChatHandsTextOver() {
+        val state = ChatSessionState(composer = ChatComposerState(text = "mine"))
+        assertEquals("mine", state.handOverDraft("a").composer.text)
+    }
+
+    @Test
+    fun otherAgentSameConversationIdSeesNothing() {
+        val state = ChatSessionState().switchDraft("a", "one").copy(composer = ChatComposerState(text = "mine"))
+        val other = state.switchDraft("a", "two")
+        assertEquals("", other.composer.text)
+        assertEquals("mine", other.switchDraft("a", "one").composer.text)
+    }
+
+    @Test
+    fun unlistedChatKeepsItsText() {
+        val state = ChatSessionState().switchDraft("a", "one").copy(composer = ChatComposerState(text = "mine"))
+        val other = state.switchDraft("b", "two")
+        val listed = other.copy(conversations = listOf(conversation("a").copy(agentId = "one")))
+        assertEquals("mine", ChatSessionReducer.selectConversation(listed, "a").composer.text)
+    }
+
+    @Test
+    fun failedSendReturnsToItsChat() {
+        val state = ChatSessionState().switchDraft("a", "one")
+        val other = state.switchDraft("b", "two").recoverDraft(state.draftKey, ChatComposerState(text = "failed"))
+        assertEquals("", other.composer.text)
+        assertEquals("failed", other.switchDraft("a", "one").composer.text)
+    }
+
+    @Test
+    fun signOutForgets() {
+        val state = ChatSessionState(composer = ChatComposerState(text = "mine")).switchDraft("b", "two")
+        assertEquals("", state.forgetDrafts().switchDraft(null, null).composer.text)
+    }
+
+    @Test
+    fun attachmentsStayWithTheirChat() {
+        val image = MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
+        val state = ChatSessionState(
+            conversations = listOf(conversation("a"), conversation("b")),
+            selectedConversationId = "a",
+            composer = ChatComposerState(pendingImageAttachments = listOf(image)),
+        )
+        val other = ChatSessionReducer.selectConversation(state, "b")
+        assertTrue(other.composer.pendingImageAttachments.isEmpty())
+        assertEquals(state.composer, ChatSessionReducer.selectConversation(other, "a").composer)
     }
 
     @Test

@@ -21,11 +21,9 @@ internal fun ChatSessionState.applyConversationDelete(target: ConversationId, be
 fun ChatSessionState.withoutUnsentConversation(target: ConversationId): ChatSessionState {
     val removed = ChatSessionReducer.conversationDeleted(this, target.value)
     if (selectedConversationId != target.value) return removed
-    return removed.copy(
-        selectedConversationId = target.value,
+    return removed.switchDraft(target.value, draftKey.agent).copy(
         selectionGeneration = selectionGeneration + 1,
         isLoading = false,
-        isSending = false,
         errorMessage = "This conversation is unavailable.",
     )
 }

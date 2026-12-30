@@ -30,6 +30,11 @@ import ca.oculair.baken.data.chat.runtime.withoutUnsentConversation
 import ca.oculair.baken.data.chat.runtime.createFocusedConversation
 import ca.oculair.baken.data.chat.runtime.replaceUnsentChat
 import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.chat.runtime.switchDraft
+import ca.oculair.baken.data.chat.runtime.recoverDraft
+import ca.oculair.baken.data.chat.runtime.forgetDrafts
+import ca.oculair.baken.data.chat.runtime.releaseSend
+import ca.oculair.baken.data.chat.runtime.handOverDraft
 import ca.oculair.baken.data.chat.runtime.selectFocusedConversation
 import ca.oculair.baken.data.chat.conversations.UnlistedConversationLookup
 import ca.oculair.baken.data.shell.ShellWorkspaceState
@@ -66,6 +71,8 @@ import ca.oculair.baken.data.chat.conversations.listing.ListedConversations
 import ca.oculair.baken.data.chat.conversations.listing.SessionConversationList
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.CoroutineStart
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.job
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -291,7 +298,12 @@ class DesktopChatController(
     )
 
     private fun onRemoteSendSucceeded(attempt: RemoteSendAttempt) =
-        _state.update { it.withRuntimeState(ChatSessionReducer.sendSucceeded(it.runtimeState)) }
+        _state.update {
+            if (attempt.draft !in it.inFlight[attempt.draftKey].orEmpty()) return@update it
+            val released = it.runtimeState.releaseSend(attempt.draftKey, attempt.draft)
+            val current = attempt.draftKey == it.draftKey && !released.isSending
+            it.withRuntimeState(if (current) ChatSessionReducer.sendSucceeded(released) else released)
+        }
 
     /** The draft comes back with the failure, so a failed send never costs the user what they typed. */
     private fun onRemoteSendFailed(attempt: RemoteSendAttempt, errorMessage: String) {
@@ -299,7 +311,13 @@ class DesktopChatController(
         _thinkingConversationId.compareAndSet(attempt.conversationId, null)
         runPhases.publish(attempt.conversationId, RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Failed, errorMessage))
         _state.update {
-            val failed = ChatSessionReducer.sendFailed(it.runtimeState, attempt.text, attempt.attachments, errorMessage)
+            if (attempt.draft !in it.inFlight[attempt.draftKey].orEmpty()) return@update it
+            val released = it.runtimeState.releaseSend(attempt.draftKey, attempt.draft)
+            val failed = if (attempt.draftKey == it.draftKey && !released.isSending) {
+                ChatSessionReducer.sendFailed(it.runtimeState, attempt.text, attempt.attachments, errorMessage)
+            } else {
+                released.recoverDraft(attempt.draftKey, attempt.draft)
+            }
             it.withRuntimeState(failed)
         }
     }
@@ -310,6 +328,7 @@ class DesktopChatController(
      * turn's own terminal frame arrives, never optimistically when stop was pressed.
      */
     private fun onRemoteSendAttemptCompleted(attempt: RemoteSendAttempt, outcome: RemoteSendOutcome) {
+        if (outcome == RemoteSendOutcome.Cancelled) onRemoteSendSucceeded(attempt)
         if (outcome != RemoteSendOutcome.Cancelled) attempt.conversationId?.let { id ->
             activeTurns.terminate(ConversationId(id), attempt.turnIdentity(), when (outcome) {
                 RemoteSendOutcome.Completed -> ActiveTurnTerminalKind.Finished
@@ -349,7 +368,25 @@ class DesktopChatController(
     private var timelineJob: Job? = null
     private var loadJob: Job? = null
     private var selectJob: Job? = null
-    private var sendJob: Job? = null
+    private val sendJobs = ConcurrentHashMap<Job, String>()
+    private val undispatched = ConcurrentHashMap<Job, RemoteSendAttempt>()
+
+    private fun trackSend(conversation: String, job: Job) {
+        sendJobs[job] = conversation
+        job.invokeOnCompletion {
+            sendJobs.remove(job)
+            undispatched.remove(job)
+        }
+    }
+
+    private fun cancelSends(conversation: String? = null): List<RemoteSendAttempt> =
+        sendJobs.entries.toList().mapNotNull { (job, owner) ->
+            if (conversation != null && owner != conversation) return@mapNotNull null
+            val unsent = undispatched.remove(job)
+            job.cancel()
+            unsent
+        }
+
     private var createConversationJob: Job? = null
     private var conversationPushJob: Job? = null
 
@@ -393,7 +430,7 @@ class DesktopChatController(
         if (closed) return
         loadJob?.cancel()
         selectJob?.cancel()
-        sendJob?.cancel()
+        val unsent = cancelSends()
         timelineJob?.cancel()
         closeActiveLoopAsync()
         (gateway as? AutoCloseable)?.close()
@@ -402,7 +439,7 @@ class DesktopChatController(
         _state.update { current ->
             initialState.withRuntimeState(
                 ChatSessionReducer.retryConnection(
-                    current = current.runtimeState,
+                    current = unsent.fold(current.runtimeState) { state, attempt -> state.recoverDraft(attempt.draftKey, attempt.draft) },
                     initial = initialState.runtimeState,
                 ),
             )
@@ -419,6 +456,7 @@ class DesktopChatController(
     fun close() {
         if (closed) return
         closed = true
+        _state.update { it.withRuntimeState(it.runtimeState.forgetDrafts()) }
         stops.close()
         presenceJob.cancel()
         conversationPushJob?.cancel()
@@ -427,7 +465,7 @@ class DesktopChatController(
         connectionWatcher.stop()
         loadJob?.cancel()
         selectJob?.cancel()
-        sendJob?.cancel()
+        cancelSends()
         createConversationJob?.cancel()
         timelineJob?.cancel()
         closeActiveLoopAsync()
@@ -503,8 +541,12 @@ class DesktopChatController(
         selectJob?.cancel()
         resetTimelineBinding()
         _canonicalPresentation.value = null
-        _state.update { it.copy(selectedConversationId = target?.value, selectionGeneration = it.selectionGeneration + 1,
-            isLoading = false, isSending = false, errorMessage = null, composerText = "", pendingImageAttachments = emptyList()) }
+        _state.update {
+            it.withRuntimeState(it.runtimeState.switchDraft(target?.value, workspaceOwner?.currentFocus?.agentId?.value)).copy(
+                selectionGeneration = it.selectionGeneration + 1, isLoading = false, isSending = false,
+                errorMessage = null, composerErrorMessage = null,
+            )
+        }
     }
 
     fun deleteConversation(conversationId: String) {
@@ -537,7 +579,10 @@ class DesktopChatController(
                 models.picks.seedFromHost(listOf(created))
                 conversationList.hold(source, listOf(created))
                 val row = listOf(created).toChatConversationSummaries().single()
-                _state.update { it.copy(conversations = it.conversations.withConversationFirst(row)) }
+                _state.update {
+                    val listed = it.runtimeState.copy(conversations = it.conversations.withConversationFirst(row))
+                    it.withRuntimeState(listed.handOverDraft(created.id.value))
+                }
                 unsentConversationId = created.id.value
                 onCreated(created.id.value)
             } ?: return@launch
@@ -550,6 +595,10 @@ class DesktopChatController(
     private fun cleanupUnsentConversation(except: String?) {
         val pending = unsentConversationId ?: return
         if (pending == except) return
+        if (_state.value.selectedConversationId == pending && _state.value.composer.hasPayload) {
+            unsentConversationId = null
+            return
+        }
         unsentConversationId = null
         val gw = gateway ?: return
         scope.launch {
@@ -609,12 +658,12 @@ class DesktopChatController(
         }
 
         override fun forget(conversation: ConversationId, behavior: ConversationDeleteBehavior) {
+            if (behavior != ConversationDeleteBehavior.MovesToArchived) cancelSends(conversation.value)
             activeTurns.delete(conversation, behavior)
             conversationList.forget(conversation)
         }
 
         override fun retireSelection(conversation: ConversationId) {
-            sendJob?.cancel()
             if (_thinkingConversationId.value == conversation.value) _thinkingConversationId.value = null
             timelineJob?.cancel()
             closeActiveLoopAsync()
@@ -697,7 +746,7 @@ class DesktopChatController(
 
     /** Releases local send resources after the shared owner records LocalClear. */
     private fun forceLocalStopClear(conversationId: String, reason: String) {
-        if (streamingConversationId.value == null || streamingConversationId.value == conversationId) sendJob?.cancel()
+        cancelSends(conversationId)
         _state.update {
             if (it.selectedConversationId == conversationId && it.runtimeState.isSending) {
                 it.withRuntimeState(ChatSessionReducer.sendSucceeded(it.runtimeState))
@@ -786,46 +835,44 @@ class DesktopChatController(
     }
 
     private fun launchCanonicalSend(draft: ChatComposerSendDraft, onRefused: (String) -> Unit) {
-        val conversationId = _state.value.selectedConversationId
-        val coordinator = canonicalCoordinator()
+        val conversationId = _state.value.selectedConversationId ?: return onRefused(CANONICAL_SEND_UNAVAILABLE_MESSAGE)
+        val coordinator = canonicalCoordinator(conversationId)
         if (coordinator == null) {
             onRefused(CANONICAL_SEND_UNAVAILABLE_MESSAGE)
             return
         }
-        listHost.roster.titleCandidate(conversationId?.let(::ConversationId), draft.text)?.let { title ->
-            conversationId?.let { conversationManagement.persistTitle(ConversationId(it), title) }
+        listHost.roster.titleCandidate(ConversationId(conversationId), draft.text)?.let { title ->
+            conversationManagement.persistTitle(ConversationId(conversationId), title)
         }
         clearUnsentIfMatching(conversationId)
         _state.update { it.withRuntimeState(ChatSessionReducer.beginSend(it.runtimeState, draft)) }
         // The coordinator drives the indicators through the UI sink from here, including the
         // failure paths, so nothing else may set them on this route.
-        sendJob = coordinator.send(draft.text, draft.attachments)
+        trackSend(conversationId, coordinator.send(draft.text, draft.attachments))
     }
 
     private fun launchRemoteSend(loop: DesktopTimelineLoop, draft: ChatComposerSendDraft) {
         val text = draft.text
         val attachments = draft.attachments
-        val sendingConversationId = _state.value.selectedConversationId
-        val titleToPersist = listHost.roster.titleCandidate(sendingConversationId?.let(::ConversationId), text)
+        val origin = _state.value.draftKey
+        val sendingConversationId = _state.value.selectedConversationId ?: return
+        val titleToPersist = listHost.roster.titleCandidate(ConversationId(sendingConversationId), text)
         clearUnsentIfMatching(sendingConversationId)
         _state.update { it.withRuntimeState(ChatSessionReducer.beginSend(it.runtimeState, draft)) }
         beginThinking(sendingConversationId)
         val identity = "desktop-send-${java.util.UUID.randomUUID()}"
         runPhases.publish(sendingConversationId, RuntimeEventPayload.LocalUserAppend(identity, text))
         if (!activeTurns.hasSession) activeTurnCoordinator(sendingConversationId)?.start(ActiveTurnIdentity(identity, "runtime:$identity"))
-        sendJob?.cancel()
-        sendJob = scope.launch {
-            remoteSender.runRemoteSendAttempt(
-                RemoteSendAttempt(
-                    loop = loop,
-                    text = text,
-                    attachments = attachments,
-                    conversationId = sendingConversationId,
-                    titleToPersist = titleToPersist,
-                    localMessageId = LocalMessageId(identity),
-                ),
-            )
+        val attempt = RemoteSendAttempt(
+            loop, text, attachments, sendingConversationId, titleToPersist, LocalMessageId(identity), origin,
+        )
+        // Retry and dispatch compete for the input. After handoff cancellation is not proof of non-delivery.
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            undispatched.remove(coroutineContext.job)?.let { remoteSender.runRemoteSendAttempt(it) }
         }
+        undispatched[job] = attempt
+        trackSend(sendingConversationId, job)
+        job.start()
     }
 
     private fun clearUnsentIfMatching(conversationId: String?) {
@@ -889,7 +936,8 @@ class DesktopChatController(
             val loaded = ChatSessionReducer.conversationsLoaded(beforeLoad, summaries)
             current.withRuntimeState(if (preferConversationId != null) loaded else loaded.copy(
                 selectedConversationId = beforeLoad.selectedConversationId, selectionGeneration = beforeLoad.selectionGeneration,
-                composer = beforeLoad.composer, messagesByConversationId = beforeLoad.messagesByConversationId))
+                composer = beforeLoad.composer, draftKey = beforeLoad.draftKey, parked = beforeLoad.parked,
+                messagesByConversationId = beforeLoad.messagesByConversationId))
         }.runtimeState
         val selectedId = preferConversationId?.takeIf { id -> summaries.any { it.id == id } }
             ?: loadedRuntime.selectedConversationId

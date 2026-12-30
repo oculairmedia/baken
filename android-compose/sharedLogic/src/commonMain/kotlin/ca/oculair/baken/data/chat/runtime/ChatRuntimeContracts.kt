@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.runtime
 
+import ca.oculair.baken.data.chat.drafts.DraftKey
 import androidx.compose.runtime.Immutable
 import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.MessageContentPart
@@ -196,6 +197,10 @@ data class ChatSessionState(
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     val selectionGeneration: Long = 0L,
+    val parked: SessionDrafts = emptyMap(),
+    val draftKey: DraftKey = DraftKey(conversations.firstOrNull { it.id == selectedConversationId }?.agentId, selectedConversationId),
+    /** Pending sends still own their image budget until delivery or recovery. */
+    val inFlight: SessionDrafts = emptyMap(),
 ) {
     val selectedMessages: List<UiMessage>
         get() = selectedConversationId?.let { messagesByConversationId[it] }.orEmpty()

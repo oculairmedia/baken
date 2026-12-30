@@ -4,6 +4,13 @@ import ca.oculair.baken.data.a2ui.A2uiAction
 import ca.oculair.baken.data.attachment.AttachmentLimits
 import ca.oculair.baken.data.chat.recompile.ConversationRecompileController
 import ca.oculair.baken.data.chat.recompile.RecompileStatus
+import ca.oculair.baken.data.chat.runtime.ChatSessionState
+import ca.oculair.baken.data.chat.runtime.reserve
+import ca.oculair.baken.data.chat.runtime.releaseSend
+import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
+import ca.oculair.baken.data.chat.runtime.recoverDraft
+import ca.oculair.baken.data.chat.runtime.switchDraft
+import ca.oculair.baken.data.chat.runtime.takeDraft
 import ca.oculair.baken.data.chat.runtime.ChatComposerPolicy
 import ca.oculair.baken.data.chat.runtime.ChatRunInterruptTelemetry
 import ca.oculair.baken.data.chat.runtime.ChatRunInterrupter
@@ -47,6 +54,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -137,6 +145,8 @@ data class TimelineChatSessionOptions(
      * back ([ComposerDraftAutosave]). Null keeps the draft in memory only.
      */
     val drafts: HostComposerDrafts? = null,
+    /** Unsent text and pictures of all chats, shared by every port of one session; null keeps them in this port only. */
+    val memory: MutableStateFlow<ChatSessionState>? = null,
 )
 
 /**
@@ -160,7 +170,27 @@ class TimelineChatSessionPort(
     private val options: TimelineChatSessionOptions = TimelineChatSessionOptions(),
 ) : ChatSessionPort {
     private val presenter = ChatTimelinePresenter()
-    private val draft = MutableStateFlow(TimelineComposerDraft())
+    private val memory = options.memory ?: MutableStateFlow(ChatSessionState())
+    private val draft = MutableStateFlow(TimelineComposerDraft(memory.value.forTarget().composer))
+
+    // Opening a port is only a preview. Claim the field atomically on edit or send.
+    private fun ChatSessionState.forTarget() = switchDraft(target.conversationId, target.agentId)
+
+    private fun rememberDraft() {
+        val state = draft.value.state
+        memory.update { it.forTarget().copy(composer = state) }
+    }
+
+    private fun finishDraft(send: TimelineSend, retry: Boolean) {
+        val failed = ChatComposerPolicy.restoreAfterSendFailure(send.text, send.attachments)
+        val origin = ca.oculair.baken.data.chat.drafts.DraftKey(target.agentId, target.conversationId)
+        val restored = memory.updateAndGet {
+            val released = it.releaseSend(origin, failed)
+            if (retry) released.recoverDraft(origin, failed) else released
+        }
+        if (!retry) return
+        draft.update { it.copy(state = restored.forTarget().composer) }
+    }
 
     /** Mirrors [draft]'s text to the host; null when the owner keeps no drafts there. */
     private val autosave = options.drafts?.let { drafts ->
@@ -184,7 +214,9 @@ class TimelineChatSessionPort(
         page,
     ) { cleared, fields -> cleared to fields }
 
-    override val uiState: StateFlow<ChatUiState> = combine(
+    override val uiState: StateFlow<ChatUiState> = projectUiState()
+
+    private fun projectUiState(): StateFlow<ChatUiState> = combine(
         presented,
         pageOverlay,
         options.sendQueue?.queue ?: flowOf(ConversationSendQueue()),
@@ -316,6 +348,7 @@ class TimelineChatSessionPort(
     internal fun updateDraft(transform: (TimelineComposerDraft) -> TimelineComposerDraft) {
         val before = draft.value.state.text
         draft.update(transform)
+        rememberDraft()
         val after = draft.value.state.text
         if (after != before) autosave?.onTextChanged(after)
     }
@@ -325,13 +358,16 @@ class TimelineChatSessionPort(
     internal fun sendDraft() {
         if (options.branching?.runBranchCommand(draft.value.state.text) == true) {
             draft.update { it.withText("") }
+            rememberDraft()
             autosave?.clear()
             return
         }
         val gate = sendGate()
         if (gate.blocked) return
         val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return
-        draft.value = TimelineComposerDraft(sendDraft.nextState)
+        val reservation = ChatComposerPolicy.restoreAfterSendFailure(sendDraft.text, sendDraft.attachments)
+        val next = memory.updateAndGet { it.forTarget().takeDraft().reserve(reservation) }
+        draft.value = TimelineComposerDraft(next.composer)
         val onDelivered = draftClearOnDelivery()
         launchSend(TimelineSend(sendDraft.text, sendDraft.attachments), queued = gate.runInFlight, onDelivered = onDelivered)
     }
@@ -357,15 +393,17 @@ class TimelineChatSessionPort(
      * A [queued] send goes to the host's queue behind the run in flight, which it leaves alone. [onDelivered] runs
      * once the session took the send without failing.
      */
-    private fun launchSend(send: TimelineSend, queued: Boolean, onDelivered: () -> Unit = {}) {
+    private fun launchSend(send: TimelineSend, queued: Boolean, onDelivered: (() -> Unit)? = null) {
         if (!queued) startCleanRun()
         scope.launch {
             try {
                 session.send(send.text, send.attachments)
-                onDelivered()
+                onDelivered?.let { finishDraft(send, retry = false); it() }
             } catch (cancelled: CancellationException) {
+                onDelivered?.let { finishDraft(send, retry = true) }
                 throw cancelled
             } catch (failure: Exception) {
+                onDelivered?.let { finishDraft(send, retry = true) }
                 run.update { it.copy(error = failure.message ?: SEND_FAILED) }
             }
         }
@@ -546,7 +584,12 @@ class TimelineChatSessionPort(
         }
     }
 
-    internal val attachmentLimits: AttachmentLimits get() = options.attachmentLimits
+    internal fun attachImage(image: MessageContentPart.Image) {
+        val updated = memory.updateAndGet {
+            ChatSessionReducer.attachImage(it.forTarget().copy(composer = draft.value.state), image, options.attachmentLimits)
+        }
+        draft.update { it.copy(state = updated.composer, hostError = null) }
+    }
 
     private data class TimelineInputs(
         val timeline: Timeline,

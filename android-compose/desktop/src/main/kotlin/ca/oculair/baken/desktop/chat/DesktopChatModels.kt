@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.chat.drafts.DraftKey
 import androidx.compose.runtime.Immutable
 import ca.oculair.baken.data.chat.projection.ChatDisplayMode
 import ca.oculair.baken.data.chat.projection.ChatRenderItem
@@ -13,6 +14,7 @@ import ca.oculair.baken.data.chat.runtime.ChatConversationSummary
 import ca.oculair.baken.data.chat.runtime.ChatScreenStatus
 import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
 import ca.oculair.baken.data.chat.runtime.ChatSessionState
+import ca.oculair.baken.data.chat.runtime.SessionDrafts
 import ca.oculair.baken.data.chat.runtime.chatScreenStatusOf
 import ca.oculair.baken.data.chat.runtime.groupConversationsByAgentName
 import ca.oculair.baken.data.model.AgentId
@@ -47,6 +49,10 @@ data class DesktopChatSurfaceState(
     val backendLabel: String,
     val sessionGraphId: Long,
     val selectionGeneration: Long = 0L,
+    /** Drafts awaiting delivery. */
+    val inFlight: SessionDrafts = emptyMap(),
+    val parked: SessionDrafts = emptyMap(),
+    val draftKey: DraftKey = DraftKey(conversations.firstOrNull { it.id == selectedConversationId }?.agentId, selectedConversationId),
     val composerModelLabel: String = "Auto",
 ) {
     val composer: ChatComposerState
@@ -67,9 +73,9 @@ data class DesktopChatSurfaceState(
             isSending = isSending,
             statusMessage = statusMessage,
             errorMessage = errorMessage,
+            draftKey = draftKey, parked = parked, inFlight = inFlight,
             selectionGeneration = selectionGeneration,
         )
-
     val selectedConversation: DesktopConversationSummary? get() = conversations.firstOrNull { it.id == selectedConversationId }
 
     val conversationGroups: List<ChatConversationGroup> get() = groupConversationsByAgentName(conversations)
@@ -104,9 +110,7 @@ internal fun DesktopChatSurfaceState.projectWorkspace(workspace: ca.oculair.bake
         errorMessage = errorMessage.takeIf { lookupError }, composerErrorMessage = null)
 }
 
-fun initialLiveDesktopChatSurfaceState(
-    bootstrapState: DesktopBootstrapState,
-): DesktopChatSurfaceState =
+fun initialLiveDesktopChatSurfaceState(bootstrapState: DesktopBootstrapState): DesktopChatSurfaceState =
     DesktopChatSurfaceState(
         conversations = emptyList(),
         selectedConversationId = null,
@@ -160,6 +164,7 @@ fun DesktopChatSurfaceState.withRuntimeState(runtimeState: ChatSessionState): De
         connectionState = runtimeState.connectionState,
         statusMessage = runtimeState.statusMessage,
         errorMessage = runtimeState.errorMessage,
+        draftKey = runtimeState.draftKey, parked = runtimeState.parked, inFlight = runtimeState.inFlight,
         selectionGeneration = runtimeState.selectionGeneration,
     )
 
