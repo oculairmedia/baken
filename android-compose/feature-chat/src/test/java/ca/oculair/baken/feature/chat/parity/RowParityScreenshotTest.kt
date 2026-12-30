@@ -59,8 +59,8 @@ import org.robolectric.annotation.GraphicsMode
  * width, light and dark, and compared with the committed golden
  * `src/test/snapshots/rows/<theme>/<row>.png`. It writes `<theme>/<row>.{golden,shared,diff,
  * side-by-side}.png` and `report.md` (row type -> pixel diff %) under build/outputs/roborazzi/row-parity,
- * and fails when a row moves by more than [MAX_DIFF_PERCENT] (or nothing renders). A row with no
- * golden yet records one; `letta.rowGolden.record=true` re-records every golden.
+ * and fails when a row moves by more than [ROW_DIFF_LIMIT_PERCENT] (or any row fails to render or has no
+ * golden); `letta.rowGolden.record=true` re-records every golden.
  *
  * Off by default so the regular unit test run stays fast; run it with
  * `./gradlew --no-daemon :feature-chat:rowGoldenReport` (add `-Pletta.rowGolden.record=true` to record).
@@ -113,8 +113,8 @@ class RowParityScreenshotTest {
         println(report)
         assertTrue("row capture failed:\n$report", results.none { it.note.startsWith("render failed:") })
         assertTrue("no row rendered:\n$report", results.any { it.diffPercent != null })
-        val moved = results.filter { (it.diffPercent ?: 0.0) > MAX_DIFF_PERCENT }
-        assertTrue("rows moved from their golden by more than $MAX_DIFF_PERCENT%:\n$report", moved.isEmpty())
+        val moved = results.filter { it.exceedsLimit }
+        assertTrue("rows moved from their golden by more than $ROW_DIFF_LIMIT_PERCENT%:\n$report", moved.isEmpty())
     }
 
     /** Applies [show] on the UI thread, lets it compose and settle on the manual clock, then grabs the root. */
@@ -156,8 +156,9 @@ class RowParityScreenshotTest {
     private fun record(output: ThemeOutput, row: ParityRow, raw: Pixels): ParityResult {
         val shared = RowParityImages.cropToContent(raw)
         val goldenFile = output.goldens.resolve("${row.id}.png")
-        val recording = System.getProperty(RECORD_PROPERTY) == "true" || !goldenFile.exists()
+        val recording = System.getProperty(RECORD_PROPERTY) == "true"
         if (recording) RowParityImages.write(shared, goldenFile)
+        check(goldenFile.isFile) { "missing golden: ${output.name}/${row.id}.png" }
         val golden = Pixels.of(BitmapFactory.decodeFile(goldenFile.absolutePath))
         val result = RowParityImages.compare(golden, shared)
         val images = mapOf(
@@ -233,7 +234,6 @@ class RowParityScreenshotTest {
         const val GOLDEN_PROPERTY = "letta.rowGolden.dir"
         const val DEFAULT_OUTPUT = "build/outputs/roborazzi/row-parity"
         const val DEFAULT_GOLDENS = "src/test/snapshots/rows"
-        const val MAX_DIFF_PERCENT = 2.0
         const val SETTLE_MILLIS = 1_500L
         const val SETTLE_FRAMES = 3
         const val STABLE_ATTEMPTS = 12
