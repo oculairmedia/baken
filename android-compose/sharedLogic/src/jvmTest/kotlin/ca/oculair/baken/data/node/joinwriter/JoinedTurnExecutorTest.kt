@@ -80,6 +80,24 @@ internal abstract class JoinedTurnFixture {
 
 internal class JoinedTurnExecutorTest : JoinedTurnFixture() {
     @Test
+    fun closeFailureStillFinishesReservation() = runBlocking {
+        val dir = Files.createTempDirectory("joined-close")
+        try {
+            val journal = JoinedTurnJournal(dir)
+            assertNull(journal.reserve(request.id, request.createdAtMillis))
+            val admission = ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnAdmission.Reserved({ _, accepted ->
+                accepted()
+                throw java.io.IOException("close failed")
+            }, journal)
+            ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnExecutor({ admission }, {}).execute(request) {}
+            val expected = HolderTurnFrame.Failed(request.id, "holder history unavailable")
+            assertEquals(expected, journal.replay(request.id, request.createdAtMillis))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun serverAskReturnsMultipleAnswerFramesFromChild() = fixture { f ->
         assumeTrue(System.getProperty("bakenCore.libraryDir") != null)
         f.mark("long-answer")

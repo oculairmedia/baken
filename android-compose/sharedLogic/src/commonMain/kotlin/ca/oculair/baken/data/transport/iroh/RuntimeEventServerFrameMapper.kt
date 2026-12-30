@@ -5,6 +5,7 @@ package ca.oculair.baken.data.transport.iroh
 import ca.oculair.baken.data.runtime.INPUT_DEQUEUED_REASON
 import ca.oculair.baken.data.runtime.INPUT_QUEUED_REASON
 import ca.oculair.baken.data.runtime.TurnFailureNotices
+import ca.oculair.baken.data.runtime.delivery.DeliveryFailureNotices
 import ca.oculair.baken.data.runtime.delivery.INPUT_REFUSED_TURN_ENDING_KIND
 import ca.oculair.baken.data.runtime.delivery.isRefusedByEndingTurn
 import ca.oculair.baken.data.runtime.terminalReasonKind
@@ -173,7 +174,11 @@ object RuntimeEventServerFrameMapper {
                     // Sanitized family token — never the raw provider/run reason
                     // (letta-mobile-o0atv).
                     code = kind,
-                    message = TurnFailureNotices.messageFor(kind),
+                    message = if (DeliveryFailureNotices.holderRefusalKind(reason) != null) {
+                        DeliveryFailureNotices.copyFor(kind, reason) ?: TurnFailureNotices.messageFor(kind)
+                    } else {
+                        TurnFailureNotices.messageFor(kind)
+                    },
                     conversationId = context.conversationId,
                     turnId = context.turnId,
                     runId = context.runId,

@@ -3,6 +3,7 @@ package ca.oculair.baken.data.controller.node.iroh.feed
 import ca.oculair.baken.data.controller.node.iroh.feed.FeedLineParser.number
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import java.nio.file.Path
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
@@ -23,7 +24,16 @@ internal object FeedLogReader {
         val log = FeedLog(key, file)
         log.baseSeq = FeedSeq(header.number(FeedLogCodec.BASE_FIELD) ?: 0)
         log.headSeq = log.baseSeq
+        val marks = header["holder_marks"] as? JsonObject
+        marks?.let { fields -> fields.keys.forEach { key -> fields.number(key)?.let { log.holderMarks[key] = it } } }
+        val active = header["holder_open"] as? JsonObject
+        active?.keys?.forEach { id ->
+            val turn = journalTurn(id)
+            log.holderTurns.add(turn)
+            log.turns.getOrPut(turn) { FeedTurn() }.opened = true
+        }
         replay(log, complete, torn)
+        log.runningTurns = log.holderTurns.size
         log.headSeq = maxOf(log.headSeq, FeedSeq(header.number(FeedLogCodec.HEAD_FIELD) ?: 0))
         log.fileBytes = ByteCount(text.toByteArray(Charsets.UTF_8).size.toLong())
         return log
@@ -42,7 +52,9 @@ internal object FeedLogReader {
             if (torn != null) log.tornTail = true
             return
         }
-        complete.drop(1).forEach { line -> apply(log, FeedLineParser.parse(line)) }
+        complete.drop(1).forEach { line ->
+            if (!readHolderBatch(log, line) { apply(log, it) }) apply(log, FeedLineParser.parse(line))
+        }
         torn?.let { line -> readTornTail(log, line) }
     }
 

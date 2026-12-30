@@ -5,7 +5,11 @@ import ca.oculair.baken.data.controller.AppServerControllerState
 import ca.oculair.baken.data.controller.node.iroh.push.pushContractRoutes
 import ca.oculair.baken.data.node.control.CatalogLineageRoutes
 import ca.oculair.baken.data.node.control.NodeControlMethods
+import ca.oculair.baken.data.model.PluginId
+import ca.oculair.baken.data.plugin.app.AppPackage
 import ca.oculair.baken.data.plugin.host.PluginHostFixture
+import ca.oculair.baken.data.plugin.host.PluginHostResult
+import ca.oculair.baken.data.plugin.host.PluginHostRuntime
 import ca.oculair.baken.data.storage.InMemoryAssetStore
 import ca.oculair.baken.data.runtime.ConversationRowsSource
 import ca.oculair.baken.data.runtime.TurnIdentityLedger
@@ -95,7 +99,8 @@ class WireContractsTest {
                     "controller_state", "conversations", "hidden_agent_ids", "visibility_index",
                     "reflection_settings", "monitor_success", "turn_stop",
                     "toolset_response", "cron_control", "execute_command_response", "voice",
-                    "pins", "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
+                    "pins", "app_undo_state",
+                    "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
                     "messages", "subagent_stop", "web_push_enrolled", "pairing_ready", "block_agents", "cron_calls",
                 )
                 require(host.keys.all { it in known }) { "Unsupported host_state for ${fixture.method}/$name: ${host.keys}" }
@@ -425,6 +430,18 @@ class WireContractsTest {
         return backend
     }
 
+    private suspend fun seedContractApp(runtime: PluginHostRuntime, host: JsonObject?) {
+        val state = host?.get("app_undo_state")?.jsonPrimitive?.content ?: return
+        if (state == "unknown") return
+        require(state == "updated" || state == "consumed")
+        val id = PluginId("app.contract")
+        repeat(2) { index ->
+            val app = AppPackage("Contract", "map", mapOf("pages/index.html" to "revision ${index + 1}"))
+            runtime.apps.install(id, "agent-contract", app, trusted = false)
+        }
+        if (state == "consumed") check(runtime.undo(id) is PluginHostResult.Done)
+    }
+
     private suspend fun withRouter(
         state: AppServerControllerState,
         host: kotlinx.serialization.json.JsonObject? = null,
@@ -448,6 +465,7 @@ class WireContractsTest {
             if (serving) AppServerConversationRows(native) else ConversationRowsSource { _, _ -> error("Unexpected transcript read") }
         try {
             runtime.start()
+            seedContractApp(runtime, host)
             val pairing = IrohPairingService(InMemoryPairedPeerStore())
             val ready = host?.get("pairing_ready")?.jsonPrimitive?.boolean ?: true
             val router = AdminRpcRegistry.buildRouter(

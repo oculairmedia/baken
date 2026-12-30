@@ -160,3 +160,24 @@ async fn self_drain_rejects_creation_but_allows_evacuating_a_holder() {
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mismatched_loader_returns_prepare_refusal_before_quiescing() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let second = temp.path().join("node2");
+    std::fs::create_dir(&second).unwrap();
+    std::fs::write(second.join("extra-patch"), []).unwrap();
+    let (a, b, agent, _) = holder_with_a_turn_in_flight(temp.path()).await;
+    assert_ne!(a.node.runtime_parity(), b.node.runtime_parity());
+    let result = tokio::time::timeout(
+        Duration::from_secs(4),
+        b.node.request_move(&agent, b.node.id()),
+    )
+    .await;
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+    assert!(
+        matches!(&result, Ok(Err(core_node::NodeError::Refused(code))) if code == "runtime_parity"),
+        "{result:?}"
+    );
+}

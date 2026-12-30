@@ -2,8 +2,6 @@ package ca.oculair.baken.ui.shell.execution
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import ca.oculair.baken.data.chat.branch.ConversationHolderSource
-import ca.oculair.baken.ui.chat.surface.LocalChatHolder
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -55,7 +53,6 @@ internal fun ProvideShellExecution(agent: AgentId?, store: ShellLayoutConfigStor
         LocalShellExecution provides picker,
         LocalAgentProfileActions provides if (source == null) LocalAgentProfileActions.current else picker?.profileActions,
         LocalExecutionToggle provides toggle,
-        LocalChatHolder provides (factory as? ConversationHolderSource),
         content = content,
     )
 }

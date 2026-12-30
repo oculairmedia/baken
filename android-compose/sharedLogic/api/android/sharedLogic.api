@@ -12808,22 +12808,6 @@ public final class ca/oculair/baken/data/chat/branch/ConversationForkRequest {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class ca/oculair/baken/data/chat/branch/ConversationHolder {
-	public fun awaitQueueAttachment (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun detach ()V
-	public abstract fun getState ()Lkotlinx/coroutines/flow/StateFlow;
-	public abstract fun select (Ljava/lang/String;)V
-	public abstract fun send (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
-}
-
-public final class ca/oculair/baken/data/chat/branch/ConversationHolder$DefaultImpls {
-	public static fun awaitQueueAttachment (Lca/oculair/baken/data/chat/branch/ConversationHolder;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public abstract interface class ca/oculair/baken/data/chat/branch/ConversationHolderSource {
-	public abstract fun holder-SuE7tAc (Ljava/lang/String;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/chat/branch/ConversationHolder;
-}
-
 public final class ca/oculair/baken/data/chat/branch/EditBranch {
 	public fun <init> (Lca/oculair/baken/data/model/Conversation;Lca/oculair/baken/data/chat/branch/BranchDraft;)V
 	public final fun component1 ()Lca/oculair/baken/data/model/Conversation;
@@ -12836,16 +12820,6 @@ public final class ca/oculair/baken/data/chat/branch/EditBranch {
 	public final fun getPrompt ()Lca/oculair/baken/data/chat/branch/BranchDraft;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class ca/oculair/baken/data/chat/branch/HolderPrompt {
-	public fun <init> (Ljava/util/List;Ljava/lang/String;ZZLjava/lang/String;)V
-	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;ZZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getBusy ()Z
-	public final fun getEndpoints ()Ljava/util/List;
-	public final fun getError ()Z
-	public final fun getRefusedDraft ()Ljava/lang/String;
-	public final fun getSelected ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/data/chat/branch/LineageBranch {
@@ -31531,8 +31505,8 @@ public abstract interface class ca/oculair/baken/data/node/control/ExecutionPick
 }
 
 public final class ca/oculair/baken/data/node/control/ExecutionPickerInput {
-	public synthetic fun <init> (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-sQ8UIJA ()Ljava/lang/String;
 	public final fun component2 ()Lca/oculair/baken/data/node/membership/ConstellationRoster;
 	public final fun component3 ()Lca/oculair/baken/data/node/placement/AgentPlacement;
@@ -31541,8 +31515,9 @@ public final class ca/oculair/baken/data/node/control/ExecutionPickerInput {
 	public final fun component6 ()Z
 	public final fun component7 ()Z
 	public final fun component8 ()Z
-	public final fun copy-sXRIjIE (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZ)Lca/oculair/baken/data/node/control/ExecutionPickerInput;
-	public static synthetic fun copy-sXRIjIE$default (Lca/oculair/baken/data/node/control/ExecutionPickerInput;Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZILjava/lang/Object;)Lca/oculair/baken/data/node/control/ExecutionPickerInput;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy-XaRVTtU (Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZLjava/lang/String;)Lca/oculair/baken/data/node/control/ExecutionPickerInput;
+	public static synthetic fun copy-XaRVTtU$default (Lca/oculair/baken/data/node/control/ExecutionPickerInput;Ljava/lang/String;Lca/oculair/baken/data/node/membership/ConstellationRoster;Lca/oculair/baken/data/node/placement/AgentPlacement;Lca/oculair/baken/data/node/control/MoveTargets;ZZZZLjava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/ExecutionPickerInput;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgent-sQ8UIJA ()Ljava/lang/String;
 	public final fun getCanMove ()Z
@@ -31551,6 +31526,7 @@ public final class ca/oculair/baken/data/node/control/ExecutionPickerInput {
 	public final fun getMoveTargets ()Lca/oculair/baken/data/node/control/MoveTargets;
 	public final fun getPlacement ()Lca/oculair/baken/data/node/placement/AgentPlacement;
 	public final fun getPlacementUnknown ()Z
+	public final fun getReturnUnavailable ()Ljava/lang/String;
 	public final fun getRoster ()Lca/oculair/baken/data/node/membership/ConstellationRoster;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -31813,8 +31789,7 @@ public final class ca/oculair/baken/data/node/control/profile/ProfileSelection$E
 }
 
 public final class ca/oculair/baken/data/node/control/remote/PairedExecution {
-	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/node/control/ExecutionPickerSource;Lca/oculair/baken/data/node/placement/AgentReplicationSource;Lca/oculair/baken/data/pairing/confirmed/ConfirmedHostSession;)V
-	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/node/control/ExecutionPickerSource;Lca/oculair/baken/data/node/placement/AgentReplicationSource;Lca/oculair/baken/data/pairing/confirmed/ConfirmedHostSession;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/node/control/ExecutionPickerSource;Lca/oculair/baken/data/node/placement/AgentReplicationSource;)V
 	public final fun getPickers ()Lca/oculair/baken/data/node/control/ExecutionPickerSource;
 	public final fun getReplication ()Lca/oculair/baken/data/node/placement/AgentReplicationSource;
 }
@@ -36780,8 +36755,8 @@ public final class ca/oculair/baken/data/plugin/PluginHealth$Unknown : ca/oculai
 
 public final class ca/oculair/baken/data/plugin/PluginManifest {
 	public static final field Companion Lca/oculair/baken/data/plugin/PluginManifest$Companion;
-	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginContract;Lca/oculair/baken/data/plugin/PluginRuntime;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/plugin/PluginNet;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
-	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginContract;Lca/oculair/baken/data/plugin/PluginRuntime;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/plugin/PluginNet;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginContract;Lca/oculair/baken/data/plugin/PluginRuntime;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/plugin/PluginNet;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Lca/oculair/baken/data/plugin/app/PluginApp;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginContract;Lca/oculair/baken/data/plugin/PluginRuntime;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/plugin/PluginNet;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Lca/oculair/baken/data/plugin/app/PluginApp;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component10 ()Ljava/util/List;
 	public final fun component11 ()Lca/oculair/baken/data/plugin/PluginNet;
@@ -36790,6 +36765,7 @@ public final class ca/oculair/baken/data/plugin/PluginManifest {
 	public final fun component14 ()Ljava/util/Map;
 	public final fun component15 ()Ljava/util/Map;
 	public final fun component16 ()Ljava/util/Map;
+	public final fun component17 ()Lca/oculair/baken/data/plugin/app/PluginApp;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -36798,11 +36774,12 @@ public final class ca/oculair/baken/data/plugin/PluginManifest {
 	public final fun component7 ()Lca/oculair/baken/data/plugin/PluginRuntime;
 	public final fun component8 ()Ljava/util/Map;
 	public final fun component9 ()Ljava/util/List;
-	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginContract;Lca/oculair/baken/data/plugin/PluginRuntime;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/plugin/PluginNet;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)Lca/oculair/baken/data/plugin/PluginManifest;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/plugin/PluginManifest;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginContract;Lca/oculair/baken/data/plugin/PluginRuntime;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/plugin/PluginNet;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lca/oculair/baken/data/plugin/PluginManifest;
+	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginContract;Lca/oculair/baken/data/plugin/PluginRuntime;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/plugin/PluginNet;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Lca/oculair/baken/data/plugin/app/PluginApp;)Lca/oculair/baken/data/plugin/PluginManifest;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/plugin/PluginManifest;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginContract;Lca/oculair/baken/data/plugin/PluginRuntime;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/plugin/PluginNet;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Lca/oculair/baken/data/plugin/app/PluginApp;ILjava/lang/Object;)Lca/oculair/baken/data/plugin/PluginManifest;
 	public final fun elementType (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getActions ()Ljava/util/Map;
+	public final fun getApp ()Lca/oculair/baken/data/plugin/app/PluginApp;
 	public final fun getCapabilities ()Ljava/util/List;
 	public final fun getCommandPresenters ()Ljava/util/Map;
 	public final fun getContract ()Lca/oculair/baken/data/plugin/PluginContract;
@@ -37113,7 +37090,6 @@ public final class ca/oculair/baken/data/plugin/PluginRegistryReducer {
 
 public final class ca/oculair/baken/data/plugin/PluginRegistryState : ca/oculair/baken/data/plugin/runtimeview/RuntimeViewBindings {
 	public static final field Companion Lca/oculair/baken/data/plugin/PluginRegistryState$Companion;
-	public fun <init> ()V
 	public fun <init> (Ljava/util/List;)V
 	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
@@ -37656,9 +37632,79 @@ public final class ca/oculair/baken/data/plugin/TemplateScan {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/plugin/app/AppChange {
+	public static final field Companion Lca/oculair/baken/data/plugin/app/AppChange$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()J
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/util/List;)Lca/oculair/baken/data/plugin/app/AppChange;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/plugin/app/AppChange;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lca/oculair/baken/data/plugin/app/AppChange;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAction ()Ljava/lang/String;
+	public final fun getAgent ()Ljava/lang/String;
+	public final fun getPermissions ()Ljava/util/List;
+	public final fun getSha256 ()Ljava/lang/String;
+	public final fun getTimeMs ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ca/oculair/baken/data/plugin/app/AppChange$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/plugin/app/AppChange$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lca/oculair/baken/data/plugin/app/AppChange;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lca/oculair/baken/data/plugin/app/AppChange;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ca/oculair/baken/data/plugin/app/AppChange$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ca/oculair/baken/data/plugin/app/PluginApp {
+	public static final field Companion Lca/oculair/baken/data/plugin/app/PluginApp$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/plugin/app/PluginApp;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/plugin/app/PluginApp;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/plugin/app/PluginApp;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getIcon ()Ljava/lang/String;
+	public final fun getPage ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ca/oculair/baken/data/plugin/app/PluginApp$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/plugin/app/PluginApp$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lca/oculair/baken/data/plugin/app/PluginApp;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lca/oculair/baken/data/plugin/app/PluginApp;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ca/oculair/baken/data/plugin/app/PluginApp$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public abstract interface class ca/oculair/baken/data/plugin/catalog/HostPluginCatalog : ca/oculair/baken/data/plugin/catalog/PluginCatalog {
 	public abstract fun getSupported ()Z
 	public abstract fun refresh (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/plugin/catalog/HostPluginCatalog$DefaultImpls {
+	public static fun undo-VOloyz8 (Lca/oculair/baken/data/plugin/catalog/HostPluginCatalog;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/plugin/catalog/PickedPluginPackage {
@@ -37709,6 +37755,11 @@ public abstract interface class ca/oculair/baken/data/plugin/catalog/PluginCatal
 	public abstract fun health-VOloyz8 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun install ([BLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun remove-VOloyz8 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun undo-VOloyz8 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/plugin/catalog/PluginCatalog$DefaultImpls {
+	public static fun undo-VOloyz8 (Lca/oculair/baken/data/plugin/catalog/PluginCatalog;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class ca/oculair/baken/data/plugin/catalog/PluginCatalogResult {
@@ -37934,18 +37985,22 @@ public final class ca/oculair/baken/data/plugin/catalog/PluginRequestWire$Compan
 }
 
 public final class ca/oculair/baken/data/plugin/catalog/PluginSummary {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginState;Lca/oculair/baken/data/plugin/PluginHealth;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginManifest;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginState;Lca/oculair/baken/data/plugin/PluginHealth;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginManifest;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginState;Lca/oculair/baken/data/plugin/PluginHealth;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginManifest;Ljava/util/List;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginState;Lca/oculair/baken/data/plugin/PluginHealth;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginManifest;Ljava/util/List;ZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-3FYuPkQ ()Ljava/lang/String;
+	public final fun component10 ()Z
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Lca/oculair/baken/data/plugin/PluginState;
 	public final fun component5 ()Lca/oculair/baken/data/plugin/PluginHealth;
 	public final fun component6 ()Ljava/lang/String;
 	public final fun component7 ()Lca/oculair/baken/data/plugin/PluginManifest;
-	public final fun copy-kZkIaGg (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginState;Lca/oculair/baken/data/plugin/PluginHealth;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginManifest;)Lca/oculair/baken/data/plugin/catalog/PluginSummary;
-	public static synthetic fun copy-kZkIaGg$default (Lca/oculair/baken/data/plugin/catalog/PluginSummary;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginState;Lca/oculair/baken/data/plugin/PluginHealth;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginManifest;ILjava/lang/Object;)Lca/oculair/baken/data/plugin/catalog/PluginSummary;
+	public final fun component8 ()Ljava/util/List;
+	public final fun component9 ()Z
+	public final fun copy-GoxIWYc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginState;Lca/oculair/baken/data/plugin/PluginHealth;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginManifest;Ljava/util/List;ZZ)Lca/oculair/baken/data/plugin/catalog/PluginSummary;
+	public static synthetic fun copy-GoxIWYc$default (Lca/oculair/baken/data/plugin/catalog/PluginSummary;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginState;Lca/oculair/baken/data/plugin/PluginHealth;Ljava/lang/String;Lca/oculair/baken/data/plugin/PluginManifest;Ljava/util/List;ZZILjava/lang/Object;)Lca/oculair/baken/data/plugin/catalog/PluginSummary;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChanges ()Ljava/util/List;
 	public final fun getEnabled ()Z
 	public final fun getFaultReason ()Ljava/lang/String;
 	public final fun getHealth ()Lca/oculair/baken/data/plugin/PluginHealth;
@@ -37953,6 +38008,8 @@ public final class ca/oculair/baken/data/plugin/catalog/PluginSummary {
 	public final fun getLastFault ()Ljava/lang/String;
 	public final fun getManifest ()Lca/oculair/baken/data/plugin/PluginManifest;
 	public final fun getName ()Ljava/lang/String;
+	public final fun getNeedsAppConsent ()Z
+	public final fun getRemoved ()Z
 	public final fun getState ()Lca/oculair/baken/data/plugin/PluginState;
 	public final fun getVersion ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -37995,19 +38052,16 @@ public final class ca/oculair/baken/data/plugin/catalog/PluginViewActionWire$Com
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public abstract interface class ca/oculair/baken/data/plugin/catalog/PluginsPageActions {
+public abstract interface class ca/oculair/baken/data/plugin/catalog/PluginsPageActions : ca/oculair/baken/data/plugin/catalog/actions/InstalledPluginActions {
 	public fun askDisableAll (Z)V
-	public fun askRemove-Eu0cgnE (Ljava/lang/String;)V
 	public fun cancelConsent ()V
 	public fun checkHealth-rVRMW7Q (Ljava/lang/String;)V
 	public fun confirmDisableAll ()V
-	public fun confirmRemove ()V
 	public fun decide (Lca/oculair/baken/data/plugin/catalog/PluginConsentItem;Z)V
 	public fun discardPicked ()V
 	public fun dismissError ()V
 	public fun installConsented ()V
 	public fun pick (Lca/oculair/baken/data/plugin/catalog/PluginPackageFile;)V
-	public fun setEnabled-VOloyz8 (Ljava/lang/String;Z)V
 	public fun setLiveViews (Z)V
 	public fun uploadPicked ()V
 }
@@ -38026,6 +38080,7 @@ public final class ca/oculair/baken/data/plugin/catalog/PluginsPageActions$Defau
 	public static fun pick (Lca/oculair/baken/data/plugin/catalog/PluginsPageActions;Lca/oculair/baken/data/plugin/catalog/PluginPackageFile;)V
 	public static fun setEnabled-VOloyz8 (Lca/oculair/baken/data/plugin/catalog/PluginsPageActions;Ljava/lang/String;Z)V
 	public static fun setLiveViews (Lca/oculair/baken/data/plugin/catalog/PluginsPageActions;Z)V
+	public static fun undo-rVRMW7Q (Lca/oculair/baken/data/plugin/catalog/PluginsPageActions;Ljava/lang/String;)V
 	public static fun uploadPicked (Lca/oculair/baken/data/plugin/catalog/PluginsPageActions;)V
 }
 
@@ -38033,6 +38088,7 @@ public final class ca/oculair/baken/data/plugin/catalog/PluginsPageController : 
 	public fun <init> (Lca/oculair/baken/data/plugin/catalog/PluginCatalog;Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/settings/SettingValue;Lkotlin/coroutines/CoroutineContext;)V
 	public synthetic fun <init> (Lca/oculair/baken/data/plugin/catalog/PluginCatalog;Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/settings/SettingValue;Lkotlin/coroutines/CoroutineContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun askDisableAll (Z)V
+	public synthetic fun askRemove (Ljava/lang/Object;)V
 	public fun askRemove-Eu0cgnE (Ljava/lang/String;)V
 	public fun cancelConsent ()V
 	public fun checkHealth-rVRMW7Q (Ljava/lang/String;)V
@@ -38044,8 +38100,11 @@ public final class ca/oculair/baken/data/plugin/catalog/PluginsPageController : 
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun installConsented ()V
 	public fun pick (Lca/oculair/baken/data/plugin/catalog/PluginPackageFile;)V
+	public synthetic fun setEnabled (Ljava/lang/Object;Z)V
 	public fun setEnabled-VOloyz8 (Ljava/lang/String;Z)V
 	public fun setLiveViews (Z)V
+	public synthetic fun undo (Ljava/lang/Object;)V
+	public fun undo-rVRMW7Q (Ljava/lang/String;)V
 	public fun uploadPicked ()V
 }
 
@@ -38257,9 +38316,24 @@ public final class ca/oculair/baken/data/plugin/catalog/UnavailablePluginCatalog
 	public fun health-VOloyz8 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun install ([BLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun remove-VOloyz8 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun undo-VOloyz8 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/plugin/catalog/UnavailablePluginCatalog$Companion {
+}
+
+public abstract interface class ca/oculair/baken/data/plugin/catalog/actions/InstalledPluginActions {
+	public fun askRemove (Ljava/lang/Object;)V
+	public fun confirmRemove ()V
+	public fun setEnabled (Ljava/lang/Object;Z)V
+	public fun undo (Ljava/lang/Object;)V
+}
+
+public final class ca/oculair/baken/data/plugin/catalog/actions/InstalledPluginActions$DefaultImpls {
+	public static fun askRemove (Lca/oculair/baken/data/plugin/catalog/actions/InstalledPluginActions;Ljava/lang/Object;)V
+	public static fun confirmRemove (Lca/oculair/baken/data/plugin/catalog/actions/InstalledPluginActions;)V
+	public static fun setEnabled (Lca/oculair/baken/data/plugin/catalog/actions/InstalledPluginActions;Ljava/lang/Object;Z)V
+	public static fun undo (Lca/oculair/baken/data/plugin/catalog/actions/InstalledPluginActions;Ljava/lang/Object;)V
 }
 
 public final class ca/oculair/baken/data/plugin/host/PluginHostEvent : java/lang/Enum {
@@ -38314,6 +38388,7 @@ public final class ca/oculair/baken/data/plugin/remote/AdminRpcPluginCatalog : c
 	public fun install ([BLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun refresh (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun remove-VOloyz8 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun undo-VOloyz8 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/plugin/remote/AdminRpcPluginViewTransport : ca/oculair/baken/data/plugin/view/PluginViewTransport {
@@ -45277,6 +45352,10 @@ public final class ca/oculair/baken/data/schema/SchemaProblemCode : java/lang/En
 	public static fun values ()[Lca/oculair/baken/data/schema/SchemaProblemCode;
 }
 
+public final class ca/oculair/baken/data/search/CatalogRankKt {
+	public static final fun rankCatalog (Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/functions/Function1;)Ljava/util/List;
+}
+
 public final class ca/oculair/baken/data/search/ConversationMessageIndex : ca/oculair/baken/data/search/MessageSearchSource {
 	public fun <init> (Lca/oculair/baken/data/search/ConversationMessageReader;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/search/MessageIndexLimits;)V
 	public synthetic fun <init> (Lca/oculair/baken/data/search/ConversationMessageReader;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/search/MessageIndexLimits;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -45451,6 +45530,24 @@ public final class ca/oculair/baken/data/search/MessageSearchSelection {
 public abstract interface class ca/oculair/baken/data/search/MessageSearchSource {
 	public abstract fun getCapabilities ()Lca/oculair/baken/data/search/MessageSearchCapabilities;
 	public abstract fun search (Lca/oculair/baken/data/search/MessageSearchQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/search/RecentResult {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;II)V
+	public synthetic fun <init> (Ljava/util/List;IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun copy (Ljava/util/List;II)Lca/oculair/baken/data/search/RecentResult;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/search/RecentResult;Ljava/util/List;IIILjava/lang/Object;)Lca/oculair/baken/data/search/RecentResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttemptedReads ()I
+	public final fun getFailedReads ()I
+	public final fun getHits ()Ljava/util/List;
+	public final fun getUnavailable ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/data/search/TextMatch {
