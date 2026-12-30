@@ -467,13 +467,21 @@ class NodeControlMethodsTest {
     fun fetchChecksTheOfferedScopeBeforeRequestingTheServingCore() = host.runTest {
         core.status = PlacementStatus("agent-move-check", TARGET, 2uL, TARGET, "active", null, "not_holder", 2uL)
         val method = "node.agent.fetch"
-        suspend fun invoke(heads: String) = call(method, params = Json.parseToJsonElement(
-            """{"agent_id":"agent-move-check","epoch":{"n":2,"claimant":"$TARGET"},"heads":$heads}""",
+        suspend fun invoke(heads: String, agent: String = "agent-move-check") = call(method, params = Json.parseToJsonElement(
+            """{"agent_id":"$agent","epoch":{"n":2,"claimant":"$TARGET"},"heads":$heads}""",
         ).jsonObject)
+        assertEquals(JsonPrimitive("invalid_params"), invoke("null", " ")["error"])
         assertEquals(JsonPrimitive("holder_offline"), invoke("null")["error"])
         core.presence = listOf(PeerPresence(TARGET, true, null))
         assertEquals(JsonPrimitive(true), invoke("null")["success"])
         assertEquals(JsonPrimitive("scope_changed"), invoke("[\"stale\"]")["error"])
+        core.moveRequest = { throw CoreException.Refused("target_not_ready") }
+        assertEquals(JsonPrimitive("target_not_ready"), invoke("[]")["error"])
+        core.moveRequest = { throw CoreException.NotRunning() }
+        assertEquals(JsonPrimitive("unknown"), invoke("[]")["error"])
+        core.moveRequest = { 2uL }
+        assertEquals(JsonPrimitive("unknown"), invoke("[]")["error"])
+        core.moveRequest = { 3uL }
         assertEquals(JsonPrimitive(true), invoke("[]")["success"])
     }
 
@@ -595,9 +603,11 @@ class NodeControlMethodsTest {
             return targets.map { checkAnswer?.copy(target = it.hex) ?: MoveCheck(it.hex, true, null, emptyList()) }
         }
 
+        var moveRequest: () -> ULong = { 3uL }
+
         override suspend fun requestMove(agent: AgentId, target: CoreNodeId): ULong {
             check(target.hex == SOURCE)
-            return 3uL
+            return moveRequest()
         }
 
         override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong {
