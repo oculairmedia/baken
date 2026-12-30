@@ -55,6 +55,42 @@ class TouchpadScrollTest(private val run: Int) {
     @Test
     fun flickDecays() = checkBurst(2.75f, glide = true)
 
+    /** The end of a real swipe on a Wayland touchpad (2026-12-30): the stop arrives as a zero movement. */
+    @Test
+    fun liftedFingersStartTheGlide() {
+        val burst = WheelBurst()
+        listOf(0 to -0.69f, 6 to -1.08f, 16 to -1.27f, 20 to -1.53f, 33 to -1.63f, 35 to -1.53f, 41 to -1.82f, 52 to -1.68f)
+            .forEach { (time, delta) ->
+                burst.record(time.toLong(), delta, false)
+                burst.measure(delta * 39.5f)
+            }
+        burst.record(69L, -0f, false)
+        assertTrue(burst.lifted.isCompleted)
+        assertTrue(burst.launchVelocity(-1f, false) < -5000f)
+    }
+
+    @Test
+    fun stopSignalKeepsTheListGliding() = runDesktopComposeUiTest(width = 400, height = 400) {
+        val state = LazyListState(50)
+        setContent { TouchpadHost(true) { WheelColumn(state = state) { items(500) { Box(Modifier.size(100.dp)) } } } }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        for (delta in List(8) { 2.75f } + 0f) {
+            mainClock.advanceTimeByFrame()
+            runOnUiThread {
+                scene.sendPointerEvent(
+                    PointerEventType.Scroll, Offset(40f, 40f), scrollDelta = Offset(0f, delta),
+                    type = PointerType.Mouse, timeMillis = mainClock.currentTime,
+                )
+            }
+        }
+        fun position() = state.firstVisibleItemIndex * 100 + state.firstVisibleItemScrollOffset
+        mainClock.advanceTimeByFrame()
+        val lifted = position()
+        mainClock.advanceTimeBy(200)
+        assertTrue(position() > lifted + 100, "stopped at $lifted")
+    }
+
     @Test
     fun wholeStepsStop() = checkBurst(1f)
 
