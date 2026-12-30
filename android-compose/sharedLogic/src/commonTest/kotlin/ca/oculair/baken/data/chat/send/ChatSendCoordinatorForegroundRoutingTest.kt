@@ -21,6 +21,28 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Foreground UI follows the current selection; timeline ownership follows the frame. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorConversationFixture() {
+    @Test fun queueDropsOnlyUndeliveredDrafts() {
+        for (reason in listOf("refused", "retired", "removed", "dispatched")) {
+            val queue = ChatSendQueue()
+            val key = QueuedSendId("otid")
+            val item = QueuedChatSend(key, QueueConversationId(CONV_A), "queued")
+            var visible = false
+            var dropped = 0
+            queue.watch(key, { visible = true } to { dropped++; Unit })
+            assertFalse(visible)
+            queue.enqueue(item)
+            assertTrue(visible)
+            when (reason) {
+                "refused" -> queue.refuse(key)
+                "removed" -> { queue.remove(key); queue.forget(key) }
+                "dispatched" -> queue.dispatched(key)
+                else -> queue.retireDrafts()
+            }
+            queue.retireDrafts()
+            assertEquals(if (reason == "refused" || reason == "retired") 1 else 0, dropped)
+        }
+    }
+
     @Test fun noBackendKeepsDraft() = runTest {
         configAvailable = false
         assertNotAdmitted()

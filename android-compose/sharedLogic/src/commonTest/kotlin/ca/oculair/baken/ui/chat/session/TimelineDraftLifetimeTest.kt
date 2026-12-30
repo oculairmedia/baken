@@ -16,6 +16,27 @@ class TimelineDraftLifetimeTest {
     private fun image() = MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
 
     @Test
+    fun realPortsKeepEachInputVisibleAcrossSwitchAndFailure() = runTest {
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val options = TimelineChatSessionOptions(memory = memory)
+        val random = kotlin.random.Random(3337)
+        repeat(100) { n ->
+            val typed = "typed-$n"
+            val session = FakeTimelineChatSession(sendFailure = if (random.nextBoolean()) null else IllegalStateException("refused"))
+            val port = TimelineChatSessionPort(session, target, backgroundScope, options)
+            val other = TimelineChatSessionPort(FakeTimelineChatSession(), target.copy(conversationId = "b"), backgroundScope, options)
+            port.actions.updateComposerText(typed)
+            port.actions.send()
+            other.actions.updateComposerText("other")
+            runCurrent()
+            val parked = memory.value.parked.values.flatten().map { it.text }
+            assertTrue(typed in parked || session.sends.any { it.first == typed })
+            assertEquals("other", memory.value.composer.text)
+            assertTrue(memory.value.inFlight.isEmpty())
+        }
+    }
+
+    @Test
     fun sharedImageBudgetIncludesParkedChats() = runTest {
         val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
         val full = ca.oculair.baken.data.chat.runtime.ChatComposerState(pendingImageAttachments = List(32) { image() })

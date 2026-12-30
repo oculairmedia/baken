@@ -14755,8 +14755,10 @@ public final class ca/oculair/baken/data/chat/send/ChatSendCoordinator {
 	public final fun getSendQueue ()Lca/oculair/baken/data/chat/send/ChatSendQueueControls;
 	public final fun getStopRunningReply ()Lkotlin/jvm/functions/Function2;
 	public final fun handleEvent (Lca/oculair/baken/data/transport/WsTimelineEvent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun retireDrafts ()V
 	public final fun send (Ljava/lang/String;Ljava/util/List;)Lkotlinx/coroutines/Job;
 	public static synthetic fun send$default (Lca/oculair/baken/data/chat/send/ChatSendCoordinator;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
+	public final fun sendTracked (Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lkotlinx/coroutines/Job;
 	public final fun setStopRunningReply (Lkotlin/jvm/functions/Function2;)V
 }
 

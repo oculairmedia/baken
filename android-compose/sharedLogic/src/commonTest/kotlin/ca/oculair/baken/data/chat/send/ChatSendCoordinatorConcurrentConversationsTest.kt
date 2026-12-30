@@ -29,7 +29,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -829,7 +828,9 @@ internal abstract class ChatSendCoordinatorConversationFixture {
     ) = ChatSendCoordinator(
         scope = scope,
         agentId = AGENT_ID,
-        activeConfig = { if (configAvailable) LettaConfig("shim", LettaConfig.Mode.SELF_HOSTED, "http://localhost:8291", "token") else null },
+        activeConfig = {
+            if (configAvailable) LettaConfig("shim", LettaConfig.Mode.SELF_HOSTED, "http://localhost:8291", "token") else null
+        },
         wsChatBridge = WsChatBridge(transport),
         timelineRepository = timeline,
         conversationRepository = FakeConversationRepository(failCreate),

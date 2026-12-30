@@ -9,7 +9,7 @@ typealias SessionDrafts = Map<DraftKey, List<ChatComposerState>>
 
 fun ChatSessionState.switchDraft(target: String?, agent: String?): ChatSessionState {
     val destination = DraftKey(agent, target)
-    if (destination == draftKey) return this
+    if (destination == draftKey) return copy(selectedConversationId = target)
     val saved = if (composer.hasContent()) parked.prepend(draftKey, composer) else parked
     return copy(selectedConversationId = target, draftKey = destination, parked = saved).takeDraft()
 }
