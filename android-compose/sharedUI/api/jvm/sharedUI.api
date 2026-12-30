@@ -140,6 +140,10 @@ public final class ca/oculair/baken/ui/canvas/CanvasFormattingBarKt {
 	public static final fun getBlockButtons ()Ljava/util/List;
 }
 
+public final class ca/oculair/baken/ui/canvas/CanvasImages_jvmKt {
+	public static final fun probeOpaqueAttachment ([B)Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/ui/canvas/CanvasLayout : java/lang/Enum {
 	public static final field AUTO Lca/oculair/baken/ui/canvas/CanvasLayout;
 	public static final field COMPACT Lca/oculair/baken/ui/canvas/CanvasLayout;
@@ -6909,6 +6913,11 @@ public abstract interface class ca/oculair/baken/ui/window/DesktopFileDialogs {
 public final class ca/oculair/baken/ui/window/DesktopFileDialogsKt {
 	public static final fun rememberDesktopDirectoryPicker (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)Lkotlin/jvm/functions/Function0;
 	public static final fun rememberDesktopFileDialogs (Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/window/DesktopFileDialogs;
+}
+
+public final class ca/oculair/baken/ui/window/DesktopPopupLayersKt {
+	public static final fun useNativePopupLayers (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
+	public static synthetic fun useNativePopupLayers$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Z
 }
 
 public final class ca/oculair/baken/ui/window/DesktopWindowErrorsKt {
