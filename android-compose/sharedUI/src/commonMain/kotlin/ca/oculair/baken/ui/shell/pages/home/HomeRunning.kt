@@ -11,8 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import ca.oculair.baken.data.home.FleetRecentConversation
 import ca.oculair.baken.ui.components.foundation.lettaClickable
-import ca.oculair.baken.ui.host.LettaPane
-import ca.oculair.baken.ui.host.LettaPaneKind
 import ca.oculair.baken.ui.mascot.LocalMascotRegistry
 import ca.oculair.baken.ui.theme.LettaDimens
 import kotlin.time.Instant
@@ -30,7 +28,7 @@ internal fun runningAction(page: HomePageScope): () -> Unit {
     val expanded = remember { mutableStateOf(false) }
     val open = page.navigation.onOpenConversation
     if (expanded.value && chats.isNotEmpty()) {
-        LettaPane(LettaPaneKind.Adaptive(), onDismiss = { expanded.value = false }) {
+        page.options.runningPane({ expanded.value = false }) {
             chats.forEach { chat ->
                 Column(
                     Modifier.lettaClickable(role = Role.Button, shape = MaterialTheme.shapes.small, onClick = {
