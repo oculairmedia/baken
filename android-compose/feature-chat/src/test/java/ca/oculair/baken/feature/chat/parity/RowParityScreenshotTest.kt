@@ -59,7 +59,8 @@ import org.robolectric.annotation.GraphicsMode
  * width, light and dark, and compared with the committed golden
  * `src/test/snapshots/rows/<theme>/<row>.png`. It writes `<theme>/<row>.{golden,shared,diff,
  * side-by-side}.png` and `report.md` (row type -> pixel diff %) under build/outputs/roborazzi/row-parity,
- * and fails when a row moves by more than [ROW_DIFF_LIMIT_PERCENT] (or any row fails to render or has no golden); `letta.rowGolden.record=true` re-records every golden.
+ * and fails when a row moves by more than [ROW_DIFF_LIMIT_PERCENT] (or any row fails to render or has no
+ * golden); `letta.rowGolden.record=true` re-records every golden.
  *
  * Off by default so the regular unit test run stays fast; run it with
  * `./gradlew --no-daemon :feature-chat:rowGoldenReport` (add `-Pletta.rowGolden.record=true` to record).
