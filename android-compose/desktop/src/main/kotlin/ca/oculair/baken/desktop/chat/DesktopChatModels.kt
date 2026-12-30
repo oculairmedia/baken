@@ -58,11 +58,7 @@ data class DesktopChatSurfaceState(
     val appContext: String = "",
 ) {
     val composer: ChatComposerState
-        get() = ChatComposerState(
-            text = composerText,
-            appContext = appContext,
-            pendingImageAttachments = pendingImageAttachments,
-        )
+        get() = ChatComposerState(composerText, pendingImageAttachments, appContext = appContext)
 
     val runtimeState: ChatSessionState
         get() = ChatSessionState(
