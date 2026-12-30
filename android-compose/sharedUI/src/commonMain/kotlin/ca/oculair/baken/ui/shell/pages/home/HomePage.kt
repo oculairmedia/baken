@@ -155,6 +155,7 @@ data class HomePageNavigation(
  */
 @Immutable
 data class HomePageOptions(
+    val runningPane: @Composable (() -> Unit, @Composable () -> Unit) -> Unit = { _, content -> content() },
     val showTitle: Boolean = true,
     val showSearch: Boolean = true,
     val touch: Boolean = false,
