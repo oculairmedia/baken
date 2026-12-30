@@ -8,9 +8,9 @@ from virtual_pointer import Pointer
 
 
 def read_screen(out, name):
-    shot = out / (name + '.png')
-    sp.run(['grim', str(shot)], check=True)
-    return sp.check_output(['tesseract', str(shot), 'stdout', '--psm', '11'], text=True).lower()
+    shot = sp.check_output(['grim', '-'])
+    (out / (name + '.png')).write_bytes(shot)
+    return sp.check_output(['tesseract', 'stdin', 'stdout', '--psm', '11'], input=shot).decode().lower()
 
 
 def verdict(before, opened, closed):
