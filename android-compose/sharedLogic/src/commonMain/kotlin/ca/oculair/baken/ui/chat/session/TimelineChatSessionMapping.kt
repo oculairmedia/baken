@@ -2,6 +2,7 @@ package ca.oculair.baken.ui.chat.session
 
 import ca.oculair.baken.data.chat.projection.withPendingApprovalDetails
 import ca.oculair.baken.data.chat.projection.withQueuedApprovals
+import ca.oculair.baken.data.attachment.AttachmentLimits
 import ca.oculair.baken.data.chat.runtime.ChatComposerError
 import ca.oculair.baken.data.chat.runtime.ChatComposerPolicy
 import ca.oculair.baken.data.chat.runtime.ChatComposerState
