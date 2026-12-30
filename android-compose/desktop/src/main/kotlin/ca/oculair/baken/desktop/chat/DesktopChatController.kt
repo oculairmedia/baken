@@ -307,7 +307,7 @@ class DesktopChatController(
                 ChatSessionReducer.sendFailed(it.runtimeState, attempt.text, attempt.attachments, errorMessage)
             } else {
                 val draft = ChatComposerPolicy.restoreAfterSendFailure(attempt.text, attempt.attachments)
-                it.runtimeState.recoverDraft(requireNotNull(attempt.draftKey), draft)
+                it.runtimeState.recoverDraft(attempt.draftKey, draft)
             }
             it.withRuntimeState(failed)
         }
