@@ -257,15 +257,17 @@ class TimelineChatSessionPort(
     override val recompileStatus: StateFlow<RecompileStatus> get() = extensions.recompileStatus
 
     /** Stable handlers bound to this session's draft, timeline and configured extension actions. */
-    override val actions: ChatActions = TimelineChatActions(
-        port = this,
+    override val actions: ChatActions = object : TimelineChatActions(
+        port = this@TimelineChatSessionPort,
         options = options,
         state = ChatExtensionActionState(
             local = local,
             branchView = { uiState.value.let { ChatBranchView(it.messages, it.hasMoreOlderMessages) } },
             error = { run.value.error },
         ),
-    )
+    ) {
+        override fun discardRecoveredContext() = updateDraft { it.copy(state = it.state.copy(appContext = "")) }
+    }
 
     init {
         options.activeTurnCoordinator?.state?.value?.let { turn ->

@@ -120,32 +120,34 @@ class DraftInvariantTest {
         val draft = ChatComposerState("mine", listOf(image), appContext = "selected")
         val id = SendId(state.draftKey, draft)
         for (route in listOf("timeline", "web", "canonical", "remote")) {
-            fun visit(current: ChatSessionState, owner: String, depth: Int) {
-                assertEquals(if (owner == "field") draft else ChatComposerState(), current.composer)
-                assertEquals(owner == "reserved" || owner == "visible", id in current.inFlight)
-                assertEquals(emptyMap(), current.parked)
-                if (depth == 0) return
-                for (event in Event.entries) {
-                    if (event in listOf(Event.Enqueue, Event.RetireCaptured, Event.AcceptedAppendFailure) && route != "canonical") continue
-                    val next = when (event) {
-                        Event.Append, Event.Enqueue -> id.handOver(current)
-                        Event.RetireCaptured -> current
-                        Event.CancelAfterAppend, Event.AcceptedAppendFailure -> id.settle(id.handOver(current))
-                        Event.Close -> current.forgetDrafts()
-                        else -> id.settle(current)
-                    }
-                    val expectedOwner = when {
-                        event == Event.Close -> "closed"
-                        event == Event.RetireCaptured -> owner
-                        owner == "reserved" && event in listOf(Event.CancelAfterAppend, Event.AcceptedAppendFailure) -> "row"
-                        owner == "reserved" -> if (event == Event.Append || event == Event.Enqueue) "visible" else "field"
-                        owner == "visible" && event !in listOf(Event.Append, Event.Enqueue) -> "row"
-                        else -> owner
-                    }
-                    visit(next, expectedOwner, depth - 1)
-                }
-            }
-            visit(id.reserve(state), "reserved", 5)
+            visit(id.reserve(state), "reserved", 5, route, id)
         }
+    }
+
+    private fun visit(current: ChatSessionState, owner: String, depth: Int, route: String, id: SendId) {
+        assertEquals(if (owner == "field") id.draft else ChatComposerState(), current.composer)
+        assertEquals(owner == "reserved" || owner == "visible", id in current.inFlight)
+        assertEquals(emptyMap(), current.parked)
+        if (depth == 0) return
+        for (event in Event.entries) {
+            if (event in listOf(Event.Enqueue, Event.RetireCaptured, Event.AcceptedAppendFailure) && route != "canonical") continue
+            val next = when (event) {
+                Event.Append, Event.Enqueue -> id.handOver(current)
+                Event.RetireCaptured -> current
+                Event.CancelAfterAppend, Event.AcceptedAppendFailure -> id.settle(id.handOver(current))
+                Event.Close -> current.forgetDrafts()
+                else -> id.settle(current)
+            }
+            visit(next, expected(owner, event), depth - 1, route, id)
+        }
+    }
+
+    private fun expected(owner: String, event: Event): String = when {
+        event == Event.Close -> "closed"
+        event == Event.RetireCaptured -> owner
+        owner == "reserved" && event in listOf(Event.CancelAfterAppend, Event.AcceptedAppendFailure) -> "row"
+        owner == "reserved" -> if (event == Event.Append || event == Event.Enqueue) "visible" else "field"
+        owner == "visible" && event !in listOf(Event.Append, Event.Enqueue) -> "row"
+        else -> owner
     }
 }

@@ -826,6 +826,13 @@ class DesktopChatController(
         return ChatSendQueueTarget(controls, QueueConversationId(selectedId))
     }
 
+    private fun reserveSend(draft: ChatComposerSendDraft): SendId {
+        val restored = ChatComposerPolicy.restoreAfterSendFailure(visibleAppPrompt(draft.text), draft.attachments)
+        val id = SendId(_state.value.draftKey, restored.copy(appContext = draft.appContext))
+        _state.update { it.withRuntimeState(ChatSessionReducer.beginSend(it.runtimeState, draft, id = id)) }
+        return id
+    }
+
     private fun launchCanonicalSend(draft: ChatComposerSendDraft, onRefused: (String) -> Unit): Boolean {
         val conversationId = _state.value.selectedConversationId
         val coordinator = canonicalCoordinator(conversationId)
@@ -837,9 +844,7 @@ class DesktopChatController(
             conversationManagement.persistTitle(ConversationId(conversationId), title)
         }
         clearUnsentIfMatching(conversationId)
-        val restored = ChatComposerPolicy.restoreAfterSendFailure(visibleAppPrompt(draft.text), draft.attachments)
-        val id = SendId(_state.value.draftKey, restored.copy(appContext = draft.appContext))
-        _state.update { it.withRuntimeState(ChatSessionReducer.beginSend(it.runtimeState, draft, id = id)) }
+        val id = reserveSend(draft)
         queueOwners.add(coordinator)
         val job = try {
             coordinator.sendTracked(draft.text, draft.attachments,
@@ -861,9 +866,7 @@ class DesktopChatController(
         val sendingConversationId = _state.value.selectedConversationId ?: return
         val titleToPersist = listHost.roster.titleCandidate(ConversationId(sendingConversationId), text)
         clearUnsentIfMatching(sendingConversationId)
-        val restored = ChatComposerPolicy.restoreAfterSendFailure(visibleAppPrompt(draft.text), draft.attachments)
-        val id = SendId(_state.value.draftKey, restored.copy(appContext = draft.appContext))
-        _state.update { it.withRuntimeState(ChatSessionReducer.beginSend(it.runtimeState, draft, id = id)) }
+        val id = reserveSend(draft)
         beginThinking(sendingConversationId)
         val identity = "desktop-send-${java.util.UUID.randomUUID()}"
         runPhases.publish(sendingConversationId, RuntimeEventPayload.LocalUserAppend(identity, text))

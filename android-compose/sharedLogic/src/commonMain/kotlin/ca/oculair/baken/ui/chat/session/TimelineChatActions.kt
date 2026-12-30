@@ -7,13 +7,11 @@ import ca.oculair.baken.data.model.MessageContentPart
  */
 
 /** [ChatActions] over a [TimelineChatSessionPort]; the extension points answer the rest. */
-internal class TimelineChatActions(
+internal open class TimelineChatActions(
     private val port: TimelineChatSessionPort,
     options: TimelineChatSessionOptions,
     state: ChatExtensionActionState,
 ) : ChatExtensionActions(options, state) {
-    override fun discardRecoveredContext() = port.updateDraft { it.copy(state = it.state.copy(appContext = "")) }
-
     override fun updateComposerText(text: String) = port.updateDraft { it.withText(text) }
 
     override fun send(appContext: String): Boolean = port.sendDraft(appContext)

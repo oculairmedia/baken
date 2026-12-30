@@ -539,6 +539,15 @@ class ChatSendCoordinator(
 
         // A queued message gets its timeline row only now that it runs, so it lands after the
         // reply it waited behind rather than above it.
+        if (appendAccepted(pending)) {
+            if (clearComposer) foreground.clearComposer(ConversationId(pending.conversationId.value))
+            postSendReconciler.schedule(pending.conversationId.value, pending.id.value)
+            foreground.dispatched(ConversationId(pending.conversationId.value))
+        }
+        return true
+    }
+
+    private suspend fun appendAccepted(pending: QueuedChatSend): Boolean {
         try {
             timelineRepository.appendExternalTransportLocal(
                 agentId = agentId,
@@ -547,16 +556,19 @@ class ChatSendCoordinator(
                 otid = pending.id.value,
                 attachments = pending.attachments,
             )
-        } catch (failure: Exception) {
-            queuedSends.remove(pending.id)
-            foreground.sendFailed(ConversationId(pending.conversationId.value), "Message accepted; refresh to see it.")
-            if (failure is CancellationException) throw failure
             return true
+        } catch (failure: CancellationException) {
+            reportMissingRow(pending)
+            throw failure
+        } catch (_: Exception) {
+            reportMissingRow(pending)
+            return false
         }
-        if (clearComposer) foreground.clearComposer(ConversationId(pending.conversationId.value))
-        postSendReconciler.schedule(pending.conversationId.value, pending.id.value)
-        foreground.dispatched(ConversationId(pending.conversationId.value))
-        return true
+    }
+
+    private fun reportMissingRow(pending: QueuedChatSend) {
+        queuedSends.remove(pending.id)
+        foreground.sendFailed(ConversationId(pending.conversationId.value), "Message accepted; refresh to see it.")
     }
 
     private suspend fun reserveAndAcceptSend(pending: QueuedChatSend, state: ConversationTurnState): Boolean? {

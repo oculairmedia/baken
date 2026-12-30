@@ -55,10 +55,12 @@ data class DesktopChatSurfaceState(
     val parked: SessionDrafts = emptyMap(),
     val draftKey: DraftKey = DraftKey(conversations.firstOrNull { it.id == selectedConversationId }?.agentId, selectedConversationId),
     val composerModelLabel: String = "Auto",
+    val appContext: String = "",
 ) {
     val composer: ChatComposerState
         get() = ChatComposerState(
             text = composerText,
+            appContext = appContext,
             pendingImageAttachments = pendingImageAttachments,
         )
 
@@ -107,7 +109,7 @@ internal fun DesktopChatSurfaceState.projectWorkspace(workspace: ca.oculair.bake
     val lookupError = currentTarget && target.conversationId != null && selectedConversation == null &&
         selectedConversationId == target.conversationId?.value && errorMessage != null
     return copy(selectedConversationId = target.conversationId?.value, messagesByConversationId = emptyMap(),
-        composerText = "", pendingImageAttachments = emptyList(),
+        composerText = "", appContext = "", pendingImageAttachments = emptyList(),
         isLoading = target.conversationId != null && !lookupError, isRemoteBacked = false,
         errorMessage = errorMessage.takeIf { lookupError }, composerErrorMessage = null)
 }
@@ -117,7 +119,7 @@ fun initialLiveDesktopChatSurfaceState(bootstrapState: DesktopBootstrapState): D
         conversations = emptyList(),
         selectedConversationId = null,
         messagesByConversationId = emptyMap(),
-        composerText = "",
+        composerText = "", appContext = "",
         pendingImageAttachments = emptyList(),
         isLoading = true,
         isRemoteBacked = true,
@@ -142,7 +144,8 @@ fun DesktopChatSurfaceState.selectConversation(
 /** [conversation] as the only one, selected, its [messages] drawn from memory with no backend behind them. */
 internal fun DesktopChatSurfaceState.withLocalTranscript(conversation: DesktopConversationSummary, messages: List<UiMessage>) =
     copy(conversations = listOf(conversation), selectedConversationId = conversation.id,
-        messagesByConversationId = mapOf(conversation.id to messages), composerText = "", pendingImageAttachments = emptyList(),
+        messagesByConversationId = mapOf(conversation.id to messages), composerText = "",
+        appContext = "", pendingImageAttachments = emptyList(),
         isLoading = false, isRemoteBacked = false, connectionState = DesktopChatConnectionState.Demo,
         statusMessage = null, errorMessage = null, composerErrorMessage = null)
 
@@ -158,6 +161,7 @@ fun DesktopChatSurfaceState.withRuntimeState(runtimeState: ChatSessionState): De
         selectedConversationId = runtimeState.selectedConversationId,
         messagesByConversationId = runtimeState.messagesByConversationId,
         composerText = runtimeState.composer.text,
+        appContext = runtimeState.composer.appContext,
         pendingImageAttachments = runtimeState.composer.pendingImageAttachments,
         isLoading = runtimeState.isLoading,
         isRemoteBacked = runtimeState.isRemoteBacked,

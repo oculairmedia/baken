@@ -43,7 +43,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class DesktopChatControllerTest {
+class DesktopAppendTest {
     @Test
     fun committedRowSurvivesCancellationBeforeReturn() = runTest {
         val chat = DesktopConversationSummary("conv-1", "A", "A", "", "", agentId = "agent-1")
@@ -60,6 +60,10 @@ class DesktopChatControllerTest {
         loop.close()
     }
 
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DesktopChatControllerTest {
     @Test
     fun oldSendEndingCannotSettleAnotherChat() = runTest {
         for (outcome in RemoteSendOutcome.entries) {
