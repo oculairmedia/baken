@@ -1,5 +1,12 @@
 package ca.oculair.baken.desktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.DisposableEffect
@@ -50,6 +57,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 internal fun DesktopUnattendedLaunchEffect(quickQuery: DesktopQuickQueryCoordinator, exit: () -> Unit, openLink: (String) -> Unit) {
+    if (remember { System.getProperty("letta.desktop.popupSmoke") == "1" }) PopupSmokeMenu()
     val clipboard = LocalClipboard.current
     LaunchedEffect(Unit) {
         val windowProbes: Map<String, suspend () -> String> = if (Platform.Current != Platform.Windows) emptyMap() else mapOf(
@@ -479,5 +487,13 @@ private fun configureMediaControls(agentName: String, onActivate: () -> Unit) {
             -> onActivate()
             else -> Unit
         }
+    }
+}
+
+/** The Linux native smoke checks the composited output, not merely that composition succeeded. */
+@Composable
+private fun PopupSmokeMenu() {
+    DropdownMenu(expanded = true, onDismissRequest = {}) {
+        Box(Modifier.size(64.dp).background(Color.Magenta))
     }
 }
