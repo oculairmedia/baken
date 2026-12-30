@@ -248,7 +248,7 @@ internal class DiskHolderRecords(
 
         fun persist(row: HolderRecordRow, reservation: Long = 0) {
             val bytes = row.line()
-            if (size + bytes.size + reserved + reservation > maxBytes) throw HolderRecordCapacity()
+            if (reservation >= 0 && size + bytes.size + reserved + reservation > maxBytes) throw HolderRecordCapacity()
             val fresh = Files.notExists(file)
             FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
                 channel.position(size)
@@ -263,71 +263,52 @@ internal class DiskHolderRecords(
 
         fun recover() {
             if (Files.notExists(file)) return
-            check(Files.size(file) <= maxBytes)
             val bytes = Files.readAllBytes(file)
-            val end = bytes.indexOfLast { it == '\n'.code.toByte() } + 1
-            val damaged = mutableMapOf<HolderRecordKey, RequestId>()
-            for (line in bytes.completeRows(end)) {
-                val row = decodeRow(line)
-                if (row == null || !recoverLine(row)) retainDamage(line, row, damaged)
+            val entries = readHistory(bytes)
+            val damaged = mutableMapOf<HolderRecordKey, MutableSet<RequestId>>()
+            var rewrite = false
+            for (entry in entries) {
+                val loss = applyEntry(entry) ?: continue
+                archive.retain(loss.bytes)
+                if (!loss.retained) markOpenTurns(loss, damaged)
+                rewrite = true
             }
-            if (end != bytes.size) FileChannel.open(file, StandardOpenOption.WRITE).use { it.truncate(end.toLong()).force(true) }
-            size = end.toLong()
-            damaged.forEach { (key, turn) ->
-                if (turn in states.getValue(key).open) closeDamaged(key, turn)
+            size = bytes.size.toLong()
+            if (rewrite) compact()
+            damaged.forEach { (key, turns) -> turns.forEach { closeDamaged(key, it) } }
+        }
+
+        private fun applyEntry(entry: RecoveryEntry): RecoveryEntry.Damaged? {
+            if (entry is RecoveryEntry.Damaged) return entry
+            require(entry is RecoveryEntry.Valid)
+            val state = states[entry.key] ?: HolderRecordState(closedLimit)
+            val room = state.applyEntry(entry) ?: return RecoveryEntry.Damaged(entry.bytes, entry.key, entry.turn)
+            states[entry.key] = state
+            reserved += room
+            return null
+        }
+
+        private fun markOpenTurns(loss: RecoveryEntry.Damaged, damaged: MutableMap<HolderRecordKey, MutableSet<RequestId>>) {
+            ca.oculair.baken.util.Telemetry.event("HolderRecords", "row.damaged", level = ca.oculair.baken.util.Telemetry.Level.WARN)
+            val keys = loss.owner?.let { listOf(it) } ?: states.keys
+            for (key in keys) {
+                val open = states[key]?.open ?: continue
+                val turn = loss.turn ?: open.keys.firstOrNull() ?: continue
+                if (turn in open) damaged.getOrPut(key) { mutableSetOf() }.add(turn)
             }
         }
 
         private fun closeDamaged(key: HolderRecordKey, turn: RequestId) {
             val state = states.getValue(key)
             val end = HolderRecordRow.start(key, turn).copy(seq = state.next + 1, lost = false)
-            val room = state.open.getValue(turn)
+            val room = state.open[turn] ?: return
             persist(end, -room)
-            reserved += state.recover(end)
-        }
-
-        private fun retainDamage(line: ByteArray, row: HolderRecordRow?, damaged: MutableMap<HolderRecordKey, RequestId>) {
-            ca.oculair.baken.util.Telemetry.event("HolderRecords", "row.damaged", level = ca.oculair.baken.util.Telemetry.Level.WARN)
-            archive.retain(line)
-            if (row == null) {
-                states.forEach { (key, state) -> state.open.keys.firstOrNull()?.let { damaged[key] = it } }
-            } else {
-                row.turn?.let { damaged[row.key()] = RequestId(it) }
-            }
-        }
-
-        private fun decodeRow(line: ByteArray): HolderRecordRow? = try {
-            Json.decodeFromString<HolderRecordRow>(line.decodeToString(throwOnInvalidSequence = true))
-        } catch (_: java.nio.charset.CharacterCodingException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-
-        private fun recoverLine(row: HolderRecordRow): Boolean = try {
-            row.validate()
-            val state = states.getOrPut(row.key()) { HolderRecordState(closedLimit) }
-            reserved += state.recover(row)
-            true
-        } catch (_: IllegalArgumentException) {
-            false
-        } catch (_: IllegalStateException) {
-            false
+            reserved += checkNotNull(state.applyEntry(end.valid(end.line())))
         }
     }
-
 }
 
 internal fun HolderRecordRow.line(): ByteArray = (Json.encodeToString(this) + "\n").encodeToByteArray()
-
-private fun ByteArray.completeRows(end: Int): Sequence<ByteArray> = sequence {
-    var start = 0
-    for (index in 0 until end) {
-        if (this@completeRows[index] != '\n'.code.toByte()) continue
-        yield(this@completeRows.copyOfRange(start, index + 1))
-        start = index + 1
-    }
-}
 
 private fun hasTerminal(json: String): Boolean {
     val body = runCatching { Json.parseToJsonElement(json) }.getOrNull() as? JsonObject ?: return false

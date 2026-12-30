@@ -8,6 +8,14 @@ import java.security.MessageDigest
 
 /** Only the server dispatch path grants this permission, never the incoming record stream. */
 internal class NoticePlacements(private val root: Path?) {
+    fun grant(peer: String, key: HolderRecordKey): Boolean = try {
+        remember(peer, key)
+        true
+    } catch (_: java.io.IOException) {
+        ca.oculair.baken.util.Telemetry.event("HolderTurns", "grant.failed", level = ca.oculair.baken.util.Telemetry.Level.WARN)
+        false
+    }
+
     fun remember(peer: String, key: HolderRecordKey) {
         val file = path(peer, key) ?: return
         if (Files.notExists(file)) AtomicJsonFile.write(file, "true", requireAtomic = true)

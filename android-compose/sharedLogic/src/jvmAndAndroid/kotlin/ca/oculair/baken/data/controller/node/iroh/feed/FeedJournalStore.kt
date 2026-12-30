@@ -115,8 +115,8 @@ class FeedJournalStore internal constructor(
                 requested.takeIf { it.agentId == agent && existingLog(it) != null }
                     ?: JournalKey.of(agent, ConversationId(IdFormats.DEFAULT_CONVERSATION_ID))
             }
-            val turn = feed.noticeTurn(peer)
-            val previous = feed.previousNotices(key, peer)
+            val turn = requested.noticeTurn(peer)
+            val previous = requested.previousNotices(key, peer)
             val head = try {
                 synchronized(lock) {
                     val live = logFor(feed)

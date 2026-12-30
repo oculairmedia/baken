@@ -67,7 +67,7 @@ internal class HolderTurns(
             link.turn { stream ->
                 if (!current()) return@turn refused("moving; not sent")
                 val key = ca.oculair.baken.data.node.carrier.turn.HolderRecordKey(request.agent, request.conversation, request.epoch)
-                placements.remember(link.peer, key)
+                if (!placements.grant(link.peer, key)) return@turn refused("server storage; not sent")
                 sending = true
                 stream.writeHolderFrame(request)
                 stream.finish()

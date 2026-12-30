@@ -29,9 +29,15 @@ internal class RejectedHistory(private val file: Path, private val limit: Long =
 
     fun withDeferredDamage(records: ByteArray): ByteArray {
         if (flushDamage()) return records
-        val bytes = java.nio.ByteBuffer.allocate(records.size + deferred.sumOf { it.size })
-        deferred.forEach { bytes.put(it) }
-        return bytes.put(records).array()
+        // A NUL-prefixed Base64 line cannot be decoded as a live JSON record.
+        return java.io.ByteArrayOutputStream().apply {
+            for (line in deferred) {
+                write(0)
+                write(java.util.Base64.getEncoder().encode(line))
+                write(10)
+            }
+            write(records)
+        }.toByteArray()
     }
 
     private fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

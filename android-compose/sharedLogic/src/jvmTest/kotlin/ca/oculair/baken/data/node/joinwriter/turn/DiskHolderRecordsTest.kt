@@ -31,7 +31,8 @@ class DiskHolderRecordsTest {
         assertEquals(listOf(first, last), recovered.after(key, 0, 3))
         recovered.acknowledged(key, 2)
         assertEquals(true, recovered.compactions > 0)
-        assertEquals(true, Files.readAllBytes(file).toList().windowed(2).contains(damage.toList()))
+        val retained = readHistory(Files.readAllBytes(file)).filterIsInstance<RecoveryEntry.Damaged>().single()
+        assertEquals(true, retained.bytes.contentEquals(damage))
         val reopened = DiskHolderRecords(file)
         assertEquals(emptyList(), reopened.pendingKeys())
         kotlinx.coroutines.runBlocking {
