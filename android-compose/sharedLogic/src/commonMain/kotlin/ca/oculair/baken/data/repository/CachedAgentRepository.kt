@@ -230,9 +230,9 @@ open class CachedAgentRepository(
 
     private fun recordRefreshFailure(failure: Throwable?) {
         _refreshError.value = failure
-        if (failure != null && failure !is CancellationException && lastRefreshAtMillis == null) {
-            rosterRead.value = Result.failure(failure)
-        }
+        // A list that was read once stays on Home, and a cancelled read says nothing about the server.
+        if (failure == null || failure is CancellationException) return
+        if (lastRefreshAtMillis == null) rosterRead.value = Result.failure(failure)
     }
 
     private fun checkRefreshCurrent(request: Deferred<Result<Unit>>) {
