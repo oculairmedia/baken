@@ -80,7 +80,7 @@ class PluginsPageControllerTest {
         controller.decide(canvas, allow = true)
         controller.installConsented()
         runCurrent()
-        assertEquals(PluginGrants(setOf(PluginCapability.CANVAS_PLACE), emptySet(), emptySet()), catalog.grants)
+        assertEquals(PluginGrants(setOf(PluginCapability.CANVAS_PLACE), emptySet(), emptySet(), sha), catalog.grants)
         assertNull(controller.state.value.consent)
         assertNull(controller.state.value.error)
     }

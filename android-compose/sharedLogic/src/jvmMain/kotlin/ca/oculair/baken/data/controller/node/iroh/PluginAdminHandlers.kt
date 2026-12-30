@@ -52,7 +52,8 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
         router.register(PluginAdminRpc.INSPECT) { params -> inspected(pluginId(params)) }
         router.register(PluginAdminRpc.INSTALL) { params -> install(params) }
         router.register(PluginAdminRpc.CONSENT) { params ->
-            written { runtime.consent(pluginId(params), capabilities(params), strings(params, "origins").toSet()) }
+            val reviewed = params.requireParam(AdminParamKey(PluginAdminRpc.SHA256))
+            written { runtime.consent(pluginId(params), capabilities(params), strings(params, "origins").toSet(), reviewed) }
         }
         router.register(PluginAdminRpc.ENABLE) { params -> written { runtime.enable(pluginId(params)) } }
         router.register(PluginAdminRpc.DISABLE) { params -> written { runtime.disable(pluginId(params)) } }

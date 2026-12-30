@@ -44,7 +44,7 @@ class PluginHostRuntimeTest {
 
     private suspend fun PluginHostRuntime.running() {
         installed()
-        assertIs<PluginHostResult.Done>(consent(PluginId(ID), canvasOnly, emptySet()))
+        assertIs<PluginHostResult.Done>(consent(PluginId(ID), canvasOnly, emptySet(), reviewed(PluginId(ID))))
         assertIs<PluginHostResult.Done>(enable(PluginId(ID)))
     }
 
@@ -77,7 +77,7 @@ class PluginHostRuntimeTest {
         runtime.installed()
         val refused = assertIs<PluginHostResult.Refused>(runtime.enable(PluginId(ID)))
         assertEquals(canvasOnly, refused.consentDiff?.addedCapabilities)
-        assertIs<PluginHostResult.Refused>(runtime.consent(PluginId(ID), emptySet(), emptySet()))
+        assertIs<PluginHostResult.Refused>(runtime.consent(PluginId(ID), emptySet(), emptySet(), runtime.reviewed(PluginId(ID))))
         assertIs<PluginHostResult.Refused>(runtime.enable(PluginId(ID)))
         assertNull(runtime.health().single().driver)
         assertTrue(runtime.toolSource.tools.value.isEmpty())
@@ -165,4 +165,6 @@ class PluginHostRuntimeTest {
         assertEquals(PluginState.Installed, runtime.health().single().state)
         assertTrue(runtime.toolSource.tools.value.isEmpty())
     }
+
+    private fun PluginHostRuntime.reviewed(id: PluginId) = requireNotNull(state.value[id]).packageSha256
 }

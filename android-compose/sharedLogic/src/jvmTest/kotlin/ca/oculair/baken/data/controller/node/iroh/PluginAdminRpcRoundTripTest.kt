@@ -67,7 +67,7 @@ import kotlin.time.Duration.Companion.minutes
  */
 class PluginAdminRpcRoundTripTest {
     private val admin = setOf(IrohPeerCapabilities.ADMIN_FULL)
-    private val grants = PluginGrants(setOf(PluginCapability.CANVAS_PLACE, PluginCapability.UI_PAGES), emptySet(), setOf(PAGE))
+    private val grants = PluginGrants(setOf(PluginCapability.CANVAS_PLACE, PluginCapability.UI_PAGES), emptySet(), setOf(PAGE), SHA256)
     private val id = PluginId(PLUGIN)
 
     @Test
@@ -85,6 +85,9 @@ class PluginAdminRpcRoundTripTest {
         assertEquals(listOf(PluginState.Installed), catalog.plugins.value.map { it.state })
         assertContains(assertIs<PluginCatalogResult.Refused>(catalog.enable(id)).reason, "consent")
 
+        val other = catalog.consent(id, grants.copy(reviewedSha256 = "0".repeat(64)))
+        assertContains(assertIs<PluginCatalogResult.Refused>(other).reason, "review it again")
+        assertFalse(host.runtime.state.value.plugins.single().consented)
         assertEquals(PluginCatalogResult.Ok(Unit), catalog.consent(id, grants))
         assertEquals(PluginCatalogResult.Ok(Unit), catalog.enable(id))
         val running = catalog.plugins.value.single()

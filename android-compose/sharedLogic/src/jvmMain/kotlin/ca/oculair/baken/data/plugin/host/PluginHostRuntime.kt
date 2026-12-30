@@ -121,9 +121,18 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         }
     }
 
-    /** Records the owner's consent to [capabilities] and [origins] for the installed version. */
-    suspend fun consent(pluginId: PluginId, capabilities: Set<PluginCapability>, origins: Set<String>): PluginHostResult = mutex.withLock {
-        val version = registry.value[pluginId]?.version.orEmpty()
+    /**
+     * Records the owner's consent to [capabilities] and [origins] for the installed version. Refused when the
+     * installed package is no longer the one with [reviewedSha256], the package the owner looked at.
+     */
+    suspend fun consent(
+        pluginId: PluginId, capabilities: Set<PluginCapability>, origins: Set<String>, reviewedSha256: String,
+    ): PluginHostResult = mutex.withLock {
+        val installed = registry.value[pluginId]
+        if (installed != null && installed.packageSha256 != reviewedSha256) {
+            return refused(PluginHostEvent.CONSENT, pluginId, PluginHostResult.Refused(CHANGED_SINCE_REVIEW))
+        }
+        val version = installed?.version.orEmpty()
         apply(PluginHostEvent.CONSENT, PluginCommand.RecordConsent(pluginId, PluginConsent(capabilities, origins, config.nowMs(), version)))
     }
 
@@ -242,12 +251,16 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
             val next = decided.state
             val id = command.pluginId
             val history = next.apps[id.value]
-            if (command is PluginCommand.RecordConsent && history?.requiresConsent == true &&
-                next[id]?.consented == true
-            ) {
-                commit(next.copy(apps = next.apps + (id.value to history.copy(requiresConsent = false))))
-            } else {
+            // The owner's own steps decide: a consent lets the agent update again, switching the app off takes that back.
+            val needed = when (command) {
+                is PluginCommand.RecordConsent -> if (next[id]?.consented == true) false else history?.requiresConsent
+                is PluginCommand.Disable -> true
+                else -> history?.requiresConsent
+            }
+            if (history == null || needed == null || needed == history.requiresConsent) {
                 commit(next)
+            } else {
+                commit(next.copy(apps = next.apps + (id.value to history.copy(requiresConsent = needed))))
             }
             PluginHostEvents.record(event, command.pluginId)
             PluginHostResult.Done(decided.state[command.pluginId])
@@ -272,6 +285,7 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     private fun publishTools() = PluginActionTools.publish(toolSource, registry.value, invoker)
 
     private companion object {
+        const val CHANGED_SINCE_REVIEW = "the installed version changed since it was reviewed; review it again"
         /** The plugin id reported for a package that could not be read. */
         val UNREAD = PluginId("?")
     }
