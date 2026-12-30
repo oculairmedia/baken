@@ -381,13 +381,18 @@ class DesktopChatControllerTest {
         runCurrent()
         controller.updateComposerText("try remote send")
         controller.attachImage(image)
-        controller.send()
+        val selection = "<system-reminder>chosen</system-reminder>"
+        controller.send(selection)
         runCurrent()
 
         val state = controller.state.value
         assertEquals(DesktopChatConnectionState.SendFailed, state.connectionState)
         assertEquals("try remote send", state.composerText)
         assertEquals(listOf(image), state.pendingImageAttachments)
+        loop.sendFailure = null
+        controller.send()
+        runCurrent()
+        assertEquals(listOf("$selection\ntry remote send"), loop.sentMessages)
 
         controller.close()
     }
@@ -882,7 +887,7 @@ private class TitleSummaryGateway :
 
 internal class FakeDesktopTimelineLoop(
     conversationId: String,
-    private val sendFailure: Throwable? = null,
+    var sendFailure: Throwable? = null,
 ) : DesktopTimelineLoop {
     override val state = MutableStateFlow(Timeline(conversationId))
     var sendGate: CompletableDeferred<Unit>? = null

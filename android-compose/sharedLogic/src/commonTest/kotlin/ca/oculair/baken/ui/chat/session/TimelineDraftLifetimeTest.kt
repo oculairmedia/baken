@@ -75,6 +75,10 @@ class TimelineDraftLifetimeTest {
         assertTrue(port.actions.send("<system-reminder>hidden</system-reminder>"))
         runCurrent()
         assertEquals("my words", memory.value.composer.text)
+        val retry = FakeTimelineChatSession()
+        TimelineChatSessionPort(retry, target, backgroundScope, options).actions.send()
+        runCurrent()
+        assertEquals("<system-reminder>hidden</system-reminder>\nmy words", retry.sends.single().first)
         assertTrue(memory.value.inFlight.isEmpty())
     }
 
@@ -146,5 +150,65 @@ class TimelineDraftLifetimeTest {
         runCurrent()
         assertTrue(memory.value.inFlight.isEmpty())
         assertTrue(memory.value.composer.pendingImageAttachments.isEmpty())
+    }
+
+    @Test
+    fun completionDuringPictureSaveDoesNotRestore() = pictureSaveRace(false)
+
+    @Test
+    fun cancellationDuringPictureSaveDoesNotRestore() = pictureSaveRace(true)
+
+    private fun pictureSaveRace(cancel: Boolean) = runTest {
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val job = kotlinx.coroutines.Job()
+        val owner = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + job)
+        val saving = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val store = object : ca.oculair.baken.data.timeline.PendingLocalStore by ca.oculair.baken.data.timeline.NoOpPendingLocalStore {
+            override suspend fun save(record: ca.oculair.baken.data.timeline.PendingLocalRecord) {
+                saving.complete(Unit)
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        val transport = object : ca.oculair.baken.data.timeline.TimelineTransport by ca.oculair.baken.data.timeline.EmptyTimelineTransport {
+            override suspend fun sendConversationMessage(
+                conversationId: ConversationId,
+                request: ca.oculair.baken.data.model.MessageCreateRequest,
+            ) = kotlinx.coroutines.flow.flow<ca.oculair.baken.data.model.LettaMessage> {
+                if (cancel) kotlinx.coroutines.awaitCancellation()
+                error("definitive refusal")
+            }
+        }
+        val loop = ca.oculair.baken.data.timeline.TimelineSyncLoop(
+            transport, "conv-1", backgroundScope, pendingLocalStore = store, startStreamSubscriber = false,
+        )
+        val port = TimelineChatSessionPort(TimelineSyncLoopSession(loop), target, owner, TimelineChatSessionOptions(memory = memory))
+        port.actions.updateComposerText("picture")
+        port.actions.attachImage(image())
+        port.actions.send()
+        runCurrent()
+        assertTrue(saving.isCompleted)
+        if (cancel) job.cancel()
+        runCurrent()
+        assertEquals(cancel, memory.value.inFlight.isNotEmpty())
+        assertTrue(!memory.value.composer.hasPayload)
+        job.cancel()
+        loop.close()
+    }
+
+    @Test
+    fun commandCannotClearAnEdit() = runTest {
+        lateinit var port: TimelineChatSessionPort
+        val branch = object : ChatBranchingSource by FakeBranching() {
+            override fun runBranchCommand(text: String): Boolean {
+                port.actions.updateComposerText("edit")
+                return true
+            }
+        }
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val options = TimelineChatSessionOptions(memory = memory, branching = branch)
+        port = TimelineChatSessionPort(FakeTimelineChatSession(), target, backgroundScope, options)
+        port.actions.updateComposerText("/fork")
+        port.actions.send()
+        assertEquals("edit", memory.value.composer.text)
     }
 }
