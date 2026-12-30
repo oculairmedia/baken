@@ -22,6 +22,46 @@ import kotlin.test.assertTrue
 /** Images are made small enough to live in the drawing before they are placed on the board. */
 class CanvasImagesTest {
 
+    @Test
+    fun exifOrientationPreservesAllFourCornersAtFullAndReducedSize() {
+        val colors = listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW)
+        val source = BufferedImage(96, 64, BufferedImage.TYPE_INT_RGB)
+        val pen = source.createGraphics()
+        colors.forEachIndexed { i, color ->
+            pen.color = color
+            pen.fillRect(i % 2 * 48, i / 2 * 32, 48, 32)
+        }
+        pen.dispose()
+        val jpeg = ByteArrayOutputStream().also { ImageIO.write(source, "jpg", it) }.toByteArray()
+        // Expected source quadrant at each output corner, in reading order.
+        val orders = listOf("0123", "1032", "3210", "2301", "0213", "2031", "3120", "1302")
+        orders.forEachIndexed { index, order ->
+            val tagged = withOrientation(jpeg, index + 1)
+            for (edge in listOf(96, 48)) {
+                val ready = assertNotNull(prepareCanvasImage(tagged, edge))
+                val image = ImageIO.read(ByteArrayInputStream(ready.bytes))
+                val w = if (index < 4) edge else edge * 2 / 3
+                val h = if (index < 4) edge * 2 / 3 else edge
+                assertEquals(w to h, ready.width to ready.height)
+                assertEquals(w to h, image.width to image.height)
+                order.forEachIndexed { i, quadrant ->
+                    val pixel = image.getRGB(if (i % 2 == 0) 4 else w - 5, if (i < 2) 4 else h - 5)
+                    // Compare the high bit of each channel to tolerate JPEG rounding.
+                    assertEquals(colors[quadrant.digitToInt()].rgb and 0x808080, pixel and 0x808080, "EXIF ${index + 1}, corner $i")
+                }
+            }
+        }
+    }
+
+    private fun withOrientation(jpeg: ByteArray, orientation: Int): ByteArray {
+        // APP1 with one little-endian TIFF SHORT tag (0x0112).
+        val exif = byteArrayOf(
+            -1, -31, 0, 34, 69, 120, 105, 102, 0, 0, 73, 73, 42, 0, 8, 0, 0, 0,
+            1, 0, 18, 1, 3, 0, 1, 0, 0, 0, orientation.toByte(), 0, 0, 0, 0, 0, 0, 0,
+        )
+        return jpeg.copyOf(2) + exif + jpeg.copyOfRange(2, jpeg.size)
+    }
+
     private fun encoded(width: Int, height: Int, alpha: Boolean, format: String): ByteArray {
         val image = BufferedImage(width, height, if (alpha) BufferedImage.TYPE_INT_ARGB else BufferedImage.TYPE_INT_RGB)
         // Noise, as a photo is: flat colour would compress to nothing and prove nothing.
