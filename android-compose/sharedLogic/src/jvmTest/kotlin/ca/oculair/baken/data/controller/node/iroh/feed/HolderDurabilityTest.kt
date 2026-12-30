@@ -1,0 +1,81 @@
+package ca.oculair.baken.data.controller.node.iroh.feed
+
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.model.RequestId
+import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
+import ca.oculair.baken.data.node.core.CoreNodeId
+import ca.oculair.baken.data.node.joinwriter.turn.DiskHolderRecords
+import ca.oculair.baken.data.node.managed.routing.DispatchLedger
+import ca.oculair.baken.data.node.managed.routing.HolderRoute
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class HolderDurabilityTest : FeedJournalTestBase() {
+    private val key = HolderRecordKey(AgentId("agent"), ConversationId("chat"), 1u)
+    private val id = RequestId("message")
+    private val target = HolderRoute.Remote("shell", 1u, CoreNodeId("ab".repeat(32)))
+
+    @Test fun unavailableDestinationsNeverAuthorizeLoss() {
+        for (attempts in listOf(1, 5)) {
+            recordFailures(attempts)
+            ledgerFailures(attempts)
+            markerFailures(attempts)
+        }
+    }
+
+    private fun blocked(path: Path, attempts: Int, operation: () -> Unit) {
+        val backup = path.resolveSibling("backup")
+        if (Files.exists(path)) Files.move(path, backup)
+        Files.createDirectory(path)
+        repeat(attempts) { assertFailsWith<IOException> { operation() } }
+        Files.delete(path)
+        if (Files.exists(backup)) Files.move(backup, path)
+    }
+
+    private fun recordFailures(attempts: Int) {
+        val root = directory()
+        val path = root.resolve("records")
+        val source = DiskHolderRecords(path)
+        blocked(path, attempts) { source.begin(key, id) }
+        source.begin(key, id)
+        blocked(path, attempts) { source.append(key, id, "bad") }
+        val original = source.append(key, id, "bad")
+        blocked(path, attempts) { source.close(key, id, false) }
+        source.pendingKeys()
+        blocked(root.resolve("records.retries"), attempts) { source.retryOrRefuse(key) }
+        blocked(path, attempts) { source.quarantine(key, 1) }
+        assertEquals(original, DiskHolderRecords(path).after(key, 0, 1).single())
+        val archive = source.archive.list().single()
+        blocked(archive, attempts) { source.quarantine(key, 1) }
+        source.quarantine(key, 1)
+        assertEquals(original, source.archive.read(archive).single().record())
+        blocked(path, attempts) { source.acknowledged(key, 2) }
+        assertEquals(2, DiskHolderRecords(path).after(key, 0, 2).size)
+    }
+
+    private fun ledgerFailures(attempts: Int) {
+        val root = directory()
+        val ledger = DispatchLedger(root)
+        blocked(root.resolve("message.dispatch-pin"), attempts) { ledger.pin(id, target, 10) }
+        ledger.pin(id, target, 10)
+        blocked(root.resolve("dispatch.spent"), attempts) { ledger.finish(id) }
+        val recovered = DispatchLedger(root)
+        assertEquals(target, recovered.pending(id)?.target())
+        recovered.finish(id)
+        assertTrue(DispatchLedger(root).isSpent(id))
+    }
+
+    private fun markerFailures(attempts: Int) {
+        val root = directory()
+        val ops = FileOps(replaceChecked = { _, _ -> throw IOException("full") })
+        val sink = FeedJournalStore(root, FeedRetention(), ::nextClock, ops).holderRecordSink
+        repeat(attempts) { assertEquals(false, sink.notice(key.agent, "a".repeat(64), "tablet")) }
+        repeat(2) { assertTrue(start(root).holderRecordSink.notice(key.agent, "a".repeat(64), "tablet")) }
+    }
+}
