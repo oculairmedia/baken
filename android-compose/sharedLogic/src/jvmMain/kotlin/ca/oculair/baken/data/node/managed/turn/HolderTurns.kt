@@ -59,15 +59,21 @@ internal class HolderTurns(
         }
     }
 
+    private suspend fun permission(
+        peer: String, request: HolderTurnFrame.Request, current: suspend () -> Boolean,
+    ): HolderTurnResult.Refused? {
+        if (!current()) return refused("moving; not sent")
+        val key = ca.oculair.baken.data.node.carrier.turn.HolderRecordKey(request.agent, request.conversation, request.epoch)
+        return if (placements.grant(peer, key)) null else refused("server storage; not sent")
+    }
+
     private suspend fun exchange(
         link: HolderLink, request: HolderTurnFrame.Request, current: suspend () -> Boolean, accepted: () -> Unit,
     ): HolderTurnResult {
         var sending = false
         return try {
             link.turn { stream ->
-                if (!current()) return@turn refused("moving; not sent")
-                val key = ca.oculair.baken.data.node.carrier.turn.HolderRecordKey(request.agent, request.conversation, request.epoch)
-                if (!placements.grant(link.peer, key)) return@turn refused("server storage; not sent")
+                permission(link.peer, request, current)?.let { return@turn it }
                 sending = true
                 stream.writeHolderFrame(request)
                 stream.finish()

@@ -267,8 +267,7 @@ internal class DiskHolderRecords(
             val entries = readHistory(bytes)
             val damaged = mutableMapOf<HolderRecordKey, MutableSet<RequestId>>()
             var rewrite = false
-            for (entry in entries) {
-                val loss = applyEntry(entry) ?: continue
+            entries.asSequence().mapNotNull(::applyEntry).forEach { loss ->
                 archive.retain(loss.bytes)
                 if (!loss.retained) markOpenTurns(loss, damaged)
                 rewrite = true
@@ -292,9 +291,8 @@ internal class DiskHolderRecords(
             ca.oculair.baken.util.Telemetry.event("HolderRecords", "row.damaged", level = ca.oculair.baken.util.Telemetry.Level.WARN)
             val keys = loss.owner?.let { listOf(it) } ?: states.keys
             for (key in keys) {
-                val open = states[key]?.open ?: continue
-                val turn = loss.turn ?: open.keys.firstOrNull() ?: continue
-                if (turn in open) damaged.getOrPut(key) { mutableSetOf() }.add(turn)
+                val turn = states[key]?.affectedTurn(loss.turn) ?: continue
+                damaged.getOrPut(key) { mutableSetOf() }.add(turn)
             }
         }
 

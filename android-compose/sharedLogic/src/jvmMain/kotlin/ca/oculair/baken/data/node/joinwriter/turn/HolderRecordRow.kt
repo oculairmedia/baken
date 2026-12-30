@@ -109,9 +109,13 @@ internal class HolderRecordState(private val closedLimit: Int) {
         return room
     }
 
+    fun affectedTurn(id: RequestId?): RequestId? = (id ?: open.keys.firstOrNull())?.takeIf { it in open }
+
+    private fun historicalClosure(record: HolderRecord) = record is HolderRecord.Closed && record.seq <= watermark
+
     private fun restoreRecords(rows: List<HolderRecord>, turn: RequestId): Long? {
         val first = rows.first()
-        val historic = first is HolderRecord.Closed && first.seq <= watermark
+        val historic = historicalClosure(first)
         if (first.seq < next && !historic) return null
         if (turn in closed) return null
         if (!historic) next = first.seq
