@@ -12,6 +12,7 @@ import ca.oculair.baken.data.node.core.CoreSliceLaunch
 import ca.oculair.baken.data.node.core.device.DevicePins
 import ca.oculair.baken.data.node.core.forCoreEndpoint
 import ca.oculair.baken.data.node.core.policy.EmbeddedNodePolicy
+import ca.oculair.baken.data.controller.node.iroh.FilePairingInviteStore
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -63,8 +64,8 @@ public suspend fun runManagedHost(
         val runtime = TrialRuntime(scope, owner.handoff(), owner, settings.child, settings.entry, dir,
             stageManagedProfiles(spec.root, settings.child, settings.entry) { profileBindings = it },
             command = managedHostCommand(settings.child, settings.entry), hostOnly = true)
-        val pairing = IrohPairingService(FilePairedPeerStore(dir.resolve("peers.json").toPath()))
-        val join = ManagedJoinService(this, deviceCarrier)
+        val pairing = managedPairing(dir)
+        val join = ManagedJoinService(this, deviceCarrier, dir.toPath())
         lateinit var generation: ca.oculair.baken.data.node.core.device.GenerationHost
         runManagedNode(runtime, settings.library, pairing, settings, join, control = { running, ticket ->
             val handle = running.startedHandle()
@@ -135,3 +136,8 @@ internal suspend fun awaitManagedIdentity(
         addresses
     }
 }
+
+internal fun managedPairing(dir: File) = IrohPairingService(
+    FilePairedPeerStore(dir.resolve("peers.json").toPath()),
+    FilePairingInviteStore(dir.resolve("peers.json.invites.json").toPath()),
+)

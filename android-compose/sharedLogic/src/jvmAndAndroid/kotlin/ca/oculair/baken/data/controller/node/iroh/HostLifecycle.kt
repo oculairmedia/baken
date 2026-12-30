@@ -1,7 +1,10 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
 import ca.oculair.baken.data.controller.AppServerController
-import ca.oculair.baken.data.controller.AppServerControllerState
+import ca.oculair.baken.data.controller.node.iroh.lifecycle.ConnectionGeneration
+import ca.oculair.baken.data.controller.node.iroh.holder.HolderPlayback
+import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
@@ -26,8 +29,41 @@ import kotlinx.serialization.json.JsonObject
 internal class HostLifecycle(
     private val scope: CoroutineScope,
     private val writes: ObserverWriteQueue,
+    private val heldAway: suspend (AppServerRuntimeScope) -> Boolean = { false },
+    openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn> = { emptyList() },
     private val initiators: (AppServerRuntimeScope) -> List<NodeTurn> = { emptyList() },
 ) {
+    private val playback = HolderPlayback(
+        openHolders,
+        releaseLocal = { key ->
+            syncing.remove(key)?.cancel()
+            leases.remove(key)
+            awaitingEnd.remove(key)
+        },
+        running = { key, turn -> publish(key, turn.running()) },
+        ended = { key, turn, end ->
+            publish(key, turn.ended(key, end))
+            state[key] = IDLE
+        },
+    )
+
+    suspend fun holderAccepted(
+        input: AppServerCommand.Input,
+        endOf: (AppServerRuntimeScope, String) -> Boolean?,
+        enqueueReply: () -> Unit,
+    ) = lock.withLock {
+        playback.accept(input.runtime.copy(actingUserId = null), input.holderLifecycleTurn(), endOf, enqueueReply)
+    }
+
+    suspend fun holderChanged(key: AppServerRuntimeScope, endOf: (AppServerRuntimeScope, String) -> Boolean?) {
+        lock.withLock { playback.settle(key, endOf) }
+    }
+
+    suspend fun localInput(runtime: AppServerRuntimeScope) {
+        val key = runtime.copy(actingUserId = null)
+        lock.withLock { if (playback.remove(key)) invalidate(key) }
+    }
+
     private val lock = Mutex()
     private val state = mutableMapOf<AppServerRuntimeScope, JsonObject>()
     private val tails = mutableMapOf<AppServerRuntimeScope, ArrayDeque<HeldLifecycleFrame>>()
@@ -39,9 +75,7 @@ internal class HostLifecycle(
     private val awaitingEnd = mutableMapOf<AppServerRuntimeScope, LifecycleLease>()
     private val syncing = mutableMapOf<AppServerRuntimeScope, CompletableDeferred<Unit>>()
     private val retry = mutableSetOf<AppServerRuntimeScope>()
-    private var disconnected = false
-    private var failedGeneration = Long.MIN_VALUE
-    private var generation: Long? = null
+    private val connection = ConnectionGeneration()
     var requestSync: (suspend (AppServerRuntimeScope) -> Unit)? = null
     val refresh: suspend (AppServerRuntimeScope) -> Boolean = { key ->
         lock.withLock {
@@ -54,14 +88,7 @@ internal class HostLifecycle(
     fun connect(source: AppServerController) {
         requestSync = { check(source.sync(it).success) }
         scope.launch {
-            source.state.collect { status ->
-                lock.withLock {
-                    if (status == AppServerControllerState.Connected) {
-                        disconnected = false
-                        refreshFollowed()
-                    } else resetDisconnected((status as? AppServerControllerState.Disconnected)?.failedGeneration)
-                }
-            }
+            source.followHostConnection(lock, connection, onConnected = { refreshFollowed() }, onFailed = { reset(false) })
         }
     }
 
@@ -71,7 +98,10 @@ internal class HostLifecycle(
         val agent = owner(conversation)
         return lock.withLock {
             val joined = install()
-            if (joined == true && !replay(conversation, viewer, agent)) {
+            val replayed = joined == true && state.replayLifecycle(
+                conversation, viewer, agent, heldAway, { playback.restore(it)?.running() ?: IDLE }, send, ::sync,
+            )
+            if (joined == true && !replayed) {
                 // A null agent_id is an invalidation, never an upstream request or a guessed owner.
                 send(viewer, AppServerRuntimeScope(AppServerRuntimeScope.AGENT_FREE, conversation.value), UNKNOWN)
                 scope.launch {
@@ -85,23 +115,15 @@ internal class HostLifecycle(
         }
     }
 
-    private fun replay(conversation: ConversationId, viewer: ViewerHandle, agent: String?): Boolean {
-        val key = agent?.let { AppServerRuntimeScope(it, conversation.value) }
-            ?: state.keys.singleOrNull { it.conversationId == conversation.value } ?: return false
-        val fields = state.getOrPut(key) { UNKNOWN }
-        send(viewer, key, fields)
-        if (fields == UNKNOWN) sync(key)
-        return true
-    }
-
     suspend fun apply(
         key: AppServerRuntimeScope,
         received: AppServerReceivedFrame,
         target: TurnFanoutDelivery,
         accepted: (AppServerTurnId?) -> Unit = {},
     ): Boolean = lock.withLock {
-        if (!advance(received.connectionGeneration)) return@withLock false
+        if (!connection.advance(received.connectionGeneration) { reset(true) }) return@withLock false
         delivery = target
+        if (heldAway(key)) return@withLock !received.frame.isLifecycle()
         val frame = received.frame
         if (frame !is AppServerInboundFrame.UpdateLoopStatus && retry.remove(key)) sync(key)
         // Insert journal events into the very same FIFO as the viewer lifecycle. Capture
@@ -130,39 +152,23 @@ internal class HostLifecycle(
         return lock.holdLifecycle(key, holders, tails) { lifecycleHolder(knownTurn(key), input) }
     }
 
-    private suspend fun advance(next: Long?): Boolean {
-        if (next == null) return !disconnected
-        val previous = generation
-        if (!next.followsGeneration(previous, failedGeneration)) return false
-        disconnected = false
-        generation = next
-        if (advancesWithoutDisconnect(reconnecting, previous, next)) reset(true)
-        reconnecting = false
-        return true
-    }
-
-    private var reconnecting = false
-    suspend fun disconnected() = lock.withLock { resetDisconnected(generation) }
-
-    private suspend fun resetDisconnected(failed: Long?) {
-        if (failed != null) failedGeneration = maxOf(failedGeneration, failed)
-        if (failed == null || (generation ?: failed) <= failed) reset(false)
+    suspend fun disconnected() = lock.withLock {
+        if (connection.failed()) reset(false)
     }
 
     private suspend fun reset(refresh: Boolean) {
         // Drain accepted work before invalidating the state it published.
-        disconnected = true
+        connection.disconnected = true
         wave.cancel()
         holders.keys.toList().forEach { tails.drainHeld(it, holders) }
-        disconnected = !refresh
-        reconnecting = !refresh
+        connection.disconnected = !refresh
         wave = SupervisorJob(scope.coroutineContext[Job])
         leases.clear()
         awaitingEnd.clear()
         syncing.values.forEach { it.cancel() }
         syncing.clear()
         retry.clear()
-        state.keys.toList().forEach { publish(it, UNKNOWN) }
+        state.keys.filterNot { heldAway(it) }.forEach { publish(it, UNKNOWN) }
         if (refresh) refreshFollowed()
     }
 
@@ -230,9 +236,10 @@ internal class HostLifecycle(
         sync(key)
     }
 
-    private fun sync(key: AppServerRuntimeScope) {
+    private suspend fun sync(key: AppServerRuntimeScope) {
         val source = requestSync ?: return
-        if (key in syncing || disconnected) return
+        if (key in syncing || connection.disconnected) return
+        if (heldAway(key)) return
         val answer = CompletableDeferred<Unit>()
         syncing[key] = answer
         scope.launch(wave) {
@@ -267,6 +274,3 @@ internal class HostLifecycle(
         (viewers - owners).forEach { writes.lifecycleFrame(it, key, fields, delivery) }
     }
 }
-
-private fun advancesWithoutDisconnect(reconnecting: Boolean, previous: Long?, next: Long): Boolean =
-    !reconnecting && previous != null && next > previous

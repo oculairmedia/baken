@@ -5,6 +5,10 @@ import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal sealed interface JoinedTurnAdmission {
@@ -23,6 +27,8 @@ internal fun HolderTurnFrame.Request.refuse(reason: String) =
 internal class JoinedTurnExecutor(
     private val reserve: (HolderTurnFrame.Request) -> JoinedTurnAdmission,
     private val release: (AgentId) -> Unit,
+    private val ownerScope: CoroutineScope? = null,
+    private val lifetime: Job? = null,
 ) : HolderExecutor {
     override suspend fun execute(request: HolderTurnFrame.Request, emit: suspend (HolderTurnFrame) -> Unit) {
         when (val admission = reserve(request)) {
@@ -30,6 +36,37 @@ internal class JoinedTurnExecutor(
             is JoinedTurnAdmission.Rejected -> emit(admission.frame)
             is JoinedTurnAdmission.Reserved -> executeReserved(request, admission, emit)
         }
+    }
+
+    override suspend fun submit(request: HolderTurnFrame.Request): HolderTurnFrame {
+        val owner = ownerScope ?: return HolderTurnFrame.Refused(request.id, "runtime unavailable")
+        val job = lifetime ?: return HolderTurnFrame.Refused(request.id, "runtime unavailable")
+        return when (val admission = reserve(request)) {
+        is JoinedTurnAdmission.Rejected -> when (val frame = admission.frame) {
+            is HolderTurnFrame.Completed -> HolderTurnFrame.Accepted(request.id)
+            is HolderTurnFrame.Failed -> HolderTurnFrame.Refused(request.id, frame.reason)
+            else -> frame
+        }
+        is JoinedTurnAdmission.Replay -> admission.frames.first()
+        is JoinedTurnAdmission.Reserved -> submitReserved(request, admission, owner, job)
+        }
+    }
+
+    private suspend fun submitReserved(
+        request: HolderTurnFrame.Request, admission: JoinedTurnAdmission.Reserved, owner: CoroutineScope, job: Job,
+    ): HolderTurnFrame {
+        val reply = CompletableDeferred<HolderTurnFrame>()
+        val work = owner.launch(job + Dispatchers.IO) {
+            executeReserved(request, admission) { frame ->
+                when (frame) {
+                    is HolderTurnFrame.Accepted -> reply.complete(frame)
+                    is HolderTurnFrame.Failed -> reply.complete(HolderTurnFrame.Refused(frame.id, frame.reason))
+                    else -> Unit
+                }
+            }
+        }
+        work.invokeOnCompletion { reply.complete(HolderTurnFrame.Refused(request.id, "runtime unavailable")) }
+        return reply.await()
     }
 
     private suspend fun executeReserved(
@@ -51,13 +88,17 @@ internal class JoinedTurnExecutor(
         emit: suspend (HolderTurnFrame) -> Unit,
     ) {
         var linkLost = false
-        val frames = admission.run(request) {
-            admission.accepted()
-            // A cancelled stream is not cancellation of the admitted turn.
-            runCatching { emit(HolderTurnFrame.Accepted(request.id)) }.onFailure { failure ->
-                if (failure !is Exception) throw failure
-                linkLost = true
+        val frames = try {
+            admission.run(request) {
+                admission.accepted()
+                // A cancelled stream is not cancellation of the admitted turn.
+                runCatching { emit(HolderTurnFrame.Accepted(request.id)) }.onFailure { failure ->
+                    if (failure !is Exception) throw failure
+                    linkLost = true
+                }
             }
+        } catch (_: java.io.IOException) {
+            request.failed("holder history unavailable")
         }
         val terminal = store(admission.journal, frames)
         if (linkLost) return

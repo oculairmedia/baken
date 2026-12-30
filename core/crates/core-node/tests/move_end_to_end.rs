@@ -33,6 +33,7 @@ use serde_json::Value;
 /// turn is in flight ([`FakeHost::begin_turn`]) `quiesce` waits for it to finish, up to its timeout.
 #[derive(Default)]
 struct FakeHost {
+    extra_patch: bool,
     late_write: Mutex<Option<PathBuf>>,
     calls: Mutex<Vec<String>>,
     specs: Mutex<Vec<AgentRuntime>>,
@@ -124,7 +125,15 @@ impl RuntimeHost for FakeHost {
     fn info(&self) -> RuntimeInfo {
         RuntimeInfo {
             letta_code_version: Some("0.34.70".into()),
-            patch_ids: Some(vec!["lcp-memory-lf".into(), "lcp-model-profile".into()]),
+            patch_ids: Some(if self.extra_patch {
+                vec![
+                    "lcp-memory-lf".into(),
+                    "lcp-model-profile".into(),
+                    "lcp-new".into(),
+                ]
+            } else {
+                vec!["lcp-memory-lf".into(), "lcp-model-profile".into()]
+            }),
             patch_ids_sha256: None,
             patches_from_file: false,
             patches_applied: Some((2, 0)),
@@ -327,7 +336,10 @@ async fn start_node_with_store<S: Store + 'static>(
     config.tick = Duration::from_millis(100);
     config.app_version = "0.0.0-test".into();
     let id = key(n).node_id();
-    let host = Arc::new(FakeHost::default());
+    let host = Arc::new(FakeHost {
+        extra_patch: backend.join("../extra-patch").exists(),
+        ..FakeHost::default()
+    });
     let carrier = Arc::new(network.carrier(VerifiedPeer::Node(id)));
     let node = Node::start(
         config,

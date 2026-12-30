@@ -73,7 +73,11 @@ fun QuickQueryPanel(sources: UnifiedSearchSources, ambientContext: String?, acti
     var query by remember { mutableStateOf("") }
     var includeContext by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf(MessageSearchSelection()) }
-    val sections = rememberPaletteSections(sources, query, QuickQueryRecent, message)
+    val results = rememberPaletteResults(sources, query, QuickQueryRecent, message)
+    val open: (LettaSearchRow) -> Unit = { row ->
+        ca.oculair.baken.ui.shell.header.UnifiedShellSearch.hitOf(row)?.let(actions.onOpen)
+        actions.onClose()
+    }
     val chips = messageSearchChipRows(sources.messageCapabilities, message) { message = it }
     val kept = ambientContext.takeIf { includeContext }
     val submit = {
@@ -90,7 +94,7 @@ fun QuickQueryPanel(sources: UnifiedSearchSources, ambientContext: String?, acti
         CompositionLocalProvider(LocalPickerPromptSpellcheck provides true) {
             LettaPickerContent(
                 spec = LettaPickerSpec(
-                    sections = sections,
+                    sections = results.sections,
                     query = query,
                     mode = PickMode.Command,
                     filterLocally = false,
@@ -99,12 +103,11 @@ fun QuickQueryPanel(sources: UnifiedSearchSources, ambientContext: String?, acti
                 ),
                 callbacks = PickerCallbacks(
                     onQuery = { query = it },
-                    onPick = { picked ->
-                        picked.hit()?.let(actions.onOpen)
-                        actions.onClose()
-                    },
+                    onPick = { picked -> if (results.pending == null) open(picked.value) },
                     onDismiss = actions.onClose,
-                    onKey = { event, highlighted -> handleQuickQueryKey(event, highlighted, submit) },
+                    onKey = { event, highlighted ->
+                        (!event.isCtrlPressed && results.deferEnter(event, open)) || handleQuickQueryKey(event, highlighted, submit)
+                    },
                 ),
                 slots = PickerSlots(
                     leading = { PaletteRowLeading(it.value) },
@@ -132,7 +135,7 @@ private fun handleQuickQueryKey(event: KeyEvent, highlighted: PickerItem<LettaSe
 
 private fun KeyEvent.isEnterDown(): Boolean = type == KeyEventType.KeyDown && key in ENTER_KEYS
 
-private val ENTER_KEYS = setOf(Key.Enter, Key.NumPadEnter)
+internal val ENTER_KEYS = setOf(Key.Enter, Key.NumPadEnter)
 
 @Composable
 private fun QuickQueryFooter() {

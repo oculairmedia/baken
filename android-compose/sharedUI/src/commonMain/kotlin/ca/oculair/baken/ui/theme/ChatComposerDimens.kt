@@ -3,8 +3,7 @@ package ca.oculair.baken.ui.theme
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ca.oculair.baken.ui.theme.shape.SQUIRCLE_SMOOTHING
-import ca.oculair.baken.ui.theme.shape.SquircleShape
+import ca.oculair.baken.ui.theme.shape.EvenCornerShape
 import ca.oculair.baken.ui.theme.shape.nestedCorner
 
 /**
@@ -66,11 +65,11 @@ internal object TouchComposerDimens {
     val corner: Dp = 28.dp
 
     /**
-     * How far the bar's rounded top reaches above its straight sides, the ease into the corner included. What is
+     * How far the bar's rounded top reaches above its straight sides, with some room to spare. What is
      * behind the bar (the page, or the canvas on the canvas page) runs on under this band, so the
      * corners show it.
      */
-    val cornerReach: Dp = corner * (1f + SQUIRCLE_SMOOTHING)
+    val cornerReach: Dp = corner * CORNER_REACH
 
     /** A hair of tonal lift once engaged. */
     val engagedElevation: Dp = LettaDimens.Space.hair
@@ -93,8 +92,8 @@ internal object TouchComposerDimens {
     private const val GLYPH_INK = 11f / 12f
 
     /** A control's corners follow the bar's: what is seen of it, and its whole target. */
-    val controlShape: Shape = SquircleShape(nestedCorner(corner, controlInset))
-    val targetShape: Shape = SquircleShape(nestedCorner(corner, barPadding))
+    val controlShape: Shape = EvenCornerShape(nestedCorner(corner, controlInset))
+    val targetShape: Shape = EvenCornerShape(nestedCorner(corner, barPadding))
 
     val horizontalPadding: Dp = LettaSpacingTokens.SM.dp
     val itemSpacing: Dp = LettaSpacingTokens.XS.dp
@@ -123,3 +122,6 @@ internal object TouchComposerDimens {
     val sheetItemPressedElevation: Dp = LettaElevationTokens.ACTION_SHEET_ITEM_PRESSED.dp
     val sheetItemPressedCorner: Dp = LettaShapeTokens.LIST_RADIUS.dp
 }
+
+/** The page runs on under the bar for this many corner radii, so no gap shows beside the curve. */
+private const val CORNER_REACH = 1.6f

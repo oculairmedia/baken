@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.runtime.admitsParentStreamDelta
 
 import ca.oculair.baken.util.attr
@@ -515,21 +516,8 @@ internal class ConversationTurnFanout(
         text: String,
         contentParts: JsonElement?,
     ) {
-        val content: JsonElement = contentParts ?: JsonPrimitive(text)
         identity?.noteUser(clientMessageId)
-        val delta = buildJsonObject {
-            put("message_type", "user_message")
-            // Stable, idempotent server id keyed on the sender otid.
-            put("id", "cm-user-$clientMessageId")
-            // Same otid as the initiator's optimistic Local row => collapse.
-            put("otid", clientMessageId)
-            // Stable seq_id so the reducer treats a re-delivery of this SAME
-            // frame as a snapshot (EQUAL branch), never an append — otherwise
-            // replaying "hello" would concatenate to "hellohello". A user echo
-            // is a single, complete snapshot, so a constant seq is correct.
-            put("seq_id", USER_ECHO_SEQ_ID)
-            put("content", content)
-        }
+        val delta = journalUserEchoDelta(RequestId(clientMessageId), contentParts ?: JsonPrimitive(text))
         val stamped = synthesizedIdentity.stampDelta(delta)
         // The feed is the sole row source of its viewers, so the prompt belongs in the journal too. That is not parking:
         // the initiator's redial replay skips it (FeedJournalStore.replayForInitiator).
@@ -768,11 +756,19 @@ internal class ConversationTurnFanout(
         // append (see [broadcastUserEcho]). Zero cannot collide with an assistant
         // row (distinct serverId + message_type), so the reducer never conflates
         // the two.
-        const val USER_ECHO_SEQ_ID = 0
 
         // eaczz.6: bound one OBSERVER write so a wedged QUIC stream cannot stall
         // the fanout. Generous enough for a healthy remote peer's writeAll to
         // complete; a peer that exceeds it is treated as dead and de-registered.
         // The INITIATOR is never subject to this — it must get every frame.
     }
+}
+
+internal fun journalUserEchoDelta(clientMessageId: RequestId, content: JsonElement): JsonObject = buildJsonObject {
+    put("message_type", "user_message")
+    put("id", "cm-user-${clientMessageId.value}")
+    put("otid", clientMessageId.value)
+    // A complete snapshot, including when this same input is replayed.
+    put("seq_id", 0)
+    put("content", content)
 }

@@ -110,7 +110,7 @@ internal object PluginPackages {
         val payload = when (val runtime = manifest.runtime) {
             is PluginRuntime.Jvm -> PluginPayload.Jar(runtime.jar)
             is PluginRuntime.Process -> PluginPayload.ProcessFiles(paths.filterNot(::isManifestOrPage).sorted())
-            is PluginRuntime.Service -> PluginPayload.None
+            null, is PluginRuntime.Service -> PluginPayload.None
         }
         return PluginPackageLayout(payload, manifest.pages.mapValues { (_, page) -> page.html })
     }
@@ -120,7 +120,7 @@ internal object PluginPackages {
         return pages + when (val runtime = manifest.runtime) {
             is PluginRuntime.Jvm -> listOfNotNull(missing(runtime.jar).takeIf { runtime.jar !in paths })
             is PluginRuntime.Process -> processProblems(runtime, paths)
-            is PluginRuntime.Service -> paths.filterNot(::isManifestOrPage).map {
+            null, is PluginRuntime.Service -> paths.filterNot(::isManifestOrPage).map {
                 PluginPackageProblem(PluginPackageProblemCode.UNEXPECTED_FILE, "a service package carries only its manifest and pages", it)
             }
         }

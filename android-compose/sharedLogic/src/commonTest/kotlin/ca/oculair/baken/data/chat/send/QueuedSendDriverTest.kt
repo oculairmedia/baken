@@ -531,12 +531,12 @@ class QueuedSendDriverTest {
     }
 
     @Test
-    fun queuedMoveWaitsForVerificationBeforeDispatchingLaterMessages() = runTest {
+    fun queuedMoveWaitsForPickerConfirmationBeforeDispatchingLaterMessages() = runTest {
         val rig = rig(busy = true)
-        val attached = CompletableDeferred<Unit>()
+        val confirmed = CompletableDeferred<Unit>()
         val order = mutableListOf<String>()
         rig.enqueue("before")
-        rig.driver.move(CONV, move { order += "move"; attached.await(); order += "verified"; null })
+        rig.driver.move(CONV, move { order += "move"; confirmed.await(); order += "confirmed"; null })
         rig.enqueue("after")
         assertTrue(order.isEmpty())
         rig.finishTurn()
@@ -544,9 +544,9 @@ class QueuedSendDriverTest {
         rig.finishTurn()
         assertEquals(listOf("move"), order)
         assertEquals(listOf("before"), rig.turns.dispatched)
-        attached.complete(Unit)
+        confirmed.complete(Unit)
         runCurrent()
-        assertEquals(listOf("move", "verified"), order)
+        assertEquals(listOf("move", "confirmed"), order)
         assertEquals(listOf("before", "after"), rig.turns.dispatched)
     }
 

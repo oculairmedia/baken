@@ -18,6 +18,7 @@ import ca.oculair.baken.data.node.carrier.device.DeviceCarrier
 import ca.oculair.baken.data.node.carrier.device.DeviceDial
 import ca.oculair.baken.data.node.carrier.device.DeviceProtocol
 import ca.oculair.baken.data.node.carrier.device.DeviceProtocols
+import ca.oculair.baken.data.node.carrier.device.HOLDER_RECORDS
 import ca.oculair.baken.data.node.carrier.device.HOLDER_TURNS
 import ca.oculair.baken.data.node.carrier.device.HolderLink
 import ca.oculair.baken.data.node.carrier.withinDeviceJoinAttempt
@@ -426,6 +427,9 @@ private class IrohHolderLink(private val connection: Connection, private val ope
     override suspend fun <T> turn(exchange: suspend (DeviceJoinChannel) -> T): T =
         withStream(HOLDER_TURNS, opensStream, exchange)
 
+
+    override suspend fun <T> records(exchange: suspend (DeviceJoinChannel) -> T): T =
+        withStream(HOLDER_RECORDS, !opensStream, exchange)
 
     private suspend fun <T> withStream(
         protocol: String, opens: Boolean, exchange: suspend (DeviceJoinChannel) -> T,

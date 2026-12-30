@@ -11,23 +11,27 @@ import ca.oculair.baken.data.transport.appserver.AppServerTurnBoundary
 import kotlinx.serialization.json.JsonObject
 
 internal suspend fun collectJoinedTurn(
-    request: HolderTurnFrame.Request,
     inbox: JoinedTurnInbox,
     accepted: suspend () -> Unit,
     redact: (String) -> String,
+    recording: JoinedRecordTurn,
 ): List<HolderTurnFrame> {
+    val request = recording.request
     var acknowledged = false
     val answer = JoinedTurnAnswer(request)
     while (true) {
-        val received = inbox.next().getOrNull() ?: return request.failed("child connection lost")
+        val next = inbox.nextRecorded(recording)
+        val received = next.getOrNull() ?: return request.failed("child connection lost")
         val frame = received.frame
         if (frame is AppServerInboundFrame.InputAccepted && frame.requestId == request.id.value) {
             if (!frame.accepted) return request.failed("child refused input")
             if (!acknowledged) {
+                recording.accepted()
                 accepted()
             }
             acknowledged = true
         } else {
+            recording.observe(received)
             answer.observe(frame)
         }
         if (acknowledged) answer.result(redact)?.let { return it }

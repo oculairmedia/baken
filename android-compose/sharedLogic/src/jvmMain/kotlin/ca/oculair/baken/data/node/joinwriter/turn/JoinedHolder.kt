@@ -1,21 +1,23 @@
 package ca.oculair.baken.data.node.joinwriter.turn
 
-import ca.oculair.baken.data.node.carrier.device.DeviceCarrier
-import ca.oculair.baken.data.node.carrier.device.DeviceDial
-import ca.oculair.baken.data.node.carrier.device.DeviceProtocol
-import ca.oculair.baken.data.node.carrier.device.DeviceProtocols
-import ca.oculair.baken.data.node.core.device.JoiningDevice
 import ca.oculair.baken.data.node.carrier.HolderTurnFrame
 import ca.oculair.baken.data.node.carrier.device.HolderLink
+import ca.oculair.baken.data.node.carrier.device.DeviceProtocols
+import ca.oculair.baken.data.node.carrier.device.DeviceProtocol
+import ca.oculair.baken.data.node.carrier.device.DeviceDial
+import ca.oculair.baken.data.node.carrier.device.DeviceCarrier
 import ca.oculair.baken.data.node.carrier.readHolderFrame
 import ca.oculair.baken.data.node.carrier.writeHolderFrame
 import ca.oculair.baken.data.node.carrier.DeviceJoinChannel
+import ca.oculair.baken.data.node.core.device.JoiningDevice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import ca.oculair.baken.data.node.carrier.HOLDER_RECORD_FRAME_BYTES
+import ca.oculair.baken.data.node.carrier.turn.HolderRecordExchange
 
 internal fun interface JoinedDial {
     suspend fun connect(protocol: String, exchange: suspend (DeviceJoinChannel) -> String): String
@@ -27,6 +29,7 @@ internal fun interface JoinedDial {
 
 internal fun interface HolderExecutor {
     suspend fun execute(request: HolderTurnFrame.Request, emit: suspend (HolderTurnFrame) -> Unit)
+    suspend fun submit(request: HolderTurnFrame.Request): HolderTurnFrame = HolderTurnFrame.Refused(request.id, "chat unavailable")
 }
 
 internal fun deferredHolderExecutor(current: () -> HolderExecutor?): HolderExecutor = object : HolderExecutor {
@@ -36,7 +39,8 @@ internal fun deferredHolderExecutor(current: () -> HolderExecutor?): HolderExecu
         else executor.execute(request, emit)
     }
 
-
+    override suspend fun submit(request: HolderTurnFrame.Request) =
+        current()?.submit(request) ?: HolderTurnFrame.Refused(request.id, "runtime unavailable")
 }
 
 internal class JoinedProtocols<E, C>(
@@ -52,6 +56,7 @@ internal class JoinedProtocols<E, C>(
 internal fun joinedDeviceDial(
     carrier: DeviceCarrier<*>,
     device: JoiningDevice, ticket: String, shell: String, executor: HolderExecutor, active: () -> Boolean,
+    records: DiskHolderRecords,
 ): JoinedDial =
     object : JoinedDial {
         override suspend fun connect(protocol: String, exchange: suspend (DeviceJoinChannel) -> String): String =
@@ -65,7 +70,7 @@ internal fun joinedDeviceDial(
                 return carrier.dial(DeviceDial(key, ticket)) { endpoint ->
                     val protocols = JoinedProtocols<DeviceProtocols, DeviceJoinChannel>(
                         join = { bound, alpn, use -> bound.join(DeviceProtocol(alpn), use) },
-                        holder = { bound -> runJoinedHolder(shell, executor, active) { bound.holder(it) } },
+                        holder = { bound -> runJoinedHolder(shell, executor, active, records) { bound.holder(it) } },
                     )
                     protocols.connect(protocol, { use -> use(endpoint) }, exchange)
                 }
@@ -75,15 +80,28 @@ internal fun joinedDeviceDial(
         }
     }
 
+private fun reconnectDelay(start: kotlin.time.TimeMark, previous: Long) =
+    if (start.elapsedNow().inWholeSeconds >= 30) 250L else previous
+
 internal suspend fun runJoinedHolder(
     shell: String, executor: HolderExecutor, active: () -> Boolean,
+    records: DiskHolderRecords? = null,
     dial: suspend (suspend (HolderLink) -> Unit) -> Unit,
 ) {
     var backoff = 250L
     while (active()) {
         currentCoroutineContext().ensureActive()
         try {
-            dial { link -> if (link.peer == shell && active()) serveJoinedHolder(link, executor) }
+            dial { link ->
+                if (link.peer == shell && active()) {
+                    val connected = kotlin.time.TimeSource.Monotonic.markNow()
+                    try {
+                        serveWithRecords(link, executor, records)
+                    } finally {
+                        backoff = reconnectDelay(connected, backoff)
+                    }
+                }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -105,12 +123,9 @@ internal suspend fun serveJoinedHolder(link: HolderLink, executor: HolderExecuto
                     val request = stream.readHolderFrame() as? HolderTurnFrame.Request ?: error("expected holder request")
                     check(stream.readHolderFrame() == null)
                     ready.complete(Unit)
-                    if (request.clientMessageId == null) {
-                        executor.execute(request, stream::writeHolderFrame)
-                        stream.finish()
-                    } else {
-                        executor.acknowledgeChat(request, stream)
-                    }
+                    if (request.clientMessageId == null) executor.execute(request, stream::writeHolderFrame)
+                    else stream.writeHolderFrame(executor.submit(request))
+                    stream.finish()
                 }
             } finally {
                 ready.complete(Unit)
@@ -120,13 +135,17 @@ internal suspend fun serveJoinedHolder(link: HolderLink, executor: HolderExecuto
     }
 }
 
-private suspend fun HolderExecutor.acknowledgeChat(request: HolderTurnFrame.Request, stream: DeviceJoinChannel) {
-    var sent = false
-    execute(request) { frame ->
-        if (!sent) {
-            sent = true
-            stream.writeHolderFrame(frame)
-            stream.finish()
+private suspend fun serveWithRecords(link: HolderLink, executor: HolderExecutor, records: DiskHolderRecords?) = coroutineScope {
+    records?.let { source ->
+        launch {
+            link.records { stream ->
+                val exchange = HolderRecordExchange(
+                    { stream.readFrame(HOLDER_RECORD_FRAME_BYTES) },
+                    { stream.writeFrame(it, HOLDER_RECORD_FRAME_BYTES) },
+                )
+                sendPendingHolderRecords(source, exchange::notice, exchange::exchange)
+            }
         }
     }
+    serveJoinedHolder(link, executor)
 }

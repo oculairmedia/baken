@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh.feed
 
+import ca.oculair.baken.data.controller.node.iroh.AtomicJsonFile
 import ca.oculair.baken.data.controller.node.iroh.IrohSecretKeyStores
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
@@ -24,6 +25,12 @@ internal class FileOps(
     val writeOwnerOnly: (Path, String) -> Unit = IrohSecretKeyStores::writeOwnerOnly,
     val append: (Path, ByteArray) -> Unit = { file, bytes -> Files.write(file, bytes, StandardOpenOption.APPEND) },
     val syncParentOf: (Path) -> Unit = IrohSecretKeyStores::syncParentDirectory,
+    val replaceChecked: (Path, String) -> Unit = { path, text ->
+        IrohSecretKeyStores.writeOwnerOnly(path, text, requireAtomicMove = true)
+    },
+    val syncChecked: (Path) -> Unit = { file ->
+        if (AtomicJsonFile.directorySyncSupported) AtomicJsonFile.syncDirectory(file.toAbsolutePath().parent)
+    },
     val delete: (Path) -> Unit = { file -> Files.deleteIfExists(file) },
 )
 
@@ -35,10 +42,10 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
         private set
 
     init {
-        diskBytes = root?.let { dir -> FeedDirectory.journalFiles(dir).fold(NO_BYTES) { total, file -> total + sizeOf(file) } } ?: NO_BYTES
+        diskBytes = root?.let { dir -> feedJournalFiles(dir).fold(NO_BYTES) { total, file -> total + sizeOf(file) } } ?: NO_BYTES
     }
 
-    fun fileFor(key: JournalKey): Path? = root?.resolve(FeedDirectory.fileName(key))
+    fun fileFor(key: JournalKey): Path? = root?.resolve(feedFileName(key))
 
     /**
      * The log in [key]'s file; null when there is no file, or it did not decode (it is deleted, the conversation starts over),
@@ -78,7 +85,7 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
         }
         try {
             // A journal holds conversation text: a new file is created readable by the host's user alone, appends keep that.
-            if (header.isNotEmpty()) createJournal(file, header + body) else ops.append(file, body)
+            if (header.isNotEmpty()) createJournal(ops, file, header + body) else ops.append(file, body)
             val written = ByteCount((header.size + body.size).toLong())
             log.fileBytes += written
             diskBytes += written
@@ -90,12 +97,6 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
         }
     }
 
-    /** Creates [file] owner-only with [bytes]; its directory entry is forced to storage too. */
-    private fun createJournal(file: Path, bytes: ByteArray) {
-        ops.writeOwnerOnly(file, String(bytes, Charsets.UTF_8))
-        ops.syncParentOf(file)
-    }
-
     /** A write failed: the log goes memory-only, and the disk total is corrected by whatever part of an append did land. */
     private fun failedWrite(log: FeedLog, file: Path, failure: Exception) {
         degrade(log, failure)
@@ -105,13 +106,69 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
         log.fileBytes = actual
     }
 
+    val checkedImports = CheckedImports()
+
+    internal inner class CheckedImports {
+        fun commitImport(live: FeedLog, staged: FeedLog) {
+            val file = live.file ?: throw IOException("journal unavailable")
+            if (canAppendImport(live, staged)) {
+                appendImport(live, staged, file)
+                return
+            }
+            val text = FeedLogCodec.snapshot(staged)
+            ops.replaceChecked(file, text)
+            staged.publishTo(live)
+            settleAfterRewrite(live, ByteCount(text.toByteArray(Charsets.UTF_8).size.toLong()))
+        }
+
+        private fun canAppendImport(live: FeedLog, staged: FeedLog): Boolean {
+            if (live.holderMarks.isEmpty() || live.baseSeq != staged.baseSeq) return false
+            if (!staged.holderMarks.keys.containsAll(live.holderMarks.keys)) return false
+            return live.fileBytes < staged.bytes + IMPORT_SLACK
+        }
+
+        fun commitTail(live: FeedLog, staged: FeedLog) {
+            val file = live.file ?: throw IOException("journal unavailable")
+            appendImport(live, staged, file, sparse = true)
+        }
+
+        private fun appendImport(live: FeedLog, staged: FeedLog, file: Path, sparse: Boolean = false) {
+            val bytes = (holderBatchLine(live, staged) + "\n").toByteArray(Charsets.UTF_8)
+            try {
+                ops.append(file, bytes)
+                FileChannel.open(file, StandardOpenOption.WRITE).use { it.force(true) }
+            } catch (failure: IOException) {
+                try {
+                    FileChannel.open(file, StandardOpenOption.WRITE).use { it.truncate(live.fileBytes.value).force(true) }
+                } catch (rollback: IOException) {
+                    degrade(live, rollback)
+                }
+                throw failure
+            }
+            if (sparse) live.publishTail(staged) else {
+                staged.publishTo(live)
+                live.entries.forEach { it.persisted = true }
+            }
+            val added = ByteCount(bytes.size.toLong())
+            live.fileBytes += added
+            diskBytes += added
+        }
+
+        fun syncImport(log: FeedLog) {
+            ops.syncChecked(log.file ?: throw IOException("journal unavailable"))
+        }
+    }
+
     /** Replaces [log]'s file with exactly what the log holds now: drops superseded lines and anything trimmed. */
     fun rewrite(log: FeedLog) {
         val file = log.file ?: return
         if (log.degraded) return
         val text = FeedLogCodec.snapshot(log)
         try {
-            createJournal(file, text.toByteArray(Charsets.UTF_8))
+            if (log.holderMarks.isEmpty()) createJournal(ops, file, text.toByteArray(Charsets.UTF_8)) else {
+                ops.replaceChecked(file, text)
+                ops.syncChecked(file)
+            }
             settleAfterRewrite(log, ByteCount(text.toByteArray(Charsets.UTF_8).size.toLong()))
         } catch (expected: IOException) {
             degrade(log, expected)
@@ -126,7 +183,10 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
         log.fileBytes = size
         log.garbageBytes = NO_BYTES
         log.tornTail = false
-        log.entries.forEach { it.persisted = true }
+        log.entries.forEach {
+            it.persisted = true
+            it.supersedes = null
+        }
     }
 
     /** Forces [log]'s file to disk: called when a turn ends, not per event. */
@@ -154,7 +214,7 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
         if (diskBytes <= ceiling) return emptyList()
         val target = ByteCount(Retention.scaled(ceiling.value))
         // A sequence, so each deletion is seen by the next check: a list would test every file before any is deleted.
-        val deleted = FeedDirectory.journalFiles(dir).asSequence()
+        val deleted = feedJournalFiles(dir).asSequence()
             .filter { it !in keep }.sortedBy(lastUse).takeWhile { diskBytes > target }
             .filter { file -> evict(file, onEvicted) }
             .toList()
@@ -164,10 +224,41 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
 
     /** Deletes [file], first telling [onEvicted] which journal it held and how far it had issued. True when it is gone. */
     private fun evict(file: Path, onEvicted: (JournalKey, FeedSeq) -> Unit): Boolean {
-        val held = runCatching { String(Files.readAllBytes(file), Charsets.UTF_8) }.getOrNull()?.let(FeedLogCodec::headOf)
+        val text = runCatching { String(Files.readAllBytes(file), Charsets.UTF_8) }.getOrNull()
+        val held = text?.let(FeedLogCodec::headOf)
+        if (text != null && held != null) {
+            if (text.substringBefore('\n').contains("\"holder_marks\":")) return compactEvicted(file, text, held.first, onEvicted)
+        }
         val gone = deleteCounting(file)
         if (gone && held != null) onEvicted(held.first, held.second)
         return gone
+    }
+
+    private fun compactEvicted(
+        file: Path, text: String, key: JournalKey, onEvicted: (JournalKey, FeedSeq) -> Unit,
+    ): Boolean = try {
+        val log = FeedLogReader.read(text, key, file)
+        if (log.holderTurns.isNotEmpty() || log.entries.isEmpty()) false else {
+            val fence = FeedLog(key, file).also {
+                it.startAfter(log.headSeq)
+                it.holderMarks.putAll(log.holderMarks)
+                log.newestHolderEpoch()?.let(it::pruneHolderMarks)
+            }
+            replaceWithFence(file, log, fence)
+            onEvicted(key, log.headSeq)
+            true
+        }
+    } catch (_: IOException) {
+        false
+    } catch (_: FeedLogCorrupt) {
+        false
+    }
+
+    private fun replaceWithFence(file: Path, log: FeedLog, fence: FeedLog) {
+        val snapshot = FeedLogCodec.snapshot(fence)
+        ops.replaceChecked(file, snapshot)
+        diskBytes = diskBytes - log.fileBytes + ByteCount(snapshot.toByteArray(Charsets.UTF_8).size.toLong())
+        runCatching { ops.syncChecked(file) }
     }
 
     /** Deletes [file]; its bytes leave the disk total only when it is really gone. False when it could not be deleted. */
@@ -183,9 +274,9 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
         }
     }
 
-    private fun sizeOf(file: Path): ByteCount = ByteCount(runCatching { Files.size(file) }.getOrDefault(0))
 
     companion object {
+        private val IMPORT_SLACK = ByteCount(1024L * 1024)
         private const val TAG = "FeedJournal"
 
         /** The directory to keep journals in, created; null (memory only, logged) when it cannot be. */
@@ -198,4 +289,12 @@ internal class FeedLogFiles(private val root: Path?, ceilingBytes: Long, private
             }
         }
     }
+}
+
+private fun sizeOf(file: Path): ByteCount = ByteCount(runCatching { Files.size(file) }.getOrDefault(0))
+
+/** Creates [file] owner-only with [bytes]; its directory entry is forced to storage too. */
+private fun createJournal(ops: FileOps, file: Path, bytes: ByteArray) {
+    ops.writeOwnerOnly(file, String(bytes, Charsets.UTF_8))
+    ops.syncParentOf(file)
 }

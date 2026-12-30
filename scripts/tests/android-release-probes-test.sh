@@ -12,17 +12,29 @@ echo "$*" >> "$CASE_DIR/calls"
 case "$*" in
   wait-for-device|install\ *|"logcat -c"|"shell input keyevent KEYCODE_WAKEUP") ;;
   "shell getprop ro.kernel.qemu") echo "$IS_EMULATOR" ;;
+  "shell settings get global hide_error_dialogs") echo 0 ;;
+  "shell settings put global hide_error_dialogs 1") ;;
   "shell wm dismiss-keyguard") echo attempt >> "$CASE_DIR/unlocks" ;;
   "shell dumpsys window")
-    if [[ $(wc -l < "$CASE_DIR/unlocks") -eq 1 ]]; then
+    if [[ -f "$CASE_DIR/focus" ]]; then
+      cat "$CASE_DIR/focus"
+      touch "$CASE_DIR/sampled"
+    elif [[ $(wc -l < "$CASE_DIR/unlocks") -eq 1 ]]; then
       echo "mShowingLockscreen=true"
       echo "mCurrentFocus=Window{com.android.systemui hidden-window-title}"
     else
       echo "mCurrentFocus=Window{launcher hidden-window-title}"
     fi ;;
   "logcat -v raw -s NativeProbe:W")
-    cat "$CASE_DIR/report"
-    touch "$CASE_DIR/ready"
+    if [[ -f "$CASE_DIR/focus" ]]; then
+      printf 'begin\nstart clipboard-text\n'
+      touch "$CASE_DIR/ready"
+      until [[ -e "$CASE_DIR/sampled" ]]; do sleep 0.05; done
+      cat "$CASE_DIR/report"
+    else
+      cat "$CASE_DIR/report"
+      touch "$CASE_DIR/ready"
+    fi
     exec sleep 20 ;;
   "shell am start -W -n "*)
     # Synchronize with the fake background logcat before the runner reads its first report.
@@ -40,18 +52,37 @@ run_case() {
   local dir="$work/$name"
   mkdir "$dir"
   {
-    echo begin
+    [[ "$name" == focus-* ]] || echo begin
     case "$name" in
       missing-clipboard) ;;
-      focus-timeout) echo "fail clipboard-text clipboard focus timed out after 30000 ms focused=false locked=true interactive=true" ;;
+      focus-*) echo "fail clipboard-text clipboard focus timed out after 30000 ms focused=false locked=true interactive=true" ;;
       *) echo "pass clipboard-text verified" ;;
     esac
     if [[ "$name" != missing-vault ]]; then echo "pass secret-vault verified"; fi
     echo "pass uniffi-callback-structs verified"
     echo "pass automerge-create verified"
     echo "pass iroh-ready verified"
-    echo done
+    echo 'done'
   } > "$dir/report"
+  if [[ "$name" == focus-recreated ]]; then
+    { echo begin; echo 'start clipboard-text'; cat "$dir/report"; } > "$dir/second" && mv "$dir/second" "$dir/report"
+  fi
+  if [[ "$name" == focus-* ]]; then
+    local owner type title=hidden-window-title
+    case "$name" in
+      focus-dialog) owner=android; type=SYSTEM_ERROR; title="Application Not Responding: $title" ;;
+      focus-launcher | focus-recreated | focus-old-anr) owner=com.google.android.apps.nexuslauncher; type=BASE_APPLICATION ;;
+      focus-probe) owner=ca.oculair.baken.benchmark; type=BASE_APPLICATION ;;
+    esac
+    printf '  mCurrentFocus=Window{abc u0 %s}\n  mFocusedApp=ActivityRecord{def u0 ca.oculair.baken.benchmark/.Probe t1}\n  Window #0 Window{abc u0 %s}:\n    mOwnerUid=1000 showForAllUsers=true package=%s appop=NONE\n    mAttrs={(0,0) ty=%s fl=0}\n' "$title" "$title" "$owner" "$type" > "$dir/focus"
+    if [[ "$name" == focus-old-anr ]]; then
+      {
+        printf 'WINDOW MANAGER LAST ANR (dumpsys window lastanr)\n  Window #0 Window{old u0 Application Not Responding: %s}:\n' "$title"
+        printf '    mOwnerUid=1000 showForAllUsers=true package=android appop=NONE\nWINDOW MANAGER WINDOWS (dumpsys window windows)\n'
+        cat "$dir/focus"
+      } > "$dir/live" && mv "$dir/live" "$dir/focus"
+    fi
+  fi
   CASE_DIR="$dir" IS_EMULATOR="$emulator" GITHUB_STEP_SUMMARY="$dir/summary" \
     bash "$root/scripts/android/release-probes.sh" "$work/fixture.apk" 10 > "$dir/output" 2>&1 || rc=$?
   if [[ $rc != "$expected" ]]; then cat "$dir/output" >&2; exit 1; fi
@@ -64,11 +95,34 @@ awk '/^shell wm dismiss-keyguard$/ { unlocks++ }
      END { exit !(started == 1 && ready) }' "$work/delayed-unlock/calls"
 grep -q 'All native probes passed' "$work/delayed-unlock/output"
 
-run_case focus-timeout 1 0
-grep -q 'fail clipboard-text .*focused=false locked=true interactive=true' "$work/focus-timeout/summary"
-grep -q 'pass iroh-ready' "$work/focus-timeout/summary"
-if grep -Eq 'keyevent|dismiss-keyguard|dumpsys' "$work/focus-timeout/calls"; then
-  echo 'a physical device must not receive emulator preparation' >&2
+grep -q 'disabled system error dialogs' "$work/delayed-unlock/output"
+for holder in dialog launcher probe; do
+  run_case "focus-$holder" 1 0
+  dir="$work/focus-$holder"
+  grep -q 'Last window focus sample while clipboard was pending:' "$dir/output"
+  grep -q 'mFocusedApp package=ca.oculair.baken.benchmark type=activity-record' "$dir/output"
+  grep -q 'fail clipboard-text .*focused=false locked=true interactive=true' "$dir/summary"
+  grep -q 'pass iroh-ready' "$dir/summary"
+  if grep -Eq 'keyevent|dismiss-keyguard|settings' "$dir/calls"; then
+    echo 'a physical device must not receive emulator preparation' >&2
+    exit 1
+  fi
+done
+grep -q 'mCurrentFocus package=android type=SYSTEM_ERROR error-dialog=yes' "$work/focus-dialog/output"
+grep -q 'ANR dialog=yes crash dialog=no' "$work/focus-dialog/output"
+grep -q 'mCurrentFocus package=com.google.android.apps.nexuslauncher type=BASE_APPLICATION error-dialog=no' "$work/focus-launcher/output"
+grep -q 'mCurrentFocus package=ca.oculair.baken.benchmark type=BASE_APPLICATION error-dialog=no' "$work/focus-probe/output"
+
+# An error dialog saved with an earlier ANR is not an open one.
+run_case focus-old-anr 1 0
+grep -q 'ANR dialog=no crash dialog=no' "$work/focus-old-anr/output"
+grep -q 'mCurrentFocus package=com.google.android.apps.nexuslauncher' "$work/focus-old-anr/output"
+
+# The activity was recreated: the sample of the run before must not explain this failure.
+run_case focus-recreated 1 0
+grep -q 'Window focus after clipboard failure (no pending sample):' "$work/focus-recreated/output"
+if grep -q 'Last window focus sample' "$work/focus-recreated/output"; then
+  echo 'a sample of an earlier run explained a later failure' >&2
   exit 1
 fi
 

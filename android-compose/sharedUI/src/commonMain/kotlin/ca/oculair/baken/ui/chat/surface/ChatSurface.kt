@@ -184,7 +184,6 @@ fun ChatSurface(
     }
     val frame = ChatSurfaceFrame(
         session = session,
-        holder = rememberConversationHolder(session, conversationId),
         presentation = presentation,
         onIntent = stableOnIntent,
         host = effectiveHost,
@@ -195,7 +194,7 @@ fun ChatSurface(
         dock = dock.takeIf { dockGeometry != null || appSelection != null },
         recents = recents,
     )
-    BindChatMoves(session, frame.holder, conversation)
+    BindChatMoves(session, conversation)
     val focusHandoff = rememberFocusHandoff(listState.interactionSource, appSelection != null)
     // The thinking glow's shader, compiled once for the page rather than at every run's start.
     val glowShaders = rememberAmbientGlowShaders()
@@ -358,7 +357,6 @@ internal class ChatSurfaceSession(
 @Immutable
 internal data class ChatSurfaceFrame(
     val appSelection: AppSelectionState? = null,
-    val holder: ca.oculair.baken.data.chat.branch.ConversationHolder? = null,
     val session: ChatSurfaceSession,
     val presentation: ChatSurfacePresentation,
     val onIntent: (ChatSurfaceIntent) -> Unit,
@@ -846,7 +844,7 @@ private fun DockedA2uiStack(frame: ChatSurfaceFrame) {
 
 @Composable
 internal fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: Modifier) {
-    val actions = appComposerActions(holderActions(frame.session, frame.holder, frame.appSelection), frame.appSelection)
+    val actions = appComposerActions(frame.session.port.actions, frame.appSelection)
     Column(modifier) {
         AppContextChip(frame.appSelection)
         ChatComposerPanel(

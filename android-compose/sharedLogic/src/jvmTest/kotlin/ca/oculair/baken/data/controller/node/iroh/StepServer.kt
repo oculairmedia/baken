@@ -20,7 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.TimeSource
 
-internal class StepServer : AppServerClient by FakeNativeClient() {
+internal class StepServer(private val route: AppServerRuntimeScope = ROUTE) : AppServerClient by FakeNativeClient() {
     private val stream = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 32)
     override val events = stream
     override val currentConnection: AppServerClient get() = this
@@ -38,7 +38,7 @@ internal class StepServer : AppServerClient by FakeNativeClient() {
     private val sequence = AtomicInteger()
 
     override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) =
-        AppServerInboundFrame.RuntimeStartResponse(requestId = command.requestId, runtime = ROUTE, success = true)
+        AppServerInboundFrame.RuntimeStartResponse(requestId = command.requestId, runtime = route, success = true)
 
     override suspend fun sync(command: AppServerCommand.Sync) =
         AppServerInboundFrame.SyncResponse(checkNotNull(command.requestId), command.runtime, true)
@@ -80,6 +80,10 @@ internal class StepServer : AppServerClient by FakeNativeClient() {
         return AppServerInboundFrame.AbortMessageResponse(command.requestId.orEmpty(), command.runtime, stopped, true)
     }
 
+    suspend fun answer(text: String) {
+        frame("stream_delta", """"delta":{"message_type":"assistant_message","content":"$text","run_id":"$currentRun"}""")
+    }
+
     suspend fun finish(reason: String) {
         terminal = TimeSource.Monotonic.markNow()
         frame("turn_finished", """"turn_id":"T","run_id":"$currentRun","stop_reason":"$reason"""")
@@ -89,7 +93,7 @@ internal class StepServer : AppServerClient by FakeNativeClient() {
     private suspend fun frame(type: String, fields: String) {
         val seq = sequence.incrementAndGet()
         stream.emit(AppServerProtocol.decodeFrame(
-            """{"type":"$type","runtime":{"agent_id":"${ROUTE.agentId}","conversation_id":"${ROUTE.conversationId}"},
+            """{"type":"$type","runtime":{"agent_id":"${route.agentId}","conversation_id":"${route.conversationId}"},
                 "event_seq":$seq,"emitted_at":"2026-12-24T00:00:00Z","idempotency_key":"frame-$seq",$fields}""",
             AppServerChannel.Stream,
         ))

@@ -359,7 +359,9 @@ jobs:
 
       - name: Test CI policy scripts
         working-directory: ${{ github.workspace }}
-        run: bash scripts/tests/ci-policy-scripts-test.sh
+        run: |
+          bash scripts/tests/ci-policy-scripts-test.sh
+          python3 scripts/tests/windows-workflow-shell-test.py
 
       # letta-mobile-ewtaq: owner rule "no unshared frontend or logic". Required and never
       # advisory: no path filter or label skips it, and nothing in the PR body relaxes
@@ -385,6 +387,7 @@ jobs:
           python3 -m unittest discover -s scripts/tests -p 'test_desktop_packaging*.py' -v
           python3 scripts/tests/test_linux_startup_diagnostic.py
           python3 scripts/tests/test_nucleus_hotkey.py
+          python3 -B -m unittest discover -s scripts/selfcheck -p 'test_click_menu.py'
 
       - name: Enforce platform parity guardrails
         working-directory: ${{ github.workspace }}
