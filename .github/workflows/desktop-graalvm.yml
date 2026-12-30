@@ -161,7 +161,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           bash "$GITHUB_WORKSPACE/scripts/ci/apt-install-retry.sh" gcc g++ clang make pkg-config patch zlib1g-dev patchelf \
-            sway grim wtype tesseract-ocr tesseract-ocr-eng xvfb xauth xdotool dbus-x11 binutils libegl1-mesa-dev libgl1-mesa-dev libglib2.0-dev \
+            sway grim wtype imagemagick tesseract-ocr tesseract-ocr-eng xvfb xauth xdotool dbus-x11 binutils libegl1-mesa-dev libgl1-mesa-dev libglib2.0-dev \
             libx11-dev libxext-dev libxi-dev libxrender-dev libxtst-dev libfreetype6-dev libfontconfig1-dev libasound2-dev \
             libgl1 libegl1 libgtk-3-0 libwebkit2gtk-4.1-0 libsecret-1-0 libnotify4
 
@@ -360,16 +360,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python3 -B -m unittest discover -s ../scripts/selfcheck -p 'test_click_menu.py'
-          package=$(realpath '${{ steps.native.outputs.root }}'/graalvm-appimage/*.AppImage)
-          chmod +x "$package"
-          (cd "$RUNNER_TEMP" && "$package" --appimage-extract >/dev/null)
-          rc=0
-          dbus-run-session -- bash ../scripts/desktop/wayland-click.sh "$RUNNER_TEMP/squashfs-root/AppRun" \
-            "$RUNNER_TEMP/native-smoke/click" || rc=$?
-          if [[ $rc == 2 ]]; then
-            printf '::error::environment: Wayland click-through inconclusive; inspect smoke screenshots\n'
-          fi
-          exit "$rc"
+          bash ../scripts/desktop/click-package.sh '${{ steps.native.outputs.root }}' "$RUNNER_TEMP/native-smoke/click"
 
       - name: Upload the native smoke evidence
         if: always()
