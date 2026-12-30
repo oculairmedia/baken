@@ -32,6 +32,7 @@ import ca.oculair.baken.ui.ambient.AmbientMotionStatus
 import ca.oculair.baken.ui.ambient.ambientGlowShaderSource
 import ca.oculair.baken.ui.ambient.LocalThinkingGlowStyle
 import ca.oculair.baken.ui.ambient.LocalAmbientVoice
+import ca.oculair.baken.ui.theme.decorationMoves
 import ca.oculair.baken.util.Telemetry
 import org.jetbrains.skia.Paint as SkiaPaint
 import org.jetbrains.skia.Rect as SkiaRect
@@ -111,11 +112,9 @@ internal fun DesktopAmbientChatBackground(
         envelope.animateTo(ramp.settledEnvelope, tween(durationMillis = ramp.settleMillis, easing = EaseOutCubic))
     }
 
-    // Speed-integrated phase in turns (dt * speed): rate changes glide instead of
-    // popping at a loop seam. Only ticks while the glow is visible.
     var phase by remember { mutableFloatStateOf(0f) }
     val visible = tint.alpha > HiddenAlpha
-    if (visible) {
+    if (decorationMoves(shown = visible)) {
         LaunchedEffect(Unit) {
             var last = 0L
             while (true) {

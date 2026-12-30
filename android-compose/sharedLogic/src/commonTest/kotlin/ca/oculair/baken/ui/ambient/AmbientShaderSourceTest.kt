@@ -6,6 +6,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class AmbientShaderSourceTest {
+    @Test
+    fun auroraSkipsFieldWorkAboveBothCurrentsButPreservesDither() {
+        val shader = AMBIENT_GLOW_SHADER_SOURCE
+        val beforeField = shader.substringBefore("float aspect =")
+        assertContains(beforeField, "float backStart = uBandTop - 0.35 * (uBandPeak - uBandTop);")
+        assertContains(beforeField, "if (uv.y < backStart) return half4(0.0, 0.0, 0.0, max(dither(fragCoord), 0.0));")
+        assertContains(shader, "float backReach = smoothstep(backStart, uBandPeak, uv.y);")
+    }
+
     /**
      * The wrap is only seamless if the field is actually periodic at the wrap point, and
      * it is only periodic if every frequency is a whole number of cycles per period.
