@@ -49,6 +49,8 @@ data class DesktopChatSurfaceState(
     val backendLabel: String,
     val sessionGraphId: Long,
     val selectionGeneration: Long = 0L,
+    /** Drafts awaiting delivery. */
+    val inFlight: SessionDrafts = emptyMap(),
     val parked: SessionDrafts = emptyMap(),
     val draftKey: DraftKey = DraftKey(conversations.firstOrNull { it.id == selectedConversationId }?.agentId, selectedConversationId),
     val composerModelLabel: String = "Auto",
@@ -71,10 +73,9 @@ data class DesktopChatSurfaceState(
             isSending = isSending,
             statusMessage = statusMessage,
             errorMessage = errorMessage,
-            draftKey = draftKey, parked = parked,
+            draftKey = draftKey, parked = parked, inFlight = inFlight,
             selectionGeneration = selectionGeneration,
         )
-
     val selectedConversation: DesktopConversationSummary? get() = conversations.firstOrNull { it.id == selectedConversationId }
 
     val conversationGroups: List<ChatConversationGroup> get() = groupConversationsByAgentName(conversations)
@@ -163,7 +164,7 @@ fun DesktopChatSurfaceState.withRuntimeState(runtimeState: ChatSessionState): De
         connectionState = runtimeState.connectionState,
         statusMessage = runtimeState.statusMessage,
         errorMessage = runtimeState.errorMessage,
-        draftKey = runtimeState.draftKey, parked = runtimeState.parked,
+        draftKey = runtimeState.draftKey, parked = runtimeState.parked, inFlight = runtimeState.inFlight,
         selectionGeneration = runtimeState.selectionGeneration,
     )
 

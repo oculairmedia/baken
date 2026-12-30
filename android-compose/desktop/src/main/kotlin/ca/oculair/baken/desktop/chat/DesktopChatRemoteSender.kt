@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.chat.runtime.ChatComposerPolicy
 import ca.oculair.baken.data.model.MessageContentPart
 import kotlinx.coroutines.CancellationException
 
@@ -14,7 +15,9 @@ internal data class RemoteSendAttempt(
     val titleToPersist: String?,
     val localMessageId: LocalMessageId,
     val draftKey: ca.oculair.baken.data.chat.drafts.DraftKey,
-)
+) {
+    val draft get() = ChatComposerPolicy.restoreAfterSendFailure(text, attachments)
+}
 
 /**
  * Handles executing a remote send attempt over the active [DesktopTimelineLoop],

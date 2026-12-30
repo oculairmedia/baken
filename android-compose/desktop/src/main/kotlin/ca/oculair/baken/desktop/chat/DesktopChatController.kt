@@ -33,6 +33,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.chat.runtime.switchDraft
 import ca.oculair.baken.data.chat.runtime.recoverDraft
 import ca.oculair.baken.data.chat.runtime.forgetDrafts
+import ca.oculair.baken.data.chat.runtime.releaseSend
 import ca.oculair.baken.data.chat.runtime.handOverDraft
 import ca.oculair.baken.data.chat.runtime.selectFocusedConversation
 import ca.oculair.baken.data.chat.conversations.UnlistedConversationLookup
@@ -295,7 +296,12 @@ class DesktopChatController(
     )
 
     private fun onRemoteSendSucceeded(attempt: RemoteSendAttempt) =
-        _state.update { it.withRuntimeState(ChatSessionReducer.sendSucceeded(it.runtimeState)) }
+        _state.update {
+            if (attempt.draft !in it.inFlight[attempt.draftKey].orEmpty()) return@update it
+            val released = it.runtimeState.releaseSend(attempt.draftKey, attempt.draft)
+            val current = attempt.draftKey == it.draftKey && !released.isSending
+            it.withRuntimeState(if (current) ChatSessionReducer.sendSucceeded(released) else released)
+        }
 
     /** The draft comes back with the failure, so a failed send never costs the user what they typed. */
     private fun onRemoteSendFailed(attempt: RemoteSendAttempt, errorMessage: String) {
@@ -303,11 +309,12 @@ class DesktopChatController(
         _thinkingConversationId.compareAndSet(attempt.conversationId, null)
         runPhases.publish(attempt.conversationId, RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Failed, errorMessage))
         _state.update {
-            val failed = if (attempt.draftKey == it.draftKey) {
+            if (attempt.draft !in it.inFlight[attempt.draftKey].orEmpty()) return@update it
+            val released = it.runtimeState.releaseSend(attempt.draftKey, attempt.draft)
+            val failed = if (attempt.draftKey == it.draftKey && !released.isSending) {
                 ChatSessionReducer.sendFailed(it.runtimeState, attempt.text, attempt.attachments, errorMessage)
             } else {
-                val draft = ChatComposerPolicy.restoreAfterSendFailure(attempt.text, attempt.attachments)
-                it.runtimeState.recoverDraft(attempt.draftKey, draft)
+                released.recoverDraft(attempt.draftKey, attempt.draft)
             }
             it.withRuntimeState(failed)
         }
@@ -319,6 +326,7 @@ class DesktopChatController(
      * turn's own terminal frame arrives, never optimistically when stop was pressed.
      */
     private fun onRemoteSendAttemptCompleted(attempt: RemoteSendAttempt, outcome: RemoteSendOutcome) {
+        if (outcome == RemoteSendOutcome.Cancelled) onRemoteSendSucceeded(attempt)
         if (outcome != RemoteSendOutcome.Cancelled) attempt.conversationId?.let { id ->
             activeTurns.terminate(ConversationId(id), attempt.turnIdentity(), when (outcome) {
                 RemoteSendOutcome.Completed -> ActiveTurnTerminalKind.Finished
@@ -552,8 +560,8 @@ class DesktopChatController(
                 conversationList.hold(source, listOf(created))
                 val row = listOf(created).toChatConversationSummaries().single()
                 _state.update {
-                    it.withRuntimeState(it.runtimeState.handOverDraft(created.id.value))
-                        .copy(conversations = it.conversations.withConversationFirst(row))
+                    val listed = it.runtimeState.copy(conversations = it.conversations.withConversationFirst(row))
+                    it.withRuntimeState(listed.handOverDraft(created.id.value))
                 }
                 unsentConversationId = created.id.value
                 onCreated(created.id.value)
@@ -835,7 +843,6 @@ class DesktopChatController(
         val identity = "desktop-send-${java.util.UUID.randomUUID()}"
         runPhases.publish(sendingConversationId, RuntimeEventPayload.LocalUserAppend(identity, text))
         if (!activeTurns.hasSession) activeTurnCoordinator(sendingConversationId)?.start(ActiveTurnIdentity(identity, "runtime:$identity"))
-        sendJob?.cancel()
         sendJob = scope.launch {
             remoteSender.runRemoteSendAttempt(
                 RemoteSendAttempt(
