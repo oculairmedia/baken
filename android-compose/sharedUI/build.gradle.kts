@@ -167,6 +167,7 @@ kotlin {
                 implementation(libs.nucleus.window.runtime)
                 implementation(libs.nucleus.application)
                 implementation(libs.filekit.dialogs)
+                implementation(libs.dbus.java.core)
                 implementation(libs.nucleus.menu.macos)
                 implementation(libs.nucleus.screen.capture)
             }
