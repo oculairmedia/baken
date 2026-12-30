@@ -131,7 +131,9 @@ fun LettaSearchAnchoredField(
     Box(modifier = modifier.onSizeChanged { triggerWidth = with(density) { it.width.toDp() } }) {
         val query = source.query
         when (anchor.style) {
-            LettaSearchTriggerStyle.Icon -> LettaSearchIconTrigger(active = query.isNotBlank(), label = config.placeholder) { expanded = true }
+            LettaSearchTriggerStyle.Icon -> LettaSearchIconTrigger(active = query.isNotBlank(), label = config.placeholder) {
+                expanded = true
+            }
             LettaSearchTriggerStyle.Field -> LettaSearchFieldTrigger(
                 text = if (expanded) "" else query.ifBlank { config.placeholder },
                 live = query.isNotBlank(),
@@ -242,7 +244,7 @@ private fun LettaSearchFieldTrigger(text: String, live: Boolean, covered: Boolea
 
 /** A retained page may be visible, but it cannot be clicked until its replacement arrives. */
 internal class SearchSelection(
-    val defer: ((((LettaSearchRow) -> Unit)) -> Unit)?,
+    val defer: (((LettaSearchRow) -> Unit) -> Unit)?,
     val open: (LettaSearchRow) -> Unit,
 ) : (LettaSearchRow) -> Unit {
     override fun invoke(row: LettaSearchRow) {
