@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop
 
+import ca.oculair.baken.ui.window.useNativePopupLayers
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

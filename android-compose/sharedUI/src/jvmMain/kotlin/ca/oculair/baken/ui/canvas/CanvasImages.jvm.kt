@@ -2,6 +2,7 @@ package ca.oculair.baken.ui.canvas
 
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
+import kotlinx.coroutines.CancellationException
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -10,9 +11,10 @@ import org.jetbrains.skia.Surface
 import kotlin.math.roundToInt
 
 // Use the renderer's codecs: native ImageIO can read a PNG yet fail to encode opaque pixels as JPEG.
-internal actual fun prepareCanvasImage(bytes: ByteArray, maxEdge: Int): CanvasImage? = try {
+internal actual fun prepareCanvasImage(bytes: ByteArray, maxEdge: Int): CanvasImage? = runCatching {
     Image.makeFromEncoded(bytes).use { source -> source.scaledImage(maxEdge) }
-} catch (failure: Exception) {
+}.getOrElse { failure ->
+    if (failure !is Exception || failure is CancellationException) throw failure
     Telemetry.event(
         "CanvasImage", "codec.failed", "class" attr failure.javaClass.simpleName,
         "bytes" attr bytes.size, "format" attr imageFormat(bytes),

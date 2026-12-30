@@ -75,11 +75,10 @@ private suspend fun requireFileChooserPortal() = withContext(Dispatchers.IO) {
     }
 }
 
-internal suspend fun <T> fileDialogResult(onFailure: () -> Unit, open: suspend () -> T?): T? = try {
+internal suspend fun <T> fileDialogResult(onFailure: () -> Unit, open: suspend () -> T?): T? = runCatching {
     open()
-} catch (cancelled: CancellationException) {
-    throw cancelled
-} catch (failure: Exception) {
+}.getOrElse { failure ->
+    if (failure !is Exception || failure is CancellationException) throw failure
     // Platform and portal exceptions can escape FileKit unwrapped and otherwise terminate the scene.
     Logger.getLogger("DesktopFileDialogs").warning("dialog.failed: ${failure.javaClass.simpleName}")
     onFailure()

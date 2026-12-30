@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop
 
+import ca.oculair.baken.ui.window.useNativePopupLayers
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,14 +54,6 @@ private val TitleBarHeight = ca.oculair.baken.ui.theme.tokens.desktop.DesktopWin
 private const val TOUCH_HANDLE_SCALE = 2f
 /** Phone-narrow: below the wide breakpoint the shell folds into its compact layout, as on a phone. */
 private val MinimumWindowSize = DpSize(360.dp, 560.dp)
-
-// Nucleus 3.0.2 attaches native sheets to a roleless Wayland surface. Draw in the mapped parent instead.
-internal fun useNativePopupLayers(
-    os: String = System.getProperty("os.name"),
-    display: String? = System.getenv("WAYLAND_DISPLAY"),
-    backend: String? = System.getenv("GDK_BACKEND"),
-): Boolean = !os.equals("Linux", ignoreCase = true) || backend == "x11" ||
-    (display.isNullOrBlank() && backend != "wayland")
 
 /**
  * Native desktop frame with the shared header in Nucleus's title bar. Nucleus supplies window
