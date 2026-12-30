@@ -20,7 +20,6 @@ import androidx.compose.ui.semantics.Role
 import ca.oculair.baken.data.model.BackendConnectionStatus
 import ca.oculair.baken.data.model.BackendServerUrlCheck
 import ca.oculair.baken.data.model.LettaConfig
-import ca.oculair.baken.data.node.info.NodeHandshakeResult
 import ca.oculair.baken.data.settings.BackendConnectionTester
 import ca.oculair.baken.data.settings.SettingsConfirmText
 import ca.oculair.baken.data.settings.SettingsOption
@@ -119,7 +118,7 @@ internal class BackendFormState(
     val form: BackendSettingsForm,
     val connection: BackendConnectionStatus? = null,
     val saved: SavedBackendsState? = null,
-    val node: NodeHandshakeResult? = null,
+    val node: SettingsRow.Status? = null,
     val onFormChange: (BackendSettingsForm) -> Unit,
 ) {
     val adding: Boolean get() = saved?.adding == true
@@ -205,7 +204,7 @@ internal fun BackendSettingsSection(
         state.connection?.let {
             StatusRow(SettingsRow.Status(SettingsCopy.STATUS.key, SettingsCopy.STATUS.title, it.settingsStatus(), it.settingsHelper()))
         }
-        state.node?.let { StatusRow(it.settingsRow()) }
+        state.node?.let { StatusRow(it) }
         if (form.mode == LettaConfig.Mode.SELF_HOSTED) {
             RemoteHostRows(state)
             actions.testConnection?.let { tester -> TestConnectionRow(test, enabled = form.serverUrl.isNotBlank()) { onTest(tester) } }
