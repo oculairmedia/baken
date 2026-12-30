@@ -49,7 +49,10 @@ class RunErrorClassifierTest {
 
     @Test
     fun aFailureRowsFixedCopyMapsBackToItsKind() {
-        listOf(RunErrorKind.RateLimited, RunErrorKind.CreditLimit, RunErrorKind.ModelNotSupported, RunErrorKind.ContextWindowExceeded, RunErrorKind.Network)
+        listOf(
+            RunErrorKind.RateLimited, RunErrorKind.CreditLimit, RunErrorKind.ModelNotSupported,
+            RunErrorKind.ContextWindowExceeded, RunErrorKind.Network,
+        )
             .forEach { kind ->
                 val copy = TurnFailureNotices.messageFor(kind.family)
                 assertEquals(kind, RunErrorClassifier.classifyDisplayed(copy), kind.name)
@@ -71,7 +74,9 @@ class RunErrorClassifierTest {
         assertEquals("credit_limit", notice.kind)
         assertEquals(RunErrorKind.CreditLimit, RunErrorClassifier.classifyDisplayed(notice.message))
         // A sanitized family on the wire is trusted as-is.
-        val hinted = TurnFailureNotices.forFailedTerminal(reason = "copy", deliveredAssistantContent = false, kindHint = "context_window_exceeded")!!
+        val hinted = TurnFailureNotices.forFailedTerminal(
+            reason = "copy", deliveredAssistantContent = false, kindHint = "context_window_exceeded",
+        )!!
         assertEquals("context_window_exceeded", hinted.kind)
     }
 
