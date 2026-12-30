@@ -14,7 +14,8 @@ internal class OpeningAnchor(private var pending: Boolean) {
     fun retainFollowingGroup(scroll: ScrollState, next: Int) {
         val old = followingTop
         followingTop = next
-        if (old != null && old != next && scroll.value >= old) {
+        if (old == null || old == next) return
+        if (scroll.value >= old) {
             scroll.dispatchRawDelta((next - old).toFloat())
         }
     }
