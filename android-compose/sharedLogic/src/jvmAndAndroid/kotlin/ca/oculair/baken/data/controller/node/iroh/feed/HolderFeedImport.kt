@@ -15,12 +15,7 @@ internal fun applyHolderRecords(editor: FeedLogEditor, log: FeedLog, source: Str
 ): HolderImport {
     records.firstOrNull { it.seq <= 0 }?.let { return HolderImport.Rejected(it.seq, "invalid holder sequence") }
     var mark = log.holderMarks[source] ?: 0
-    var expected = mark
-    for (record in records) {
-        if (record.seq <= mark) continue
-        if (record.seq - 1 != expected) return HolderImport.Gap(expected + 1)
-        expected = record.seq
-    }
+    firstGap(records, mark)?.let { return it }
     for (record in records) {
         if (record.seq <= mark) continue
         if (!applyRecord(editor, log, record)) return HolderImport.Rejected(record.seq, "invalid or out-of-scope feed record")
@@ -28,6 +23,16 @@ internal fun applyHolderRecords(editor: FeedLogEditor, log: FeedLog, source: Str
         log.holderMarks[source] = mark
     }
     return HolderImport.Committed(mark)
+}
+
+private fun firstGap(records: List<HolderRecord>, mark: Long): HolderImport.Gap? {
+    var expected = mark
+    for (record in records) {
+        if (record.seq <= mark) continue
+        if (record.seq - 1 != expected) return HolderImport.Gap(expected + 1)
+        expected = record.seq
+    }
+    return null
 }
 
 private fun applyRecord(editor: FeedLogEditor, log: FeedLog, record: HolderRecord): Boolean {

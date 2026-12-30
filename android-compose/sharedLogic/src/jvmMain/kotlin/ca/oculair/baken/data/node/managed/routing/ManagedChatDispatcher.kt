@@ -66,19 +66,22 @@ internal class ManagedChatDispatcher(
         }
         if (current !== entry) return current.ack.await()
         val worker = scope.launch { action(entry) }
-        worker.invokeOnCompletion {
-            synchronized(requests) {
-                entry.complete(rejected("delivery unknown"))
-                entry.settled = true
-                if (entry.resolution?.let { !it.accepted && it.error != "delivery unknown" } == true) requests.remove(id, entry)
-            }
-        }
+        worker.invokeOnCompletion { settle(id, entry) }
         scope.launch {
             if (withTimeoutOrNull(ACCEPTED_MS) { entry.ack.await() } == null && entry.complete(rejected("delivery unknown"))) {
                 worker.cancel()
             }
         }
         return entry.ack.await()
+    }
+
+    private fun settle(id: RequestId, entry: DispatchEntry) {
+        synchronized(requests) {
+            entry.complete(rejected("delivery unknown"))
+            entry.settled = true
+            val result = entry.resolution ?: return
+            if (!result.accepted && result.error != "delivery unknown") requests.remove(id, entry)
+        }
     }
 
     private fun makeRoom(): Boolean {

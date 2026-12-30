@@ -117,19 +117,23 @@ private fun readImport(text: String?): HolderImport {
     if (text == "unavailable") return HolderImport.Unavailable
     val parts = text?.split('\n', limit = 3) ?: malformedRecords()
     val seq = parts.getOrNull(1)?.toLongOrNull()?.takeIf { it >= 0 } ?: malformedRecords()
-    return when (parts[0]) {
+    return decodeImport(parts, seq)
+}
+
+private fun decodeImport(parts: List<String>, seq: Long): HolderImport =
+    when (parts[0]) {
         "committed" -> if (parts.size == 2) HolderImport.Committed(seq) else malformedRecords()
         "gap" -> if (parts.size == 2 && seq > 0) HolderImport.Gap(seq) else malformedRecords()
         "rejected" -> HolderImport.Rejected(seq, parts.getOrNull(2)?.takeIf(::validHolderReason) ?: malformedRecords())
         else -> malformedRecords()
     }
-}
 
 internal fun classifyHolderPlacement(
     epoch: ULong?, requested: ULong, peer: String, claimant: String?, acceptsRecords: Boolean,
 ): HolderRecordPlacement = when {
     epoch == null || epoch < requested -> HolderRecordPlacement.Unknown
-    epoch > requested || (claimant != null && claimant != peer) -> HolderRecordPlacement.Stale
+    epoch > requested -> HolderRecordPlacement.Stale
+    claimant != null && claimant != peer -> HolderRecordPlacement.Stale
     claimant == peer && acceptsRecords -> HolderRecordPlacement.Current
     else -> HolderRecordPlacement.Unknown
 }

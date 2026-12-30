@@ -61,10 +61,15 @@ internal class JoinedRecordTurn(
         val stamped = identity.stamp(received.raw.toString(), StreamTextFrameSource.AppServerDelta) ?: return
         val body = AppServerProtocol.json.parseToJsonElement(stamped).jsonObject["delta"] as? JsonObject ?: return
         accepted()
+        recordDelta(body)
+    }
+
+    private fun recordDelta(body: JsonObject) {
         val type = body.stringField("message_type")
         val logical = body.stringField("logical_message_id")
         val text = body.messageText()
-        if (type in TEXT_TYPES && logical != null && text != null) {
+        if (type !in TEXT_TYPES) return append(body)
+        if (logical != null && text != null) {
             snapshots.offer(logical, redact(body.toString()), text.length)
         } else {
             append(body)

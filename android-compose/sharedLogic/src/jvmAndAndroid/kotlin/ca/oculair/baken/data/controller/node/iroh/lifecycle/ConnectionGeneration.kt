@@ -17,10 +17,12 @@ internal class ConnectionGeneration {
     suspend fun advance(next: Long?, missedDisconnect: suspend () -> Unit): Boolean {
         if (next == null) return !disconnected
         val previous = current
-        if (next <= failedThrough || (previous != null && next < previous)) return false
+        if (next <= failedThrough) return false
+        if (previous != null && next < previous) return false
         disconnected = false
         current = next
-        if (!reconnecting && previous != null && next > previous) missedDisconnect()
+        val advanced = previous != null && next > previous
+        if (!reconnecting && advanced) missedDisconnect()
         reconnecting = false
         return true
     }
