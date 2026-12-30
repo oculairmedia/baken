@@ -12,9 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.unit.dp
-import ca.oculair.baken.ui.pairing.PairLinkField
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -37,7 +36,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import ca.oculair.baken.data.model.BackendConnectionStatus
 import ca.oculair.baken.data.node.info.NodeInfoRpc
-import ca.oculair.baken.data.node.info.NodeHandshakeResult
 import ca.oculair.baken.data.settings.SettingsContribution
 import ca.oculair.baken.data.settings.SettingsGroup
 import ca.oculair.baken.data.shell.ShellSettingsSection
@@ -115,27 +113,47 @@ internal class SettingsPageModel(
     /** The scrolling column of groups (or of search hits), capped at the layout's readable width. */
     @Composable
     private fun Content(layout: SettingsLayout, modifier: Modifier, top: @Composable () -> Unit = {}) {
-        Box(modifier.verticalScroll(scroll).then(anchor.position(scroll)).testTag(SettingsPageTags.CONTENT),
-            contentAlignment = Alignment.TopCenter) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = layout.columnMaxWidth)
-                    .fillMaxWidth()
-                    .padding(horizontal = layout.gutter, vertical = LettaDimens.Space.lg),
-                verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
-            ) {
-                top()
-                val query = search.query.takeIf { it.isNotBlank() }
-                query?.let { SettingsSearchResults(inputs.searchHits(it), it, search.onOpen) } ?: Groups()
+        BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
+            val viewport = constraints.maxHeight
+            Box(Modifier.verticalScroll(scroll).then(anchor.position(scroll)).testTag(SettingsPageTags.CONTENT)) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = layout.columnMaxWidth)
+                        .fillMaxWidth()
+                        .padding(horizontal = layout.gutter, vertical = LettaDimens.Space.lg),
+                    verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
+                ) {
+                    top()
+                    val query = search.query.takeIf { it.isNotBlank() }
+                    query?.let { SettingsSearchResults(inputs.searchHits(it), it, search.onOpen) } ?: Groups(viewport)
+                }
             }
         }
     }
 
     @Composable
-    private fun Groups() {
-        groups.groups.forEach { (group, contributions) ->
-            val place = Modifier.onGloballyPositioned { anchors[group] = it.positionInParent().y.roundToInt() }
-            inputs.Block(group, contributions, anchor, place)
+    private fun Groups(viewport: Int) {
+        SubcomposeLayout { constraints ->
+            val gap = LettaDimens.Space.lg.roundToPx()
+            var height = 0
+            val children = groups.groups.asSequence()
+                .takeWhile { inputs.measureAll || height < viewport + gap }
+                .map { (group, sections) ->
+                    val child = subcompose(group) {
+                        val place = Modifier.onGloballyPositioned { anchors[group] = it.positionInParent().y.roundToInt() }
+                        inputs.Block(group, sections, anchor, place)
+                    }.single().measure(constraints.copy(minHeight = 0))
+                    height += child.height + gap
+                    child
+                }.toList()
+            anchor.retainFollowingGroup(scroll, children.first().height + gap)
+            layout(constraints.maxWidth, height - gap) {
+                var y = 0
+                children.forEach { child ->
+                    child.placeRelative(0, y)
+                    y += child.height + gap
+                }
+            }
         }
     }
 }
@@ -167,7 +185,7 @@ internal fun rememberSettingsPageModel(state: SettingsPageState, services: Setti
     val nodeRpc = remember(invoker) {
         invoker?.let { call -> NodeInfoRpc { method, params -> call.invoke(method, params) } }
     }
-    val node = rememberNodeHandshake(nodeRpc, state.connection) ?: nodeRpc?.let { NodeHandshakeResult.Failed("Checking node version…") }
+    val node = nodeRpc?.let { rememberNodeHandshake(it, state.connection).nodeRow() }
     val backend = BackendFormState(editing, form, state.connection.takeUnless { adding }, saved, node.takeUnless { adding }) { form = it }
     val search = PageSearch(query, onQuery = { query = it }, onOpen = { group ->
         query = ""
@@ -202,6 +220,9 @@ internal class StandardSectionInputs(
     /** Pairing may start after first placement. */
     private val afterFirstFrame: Boolean,
 ) {
+    // Linked openings need all downstream heights for clamping. Otherwise finish offscreen work next frame.
+    val measureAll: Boolean get() = afterFirstFrame || state.section != null
+
     /** Why rows that need a host are locked now: no connected host is known. Null while one is. */
     private val hostLock: String?
         get() = SETTINGS_NEEDS_HOST.takeIf { state.connection.let { it != null && it !is BackendConnectionStatus.Connected } }
@@ -275,16 +296,7 @@ internal class StandardSectionInputs(
             // The section tags itself by its key; the page's Pairing tag and anchor sit on this wrapper.
             Box(Modifier.testTag(SettingsPageTags.PAIRING).anchoredTo(anchor, state.section == ShellSettingsSection.Pairing)) {
                 SettingsSection(SettingsHeader(PAIRING_SECTION_KEY, PairingStrings.JOIN_TITLE, PairingStrings.PASTE_ONLY_HINT)) {
-                    // The join field is real but inert until services start. Keep asynchronous
-                    // approvals, QR and discovery inside the same bounded viewport.
-                    val height = if (pairing.rpc == null && pairing.nearbyHosts == null) 176.dp else 420.dp
-                    Box(Modifier.height(height * LocalDensity.current.fontScale).verticalScroll(rememberScrollState())) {
-                        if (afterFirstFrame) {
-                            InstallAndPairContent(pairing, onPasteBlocked = { overlays?.showPasteBlockedHint() })
-                        } else {
-                            PairLinkField(enabled = false, onSubmit = {}, onPasteBlocked = {})
-                        }
-                    }
+                    InstallAndPairContent(pairing, onPasteBlocked = { overlays?.showPasteBlockedHint() }, active = afterFirstFrame)
                 }
             }
         }

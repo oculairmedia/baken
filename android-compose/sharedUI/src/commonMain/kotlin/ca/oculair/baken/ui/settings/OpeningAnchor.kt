@@ -8,6 +8,17 @@ import androidx.compose.ui.layout.layout
 
 /** Propagate the selected descendant's top through padding and nested columns during measure. */
 internal class OpeningAnchor(private var pending: Boolean) {
+    private var followingTop: Int? = null
+
+    /** When late Backend detail grows above the reader, preserve the following group's screen position. */
+    fun retainFollowingGroup(scroll: ScrollState, next: Int) {
+        val old = followingTop
+        followingTop = next
+        if (old != null && old != next && scroll.value >= old) {
+            scroll.dispatchRawDelta((next - old).toFloat())
+        }
+    }
+
     private val top = HorizontalAlignmentLine(::minOf)
 
     val mark = Modifier.layout { measurable, constraints ->

@@ -89,15 +89,23 @@ internal fun InstallAndPairContent(
     bindings: InstallAndPairBindings,
     onPasteBlocked: () -> Unit,
     modifier: Modifier = Modifier,
+    active: Boolean = true,
 ) {
     CompositionLocalProvider(LocalPairingPlacement provides PairingPlacement.SETTINGS_CARD) {
         Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
-            JoinHostSection(bindings, onPasteBlocked)
+            if (active) {
+                JoinHostSection(bindings, onPasteBlocked)
+            } else {
+                bindings.nearbyHosts?.let { nearby ->
+                    NearbyHostsSection(remember(nearby.port) { NearbyHostDiscovery(nearby.port) }, nearby.requester)
+                }
+                PairLinkField(enabled = false, onSubmit = {}, onPasteBlocked = {})
+            }
             bindings.rpc?.let { rpc ->
                 NearbyApprovalSection(rpc)
                 HorizontalDivider(Modifier.padding(vertical = LettaDimens.Space.sm))
                 InstallAppSection(bindings.qrEncoder)
-                InviteSection(rpc, bindings)
+                InviteSection(rpc, bindings, active)
             }
         }
     }
@@ -171,14 +179,14 @@ private fun InstallAppSection(qrEncoder: QrEncoder) {
 }
 
 @Composable
-internal fun InviteSection(rpc: AdminRpcInvoker, bindings: InstallAndPairBindings) {
+internal fun InviteSection(rpc: AdminRpcInvoker, bindings: InstallAndPairBindings, active: Boolean = true) {
     val scope = rememberCoroutineScope()
     val session = remember(rpc) { PairInviteSession(PairingAdminRepository(rpc), bindings.qrEncoder, scope, bindings.nowMs) }
-    LaunchedEffect(session) { session.identifySelf(runCatching { bindings.selfNodeId() }.getOrNull()) }
+    if (active) LaunchedEffect(session) { session.identifySelf(runCatching { bindings.selfNodeId() }.getOrNull()) }
     Text(
         PairingStrings.ADD_ANOTHER_DEVICE_TITLE,
         style = LettaTextStyles.titleSemibold,
         modifier = Modifier.testTag(PairingTags.ADD_ANOTHER_DEVICE),
     )
-    PairDeviceSessionPanel(PairDeviceBinding(session, bindings.agents, bindings.nowMs, bindings.links.share))
+    PairDeviceSessionPanel(PairDeviceBinding(session, bindings.agents, bindings.nowMs, bindings.links.share), active = active)
 }

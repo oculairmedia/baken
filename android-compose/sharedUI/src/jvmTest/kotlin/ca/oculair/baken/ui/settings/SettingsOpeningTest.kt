@@ -27,6 +27,16 @@ import ca.oculair.baken.data.pairing.RedeemOutcome
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.coroutines.runBlocking
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import ca.oculair.baken.data.model.BackendConnectionStatus
+import ca.oculair.baken.ui.host.LettaHost
+import ca.oculair.baken.ui.host.ProvideLettaHost
+import ca.oculair.baken.ui.theme.SharedMaterialTheme
+import java.io.File
+import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -108,7 +118,8 @@ class SettingsOpeningTest {
         }
         val first = bounds()
         val expected = listOfNotNull("Backend", "Appearance", "Providers", token?.let { "Danger" })
-        assertEquals(expected, first.keys.toList())
+        assertEquals(expected.take(first.size), first.keys.toList())
+        assertTrue(first.isNotEmpty())
         assertTrue(nodes(SettingsSectionTags.ROW_PREFIX).isNotEmpty())
         repeat(10) { frame ->
             when (frame) {
@@ -117,7 +128,11 @@ class SettingsOpeningTest {
                 7 -> runBlocking { flow.confirm() }
             }
             mainClock.advanceTimeByFrame()
-            assertEquals(first, bounds())
+            val current = bounds()
+            if (frame >= 2) assertEquals(expected, current.keys.toList())
+            // Explicit trust and failure prompts expand the card in the page flow.
+            if (frame < 3) assertEquals(first, current.filterKeys { it in first })
+            assertEquals(first.getValue("Backend").first, current.getValue("Backend").first)
         }
     }
 
@@ -145,15 +160,48 @@ class SettingsOpeningTest {
             opening.value++
             mainClock.advanceTimeByFrame()
             val first = bounds()
-            if (first.size < 3) {
-                mainClock.advanceTimeByFrame()
-                mainClock.advanceTimeByFrame()
+            val visible = System.nanoTime() - start
+            var complete = first
+            repeat(3) {
+                if (complete.size < 3) {
+                    mainClock.advanceTimeByFrame()
+                    complete = bounds()
+                }
             }
-            val complete = bounds()
             val nanos = System.nanoTime() - start
             assertEquals(3, complete.size)
             val rows = nodes(SettingsSectionTags.ROW_PREFIX).size
-            println("OPEN $nanos $rows $first $complete")
+            println("OPEN $visible $nanos $rows $first $complete")
+        }
+    }
+
+    @Test
+    fun firstAndSettledPictures() {
+        for (width in listOf(400, 1280)) {
+            for (theme in listOf("light", "dark")) {
+                picture(width, theme, "paired")
+                picture(width, theme, "unpaired")
+            }
+        }
+    }
+
+    private fun picture(width: Int, theme: String, host: String) = runDesktopComposeUiTest(width = width, height = 850) {
+        mainClock.autoAdvance = false
+        val paired = host == "paired"
+        val connection = if (paired) BackendConnectionStatus.Connected("Iroh") else BackendConnectionStatus.Unconfigured
+        val state = SettingsPageState(config.copy(serverUrl = if (paired) "ws://host.example.invalid:4500" else ""), connection)
+        setContent {
+            ProvideLettaHost(LettaHost.Pointer) {
+                SharedMaterialTheme(darkTheme = theme == "dark") { SettingsPage(state, services) }
+            }
+        }
+        val out = File("build/settings-look").apply { mkdirs() }
+        val first = bounds()
+        for (frame in listOf("first", "settled")) {
+            if (frame == "settled") repeat(5) { mainClock.advanceTimeByFrame() }
+            val image = onAllNodes(isRoot())[0].captureToImage().toAwtImage()
+            ImageIO.write(image, "png", out.resolve("$width-$theme-$host-$frame.png"))
+            assertEquals(first, bounds().filterKeys { it in first })
         }
     }
 }
