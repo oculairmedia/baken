@@ -134,6 +134,26 @@ class BakenAppsTest {
     }
 
     @Test
+    fun switchingAllOffCoversAppsThatWereAlreadyOff() = fixture { rig ->
+        val host = rig.runtime()
+        host.start()
+        val tool = BakenApps(host, setOf("agent-1"))
+        tool.invoke(request("install"), owner)
+        host.disable(id)
+        host.consent(id, host.plugin().manifest.capabilities.toSet(), emptySet(), host.plugin().packageSha256)
+        assertFalse(host.plugin().state.advertises)
+        host.disableAll()
+        assertIs<ExternalToolResult.Success>(tool.invoke(request("install"), owner))
+        assertFalse(host.plugin().state.advertises)
+        host.close()
+        val restarted = rig.runtime()
+        restarted.start()
+        assertIs<ExternalToolResult.Success>(BakenApps(restarted, setOf("agent-1")).invoke(request("install"), owner))
+        assertFalse(restarted.plugin().state.advertises)
+        restarted.close()
+    }
+
+    @Test
     fun consentCoversOnlyTheReviewedPackage() = fixture { rig ->
         val host = rig.runtime()
         val tool = BakenApps(host, emptySet())

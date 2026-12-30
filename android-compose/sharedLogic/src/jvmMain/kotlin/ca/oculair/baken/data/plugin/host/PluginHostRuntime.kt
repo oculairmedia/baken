@@ -171,6 +171,11 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     suspend fun disableAll() = mutex.withLock {
         val on = registry.value.plugins.filter { it.state.advertises || drivers.live(it.pluginId) != null }
         on.forEach { disableLocked(it.pluginId) }
+        // Apps that were already off or removed count too: their agent has to ask again as well.
+        val apps = registry.value.apps
+        if (apps.values.any { !it.requiresConsent }) {
+            commit(registry.value.copy(apps = apps.mapValues { (_, history) -> history.copy(requiresConsent = true) }))
+        }
         PluginHostEvents.record(PluginHostEvent.KILL_SWITCH, PluginHostEvents.ALL, "scope" to "runtime", "plugins" to on.size.toString())
     }
 
