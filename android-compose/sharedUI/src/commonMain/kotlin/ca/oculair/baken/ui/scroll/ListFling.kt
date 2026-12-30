@@ -1,46 +1,47 @@
 package ca.oculair.baken.ui.scroll
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.OverscrollEffect
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.horizontalScroll as foundationHorizontal
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.foundation.verticalScroll as foundationVertical
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
-import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.OverscrollEffect
-import androidx.compose.foundation.rememberOverscrollEffect
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
-import kotlinx.coroutines.CoroutineStart
-import kotlin.math.sqrt
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.horizontalScroll as foundationHorizontal
-import androidx.compose.foundation.verticalScroll as foundationVertical
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
+import androidx.compose.ui.unit.dp
 import ca.oculair.baken.ui.theme.tokens.LocalLettaReducedMotion
-import androidx.compose.runtime.withFrameNanos
 import kotlin.math.abs
 import kotlin.math.ln
+import kotlin.math.sqrt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal val LocalWheel = staticCompositionLocalOf<WheelBurst?> { null }
 
@@ -146,7 +147,8 @@ private class WheelTarget(
 
     suspend fun move(wheel: WheelBurst, step: Float) = kotlinx.coroutines.coroutineScope {
         val owner = wheel.version
-        val quiet = async(start = CoroutineStart.UNDISPATCHED) { delay(wheel.config.quiet) }
+        val lifted = wheel.lifted
+        val quiet = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(wheel.config.quiet) { lifted.await() } }
         val motion = CoastMotion(wheel.config)
         state.scroll(MutatePriority.UserInput) {
             if (owner != wheel.version) return@scroll
@@ -216,6 +218,10 @@ private data class Sample(val time: Long, val delta: Float)
 internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val log: ((String) -> Unit)? = null) {
     var pending: (() -> Unit)? = null
     val active get() = samples.isNotEmpty()
+
+    /** Completes when the fingers leave the pad; the next movement replaces it. */
+    var lifted = CompletableDeferred<Unit>()
+        private set
     var version = 0L
         private set
     var touch = false
@@ -279,6 +285,12 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
 
     fun record(time: Long, delta: Float, ctrl: Boolean) {
         log?.invoke("eventMs=$time deltaUnits=$delta")
+        // Wayland ends a finger scroll with a stop that arrives as a zero movement: the fingers left
+        // the pad. It ends the wait for more input and must not cancel the glide it asks for.
+        if (delta == 0f && !ctrl) {
+            if (active) lifted.complete(Unit)
+            return
+        }
         val gap = time - last
         if (gap !in 0..MAX_GAP_MS || delta * direction <= 0 || samples.isEmpty()) {
             val residual = if (gap in 0..500 && delta * direction > 0) remaining else 0f
@@ -288,6 +300,7 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
         if (ctrl || delta % 1f == 0f) return interrupt()
         touch = false
         version++
+        if (lifted.isCompleted) lifted = CompletableDeferred()
         direction = delta
         last = time
         units += abs(delta)
