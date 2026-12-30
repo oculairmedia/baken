@@ -108,12 +108,66 @@ class BakenAppsTest {
             tool.invoke(request("install"), owner)
             val plugin = requireNotNull(host.state.value[id])
             assertFalse(plugin.consented)
-            host.consent(id, plugin.manifest.capabilities.toSet(), emptySet())
+            host.consent(id, plugin.manifest.capabilities.toSet(), emptySet(), plugin.packageSha256)
             tool.invoke(request("install"), owner)
             assertTrue(requireNotNull(host.state.value[id]).consented)
         }
         host.close()
     }
+
+    @Test
+    fun switchedOffStaysOffForTheAgent() = fixture { rig ->
+        for (off in listOf<suspend (PluginHostRuntime) -> Unit>({ it.disable(id) }, { it.disableAll() })) {
+            val host = rig.runtime()
+            host.start()
+            val tool = BakenApps(host, setOf("agent-1"))
+            tool.invoke(request("install"), owner)
+            host.consent(id, host.plugin().manifest.capabilities.toSet(), emptySet(), host.plugin().packageSha256)
+            assertIs<PluginHostResult.Done>(host.enable(id))
+            off(host)
+            for (action in listOf("install", "undo")) {
+                assertIs<ExternalToolResult.Success>(tool.invoke(request(action), owner))
+                assertFalse(host.plugin().state.advertises, action)
+            }
+            host.close()
+        }
+    }
+
+    @Test
+    fun switchingAllOffCoversAppsThatWereAlreadyOff() = fixture { rig ->
+        val host = rig.runtime()
+        host.start()
+        val tool = BakenApps(host, setOf("agent-1"))
+        tool.invoke(request("install"), owner)
+        host.disable(id)
+        host.consent(id, host.plugin().manifest.capabilities.toSet(), emptySet(), host.plugin().packageSha256)
+        assertFalse(host.plugin().state.advertises)
+        host.disableAll()
+        assertIs<ExternalToolResult.Success>(tool.invoke(request("install"), owner))
+        assertFalse(host.plugin().state.advertises)
+        host.close()
+        val restarted = rig.runtime()
+        restarted.start()
+        assertIs<ExternalToolResult.Success>(BakenApps(restarted, setOf("agent-1")).invoke(request("install"), owner))
+        assertFalse(restarted.plugin().state.advertises)
+        restarted.close()
+    }
+
+    @Test
+    fun consentCoversOnlyTheReviewedPackage() = fixture { rig ->
+        val host = rig.runtime()
+        val tool = BakenApps(host, emptySet())
+        tool.invoke(request("install"), owner)
+        val reviewed = host.plugin()
+        tool.invoke(request("install"), owner)
+        val capabilities = reviewed.manifest.capabilities.toSet()
+        assertIs<PluginHostResult.Refused>(host.consent(id, capabilities, emptySet(), reviewed.packageSha256))
+        assertFalse(host.plugin().consented)
+        assertIs<PluginHostResult.Done>(host.consent(id, capabilities, emptySet(), host.plugin().packageSha256))
+        host.close()
+    }
+
+    private fun PluginHostRuntime.plugin() = requireNotNull(state.value[id])
 
     @Test
     fun literalAssets() {

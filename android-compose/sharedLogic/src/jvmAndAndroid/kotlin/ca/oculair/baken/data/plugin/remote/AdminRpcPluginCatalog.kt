@@ -73,8 +73,12 @@ class AdminRpcPluginCatalog(private val link: PluginAdminLink, private val uploa
             put(PluginAdminRpc.PLUGIN_ID, id.value)
             put("capabilities", JsonArray(grants.capabilities.map { JsonPrimitive(it.wire) }))
             put("origins", JsonArray(grants.origins.map(::JsonPrimitive)))
+            put(PluginAdminRpc.SHA256, grants.reviewedSha256)
         }
-        return listed(link.call(PluginAdminRpc.CONSENT, params)).also { if (it is PluginCatalogResult.Ok) staged -= id.value }
+        return listed(link.call(PluginAdminRpc.CONSENT, params)).also {
+            // Refused: the installed package may be another one by now, so the next review starts from the current list.
+            if (it is PluginCatalogResult.Ok) staged -= id.value else refresh()
+        }
     }
 
     override suspend fun cancelInstall(id: PluginId): PluginCatalogResult<Unit> =
