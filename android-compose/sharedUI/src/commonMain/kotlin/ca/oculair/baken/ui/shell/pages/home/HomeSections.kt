@@ -108,13 +108,7 @@ private fun LazyListScope.homeNowStrip(page: HomePageScope) {
 
 @Composable
 private fun NowStrip(running: List<FleetAgentStat>, page: HomePageScope) {
-    val onClick = {
-        if (page.offers(HomeShortcut.RUNS)) {
-            page.navigation.onOpenShortcut(HomeShortcut.RUNS)
-        } else {
-            page.navigation.onOpenAgent(running.first().agentId)
-        }
-    }
+    val onClick = runningAction(page)
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
@@ -238,12 +232,17 @@ private fun HomeStatsStrip(page: HomePageScope) {
 
 @Composable
 private fun StatPair(tile: HomeStatTile, page: HomePageScope) {
-    val target = tile.shortcut?.takeIf(page::offers)
-    val opens = if (target != null) {
+    val target = tile.shortcut
+    val action = when {
+        target == HomeShortcut.RUNS -> runningAction(page)
+        target != null && page.offers(target) -> ({ page.navigation.onOpenShortcut(target) })
+        else -> null
+    }
+    val opens = if (action != null) {
         Modifier.lettaClickable(
             role = Role.Button,
             shape = MaterialTheme.shapes.small,
-            onClick = { page.navigation.onOpenShortcut(target) },
+            onClick = action,
         )
     } else {
         Modifier

@@ -119,6 +119,7 @@ data class FleetOverview(
     val agents: List<FleetAgentStat> = emptyList(),
     /** Fleet-wide conversations, newest first. */
     val recent: List<FleetRecentConversation> = emptyList(),
+    val conversationTitles: Map<String, String> = emptyMap(),
 )
 
 /** User-selectable sort criteria for the fleet table. */
@@ -207,6 +208,7 @@ fun buildFleetOverview(params: FleetOverviewParams): FleetOverview {
         window.agentStat(agentId, rosterById[agentId], conversationsByAgent[agentId].orEmpty())
     }
     return FleetOverview(
+        conversationTitles = conversations.associate { it.id to it.title },
         summary = fleetSummary(agents, conversations.size, window, params),
         agents = agents,
         recent = buildRecentConversations(

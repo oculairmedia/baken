@@ -6,6 +6,18 @@ import kotlin.test.assertNull
 
 class ConversationRunRegistryTest {
     @Test
+    fun homeSnapshotKeepsExactRunningChatsAfterCompletion() {
+        val registry = ConversationRunRegistry()
+        registry.publish(ConversationRunState("older", "agent", phase = RunPhase.REASONING))
+        registry.publish(ConversationRunState("newer", "agent"))
+        val displayed = registry.runs.value.presenceByAgent().getValue("agent")
+        registry.publish(ConversationRunState("newer", "agent", phase = RunPhase.REASONING))
+        assertEquals(setOf("older", "newer"), registry.runs.value.presenceByAgent().getValue("agent").runningChats.keys)
+        registry.clear("older")
+        assertEquals("older", displayed.runningChats.keys.single())
+    }
+
+    @Test
     fun publishAndClearTrackRunningConversations() {
         val registry = ConversationRunRegistry()
         registry.publish(ConversationRunState("c1", "a1", phase = RunPhase.REASONING))
