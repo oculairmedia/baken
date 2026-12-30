@@ -61,7 +61,8 @@ class PluginsPageModelTest {
     fun allowingEverythingGrantsExactlyWhatWasAsked() {
         val sheet = staged().deciding(canvas to true, net to true, origin to true, page to true).consent!!
         val verdict = assertIs<PluginConsentVerdict.Granted>(PluginsPageModel.verdict(sheet))
-        assertEquals(PluginGrants(request.capabilities.toSet(), request.origins.toSet(), request.pages.toSet()), verdict.grants)
+        val asked = PluginGrants(request.capabilities.toSet(), request.origins.toSet(), request.pages.toSet(), request.sha256)
+        assertEquals(asked, verdict.grants)
     }
 
     @Test

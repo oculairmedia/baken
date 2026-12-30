@@ -31,7 +31,12 @@ window_focus_snapshot() {
     }
     /^[[:space:]]*Window #[0-9]+ Window[{]/ {
       id=$0; sub(/^.*Window[{]/, "", id); sub(/[[:space:]}].*$/, "", id)
-      if ($0 ~ /Application Not Responding:/) anr[id]=1
+      if ($0 ~ /Application Not Responding:/) {
+        anr[id]=1
+        # The process name follows the marker. Print only an Android process name, never other title text.
+        name=$0; sub(/^.*Application Not Responding:[[:space:]]*/, "", name); sub(/[[:space:]}].*$/, "", name)
+        if (name ~ /^[a-zA-Z0-9_]+([.][a-zA-Z0-9_]+)+(:[a-zA-Z0-9_.]+)?$/ || name == "system") owners[name]=1
+      }
       if ($0 ~ /Application Error:/) crash[id]=1
     }
     id && /mOwnerUid=.* package=/ {
@@ -47,7 +52,9 @@ window_focus_snapshot() {
       for (w in crash) has_crash=1
       printf "mCurrentFocus package=%s type=%s error-dialog=%s\n", (packages[focus] ? packages[focus] : "unknown"), (types[focus] ? types[focus] : "unknown"), (anr[focus] || crash[focus] ? "yes" : "no")
       printf "mFocusedApp package=%s type=%s\n", (app ? app : "unknown"), (app ? "activity-record" : "unknown")
+      for (n in owners) stuck=stuck (stuck ? "," : "") n
       printf "ANR dialog=%s crash dialog=%s\n", (has_anr ? "yes" : "no"), (has_crash ? "yes" : "no")
+      if (has_anr) printf "not responding process=%s\n", (stuck ? stuck : "unknown")
     }'
 }
 
@@ -79,6 +86,7 @@ prepare_emulator_foreground() {
   done
   # The other probes are independent. Keep the clipboard assertion even if the launcher is not ready.
   echo "warning: emulator foreground did not settle before probe launch" >&2
+  window_focus_snapshot >&2 || true
 }
 
 adb wait-for-device
