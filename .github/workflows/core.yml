@@ -186,13 +186,24 @@ jobs:
           ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' --tests '*BakenCoreFailoverTest' \
             --tests '*ManagedHostAdmissionTest' --tests '*ManagedJoinMembershipTest' --tests '*ManagedHostRecoveryTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
+      - name: Read the desktop Node version
+        id: desktop-node
+        working-directory: android-compose
+        run: |
+          version=$(awk -F'"' '/^val desktopNodeVersion = / {print $2}' desktop/build.gradle.kts)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.desktop-node.outputs.version }}
       - name: Move an agent from a phone and back (none may be skipped)
         shell: bash
         working-directory: android-compose
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
-          ./gradlew :sharedLogic:jvmTest --tests '*PhoneTransferEndToEndTest' "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
+          ./gradlew :sharedLogic:jvmTest --tests '*PhoneTransferEndToEndTest' \
+            "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")" "-Djoined.test.node=$(node -p process.execPath)"
           python3 - <<'PY'
           from pathlib import Path
           from xml.etree import ElementTree
