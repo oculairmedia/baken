@@ -190,8 +190,8 @@ mascot seat) through the shared timeline from one fixture timeline
 committed golden in `feature-chat/src/test/snapshots/rows/<theme>/<row>.png`. It writes
 `<theme>/<row>.{golden,shared,diff,side-by-side}.png` and `report.md` (row type -> pixel diff %) to
 `feature-chat/build/outputs/roborazzi/row-parity/`, prints the table, and fails when a row moves
-more than 2 % from its golden. A row without a golden records one; re-record them all with
-`-Pletta.rowGolden.record=true` after an intended visual change. CI runs it as the advisory
+more than 2 % from its golden. A row without a golden fails, too. Record the goldens, for a new row
+or after an intended visual change, with `-Pletta.rowGolden.record=true`. CI runs it as the advisory
 `row goldens` job and uploads the folder.
 
 The shared chat page is the only chat page on both platforms: slice S9 deleted the legacy Android
