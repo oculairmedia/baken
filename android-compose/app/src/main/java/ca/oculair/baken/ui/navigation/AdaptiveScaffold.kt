@@ -118,7 +118,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
         exits = exits, chatPanel = remember { mutableStateOf(null) },
         controllers = rememberShellLibraryControllers(sources.sessions, sources.library, androidx.compose.runtime.rememberCoroutineScope()),
     )
-    shell.roster = if (bound) remember(graph) { graph.homeRoster() }.collectAsStateWithLifecycle(null).value else null
+    shell.roster = if (bound) androidx.compose.runtime.key(graph) { graph.homeRoster().collectAsStateWithLifecycle().value } else null
     ReportShellFirstUsable(workspace.destination, rememberAndroidConnection(shell), shell.sourceReady) {
         Telemetry.event("FirstUsable", "drawn", "reason" attr it.name)
     }

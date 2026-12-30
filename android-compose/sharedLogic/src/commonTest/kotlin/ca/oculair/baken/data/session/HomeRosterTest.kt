@@ -5,8 +5,13 @@ import ca.oculair.baken.data.model.backendConnectionStatus
 import ca.oculair.baken.data.model.BackendConnectionStatus
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.transport.ChannelTransportState
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.toList
+import ca.oculair.baken.data.repository.AgentRepositoryTestSource
+import ca.oculair.baken.data.repository.cachedAgentRepository
+import ca.oculair.baken.data.transport.api.NoOpChannelTransport
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -21,28 +26,36 @@ class HomeRosterTest {
         LettaConfig(id = "paired", mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = "ws://localhost:4500"),
     )
 
-    @Test fun emptyRosterIsLoaded() = runTest {
+    private fun offline() = CompletableDeferred<Unit>().apply { completeExceptionally(IllegalStateException("offline")) }
+
+    @Test fun resumeAndOfflineReconnectKeepLoadedHome() = runTest {
         configurations.forEach { config ->
-            val states = homeRoster(flowOf(ChannelTransportState.Idle)) { }.toList()
-            assertTrue(status(config, states.last()) is BackendConnectionStatus.Connected)
+            val transport = object : NoOpChannelTransport() {
+                override val state = MutableStateFlow<ChannelTransportState>(ChannelTransportState.Idle)
+            }
+            val source = AgentRepositoryTestSource()
+            val repo = cachedAgentRepository(source, transport)
+            repo.homeRoster.first { it != null }
+            source.listGate = offline()
+            assertTrue(status(config, repo.homeRoster.first()) is BackendConnectionStatus.Connected)
+            transport.state.value = ChannelTransportState.Connected("server", "session", null)
+            repo.refreshError.first { it != null }
+            assertTrue(status(config, repo.homeRoster.first()) is BackendConnectionStatus.Connected)
         }
     }
 
-    @Test fun failedReadOffersRetry() = runTest {
+    @Test fun failedFirstReadRecoversFromExternalEmptyRefresh() = runTest {
         configurations.forEach { config ->
-            val states = homeRoster(flowOf(ChannelTransportState.Idle)) { error("offline") }.toList()
-            assertEquals(BackendConnectionStatus.Failed("offline"), status(config, states.last()))
-        }
-    }
-
-    @Test fun readyAfterFailureRefreshesOnce() = runTest {
-        val ready = ChannelTransportState.Connected("host", "session", null)
-        configurations.forEach { config ->
-            var reads = 0
-            val events = flowOf(ChannelTransportState.Idle, ChannelTransportState.Connecting(), ready, ready)
-            val states = homeRoster(events) { if (++reads == 1) error("offline") }.toList()
-            assertEquals(2, reads)
-            assertTrue(status(config, states.last()) is BackendConnectionStatus.Connected)
+            val source = AgentRepositoryTestSource().apply { listGate = offline() }
+            val repo = cachedAgentRepository(source)
+            val failed = repo.homeRoster.first { it != null }
+            assertEquals(BackendConnectionStatus.Failed("offline"), status(config, failed))
+            source.listGate = null
+            source.roster = emptyList()
+            repo.refreshAgents()
+            assertTrue(status(config, repo.homeRoster.first()) is BackendConnectionStatus.Connected)
+            assertTrue(repo.agents.value.isEmpty())
+            assertNull(cachedAgentRepository(source).homeRoster.value)
         }
     }
 }

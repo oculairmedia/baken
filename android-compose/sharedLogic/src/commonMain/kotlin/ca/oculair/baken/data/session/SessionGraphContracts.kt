@@ -21,12 +21,7 @@ import ca.oculair.baken.data.repository.api.ISubagentRepository
 import ca.oculair.baken.data.repository.api.IToolRepository
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.runtime.BackendDescriptor
-import ca.oculair.baken.data.transport.ChannelTransportState
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
+import ca.oculair.baken.data.repository.CachedAgentRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -108,19 +103,6 @@ interface SessionRepositoryGraphProvider<Graph : SessionRepositoryGraph> {
     suspend fun <T> withCurrentSession(block: suspend (Graph) -> T): T
 }
 
-/** Null while reading; successful completion includes an empty roster. */
-fun SessionRepositoryGraph.homeRoster(): Flow<Result<Unit>?> = homeRoster(channelTransport.state, agentRepository::refreshAgents)
-
-/** The first read can itself dial the server. A later handshake can recover a failed read. */
-internal fun homeRoster(states: Flow<ChannelTransportState>, read: suspend () -> Unit): Flow<Result<Unit>?> = flow {
-    var first = true
-    states.distinctUntilChanged().collect { state ->
-        if (first || state is ChannelTransportState.Connected) {
-            first = false
-            emit(null)
-            val result = runCatching { read() }
-            currentCoroutineContext().ensureActive()
-            emit(result)
-        }
-    }
-}
+/** Android graphs use a session-scoped [CachedAgentRepository]. Its first complete read survives later errors. */
+fun SessionRepositoryGraph.homeRoster(): StateFlow<Result<Unit>?> =
+    (agentRepository as CachedAgentRepository).homeRoster

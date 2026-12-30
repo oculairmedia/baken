@@ -48925,7 +48925,7 @@ public final class ca/oculair/baken/data/session/SessionChannelTransportsKt {
 
 public final class ca/oculair/baken/data/session/SessionGraphContractsKt {
 	public static final fun agentRosterOrEmpty (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/StateFlow;
-	public static final fun homeRoster (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/Flow;
+	public static final fun homeRoster (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/StateFlow;
 	public static final fun ifSupported (Lca/oculair/baken/data/session/SessionRepositoryGraph;Lca/oculair/baken/data/backend/SessionRoute;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public static final fun llmModelsOrEmpty (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/StateFlow;
 }

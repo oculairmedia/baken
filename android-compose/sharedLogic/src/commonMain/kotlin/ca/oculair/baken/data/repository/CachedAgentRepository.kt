@@ -63,6 +63,13 @@ open class CachedAgentRepository(
     private val _refreshError = MutableStateFlow<Throwable?>(null)
     override val refreshError: StateFlow<Throwable?> = _refreshError.asStateFlow()
     private val refreshMutex = Mutex()
+    private val rosterRead = MutableStateFlow<Result<Unit>?>(null)
+    internal val homeRoster: StateFlow<Result<Unit>?> by lazy {
+        repositoryScope.launch {
+            if (rosterRead.value == null) runCatchingCancellable { refreshAgentsIfStale(Long.MAX_VALUE) }
+        }
+        rosterRead.asStateFlow()
+    }
     private var lastRefreshAtMillis: Long? = null
     // Entries live only as long as the cached agents or their active requests.
     private val agentFetchedAt = mutableMapOf<AgentId, Long>()
@@ -209,7 +216,7 @@ open class CachedAgentRepository(
                             refreshRequest = null
                             changedDuringRefresh.clear()
                             _isRefreshing.value = false
-                            _refreshError.value = failure
+                            recordRefreshFailure(failure)
                         }
                     }
                 }
@@ -218,6 +225,13 @@ open class CachedAgentRepository(
         refreshRequest = request
         _isRefreshing.value = true
         return request
+    }
+
+    private fun recordRefreshFailure(failure: Throwable?) {
+        _refreshError.value = failure
+        if (failure != null && failure !is CancellationException && lastRefreshAtMillis == null) {
+            rosterRead.value = Result.failure(failure)
+        }
     }
 
     private fun checkRefreshCurrent(request: Deferred<Result<Unit>>) {
@@ -238,6 +252,7 @@ open class CachedAgentRepository(
             val now = nowMillis()
             fresh.filterNot { it.id in changedDuringRefresh }.forEach { agentFetchedAt[it.id] = now }
             lastRefreshAtMillis = now
+            rosterRead.value = Result.success(Unit)
         }
     }
 
@@ -256,6 +271,7 @@ open class CachedAgentRepository(
             _isRefreshing.value = false
             _refreshError.value = null
             lastRefreshAtMillis = null
+            rosterRead.value = null
             // Propagate DAO failure to the caller. Swallowing here would leave
             // stale agent rows from the previous backend visible after switch
             // while the in-memory state has already been cleared, which is a
