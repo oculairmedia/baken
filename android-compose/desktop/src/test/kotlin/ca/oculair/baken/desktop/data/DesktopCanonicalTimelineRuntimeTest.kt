@@ -40,7 +40,8 @@ class DesktopCanonicalTimelineRuntimeTest {
             runCurrent()
             controller.selectConversation("conv-1")
             runCurrent()
-            assertNotNull(controller.canonicalPresentation.value)
+            controller.canonicalPresentation.first { it != null || controller.state.value.errorMessage != null }
+            assertNotNull(controller.canonicalPresentation.value, controller.state.value.errorMessage)
             controller.updateComposerText("mine")
             controller.send()
             assertTrue(controller.state.value.isSending)

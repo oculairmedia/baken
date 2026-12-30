@@ -193,15 +193,16 @@ data class ChatSessionState(
     val remoteSyncState: RemoteSyncState = RemoteSyncState.Idle,
     val isRemoteBacked: Boolean = true,
     val isLoading: Boolean = false,
-    val isSending: Boolean = false,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     val selectionGeneration: Long = 0L,
     val parked: SessionDrafts = emptyMap(),
     val draftKey: DraftKey = DraftKey(conversations.firstOrNull { it.id == selectedConversationId }?.agentId, selectedConversationId),
     /** Pending sends still own their image budget until delivery or recovery. */
-    val inFlight: SessionDrafts = emptyMap(),
+    val inFlight: Map<SendId, SendPhase> = emptyMap(),
 ) {
+    /** Whether this chat owns an unsettled attempt. */
+    val isSending: Boolean get() = inFlight.keys.any { it.origin == draftKey }
     val selectedMessages: List<UiMessage>
         get() = selectedConversationId?.let { messagesByConversationId[it] }.orEmpty()
 }

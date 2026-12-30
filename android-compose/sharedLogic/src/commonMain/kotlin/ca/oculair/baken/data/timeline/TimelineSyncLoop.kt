@@ -1008,6 +1008,12 @@ class TimelineSyncLoop(
         danglingToolCallResolver.scheduleSweepIfUnresolved(clean)
     }
 
+    internal suspend fun sendTracked(
+        content: String,
+        images: List<MessageContentPart.Image>,
+        receipt: kotlinx.coroutines.CompletableDeferred<Unit>,
+    ) = outboundSendProcessor.sendTracked(content, images, receipt)
+
     suspend fun send(content: String, attachments: List<MessageContentPart.Image> = emptyList()): String {
         return outboundSendProcessor.send(content, attachments)
     }

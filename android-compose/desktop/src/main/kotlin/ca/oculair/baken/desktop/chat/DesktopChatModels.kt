@@ -14,6 +14,8 @@ import ca.oculair.baken.data.chat.runtime.ChatConversationSummary
 import ca.oculair.baken.data.chat.runtime.ChatScreenStatus
 import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
 import ca.oculair.baken.data.chat.runtime.ChatSessionState
+import ca.oculair.baken.data.chat.runtime.SendId
+import ca.oculair.baken.data.chat.runtime.SendPhase
 import ca.oculair.baken.data.chat.runtime.SessionDrafts
 import ca.oculair.baken.data.chat.runtime.chatScreenStatusOf
 import ca.oculair.baken.data.chat.runtime.groupConversationsByAgentName
@@ -38,7 +40,6 @@ data class DesktopChatSurfaceState(
     val messagesByConversationId: Map<String, List<UiMessage>>,
     val composerText: String,
     val pendingImageAttachments: List<MessageContentPart.Image> = emptyList(),
-    val isSending: Boolean,
     val isLoading: Boolean = false,
     val isRemoteBacked: Boolean = false,
     val connectionState: DesktopChatConnectionState = DesktopChatConnectionState.Demo,
@@ -50,7 +51,7 @@ data class DesktopChatSurfaceState(
     val sessionGraphId: Long,
     val selectionGeneration: Long = 0L,
     /** Drafts awaiting delivery. */
-    val inFlight: SessionDrafts = emptyMap(),
+    val inFlight: Map<SendId, SendPhase> = emptyMap(),
     val parked: SessionDrafts = emptyMap(),
     val draftKey: DraftKey = DraftKey(conversations.firstOrNull { it.id == selectedConversationId }?.agentId, selectedConversationId),
     val composerModelLabel: String = "Auto",
@@ -70,7 +71,6 @@ data class DesktopChatSurfaceState(
             connectionState = connectionState,
             isRemoteBacked = isRemoteBacked,
             isLoading = isLoading,
-            isSending = isSending,
             statusMessage = statusMessage,
             errorMessage = errorMessage,
             draftKey = draftKey, parked = parked, inFlight = inFlight,
@@ -80,6 +80,8 @@ data class DesktopChatSurfaceState(
 
     val conversationGroups: List<ChatConversationGroup> get() = groupConversationsByAgentName(conversations)
 
+    /** Whether this chat owns an unsettled attempt. */
+    val isSending: Boolean get() = inFlight.keys.any { it.origin == draftKey }
     val selectedMessages: List<UiMessage> get() = selectedConversationId?.let { messagesByConversationId[it] }.orEmpty()
 
     val renderItems: List<ChatRenderItem> get() = buildDesktopChatRenderItems(selectedMessages)
@@ -105,7 +107,7 @@ internal fun DesktopChatSurfaceState.projectWorkspace(workspace: ca.oculair.bake
     val lookupError = currentTarget && target.conversationId != null && selectedConversation == null &&
         selectedConversationId == target.conversationId?.value && errorMessage != null
     return copy(selectedConversationId = target.conversationId?.value, messagesByConversationId = emptyMap(),
-        composerText = "", pendingImageAttachments = emptyList(), isSending = false,
+        composerText = "", pendingImageAttachments = emptyList(),
         isLoading = target.conversationId != null && !lookupError, isRemoteBacked = false,
         errorMessage = errorMessage.takeIf { lookupError }, composerErrorMessage = null)
 }
@@ -117,7 +119,6 @@ fun initialLiveDesktopChatSurfaceState(bootstrapState: DesktopBootstrapState): D
         messagesByConversationId = emptyMap(),
         composerText = "",
         pendingImageAttachments = emptyList(),
-        isSending = false,
         isLoading = true,
         isRemoteBacked = true,
         connectionState = DesktopChatConnectionState.Loading,
@@ -142,7 +143,7 @@ fun DesktopChatSurfaceState.selectConversation(
 internal fun DesktopChatSurfaceState.withLocalTranscript(conversation: DesktopConversationSummary, messages: List<UiMessage>) =
     copy(conversations = listOf(conversation), selectedConversationId = conversation.id,
         messagesByConversationId = mapOf(conversation.id to messages), composerText = "", pendingImageAttachments = emptyList(),
-        isSending = false, isLoading = false, isRemoteBacked = false, connectionState = DesktopChatConnectionState.Demo,
+        isLoading = false, isRemoteBacked = false, connectionState = DesktopChatConnectionState.Demo,
         statusMessage = null, errorMessage = null, composerErrorMessage = null)
 
 fun DesktopChatSurfaceState.withComposerText(text: String): DesktopChatSurfaceState =
@@ -158,7 +159,6 @@ fun DesktopChatSurfaceState.withRuntimeState(runtimeState: ChatSessionState): De
         messagesByConversationId = runtimeState.messagesByConversationId,
         composerText = runtimeState.composer.text,
         pendingImageAttachments = runtimeState.composer.pendingImageAttachments,
-        isSending = runtimeState.isSending,
         isLoading = runtimeState.isLoading,
         isRemoteBacked = runtimeState.isRemoteBacked,
         connectionState = runtimeState.connectionState,

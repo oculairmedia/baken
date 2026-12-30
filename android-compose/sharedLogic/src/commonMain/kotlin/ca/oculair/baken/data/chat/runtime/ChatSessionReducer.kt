@@ -13,7 +13,6 @@ object ChatSessionReducer {
     ): ChatSessionState =
         state.copy(
             isLoading = true,
-            isSending = false,
             isRemoteBacked = true,
             connectionState = ChatConnectionState.Loading,
             statusMessage = statusMessage,
@@ -30,7 +29,6 @@ object ChatSessionReducer {
             selectedConversationId = null,
             messagesByConversationId = emptyMap(),
             isLoading = false,
-            isSending = false,
             isRemoteBacked = false,
             connectionState = ChatConnectionState.ConfigNeeded,
             statusMessage = statusMessage,
@@ -47,7 +45,6 @@ object ChatSessionReducer {
             selectedConversationId = null,
             messagesByConversationId = emptyMap(),
             isLoading = false,
-            isSending = false,
             isRemoteBacked = false,
             connectionState = ChatConnectionState.Offline,
             statusMessage = statusMessage,
@@ -88,7 +85,6 @@ object ChatSessionReducer {
                 state.messagesByConversationId
             },
             isLoading = false,
-            isSending = false,
             isRemoteBacked = true,
             snapshotAvailability = SnapshotAvailability.None,
             remoteSyncState = RemoteSyncState.Idle,
@@ -164,7 +160,6 @@ object ChatSessionReducer {
             conversations = remaining,
             messagesByConversationId = messages,
             selectedConversationId = nextSelected?.id,
-            isSending = false,
             isLoading = nextSelected != null && state.isRemoteBacked,
             snapshotAvailability = SnapshotAvailability.None,
             remoteSyncState = RemoteSyncState.Idle,
@@ -191,7 +186,8 @@ object ChatSessionReducer {
         current: ChatSessionState,
         initial: ChatSessionState,
     ): ChatSessionState {
-        val drafts = current.switchDraft(initial.selectedConversationId, initial.draftKey.agent)
+        val settled = current.inFlight.keys.fold(current) { state, id -> id.settle(state) }
+        val drafts = settled.switchDraft(initial.selectedConversationId, initial.draftKey.agent)
         return initial.copy(
             selectionGeneration = current.selectionGeneration + 1,
             composer = drafts.composer,
@@ -225,16 +221,16 @@ object ChatSessionReducer {
         hasSnapshot: Boolean = false,
     ): ChatSessionState {
         if (!state.canSelect(conversationId)) return state
-        val transition = SelectionTransition.create(state, remoteBacked, hasSnapshot)
-        return state.switchDraft(conversationId, state.conversations.firstOrNull { it.id == conversationId }?.agentId).copy(
+        val agent = state.conversations.firstOrNull { it.id == conversationId }?.agentId
+        return state.switchDraft(conversationId, agent).copy(
             conversations = state.conversations.clearUnreadFor(conversationId),
             isLoading = remoteBacked,
-            connectionState = transition.connectionState,
-            snapshotAvailability = transition.snapshotAvailability,
-            remoteSyncState = transition.remoteSyncState,
-            statusMessage = transition.statusMessage,
+            connectionState = if (remoteBacked) ChatConnectionState.Live else state.connectionState,
+            snapshotAvailability = if (hasSnapshot) SnapshotAvailability.Persisted else SnapshotAvailability.None,
+            remoteSyncState = if (remoteBacked) RemoteSyncState.Refreshing else RemoteSyncState.Idle,
+            statusMessage = if (remoteBacked) "Syncing..." else state.statusMessage.orEmpty(),
+            selectionGeneration = state.selectionGeneration + if (remoteBacked) 1 else 0,
             errorMessage = null,
-            selectionGeneration = transition.selectionGeneration,
         )
     }
 
@@ -335,21 +331,21 @@ object ChatSessionReducer {
         state: ChatSessionState,
         draft: ChatComposerSendDraft,
         statusMessage: String = "Sending",
-    ): ChatSessionState =
-        (if (draft.nextState == ChatComposerState()) state.takeDraft() else state.copy(composer = draft.nextState))
-            .reserve(ChatComposerPolicy.restoreAfterSendFailure(draft.text, draft.attachments)).copy(
-            isSending = true,
+        id: SendId = SendId(state.draftKey, ChatComposerPolicy.restoreAfterSendFailure(draft.text, draft.attachments)),
+    ): ChatSessionState {
+        val cleared = if (draft.nextState == ChatComposerState()) state.takeDraft() else state.copy(composer = draft.nextState)
+        return id.reserve(cleared).copy(
             connectionState = ChatConnectionState.Sending,
             statusMessage = statusMessage,
             errorMessage = null,
         )
+    }
 
     fun sendSucceeded(
         state: ChatSessionState,
         statusMessage: String = "Live",
     ): ChatSessionState =
         state.releaseCurrent().copy(
-            isSending = false,
             connectionState = ChatConnectionState.Live,
             statusMessage = statusMessage,
             errorMessage = null,
@@ -363,7 +359,6 @@ object ChatSessionReducer {
         statusMessage: String = "Send failed",
     ): ChatSessionState =
         state.releaseCurrent().recoverDraft(state.draftKey, ChatComposerPolicy.restoreAfterSendFailure(text, attachments)).copy(
-            isSending = false,
             connectionState = ChatConnectionState.SendFailed,
             statusMessage = statusMessage,
             errorMessage = errorMessage,
@@ -391,7 +386,6 @@ object ChatSessionReducer {
                 }
             },
             messagesByConversationId = state.messagesByConversationId + (conversationId to currentMessages + message),
-            isSending = false,
         )
     }
 
@@ -406,7 +400,6 @@ object ChatSessionReducer {
             state
         } else {
             state.releaseCurrent().copy(
-                isSending = false,
                 connectionState = if (failed) ChatConnectionState.SendFailed else ChatConnectionState.Live,
                 statusMessage = if (failed) "Send failed" else "Live",
             )
@@ -436,29 +429,6 @@ object ChatSessionReducer {
         map { conversation ->
             if (conversation.id == conversationId) conversation.copy(unreadCount = 0) else conversation
         }
-
-    private data class SelectionTransition(
-        val connectionState: ChatConnectionState,
-        val snapshotAvailability: SnapshotAvailability,
-        val remoteSyncState: RemoteSyncState,
-        val statusMessage: String,
-        val selectionGeneration: Long,
-    ) {
-        companion object {
-            fun create(
-                state: ChatSessionState,
-                remoteBacked: Boolean,
-                hasSnapshot: Boolean,
-            ): SelectionTransition =
-                SelectionTransition(
-                    connectionState = if (remoteBacked) ChatConnectionState.Live else state.connectionState,
-                    snapshotAvailability = if (hasSnapshot) SnapshotAvailability.Persisted else SnapshotAvailability.None,
-                    remoteSyncState = if (remoteBacked) RemoteSyncState.Refreshing else RemoteSyncState.Idle,
-                    statusMessage = if (remoteBacked) "Syncing..." else state.statusMessage.orEmpty(),
-                    selectionGeneration = state.selectionGeneration + if (remoteBacked) 1 else 0,
-                )
-        }
-    }
 
     private fun List<UiMessage>.lastPreviewOr(fallback: String): String =
         lastOrNull { it.content.isNotBlank() }?.content?.lineSequence()?.firstOrNull()?.take(140) ?: fallback

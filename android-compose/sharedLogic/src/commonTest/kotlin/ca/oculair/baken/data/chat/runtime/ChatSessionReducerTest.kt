@@ -475,7 +475,7 @@ class ChatSessionReducerTest {
             selectedConversationId = "a",
             messagesByConversationId = mapOf("a" to listOf(message("a1", "hi"))),
             isRemoteBacked = true,
-            isSending = true,
+            inFlight = mapOf(SendId(ChatSessionState(selectedConversationId = "a").draftKey, ChatComposerState()) to SendPhase.HandedOver),
             connectionState = ChatConnectionState.Live,
             selectionGeneration = 7,
         )

@@ -20,7 +20,7 @@ class DesktopDraftUiTest {
         }
         var surface by mutableStateOf(DesktopChatSurfaceState(
             conversations = chats, selectedConversationId = "one", messagesByConversationId = emptyMap(),
-            composerText = "", isSending = false, backendLabel = "local", sessionGraphId = 1L,
+            composerText = "", backendLabel = "local", sessionGraphId = 1L,
         ))
         setContent { BasicTextField(surface.composerText, { text -> surface = surface.withComposerText(text) }) }
         val field = onNode(hasSetTextAction())

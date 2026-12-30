@@ -5,10 +5,9 @@ import ca.oculair.baken.data.attachment.AttachmentLimits
 import ca.oculair.baken.data.chat.recompile.ConversationRecompileController
 import ca.oculair.baken.data.chat.recompile.RecompileStatus
 import ca.oculair.baken.data.chat.runtime.ChatSessionState
-import ca.oculair.baken.data.chat.runtime.reserve
-import ca.oculair.baken.data.chat.runtime.releaseSend
+import ca.oculair.baken.data.chat.runtime.SendId
+import kotlinx.coroutines.CompletableDeferred
 import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
-import ca.oculair.baken.data.chat.runtime.recoverDraft
 import ca.oculair.baken.data.chat.runtime.switchDraft
 import ca.oculair.baken.data.chat.runtime.takeDraft
 import ca.oculair.baken.data.chat.runtime.ChatComposerPolicy
@@ -181,14 +180,8 @@ class TimelineChatSessionPort(
         memory.update { it.forTarget().copy(composer = state) }
     }
 
-    private fun finishDraft(send: TimelineSend, retry: Boolean) {
-        val failed = ChatComposerPolicy.restoreAfterSendFailure(send.text, send.attachments)
-        val origin = ca.oculair.baken.data.chat.drafts.DraftKey(target.agentId, target.conversationId)
-        val restored = memory.updateAndGet {
-            val released = it.releaseSend(origin, failed)
-            if (retry) released.recoverDraft(origin, failed) else released
-        }
-        if (!retry) return
+    private fun finishDraft(id: SendId, refusal: String?) {
+        val restored = memory.updateAndGet { id.settle(it, refusal) }
         draft.update { it.copy(state = restored.forTarget().composer) }
     }
 
@@ -366,10 +359,10 @@ class TimelineChatSessionPort(
         if (gate.blocked) return
         val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return
         val reservation = ChatComposerPolicy.restoreAfterSendFailure(sendDraft.text, sendDraft.attachments)
-        val next = memory.updateAndGet { it.forTarget().takeDraft().reserve(reservation) }
+        val id = SendId(memory.value.forTarget().draftKey, reservation)
+        val next = memory.updateAndGet { id.reserve(it.forTarget().takeDraft()) }
         draft.value = TimelineComposerDraft(next.composer)
-        val onDelivered = draftClearOnDelivery()
-        launchSend(TimelineSend(sendDraft.text, sendDraft.attachments), queued = gate.runInFlight, onDelivered = onDelivered)
+        launchSend(TimelineSend(sendDraft.text, sendDraft.attachments), queued = gate.runInFlight, id = id)
     }
 
     /** What clears the host's saved draft once the send that just took it went out; nothing without an autosave. */
@@ -389,23 +382,35 @@ class TimelineChatSessionPort(
     private fun sendGate(runInFlight: Boolean = uiState.value.isRunInFlight) =
         TimelineSendGate(runInFlight, extensions.canQueue.value)
 
-    /**
-     * A [queued] send goes to the host's queue behind the run in flight, which it leaves alone. [onDelivered] runs
-     * once the session took the send without failing.
-     */
-    private fun launchSend(send: TimelineSend, queued: Boolean, onDelivered: (() -> Unit)? = null) {
+    private fun launchSend(send: TimelineSend, queued: Boolean, id: SendId? = null) {
         if (!queued) startCleanRun()
-        scope.launch {
-            try {
+        val delivered = id?.let { draftClearOnDelivery() }
+        val receipt = CompletableDeferred<Unit>()
+        if (id != null) receipt.invokeOnCompletion { cause ->
+            finishDraft(id, cause?.takeUnless { it is CancellationException }?.message)
+        }
+        val job = scope.launch {
+            if (id != null) memory.update(id::handOver)
+            deliver(send, if (id != null) receipt else null, delivered)
+        }
+        job.invokeOnCompletion { receipt.complete(Unit) }
+    }
+
+    private suspend fun deliver(send: TimelineSend, receipt: CompletableDeferred<Unit>?, delivered: (() -> Unit)?) {
+        try {
+            if (session is TimelineSyncLoopSession && receipt != null) {
+                session.sendTracked(send, receipt)
+                receipt.await()
+            } else {
                 session.send(send.text, send.attachments)
-                onDelivered?.let { finishDraft(send, retry = false); it() }
-            } catch (cancelled: CancellationException) {
-                onDelivered?.let { finishDraft(send, retry = true) }
-                throw cancelled
-            } catch (failure: Exception) {
-                onDelivered?.let { finishDraft(send, retry = true) }
-                run.update { it.copy(error = failure.message ?: SEND_FAILED) }
             }
+            delivered?.invoke()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            val message = failure.message ?: SEND_FAILED
+            receipt?.completeExceptionally(IllegalStateException(message))
+            run.update { it.copy(error = message) }
         }
     }
 

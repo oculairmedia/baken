@@ -1,6 +1,6 @@
 package ca.oculair.baken.desktop.chat
 
-import ca.oculair.baken.data.chat.runtime.ChatComposerPolicy
+import ca.oculair.baken.data.chat.runtime.SendId
 import ca.oculair.baken.data.model.MessageContentPart
 import kotlinx.coroutines.CancellationException
 
@@ -14,9 +14,9 @@ internal data class RemoteSendAttempt(
     val conversationId: String?,
     val titleToPersist: String?,
     val localMessageId: LocalMessageId,
-    val draftKey: ca.oculair.baken.data.chat.drafts.DraftKey,
+    val id: SendId,
 ) {
-    val draft get() = ChatComposerPolicy.restoreAfterSendFailure(text, attachments)
+    var refusal: String? = null
 }
 
 /**
@@ -24,7 +24,6 @@ internal data class RemoteSendAttempt(
  * persisting conversation titles, and invoking completion/error callbacks.
  */
 internal class DesktopChatRemoteSender(
-    private val onSendSuccess: (attempt: RemoteSendAttempt) -> Unit,
     private val onSendFailed: (attempt: RemoteSendAttempt, errorMessage: String) -> Unit,
     private val persistConversationTitle: (conversationId: String, title: String) -> Unit,
     private val onAttemptCompleted: (attempt: RemoteSendAttempt, outcome: RemoteSendOutcome) -> Unit,
@@ -44,7 +43,6 @@ internal class DesktopChatRemoteSender(
             if (conversationId != null && title != null) {
                 persistConversationTitle(conversationId, title)
             }
-            onSendSuccess(attempt)
         } catch (cancelled: CancellationException) {
             outcome = RemoteSendOutcome.Cancelled
             throw cancelled

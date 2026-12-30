@@ -1,0 +1,78 @@
+package ca.oculair.baken.ui.chat.session
+
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.model.MessageContentPart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TimelineDraftLifetimeTest {
+    private val target = TimelineChatTarget("agent-1", "Nora", "conv-1")
+    private fun image() = MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
+
+    @Test
+    fun typingDoesNotConsumeParkedFailure() = runTest {
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val port = TimelineChatSessionPort(FakeTimelineChatSession(), target, backgroundScope, TimelineChatSessionOptions(memory = memory))
+        port.actions.updateComposerText("first")
+        memory.value = memory.value.copy(parked = mapOf(memory.value.draftKey to listOf(memory.value.composer)))
+        port.actions.updateComposerText("")
+        port.actions.updateComposerText("second")
+        assertEquals("first", memory.value.parked[memory.value.draftKey]?.firstOrNull()?.text)
+    }
+
+    @Test
+    fun cancelledBeforeStartReleasesAndRestores() = runTest {
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val job = kotlinx.coroutines.Job()
+        val scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + job)
+        val port = TimelineChatSessionPort(FakeTimelineChatSession(), target, scope, TimelineChatSessionOptions(memory = memory))
+        port.actions.updateComposerText("reserved")
+        port.actions.send()
+        job.cancel()
+        runCurrent()
+        assertTrue(memory.value.inFlight.isEmpty())
+        assertEquals("reserved", memory.value.composer.text)
+    }
+
+    @Test
+    fun cancelledAfterHandoffDoesNotRestore() = runTest {
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val job = kotlinx.coroutines.Job()
+        val scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + job)
+        val session = object : TimelineChatSession by FakeTimelineChatSession() {
+            override suspend fun send(text: String, attachments: List<MessageContentPart.Image>) = kotlinx.coroutines.awaitCancellation()
+        }
+        val port = TimelineChatSessionPort(session, target, scope, TimelineChatSessionOptions(memory = memory))
+        port.actions.updateComposerText("accepted")
+        port.actions.send()
+        runCurrent()
+        job.cancel()
+        runCurrent()
+        assertEquals("", memory.value.composer.text)
+        assertTrue(memory.value.inFlight.isEmpty())
+    }
+
+    @Test
+    fun imageBudgetWaitsForTransportAfterAppend() = runTest {
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val transport = object : ca.oculair.baken.data.timeline.TimelineTransport by ca.oculair.baken.data.timeline.EmptyTimelineTransport {
+            override suspend fun sendConversationMessage(
+                conversationId: ConversationId,
+                request: ca.oculair.baken.data.model.MessageCreateRequest,
+            ) = kotlinx.coroutines.flow.flow<ca.oculair.baken.data.model.LettaMessage> { kotlinx.coroutines.awaitCancellation() }
+        }
+        val loop = ca.oculair.baken.data.timeline.TimelineSyncLoop(transport, "conv-1", backgroundScope, startStreamSubscriber = false)
+        val options = TimelineChatSessionOptions(memory = memory)
+        val port = TimelineChatSessionPort(TimelineSyncLoopSession(loop), target, backgroundScope, options)
+        port.actions.attachImage(image())
+        port.actions.send()
+        runCurrent()
+        assertTrue(memory.value.inFlight.isNotEmpty())
+    }
+}

@@ -35,12 +35,26 @@ class DraftInvariantTest {
     }
 
     private fun stop(): ChatSessionState {
-        state.inFlight[state.draftKey]?.firstOrNull()?.let { expected.remove(it.text) }
-        return ChatSessionReducer.sendSettled(state, failed = false)
+        val id = state.inFlight.keys.firstOrNull { it.origin == state.draftKey } ?: return state
+        if (state.inFlight[id] == SendPhase.HandedOver) expected.remove(id.draft.text)
+        val settled = id.settle(state)
+        assertEquals(settled, id.settle(settled, "late"))
+        return settled
+    }
+
+    @Test
+    fun equalPayloadCannotSettleItsReplacement() {
+        val draft = ChatComposerState(text = "same", pendingImageAttachments = listOf(image))
+        val old = SendId(state.draftKey, draft)
+        val next = SendId(state.draftKey, draft)
+        val first = old.handOver(old.reserve(state))
+        val replacement = next.reserve(old.settle(first))
+        assertEquals(replacement, old.settle(replacement, "late refusal"))
+        assertEquals(draft, next.settle(replacement).composer)
     }
 
     private fun retry(): ChatSessionState {
-        state.inFlight.values.flatten().forEach { expected.remove(it.text) }
+        state.inFlight.filterValues { it == SendPhase.HandedOver }.keys.forEach { expected.remove(it.draft.text) }
         return ChatSessionReducer.retryConnection(state, ChatSessionState())
     }
 
@@ -53,16 +67,18 @@ class DraftInvariantTest {
     private fun send(): ChatSessionState {
         val outgoing = ChatComposerPolicy.beginSend(state.composer) ?: return state
         if (state.isSending) return state
-        return ChatSessionReducer.beginSend(state, outgoing)
+        val id = SendId(state.draftKey, state.composer)
+        val reserved = ChatSessionReducer.beginSend(state, outgoing, id = id)
+        return if (random.nextBoolean()) id.handOver(reserved) else reserved
     }
 
     private fun succeed(): ChatSessionState {
-        state.inFlight[state.draftKey]?.firstOrNull()?.let { expected.remove(it.text) }
+        state.inFlight.keys.firstOrNull { it.origin == state.draftKey }?.draft?.let { expected.remove(it.text) }
         return ChatSessionReducer.sendSucceeded(state)
     }
 
     private fun fail(): ChatSessionState {
-        val draft = state.inFlight[state.draftKey]?.firstOrNull() ?: return state
+        val draft = state.inFlight.keys.firstOrNull { it.origin == state.draftKey }?.draft ?: return state
         return ChatSessionReducer.sendFailed(state, draft.text, draft.pendingImageAttachments, "failed")
     }
 
@@ -81,11 +97,10 @@ class DraftInvariantTest {
             if (draft.text.isNotEmpty()) assertEquals(null, actual.put(draft.text, chat))
         }
         record(state.selectedConversationId, state.composer)
-        listOf(state.parked, state.inFlight).forEach { drafts ->
-            drafts.forEach { (key, queue) -> queue.forEach { record(key.conversation, it) } }
-        }
+        state.parked.forEach { (key, queue) -> queue.forEach { record(key.conversation, it) } }
+        state.inFlight.keys.forEach { record(it.origin.conversation, it.draft) }
         assertEquals(expected.toMap(), actual.toMap())
-        assertEquals(state.draftKey in state.inFlight, state.isSending)
+        assertEquals(state.inFlight.keys.any { it.origin == state.draftKey }, state.isSending)
         assertEquals(!state.isSending, ChatSessionReducer.canSend(state.copy(connectionState = ChatConnectionState.Live)))
     }
 }
