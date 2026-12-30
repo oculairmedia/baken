@@ -1,7 +1,16 @@
 package ca.oculair.baken.ui.scroll
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.rememberOverscrollEffect
@@ -22,7 +31,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlin.math.sqrt
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.horizontalScroll as foundationHorizontal
 import androidx.compose.foundation.verticalScroll as foundationVertical
 import androidx.compose.runtime.Composable
@@ -38,17 +46,11 @@ import kotlin.math.ln
 internal val LocalWheel = staticCompositionLocalOf<WheelBurst?> { null }
 
 internal fun Modifier.verticalScroll(state: ScrollState): Modifier = composed {
-    wheelTarget(state).foundationVertical(state, flingBehavior = rememberListFling())
+    wheelTarget(state).foundationVertical(state)
 }
 
 internal fun Modifier.horizontalScroll(state: ScrollState): Modifier = composed {
-    wheelTarget(state, horizontal = true).foundationHorizontal(state, flingBehavior = rememberListFling())
-}
-
-@Composable
-internal fun rememberListFling(): FlingBehavior {
-    val decay = ScrollableDefaults.flingBehavior()
-    return decay
+    wheelTarget(state, horizontal = true).foundationHorizontal(state)
 }
 
 @Composable
@@ -62,7 +64,7 @@ internal fun WheelColumn(
     overscrollEffect: OverscrollEffect? = rememberOverscrollEffect(),
     content: LazyListScope.() -> Unit,
 ) = LazyColumn(
-    modifier = modifier.wheelTarget(state, reverseLayout), state = state, contentPadding = contentPadding,
+    modifier = modifier.wheelTarget(state, reverseLayout, effect = overscrollEffect), state = state, contentPadding = contentPadding,
     horizontalAlignment = horizontalAlignment, reverseLayout = reverseLayout,
     verticalArrangement = verticalArrangement, overscrollEffect = overscrollEffect,
     content = content,
@@ -88,52 +90,98 @@ internal fun Modifier.wheelTarget(
     state: ScrollableState,
     reverse: Boolean = false,
     horizontal: Boolean = false,
+    effect: OverscrollEffect? = null,
 ): Modifier {
     val wheel = LocalWheel.current ?: return this
     if (LocalLettaReducedMotion.current) return this
     val scope = rememberCoroutineScope()
-    return pointerInput(wheel, state, reverse, horizontal) {
+    val target = remember(state, reverse, horizontal, effect) { WheelTarget(state, reverse, horizontal, effect) }
+    return nestedScroll(target, target.dispatcher).pointerInput(wheel, target) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull()
-                val step = if (event.type == PointerEventType.Scroll && wheel.active && change != null) {
-                    change.wheelStep(horizontal, if (horizontal) size.width else size.height)
-                } else 0f
-                if (step == 0f || change == null || state.dispatchRawDelta(if (reverse) -step else step) == 0f) continue
-                change.consume()
-                wheel.measure(step)
-                val ticket = wheel.version
-                scope.launch(start = CoroutineStart.UNDISPATCHED) { wheel.coast(ticket, state, if (reverse) -step else step) }
+                if (event.type == PointerEventType.Scroll && wheel.active && change != null) {
+                    val step = change.wheelStep(horizontal, if (horizontal) size.width else size.height)
+                    if (target.accepts(step) && (!change.isConsumed || wheel.pending != null)) {
+                        // Initial visits parents first. The deepest eligible child replaces the
+                        // candidate; the window commits just one mutation in Final.
+                        change.consume()
+                        wheel.pending = {
+                            scope.launch(start = CoroutineStart.UNDISPATCHED) { target.move(wheel, step) }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+private class WheelTarget(
+    val state: ScrollableState,
+    val reverse: Boolean,
+    val horizontal: Boolean,
+    val effect: OverscrollEffect?,
+) : NestedScrollConnection {
+    val dispatcher = NestedScrollDispatcher()
+    private fun content(step: Float) = if (reverse) -step else step
+    private fun axis(offset: Offset) = if (horizontal) offset.x else offset.y
+    private fun vector(amount: Float) = if (horizontal) Offset(amount, 0f) else Offset(0f, amount)
+
+    fun accepts(step: Float): Boolean = when {
+        content(step) > 0 -> state.canScrollForward
+        content(step) < 0 -> state.canScrollBackward
+        else -> false
+    }
+
+    private fun ScrollScope.moveBy(step: Float, source: NestedScrollSource): Float {
+        fun consume(delta: Offset): Offset {
+            val pre = dispatcher.dispatchPreScroll(delta, source)
+            val own = vector(-content(scrollBy(-content(axis(delta - pre)))))
+            val post = dispatcher.dispatchPostScroll(own, delta - pre - own, source)
+            return pre + own + post
+        }
+        val delta = vector(-step)
+        return -axis(effect?.applyToScroll(delta, source, ::consume) ?: consume(delta))
+    }
+
+    suspend fun move(wheel: WheelBurst, step: Float) = kotlinx.coroutines.coroutineScope {
+        val owner = wheel.version
+        val quiet = async(start = CoroutineStart.UNDISPATCHED) { delay(QUIET_MS) }
+        var previous = 0L
+        state.scroll(MutatePriority.UserInput) {
+            if (owner != wheel.version) return@scroll
+            wheel.measure(step)
+            moveBy(step, NestedScrollSource.UserInput)
+            previous = withFrameNanos { it }
+            quiet.await()
+        }
+        if (owner == wheel.version) state.scroll {
+            var now = withFrameNanos { it }
+            if (owner != wheel.version) return@scroll
+            var speed = wheel.launchVelocity(step, false)
+            val generation = wheel.version
+            while (abs(speed) > STOP && generation == wheel.version) {
+                val next = speed * exp(-wheel.config.friction * (now - previous) / 1e9f)
+                val distance = (speed - next) / wheel.config.friction
+                if (abs(moveBy(distance, NestedScrollSource.SideEffect) - distance) > 0.5f) break
+                wheel.remaining = next
+                speed = next
+                previous = now
+                now = withFrameNanos { it }
+            }
+            if (generation == wheel.version) wheel.remaining = 0f
+        }
+    }
+}
+
+private const val QUIET_MS = 24L
+
 // DesktopScrollable.LinuxGnomeConfig scales fractional units by sqrt(viewport).
 private fun PointerInputChange.wheelStep(horizontal: Boolean, extent: Int): Float {
     val delta = scrollDelta
-    if (isConsumed || horizontal != (abs(delta.x) > abs(delta.y))) return 0f
+    if (horizontal != (abs(delta.x) > abs(delta.y))) return 0f
     return (if (horizontal) delta.x else delta.y) * sqrt(extent.toFloat())
-}
-
-private suspend fun WheelBurst.coast(owner: Long, state: ScrollableState, direction: Float) {
-    var previous = withFrameNanos { it }
-    if (version != owner) return
-    var now = withFrameNanos { it }
-    if (version != owner) return
-    var speed = launchVelocity(direction, false)
-    val generation = version
-    while (abs(speed) > STOP && generation == version) {
-        val next = speed * exp(-config.friction * (now - previous) / 1e9f)
-        val step = (speed - next) / config.friction
-        if (abs(state.dispatchRawDelta(step) - step) > 0.5f) break
-        remaining = next
-        speed = next
-        previous = now
-        now = withFrameNanos { it }
-    }
-    if (generation == version) remaining = 0f
 }
 
 private const val STOP = 15f
@@ -151,6 +199,7 @@ internal data class CoastConfig(
 private data class Sample(val time: Long, val delta: Float)
 
 internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val log: ((String) -> Unit)? = null) {
+    var pending: (() -> Unit)? = null
     val active get() = samples.isNotEmpty()
     var version = 0L
         private set

@@ -2,7 +2,7 @@ package ca.oculair.baken.ui.chat.surface.timeline
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.scrollable
-import ca.oculair.baken.ui.scroll.rememberListFling
+import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
@@ -78,7 +78,7 @@ internal class PinnedPrompt(
     fun Modifier.scrollsTheListBeneath(): Modifier = scrollable(
         state = listState,
         orientation = Orientation.Vertical,
-        flingBehavior = rememberListFling(),
+        flingBehavior = ScrollableDefaults.flingBehavior(),
         interactionSource = listState.interactionSource as? MutableInteractionSource,
     )
 

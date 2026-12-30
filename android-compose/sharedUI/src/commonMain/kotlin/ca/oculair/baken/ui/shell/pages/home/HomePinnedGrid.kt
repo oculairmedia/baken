@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.shell.pages.home
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import ca.oculair.baken.ui.components.foundation.LettaMenuItem
 import ca.oculair.baken.ui.components.LettaPopupMenu
 import ca.oculair.baken.ui.components.LocalObjectVerbs
@@ -124,7 +123,6 @@ private fun PinnedGrid(page: HomePageScope) {
     val showAdd = page.editingPins && page.state.unpinnedShortcuts.isNotEmpty()
     val cells = order.size + if (showAdd) 1 else 0
     LazyVerticalGrid(
-        flingBehavior = rememberListFling(),
         state = gridState,
         columns = GridCells.Fixed(columns),
         modifier = Modifier.fillMaxWidth().height(gridHeight(cells, columns)).testTag(HomePageTags.PINNED_GRID),

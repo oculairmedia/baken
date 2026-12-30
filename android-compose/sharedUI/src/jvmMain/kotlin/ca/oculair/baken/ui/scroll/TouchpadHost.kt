@@ -41,6 +41,9 @@ private fun Modifier.observeWheel(wheel: WheelBurst): Modifier = onPreviewKeyEve
                     val dominant = if (abs(delta.x) > abs(delta.y)) delta.x else delta.y
                     val ctrl = event.keyboardModifiers.isCtrlPressed
                     wheel.record(change.uptimeMillis, dominant, ctrl)
+                    awaitPointerEvent(PointerEventPass.Final)
+                    wheel.pending?.invoke()
+                    wheel.pending = null
                 }
             }
         }
