@@ -63,6 +63,7 @@ internal class RealDesktopTimelineLoop(
         completions[otid] = completion
         try {
             delegate.appendOptimisticLocalSync(otid, request.content.value, request.attachments)
+            request.onAppended()
             delegate.sendWithOtid(otid, request.content.value, request.attachments)
             completion.await()
             return otid

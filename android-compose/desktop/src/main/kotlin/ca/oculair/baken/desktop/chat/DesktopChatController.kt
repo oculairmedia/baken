@@ -298,7 +298,7 @@ class DesktopChatController(
         if (closed) return
         _thinkingConversationId.compareAndSet(attempt.conversationId, null)
         runPhases.publish(attempt.conversationId, RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Failed, errorMessage))
-        attempt.refusal = errorMessage
+        if (!attempt.appended) attempt.refusal = errorMessage
     }
 
     /**

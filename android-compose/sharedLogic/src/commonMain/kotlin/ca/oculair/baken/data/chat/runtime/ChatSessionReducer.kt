@@ -333,13 +333,15 @@ object ChatSessionReducer {
         statusMessage: String = "Sending",
         id: SendId = SendId(state.draftKey, ChatComposerPolicy.restoreAfterSendFailure(draft.text, draft.attachments)),
     ): ChatSessionState {
-        val cleared = if (draft.nextState == ChatComposerState()) state.takeDraft() else state.copy(composer = draft.nextState)
-        return id.reserve(cleared).copy(
+        return id.reserve(state.afterSend(draft)).copy(
             connectionState = ChatConnectionState.Sending,
             statusMessage = statusMessage,
             errorMessage = null,
         )
     }
+
+    private fun ChatSessionState.afterSend(draft: ChatComposerSendDraft): ChatSessionState =
+        if (draft.nextState == ChatComposerState()) takeDraft() else copy(composer = draft.nextState)
 
     fun sendSucceeded(
         state: ChatSessionState,

@@ -16,6 +16,7 @@ internal data class RemoteSendAttempt(
     val localMessageId: LocalMessageId,
     val id: SendId,
 ) {
+    var appended = false
     var refusal: String? = null
 }
 
@@ -36,6 +37,7 @@ internal class DesktopChatRemoteSender(
                     content = MessageBody(attempt.text),
                     attachments = attempt.attachments,
                     localMessageId = attempt.localMessageId,
+                    onAppended = { attempt.appended = true },
                 ),
             )
             val conversationId = attempt.conversationId

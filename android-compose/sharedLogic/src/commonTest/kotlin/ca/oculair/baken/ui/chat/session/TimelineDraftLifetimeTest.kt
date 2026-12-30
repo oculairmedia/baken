@@ -61,6 +61,8 @@ class TimelineDraftLifetimeTest {
     @Test
     fun imageBudgetWaitsForTransportAfterAppend() = runTest {
         val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val job = kotlinx.coroutines.Job()
+        val portScope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + job)
         val transport = object : ca.oculair.baken.data.timeline.TimelineTransport by ca.oculair.baken.data.timeline.EmptyTimelineTransport {
             override suspend fun sendConversationMessage(
                 conversationId: ConversationId,
@@ -69,10 +71,17 @@ class TimelineDraftLifetimeTest {
         }
         val loop = ca.oculair.baken.data.timeline.TimelineSyncLoop(transport, "conv-1", backgroundScope, startStreamSubscriber = false)
         val options = TimelineChatSessionOptions(memory = memory)
-        val port = TimelineChatSessionPort(TimelineSyncLoopSession(loop), target, backgroundScope, options)
+        val port = TimelineChatSessionPort(TimelineSyncLoopSession(loop), target, portScope, options)
         port.actions.attachImage(image())
         port.actions.send()
         runCurrent()
         assertTrue(memory.value.inFlight.isNotEmpty())
+        job.cancel()
+        runCurrent()
+        assertTrue(memory.value.inFlight.isNotEmpty())
+        loop.close()
+        runCurrent()
+        assertTrue(memory.value.inFlight.isEmpty())
+        assertTrue(memory.value.composer.pendingImageAttachments.isEmpty())
     }
 }

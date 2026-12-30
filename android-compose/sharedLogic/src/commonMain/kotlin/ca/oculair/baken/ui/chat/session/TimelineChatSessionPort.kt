@@ -389,29 +389,34 @@ class TimelineChatSessionPort(
         if (id != null) receipt.invokeOnCompletion { cause ->
             finishDraft(id, cause?.takeUnless { it is CancellationException }?.message)
         }
+        val tracked = (session as? TimelineSyncLoopSession)?.takeIf { id != null }
         val job = scope.launch {
             if (id != null) memory.update(id::handOver)
-            deliver(send, if (id != null) receipt else null, delivered)
+            deliver(send, tracked, receipt, delivered)
         }
-        job.invokeOnCompletion { receipt.complete(Unit) }
+        job.invokeOnCompletion { cause ->
+            // After local acceptance only the processor knows when the transport has finished.
+            if (cause != null || tracked == null) receipt.complete(Unit)
+        }
     }
 
-    private suspend fun deliver(send: TimelineSend, receipt: CompletableDeferred<Unit>?, delivered: (() -> Unit)?) {
+    private suspend fun deliver(
+        send: TimelineSend,
+        tracked: TimelineSyncLoopSession?,
+        receipt: CompletableDeferred<Unit>,
+        delivered: (() -> Unit)?,
+    ) {
         try {
-            if (session is TimelineSyncLoopSession && receipt != null) {
-                session.sendTracked(send, receipt)
-                receipt.await()
-            } else {
-                session.send(send.text, send.attachments)
-            }
-            delivered?.invoke()
+            if (tracked != null) tracked.sendTracked(send, receipt) else session.send(send.text, send.attachments)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             val message = failure.message ?: SEND_FAILED
-            receipt?.completeExceptionally(IllegalStateException(message))
+            receipt.completeExceptionally(IllegalStateException(message))
             run.update { it.copy(error = message) }
+            return
         }
+        delivered?.invoke()
     }
 
     /** A new run starts clean: no earlier error, and no stop request left over from the last run. */
