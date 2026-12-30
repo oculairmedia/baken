@@ -30,6 +30,10 @@ import ca.oculair.baken.data.chat.runtime.withoutUnsentConversation
 import ca.oculair.baken.data.chat.runtime.createFocusedConversation
 import ca.oculair.baken.data.chat.runtime.replaceUnsentChat
 import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.chat.runtime.switchDraft
+import ca.oculair.baken.data.chat.runtime.recoverDraft
+import ca.oculair.baken.data.chat.runtime.forgetDrafts
+import ca.oculair.baken.data.chat.runtime.handOverDraft
 import ca.oculair.baken.data.chat.runtime.selectFocusedConversation
 import ca.oculair.baken.data.chat.conversations.UnlistedConversationLookup
 import ca.oculair.baken.data.shell.ShellWorkspaceState
@@ -299,11 +303,11 @@ class DesktopChatController(
         _thinkingConversationId.compareAndSet(attempt.conversationId, null)
         runPhases.publish(attempt.conversationId, RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Failed, errorMessage))
         _state.update {
-            val failed = if (attempt.conversationId == it.selectedConversationId) {
+            val failed = if (attempt.draftKey == it.draftKey) {
                 ChatSessionReducer.sendFailed(it.runtimeState, attempt.text, attempt.attachments, errorMessage)
             } else {
                 val draft = ChatComposerPolicy.restoreAfterSendFailure(attempt.text, attempt.attachments)
-                it.parked.recover(it.runtimeState, attempt.conversationId, draft)
+                it.runtimeState.recoverDraft(requireNotNull(attempt.draftKey), draft)
             }
             it.withRuntimeState(failed)
         }
@@ -424,6 +428,7 @@ class DesktopChatController(
     fun close() {
         if (closed) return
         closed = true
+        _state.update { it.withRuntimeState(it.runtimeState.forgetDrafts()) }
         stops.close()
         presenceJob.cancel()
         conversationPushJob?.cancel()
@@ -509,7 +514,7 @@ class DesktopChatController(
         resetTimelineBinding()
         _canonicalPresentation.value = null
         _state.update {
-            it.withRuntimeState(it.parked.switch(it.runtimeState, target?.value)).copy(
+            it.withRuntimeState(it.runtimeState.switchDraft(target?.value, workspaceOwner?.currentFocus?.agentId?.value)).copy(
                 selectionGeneration = it.selectionGeneration + 1, isLoading = false, isSending = false,
                 errorMessage = null, composerErrorMessage = null,
             )
@@ -546,7 +551,10 @@ class DesktopChatController(
                 models.picks.seedFromHost(listOf(created))
                 conversationList.hold(source, listOf(created))
                 val row = listOf(created).toChatConversationSummaries().single()
-                _state.update { it.copy(conversations = it.conversations.withConversationFirst(row)) }
+                _state.update {
+                    it.withRuntimeState(it.runtimeState.handOverDraft(created.id.value))
+                        .copy(conversations = it.conversations.withConversationFirst(row))
+                }
                 unsentConversationId = created.id.value
                 onCreated(created.id.value)
             } ?: return@launch
@@ -559,6 +567,10 @@ class DesktopChatController(
     private fun cleanupUnsentConversation(except: String?) {
         val pending = unsentConversationId ?: return
         if (pending == except) return
+        if (_state.value.selectedConversationId == pending && _state.value.composer.hasPayload) {
+            unsentConversationId = null
+            return
+        }
         unsentConversationId = null
         val gw = gateway ?: return
         scope.launch {
@@ -587,7 +599,10 @@ class DesktopChatController(
         models.picks.seedFromHost(listOf(conversation))
         conversationList.hold(source, listOf(conversation))
         val row = listOf(conversation).toChatConversationSummaries(mapOf(agent.id.value to agent.name)).single()
-        _state.update { it.copy(conversations = it.conversations.withConversationFirst(row)) }
+        _state.update {
+                    it.withRuntimeState(it.runtimeState.handOverDraft(created.id.value))
+                        .copy(conversations = it.conversations.withConversationFirst(row))
+                }
         return ca.oculair.baken.data.agenteditor.AgentCreated(agent.id.value, conversation.id.value)
     }
 
@@ -814,6 +829,7 @@ class DesktopChatController(
     private fun launchRemoteSend(loop: DesktopTimelineLoop, draft: ChatComposerSendDraft) {
         val text = draft.text
         val attachments = draft.attachments
+        val origin = _state.value.draftKey
         val sendingConversationId = _state.value.selectedConversationId
         val titleToPersist = listHost.roster.titleCandidate(sendingConversationId?.let(::ConversationId), text)
         clearUnsentIfMatching(sendingConversationId)
@@ -832,6 +848,7 @@ class DesktopChatController(
                     conversationId = sendingConversationId,
                     titleToPersist = titleToPersist,
                     localMessageId = LocalMessageId(identity),
+                    draftKey = origin,
                 ),
             )
         }

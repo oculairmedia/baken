@@ -102,6 +102,23 @@ class DesktopChatControllerTest {
     }
 
     @Test
+    fun twoChatComposerRoundTrip() = runTest {
+        val controller = testController(FakeDesktopChatGateway(conversationIds = listOf("one", "two")))
+        controller.start()
+        runCurrent()
+        controller.selectConversation("one")
+        runCurrent()
+        controller.updateComposerText("mine")
+        controller.selectConversation("two")
+        runCurrent()
+        assertEquals("", controller.state.value.composerText)
+        controller.selectConversation("one")
+        runCurrent()
+        assertEquals("mine", controller.state.value.composerText)
+        controller.close()
+    }
+
+    @Test
     fun selectingAnotherDefaultShimConversationHydratesThroughItsAgentMessages() = runTest {
         val gateway = FakeDesktopChatGateway(
             conversationIds = listOf("conv-default-agent-1", "conv-default-agent-2"),

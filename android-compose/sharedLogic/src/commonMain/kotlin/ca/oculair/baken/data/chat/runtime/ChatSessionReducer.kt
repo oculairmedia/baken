@@ -79,15 +79,14 @@ object ChatSessionReducer {
     ): ChatSessionState {
         val selectedId = anchorSelection(state.selectedConversationId, conversations)
         val selectionChanged = selectedId != null && selectedId != state.selectedConversationId
-        return state.copy(
+        val agent = conversations.firstOrNull { it.id == selectedId }?.agentId
+        return state.switchDraft(selectedId, agent).copy(
             conversations = conversations,
-            selectedConversationId = selectedId,
             messagesByConversationId = if (selectionChanged || selectedId == null) {
                 emptyMap()
             } else {
                 state.messagesByConversationId
             },
-            composer = ChatComposerState(),
             isLoading = false,
             isSending = false,
             isRemoteBacked = true,
@@ -161,11 +160,10 @@ object ChatSessionReducer {
             )
         }
         val nextSelected = remaining.firstOrNull()
-        return state.copy(
+        return state.switchDraft(nextSelected?.id, nextSelected?.agentId).copy(
             conversations = remaining,
             messagesByConversationId = messages,
             selectedConversationId = nextSelected?.id,
-            composer = ChatComposerState(),
             isSending = false,
             isLoading = nextSelected != null && state.isRemoteBacked,
             snapshotAvailability = SnapshotAvailability.None,
@@ -206,7 +204,7 @@ object ChatSessionReducer {
         image: MessageContentPart.Image,
         limits: AttachmentLimits = AttachmentLimits.Default,
     ): ChatSessionState =
-        state.copy(composer = ChatComposerPolicy.attachImage(state.composer, image, limits))
+        state.copy(composer = state.attachWithinBudget(image, limits))
 
     fun removeImageAttachment(
         state: ChatSessionState,
@@ -222,7 +220,7 @@ object ChatSessionReducer {
     ): ChatSessionState {
         if (!state.canSelect(conversationId)) return state
         val transition = SelectionTransition.create(state, remoteBacked, hasSnapshot)
-        return state.parked.switch(state, conversationId).copy(
+        return state.switchDraft(conversationId, state.conversations.firstOrNull { it.id == conversationId }?.agentId).copy(
             conversations = state.conversations.clearUnreadFor(conversationId),
             isLoading = remoteBacked,
             connectionState = transition.connectionState,
@@ -332,8 +330,7 @@ object ChatSessionReducer {
         draft: ChatComposerSendDraft,
         statusMessage: String = "Sending",
     ): ChatSessionState =
-        state.copy(
-            composer = draft.nextState,
+        (if (draft.nextState == ChatComposerState()) state.takeDraft() else state.copy(composer = draft.nextState)).copy(
             isSending = true,
             connectionState = ChatConnectionState.Sending,
             statusMessage = statusMessage,
@@ -358,7 +355,7 @@ object ChatSessionReducer {
         errorMessage: String,
         statusMessage: String = "Send failed",
     ): ChatSessionState =
-        state.parked.recover(state, state.selectedConversationId, ChatComposerPolicy.restoreAfterSendFailure(text, attachments)).copy(
+        state.recoverDraft(state.draftKey, ChatComposerPolicy.restoreAfterSendFailure(text, attachments)).copy(
             isSending = false,
             connectionState = ChatConnectionState.SendFailed,
             statusMessage = statusMessage,
@@ -415,7 +412,9 @@ object ChatSessionReducer {
 
     fun shouldShowStatePanel(state: ChatSessionState): Boolean =
         state.connectionState == ChatConnectionState.ConfigNeeded ||
-            (state.selectedConversationId == null && (state.connectionState == ChatConnectionState.Loading || state.connectionState == ChatConnectionState.Offline || state.connectionState == ChatConnectionState.NoConversations))
+            (state.selectedConversationId == null && state.connectionState in setOf(
+                ChatConnectionState.Loading, ChatConnectionState.Offline, ChatConnectionState.NoConversations,
+            ))
 
     fun isCurrentSelection(
         state: ChatSessionState,

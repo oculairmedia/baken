@@ -357,15 +357,20 @@ class TimelineChatSessionPort(
      * A [queued] send goes to the host's queue behind the run in flight, which it leaves alone. [onDelivered] runs
      * once the session took the send without failing.
      */
-    private fun launchSend(send: TimelineSend, queued: Boolean, onDelivered: () -> Unit = {}) {
+    private fun launchSend(send: TimelineSend, queued: Boolean, onDelivered: (() -> Unit)? = null) {
         if (!queued) startCleanRun()
         scope.launch {
             try {
                 session.send(send.text, send.attachments)
-                onDelivered()
+                onDelivered?.invoke()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
+                if (onDelivered != null) draft.update { current ->
+                    if (current.state.hasPayload) current else current.copy(
+                        state = ChatComposerPolicy.restoreAfterSendFailure(send.text, send.attachments),
+                    )
+                }
                 run.update { it.copy(error = failure.message ?: SEND_FAILED) }
             }
         }

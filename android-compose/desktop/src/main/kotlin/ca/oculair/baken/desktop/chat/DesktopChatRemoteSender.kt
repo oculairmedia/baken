@@ -13,6 +13,7 @@ internal data class RemoteSendAttempt(
     val conversationId: String?,
     val titleToPersist: String?,
     val localMessageId: LocalMessageId,
+    val draftKey: ca.oculair.baken.data.chat.drafts.DraftKey? = null,
 )
 
 /**

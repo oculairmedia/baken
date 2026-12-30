@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.chat.drafts.DraftKey
 import androidx.compose.runtime.Immutable
 import ca.oculair.baken.data.chat.projection.ChatDisplayMode
 import ca.oculair.baken.data.chat.projection.ChatRenderItem
@@ -48,7 +49,8 @@ data class DesktopChatSurfaceState(
     val backendLabel: String,
     val sessionGraphId: Long,
     val selectionGeneration: Long = 0L,
-    val parked: SessionDrafts = SessionDrafts(),
+    val parked: SessionDrafts = emptyMap(),
+    val draftKey: DraftKey = DraftKey(conversations.firstOrNull { it.id == selectedConversationId }?.agentId, selectedConversationId),
     val composerModelLabel: String = "Auto",
 ) {
     val composer: ChatComposerState
@@ -69,6 +71,7 @@ data class DesktopChatSurfaceState(
             isSending = isSending,
             statusMessage = statusMessage,
             errorMessage = errorMessage,
+            draftKey = draftKey,
             parked = parked,
             selectionGeneration = selectionGeneration,
         )
@@ -163,6 +166,7 @@ fun DesktopChatSurfaceState.withRuntimeState(runtimeState: ChatSessionState): De
         connectionState = runtimeState.connectionState,
         statusMessage = runtimeState.statusMessage,
         errorMessage = runtimeState.errorMessage,
+        draftKey = runtimeState.draftKey,
         parked = runtimeState.parked,
         selectionGeneration = runtimeState.selectionGeneration,
     )
