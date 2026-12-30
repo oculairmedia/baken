@@ -40,7 +40,6 @@ import androidx.compose.ui.composed
 import ca.oculair.baken.ui.theme.tokens.LocalLettaReducedMotion
 import androidx.compose.runtime.withFrameNanos
 import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.ln
 
 internal val LocalWheel = staticCompositionLocalOf<WheelBurst?> { null }
@@ -147,17 +146,23 @@ private class WheelTarget(
 
     suspend fun move(wheel: WheelBurst, step: Float) = kotlinx.coroutines.coroutineScope {
         val owner = wheel.version
-        val quiet = async(start = CoroutineStart.UNDISPATCHED) { delay(QUIET_MS) }
-        var previous = 0L
+        val quiet = async(start = CoroutineStart.UNDISPATCHED) { delay(wheel.config.quiet) }
+        val motion = CoastMotion(wheel.config)
         state.scroll(MutatePriority.UserInput) {
             if (owner != wheel.version) return@scroll
             wheel.measure(step)
-            wheel.moved(moveBy(step, NestedScrollSource.UserInput))
-            previous = withFrameNanos { it }
-            wheel.frame(previous)
-            if (wheel.tracing) {
+            wheel.moved(moveBy(wheel.netInput(step), NestedScrollSource.UserInput))
+            motion.anchor = withFrameNanos { it }
+            wheel.frame(motion.anchor)
+            if (wheel.tracing || wheel.config.start != CoastStart.Catchup) {
                 val frames = launch {
-                    while (!quiet.isCompleted) wheel.frame(withFrameNanos { it })
+                    while (!quiet.isCompleted) {
+                        val time = withFrameNanos { it }
+                        if (owner != wheel.version) break
+                        val advance = motion.waitFrame(time, wheel.bridgeSpeed(step))
+                        if (advance != 0f) wheel.predict(moveBy(advance, NestedScrollSource.SideEffect))
+                        wheel.frame(time)
+                    }
                 }
                 quiet.await()
                 frames.cancel()
@@ -166,19 +171,16 @@ private class WheelTarget(
         if (owner == wheel.version) state.scroll {
             var now = withFrameNanos { it }
             if (owner != wheel.version) return@scroll
-            var speed = wheel.launchVelocity(step, false)
-            wheel.start(now, speed)
+            motion.begin(wheel.launchVelocity(step, false))
+            wheel.start(now, motion.speed)
             val generation = wheel.version
-            while (abs(speed) > STOP && generation == wheel.version) {
-                val next = speed * exp(-wheel.config.friction * (now - previous) / 1e9f)
-                val distance = (speed - next) / wheel.config.friction
+            while (abs(motion.speed) > STOP && generation == wheel.version) {
+                val distance = motion.advance(now)
                 val consumed = moveBy(distance, NestedScrollSource.SideEffect)
                 wheel.moved(consumed)
                 wheel.frame(now)
                 if (abs(consumed - distance) > 0.5f) break
-                wheel.remaining = next
-                speed = next
-                previous = now
+                wheel.remaining = motion.speed
                 now = withFrameNanos { it }
             }
             if (generation == wheel.version) wheel.remaining = 0f
@@ -186,7 +188,7 @@ private class WheelTarget(
     }
 }
 
-private const val QUIET_MS = 24L
+
 
 // DesktopScrollable.LinuxGnomeConfig scales fractional units by sqrt(viewport).
 private fun PointerInputChange.wheelStep(horizontal: Boolean, extent: Int): Float {
@@ -205,6 +207,8 @@ internal data class CoastConfig(
     val limit: Float = 6000f,
     val friction: Float = 5f,
     val minimum: Float = 240f,
+    val quiet: Long = 24L,
+    val start: CoastStart = CoastStart.Catchup,
 )
 
 private data class Sample(val time: Long, val delta: Float)
@@ -225,6 +229,7 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
     private var direction = 0f
     val tracing get() = log != null
     private var position = 0.0
+    private var ahead = 0f
 
     fun moved(delta: Float) {
         position += delta
@@ -247,6 +252,25 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
         pixels = 0f
         remaining = 0f
         carry = 0f
+        ahead = 0f
+    }
+
+    fun predict(distance: Float) {
+        ahead += distance
+        moved(distance)
+    }
+
+    fun netInput(step: Float): Float {
+        val paid = if (step * ahead > 0) minOf(abs(ahead), abs(step)) * kotlin.math.sign(step) else 0f
+        ahead -= paid
+        return step - paid
+    }
+
+    fun bridgeSpeed(step: Float): Float {
+        if (config.start != CoastStart.Bridge || samples.size < MIN_SAMPLES) return 0f
+        val elapsed = last - samples[samples.size - 2].time
+        if (elapsed <= 0 || abs(step) * 1000 / elapsed <= config.minimum) return 0f
+        return velocity(step, false)
     }
 
     fun measure(distance: Float) {
@@ -273,7 +297,7 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
 
     // As in GTK gtkeventcontrollerscroll.c, average recent motion rather than a terminal pair.
     // First sample anchors time; its displacement predates the interval.
-    fun launchVelocity(speed: Float, reduced: Boolean): Float {
+    private fun velocity(speed: Float, reduced: Boolean): Float {
         if (touch) return speed
         val magnitude = if (!reduced && samples.size >= MIN_SAMPLES) {
             val span = (last - samples.first().time).coerceAtLeast(32L)
@@ -282,10 +306,17 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
         } else 0f
         val boost = if (carry * speed > 0) minOf(abs(carry), magnitude) * 0.5f else 0f
         val launch = if (magnitude >= config.minimum) minOf(config.limit, magnitude + boost) else 0f
+        return if (speed < 0 || (speed == 0f && direction < 0)) -launch else launch
+    }
+
+    fun launchVelocity(speed: Float, reduced: Boolean): Float {
+        if (touch) return speed
+        val signed = velocity(speed, reduced)
+        val launch = abs(signed)
         val duration = ln(maxOf(launch, STOP) / STOP) / config.friction
         val distance = (launch - STOP).coerceAtLeast(0f) / config.friction
         log?.invoke("speed=$launch distance=$distance seconds=$duration")
         interrupt()
-        return if (speed < 0 || (speed == 0f && direction < 0)) -launch else launch
+        return signed
     }
 }

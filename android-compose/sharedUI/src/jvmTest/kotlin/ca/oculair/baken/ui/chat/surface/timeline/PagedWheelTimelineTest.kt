@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.onAllNodesWithText
 import ca.oculair.baken.ui.scroll.TouchpadHost
 import androidx.compose.ui.test.ExperimentalTestApi
 import ca.oculair.baken.ui.chat.render.ChatUiState
@@ -96,6 +97,14 @@ class PagedWheelTimelineTest {
             swipe(5.75f, 15)
             repeat(100) { frame() }
             assertTrue(!list.canScrollBackward, "return to newest")
+            val incoming = runBlocking { rig.beginStream() }
+            runBlocking { incoming.emit(reply("next streamed line").copy(id = "live-next")) }
+            waitUntil {
+                frame()
+                onAllNodesWithText("next streamed line", substring = true).fetchSemanticsNodes().isNotEmpty() &&
+                    !list.canScrollBackward
+            }
+            runBlocking { incoming.done() }
             swipe(-1.25f, 8)
             repeat(4) { frame() }
             checkSend(rig, ::frame)
