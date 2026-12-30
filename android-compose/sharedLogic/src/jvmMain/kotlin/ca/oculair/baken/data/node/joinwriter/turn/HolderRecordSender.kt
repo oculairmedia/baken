@@ -56,7 +56,9 @@ private suspend fun pumpRecords(
         }
         val notices = source.notices
         for ((key, item) in notices) {
-            if (notice(key, item.first) is HolderImport.Committed) localRecordWrite { source.confirmed(key, item.second) }
+            val result = notice(key, item.first)
+            if (result == HolderImport.Unavailable) source.retrying.add(key) else source.retrying.remove(key)
+            if (result is HolderImport.Committed) localRecordWrite { source.confirmed(key, item.second) }
         }
         backoff = when {
             progressed -> FIRST_RETRY

@@ -51,6 +51,23 @@ internal class HolderRecordSenderTest {
     }
 
     @Test
+    fun repeatedGapRequiresNoticeAndUnavailableReportsRetry() = runTest {
+        val source = DiskHolderRecords(directory.resolve("records"))
+        source.close(key, RequestId("turn"), false)
+        var calls = 0
+        backgroundScope.launch {
+            sendPendingHolderRecords(source, { _, _ -> HolderImport.Unavailable }) { _, _ ->
+                calls++
+                HolderImport.Gap(1)
+            }
+        }
+        testScheduler.advanceTimeBy(3000)
+        assertEquals(3, calls)
+        assertEquals(ca.oculair.baken.data.controller.node.iroh.feed.notice.HolderHistoryText().text("retry"),
+            source.checkpointFailure(key.agent))
+    }
+
+    @Test
     fun unknownCodeCannotLoop() = runTest {
         val source = DiskHolderRecords(directory.resolve("records"))
         source.close(key, RequestId("turn"), false)

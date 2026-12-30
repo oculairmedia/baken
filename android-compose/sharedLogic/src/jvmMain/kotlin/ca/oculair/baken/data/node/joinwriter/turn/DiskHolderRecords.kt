@@ -169,9 +169,16 @@ internal class DiskHolderRecords(
         revision.value++
     }
 
+    internal val retrying = java.util.concurrent.ConcurrentHashMap.newKeySet<HolderRecordKey>()
+
     val checkpointFailure: (AgentId) -> String = { agent ->
         synchronized(this) {
-            archive.blocked ?: HolderHistoryText().text(if (refused.keys.any { it.agent == agent }) "connect" else "wait")
+            val action = when {
+                retrying.any { it.agent == agent } -> "retry"
+                refused.keys.any { it.agent == agent } -> "connect"
+                else -> "wait"
+            }
+            archive.blocked ?: HolderHistoryText().text(action)
         }
     }
 
