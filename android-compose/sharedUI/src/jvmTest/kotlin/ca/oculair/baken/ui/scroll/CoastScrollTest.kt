@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class CoastScrollTest {
     @Test
     fun productionIsCatchup() {
-        assertEquals(CoastConfig(100, 1f, 6000f, 5f, 240f, 24, CoastStart.Catchup), CoastConfig())
+        assertEquals(CoastConfig(100, 1f, 16_000f, 5f, 240f, 24, CoastStart.Catchup), CoastConfig())
         val motion = CoastMotion(CoastConfig())
         assertEquals(0f, motion.waitFrame(16000000, 1200f))
         motion.begin(1200f)

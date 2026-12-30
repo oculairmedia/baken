@@ -145,7 +145,7 @@ class TouchpadScrollTest(private val run: Int) {
         assertEquals(1900f, run(400, 1))
         burst.remaining = 800f
         assertEquals(-1500f, run(600, 1, -0.75f))
-        assertEquals(6000f, run(800, 1, 9.5f))
+        assertEquals(16_000f, run(800, 1, 29.5f))
         burst.record(1000, 0.01f, false)
         assertEquals(0f, burst.launchVelocity(3000f, false))
         burst.interrupt(true)
