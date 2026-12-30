@@ -206,7 +206,9 @@ class TimelineChatSessionPort(
         page,
     ) { cleared, fields -> cleared to fields }
 
-    override val uiState: StateFlow<ChatUiState> = combine(
+    override val uiState: StateFlow<ChatUiState> = projectUiState()
+
+    private fun projectUiState(): StateFlow<ChatUiState> = combine(
         presented,
         pageOverlay,
         options.sendQueue?.queue ?: flowOf(ConversationSendQueue()),

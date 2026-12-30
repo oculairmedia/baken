@@ -26,7 +26,7 @@ internal class WebSessionConfig(initial: LettaConfig) : MutableState<LettaConfig
 
     override fun component1() = value
     override fun component2(): (LettaConfig) -> Unit = { value = it }
-}
 
-private fun LettaConfig.sameAccount(other: LettaConfig) =
-    id == other.id && mode == other.mode && serverUrl == other.serverUrl && accessToken == other.accessToken
+    private fun LettaConfig.sameAccount(other: LettaConfig) =
+        id == other.id && mode == other.mode && serverUrl == other.serverUrl && accessToken == other.accessToken
+}
