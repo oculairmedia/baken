@@ -24,7 +24,7 @@ internal class HolderRecoveryInvariantTest {
         val row = HolderRecordRow.start(key, turn).closure(1, true)
         state.add(row)
         assertFailsWith<IllegalStateException> { state.add(row.copy(terminal = false)) }
-        assertEquals(row.record(), state.closed[turn])
+        assertEquals(row.record() as HolderRecord.Closed, state.closed[turn])
     }
 
     @Test fun parsedDamageOnlyMarksItsOwnTurn() {
