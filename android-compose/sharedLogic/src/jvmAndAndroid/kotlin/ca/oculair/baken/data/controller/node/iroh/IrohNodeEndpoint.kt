@@ -25,7 +25,6 @@ import computer.iroh.Preset
 import computer.iroh.EndpointBuilder
 import computer.iroh.AddrChangeCallback
 import computer.iroh.HomeRelayCallback
-import computer.iroh.NetworkChangeCallback
 import computer.iroh.WatchHandle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -458,14 +457,8 @@ class IrohNodeEndpoint(
                 }
             })
         }
-        keepWatch {
-            ep.watchNetworkChange(object : NetworkChangeCallback {
-                override suspend fun onChange() {
-                    Telemetry.event("IrohNode", "network.changed")
-                    emitEndpointStatus(ep, "network_changed")
-                }
-            })
-        }
+        // No watchNetworkChange: held, it reported up to 600 changes a second (iroh 1.2.0), and only the log read them.
+        // Iroh follows network changes by itself.
     }
 
     /** A dropped handle lets the garbage collector free the native watcher at any time, so [watches] owns it. */
