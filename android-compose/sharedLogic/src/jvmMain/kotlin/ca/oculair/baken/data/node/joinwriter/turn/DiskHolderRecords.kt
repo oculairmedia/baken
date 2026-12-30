@@ -271,16 +271,18 @@ internal class DiskHolderRecords(
                 if (bytes[index] != 10.toByte()) continue
                 val line = bytes.copyOfRange(start, index + 1)
                 start = index + 1
-                if (!recoverLine(line)) {
-                    val id = archive.damaged(line) ?: throw HolderRecordCapacity()
-                    states.forEach { (key, state) -> state.open.keys.firstOrNull()?.let { damaged[key] = it to id } }
-                }
+                if (!recoverLine(line)) retainDamage(line, damaged)
             }
             if (end != bytes.size) FileChannel.open(file, StandardOpenOption.WRITE).use { it.truncate(end.toLong()).force(true) }
             size = end.toLong()
             damaged.forEach { (key, loss) ->
                 if (loss.first in states.getValue(key).open) append(key, loss.first, markerText(loss.second))
             }
+        }
+
+        private fun retainDamage(line: ByteArray, damaged: MutableMap<HolderRecordKey, Pair<RequestId, String>>) {
+            val id = archive.damaged(line) ?: throw HolderRecordCapacity()
+            states.forEach { (key, state) -> state.open.keys.firstOrNull()?.let { damaged[key] = it to id } }
         }
 
         private fun recoverLine(line: ByteArray): Boolean = try {
