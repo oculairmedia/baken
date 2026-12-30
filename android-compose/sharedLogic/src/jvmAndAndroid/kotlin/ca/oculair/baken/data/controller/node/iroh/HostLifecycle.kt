@@ -3,6 +3,7 @@ package ca.oculair.baken.data.controller.node.iroh
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
 import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.controller.node.iroh.lifecycle.ConnectionGeneration
+import ca.oculair.baken.data.controller.node.iroh.lifecycle.ViewerLifecycleReplay
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderPlayback
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.model.ConversationId
@@ -261,7 +262,9 @@ internal class HostLifecycle(
         writes.lifecycleFrame(viewer, key, fields, delivery.takeUnless { viewer in recipients(key) })
     }
 
-    private val viewerReplay = ViewerLifecycleReplay(state, heldAway, playback, send, ::sync)
+    private val viewerReplay = ViewerLifecycleReplay(
+        state, heldAway, { playback.restore(it)?.running() ?: IDLE }, UNKNOWN, send, ::sync,
+    )
 
     private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
         state[key] = fields
