@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -36,7 +35,9 @@ import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceHeader
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceHeaderState
 import ca.oculair.baken.ui.shell.workspace.barHeight
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.LocalDecorationActive
 import ca.oculair.baken.ui.theme.rememberHostDark
+import ca.oculair.baken.ui.window.decorationActive
 import ca.oculair.baken.ui.window.rememberDesktopDecoratedWindowStyle
 import dev.nucleusframework.application.DecoratedWindow
 import dev.nucleusframework.application.NucleusDecoratedWindowScope
@@ -90,15 +91,15 @@ internal fun DesktopJewelWindow(
                     // letta-mobile-ckmub.3.1: panes, tooltips and row menus as a pointer window draws them.
                     // The title bar gets the host too, so the header search's pane opens as a pointer popover.
                     val lettaHost = remember { LettaHost.desktopPointer(::hoverTimeLabel) }
+                    val decorates = decorationActive(visible) // for the title bar and the content
                     BasicTitleBar(
                         modifier = Modifier.newFullscreenControls().macOSLargeCornerRadius(),
                         style = titleBarStyle,
                         layoutPolicy = TitleBarLayoutPolicy.FillCenter,
                     ) {
-                        DesktopHostedTitleBarHeader(title, header, lettaHost)
+                        DesktopHostedTitleBarHeader(title, header, lettaHost, decorates)
                     }
-                    // The window's own scope runs what a menu item chose: a popup is dismissed by
-                    // being removed, so the action cannot belong to the popup.
+                    // Menu actions outlive the dismissed popup.
                     val windowScope = rememberCoroutineScope()
                     // Text selected by touch gets finger-sized handles and a Copy / Quote bar;
                     // the mouse keeps its own, and the bar only shows just after a finger.
@@ -114,7 +115,7 @@ internal fun DesktopJewelWindow(
                         ingress.clipboard = ca.oculair.baken.ui.clipboard.ClipboardTransfers.forWindow(windowClipboard)
                     }
                     CompositionLocalProvider(
-                        ca.oculair.baken.ui.theme.LocalDecorationActive provides decorationActive(visible),
+                        LocalDecorationActive provides decorates,
                         ca.oculair.baken.ui.text.LocalSelectionHandleScale provides TOUCH_HANDLE_SCALE,
                         androidx.compose.ui.platform.LocalTextToolbar provides touchToolbar,
                         ca.oculair.baken.ui.text.LocalQuoteSink provides quoteSink,
@@ -135,8 +136,11 @@ internal fun DesktopJewelWindow(
     }
 }
 @Composable
-private fun DesktopHostedTitleBarHeader(title: String, header: State<ShellWorkspaceHeaderState?>, host: LettaHost) {
-    CompositionLocalProvider(LocalLettaHost provides host) {
+internal fun DesktopHostedTitleBarHeader(
+    title: String,
+    header: State<ShellWorkspaceHeaderState?>, host: LettaHost, decorates: Boolean,
+) {
+    CompositionLocalProvider(LocalLettaHost provides host, LocalDecorationActive provides decorates) {
         DesktopTitleBarHeader(title, header, Modifier.fillMaxWidth().padding(start = LettaDimens.Space.sm))
     }
 }
@@ -177,7 +181,3 @@ private fun titleBarStyle(colorScheme: ColorScheme, tabbed: Boolean, height: Dp)
     ),
     metrics = TitleBarMetrics(height = height),
 )
-
-@Composable
-private fun NucleusDecoratedWindowScope.decorationActive(visible: Boolean): Boolean =
-    visible && !nucleusWindow.minimizedFlow.collectAsState().value && nucleusWindow.focusFlow.collectAsState().value
