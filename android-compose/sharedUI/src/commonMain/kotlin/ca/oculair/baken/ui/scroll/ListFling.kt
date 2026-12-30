@@ -152,19 +152,30 @@ private class WheelTarget(
         state.scroll(MutatePriority.UserInput) {
             if (owner != wheel.version) return@scroll
             wheel.measure(step)
-            moveBy(step, NestedScrollSource.UserInput)
+            wheel.moved(moveBy(step, NestedScrollSource.UserInput))
             previous = withFrameNanos { it }
-            quiet.await()
+            wheel.frame(previous)
+            if (wheel.tracing) {
+                val frames = launch {
+                    while (!quiet.isCompleted) wheel.frame(withFrameNanos { it })
+                }
+                quiet.await()
+                frames.cancel()
+            } else quiet.await()
         }
         if (owner == wheel.version) state.scroll {
             var now = withFrameNanos { it }
             if (owner != wheel.version) return@scroll
             var speed = wheel.launchVelocity(step, false)
+            wheel.start(now, speed)
             val generation = wheel.version
             while (abs(speed) > STOP && generation == wheel.version) {
                 val next = speed * exp(-wheel.config.friction * (now - previous) / 1e9f)
                 val distance = (speed - next) / wheel.config.friction
-                if (abs(moveBy(distance, NestedScrollSource.SideEffect) - distance) > 0.5f) break
+                val consumed = moveBy(distance, NestedScrollSource.SideEffect)
+                wheel.moved(consumed)
+                wheel.frame(now)
+                if (abs(consumed - distance) > 0.5f) break
                 wheel.remaining = next
                 speed = next
                 previous = now
@@ -212,13 +223,26 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
     private var pixels = 0f
     private var last = 0L
     private var direction = 0f
-    private val trace = log?.let { StringBuilder() }
+    val tracing get() = log != null
+    private var position = 0.0
+
+    fun moved(delta: Float) {
+        position += delta
+        log?.invoke("deltaPx=$delta positionPx=$position")
+    }
+
+    fun frame(time: Long) {
+        log?.invoke("frameNs=$time positionPx=$position")
+    }
+
+    fun start(time: Long, speed: Float) {
+        log?.invoke("startNs=$time speedPxS=$speed positionPx=$position")
+    }
 
     fun interrupt(isTouch: Boolean = false) {
         version++
         touch = isTouch
         samples.clear()
-        trace?.clear()
         units = 0f
         pixels = 0f
         remaining = 0f
@@ -230,6 +254,7 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
     }
 
     fun record(time: Long, delta: Float, ctrl: Boolean) {
+        log?.invoke("eventMs=$time deltaUnits=$delta")
         val gap = time - last
         if (gap !in 0..MAX_GAP_MS || delta * direction <= 0 || samples.isEmpty()) {
             val residual = if (gap in 0..500 && delta * direction > 0) remaining else 0f
@@ -242,7 +267,6 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
         direction = delta
         last = time
         units += abs(delta)
-        trace?.append(time)?.append(':')?.append(delta)?.append(',')
         samples.addLast(Sample(time, abs(delta)))
         while (samples.size > 1 && time - samples[1].time > config.window) samples.removeFirst()
     }
@@ -260,7 +284,7 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
         val launch = if (magnitude >= config.minimum) minOf(config.limit, magnitude + boost) else 0f
         val duration = ln(maxOf(launch, STOP) / STOP) / config.friction
         val distance = (launch - STOP).coerceAtLeast(0f) / config.friction
-        log?.invoke("events=$trace speed=$launch distance=$distance seconds=$duration")
+        log?.invoke("speed=$launch distance=$distance seconds=$duration")
         interrupt()
         return if (speed < 0 || (speed == 0f && direction < 0)) -launch else launch
     }

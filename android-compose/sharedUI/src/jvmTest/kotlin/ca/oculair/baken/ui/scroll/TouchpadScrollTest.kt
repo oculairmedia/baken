@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.scroll
 
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.rememberCoroutineScope
@@ -251,6 +252,44 @@ class TouchpadScrollTest(private val run: Int) {
         mainClock.advanceTimeBy(160)
         assertEquals(15, state.firstVisibleItemIndex)
         assertEquals(0, state.firstVisibleItemScrollOffset)
+    }
+
+    @Test
+    fun dragTakesGlide() = runDesktopComposeUiTest(width = 400, height = 400) {
+        val state = LazyListState(50)
+        lateinit var scope: CoroutineScope
+        setContent {
+            scope = rememberCoroutineScope()
+            TouchpadHost(true) {
+                WheelColumn(state = state) { items(500) { Box(Modifier.size(100.dp)) } }
+            }
+        }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        repeat(6) {
+            mainClock.advanceTimeByFrame()
+            runOnUiThread {
+                scene.sendPointerEvent(
+                    PointerEventType.Scroll, Offset(40f, 40f), scrollDelta = Offset(0f, 0.75f),
+                    type = PointerType.Mouse, timeMillis = mainClock.currentTime,
+                )
+            }
+        }
+        mainClock.advanceTimeBy(64)
+        assertTrue(state.isScrollInProgress)
+        var landed = -1
+        fun position() = state.firstVisibleItemIndex * 100 + state.firstVisibleItemScrollOffset
+        runOnUiThread {
+            scope.launch {
+                state.scroll(MutatePriority.UserInput) {
+                    scrollBy(-24f)
+                    landed = position()
+                    kotlinx.coroutines.delay(80)
+                }
+            }
+        }
+        mainClock.advanceTimeBy(192)
+        assertEquals(landed, position())
     }
 
     private fun checkBurst(
