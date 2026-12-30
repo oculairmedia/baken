@@ -88,13 +88,17 @@ internal class JoinedTurnExecutor(
         emit: suspend (HolderTurnFrame) -> Unit,
     ) {
         var linkLost = false
-        val frames = admission.run(request) {
-            admission.accepted()
-            // A cancelled stream is not cancellation of the admitted turn.
-            runCatching { emit(HolderTurnFrame.Accepted(request.id)) }.onFailure { failure ->
-                if (failure !is Exception) throw failure
-                linkLost = true
+        val frames = try {
+            admission.run(request) {
+                admission.accepted()
+                // A cancelled stream is not cancellation of the admitted turn.
+                runCatching { emit(HolderTurnFrame.Accepted(request.id)) }.onFailure { failure ->
+                    if (failure !is Exception) throw failure
+                    linkLost = true
+                }
             }
+        } catch (_: java.io.IOException) {
+            request.failed("holder history unavailable")
         }
         val terminal = store(admission.journal, frames)
         if (linkLost) return

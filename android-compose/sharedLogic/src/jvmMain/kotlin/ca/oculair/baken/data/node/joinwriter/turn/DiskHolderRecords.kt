@@ -31,6 +31,7 @@ internal class DiskHolderRecords(
         private set
     internal val revision = MutableStateFlow(0L)
     private val refused = mutableSetOf<HolderRecordKey>()
+    private val interrupted = mutableMapOf<HolderRecordKey, MutableSet<RequestId>>()
     private var size = 0L
     private var reserved = 0L
 
@@ -70,7 +71,13 @@ internal class DiskHolderRecords(
         state.closed[turn]?.let { return it }
         val row = HolderRecordRow.start(key, turn).closure(state.next, terminalObserved)
         val room = state.open[turn] ?: 0L
-        storage.persist(row, -room)
+        try {
+            storage.persist(row, -room)
+        } catch (failure: java.io.IOException) {
+            interrupted.getOrPut(key) { mutableSetOf() }.add(turn)
+            changed()
+            throw failure
+        }
         reserved -= room
         state.open.remove(turn)
         return state.add(row).also { changed() }
@@ -112,7 +119,11 @@ internal class DiskHolderRecords(
     }
 
     @Synchronized
-    fun pendingKeys(): List<HolderRecordKey> = states.keys.filter { it !in refused && states.getValue(it).records.isNotEmpty() }
+    fun pendingKeys(): List<HolderRecordKey> {
+        interrupted.forEach { (key, turns) -> turns.forEach { close(key, it, false) } }
+        interrupted.clear()
+        return states.keys.filter { it !in refused && states.getValue(it).records.isNotEmpty() }
+    }
 
     @Synchronized
     fun refuse(key: HolderRecordKey): Boolean {

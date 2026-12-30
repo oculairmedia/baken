@@ -91,9 +91,6 @@ class FeedJournalStore internal constructor(
 
     internal val holderRecordSink: HolderRecordSink get() = imports
 
-    internal fun closeRemovedHolderTurns(agent: AgentId, conversation: ConversationId) =
-        imports.closeRemovedHolderTurns(agent, conversation)
-
     private inner class HolderImports : HolderRecordSink {
         fun openHolders(runtime: AppServerRuntimeScope): List<HolderLifecycleTurn> = synchronized(lock) {
             val key = JournalKey.of(AgentId(runtime.agentId), ConversationId(runtime.conversationId))
@@ -172,24 +169,6 @@ class FeedJournalStore internal constructor(
             val entries = live.entries.size + tail.entries.size - 1
             return bytes.value <= retention.maxBytesPerConversation && entries <= retention.maxEntriesPerConversation &&
                 live.fileBytes.value < bytes.value + 1024 * 1024
-        }
-
-        internal fun closeRemovedHolderTurns(agent: AgentId, conversation: ConversationId) {
-            val key = JournalKey.of(agent, conversation)
-            val before = synchronized(lock) {
-                val live = loadedLog(key) ?: return
-                if (live.holderTurns.isEmpty()) return
-                val stage = live.stageImport()
-                stage.holderTurns.toList().forEach { importEditor.close(stage, it, TurnEnd(terminalObserved = false)) }
-                stage.holderTurns.clear()
-                val head = live.headSeq.value
-                files.checkedImports.commitImport(live, stage)
-                files.checkedImports.syncImport(live)
-                afterTurnEnded()
-                head
-            }
-            onAppended(key, before)
-            onHolderChanged(AppServerRuntimeScope(agent.value, conversation.value))
         }
     }
 
