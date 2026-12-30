@@ -5,6 +5,7 @@ import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import android.content.Context
 import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.node.core.ProcessPlatformSignals
+import ca.oculair.baken.ui.chat.render.AppContextSend
 import kotlinx.coroutines.flow.collectLatest
 import ca.oculair.baken.data.push.policy.needsLiveReplyDelivery
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -903,8 +904,10 @@ internal class AdminChatViewModel @Inject constructor(
         slashCommandsCoordinator.selectSlashCommand(command)
     fun uninstallSlashCommand(command: SlashCommand) =
         slashCommandsCoordinator.uninstallSlashCommand(command)
-    fun submitComposer(text: String = composerCoordinator.state.value.inputText): ChatComposerEffect? =
-        if (replacingSendRuntime || !focusCanSend) null else composerCoordinator.submitComposer(text)
+    fun submitComposer(
+        text: String = composerCoordinator.state.value.inputText,
+        app: AppContextSend = AppContextSend.None,
+    ): ChatComposerEffect? = if (replacingSendRuntime || !focusCanSend) null else composerCoordinator.submitComposer(text, app)
     fun sendMessage(text: String) {
         if (!focusCanSend) return
         if (!replacingSendRuntime) composerCoordinator.sendMessage(text)
@@ -1059,7 +1062,10 @@ internal class AdminChatViewModel @Inject constructor(
         runRegistry.runs
             .map(::liveStatusIn)
             .distinctUntilChanged()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LIVE_STATUS_STOP_TIMEOUT_MS), ca.oculair.baken.data.runtime.RuntimeLiveStatus.Idle)
+            .stateIn(
+                viewModelScope, SharingStarted.WhileSubscribed(LIVE_STATUS_STOP_TIMEOUT_MS),
+                ca.oculair.baken.data.runtime.RuntimeLiveStatus.Idle,
+            )
     private fun liveStatusIn(
         runs: Map<String, ca.oculair.baken.data.presence.ConversationRunState>,
     ): ca.oculair.baken.data.runtime.RuntimeLiveStatus =

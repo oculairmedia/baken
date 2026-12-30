@@ -72,7 +72,7 @@ class ReadOnlySubagentSessionPort(
 private class ReadOnlyActions(delegate: ChatActions) : ChatActions by delegate {
     override fun updateComposerText(text: String) = Unit
 
-    override fun send() = Unit
+    override fun send(appContext: String) = false
 
     override fun sendText(text: String) = Unit
 

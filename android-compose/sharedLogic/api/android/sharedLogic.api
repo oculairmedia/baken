@@ -49014,6 +49014,7 @@ public final class ca/oculair/baken/data/shell/layout/ShellLayoutConfigStore$Com
 
 public final class ca/oculair/baken/data/shell/layout/ShellViews {
 	public static final field INSTANCE Lca/oculair/baken/data/shell/layout/ShellViews;
+	public final fun getAPP-jGYAEsY ()Ljava/lang/String;
 	public final fun getBROWSER-jGYAEsY ()Ljava/lang/String;
 	public final fun getCANVAS-jGYAEsY ()Ljava/lang/String;
 	public final fun getDOCUMENT-jGYAEsY ()Ljava/lang/String;
@@ -72391,6 +72392,59 @@ public final class ca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/ui/chat/render/AppContextSend {
+	public static final field Companion Lca/oculair/baken/ui/chat/render/AppContextSend$Companion;
+	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public final fun sent (Ljava/lang/String;)V
+	public final fun wire (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/ui/chat/render/AppContextSend$Companion {
+	public final fun getNone ()Lca/oculair/baken/ui/chat/render/AppContextSend;
+}
+
+public final class ca/oculair/baken/ui/chat/render/AppSelection {
+	public static final field Companion Lca/oculair/baken/ui/chat/render/AppSelection$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/ui/chat/render/AppSelection;
+	public static synthetic fun copy$default (Lca/oculair/baken/ui/chat/render/AppSelection;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/ui/chat/render/AppSelection;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getText ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ca/oculair/baken/ui/chat/render/AppSelection$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/ui/chat/render/AppSelection$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lca/oculair/baken/ui/chat/render/AppSelection;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lca/oculair/baken/ui/chat/render/AppSelection;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ca/oculair/baken/ui/chat/render/AppSelection$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ca/oculair/baken/ui/chat/render/AppSelectionState {
+	public fun <init> ()V
+	public final fun clear ()V
+	public final fun getSelection ()Lca/oculair/baken/ui/chat/render/AppSelection;
+	public final fun markedContext ()Ljava/lang/String;
+	public final fun receive (Ljava/lang/String;)V
+}
+
+public final class ca/oculair/baken/ui/chat/render/AppSelectionStateKt {
+	public static final fun visibleAppPrompt (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun withAppContext (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/ui/chat/render/ChatLongPressTimeoutKt {
 	public static final field CHAT_LONG_PRESS_TIMEOUT_MULTIPLIER J
 	public static final fun chatLongPressTimeoutMillis (J)J
@@ -72956,9 +73010,14 @@ public abstract interface class ca/oculair/baken/ui/chat/session/ChatComposerAct
 	public abstract fun clearComposerError ()V
 	public abstract fun removeAttachment (I)V
 	public abstract fun reportComposerError (Ljava/lang/String;)V
-	public abstract fun send ()V
+	public abstract fun send (Ljava/lang/String;)Z
+	public static synthetic fun send$default (Lca/oculair/baken/ui/chat/session/ChatComposerActions;Ljava/lang/String;ILjava/lang/Object;)Z
 	public abstract fun sendText (Ljava/lang/String;)V
 	public abstract fun updateComposerText (Ljava/lang/String;)V
+}
+
+public final class ca/oculair/baken/ui/chat/session/ChatComposerActions$DefaultImpls {
+	public static synthetic fun send$default (Lca/oculair/baken/ui/chat/session/ChatComposerActions;Ljava/lang/String;ILjava/lang/Object;)Z
 }
 
 public final class ca/oculair/baken/ui/chat/session/ChatComposerChrome {
