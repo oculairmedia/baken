@@ -126,19 +126,20 @@ class ConversationManagement(
         get() {
             val gateway = host.gateway.takeUnless { host.isClosed }
             val generation = (host as? SessionConversationHost<*>)?.undo?.backendGeneration
-            val cached = readerBinding
+            val cached = readerBinding.value
             if (cached != null && cached.gateway === gateway && cached.generation == generation) return cached.reader
-            return ReaderBinding(gateway, generation).also { readerBinding = it }.reader
+            val next = ReaderBinding(gateway, generation)
+            return if (readerBinding.compareAndSet(cached, next)) next.reader else messageReader
         }
 
-    private var readerBinding: ReaderBinding? = null
+    private val readerBinding = MutableStateFlow<ReaderBinding?>(null)
 
     private inner class ReaderBinding(val gateway: ChatGateway?, val generation: Long?) {
         val reader = ConversationMessageReader { conversationId, limit ->
-            check(gateway != null && readerBinding === this) { "Message search unavailable" }
+            check(gateway != null && readerBinding.value === this) { "Message search unavailable" }
             val id = ConversationId(conversationId)
             val messages = gateway.listConversationMessages(id, limit = limit, after = null, order = NEWEST_FIRST)
-            check(readerBinding === this) { "Message source changed" }
+            check(readerBinding.value === this) { "Message source changed" }
             messages
         }
     }

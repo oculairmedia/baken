@@ -3,6 +3,10 @@
 package ca.oculair.baken.ui.shell.header
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
+import ca.oculair.baken.ui.search.LettaSearchSource
+import ca.oculair.baken.ui.search.enter
+import ca.oculair.baken.ui.shell.palette.rememberPaletteResults
 import androidx.compose.ui.test.runComposeUiTest
 import ca.oculair.baken.data.chat.conversations.ConversationManagementPrefs
 import ca.oculair.baken.data.chat.runtime.ChatGateway
@@ -38,6 +42,72 @@ import kotlin.test.assertNull
 
 /** The unified search carries the requested scopes, message mode, roles and preparation status. */
 class UnifiedSearchResultsTest {
+    private val large = UnifiedSearchSources(settings = List(500) {
+        UnifiedSettingsOption("group$it", "section", if (it == 499) "Ada" else "Adam $it")
+    })
+
+    @Test
+    fun headerRetainsRowsAndEnterUsesFullQuery() = runComposeUiTest {
+        lateinit var slot: SearchSlot
+        val opened = mutableListOf<String>()
+        val counts = mutableListOf<Int>()
+        val catalog = mutableStateOf(large)
+        setContent {
+            slot = rememberShellSearchSlot(null, ShellSearchContext(), catalog.value) { opened += it.id }
+            SideEffect { counts += slot.sections.sumOf { it.rows.size } }
+        }
+        for (text in listOf("a", "ad", "ada")) runOnIdle { slot.onQuery(text) }
+        runOnIdle {
+            val source = LettaSearchSource(slot.query, slot.onQuery, slot.sections, slot.onRowSelected)
+            assertTrue(source.enter {})
+        }
+        runOnIdle {
+            assertEquals(listOf("group499"), opened)
+            catalog.value = large.copy(settings = large.settings.reversed())
+        }
+        runOnIdle { assertTrue(counts.all { it > 0 }) }
+    }
+
+    @Test
+    fun paletteRetainsRowsWhileTypingAndRefreshing() = runComposeUiTest {
+        val catalog = mutableStateOf(large)
+        val text = mutableStateOf("")
+        val counts = mutableListOf<Int>()
+        var top: String? = null
+        setContent {
+            val results = rememberPaletteResults(catalog.value, text.value)
+            SideEffect {
+                counts += results.sections.sumOf { it.items.size }
+                top = results.sections.firstOrNull()?.items?.firstOrNull()?.value?.label
+            }
+        }
+        for (query in listOf("a", "ad", "ada")) runOnIdle { text.value = query }
+        runOnIdle { catalog.value = large.copy(settings = large.settings.reversed()) }
+        runOnIdle {
+            assertEquals("Ada", top)
+            assertTrue(counts.all { it > 0 })
+        }
+    }
+
+    @Test
+    fun refreshingCatalogKeepsShownMessages() = runComposeUiTest {
+        val slow = SlowSource()
+        val catalog = mutableStateOf(large.copy(messageSearch = slow))
+        val observed = mutableListOf<Boolean>()
+        setContent {
+            val result = rememberUnifiedSearch(UnifiedSearchQuery("ada"), catalog.value)
+            SideEffect { observed += result.sections.any { it.title == "Messages" } }
+        }
+        slow.answer.complete(RecentResult(listOf(MessageSearchHit("c", null, "m", "Ada"))))
+        mainClock.advanceTimeBy(500)
+        runOnIdle {
+            assertTrue(observed.last())
+            observed.clear()
+            catalog.value = catalog.value.copy(settings = large.settings.reversed())
+        }
+        runOnIdle { assertTrue(observed.isNotEmpty() && observed.all { it }) }
+    }
+
     private class SlowSource : MessageSearchSource {
         override val capabilities = MessageSearchCapabilities.LOCAL
         val answer = CompletableDeferred<RecentResult>()

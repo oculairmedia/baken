@@ -16,6 +16,7 @@ import ca.oculair.baken.data.home.HomeShortcut
 import ca.oculair.baken.data.search.MessageSearchCapabilities
 import ca.oculair.baken.data.search.MessageSearchSelection
 import ca.oculair.baken.ui.search.LettaSearchConfig
+import ca.oculair.baken.ui.search.SearchSelection
 import ca.oculair.baken.ui.search.LettaSearchOpenRequest
 import ca.oculair.baken.ui.search.LettaSearchRow
 import ca.oculair.baken.ui.search.LettaSearchSection
@@ -113,7 +114,7 @@ fun rememberShellSearchSlot(
             HomeSearchConfig
         },
         sections = if (state.showsShellResults) sections else emptyList(),
-        onRowSelected = { row ->
+        onRowSelected = SearchSelection(results.pending?.let { pending -> { action -> pending.open = action } }) { row ->
             search.resultOpened()
             UnifiedShellSearch.hitOf(row)?.let(onOpen)
         },

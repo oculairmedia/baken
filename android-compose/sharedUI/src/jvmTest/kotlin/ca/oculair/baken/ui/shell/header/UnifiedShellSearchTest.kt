@@ -67,7 +67,8 @@ class UnifiedShellSearchTest {
     fun widenedSearchAndScopes() {
         val all = UnifiedShellSearch.sections(UnifiedSearchQuery("plan", filterToAgent = false), sources)
         assertEquals(2, all.single { it.title == "Conversations" }.rows.size)
-        val agentsOnly = UnifiedShellSearch.sections(UnifiedSearchQuery("", scopeId = UnifiedSearchKind.Agents.id), sources)
+        val agentQuery = UnifiedSearchQuery("", filterToAgent = false, scopeId = UnifiedSearchKind.Agents.id)
+        val agentsOnly = UnifiedShellSearch.sections(agentQuery, sources)
         assertEquals(listOf("Agents"), agentsOnly.map { it.title })
     }
 

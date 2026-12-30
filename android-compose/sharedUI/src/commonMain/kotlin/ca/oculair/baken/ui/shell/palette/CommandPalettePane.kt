@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.key
+import ca.oculair.baken.ui.shell.header.PendingPick
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +82,18 @@ internal fun rememberPaletteSections(
 
 /** The palette's [sections], and whether message text is still being searched for the query. */
 @Immutable
-internal class PaletteResults(val sections: List<PickerSection<LettaSearchRow>>, val searchingMessages: Boolean, val status: String?)
+internal class PaletteResults(
+    val sections: List<PickerSection<LettaSearchRow>>,
+    val searchingMessages: Boolean,
+    val status: String?,
+    val pending: PendingPick?,
+) {
+    fun deferEnter(event: KeyEvent, open: (LettaSearchRow) -> Unit): Boolean {
+        if (pending == null || (event.key != Key.Enter && event.key != Key.NumPadEnter)) return false
+        pending.open = open
+        return true
+    }
+}
 
 /** [rememberPaletteSections], with whether the message search has yet to answer. */
 @Composable
@@ -91,7 +106,7 @@ internal fun rememberPaletteResults(
     val asked = UnifiedSearchQuery(query, filterToAgent = false, surface = UnifiedSearchSurface.Palette, message = message)
     val unified = rememberUnifiedSearch(asked, sources)
     val sections = remember(unified.sections, recent, sources) { paletteSections(unified.sections, recent, sources) }
-    return PaletteResults(sections, unified.searchingMessages, unified.status)
+    return PaletteResults(sections, unified.searchingMessages, unified.status, unified.pending)
 }
 
 /** [sections] as picker sections; with [recent] the first agents also head the list while nothing is typed. */
@@ -138,6 +153,10 @@ internal fun CommandPalettePane(sources: UnifiedSearchSources, onOpen: (UnifiedS
     var message by remember { mutableStateOf(MessageSearchSelection()) }
     val results = rememberPaletteResults(sources, query, message = message)
     val chips = messageSearchChipRows(sources.messageCapabilities, message) { message = it }
+    val open: (LettaSearchRow) -> Unit = { row ->
+        UnifiedShellSearch.hitOf(row)?.let(onOpen)
+        onDismiss()
+    }
     val pointer = LocalLettaHost.current.input == LettaInput.Pointer
     LettaPicker(
         spec = LettaPickerSpec(
@@ -152,10 +171,8 @@ internal fun CommandPalettePane(sources: UnifiedSearchSources, onOpen: (UnifiedS
         ),
         callbacks = PickerCallbacks(
             onQuery = { query = it },
-            onPick = { picked ->
-                picked.hit()?.let(onOpen)
-                onDismiss()
-            },
+            onPick = { picked -> if (results.pending == null) open(picked.value) },
+            onKey = { event, _ -> results.deferEnter(event, open) },
             onDismiss = onDismiss,
         ),
         pane = PickerPane(testTag = CommandPaletteTags.PANE),

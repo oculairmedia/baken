@@ -3,6 +3,7 @@
 package ca.oculair.baken.ui.shell.palette
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,6 +38,26 @@ import kotlin.test.assertEquals
  * letta-mobile-ckmub.3.9: over the unified search, the header's own model.
  */
 class CommandPalettePaneTest {
+    @Test
+    fun enterAfterTypingAndAfterReorderUsesCurrentHighlight() = runComposeUiTest {
+        val entries = List(500) { UnifiedSearchDestination("d$it", if (it == 499) "Ada" else "Adam $it") }
+        val catalog = mutableStateOf(UnifiedSearchSources(destinations = entries))
+        val opened = mutableListOf<String>()
+        setContent {
+            ProvideLettaHost(LettaHost.Pointer) {
+                MaterialTheme { CommandPalettePane(catalog.value, { opened += it.id }, {}) }
+            }
+        }
+        val field = onNodeWithTag(CommandPaletteTags.SEARCH)
+        field.performTextInput("ada")
+        field.performKeyInput { pressKey(Key.Enter) }
+        runOnIdle { assertEquals(listOf("d499"), opened) }
+        field.performKeyInput { pressKey(Key.DirectionDown) }
+        runOnIdle { catalog.value = catalog.value.copy(destinations = entries.drop(1).take(5) + entries.take(1) + entries.drop(6)) }
+        field.performKeyInput { pressKey(Key.Enter) }
+        runOnIdle { assertEquals(listOf("d499", "d0"), opened) }
+    }
+
     private val items = UnifiedSearchSources(
         conversations = listOf(
             ChatConversationSummary(

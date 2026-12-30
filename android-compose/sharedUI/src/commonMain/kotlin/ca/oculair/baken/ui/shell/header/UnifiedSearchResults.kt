@@ -17,6 +17,7 @@ import ca.oculair.baken.data.search.RecentResult
 import ca.oculair.baken.data.search.MessageSearchQuery
 import ca.oculair.baken.data.search.MessageSearchSource
 import ca.oculair.baken.ui.search.LettaSearchSection
+import ca.oculair.baken.ui.search.LettaSearchRow
 import org.jetbrains.compose.resources.stringResource
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.search_catalog_pending
@@ -41,7 +42,17 @@ internal fun rememberUnifiedSearchSections(query: UnifiedSearchQuery, sources: U
 
 /** The unified search's [sections], and whether the message search is still running for the query. */
 @Immutable
-internal class UnifiedSearchResults(val sections: List<LettaSearchSection>, val searchingMessages: Boolean, val status: String?)
+internal class UnifiedSearchResults(
+    val sections: List<LettaSearchSection>,
+    val searchingMessages: Boolean,
+    val status: String?,
+    val pending: PendingPick?,
+)
+
+/** Only Enter may wait for the current generation; clicks on retained rows never transfer. */
+internal class PendingPick {
+    var open: ((LettaSearchRow) -> Unit)? = null
+}
 
 /** [rememberUnifiedSearchSections], with whether the message search has yet to answer for the query. */
 @Composable
@@ -56,32 +67,51 @@ internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSe
         delay(MESSAGE_SEARCH_DEBOUNCE_MILLIS)
         answer = readMessages(source, asked)
     }
+    val pick = remember(query, source, asked) { PendingPick() }
     val metadata = rememberMetadata(query, sources)
     val sections = remember(metadata, answer, sources, query) {
         val messages = query.copy(scopeId = UnifiedSearchKind.Messages.id)
-        val rows = metadata ?: return@remember emptyList()
+        val rows = metadata.sections
         rows + UnifiedShellSearch.sections(messages, sources, answer?.hits.orEmpty())
     }
     val pending = asked != null && source != null && answer == null
-    val status = if (metadata == null && query.text.isNotBlank()) {
+    LaunchedEffect(metadata, sections) {
+        if (metadata.ready) {
+            val action = pick.open
+            pick.open = null
+            sections.firstOrNull()?.rows?.firstOrNull()?.let { action?.invoke(it) }
+        }
+    }
+    val status = if (!metadata.ready && sections.isEmpty()) {
         stringResource(Res.string.search_catalog_pending)
     } else {
         searchStatus(incomplete, asked != null, source, answer)
     }
-    return UnifiedSearchResults(sections, pending, status)
+    return UnifiedSearchResults(sections, pending, status, pick.takeUnless { metadata.ready })
 }
 
+private class CatalogPage(val sections: List<LettaSearchSection>, val ready: Boolean)
+
 @Composable
-private fun rememberMetadata(query: UnifiedSearchQuery, sources: UnifiedSearchSources): List<LettaSearchSection>? {
+private fun rememberMetadata(query: UnifiedSearchQuery, sources: UnifiedSearchSources): CatalogPage {
+    val previous = remember(sources.messageSearch, sources.prepareConversations, sources.agentId) {
+        mutableStateOf(emptyList<LettaSearchSection>())
+    }
     // Never insert a transient empty layout between keystrokes for a single batch.
     val size = sources.conversations.size + sources.agents.size + sources.settings.size +
         sources.canvases.size + sources.destinations.size
     if (query.text.isBlank() || size < UnifiedShellSearch.YIELD_INTERVAL) {
-        return remember(query, sources) { UnifiedShellSearch.sections(query, sources) }
+        val page = remember(query, sources) { CatalogPage(UnifiedShellSearch.sections(query, sources), true) }
+        androidx.compose.runtime.SideEffect { previous.value = page.sections }
+        return page
     }
-    var rows by remember(query, sources) { mutableStateOf<List<LettaSearchSection>?>(null) }
-    LaunchedEffect(query, sources) { rows = UnifiedShellSearch.metadata(query, sources) }
-    return rows
+    var page by remember(query, sources) { mutableStateOf(CatalogPage(previous.value, false)) }
+    LaunchedEffect(query, sources) {
+        val rows = UnifiedShellSearch.metadata(query, sources)
+        previous.value = rows
+        page = CatalogPage(rows, true)
+    }
+    return page
 }
 
 @Composable
