@@ -255,7 +255,8 @@ async fn listener_queue_refuses_excess_and_closes_waiting_links() {
             queued.push(dial_serving(&client, &server).await);
         }
         listener.wait_for_queued(16).await;
-        let excess = dial_serving(&client, &server).await;
+        // No greeting here: the refusal may close this link before a first frame could leave.
+        let excess = client.dial(server.address(), ALPN.to_vec()).await.unwrap();
         assert_eq!(
             excess.closed().await.unwrap(),
             CarrierClosure::AppClosed {
