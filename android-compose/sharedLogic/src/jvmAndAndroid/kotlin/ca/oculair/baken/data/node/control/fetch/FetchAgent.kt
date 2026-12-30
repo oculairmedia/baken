@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.control.fetch
 
 import ca.oculair.baken.core.ffi.CoreException
+import ca.oculair.baken.core.ffi.PlacementStatus
 import ca.oculair.baken.data.controller.node.iroh.adminError
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.node.core.CoreNodeHandle
@@ -28,29 +29,45 @@ internal data class FetchTarget(
 )
 
 internal suspend fun fetch(node: CoreNodeHandle, input: FetchInput, current: () -> Unit): FetchResponse {
-    if (input.agentId.isBlank()) adminError("invalid_params")
-    val agent = AgentId(input.agentId)
+    val agent = input.checkedAgent()
     val self = node.address().nodeId
-    val peers = withTimeoutOrNull(3_000L) { node.presenceViews().first() } ?: adminError("holder_offline")
-    if (peers.none { it.nodeId == input.epoch.claimant && it.online }) adminError("holder_offline")
+    node.requireOnlineHolder(input.epoch.claimant)
     val heads = node.membership().heads.sorted()
     val row = node.placement(agent) ?: adminError("scope_changed")
     current()
-    if (row.agentId != agent.value || row.gate != "not_holder" || row.state != "active") adminError("scope_changed")
-    if (row.holderNodeId == self ||
-        row.holderNodeId != input.epoch.claimant || FetchEpoch(row.epochN, row.epochClaimant) != input.epoch
-    ) adminError("scope_changed")
+    row.requireUnchanged(input, self)
     if (input.heads == null) {
         return FetchResponse(input.epoch, heads, listOf(FetchTarget(self, null, true, null)))
     }
     if (heads != input.heads) adminError("scope_changed")
+    val opened = node.openMove(agent, self, input.epoch.n)
+    return FetchResponse(FetchEpoch(opened, self), heads, emptyList())
+}
+
+private fun FetchInput.checkedAgent(): AgentId {
+    if (agentId.isBlank()) adminError("invalid_params")
+    return AgentId(agentId)
+}
+
+private suspend fun CoreNodeHandle.requireOnlineHolder(holder: String) {
+    val peers = withTimeoutOrNull(3_000L) { presenceViews().first() } ?: adminError("holder_offline")
+    if (peers.none { it.nodeId == holder && it.online }) adminError("holder_offline")
+}
+
+private fun PlacementStatus.requireUnchanged(input: FetchInput, self: String) {
+    if (agentId != input.agentId || gate != "not_holder" || state != "active") adminError("scope_changed")
+    if (holderNodeId == self || holderNodeId != input.epoch.claimant) adminError("scope_changed")
+    if (FetchEpoch(epochN, epochClaimant) != input.epoch) adminError("scope_changed")
+}
+
+private suspend fun CoreNodeHandle.openMove(agent: AgentId, self: String, previous: ULong): ULong {
     val opened = try {
-        node.requestMove(agent, CoreNodeId(self))
+        requestMove(agent, CoreNodeId(self))
     } catch (failure: CoreException.Refused) {
         adminError(failure.reason)
     } catch (_: CoreException) {
         adminError("unknown")
     }
-    if (opened <= input.epoch.n) adminError("unknown")
-    return FetchResponse(FetchEpoch(opened, self), heads, emptyList())
+    if (opened <= previous) adminError("unknown")
+    return opened
 }
