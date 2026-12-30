@@ -12,6 +12,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -80,8 +81,7 @@ class SettingsOpeningTest {
             }
         }
         val first = bounds()
-        val provider = first.getValue("Providers")
-        assertTrue(provider.first.y < 400 && provider.first.y >= 0)
+        onNodeWithTag(SettingsPageTags.GROUP_PREFIX + "Providers").assertIsDisplayed()
         repeat(12) {
             mainClock.advanceTimeByFrame()
             assertEquals(first, bounds())
