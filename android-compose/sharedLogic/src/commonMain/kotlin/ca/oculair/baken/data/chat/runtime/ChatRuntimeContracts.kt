@@ -199,6 +199,8 @@ data class ChatSessionState(
     val selectionGeneration: Long = 0L,
     val parked: SessionDrafts = emptyMap(),
     val draftKey: DraftKey = DraftKey(conversations.firstOrNull { it.id == selectedConversationId }?.agentId, selectedConversationId),
+    /** Pending sends still own their image budget until delivery or recovery. */
+    val inFlight: SessionDrafts = emptyMap(),
 ) {
     val selectedMessages: List<UiMessage>
         get() = selectedConversationId?.let { messagesByConversationId[it] }.orEmpty()

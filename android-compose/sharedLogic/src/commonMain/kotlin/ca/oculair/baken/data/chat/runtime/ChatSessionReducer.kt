@@ -330,7 +330,8 @@ object ChatSessionReducer {
         draft: ChatComposerSendDraft,
         statusMessage: String = "Sending",
     ): ChatSessionState =
-        (if (draft.nextState == ChatComposerState()) state.takeDraft() else state.copy(composer = draft.nextState)).copy(
+        (if (draft.nextState == ChatComposerState()) state.takeDraft() else state.copy(composer = draft.nextState))
+            .reserve(ChatComposerPolicy.restoreAfterSendFailure(draft.text, draft.attachments)).copy(
             isSending = true,
             connectionState = ChatConnectionState.Sending,
             statusMessage = statusMessage,
@@ -341,7 +342,7 @@ object ChatSessionReducer {
         state: ChatSessionState,
         statusMessage: String = "Live",
     ): ChatSessionState =
-        state.copy(
+        state.releaseCurrent().copy(
             isSending = false,
             connectionState = ChatConnectionState.Live,
             statusMessage = statusMessage,
@@ -355,7 +356,7 @@ object ChatSessionReducer {
         errorMessage: String,
         statusMessage: String = "Send failed",
     ): ChatSessionState =
-        state.recoverDraft(state.draftKey, ChatComposerPolicy.restoreAfterSendFailure(text, attachments)).copy(
+        state.releaseCurrent().recoverDraft(state.draftKey, ChatComposerPolicy.restoreAfterSendFailure(text, attachments)).copy(
             isSending = false,
             connectionState = ChatConnectionState.SendFailed,
             statusMessage = statusMessage,
@@ -398,7 +399,7 @@ object ChatSessionReducer {
         if (!state.isSending && state.connectionState != ChatConnectionState.Sending) {
             state
         } else {
-            state.copy(
+            state.releaseCurrent().copy(
                 isSending = false,
                 connectionState = if (failed) ChatConnectionState.SendFailed else ChatConnectionState.Live,
                 statusMessage = if (failed) "Send failed" else "Live",

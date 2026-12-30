@@ -26,7 +26,8 @@ class ChatSessionReducerTest {
     fun sendingStillReservesTheLastImage() {
         val image = MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
         val draft = ChatComposerState(pendingImageAttachments = listOf(image))
-        val full = ChatSessionState(composer = draft, parked = mapOf(ChatSessionState().draftKey.copy(conversation = "b") to List(31) { draft }))
+        val key = ChatSessionState().draftKey.copy(conversation = "b")
+        val full = ChatSessionState(composer = draft, parked = mapOf(key to List(31) { draft }))
         val sending = ChatSessionReducer.beginSend(full, requireNotNull(ChatComposerPolicy.beginSend(draft)))
         assertTrue(ChatSessionReducer.attachImage(sending, image).composer.pendingImageAttachments.isEmpty())
         assertEquals(listOf(image), ChatSessionReducer.sendFailed(sending, "", listOf(image), "failed").composer.pendingImageAttachments)

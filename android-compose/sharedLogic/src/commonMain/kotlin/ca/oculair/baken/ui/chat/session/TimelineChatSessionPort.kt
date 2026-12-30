@@ -5,6 +5,9 @@ import ca.oculair.baken.data.attachment.AttachmentLimits
 import ca.oculair.baken.data.chat.recompile.ConversationRecompileController
 import ca.oculair.baken.data.chat.recompile.RecompileStatus
 import ca.oculair.baken.data.chat.runtime.ChatSessionState
+import ca.oculair.baken.data.chat.runtime.reserve
+import ca.oculair.baken.data.chat.runtime.releaseSend
+import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
 import ca.oculair.baken.data.chat.runtime.recoverDraft
 import ca.oculair.baken.data.chat.runtime.switchDraft
 import ca.oculair.baken.data.chat.runtime.takeDraft
@@ -178,10 +181,14 @@ class TimelineChatSessionPort(
         memory.update { it.forTarget().copy(composer = state) }
     }
 
-    private fun restoreDraft(send: TimelineSend) {
+    private fun finishDraft(send: TimelineSend, retry: Boolean) {
         val failed = ChatComposerPolicy.restoreAfterSendFailure(send.text, send.attachments)
         val origin = ca.oculair.baken.data.chat.drafts.DraftKey(target.agentId, target.conversationId)
-        val restored = memory.updateAndGet { it.recoverDraft(origin, failed) }
+        val restored = memory.updateAndGet {
+            val released = it.releaseSend(origin, failed)
+            if (retry) released.recoverDraft(origin, failed) else released
+        }
+        if (!retry) return
         draft.update { it.copy(state = restored.forTarget().composer) }
     }
 
@@ -358,7 +365,8 @@ class TimelineChatSessionPort(
         val gate = sendGate()
         if (gate.blocked) return
         val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return
-        val next = memory.updateAndGet { it.forTarget().takeDraft() }
+        val reservation = ChatComposerPolicy.restoreAfterSendFailure(sendDraft.text, sendDraft.attachments)
+        val next = memory.updateAndGet { it.forTarget().takeDraft().reserve(reservation) }
         draft.value = TimelineComposerDraft(next.composer)
         val onDelivered = draftClearOnDelivery()
         launchSend(TimelineSend(sendDraft.text, sendDraft.attachments), queued = gate.runInFlight, onDelivered = onDelivered)
@@ -390,11 +398,12 @@ class TimelineChatSessionPort(
         scope.launch {
             try {
                 session.send(send.text, send.attachments)
-                onDelivered?.invoke()
+                onDelivered?.let { finishDraft(send, retry = false); it() }
             } catch (cancelled: CancellationException) {
+                onDelivered?.let { finishDraft(send, retry = true) }
                 throw cancelled
             } catch (failure: Exception) {
-                onDelivered?.let { restoreDraft(send) }
+                onDelivered?.let { finishDraft(send, retry = true) }
                 run.update { it.copy(error = failure.message ?: SEND_FAILED) }
             }
         }
@@ -575,7 +584,12 @@ class TimelineChatSessionPort(
         }
     }
 
-    internal val attachmentLimits: AttachmentLimits get() = options.attachmentLimits
+    internal fun attachImage(image: MessageContentPart.Image) {
+        val updated = memory.updateAndGet {
+            ChatSessionReducer.attachImage(it.forTarget().copy(composer = draft.value.state), image, options.attachmentLimits)
+        }
+        draft.update { it.copy(state = updated.composer, hostError = null) }
+    }
 
     private data class TimelineInputs(
         val timeline: Timeline,

@@ -18,7 +18,7 @@ internal class TimelineChatActions(
 
     override fun sendText(text: String) = port.sendDirect(TimelineSend(text.trim(), emptyList()))
 
-    override fun attachImage(image: MessageContentPart.Image) = port.updateDraft { it.withImage(image, port.attachmentLimits) }
+    override fun attachImage(image: MessageContentPart.Image) = port.attachImage(image)
 
     override fun removeAttachment(index: Int) = port.updateDraft { it.withoutImage(index) }
 

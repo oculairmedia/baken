@@ -14408,8 +14408,8 @@ public final class ca/oculair/baken/data/chat/runtime/ChatSessionReducer {
 
 public final class ca/oculair/baken/data/chat/runtime/ChatSessionState {
 	public fun <init> ()V
-	public fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;)V
-	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
 	public final fun component10 ()Z
 	public final fun component11 ()Ljava/lang/String;
@@ -14417,6 +14417,7 @@ public final class ca/oculair/baken/data/chat/runtime/ChatSessionState {
 	public final fun component13 ()J
 	public final fun component14 ()Ljava/util/Map;
 	public final fun component15 ()Lca/oculair/baken/data/chat/drafts/DraftKey;
+	public final fun component16 ()Ljava/util/Map;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/Map;
 	public final fun component4 ()Lca/oculair/baken/data/chat/runtime/ChatComposerState;
@@ -14425,14 +14426,15 @@ public final class ca/oculair/baken/data/chat/runtime/ChatSessionState {
 	public final fun component7 ()Lca/oculair/baken/data/chat/runtime/RemoteSyncState;
 	public final fun component8 ()Z
 	public final fun component9 ()Z
-	public final fun copy (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public final fun copy (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;Ljava/util/Map;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;Ljava/util/Map;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getComposer ()Lca/oculair/baken/data/chat/runtime/ChatComposerState;
 	public final fun getConnectionState ()Lca/oculair/baken/data/chat/runtime/ChatConnectionState;
 	public final fun getConversations ()Ljava/util/List;
 	public final fun getDraftKey ()Lca/oculair/baken/data/chat/drafts/DraftKey;
 	public final fun getErrorMessage ()Ljava/lang/String;
+	public final fun getInFlight ()Ljava/util/Map;
 	public final fun getMessagesByConversationId ()Ljava/util/Map;
 	public final fun getParked ()Ljava/util/Map;
 	public final fun getRemoteSyncState ()Lca/oculair/baken/data/chat/runtime/RemoteSyncState;
@@ -14721,6 +14723,7 @@ public final class ca/oculair/baken/data/chat/runtime/SessionDraftsKt {
 	public static final fun forgetDrafts (Lca/oculair/baken/data/chat/runtime/ChatSessionState;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
 	public static final fun handOverDraft (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
 	public static final fun recoverDraft (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Lca/oculair/baken/data/chat/drafts/DraftKey;Lca/oculair/baken/data/chat/runtime/ChatComposerState;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public static final fun releaseSend (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Lca/oculair/baken/data/chat/drafts/DraftKey;Lca/oculair/baken/data/chat/runtime/ChatComposerState;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
 	public static final fun switchDraft (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
 }
 
