@@ -2,6 +2,7 @@ package ca.oculair.baken.ui.shell.pages.home
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
@@ -10,7 +11,6 @@ import androidx.compose.ui.Modifier
 import ca.oculair.baken.data.home.FleetRecentConversation
 import ca.oculair.baken.data.home.UNTITLED_CONVERSATION
 import ca.oculair.baken.ui.mascot.LocalMascotRegistry
-import ca.oculair.baken.ui.scroll.verticalScroll
 import kotlin.time.Instant
 
 /** The chats running [now], and the ones the pill was last drawn from. */

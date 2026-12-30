@@ -44,7 +44,9 @@ private fun Modifier.observeWheel(wheel: WheelBurst): Modifier = onPreviewKeyEve
                 PointerEventType.Scroll -> {
                     val delta = change.scrollDelta
                     val dominant = if (abs(delta.x) > abs(delta.y)) delta.x else delta.y
-                    wheel.record(change.uptimeMillis, dominant, event.keyboardModifiers.isCtrlPressed)
+                    val ctrl = event.keyboardModifiers.isCtrlPressed
+                    if (!ctrl && wheel.subpixelTail(dominant)) change.consume()
+                    wheel.record(change.uptimeMillis, dominant, ctrl)
                 }
             }
         }

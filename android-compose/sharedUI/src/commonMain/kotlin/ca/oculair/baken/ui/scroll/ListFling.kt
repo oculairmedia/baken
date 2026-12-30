@@ -108,6 +108,11 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
         if (samples.isNotEmpty()) pixels += abs(distance)
     }
 
+    // Foundation can abort dispatch (including onScrollStopped) on a subpixel tail.
+    // Keep its timestamp for velocity but leave the pending wheel transaction intact.
+    fun subpixelTail(delta: Float): Boolean = samples.size >= MIN_SAMPLES &&
+        direction * delta > 0 && pixels > 0 && abs(delta) * pixels / units < 0.5f
+
     fun record(time: Long, delta: Float, ctrl: Boolean) {
         val gap = time - last
         if (gap !in 0..MAX_GAP_MS || delta * direction <= 0 || samples.isEmpty()) {
