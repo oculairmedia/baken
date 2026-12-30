@@ -207,7 +207,8 @@ private const val MIN_SAMPLES = 3
 internal data class CoastConfig(
     val window: Long = 100,
     val gain: Float = 1f,
-    val limit: Float = 6000f,
+    /** Fast swipes reach about 11,500 px/s on a laptop pad; a lower limit starts the glide slower than the fingers. */
+    val limit: Float = 16_000f,
     val friction: Float = 5f,
     val minimum: Float = 240f,
     val quiet: Long = 24L,

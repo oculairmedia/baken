@@ -103,6 +103,18 @@ class TouchpadScrollTest(private val run: Int) {
         assertTrue(burst.launchVelocity(-1f, false) < -5000f)
     }
 
+    /** The fastest swipes recorded on 2026-12-30 moved at about 11,500 px/s; the glide has to start as fast. */
+    @Test
+    fun fastSwipeKeepsItsSpeed() {
+        val burst = WheelBurst()
+        repeat(9) {
+            burst.record(it * 8L, 2.3f, false)
+            burst.measure(2.3f * 40f)
+        }
+        burst.record(72L, 0f, false)
+        assertEquals(11_500f, burst.launchVelocity(1f, false), 50f)
+    }
+
     @Test
     fun wholeStepsStop() = checkBurst(1f)
 
