@@ -205,8 +205,7 @@ class FeedJournalStore internal constructor(
             val key = JournalKey.of(agent, conversation)
             val turnId = journalTurn(turn)
             val log = existingLog(key) ?: return null
-            val state = log.turns[turnId] ?: return null
-            if (!state.closed) return null
+            val state = log.turns[turnId]?.takeIf { it.closed } ?: return null
             if (!state.initiatorMissed || state.delivered) return null
             val own = log.entries.filter { it.turn == turnId }
             val skipped = own.count { it.pointer != null }
