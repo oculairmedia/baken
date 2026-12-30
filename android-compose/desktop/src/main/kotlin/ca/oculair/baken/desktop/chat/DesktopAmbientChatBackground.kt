@@ -112,11 +112,10 @@ internal fun DesktopAmbientChatBackground(
         envelope.animateTo(ramp.settledEnvelope, tween(durationMillis = ramp.settleMillis, easing = EaseOutCubic))
     }
 
-    // Speed-integrated phase in turns (dt * speed): rate changes glide instead of
-    // popping at a loop seam. Only ticks while the glow is visible.
+    // Integrate speed only while visible; restarting the clock retains phase without counting paused time.
     var phase by remember { mutableFloatStateOf(0f) }
     val visible = tint.alpha > HiddenAlpha
-    if (visible && LocalDecorationActive.current && !ca.oculair.baken.ui.theme.LocalReducedMotion.current) {
+    if (visible && glowMotionAllowed()) {
         LaunchedEffect(Unit) {
             var last = 0L
             while (true) {
@@ -219,6 +218,7 @@ internal fun DesktopAmbientChatBackground(
 }
 
 private const val AMBIENT_TELEMETRY_TAG = "DesktopAmbient"
+@Composable private fun glowMotionAllowed() = LocalDecorationActive.current && !ca.oculair.baken.ui.theme.LocalReducedMotion.current
 private const val HiddenAlpha = 0.001f
 private const val IdentityBlend = 0.35f
 private val TwoPi = (2 * PI).toFloat()

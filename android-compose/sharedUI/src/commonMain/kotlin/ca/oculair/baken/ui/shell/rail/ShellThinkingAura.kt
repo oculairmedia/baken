@@ -30,6 +30,7 @@ import ca.oculair.baken.ui.shell.tokens.ShellDimens
 import ca.oculair.baken.ui.chat.AGENT_TILE_OVERSCALE
 import ca.oculair.baken.ui.chat.agentOrbBrush
 import ca.oculair.baken.ui.chat.agentTileStill
+import ca.oculair.baken.ui.theme.LocalDecorationActive
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 
 /**
@@ -80,7 +81,7 @@ internal fun ShellThinkingAura(
 /** 0 at rest, 1 at the breath's peak; held at the midpoint under reduced motion. */
 @Composable
 private fun auraBreath(): State<Float> {
-    if (!ca.oculair.baken.ui.theme.LocalDecorationActive.current || LocalReducedMotion.current) return remember { mutableFloatStateOf(HELD) }
+    if (!LocalDecorationActive.current || LocalReducedMotion.current) return remember { mutableFloatStateOf(HELD) }
     return rememberInfiniteTransition(label = "thinkingAura").animateFloat(
         initialValue = 0f,
         targetValue = 1f,

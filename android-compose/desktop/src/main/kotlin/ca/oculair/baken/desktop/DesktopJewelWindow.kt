@@ -55,10 +55,8 @@ private const val TOUCH_HANDLE_SCALE = 2f
 /** Phone-narrow: below the wide breakpoint the shell folds into its compact layout, as on a phone. */
 private val MinimumWindowSize = DpSize(360.dp, 560.dp)
 /**
- * Native desktop frame with the shared header in Nucleus's title bar. Nucleus supplies window
- * controls, snapping and native dragging; Main binds close-to-tray through [onCloseRequest].
- * [header] stays a state holder here so a title-only update cannot restart window content. Files dropped on the window and pasted images go to the chat that
- * registered for them ([DesktopImageIngressRouter]).
+ * Native frame with the shared title bar. Read [header] in the bar so title changes skip the window content.
+ * [DesktopImageIngressRouter] routes dropped files and pasted images to the registered chat.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -115,9 +113,8 @@ internal fun DesktopJewelWindow(
                     androidx.compose.runtime.SideEffect {
                         ingress.clipboard = ca.oculair.baken.ui.clipboard.ClipboardTransfers.forWindow(windowClipboard)
                     }
-                    val active = visible && !nucleusWindow.minimizedFlow.collectAsState().value && nucleusWindow.focusFlow.collectAsState().value
                     CompositionLocalProvider(
-                        ca.oculair.baken.ui.theme.LocalDecorationActive provides active,
+                        ca.oculair.baken.ui.theme.LocalDecorationActive provides decorationActive(visible),
                         ca.oculair.baken.ui.text.LocalSelectionHandleScale provides TOUCH_HANDLE_SCALE,
                         androidx.compose.ui.platform.LocalTextToolbar provides touchToolbar,
                         ca.oculair.baken.ui.text.LocalQuoteSink provides quoteSink,
@@ -180,3 +177,7 @@ private fun titleBarStyle(colorScheme: ColorScheme, tabbed: Boolean, height: Dp)
     ),
     metrics = TitleBarMetrics(height = height),
 )
+
+@Composable
+private fun NucleusDecoratedWindowScope.decorationActive(visible: Boolean): Boolean =
+    visible && !nucleusWindow.minimizedFlow.collectAsState().value && nucleusWindow.focusFlow.collectAsState().value
