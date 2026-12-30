@@ -3,7 +3,6 @@ package ca.oculair.baken.data.controller.node.iroh
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
 import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.controller.node.iroh.lifecycle.ConnectionGeneration
-import ca.oculair.baken.data.controller.node.iroh.lifecycle.ViewerLifecycleReplay
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderPlayback
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.model.ConversationId
@@ -99,7 +98,10 @@ internal class HostLifecycle(
         val agent = owner(conversation)
         return lock.withLock {
             val joined = install()
-            if (joined == true && !viewerReplay.replay(conversation, viewer, agent)) {
+            val replayed = joined == true && state.replayLifecycle(
+                conversation, viewer, agent, heldAway, { playback.restore(it)?.running() ?: IDLE }, send, ::sync,
+            )
+            if (joined == true && !replayed) {
                 // A null agent_id is an invalidation, never an upstream request or a guessed owner.
                 send(viewer, AppServerRuntimeScope(AppServerRuntimeScope.AGENT_FREE, conversation.value), UNKNOWN)
                 scope.launch {
@@ -261,10 +263,6 @@ internal class HostLifecycle(
     private val send = { viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject ->
         writes.lifecycleFrame(viewer, key, fields, delivery.takeUnless { viewer in recipients(key) })
     }
-
-    private val viewerReplay = ViewerLifecycleReplay(
-        state, heldAway, { playback.restore(it)?.running() ?: IDLE }, UNKNOWN, send, ::sync,
-    )
 
     private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
         state[key] = fields
