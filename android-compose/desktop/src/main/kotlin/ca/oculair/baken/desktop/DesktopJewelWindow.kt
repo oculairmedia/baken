@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import dev.nucleusframework.core.runtime.Platform
 import dev.nucleusframework.window.tao.v2.WindowState
 import dev.nucleusframework.window.macOSLargeCornerRadius
 import dev.nucleusframework.window.newFullscreenControls
@@ -113,7 +114,7 @@ internal fun DesktopJewelWindow(
                         LocalDesktopImageIngress provides ingress,
                     ) {
                         val dropZone = Modifier.dragAndDropTarget({ ingress.accepts() }, ingress.dropTarget)
-                        Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
+                        DesktopWindowInput(dropZone) { content() }
                         ca.oculair.baken.ui.text.TouchTextToolbarHost(touchToolbar, quoteSink)
                     }
                 }
@@ -139,11 +140,7 @@ internal fun DesktopHostedTitleBarHeader(
 }
 /** Always leaves an unobstructed title-bar lane for native window dragging. */
 private val MinimumTitleBarDragWidth = ca.oculair.baken.ui.theme.tokens.desktop.DesktopWindowTokens.titleBarMinDragWidth
-/**
- * The shared workspace header in the title bar (letta-mobile-ckmub.17.4): the workspace hoists it
- * here because the title bar composes as a sibling of the content. The free width the header leaves
- * stays the native drag lane; with tabs the strip reserves that lane itself ([MinimumTitleBarDragWidth]).
- */
+/** Sibling of content; tabs reserve their own drag lane, otherwise leftover width is draggable. */
 @Composable
 internal fun DesktopTitleBarHeader(title: String, header: State<ShellWorkspaceHeaderState?>, modifier: Modifier) {
     ShellWorkspaceHeader(
@@ -174,3 +171,12 @@ private fun titleBarStyle(colorScheme: ColorScheme, tabbed: Boolean, height: Dp)
     ),
     metrics = TitleBarMetrics(height = height),
 )
+
+/** Compose inside the window: the application composition accepts no nodes. */
+@Composable
+private fun DesktopWindowInput(dropZone: Modifier, content: @Composable () -> Unit) {
+    ca.oculair.baken.ui.scroll.TouchpadHost(Platform.Current == Platform.Linux) {
+        // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
+        Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
+    }
+}

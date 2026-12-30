@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,8 +35,13 @@ internal fun ToolDetailPane(tool: Tool, onClose: () -> Unit) {
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(LettaDimens.Space.lg),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
         ) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-                listOfNotNull(tool.toolType, tool.sourceType).filter(String::isNotBlank).forEach { LettaPill(it, MaterialTheme.colorScheme.onSurfaceVariant) }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+                verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)
+            ) {
+                listOfNotNull(tool.toolType, tool.sourceType).filter(String::isNotBlank).forEach {
+                    LettaPill(it, MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 tool.tags.forEach { LettaPill(it, MaterialTheme.colorScheme.secondary) }
             }
             tool.description?.takeIf { it.isNotBlank() }?.let {

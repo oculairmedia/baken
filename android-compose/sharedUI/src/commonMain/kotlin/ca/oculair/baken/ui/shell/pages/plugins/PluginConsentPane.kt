@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +34,8 @@ internal fun PluginConsentPane(sheet: PluginConsentSheet, busy: Boolean, actions
     val request = sheet.request
     InspectorPane(title = "Install ${request.name}?", onClose = actions::cancelConsent, testTag = PluginsPageTags.CONSENT) {
         Column(
-            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.lg),
+            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = LettaDimens.Space.lg),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         ) {
             Text("${request.id} ${request.version} by ${request.publisher}", style = MaterialTheme.typography.bodyLarge)
@@ -47,7 +48,12 @@ internal fun PluginConsentPane(sheet: PluginConsentSheet, busy: Boolean, actions
         }
         LettaPaneButtonRow(
             LettaPaneButtons(
-                confirm = LettaPaneButton(INSTALL, actions::installConsented, enabled = sheet.allDecided && !busy, testTag = PluginsPageTags.CONSENT_INSTALL),
+                confirm = LettaPaneButton(
+                    INSTALL,
+                    actions::installConsented,
+                    enabled = sheet.allDecided && !busy,
+                    testTag = PluginsPageTags.CONSENT_INSTALL
+                ),
                 dismiss = LettaPaneButton(CANCEL, actions::cancelConsent, testTag = PluginsPageTags.CONSENT_CANCEL),
             ),
         )

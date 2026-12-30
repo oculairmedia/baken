@@ -16,11 +16,12 @@ import androidx.compose.ui.util.lerp
 internal enum class ChatBarPart { Controls, Leading, Field, Mode, Trailing }
 
 /**
- * The bar's distances: above and below the text, beside the resting text, and [start], where the open bar's text starts,
- * measured from the bar's side and so including the [padding] around this layout.
+ * The bar's distances: [line] above and below the resting text and below the open bar's, [above] the open bar's text,
+ * beside the resting text, and [start], where the open bar's text starts, measured from the bar's side and so including
+ * the [padding] around this layout.
  */
 @Immutable
-internal class ChatBarSpacing(val line: Dp, val besideText: Dp, val start: Dp, val padding: Dp)
+internal class ChatBarSpacing(val line: Dp, val above: Dp, val besideText: Dp, val start: Dp, val padding: Dp)
 
 /** How far the outermost control of each side moves out from the bar's padding; read while measuring only. */
 @Immutable
@@ -60,6 +61,7 @@ internal fun ChatBarLayout(
         val mode = part(ChatBarPart.Mode)?.measure(loose)
 
         val line = spacing.line.roundToPx()
+        val above = spacing.above.roundToPx()
         val gap = spacing.besideText.roundToPx()
         // Rounded as a whole, so that the text meets what else stands on this line at any density.
         val edge = spacing.start.roundToPx() - spacing.padding.roundToPx()
@@ -74,7 +76,7 @@ internal fun ChatBarLayout(
         val fieldHeight = field?.height ?: 0
         val buttons = maxOf(leading.heightOrZero(), trailing.heightOrZero())
         val restHeight = maxOf(buttons, fieldHeight + line * 2)
-        val fieldLine = fieldHeight + line * 2
+        val fieldLine = above + fieldHeight + line
         val openRow = maxOf(buttons, mode.heightOrZero())
         val height = lerp(restHeight, fieldLine + openRow, t).coerceAtLeast(0)
         val controls = part(ChatBarPart.Controls)?.measure(Constraints.fixed(openWidth, openRow))
@@ -83,7 +85,7 @@ internal fun ChatBarLayout(
 
         layout(width, height) {
             controls?.place(edge, fieldLine)
-            field?.placeRelative(lerp(restX, edge, t), lerp((restHeight - fieldHeight) / 2, line, t))
+            field?.placeRelative(lerp(restX, edge, t), lerp((restHeight - fieldHeight) / 2, above, t))
             leading?.placeRelative(leadingX, buttonCentre - leading.height / 2)
             mode?.placeRelative(trailingX - mode.width, buttonCentre - mode.height / 2)
             trailing?.placeRelative(trailingX, buttonCentre - trailing.height / 2)

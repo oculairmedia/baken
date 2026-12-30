@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -81,7 +81,9 @@ internal fun RecentInteractionsList(
         if (content.rows.isEmpty()) {
             RecentsEmpty()
         } else {
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {
+            WheelColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
+            ) {
                 items(content.rows, key = { it.id }) { row ->
                     RecentInteractionRow(row, avatar = { RecentRowAvatar(content, row) }) { actions.openConversation(row.id) }
                 }

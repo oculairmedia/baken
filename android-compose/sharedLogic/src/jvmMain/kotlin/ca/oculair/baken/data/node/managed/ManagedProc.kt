@@ -10,7 +10,7 @@ internal object ManagedProc {
 
     fun bootId() = UUID.fromString(Files.readString(proc.resolve("sys/kernel/random/boot_id")).trim())
 
-    data class ProcStat(val live: Boolean, val session: Long, val start: Long)
+    data class ProcStat(val live: Boolean, val session: Long, val start: Long, val description: String)
 
     private fun stat(process: Path): ProcStat? {
         val text = try {
@@ -19,15 +19,17 @@ internal object ManagedProc {
             return null
         }
         val fields = text.substring(text.lastIndexOf(')') + 2).trim().split(' ')
-        return ProcStat(fields[0] != "Z" && fields[0] != "X", fields[3].toLong(), fields[19].toLong())
+        val comm = text.substringAfter('(').substringBeforeLast(')').filter { it in ' '..'~' }
+        val description = "pid=${process.fileName} ppid=${fields[1]} comm=$comm state=${fields[0]}"
+        return ProcStat(fields[0] != "Z" && fields[0] != "X", fields[3].toLong(), fields[19].toLong(), description)
     }
 
-    fun scopeIsClear(scope: String): Boolean {
-        if (!scope.startsWith('/') || scope == "/") return false
-        if (".." in scope.split('/')) return false
+    fun scopeRefusal(scope: String): String? {
+        if (!scope.startsWith('/') || scope == "/") return "invalid scope"
+        if (".." in scope.split('/')) return "invalid scope"
         val family = currentFamily()
         return Files.newDirectoryStream(proc).use { entries ->
-            entries.none { isScopeSurvivor(it, scope, family) }
+            entries.firstNotNullOfOrNull { scopeBlocker(it, scope, family) }
         }
     }
 
@@ -37,11 +39,12 @@ internal object ManagedProc {
         return current.descendants().use { it.toList() }.mapTo(ancestors) { it.pid() }
     }
 
-    private fun isScopeSurvivor(entry: Path, scope: String, family: Set<Long>): Boolean {
-        val pid = entry.fileName.toString().toLongOrNull() ?: return false
-        if (pid in family || stat(entry)?.live != true) return false
-        val group = cgroup(entry) ?: return stat(entry)?.live == true
-        return group == scope || group.startsWith("$scope/")
+    private fun scopeBlocker(entry: Path, scope: String, family: Set<Long>): String? {
+        val pid = entry.fileName.toString().toLongOrNull()
+        if (pid == null || pid in family) return null
+        val member = stat(entry)?.takeIf { it.live } ?: return null
+        val group = cgroup(entry) ?: return stat(entry)?.takeIf { it.live }?.let { "unknown cgroup: ${it.description}" }
+        return member.description.takeIf { group == scope || group.startsWith("$scope/") }
     }
 
     internal fun cgroup(process: Path): String? = try {

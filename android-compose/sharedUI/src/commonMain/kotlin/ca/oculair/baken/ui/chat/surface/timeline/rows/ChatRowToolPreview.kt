@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AssistChip
@@ -142,7 +142,9 @@ internal fun FullOutputPane(text: String, onClose: () -> Unit) {
     val lines = remember(text) { text.lines() }
     InspectorPane(title = stringResource(Res.string.rows_tool_full_output), onClose = onClose, testTag = ChatRowTestTags.TOOL_FULL_OUTPUT) {
         SelectionContainer {
-            LazyColumn(Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.xl)) {
+            WheelColumn(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.xl),
+            ) {
                 itemsIndexed(lines) { _, line ->
                     Text(line, style = LettaTextStyles.mono)
                 }

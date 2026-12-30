@@ -160,7 +160,9 @@ internal object PluginsPageModel {
         val denied = sheet.denied
         if (denied.isNotEmpty()) return PluginConsentVerdict.Refused(refusal(sheet.request, denied))
         val request = sheet.request
-        return PluginConsentVerdict.Granted(PluginGrants(request.capabilities.toSet(), request.origins.toSet(), request.pages.toSet()))
+        return PluginConsentVerdict.Granted(
+            PluginGrants(request.capabilities.toSet(), request.origins.toSet(), request.pages.toSet(), request.sha256),
+        )
     }
 
     private fun refusal(request: PluginInstallRequest, denied: List<PluginConsentItem>): String =
