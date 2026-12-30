@@ -71,8 +71,7 @@ data class DesktopChatSurfaceState(
             isSending = isSending,
             statusMessage = statusMessage,
             errorMessage = errorMessage,
-            draftKey = draftKey,
-            parked = parked,
+            draftKey = draftKey, parked = parked,
             selectionGeneration = selectionGeneration,
         )
 
@@ -110,9 +109,7 @@ internal fun DesktopChatSurfaceState.projectWorkspace(workspace: ca.oculair.bake
         errorMessage = errorMessage.takeIf { lookupError }, composerErrorMessage = null)
 }
 
-fun initialLiveDesktopChatSurfaceState(
-    bootstrapState: DesktopBootstrapState,
-): DesktopChatSurfaceState =
+fun initialLiveDesktopChatSurfaceState(bootstrapState: DesktopBootstrapState): DesktopChatSurfaceState =
     DesktopChatSurfaceState(
         conversations = emptyList(),
         selectedConversationId = null,
@@ -166,8 +163,7 @@ fun DesktopChatSurfaceState.withRuntimeState(runtimeState: ChatSessionState): De
         connectionState = runtimeState.connectionState,
         statusMessage = runtimeState.statusMessage,
         errorMessage = runtimeState.errorMessage,
-        draftKey = runtimeState.draftKey,
-        parked = runtimeState.parked,
+        draftKey = runtimeState.draftKey, parked = runtimeState.parked,
         selectionGeneration = runtimeState.selectionGeneration,
     )
 

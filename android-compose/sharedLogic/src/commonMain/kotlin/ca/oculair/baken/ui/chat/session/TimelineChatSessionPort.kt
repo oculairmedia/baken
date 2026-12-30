@@ -4,6 +4,10 @@ import ca.oculair.baken.data.a2ui.A2uiAction
 import ca.oculair.baken.data.attachment.AttachmentLimits
 import ca.oculair.baken.data.chat.recompile.ConversationRecompileController
 import ca.oculair.baken.data.chat.recompile.RecompileStatus
+import ca.oculair.baken.data.chat.runtime.ChatSessionState
+import ca.oculair.baken.data.chat.runtime.recoverDraft
+import ca.oculair.baken.data.chat.runtime.switchDraft
+import ca.oculair.baken.data.chat.runtime.takeDraft
 import ca.oculair.baken.data.chat.runtime.ChatComposerPolicy
 import ca.oculair.baken.data.chat.runtime.ChatRunInterruptTelemetry
 import ca.oculair.baken.data.chat.runtime.ChatRunInterrupter
@@ -137,6 +141,7 @@ data class TimelineChatSessionOptions(
      * back ([ComposerDraftAutosave]). Null keeps the draft in memory only.
      */
     val drafts: HostComposerDrafts? = null,
+    val memory: MutableStateFlow<ChatSessionState>? = null,
 )
 
 /**
@@ -160,7 +165,13 @@ class TimelineChatSessionPort(
     private val options: TimelineChatSessionOptions = TimelineChatSessionOptions(),
 ) : ChatSessionPort {
     private val presenter = ChatTimelinePresenter()
-    private val draft = MutableStateFlow(TimelineComposerDraft())
+    private val memory = options.memory ?: MutableStateFlow(ChatSessionState())
+    private val initial = memory.value.switchDraft(target.conversationId, target.agentId).also { memory.value = it }
+    private val draft = MutableStateFlow(TimelineComposerDraft(initial.composer))
+
+    private fun rememberDraft() {
+        memory.update { if (it.draftKey == initial.draftKey) it.copy(composer = draft.value.state) else it }
+    }
 
     /** Mirrors [draft]'s text to the host; null when the owner keeps no drafts there. */
     private val autosave = options.drafts?.let { drafts ->
@@ -316,6 +327,7 @@ class TimelineChatSessionPort(
     internal fun updateDraft(transform: (TimelineComposerDraft) -> TimelineComposerDraft) {
         val before = draft.value.state.text
         draft.update(transform)
+        rememberDraft()
         val after = draft.value.state.text
         if (after != before) autosave?.onTextChanged(after)
     }
@@ -325,13 +337,16 @@ class TimelineChatSessionPort(
     internal fun sendDraft() {
         if (options.branching?.runBranchCommand(draft.value.state.text) == true) {
             draft.update { it.withText("") }
+            rememberDraft()
             autosave?.clear()
             return
         }
         val gate = sendGate()
         if (gate.blocked) return
         val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return
-        draft.value = TimelineComposerDraft(sendDraft.nextState)
+        if (memory.value.draftKey != initial.draftKey) return
+        memory.update { it.takeDraft() }
+        draft.value = TimelineComposerDraft(memory.value.composer)
         val onDelivered = draftClearOnDelivery()
         launchSend(TimelineSend(sendDraft.text, sendDraft.attachments), queued = gate.runInFlight, onDelivered = onDelivered)
     }
@@ -366,10 +381,11 @@ class TimelineChatSessionPort(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                if (onDelivered != null) draft.update { current ->
-                    if (current.state.hasPayload) current else current.copy(
-                        state = ChatComposerPolicy.restoreAfterSendFailure(send.text, send.attachments),
-                    )
+                if (onDelivered != null) {
+                    val failed = ChatComposerPolicy.restoreAfterSendFailure(send.text, send.attachments)
+                    memory.update { it.recoverDraft(initial.draftKey, failed) }
+                    val current = memory.value
+                    if (current.draftKey == initial.draftKey) draft.update { it.copy(state = current.composer) }
                 }
                 run.update { it.copy(error = failure.message ?: SEND_FAILED) }
             }

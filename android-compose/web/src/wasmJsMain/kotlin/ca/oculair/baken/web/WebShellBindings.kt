@@ -62,8 +62,10 @@ internal class WebApp(scope: CoroutineScope) {
  */
 internal class WebBackend(initialConfig: LettaConfig) {
     val config: MutableState<LettaConfig> = mutableStateOf(initialConfig)
+    val drafts = androidx.compose.runtime.derivedStateOf {
+        config.value.let { kotlinx.coroutines.flow.MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState()) }
+    }
     val agents: MutableState<List<Agent>> = mutableStateOf(emptyList())
-
     /** Bumped to fetch the roster again (Retry). */
     val rosterRequest = mutableIntStateOf(0)
 
@@ -110,7 +112,7 @@ internal fun webTimelineChat(
     open = { owner, target, scope ->
         val model = shell.backend.agents.value.firstOrNull { it.id.value == target.agentId }?.model
         val chat = TimelineConversationChat(owner, shell.navigator.shellComposerCommands(owner))
-        app.gateway.chatBinding(target, model, chat)?.let { WebChatSessionPort(it, scope) }
+        app.gateway.chatBinding(target, model, chat)?.let { WebChatSessionPort(it, scope, shell.backend.drafts.value) }
     },
     close = WebChatSessionPort::close,
 )
@@ -151,8 +153,6 @@ internal class WebShell(
     val layout: ShellLayoutController,
 ) {
     val workspace: ShellWorkspaceState get() = navigator.state
-
-    /** The compact window's navigation drawer. */
     val drawer = ShellWorkspaceDrawer()
 
     /** Brings the agents back: the drawer in a compact window, the sidebar in a wide one. */

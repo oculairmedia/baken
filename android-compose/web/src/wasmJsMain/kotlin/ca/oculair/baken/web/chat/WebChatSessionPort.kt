@@ -56,6 +56,7 @@ class WebChatBinding(
 class WebChatSessionPort(
     binding: WebChatBinding,
     scope: CoroutineScope,
+    memory: MutableStateFlow<ca.oculair.baken.data.chat.runtime.ChatSessionState>? = null,
 ) : ChatSessionPort {
     private val loop = TimelineSyncLoop(
         messageApi = binding.transport,
@@ -66,7 +67,7 @@ class WebChatSessionPort(
     )
     private val hostInputs = MutableStateFlow(ChatComposerHostInputs())
     private val options = TimelineChatSessionOptions(
-        controls = binding.controls,
+        controls = binding.controls, memory = memory,
         approvals = hostApprovalState(binding, scope),
         composerHost = hostInputs,
         backgroundProcesses = binding.hostApprovals?.let { backgroundProcessHost(scope, it, binding.target) },
