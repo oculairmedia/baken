@@ -5,7 +5,6 @@ import ca.oculair.baken.data.controller.AppServerController
 import ca.oculair.baken.data.controller.node.iroh.lifecycle.ConnectionGeneration
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderPlayback
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
-import ca.oculair.baken.data.controller.AppServerControllerState
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
@@ -89,16 +88,7 @@ internal class HostLifecycle(
     fun connect(source: AppServerController) {
         requestSync = { check(source.sync(it).success) }
         scope.launch {
-            source.state.collect { status ->
-                lock.withLock {
-                    if (status == AppServerControllerState.Connected) {
-                        connection.disconnected = false
-                        refreshFollowed()
-                    } else if (connection.failed((status as? AppServerControllerState.Disconnected)?.failedGeneration)) {
-                        reset(false)
-                    }
-                }
-            }
+            source.followHostConnection(lock, connection, onConnected = { refreshFollowed() }, onFailed = { reset(false) })
         }
     }
 
