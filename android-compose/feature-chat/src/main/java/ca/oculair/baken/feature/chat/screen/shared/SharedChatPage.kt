@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,11 @@ import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import ca.oculair.baken.ui.chat.surface.ChatCanvasActions
 import ca.oculair.baken.ui.chat.surface.ChatImageActions
 import ca.oculair.baken.ui.chat.surface.ChatSurface
+import ca.oculair.baken.ui.shell.workspace.ShellApp
+import ca.oculair.baken.ui.shell.workspace.ShellAppOverBoard
+import ca.oculair.baken.ui.shell.workspace.intentsOr
+import ca.oculair.baken.ui.shell.workspace.presentationOr
+import ca.oculair.baken.ui.shell.workspace.rememberShellApp
 import ca.oculair.baken.ui.chat.surface.ChatSurfaceAppearance
 import ca.oculair.baken.ui.chat.surface.ChatSurfacePlatform
 import ca.oculair.baken.ui.chat.surface.DefaultFontScaleRange
@@ -130,7 +136,8 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     val presentationState = rememberSaveable(stateSaver = PresentationSaver) {
         mutableStateOf(ChatSurfacePresentation.initial(params.openOnCanvas, hasCanvas = canvasSlot != null))
     }
-    val presentation by presentationState
+    val app = rememberShellApp()
+    val presentation = app.presentationOr(presentationState.value)
     val target = params.session.target
     // Whether the person has been on the canvas: only then does Back from the full page return to it.
     // Keyed by the conversation — the scaffold keeps one composition across conversation switches, so
@@ -161,17 +168,23 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
         params.navigation.toSurfaceHost(subagentSheet, modelPicker, dualView).withAgentMessages(agentMessages)
     }
     val hasCanvasSlot = canvasSlot != null
-    val onIntent = rememberSurfaceIntentHandler(presentationState, hasCanvasSlot, host)
-    LaunchedEffect(presentation.canvasVisible) { if (presentation.canvasVisible) canvasSeen.value = true }
+    val boardIntent = rememberSurfaceIntentHandler(presentationState, hasCanvasSlot, host)
+    val onIntent = app.intentsOr(boardIntent)
+    LaunchedEffect(presentationState.value.canvasVisible) {
+        if (presentationState.value.canvasVisible) canvasSeen.value = true
+    }
     // Back from the full-screen page returns to the canvas the person came from; otherwise the host takes it.
     BackHandler(enabled = hasCanvasSlot && backCollapsesToCanvas(presentation.mode, canvasSeen.value)) {
         onIntent(ChatSurfaceIntent.Collapse)
     }
+    // Registered last, so an open app takes Back first.
+    BackHandler(enabled = app != null) { app?.back() }
+    val boardCanvas = canvasContent(canvasSlot, target, params.topChromeInset)
+    val canvas = canvasWithApp(app, boardCanvas, params.topChromeInset)
     ReportHostHeaderHidden(
         report = params.onHostHeaderHiddenChange,
-        headerHidden = hasCanvasSlot && presentation.mode != ChatSurfaceMode.FullScreen,
+        headerHidden = canvas != null && presentation.mode != ChatSurfaceMode.FullScreen,
     )
-    val canvas = canvasContent(canvasSlot, target, params.topChromeInset)
     val appearance = rememberSharedChatAppearance(params, rememberSharedChatDisplayOptions())
     val platform = rememberAndroidChatSurfacePlatform(
         pageBackground = params.pageBackground,
@@ -195,11 +208,12 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
                         presentation = presentation,
                         onIntent = onIntent,
                         host = host,
-                        modifier = parentModifier.fillMaxSize(),
+                        modifier = parentModifier.fillMaxSize().onKeyEvent { app?.escape(it) == true },
                         appearance = appearance,
                         platform = platform,
                         pagedTimeline = params.pagedTimeline,
                         canvas = canvas,
+                        appSelection = app?.selection,
                         dockGeometry = dockGeometry,
                         onDockGeometryChange = { dockGeometry = it },
                         recents = params.recentInteractions,
@@ -295,14 +309,27 @@ private fun rememberSharedChatDisplayOptions(): ChatDisplayOptions {
  * only once the person has been on the canvas ([canvasSeen]). A conversation opened straight onto
  * the full page leaves it on Back instead, so Back never passes through a canvas nobody opened.
  */
-internal fun backCollapsesToCanvas(mode: ChatSurfaceMode, canvasSeen: Boolean): Boolean =
-    mode == ChatSurfaceMode.FullScreen && canvasSeen
+internal fun backCollapsesToCanvas(mode: ChatSurfaceMode, canvasSeen: Boolean): Boolean {
+    return mode == ChatSurfaceMode.FullScreen && canvasSeen
+}
+
+/** The board with an open [app] on top; null when the page has neither. */
+private fun canvasWithApp(
+    app: ShellApp?,
+    board: (@Composable (ChatCanvasActions) -> Unit)?,
+    topInset: Dp,
+): (@Composable (ChatCanvasActions) -> Unit)? {
+    if (app == null && board == null) return null
+    return { actions -> ShellAppOverBoard(app, topInset) { board?.invoke(actions) } }
+}
 
 /** Full-screen "open canvas" leaves for the canvas screen until the docked mode ships. */
 internal fun routesToCanvasNavigation(
     presentation: ChatSurfacePresentation,
     intent: ChatSurfaceIntent,
-): Boolean = intent == ChatSurfaceIntent.OpenCanvas && presentation.mode == ChatSurfaceMode.FullScreen
+): Boolean {
+    return intent == ChatSurfaceIntent.OpenCanvas && presentation.mode == ChatSurfaceMode.FullScreen
+}
 
 private fun ChatScreenNavigationCallbacks.toSurfaceHost(
     subagents: SharedChatSubagentSheetState,

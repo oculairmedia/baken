@@ -75,7 +75,7 @@ internal fun RowScope.ShellWorkspaceLanes(
     inspectors: InspectorHost,
     compact: Boolean,
 ) {
-    val config = state.layout.lanes
+    val config = state.layout.lanes.withoutApps()
     val modules = LocalShellModules.current
     val openConversation by rememberUpdatedState(state.navigation.openConversation)
     val chatPage by rememberUpdatedState(state.navigation.page is ShellDestination.Chat)
@@ -96,6 +96,7 @@ internal fun RowScope.ShellWorkspaceLanes(
                 val room = if (compact) 1 else (maxWidth / LettaDimens.Pane.sidePanelWidth).toInt()
                 CompositionLocalProvider(
                     LocalPlacementTabs provides laneTabs,
+                    LocalShellAppSlot provides state.layout.lanes.appSlot(),
                     LocalChatLane provides chatLane,
                     LocalChatModuleContent provides chatContent,
                 ) {

@@ -73,7 +73,7 @@ internal class RecordingChatActions(private val onText: (String) -> Unit = {}) :
         onText(text)
     }
 
-    override fun send() = record("send")
+    override fun send(appContext: String) = true.also { record("send") }
 
     override fun sendText(text: String) {
         record("sendText")
@@ -138,7 +138,10 @@ internal class RecordingChatActions(private val onText: (String) -> Unit = {}) :
 
     override fun submitApproval(answer: ChatApprovalAnswer) {
         record("submitApproval")
-        approvals += Approval(answer.requestId, answer.toolCallIds, answer.approve, answer.reason, answer.selectedSuggestionIds, answer.suggestionBinding)
+        approvals += Approval(
+            answer.requestId, answer.toolCallIds, answer.approve, answer.reason,
+            answer.selectedSuggestionIds, answer.suggestionBinding,
+        )
     }
 
     val permissionModes = mutableListOf<ca.oculair.baken.data.transport.appserver.AppServerPermissionMode>()

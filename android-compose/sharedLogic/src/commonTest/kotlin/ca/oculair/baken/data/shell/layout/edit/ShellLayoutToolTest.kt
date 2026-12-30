@@ -266,6 +266,20 @@ class ShellLayoutToolTest {
     }
 
     @Test
+    fun addingAnAppReplacesTheOpenAppAndUndoRestoresIt() = runTest {
+        success("""{"action":"apply","ops":[{"op":"add","lane":"main","view":"shell.app","object":"https://example.com/first"}]}""")
+        val before = store.config.value
+        val receipt = success(
+            """{"action":"apply","ops":[{"op":"add","lane":"side","view":"shell.app","object":"https://example.com/second"}]}""",
+        )
+        assertTrue(receipt["summary"]!!.jsonPrimitive.content.startsWith("Replaced app"))
+        assertTrue(store.config.value.mainLane().none { it.view == ShellViews.APP })
+        assertEquals("https://example.com/second", store.config.value.sideLane().single { it.view == ShellViews.APP }.objectRef)
+        success("""{"action":"undo"}""")
+        assertEquals(before, store.config.value)
+    }
+
+    @Test
     fun undoAndResetGoThroughTheHistory() = runTest {
         success(recentsFirst)
         success("""{"action":"apply","ops":[{"op":"add","lane":"side","view":"shell.canvas","object":"canvas-board","index":0}]}""")
