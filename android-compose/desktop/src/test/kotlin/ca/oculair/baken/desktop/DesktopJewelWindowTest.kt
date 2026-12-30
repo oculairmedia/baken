@@ -21,10 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import ca.oculair.baken.data.chat.runtime.NowActiveStatus
 import ca.oculair.baken.data.desktopshell.ConversationTabsState
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
@@ -32,6 +36,9 @@ import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.ui.shell.rememberShellWorkspaceState
 import ca.oculair.baken.ui.components.tabs.LettaTab
+import ca.oculair.baken.ui.host.LettaHost
+import ca.oculair.baken.ui.host.desktopPointer
+import ca.oculair.baken.ui.shell.nowactive.NowActiveBarState
 import ca.oculair.baken.ui.shell.rail.ShellLibraryRailState
 import ca.oculair.baken.ui.shell.rail.ShellRailFocus
 import ca.oculair.baken.ui.shell.sidebar.ShellAgentPanelState
@@ -61,6 +68,30 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class DesktopJewelWindowTest {
+    @Test
+    fun titleBarDecorationFollowsTheWindow() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        val header = mutableStateOf<ShellWorkspaceHeaderState?>(
+            ShellWorkspaceHeaderState(
+                identity = NowActiveBarState("Chat", "Bob", status = NowActiveStatus.Idle, backgroundWorkAgentName = "Ada"),
+            ),
+        )
+        var active by mutableStateOf(true)
+        setContent { DesktopHostedTitleBarHeader("Chat", header, LettaHost.desktopPointer { "" }, active) }
+        fun moves(): Boolean {
+            val before = onNodeWithText("Ada is working").captureChip()
+            mainClock.advanceTimeBy(300)
+            return !before.contentEquals(onNodeWithText("Ada is working").captureChip())
+        }
+        mainClock.advanceTimeBy(100)
+        assertTrue(moves(), "the running dot pulses while the window is in use")
+        active = false
+        mainClock.advanceTimeBy(100)
+        assertFalse(moves(), "the running dot rests while another window is in use")
+    }
+
+    private fun SemanticsNodeInteraction.captureChip(): IntArray = captureToImage().toPixelMap().buffer
+
     @Test
     fun aMissingCatalogRowRemainsInTheOpenTabs() = runComposeUiTest {
         var result: List<LettaTab> = emptyList()

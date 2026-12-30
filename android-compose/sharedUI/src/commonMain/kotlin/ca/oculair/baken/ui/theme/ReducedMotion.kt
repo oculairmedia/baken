@@ -14,3 +14,10 @@ val LocalReducedMotion: ProvidableCompositionLocal<Boolean> = LocalLettaReducedM
 /** The ambient reduced-motion flag. Same name the Android designsystem used to own. */
 @Composable
 fun rememberReducedMotionEnabled(): Boolean = LocalReducedMotion.current
+
+/** Hosts with native window focus supply visibility and activation of the owning window, not keyboard focus. */
+val LocalDecorationActive: ProvidableCompositionLocal<Boolean> = androidx.compose.runtime.compositionLocalOf { true }
+
+/** Whether decoration may move here: it is [shown], its window is in use and motion is not reduced. */
+@Composable
+fun decorationMoves(shown: Boolean = true): Boolean = shown && LocalDecorationActive.current && !LocalReducedMotion.current
