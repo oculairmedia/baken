@@ -17,6 +17,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.lifecycle.viewModelScope
@@ -126,7 +131,10 @@ class RailChatBackTest {
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { drawer.open = true }
         repeat(10) { compose.mainClock.advanceTimeByFrame() }
-        compose.onNodeWithTag(ShellAgentRailTags.orb(AGENT_NAME)).performClick()
+        // Invoke the pick independently of the moving orb's screen coordinates.
+        val orb = hasTestTag(ShellAgentRailTags.orb(AGENT_NAME))
+        compose.onNode(hasAnyAncestor(orb) and hasClickAction(), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         assertEquals(Seen.Chat, seen())
