@@ -70,6 +70,7 @@ run_case() {
   if [[ "$name" == focus-* ]]; then
     local owner type title=hidden-window-title
     case "$name" in
+      focus-named-anr) owner=android; type=SYSTEM_ERROR; title='Application Not Responding: com.google.android.apps.nexuslauncher' ;;
       focus-dialog) owner=android; type=SYSTEM_ERROR; title="Application Not Responding: $title" ;;
       focus-launcher | focus-recreated | focus-old-anr) owner=com.google.android.apps.nexuslauncher; type=BASE_APPLICATION ;;
       focus-probe) owner=ca.oculair.baken.benchmark; type=BASE_APPLICATION ;;
@@ -112,6 +113,12 @@ grep -q 'mCurrentFocus package=android type=SYSTEM_ERROR error-dialog=yes' "$wor
 grep -q 'ANR dialog=yes crash dialog=no' "$work/focus-dialog/output"
 grep -q 'mCurrentFocus package=com.google.android.apps.nexuslauncher type=BASE_APPLICATION error-dialog=no' "$work/focus-launcher/output"
 grep -q 'mCurrentFocus package=ca.oculair.baken.benchmark type=BASE_APPLICATION error-dialog=no' "$work/focus-probe/output"
+
+# A title that is no process name stays out of the log; a process name is what we need to know.
+grep -q 'not responding process=unknown' "$work/focus-dialog/output"
+run_case focus-named-anr 1 0
+grep -q 'not responding process=com.google.android.apps.nexuslauncher$' "$work/focus-named-anr/output"
+if grep -q 'not responding' "$work/focus-launcher/output"; then echo 'no dialog, but a process was named' >&2; exit 1; fi
 
 # An error dialog saved with an earlier ANR is not an open one.
 run_case focus-old-anr 1 0

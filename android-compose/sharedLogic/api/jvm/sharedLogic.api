@@ -38453,16 +38453,18 @@ public final class ca/oculair/baken/data/plugin/catalog/PluginConsentSheet {
 }
 
 public final class ca/oculair/baken/data/plugin/catalog/PluginGrants {
-	public fun <init> (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;)V
+	public fun <init> (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/util/Set;
 	public final fun component2 ()Ljava/util/Set;
 	public final fun component3 ()Ljava/util/Set;
-	public final fun copy (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;)Lca/oculair/baken/data/plugin/catalog/PluginGrants;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/plugin/catalog/PluginGrants;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Lca/oculair/baken/data/plugin/catalog/PluginGrants;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;)Lca/oculair/baken/data/plugin/catalog/PluginGrants;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/plugin/catalog/PluginGrants;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/plugin/catalog/PluginGrants;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCapabilities ()Ljava/util/Set;
 	public final fun getOrigins ()Ljava/util/Set;
 	public final fun getPages ()Ljava/util/Set;
+	public final fun getReviewedSha256 ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -39188,7 +39190,7 @@ public final class ca/oculair/baken/data/plugin/host/PluginHostResult$Refused : 
 public final class ca/oculair/baken/data/plugin/host/PluginHostRuntime {
 	public fun <init> (Lca/oculair/baken/data/plugin/host/PluginHostConfig;Lkotlinx/coroutines/CoroutineScope;)V
 	public final fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun consent-uXT4G_w (Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun consent-ZRieKY0 (Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun disable-VOloyz8 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun disableAll (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun enable-VOloyz8 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -42035,6 +42037,10 @@ public class ca/oculair/baken/data/repository/CachedAgentRepository : ca/oculair
 	public final fun setLastRefreshForTest (J)V
 	public fun updateAgent (Ljava/lang/String;Lca/oculair/baken/data/model/AgentUpdateParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun updateAgent-eyoZST0 (Ljava/lang/String;Lca/oculair/baken/data/model/AgentUpdateParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/repository/CachedAgentRepositoryKt {
+	public static final fun homeRoster (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/StateFlow;
 }
 
 public class ca/oculair/baken/data/repository/CachedAllConversationsRepository : ca/oculair/baken/data/repository/api/IAllConversationsRepository, ca/oculair/baken/data/session/BackendScopedCache {

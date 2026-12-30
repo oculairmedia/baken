@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.navigation
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import ca.oculair.baken.data.repository.homeRoster
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -71,8 +72,7 @@ import kotlin.time.Clock
 internal class AndroidShellExits(
     val openCanvas: (agentId: String?, conversationId: String?, shareRecipient: String?) -> Unit,
     val openCanvasById: (canvasId: String) -> Unit,
-    val settings: ca.oculair.baken.ui.screens.config.SettingsDestinations,
-)
+    val settings: ca.oculair.baken.ui.screens.config.SettingsDestinations)
 internal class WorkspaceShell(
     val config: LettaConfig?,
     val workspace: ShellWorkspaceState,
@@ -84,6 +84,7 @@ internal class WorkspaceShell(
     val chatPanel: MutableState<WorkspaceChatPanel?>,
     val controllers: ShellLibraryControllers,
 ) {
+    var roster: Result<Unit>? = null
     val navigator = ShellWorkspaceNavigator(workspace, port)
     val sourceReady = drawerModel.sources.sessions.currentGraph.value.let {
         workspace.sourceKey == AndroidShellChatPort.sourceKey(it) && workspace.sourceGeneration == it.id
@@ -117,13 +118,13 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
         exits = exits, chatPanel = remember { mutableStateOf(null) },
         controllers = rememberShellLibraryControllers(sources.sessions, sources.library, androidx.compose.runtime.rememberCoroutineScope()),
     )
-    // Before the early return, so the one reporter outlives the waiting page's swap to the workspace.
+    shell.roster = if (bound) androidx.compose.runtime.key(graph) { graph.homeRoster().collectAsStateWithLifecycle().value } else null
     ReportShellFirstUsable(workspace.destination, rememberAndroidConnection(shell), shell.sourceReady) {
         Telemetry.event("FirstUsable", "drawn", "reason" attr it.name)
     }
     if (!shell.sourceReady) return AndroidShellPage(shell, androidx.compose.ui.Modifier)
     LaunchedEffect(agents) { workspace.rosterChanged(agents.map { it.id }) }
-    LaunchedEffect(graph.id) { drawerModel.refresh(workspace.focusedAgentId, roster = true) }
+    LaunchedEffect(graph.id) { drawerModel.refresh(workspace.focusedAgentId) }
     LaunchedEffect(shell.drawer.open, workspace.focusedAgentId) { if (shell.drawer.open) drawerModel.refresh(workspace.focusedAgentId) }
     AndroidShellLaunchEffect(shell, launch)
     ShellHomeBackendFleetEffect(shell.controllers.home, fleet, agents)
@@ -225,7 +226,6 @@ private fun androidNavigationActions(shell: WorkspaceShell): ShellWorkspaceNavig
             },
             onPinConversation = { id, pinned -> model.setConversationPinned(ConversationId(id), pinned) },
             onOpenCanvas = { canvasId -> shell.exits.openCanvasById(canvasId.value) },
-            // A board of its own for the focused agent, opened on its page as before.
             onNewCanvas = { shell.exits.openCanvas(shell.workspace.focusedAgentId?.value, null, null) },
             conversationMarks = model.conversationMarkActions,
             chatOptions = shell.chatPanel.value?.chatOptionsActions ?: base.panel.chatOptions,
