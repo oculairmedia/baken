@@ -36,7 +36,9 @@ import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceHeader
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceHeaderState
 import ca.oculair.baken.ui.shell.workspace.barHeight
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.LocalDecorationActive
 import ca.oculair.baken.ui.theme.rememberHostDark
+import ca.oculair.baken.ui.window.decorationActive
 import ca.oculair.baken.ui.window.rememberDesktopDecoratedWindowStyle
 import dev.nucleusframework.application.DecoratedWindow
 import dev.nucleusframework.application.NucleusDecoratedWindowScope
@@ -56,9 +58,8 @@ private const val TOUCH_HANDLE_SCALE = 2f
 private val MinimumWindowSize = DpSize(360.dp, 560.dp)
 
 /**
- * Native desktop frame with the shared header in Nucleus's title bar. Nucleus supplies window
- * controls, snapping and native dragging; Main binds close-to-tray through [onCloseRequest].
- * [header] isolates title-only updates. [DesktopImageIngressRouter] routes drops and pastes to the registered chat.
+ * Native frame with the shared title bar. Read [header] in the bar so title changes skip the window content.
+ * [DesktopImageIngressRouter] routes dropped files and pasted images to the registered chat.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -91,12 +92,13 @@ internal fun DesktopJewelWindow(
                 ) {
                     // The title bar shares the pointer host so header search opens as a popover.
                     val lettaHost = remember { LettaHost.desktopPointer(::hoverTimeLabel) }
+                    val decorates = decorationActive(visible) // for the title bar and the content
                     BasicTitleBar(
                         modifier = Modifier.newFullscreenControls().macOSLargeCornerRadius(),
                         style = titleBarStyle,
                         layoutPolicy = TitleBarLayoutPolicy.FillCenter,
                     ) {
-                        DesktopHostedTitleBarHeader(title, header, lettaHost)
+                        DesktopHostedTitleBarHeader(title, header, lettaHost, decorates)
                     }
                     // Menu actions outlive the dismissed popup.
                     val windowScope = rememberCoroutineScope()
@@ -113,6 +115,7 @@ internal fun DesktopJewelWindow(
                         ingress.clipboard = ca.oculair.baken.ui.clipboard.ClipboardTransfers.forWindow(windowClipboard)
                     }
                     CompositionLocalProvider(
+                        LocalDecorationActive provides decorates,
                         ca.oculair.baken.ui.text.LocalSelectionHandleScale provides TOUCH_HANDLE_SCALE,
                         androidx.compose.ui.platform.LocalTextToolbar provides touchToolbar,
                         ca.oculair.baken.ui.text.LocalQuoteSink provides quoteSink,
@@ -120,9 +123,8 @@ internal fun DesktopJewelWindow(
                         LocalLettaHost provides lettaHost,
                         LocalDesktopImageIngress provides ingress,
                     ) {
-                        val dropZone = Modifier.dragAndDropTarget(
-                            shouldStartDragAndDrop = { ingress.accepts() }, target = ingress.dropTarget,
-                        )
+                        val dropZone = Modifier.dragAndDropTarget({ ingress.accepts() }, ingress.dropTarget)
+                        // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
                         Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
                         ca.oculair.baken.ui.text.TouchTextToolbarHost(touchToolbar, quoteSink)
                     }
@@ -132,8 +134,11 @@ internal fun DesktopJewelWindow(
     }
 }
 @Composable
-private fun DesktopHostedTitleBarHeader(title: String, header: State<ShellWorkspaceHeaderState?>, host: LettaHost) {
-    CompositionLocalProvider(LocalLettaHost provides host) {
+internal fun DesktopHostedTitleBarHeader(
+    title: String,
+    header: State<ShellWorkspaceHeaderState?>, host: LettaHost, decorates: Boolean,
+) {
+    CompositionLocalProvider(LocalLettaHost provides host, LocalDecorationActive provides decorates) {
         DesktopTitleBarHeader(title, header, Modifier.fillMaxWidth().padding(start = LettaDimens.Space.sm))
     }
 }
