@@ -126,11 +126,7 @@ internal fun DesktopJewelWindow(
                         val dropZone = Modifier.dragAndDropTarget(
                             shouldStartDragAndDrop = { ingress.accepts() }, target = ingress.dropTarget,
                         )
-                        // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
-                        // Inside the window: it draws a node, and the application's own composition takes none.
-                        ca.oculair.baken.ui.scroll.TouchpadHost(Platform.Current == Platform.Linux) {
-                            Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
-                        }
+                        DesktopWindowInput(dropZone) { content() }
                         ca.oculair.baken.ui.text.TouchTextToolbarHost(touchToolbar, quoteSink)
                     }
                 }
@@ -181,3 +177,15 @@ private fun titleBarStyle(colorScheme: ColorScheme, tabbed: Boolean, height: Dp)
     ),
     metrics = TitleBarMetrics(height = height),
 )
+
+/**
+ * The window's touch and touchpad handling. It draws nodes, so it stands inside the window:
+ * the application's own composition takes none.
+ */
+@Composable
+private fun DesktopWindowInput(dropZone: Modifier, content: @Composable () -> Unit) {
+    ca.oculair.baken.ui.scroll.TouchpadHost(Platform.Current == Platform.Linux) {
+        // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
+        Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
+    }
+}
