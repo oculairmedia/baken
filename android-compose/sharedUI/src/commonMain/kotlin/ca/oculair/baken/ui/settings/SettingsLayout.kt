@@ -156,16 +156,3 @@ internal fun SettingsGroupHeader(group: SettingsGroup) {
         modifier = Modifier.padding(start = LettaDimens.Space.xs, top = LettaDimens.Space.sm),
     )
 }
-
-/** A group not drawn yet (the first frame draws only Backend): its header and two placeholder rows. */
-@Composable
-internal fun SettingsSkeletonGroup(group: SettingsGroup) {
-    Column(Modifier.fillMaxWidth().testTag(SettingsPageTags.SKELETON_PREFIX +
-        group.name), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
-        SettingsGroupHeader(group)
-        SettingsSection(SettingsHeader("skeleton-" + group.name, group.title, showTitle = false)) {
-            SettingsSkeletonRow()
-            SettingsSkeletonRow()
-        }
-    }
-}

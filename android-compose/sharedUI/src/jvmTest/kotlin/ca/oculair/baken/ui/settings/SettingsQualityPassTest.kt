@@ -250,32 +250,14 @@ class SettingsQualityPassTest {
             BackendSettingsActions(onConfigSaved = {}, onTokenCleared = { cleared = true }),
             onOpenProviders = {},
         )
-        assertEquals(SettingsGroup.Danger, services.visibleGroups(LettaConfig.Mode.SELF_HOSTED, true, hasSavedToken = true).last().first)
-        assertTrue(services.visibleGroups(LettaConfig.Mode.SELF_HOSTED, true, hasSavedToken = false).none { it.first == SettingsGroup.Danger })
+        assertEquals(SettingsGroup.Danger, services.pageGroups(LettaConfig.Mode.SELF_HOSTED, hasSavedToken = true).groups.last().first)
+        assertTrue(services.pageGroups(LettaConfig.Mode.SELF_HOSTED, hasSavedToken = false).groups.none { it.first == SettingsGroup.Danger })
 
         setContent { Frame { DangerZoneSection(BackendFormState(remote.copy(accessToken = "sk"), BackendSettingsForm.of(remote)) {}, services.backend) } }
         onNodeWithTag(SettingsSectionTags.ROW_PREFIX + BackendSettingsTags.CLEAR_TOKEN).performClick()
         assertTrue(!cleared)
         onNodeWithText("Remove token").performClick()
         assertTrue(cleared)
-    }
-
-    // --- first frame -----------------------------------------------------------------------------
-
-    @Test
-    fun theFirstFrameDrawsBackendAndPlaceholdersForTheRest() {
-        val services = SettingsPageServices(
-            BackendSettingsActions(onConfigSaved = {}),
-            appearance = AppearanceSettings(theme = SettingValue(MutableStateFlow(AppTheme.SYSTEM)) {}),
-            onOpenProviders = {},
-        )
-
-        val first = services.pageGroups(LettaConfig.Mode.SELF_HOSTED, afterFirstFrame = false, hasSavedToken = false)
-        assertEquals(1, first.drawn)
-        assertEquals(listOf(SettingsGroup.Appearance, SettingsGroup.Providers), first.skeletons)
-
-        val next = services.pageGroups(LettaConfig.Mode.SELF_HOSTED, afterFirstFrame = true, hasSavedToken = false)
-        assertTrue(next.skeletons.isEmpty())
     }
 
     // --- search ----------------------------------------------------------------------------------

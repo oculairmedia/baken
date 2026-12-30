@@ -188,19 +188,18 @@ class SettingsPageTest {
     }
 
     @Test
-    fun theFirstFrameDrawsOnlyTheBackendGroupAndModeOnlySectionsFollowTheMode() {
+    fun modeOnlySectionsFollowTheMode() {
         val local = SettingsContribution(SettingsGroup.Backend, SettingsSectionModel("m", "Model", emptyList()), showForMode = LettaConfig.Mode.LOCAL)
         val about = SettingsContribution(SettingsGroup.About, SettingsSectionModel("a", "About", emptyList()))
         val services = SettingsPageServices(BackendSettingsActions(onConfigSaved = {}), contributions = listOf(local, about))
 
-        assertEquals(listOf(SettingsGroup.Backend to emptyList()), services.visibleGroups(LettaConfig.Mode.LOCAL, afterFirstFrame = false))
         assertEquals(
             listOf(
                 SettingsGroup.Backend to listOf(local),
                 SettingsGroup.Appearance to emptyList(),
                 SettingsGroup.About to listOf(about),
             ),
-            services.visibleGroups(LettaConfig.Mode.LOCAL, afterFirstFrame = true),
+            services.pageGroups(LettaConfig.Mode.LOCAL).groups,
         )
         assertEquals(
             listOf(
@@ -208,7 +207,7 @@ class SettingsPageTest {
                 SettingsGroup.Appearance to emptyList(),
                 SettingsGroup.About to listOf(about),
             ),
-            services.visibleGroups(LettaConfig.Mode.SELF_HOSTED, true),
+            services.pageGroups(LettaConfig.Mode.SELF_HOSTED).groups,
         )
     }
 

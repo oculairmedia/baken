@@ -12,8 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
+import ca.oculair.baken.ui.pairing.PairLinkField
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import ca.oculair.baken.data.model.BackendConnectionStatus
 import ca.oculair.baken.data.node.info.NodeInfoRpc
+import ca.oculair.baken.data.node.info.NodeHandshakeResult
 import ca.oculair.baken.data.settings.SettingsContribution
 import ca.oculair.baken.data.settings.SettingsGroup
 import ca.oculair.baken.data.shell.ShellSettingsSection
@@ -54,12 +56,12 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalFoundationApi::class)
 internal class SettingsPageModel(
     private val inputs: StandardSectionInputs,
-    /** Every group the page has, in order; before the first frame is out only Backend is drawn. */
+    /** Every group the page has, in order. */
     private val groups: PageGroups,
     private val scroll: ScrollState,
     private val anchors: SnapshotStateMap<SettingsGroup, Int>,
     private val search: PageSearch,
-    private val anchor: BringIntoViewRequester,
+    private val anchor: OpeningAnchor,
 ) {
     private val groupList: List<SettingsGroup> get() = groups.groups.map { it.first }
 
@@ -112,7 +114,7 @@ internal class SettingsPageModel(
     /** The scrolling column of groups (or of search hits), capped at the layout's readable width. */
     @Composable
     private fun Content(layout: SettingsLayout, modifier: Modifier, top: @Composable () -> Unit = {}) {
-        Box(modifier.verticalScroll(scroll).testTag(SettingsPageTags.CONTENT), contentAlignment = Alignment.TopCenter) {
+        Box(modifier.verticalScroll(scroll).then(anchor.position(scroll)).testTag(SettingsPageTags.CONTENT), contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier
                     .widthIn(max = layout.columnMaxWidth)
@@ -129,12 +131,9 @@ internal class SettingsPageModel(
 
     @Composable
     private fun Groups() {
-        groups.groups.forEachIndexed { index, (group, contributions) ->
+        groups.groups.forEach { (group, contributions) ->
             val place = Modifier.onGloballyPositioned { anchors[group] = it.positionInParent().y.roundToInt() }
-            when {
-                index < groups.drawn -> inputs.Block(group, GroupExtras(contributions, anchor), place)
-                else -> Box(place) { SettingsSkeletonGroup(group) }
-            }
+            inputs.Block(group, GroupExtras(contributions, anchor), place)
         }
     }
 }
@@ -152,15 +151,8 @@ internal fun rememberSettingsPageModel(state: SettingsPageState, services: Setti
     var pending by remember { mutableStateOf<SettingsGroup?>(null) }
     val scroll = rememberScrollState()
     val anchors = remember { mutableStateMapOf<SettingsGroup, Int>() }
-    val anchor = remember { BringIntoViewRequester() }
+    val anchor = remember(state.section) { OpeningAnchor(state.section != null) }
     val afterFirstFrame = rememberAfterFirstFrame()
-    LaunchedEffect(state.section, afterFirstFrame) {
-        if (state.section != null && afterFirstFrame) {
-            // The deferred groups need a layout pass before their bounds are available.
-            withFrameNanos { }
-            anchor.bringIntoView()
-        }
-    }
     val target = pending?.let { anchors[it] }
     LaunchedEffect(pending, target) {
         target?.let {
@@ -173,7 +165,7 @@ internal fun rememberSettingsPageModel(state: SettingsPageState, services: Setti
     val nodeRpc = remember(invoker) {
         invoker?.let { call -> NodeInfoRpc { method, params -> call.invoke(method, params) } }
     }
-    val node = rememberNodeHandshake(nodeRpc, state.connection)
+    val node = rememberNodeHandshake(nodeRpc, state.connection) ?: nodeRpc?.let { NodeHandshakeResult.Failed("Checking node version…") }
     val backend = BackendFormState(editing, form, state.connection.takeUnless { adding }, saved, node.takeUnless { adding }) { form = it }
     val search = PageSearch(query, onQuery = { query = it }, onOpen = { group ->
         query = ""
@@ -181,7 +173,7 @@ internal fun rememberSettingsPageModel(state: SettingsPageState, services: Setti
     })
     return SettingsPageModel(
         inputs = StandardSectionInputs(state, services, backend, afterFirstFrame),
-        groups = services.pageGroups(form.mode, afterFirstFrame, state.config.accessToken != null),
+        groups = services.pageGroups(form.mode, state.config.accessToken != null),
         scroll = scroll,
         anchors = anchors,
         search = search,
@@ -189,11 +181,7 @@ internal fun rememberSettingsPageModel(state: SettingsPageState, services: Setti
     )
 }
 
-/**
- * False for the page's first frame, true from the next one. The first frame draws only the Backend
- * form (the first screen of an unconfigured install) and fixed-height placeholders for the other
- * groups; every other section, the pairing card and its QR included, joins on the next frame.
- */
+/** Only service activation waits for a frame, never group layout. */
 @Composable
 private fun rememberAfterFirstFrame(): Boolean {
     val after by produceState(false) {
@@ -205,7 +193,7 @@ private fun rememberAfterFirstFrame(): Boolean {
 
 /** A group's platform sections and the page's anchor. */
 @OptIn(ExperimentalFoundationApi::class)
-internal class GroupExtras(val contributions: List<SettingsContribution>, val anchor: BringIntoViewRequester)
+internal class GroupExtras(val contributions: List<SettingsContribution>, val anchor: OpeningAnchor)
 
 /** What the standard sections read, and how a group draws them. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -213,7 +201,7 @@ internal class StandardSectionInputs(
     private val state: SettingsPageState,
     private val services: SettingsPageServices,
     private val backend: BackendFormState,
-    /** False on the page's first frame, which draws the Backend form alone. */
+    /** Pairing may start after first placement. */
     private val afterFirstFrame: Boolean,
 ) {
     /** Why rows that need a host are locked now: no connected host is known. Null while one is. */
@@ -225,8 +213,8 @@ internal class StandardSectionInputs(
         services.searchEntries(backend.form.mode, state.config.accessToken != null).matching(query)
 
     /** [anchor] on this modifier when [anchored], so the page can scroll it into view. */
-    private fun Modifier.anchoredTo(anchor: BringIntoViewRequester, anchored: Boolean): Modifier =
-        then(Modifier.bringIntoViewRequester(anchor).takeIf { anchored } ?: Modifier)
+    private fun Modifier.anchoredTo(anchor: OpeningAnchor, anchored: Boolean): Modifier =
+        then(if (anchored) anchor.mark else Modifier)
 
     /**
      * One group: its header, its standard section, then the platform's own sections; the anchored
@@ -251,7 +239,7 @@ internal class StandardSectionInputs(
     }
 
     @Composable
-    private fun Section(group: SettingsGroup, anchor: BringIntoViewRequester) {
+    private fun Section(group: SettingsGroup, anchor: OpeningAnchor) {
         when (group) {
             SettingsGroup.Backend -> BackendGroup(anchor)
             SettingsGroup.Appearance -> {
@@ -274,22 +262,31 @@ internal class StandardSectionInputs(
     }
 
     /**
-     * The Backend form, then (after the first frame) the pairing card, which the Pairing anchor scrolls to.
+     * The Backend form, then the pairing card, which the Pairing anchor scrolls to.
      * The pairing card is one more [SettingsSection], titled by the join step and its paste hint.
      */
     @Composable
-    private fun BackendGroup(anchor: BringIntoViewRequester) {
+    private fun BackendGroup(anchor: OpeningAnchor) {
         BackendSettingsSection(
             state = backend,
             actions = services.backend,
             presentation = state.connectionContext.presentation,
         )
-        services.pairing?.takeIf { afterFirstFrame }?.let { pairing ->
+        services.pairing??.let { pairing ->
             val overlays = LocalOverlayHost.current
             // The section tags itself by its key; the page's Pairing tag and anchor sit on this wrapper.
             Box(Modifier.testTag(SettingsPageTags.PAIRING).anchoredTo(anchor, state.section == ShellSettingsSection.Pairing)) {
                 SettingsSection(SettingsHeader(PAIRING_SECTION_KEY, PairingStrings.JOIN_TITLE, PairingStrings.PASTE_ONLY_HINT)) {
-                    InstallAndPairContent(pairing, onPasteBlocked = { overlays?.showPasteBlockedHint() })
+                    // The join field is real but inert until services start. Keep asynchronous
+                    // approvals, QR and discovery inside the same bounded viewport.
+                    val height = if (pairing.rpc == null && pairing.nearbyHosts == null) 176.dp else 420.dp
+                    Box(Modifier.height(height * LocalDensity.current.fontScale).verticalScroll(rememberScrollState())) {
+                        if (afterFirstFrame) {
+                            InstallAndPairContent(pairing, onPasteBlocked = { overlays?.showPasteBlockedHint() })
+                        } else {
+                            PairLinkField(enabled = false, onSubmit = {}, onPasteBlocked = {})
+                        }
+                    }
                 }
             }
         }

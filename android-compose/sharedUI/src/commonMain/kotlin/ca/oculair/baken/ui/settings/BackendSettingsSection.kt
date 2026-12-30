@@ -1,6 +1,12 @@
 package ca.oculair.baken.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -203,9 +209,9 @@ internal fun BackendSettingsSection(
             LinkRow(SettingsRow.Link(SettingsCopy.SCAN.key, SettingsCopy.SCAN.title, SettingsCopy.SCAN.helper, onClick = scan))
         }
         state.connection?.let {
-            StatusRow(SettingsRow.Status(SettingsCopy.STATUS.key, SettingsCopy.STATUS.title, it.settingsStatus(), it.settingsHelper()))
+            ServiceStatus(SettingsRow.Status(SettingsCopy.STATUS.key, SettingsCopy.STATUS.title, it.settingsStatus(), it.settingsHelper()))
         }
-        state.node?.let { StatusRow(it.settingsRow()) }
+        state.node?.let { ServiceStatus(it.settingsRow()) }
         if (form.mode == LettaConfig.Mode.SELF_HOSTED) {
             RemoteHostRows(state)
             actions.testConnection?.let { tester -> TestConnectionRow(test, enabled = form.serverUrl.isNotBlank()) { onTest(tester) } }
@@ -338,4 +344,12 @@ private fun saveButton(state: BackendFormState, actions: BackendSettingsActions)
             state.onFormChange(form.copy(tokenInput = ""))
         },
     )
+}
+
+/** Connection details can wrap or include a long error. Preserve access without pushing later groups. */
+@Composable
+private fun SettingsScope.ServiceStatus(row: SettingsRow.Status) {
+    Box(Modifier.height(104.dp * LocalDensity.current.fontScale).verticalScroll(rememberScrollState())) {
+        StatusRow(row)
+    }
 }
