@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.modelcontrol
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -102,6 +103,7 @@ internal fun ProviderManagementPane(
         // The progress bar above shows the load, so the pull only asks for it.
         LettaRefreshable(refreshing = false, onRefresh = actions.onRefresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
+                flingBehavior = rememberListFling(),
                 contentPadding = PaddingValues(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.sm),
                 verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
                 modifier = Modifier.fillMaxSize(),

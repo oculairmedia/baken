@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -93,7 +94,10 @@ internal fun RunningTasksDisclosure(
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (expanded) {
-            LazyColumn(Modifier.heightIn(max = 176.dp)) {
+            LazyColumn(
+                flingBehavior = rememberListFling(),
+                modifier = Modifier.heightIn(max = 176.dp),
+            ) {
                 items(remaining, key = { "process:${it.id}" }) { process ->
                     BackgroundProcessItem(
                         process = process,

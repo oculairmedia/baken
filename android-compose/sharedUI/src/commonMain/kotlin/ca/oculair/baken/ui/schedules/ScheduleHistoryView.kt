@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.schedules
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,8 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextAccents
 @Composable
 internal fun HistoryView(summary: HistorySummary, zone: TimeZone = TimeZone.currentSystemDefault()) {
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = LettaDimens.Space.xxl),
+        flingBehavior = rememberListFling(),
+        modifier = Modifier.fillMaxSize().padding(horizontal = LettaDimens.Space.xxl),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
     ) {
         item { StatsCard(summary) }

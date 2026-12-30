@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import ca.oculair.baken.ui.chat.surface.composer.reportsReaderScroll
 import androidx.compose.runtime.DisposableEffect
 import ca.oculair.baken.ui.chat.surface.composer.LocalComposerFocusHandoff
@@ -107,6 +108,7 @@ internal fun DockedReplyCard(params: DockedReplyParams, modifier: Modifier = Mod
         canBouncePastNegativeEdge = { !listState.canScrollBackward },
     )
     LazyColumn(
+        flingBehavior = rememberListFling(),
         state = listState,
         reverseLayout = true,
         overscrollEffect = overscroll,

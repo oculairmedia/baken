@@ -1,10 +1,11 @@
 package ca.oculair.baken.ui.shell.pages.home
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import ca.oculair.baken.ui.shell.pages.home.cast.castGuard
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -162,6 +163,7 @@ internal fun HomePageState.avatarRowAgents(limit: Int = AGENT_ROW_LIMIT): List<H
 @Composable
 private fun AgentAvatarRow(agents: List<HomeAgentRef>, page: HomePageScope) {
     LazyRow(
+        flingBehavior = rememberListFling(),
         modifier = Modifier.fillMaxWidth().testTag(HomePageTags.AGENT_ROW),
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {

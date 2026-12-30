@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.subagents
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -402,6 +403,7 @@ private fun SubagentTodoContent(content: SubagentTodoSheetState.Content) {
         }
 
         LazyColumn(
+            flingBehavior = rememberListFling(),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = SheetListMaxHeight),

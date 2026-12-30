@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.pages.skills
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -261,6 +262,7 @@ private fun CompactSkillsLayout(page: SkillsPageScope) {
 private fun SkillsBody(page: SkillsPageScope, contentPadding: PaddingValues) {
     LettaRefreshable(refreshing = page.refreshing, onRefresh = page::refresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            flingBehavior = rememberListFling(),
             state = page.listState,
             modifier = Modifier.fillMaxSize().testTag(SkillsPageTags.LIST),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
