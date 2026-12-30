@@ -3,6 +3,7 @@ package ca.oculair.baken.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -36,7 +37,8 @@ fun SharedMaterialTheme(
         val scheme = remember(darkTheme, highContrast, preset) { lettaColorScheme(darkTheme, highContrast, preset) }
         val customColors = remember(scheme) { lettaCustomColors(scheme) }
 
-        CompositionLocalProvider(LocalCustomColors provides customColors) {
+        // Material's own default is black. Text outside a Surface has to follow the theme, too.
+        CompositionLocalProvider(LocalCustomColors provides customColors, LocalContentColor provides scheme.onBackground) {
             MaterialTheme(
                 colorScheme = scheme,
                 shapes = SharedShapes,
