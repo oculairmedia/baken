@@ -176,8 +176,10 @@ class SettingsPageTest {
             initial = SettingsSectionModel("only-local", "On-device model", listOf(SettingsRow.Note("n", SettingsStatus("model")))),
             showForMode = LettaConfig.Mode.LOCAL,
         )
-        val about = SettingsContribution(SettingsGroup.About, SettingsSectionModel("about", "About", listOf(SettingsRow.Info("v", "Version", "1.0"))))
-        page(SettingsPageState(remote), SettingsPageServices(BackendSettingsActions(onConfigSaved = {}), contributions = listOf(onlyLocal, about)))
+        val about = SettingsContribution(SettingsGroup.About, SettingsSectionModel("about", "About",
+            listOf(SettingsRow.Info("v", "Version", "1.0"))))
+        page(SettingsPageState(remote), SettingsPageServices(BackendSettingsActions(onConfigSaved = {}),
+            contributions = listOf(onlyLocal, about)))
 
         onNodeWithTag(SettingsSectionTags.SECTION_PREFIX + "only-local").assertDoesNotExist()
         onNodeWithTag(SettingsPageTags.GROUP_PREFIX + SettingsGroup.About.name).assertExists()
@@ -189,7 +191,8 @@ class SettingsPageTest {
 
     @Test
     fun modeOnlySectionsFollowTheMode() {
-        val local = SettingsContribution(SettingsGroup.Backend, SettingsSectionModel("m", "Model", emptyList()), showForMode = LettaConfig.Mode.LOCAL)
+        val local = SettingsContribution(SettingsGroup.Backend, SettingsSectionModel("m", "Model",
+            emptyList()), showForMode = LettaConfig.Mode.LOCAL)
         val about = SettingsContribution(SettingsGroup.About, SettingsSectionModel("a", "About", emptyList()))
         val services = SettingsPageServices(BackendSettingsActions(onConfigSaved = {}), contributions = listOf(local, about))
 
@@ -213,7 +216,8 @@ class SettingsPageTest {
 
     @Test
     fun theAboutAnchorScrollsItsGroupIntoView() = runComposeUiTest {
-        val about = SettingsContribution(SettingsGroup.About, SettingsSectionModel("about", "About", listOf(SettingsRow.Info("v", "Version", "1.0"))))
+        val about = SettingsContribution(SettingsGroup.About, SettingsSectionModel("about", "About",
+            listOf(SettingsRow.Info("v", "Version", "1.0"))))
         setContent {
             Frame {
                 Box(Modifier.width(400.dp).height(300.dp)) {

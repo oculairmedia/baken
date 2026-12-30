@@ -46,6 +46,7 @@ import ca.oculair.baken.ui.host.LocalOverlayHost
 import ca.oculair.baken.ui.host.showPasteBlockedHint
 import ca.oculair.baken.ui.pairing.InstallAndPairContent
 import ca.oculair.baken.ui.pairing.PairingStrings
+import ca.oculair.baken.ui.settings.layout.OpeningAnchor
 import ca.oculair.baken.ui.theme.LettaDimens
 import kotlin.math.roundToInt
 
@@ -85,7 +86,8 @@ internal class SettingsPageModel(
     @Composable
     private fun MediumBody(active: SettingsGroup?) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            val bar = Modifier.widthIn(max = LettaDimens.Pane.settingsColumnMaxWidth).padding(horizontal = LettaDimens.Space.xl, vertical = LettaDimens.Space.sm)
+            val bar = Modifier.widthIn(max = LettaDimens.Pane.settingsColumnMaxWidth)
+                .padding(horizontal = LettaDimens.Space.xl, vertical = LettaDimens.Space.sm)
             SearchAbove(bar) { SettingsChips(groupList, active, search.onOpen) }
             Content(SettingsLayout.Medium, Modifier.weight(1f).fillMaxWidth())
         }
@@ -114,7 +116,8 @@ internal class SettingsPageModel(
     /** The scrolling column of groups (or of search hits), capped at the layout's readable width. */
     @Composable
     private fun Content(layout: SettingsLayout, modifier: Modifier, top: @Composable () -> Unit = {}) {
-        Box(modifier.verticalScroll(scroll).then(anchor.position(scroll)).testTag(SettingsPageTags.CONTENT), contentAlignment = Alignment.TopCenter) {
+        Box(modifier.verticalScroll(scroll).then(anchor.position(scroll)).testTag(SettingsPageTags.CONTENT),
+            contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier
                     .widthIn(max = layout.columnMaxWidth)

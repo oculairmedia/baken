@@ -75,7 +75,8 @@ class SettingsOpeningTest {
         mainClock.autoAdvance = false
         setContent {
             Frame {
-                SettingsPage(SettingsPageState(config, section = ShellSettingsSection.Providers), services, Modifier.requiredSize(400.dp, 400.dp))
+                SettingsPage(SettingsPageState(config, section = ShellSettingsSection.Providers), services,
+                    Modifier.requiredSize(400.dp, 400.dp))
             }
         }
         val first = bounds()

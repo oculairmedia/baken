@@ -74,15 +74,18 @@ class SettingsQualityPassTest {
     fun everyRowKindHasItsLabelHelperAndAFullHitTarget() = runComposeUiTest {
         val rows = listOf(
             SettingsRow.Toggle("toggle", "Haptics", checked = false, supporting = "Vibrate while replies run") {},
-            SettingsRow.Choice("choice", "Preset", options = (1..5).map { SettingsOption("o$it", "Option $it") }, selected = "o1", supporting = "Pick one") {},
+            SettingsRow.Choice("choice", "Preset", options = (1..5).map { SettingsOption("o$it",
+                "Option $it") }, selected = "o1", supporting = "Pick one") {},
             SettingsRow.Info("info", "Version", "1.2.3", supporting = "Tap to copy"),
             SettingsRow.Status("status", "Health", SettingsStatus("Running", SettingsTone.Positive), supporting = "Since 10:00"),
             SettingsRow.Link("link", "Manage providers", supporting = "Accounts and keys") {},
         )
         setContent { Frame { SettingsModelSection(SettingsSectionModel("rows", "Rows", rows)) } }
 
-        rows.forEach { row -> onNodeWithTag(SettingsSectionTags.ROW_PREFIX + row.key).assertHeightIsAtLeast(LettaDimens.Control.minTouchTarget) }
-        listOf("Vibrate while replies run", "Pick one", "Tap to copy", "Since 10:00", "Accounts and keys").forEach { onNodeWithText(it).assertExists() }
+        rows.forEach { row -> onNodeWithTag(SettingsSectionTags.ROW_PREFIX + row.key)
+            .assertHeightIsAtLeast(LettaDimens.Control.minTouchTarget) }
+        listOf("Vibrate while replies run", "Pick one", "Tap to copy", "Since 10:00", "Accounts and keys")
+            .forEach { onNodeWithText(it).assertExists() }
         onNodeWithText("Option 1").assertExists()
         onNodeWithText("1.2.3").assertExists()
     }
@@ -108,7 +111,8 @@ class SettingsQualityPassTest {
         setContent {
             Frame {
                 SettingsModelSection(
-                    SettingsSectionModel("s", "S", listOf(SettingsRow.Status("st", "Host", SettingsStatus("Can't reach host", SettingsTone.Error)))),
+                    SettingsSectionModel("s", "S", listOf(SettingsRow.Status("st", "Host",
+                        SettingsStatus("Can't reach host", SettingsTone.Error)))),
                 )
             }
         }
@@ -251,9 +255,11 @@ class SettingsQualityPassTest {
             onOpenProviders = {},
         )
         assertEquals(SettingsGroup.Danger, services.pageGroups(LettaConfig.Mode.SELF_HOSTED, hasSavedToken = true).groups.last().first)
-        assertTrue(services.pageGroups(LettaConfig.Mode.SELF_HOSTED, hasSavedToken = false).groups.none { it.first == SettingsGroup.Danger })
+        assertTrue(services.pageGroups(LettaConfig.Mode.SELF_HOSTED, hasSavedToken = false)
+            .groups.none { it.first == SettingsGroup.Danger })
 
-        setContent { Frame { DangerZoneSection(BackendFormState(remote.copy(accessToken = "sk"), BackendSettingsForm.of(remote)) {}, services.backend) } }
+        setContent { Frame { DangerZoneSection(BackendFormState(remote.copy(accessToken = "sk"),
+            BackendSettingsForm.of(remote)) {}, services.backend) } }
         onNodeWithTag(SettingsSectionTags.ROW_PREFIX + BackendSettingsTags.CLEAR_TOKEN).performClick()
         assertTrue(!cleared)
         onNodeWithText("Remove token").performClick()
@@ -264,7 +270,8 @@ class SettingsQualityPassTest {
 
     @Test
     fun theSearchMatchesLabelsAndHelpersAcrossSections() {
-        val about = SettingsContribution(SettingsGroup.About, SettingsSectionModel("about", "About", listOf(SettingsRow.Info("v", "Version", "1.0"))))
+        val about = SettingsContribution(SettingsGroup.About, SettingsSectionModel("about", "About",
+            listOf(SettingsRow.Info("v", "Version", "1.0"))))
         val services = SettingsPageServices(
             BackendSettingsActions(onConfigSaved = {}, testConnection = BackendConnectionTester { _, _ -> SettingsStatus("ok") }),
             appearance = AppearanceSettings(theme = SettingValue(MutableStateFlow(AppTheme.SYSTEM)) {}),

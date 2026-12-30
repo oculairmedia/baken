@@ -1,8 +1,6 @@
 package ca.oculair.baken.ui.settings
 
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -18,7 +16,6 @@ import ca.oculair.baken.ui.components.foundation.LettaRowLabel
 import ca.oculair.baken.ui.components.foundation.LettaRowWords
 import ca.oculair.baken.ui.components.foundation.LettaStatusLabel
 import ca.oculair.baken.ui.icons.LettaIcons
-import ca.oculair.baken.ui.theme.LettaDimens
 
 /*
  * letta-mobile-ckmub.3.12.1: the one row anatomy every settings row shares. A label, a one-line
