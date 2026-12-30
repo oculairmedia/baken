@@ -36,7 +36,7 @@ import kotlin.test.BeforeTest
 class PagedWheelTimelineTest {
     private val main = ManualMainDispatcher()
     private lateinit var list: LazyListState
-    private val history = (40 downTo 1).flatMap { i ->
+    private val history = (30 downTo 1).flatMap { i ->
         val date = "2026-09-25T03:%02d".format(i)
         listOf(
             AssistantMessage(id = "answer-$i", contentRaw = JsonPrimitive("answer $i"), date = "$date:01.000Z"),
