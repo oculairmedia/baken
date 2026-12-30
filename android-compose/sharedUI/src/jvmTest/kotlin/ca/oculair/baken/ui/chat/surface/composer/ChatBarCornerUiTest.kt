@@ -10,6 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
@@ -112,6 +115,16 @@ class ChatBarCornerUiTest {
     fun filledControlsStandOnTheContentLine() {
         assertEquals(TouchComposerDimens.contentLine, TouchComposerDimens.controlInset)
         assertEquals(12.dp, nestedCorner(TouchComposerDimens.corner, TouchComposerDimens.controlInset))
+    }
+
+    @Test
+    fun buttonClipOutlinesUseRoundedRectangles() {
+        val size = Size(40f, 40f)
+        val density = Density(1f)
+        for (shape in listOf(TouchComposerDimens.controlShape, TouchComposerDimens.targetShape)) {
+            val outline = shape.createOutline(size, LayoutDirection.Ltr, density)
+            assertTrue(outline is Outline.Rounded, "Composer button clip must be rounded: $outline")
+        }
     }
 
     private fun gapToCurve(left: Float, top: Float): Float {
