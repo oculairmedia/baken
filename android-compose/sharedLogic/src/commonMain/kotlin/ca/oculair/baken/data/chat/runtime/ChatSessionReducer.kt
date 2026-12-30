@@ -190,8 +190,14 @@ object ChatSessionReducer {
     fun retryConnection(
         current: ChatSessionState,
         initial: ChatSessionState,
-    ): ChatSessionState =
-        initial.copy(selectionGeneration = current.selectionGeneration + 1)
+    ): ChatSessionState {
+        val drafts = current.switchDraft(initial.selectedConversationId, initial.draftKey.agent)
+        return initial.copy(
+            selectionGeneration = current.selectionGeneration + 1,
+            composer = drafts.composer,
+            parked = drafts.parked,
+        )
+    }
 
     fun updateComposerText(
         state: ChatSessionState,
