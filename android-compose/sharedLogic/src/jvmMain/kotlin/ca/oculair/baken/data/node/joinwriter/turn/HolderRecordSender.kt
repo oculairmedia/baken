@@ -93,7 +93,7 @@ private suspend fun deliverHolderBatch(
             if (result.reason == RecordRefusal.BAD_DELTA) source.quarantine(key, result.seq)
             else source.retryOrRefuse(key)
         }
-        HolderImport.Unavailable -> source.retryOrRefuse(key)
+        HolderImport.Unavailable -> Unit // Storage outage, not a refusal.
     } }
 }
 

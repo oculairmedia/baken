@@ -109,7 +109,8 @@ internal class JoinedChatWholePathTest {
             val error = assertFailsWith<IllegalStateException> {
                 withTimeout(MOVE_LIMIT_MS) { runInterruptible(Dispatchers.IO) { checkpoint() } }
             }
-            assertEquals("joined holder records not committed before checkpoint", error.message)
+            val copy = ca.oculair.baken.data.controller.node.iroh.feed.notice.HolderHistoryText()
+            assertEquals(copy.text("wait"), error.message)
             assertTrue(send(client = "retry").accepted)
         }
         reopenFeed()
