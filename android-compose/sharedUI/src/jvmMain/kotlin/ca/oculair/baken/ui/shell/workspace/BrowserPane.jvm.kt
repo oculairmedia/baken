@@ -25,7 +25,10 @@ internal actual fun BrowserPane(
     modifier: Modifier,
     onClose: (() -> Unit)?,
     controls: BrowserPaneControls,
+    appMessage: ((String) -> Unit)?,
 ) {
+    // IJsMessageHandler.handle receives a JsMessage, navigator, and reply callback, but no trusted
+    // sender origin or frame. Do not register a page-message bridge for arbitrary web apps here.
     val state = rememberWebViewState(url) {
         desktopWebSettings.incognito = true
         desktopWebSettings.enableDevtools = false

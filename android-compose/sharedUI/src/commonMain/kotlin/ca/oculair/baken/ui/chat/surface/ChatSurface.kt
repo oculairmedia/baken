@@ -28,6 +28,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Menu
 import com.composables.icons.lucide.Users
 import androidx.compose.foundation.layout.Column
+import ca.oculair.baken.ui.chat.render.AppSelectionState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -147,6 +148,7 @@ fun ChatSurface(
     onDockGeometryChange: (ChatDockGeometry) -> Unit = {},
     recents: ChatRecentInteractions? = null,
     voiceSessions: VoiceChatSessions? = null,
+    appSelection: AppSelectionState? = null,
 ) {
     val viewedPort = rememberLaneTranscriptPort(port, recents)
     val voiceMode = rememberVoiceMode(voiceSessions)
@@ -173,7 +175,7 @@ fun ChatSurface(
     // Settled markdown parses live as long as the scroll position does: the full page, the docked
     // panel and its collapsed bubble all draw the same rows, so expanding or docking reuses them.
     val markdownParses = remember(conversationId, pagedTimeline) { SettledMarkdownParses() }
-    val dock = rememberChatDockState(dockGeometry ?: ChatDockGeometry.Default, onDockGeometryChange)
+    val dock = rememberSurfaceDock(appSelection != null && !touchStyle(), dockGeometry, onDockGeometryChange)
     // Picked images encode in the page's scope: a mode switch composes a different composer
     // panel, and the encode must outlive the one that started it.
     val imageAttacher = rememberComposerImageAttacher()
@@ -188,11 +190,12 @@ fun ChatSurface(
         appearance = appearance,
         platform = stablePlatform,
         companionAnchors = remember { CompanionSeatAnchors() },
-        dock = dock.takeIf { dockGeometry != null },
+        appSelection = appSelection,
+        dock = dock.takeIf { dockGeometry != null || appSelection != null },
         recents = recents,
     )
     BindChatMoves(session, conversation)
-    val focusHandoff = rememberFocusHandoff(listState.interactionSource)
+    val focusHandoff = rememberFocusHandoff(listState.interactionSource, appSelection != null)
     // The thinking glow's shader, compiled once for the page rather than at every run's start.
     val glowShaders = rememberAmbientGlowShaders()
     // letta-mobile-ckmub.3.15 (S13): the page's messages go to the window's overlay queue (its own
@@ -222,10 +225,11 @@ fun ChatSurface(
 
 /** The page's one focus handoff, following whichever list the conversation shows, and bound to the shortcuts. */
 @Composable
-private fun rememberFocusHandoff(timeline: InteractionSource): ComposerFocusHandoff {
+private fun rememberFocusHandoff(timeline: InteractionSource, appOpen: Boolean): ComposerFocusHandoff {
     val handoff = remember { ComposerFocusHandoff(timeline) }
     SideEffect { handoff.timeline = timeline }
     BindComposerShortcuts(handoff)
+    RestoreComposerAfterApp(appOpen, handoff)
     return handoff
 }
 
@@ -352,6 +356,7 @@ internal class ChatSurfaceSession(
  */
 @Immutable
 internal data class ChatSurfaceFrame(
+    val appSelection: AppSelectionState? = null,
     val session: ChatSurfaceSession,
     val presentation: ChatSurfacePresentation,
     val onIntent: (ChatSurfaceIntent) -> Unit,
@@ -380,9 +385,9 @@ internal data class ChatSurfaceFrame(
 @Composable
 private fun CanvasWithChat(frame: ChatSurfaceFrame, canvas: @Composable () -> Unit) {
     val layers = rememberSurfaceMorphLayers(frame.mode)
-    Box(Modifier.fillMaxSize()) {
+    PointerCanvasFrame(frame) { canvasBounds ->
         // Hidden from accessibility while the page covers it; it stays composed for its state.
-        Box(coveredByPage(frame, Modifier.fillMaxSize())) { canvas() }
+        Box(coveredByPage(frame, canvasBounds)) { canvas() }
         TravellingComposer(frame, layers.morph) { CanvasChatLayers(frame, layers) }
     }
 }
@@ -440,7 +445,7 @@ private fun TouchCanvasWithChat(frame: ChatSurfaceFrame, canvas: (@Composable ()
     // as long as the page, so the card is as it was left on the way back from the full chat.
     val bubble = if (canvas != null) rememberCanvasBubbleState() else null
     val density = LocalDensity.current
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().foldAppCardOnEscape(frame.appSelection != null, bubble)) {
         if (canvas != null) {
             // Laid out above the bar but for its rounded top, which the board runs on under so the
             // bar's corners show the board, as on the full page they show the page. The bar is the
@@ -839,23 +844,26 @@ private fun DockedA2uiStack(frame: ChatSurfaceFrame) {
 
 @Composable
 internal fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: Modifier) {
-    val actions = frame.session.port.actions
-    ChatComposerPanel(
-        inputs = ComposerInputs(
-            inChat = true,
-            // letta-mobile-zxk2n.5: "Token usage" off hides the composer's context meter.
-            composer = frame.session.composer.let {
-                if (frame.appearance.displayOptions.showTokenUsage) it else it.copy(contextUsage = null)
-            },
-            uiState = frame.session.uiState,
-            stop = frame.session.port.stop?.collectAsState()?.value,
-            actions = rememberSendFlightActions(actions, frame.session.composer.text),
-            capabilities = frame.session.capabilities,
-            host = frame.host,
-            platform = frame.platform,
-            mode = mode,
-            onIntent = frame.onIntent,
-        ),
-        modifier = modifier,
-    )
+    val actions = appComposerActions(frame.session.port.actions, frame.appSelection)
+    Column(modifier) {
+        AppContextChip(frame.appSelection)
+        ChatComposerPanel(
+            inputs = ComposerInputs(
+                inChat = true,
+                // letta-mobile-zxk2n.5: "Token usage" off hides the composer's context meter.
+                composer = frame.session.composer.let {
+                    if (frame.appearance.displayOptions.showTokenUsage) it else it.copy(contextUsage = null)
+                },
+                uiState = visibleQueuedPrompts(frame.session.uiState),
+                stop = frame.session.port.stop?.collectAsState()?.value,
+                actions = rememberSendFlightActions(actions, frame.session.composer.text),
+                capabilities = frame.session.capabilities,
+                host = frame.host,
+                platform = frame.platform,
+                mode = mode,
+                onIntent = frame.onIntent,
+            ),
+            modifier = Modifier,
+        )
+    }
 }
