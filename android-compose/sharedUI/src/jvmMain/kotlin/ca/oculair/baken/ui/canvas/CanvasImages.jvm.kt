@@ -1,49 +1,42 @@
 package ca.oculair.baken.ui.canvas
 
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import javax.imageio.IIOImage
-import javax.imageio.ImageIO
-import javax.imageio.ImageWriteParam
-import kotlin.math.max
+import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.attr
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
 import kotlin.math.roundToInt
 
-internal actual fun prepareCanvasImage(bytes: ByteArray, maxEdge: Int): CanvasImage? {
-    val source = runCatching { ImageIO.read(ByteArrayInputStream(bytes)) }.getOrNull() ?: return null
-    val longest = max(source.width, source.height)
-    val scale = if (longest > maxEdge) maxEdge.toFloat() / longest else 1f
-    val width = (source.width * scale).roundToInt().coerceAtLeast(1)
-    val height = (source.height * scale).roundToInt().coerceAtLeast(1)
-    val alpha = source.colorModel.hasAlpha()
-    val target = BufferedImage(width, height, if (alpha) BufferedImage.TYPE_INT_ARGB else BufferedImage.TYPE_INT_RGB)
-    target.createGraphics().apply {
-        setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-        setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-        drawImage(source, 0, 0, width, height, null)
-        dispose()
-    }
-    val encoded = if (alpha) png(target) else jpeg(target)
-    return CanvasImage(encoded, width, height)
+// Use the renderer's codecs: native ImageIO can read a PNG yet fail to encode opaque pixels as JPEG.
+internal actual fun prepareCanvasImage(bytes: ByteArray, maxEdge: Int): CanvasImage? = try {
+    Image.makeFromEncoded(bytes).use { source -> source.scaledImage(maxEdge) }
+} catch (failure: Exception) {
+    Telemetry.event(
+        "CanvasImage", "codec.failed", "class" attr failure.javaClass.simpleName,
+        "bytes" attr bytes.size, "format" attr imageFormat(bytes),
+    )
+    null
 }
 
-private fun png(image: BufferedImage): ByteArray =
-    ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+private fun imageFormat(bytes: ByteArray): String = when (bytes.firstOrNull()) {
+    0x89.toByte() -> "png"
+    0xff.toByte() -> "jpeg"
+    else -> "other"
+}
 
-private fun jpeg(image: BufferedImage): ByteArray {
-    val writer = ImageIO.getImageWritersByFormatName("jpeg").next()
-    val out = ByteArrayOutputStream()
-    ImageIO.createImageOutputStream(out).use { stream ->
-        writer.output = stream
-        val params = writer.defaultWriteParam.apply {
-            compressionMode = ImageWriteParam.MODE_EXPLICIT
-            compressionQuality = JPEG_QUALITY
+private fun Image.scaledImage(maxEdge: Int): CanvasImage {
+    val scale = minOf(1f, maxEdge.toFloat() / maxOf(width, height))
+    val w = (width * scale).roundToInt().coerceAtLeast(1)
+    val h = (height * scale).roundToInt().coerceAtLeast(1)
+    val format = if (imageInfo.colorAlphaType == ColorAlphaType.OPAQUE) EncodedImageFormat.JPEG else EncodedImageFormat.PNG
+    return Surface.makeRasterN32Premul(w, h).use { surface ->
+        surface.canvas.drawImageRect(this, Rect.makeWH(width.toFloat(), height.toFloat()), Rect.makeWH(w.toFloat(), h.toFloat()))
+        surface.makeImageSnapshot().use { scaled ->
+            checkNotNull(scaled.encodeToData(format, JPEG_QUALITY)).use { CanvasImage(it.bytes, w, h) }
         }
-        writer.write(null, IIOImage(image, null, null), params)
-        writer.dispose()
     }
-    return out.toByteArray()
 }
 
-private const val JPEG_QUALITY = 0.85f
+private const val JPEG_QUALITY = 85
