@@ -79,8 +79,8 @@ internal class WorkspaceShell(
     val exits: AndroidShellExits,
     val chatPanel: MutableState<WorkspaceChatPanel?>,
     val controllers: ShellLibraryControllers,
-    val roster: Result<Unit>? = null,
 ) {
+    var roster: Result<Unit>? = null
     val navigator = ShellWorkspaceNavigator(workspace, port)
     val sourceReady = drawerModel.sources.sessions.currentGraph.value.let {
         workspace.sourceKey == AndroidShellChatPort.sourceKey(it) && workspace.sourceGeneration == it.id
@@ -108,16 +108,13 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     launch.BindFocus(workspace, graph, source) { bindAndroidFocus(workspace, graph, source, port, drawerModel, config, it) }
     val sources = drawerModel.sources
     val shell = WorkspaceShell(
-        roster = androidx.compose.runtime.key(graph.id, bound) {
-            if (bound) remember(graph) { graph.homeRoster() }.collectAsStateWithLifecycle(null).value else null
-        },
         config = config, workspace = workspace, port = port, drawerModel = drawerModel,
         layout = rememberShellLayoutController(config, sources.library.settings),
         drawer = remember { ShellWorkspaceDrawer() },
         exits = exits, chatPanel = remember { mutableStateOf(null) },
         controllers = rememberShellLibraryControllers(sources.sessions, sources.library, androidx.compose.runtime.rememberCoroutineScope()),
     )
-    // Before the early return, so the one reporter outlives the waiting page's swap to the workspace.
+    shell.roster = if (bound) remember(graph) { graph.homeRoster() }.collectAsStateWithLifecycle(null).value else null
     ReportShellFirstUsable(workspace.destination, rememberAndroidConnection(shell), shell.sourceReady) {
         Telemetry.event("FirstUsable", "drawn", "reason" attr it.name)
     }

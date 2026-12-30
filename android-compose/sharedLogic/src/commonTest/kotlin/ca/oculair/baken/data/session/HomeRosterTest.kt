@@ -13,6 +13,9 @@ import kotlin.test.assertTrue
 import kotlin.test.Test
 
 class HomeRosterTest {
+    private fun status(config: LettaConfig, result: Result<Unit>?) =
+        backendConnectionStatus(config, result?.exceptionOrNull(), result?.isSuccess == true)
+
     private val configurations = listOf(
         LettaConfig(id = "phone", mode = LettaConfig.Mode.LOCAL, serverUrl = ""),
         LettaConfig(id = "paired", mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = "ws://localhost:4500"),
@@ -21,14 +24,14 @@ class HomeRosterTest {
     @Test fun emptyRosterIsLoaded() = runTest {
         configurations.forEach { config ->
             val states = homeRoster(flowOf(ChannelTransportState.Idle)) { }.toList()
-            assertTrue(backendConnectionStatus(config, states.last()?.exceptionOrNull(), states.last()?.isSuccess == true) is BackendConnectionStatus.Connected)
+            assertTrue(status(config, states.last()) is BackendConnectionStatus.Connected)
         }
     }
 
     @Test fun failedReadOffersRetry() = runTest {
         configurations.forEach { config ->
             val states = homeRoster(flowOf(ChannelTransportState.Idle)) { error("offline") }.toList()
-            assertEquals(BackendConnectionStatus.Failed("offline"), backendConnectionStatus(config, states.last()?.exceptionOrNull(), states.last()?.isSuccess == true))
+            assertEquals(BackendConnectionStatus.Failed("offline"), status(config, states.last()))
         }
     }
 
@@ -39,7 +42,7 @@ class HomeRosterTest {
             val events = flowOf(ChannelTransportState.Idle, ChannelTransportState.Connecting(), ready, ready)
             val states = homeRoster(events) { if (++reads == 1) error("offline") }.toList()
             assertEquals(2, reads)
-            assertTrue(backendConnectionStatus(config, states.last()?.exceptionOrNull(), states.last()?.isSuccess == true) is BackendConnectionStatus.Connected)
+            assertTrue(status(config, states.last()) is BackendConnectionStatus.Connected)
         }
     }
 }

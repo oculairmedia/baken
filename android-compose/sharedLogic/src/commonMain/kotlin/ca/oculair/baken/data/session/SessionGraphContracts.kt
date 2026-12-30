@@ -118,13 +118,8 @@ internal fun homeRoster(states: Flow<ChannelTransportState>, read: suspend () ->
         if (first || state is ChannelTransportState.Connected) {
             first = false
             emit(null)
-            val result = try {
-                read()
-                Result.success(Unit)
-            } catch (failure: Exception) {
-                currentCoroutineContext().ensureActive()
-                Result.failure<Unit>(failure)
-            }
+            val result = runCatching { read() }
+            currentCoroutineContext().ensureActive()
             emit(result)
         }
     }
