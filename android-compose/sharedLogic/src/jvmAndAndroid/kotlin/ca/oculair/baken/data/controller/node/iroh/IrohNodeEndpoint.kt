@@ -26,11 +26,13 @@ import computer.iroh.EndpointBuilder
 import computer.iroh.AddrChangeCallback
 import computer.iroh.HomeRelayCallback
 import computer.iroh.NetworkChangeCallback
+import computer.iroh.WatchHandle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import ca.oculair.baken.util.NativeWatches
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.Dispatchers
@@ -128,6 +130,7 @@ class IrohNodeEndpoint(
     /** The bound endpoint; read from other threads (a dial hint, a canvas host id) while a background bind sets it. */
     @Volatile
     private var endpoint: Endpoint? = null
+    private val watches = NativeWatches()
     private var acceptJob: Job? = null
     private var _adminRpcRouter: AdminRpcRouter? = null
 
@@ -435,7 +438,7 @@ class IrohNodeEndpoint(
     private fun attachWatchers(ep: Endpoint) {
         val warnOverLimit = candidateWarning()
         warnOverLimit(ep.addr().directAddresses())
-        runCatching {
+        keepWatch {
             ep.watchAddr(object : AddrChangeCallback {
                 override suspend fun onChange(addr: EndpointAddr) {
                     warnOverLimit(addr.directAddresses())
@@ -448,20 +451,27 @@ class IrohNodeEndpoint(
                 }
             })
         }
-        runCatching {
+        keepWatch {
             ep.watchHomeRelay(object : HomeRelayCallback {
                 override suspend fun onChange(relays: List<String>) {
                     Telemetry.event("IrohNode", "homeRelay.changed", "relays" attr relays.joinToString(","))
                 }
             })
         }
-        runCatching {
+        keepWatch {
             ep.watchNetworkChange(object : NetworkChangeCallback {
                 override suspend fun onChange() {
                     Telemetry.event("IrohNode", "network.changed")
                     emitEndpointStatus(ep, "network_changed")
                 }
             })
+        }
+    }
+
+    /** A dropped handle lets the garbage collector free the native watcher at any time, so [watches] owns it. */
+    private inline fun keepWatch(install: () -> WatchHandle) {
+        runCatching(install).onSuccess { handle -> watches.add(stop = handle::stop, close = handle::close) }.onFailure {
+            Telemetry.event("IrohNode", "endpoint.watch_failed", "class" attr it::class.simpleName)
         }
     }
 
@@ -802,6 +812,8 @@ class IrohNodeEndpoint(
         turnHost = null
 
         endpoint?.let {
+            // The native watchers call back into this endpoint: they end before it does.
+            watches.stop()
             runCatching { it.shutdown() }
             runCatching { it.close() }
         }
