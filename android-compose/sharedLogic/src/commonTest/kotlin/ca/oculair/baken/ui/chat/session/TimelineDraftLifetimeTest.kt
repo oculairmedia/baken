@@ -41,7 +41,7 @@ class TimelineDraftLifetimeTest {
     }
 
     @Test
-    fun cancelledAfterHandoffDoesNotRestore() = runTest {
+    fun cancelledInsideSendBeforeAppendRestores() = runTest {
         val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
         val job = kotlinx.coroutines.Job()
         val scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + job)
@@ -54,7 +54,7 @@ class TimelineDraftLifetimeTest {
         runCurrent()
         job.cancel()
         runCurrent()
-        assertEquals("", memory.value.composer.text)
+        assertEquals("accepted", memory.value.composer.text)
         assertTrue(memory.value.inFlight.isEmpty())
     }
 

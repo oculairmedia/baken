@@ -48,6 +48,9 @@ class DesktopCanonicalTimelineRuntimeTest {
             controller.selectConversation("conv-2")
             runCurrent()
             assertTrue(controller.state.value.inFlight.isEmpty())
+            controller.selectConversation("conv-1")
+            runCurrent()
+            assertEquals("mine", controller.state.value.composerText)
         } finally {
             controller.close()
             host.close()

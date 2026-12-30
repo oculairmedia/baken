@@ -76,6 +76,7 @@ class DesktopChatControllerUndoDeleteTest {
                 val loop = FakeDesktopTimelineLoop(row.id).also { it.completeHydrate() }
                 object : DesktopTimelineLoop by loop {
                     override suspend fun send(request: DesktopTimelineSendRequest): String {
+                        request.onAppended()
                         jobs[row.id] = kotlinx.coroutines.currentCoroutineContext().job
                         kotlinx.coroutines.awaitCancellation()
                     }
@@ -93,6 +94,31 @@ class DesktopChatControllerUndoDeleteTest {
         controller.updateComposerText(id)
         controller.send()
         runCurrent()
+    }
+
+    @Test
+    fun selectionLeavesSendingLoopAliveUntilDelivery() = runTest {
+        val loop = FakeDesktopTimelineLoop("conv-1").also { it.completeHydrate() }
+        val gate = CompletableDeferred<Unit>()
+        loop.sendGate = gate
+        val controller = DesktopChatController(
+            defaultDesktopBootstrapState(), backgroundScope, rosterProvider = TEST_ROSTER,
+            gatewayFactory = { ArchivingGateway(ConversationDeleteBehavior.Permanent) },
+            loopFactory = { _, row, _ ->
+                if (row.id == "conv-1") loop else FakeDesktopTimelineLoop(row.id).also { it.completeHydrate() }
+            },
+        )
+        controller.start()
+        runCurrent()
+        startSend(controller, "conv-1")
+        controller.selectConversation("conv-2")
+        runCurrent()
+        assertEquals(0, loop.closeCount)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, loop.closeCount)
+        assertEquals(listOf("conv-1"), loop.sentMessages)
+        controller.close()
     }
 
     @Test
