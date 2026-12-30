@@ -81,4 +81,12 @@ class RunErrorClassifierTest {
         val apiError: String? = null,
         val kind: RunErrorKind,
     )
+
+    /** The text a worker's turn ended with on 2026-12-30. */
+    @Test
+    fun aPromptFlaggedByTheProviderIsARefusal() {
+        val text = "litellm.APIError: Invalid prompt: your prompt was flagged as potentially violating our usage policy. " +
+            "Please try again with a different prompt"
+        assertEquals(RunErrorKind.ContentFilter, RunErrorClassifier.classify(text, stopReason = "llm_error"))
+    }
 }
