@@ -162,6 +162,7 @@ class TimelineDraftLifetimeTest {
         val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
         val job = kotlinx.coroutines.Job()
         val owner = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + job)
+        var posts = 0
         val saving = kotlinx.coroutines.CompletableDeferred<Unit>()
         val store = object : ca.oculair.baken.data.timeline.PendingLocalStore by ca.oculair.baken.data.timeline.NoOpPendingLocalStore {
             override suspend fun save(record: ca.oculair.baken.data.timeline.PendingLocalRecord) {
@@ -174,6 +175,7 @@ class TimelineDraftLifetimeTest {
                 conversationId: ConversationId,
                 request: ca.oculair.baken.data.model.MessageCreateRequest,
             ) = kotlinx.coroutines.flow.flow<ca.oculair.baken.data.model.LettaMessage> {
+                posts++
                 if (cancel) kotlinx.coroutines.awaitCancellation()
                 error("definitive refusal")
             }
@@ -191,6 +193,18 @@ class TimelineDraftLifetimeTest {
         runCurrent()
         assertEquals(cancel, memory.value.inFlight.isNotEmpty())
         assertTrue(!memory.value.composer.hasPayload)
+        if (!cancel) {
+            val row = loop.state.value.events.single() as ca.oculair.baken.data.timeline.TimelineEvent.Local
+            val message = requireNotNull(ca.oculair.baken.data.chat.projection.timelineEventToUiMessage(row))
+            assertTrue(message.isSendFailed)
+            assertEquals("picture", message.content)
+            assertEquals(image().base64, message.attachments.single().base64)
+            assertEquals(1, posts)
+            loop.retry(row.otid)
+            runCurrent()
+            assertEquals(2, posts)
+            assertTrue(!memory.value.composer.hasPayload)
+        }
         job.cancel()
         loop.close()
     }
