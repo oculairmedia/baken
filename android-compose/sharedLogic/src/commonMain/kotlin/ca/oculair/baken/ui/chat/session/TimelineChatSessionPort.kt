@@ -142,6 +142,7 @@ data class TimelineChatSessionOptions(
      * back ([ComposerDraftAutosave]). Null keeps the draft in memory only.
      */
     val drafts: HostComposerDrafts? = null,
+    /** Unsent text and pictures of all chats, shared by every port of one session; null keeps them in this port only. */
     val memory: MutableStateFlow<ChatSessionState>? = null,
 )
 
