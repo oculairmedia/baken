@@ -101,6 +101,7 @@ data class ChatComposerState(
     val text: String = "",
     val pendingImageAttachments: List<MessageContentPart.Image> = emptyList(),
     val error: ChatComposerError? = null,
+    val appContext: String = "",
 ) {
     val hasPayload: Boolean
         get() = text.isNotBlank() || pendingImageAttachments.isNotEmpty()

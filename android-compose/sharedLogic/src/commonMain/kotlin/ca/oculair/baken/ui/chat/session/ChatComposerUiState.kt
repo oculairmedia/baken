@@ -51,6 +51,7 @@ data class ChatComposerUiState(
     val backgroundProcesses: ImmutableList<ca.oculair.baken.data.transport.appserver.AppServerBackgroundProcess> = persistentListOf(),
     /** Stops a background process in the active conversation when the host supports scoped control. */
     val stopScopedBackgroundProcess: ((String) -> Unit)? = null,
+    val recoveredContext: String = "",
 ) {
     val hasPayload: Boolean get() = text.isNotBlank() || attachments.isNotEmpty()
 }

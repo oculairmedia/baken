@@ -66,4 +66,5 @@ data class ChatComposerSendDraft(
     val text: String,
     val attachments: List<MessageContentPart.Image>,
     val nextState: ChatComposerState,
+    val appContext: String = "",
 )

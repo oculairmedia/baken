@@ -358,18 +358,19 @@ class TimelineChatSessionPort(
         }
         val gate = sendGate()
         if (gate.blocked) return false
-        val id = reserveDraft() ?: return false
-        val text = ca.oculair.baken.ui.chat.render.withAppContext(id.draft.text, appContext)
+        val id = reserveDraft(appContext) ?: return false
+        val text = ca.oculair.baken.ui.chat.render.withAppContext(id.draft.text, id.draft.appContext)
         launchSend(TimelineSend(text, id.draft.pendingImageAttachments), queued = gate.runInFlight, id = id)
         return text != id.draft.text || appContext.isEmpty()
     }
 
-    private fun reserveDraft(): SendId? {
+    private fun reserveDraft(appContext: String): SendId? {
         while (true) {
             val before = memory.value
             val owner = before.forTarget()
             val outgoing = ChatComposerPolicy.beginSend(owner.composer) ?: return null
-            val id = SendId(owner.draftKey, ChatComposerPolicy.restoreAfterSendFailure(outgoing.text, outgoing.attachments))
+            val restored = ChatComposerPolicy.restoreAfterSendFailure(outgoing.text, outgoing.attachments)
+            val id = SendId(owner.draftKey, restored.copy(appContext = appContext.ifEmpty { owner.composer.appContext }))
             if (memory.compareAndSet(before, id.reserve(owner.takeDraft()))) return id
         }
     }

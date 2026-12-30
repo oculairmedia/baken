@@ -680,6 +680,10 @@ class DesktopChatController(
         )
     }
 
+    internal fun discardRecoveredContext() {
+        _state.update { it.withRuntimeState(it.runtimeState.copy(composer = it.composer.copy(appContext = ""))) }
+    }
+
     fun updateComposerText(text: String) {
         if (closed) return
         _state.update { it.withRuntimeState(ChatSessionReducer.updateComposerText(it.runtimeState, text)) }
@@ -753,9 +757,10 @@ class DesktopChatController(
             return false
         }
         val draft = ChatComposerPolicy.beginSend(_state.value.composer) ?: return false
-        val wire = ca.oculair.baken.ui.chat.render.withAppContext(draft.text, appContext)
+        val context = appContext.ifEmpty { _state.value.composer.appContext }
+        val wire = ca.oculair.baken.ui.chat.render.withAppContext(draft.text, context)
         // As before, a draft send with no connection is a no-op: the composer cannot send then.
-        return dispatchSend(draft.copy(text = wire), onRefused = ::showComposerError, onNotConnected = {}) &&
+        return dispatchSend(draft.copy(text = wire, appContext = context), onRefused = ::showComposerError, onNotConnected = {}) &&
             (appContext.isEmpty() || wire != draft.text)
     }
 
@@ -832,7 +837,8 @@ class DesktopChatController(
             conversationManagement.persistTitle(ConversationId(conversationId), title)
         }
         clearUnsentIfMatching(conversationId)
-        val id = SendId(_state.value.draftKey, ChatComposerPolicy.restoreAfterSendFailure(visibleAppPrompt(draft.text), draft.attachments))
+        val restored = ChatComposerPolicy.restoreAfterSendFailure(visibleAppPrompt(draft.text), draft.attachments)
+        val id = SendId(_state.value.draftKey, restored.copy(appContext = draft.appContext))
         _state.update { it.withRuntimeState(ChatSessionReducer.beginSend(it.runtimeState, draft, id = id)) }
         queueOwners.add(coordinator)
         val job = try {
@@ -855,7 +861,8 @@ class DesktopChatController(
         val sendingConversationId = _state.value.selectedConversationId ?: return
         val titleToPersist = listHost.roster.titleCandidate(ConversationId(sendingConversationId), text)
         clearUnsentIfMatching(sendingConversationId)
-        val id = SendId(_state.value.draftKey, ChatComposerPolicy.restoreAfterSendFailure(visibleAppPrompt(draft.text), draft.attachments))
+        val restored = ChatComposerPolicy.restoreAfterSendFailure(visibleAppPrompt(draft.text), draft.attachments)
+        val id = SendId(_state.value.draftKey, restored.copy(appContext = draft.appContext))
         _state.update { it.withRuntimeState(ChatSessionReducer.beginSend(it.runtimeState, draft, id = id)) }
         beginThinking(sendingConversationId)
         val identity = "desktop-send-${java.util.UUID.randomUUID()}"

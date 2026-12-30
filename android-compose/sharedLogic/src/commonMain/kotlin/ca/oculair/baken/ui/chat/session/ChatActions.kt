@@ -67,6 +67,8 @@ interface ChatActions :
 
 /** The draft: its text, attachments and error, and sending it. */
 interface ChatComposerActions {
+    fun discardRecoveredContext() = Unit
+
     fun updateComposerText(text: String)
 
     /** Sends (or queues, during a run) the current draft. */

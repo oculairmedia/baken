@@ -12,6 +12,8 @@ internal class TimelineChatActions(
     options: TimelineChatSessionOptions,
     state: ChatExtensionActionState,
 ) : ChatExtensionActions(options, state) {
+    override fun discardRecoveredContext() = port.updateDraft { it.copy(state = it.state.copy(appContext = "")) }
+
     override fun updateComposerText(text: String) = port.updateDraft { it.withText(text) }
 
     override fun send(appContext: String): Boolean = port.sendDraft(appContext)

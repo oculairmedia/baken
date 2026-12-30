@@ -167,6 +167,7 @@ fun timelineComposerUiState(
     options: TimelineChatSessionOptions,
 ): ChatComposerUiState = ChatComposerUiState(
     text = draft.state.text,
+    recoveredContext = draft.state.appContext,
     attachments = draft.state.pendingImageAttachments.toImmutableList(),
     error = draft.hostError ?: draft.state.error?.message(options.attachmentLimits),
     canSend = draft.state.hasPayload && !gate.blocked,
