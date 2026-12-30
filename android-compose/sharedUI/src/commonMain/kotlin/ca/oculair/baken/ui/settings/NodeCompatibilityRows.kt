@@ -77,3 +77,7 @@ private fun NodeIncompatibility.runtimeReason(field: String): String = when {
     expected == NodeInfoWire.UNKNOWN -> "This device hasn't reported its $field."
     else -> "The $field differs ($actual on the node, $expected here)."
 }
+
+/** No port means no row; a live handshake has a neutral pending state until it settles. */
+internal fun NodeHandshakeResult?.nodeRow(): SettingsRow.Status = this?.settingsRow()
+    ?: SettingsRow.Status(NODE_COMPATIBILITY_KEY, "Node", SettingsStatus("Checking…"), "Checking node version…")
