@@ -509,6 +509,9 @@ assert_contains "$android_workflow_text" "cancel-in-progress: \${{ github.event_
 assert_contains "$android_workflow_text" $'\n  merge_group:\n    types: [checks_requested]\n'
 assert_contains "$android_workflow_text" 'group: android-apk-${{ github.workflow }}-${{ github.event.merge_group.head_ref || github.ref }}'
 core_workflow_text="$(<"$SOURCE_ROOT/.github/workflows/core.yml")"
+# The managed recovery scope must contain only one Gradle test worker.
+recovery_command=$(grep -A1 'BAKEN_TEST_DEDICATED_SCOPE=1' <<<"$core_workflow_text")
+assert_contains "$recovery_command" ' -PtestMaxParallelForks=1 '
 host_pattern=$(grep 'elif grep -Eq .*sharedLogic' <<<"$core_workflow_text" | cut -d"'" -f2)
 for path in jvmMain:node/joinwriter/turn commonMain:node/carrier jvmAndAndroid:controller/node/iroh/feed; do
   sample="android-compose/sharedLogic/src/${path%%:*}/kotlin/ca/oculair/baken/data/${path#*:}/Sample.kt"

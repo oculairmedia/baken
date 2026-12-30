@@ -22,12 +22,12 @@ internal class ManagedRootRecovery(private val files: ManagedRootFiles, private 
             "Previous managed generation did not stop cleanly"
         }
         recoveryChildIdentity()?.verifyScope()
-        val safe = runCatching {
-            check(files.isOpen())
-            verifyChildStopped()
+        check(files.isOpen()) { "Managed root is not open" }
+        verifyChildStopped()
+        val matches = runCatching {
             files.read(recoveryStore, MAX_RECORD).decodeToString() == recoveryIdentity(allowAbsent = true)
-        }.getOrDefault(false)
-        check(safe) { "Previous managed generation did not stop cleanly" }
+        }.getOrElse { throw IllegalStateException("Cannot verify managed store identity", it) }
+        check(matches) { "Managed store identity changed" }
         Files.deleteIfExists(files.clean)
         files.sync()
         return true
@@ -38,14 +38,14 @@ internal class ManagedRootRecovery(private val files: ManagedRootFiles, private 
         if (sealing) recoveryChildIdentity()?.verifyScope()
         val stopped = runCatching {
             recoveryChildIdentity()?.isGone() != false
-        }.getOrDefault(false)
-        check(stopped) { "Previous managed generation did not stop cleanly" }
+        }.getOrElse { throw IllegalStateException("Cannot verify managed child exit: ${it.message}", it) }
+        check(stopped) { "Managed child or session is still live" }
     }
 
     private fun recoveryChildIdentity(): ManagedChildIdentity? {
         if (Files.notExists(recoveryChild, NOFOLLOW_LINKS)) return null
         return runCatching { ManagedChildIdentity.parse(files.read(recoveryChild, MAX_RECORD).decodeToString()) }
-            .getOrElse { error("Previous managed generation did not stop cleanly") }
+            .getOrElse { throw IllegalStateException("Cannot read managed child identity", it) }
     }
 
     fun recordChild(child: Process) {

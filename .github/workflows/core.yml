@@ -235,10 +235,11 @@ jobs:
           )
           filters=()
           for case in "${cases[@]}"; do filters+=(--tests "*ManagedHostRecoveryTest.$case"); done
+          # A sibling Gradle test worker looks like a surviving child in this dedicated scope.
           sudo systemd-run --scope --quiet --unit="managed-recovery-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             sudo -H -u "$(id -un)" env "JAVA_HOME=$JAVA_HOME" "PATH=$PATH" \
             "GRADLE_USER_HOME=${GRADLE_USER_HOME:-$HOME/.gradle}" BAKEN_TEST_DEDICATED_SCOPE=1 \
-            "$PWD/gradlew" --no-daemon -Pkotlin.compiler.execution.strategy=in-process :sharedLogic:jvmTest \
+            "$PWD/gradlew" --no-daemon -PtestMaxParallelForks=1 -Pkotlin.compiler.execution.strategy=in-process :sharedLogic:jvmTest \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")" "${filters[@]}"
           python3 - "${cases[@]}" <<'PY'
           import sys

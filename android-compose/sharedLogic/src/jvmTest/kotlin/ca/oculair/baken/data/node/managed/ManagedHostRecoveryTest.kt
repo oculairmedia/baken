@@ -51,7 +51,7 @@ internal class ManagedHostRecoveryTest {
             withPeer("child") { child = ProcessHandle.of(it.toLong()).orElseThrow() }
             identity = ManagedChildIdentity.capture(checkNotNull(child).pid())
             assertTrue(checkNotNull(child).isAlive)
-            assertEquals(MANAGED_SCOPE_REQUIRED, assertFailsWith<IllegalStateException> { fixture.open(false) }.message)
+            assertScopeBlocker(assertFailsWith<IllegalStateException> { fixture.open(false) }.message)
         } finally {
             child?.destroyForcibly()
         }
@@ -108,9 +108,9 @@ internal class ManagedHostRecoveryTest {
         try {
             withPeer(stage) { result ->
                 survivor = ProcessHandle.of(result.substringBefore(' ').toLong()).orElseThrow()
-                if (stage == "seal-detached") assertEquals(MANAGED_SCOPE_REQUIRED, result.substringAfter(' '))
+                if (stage == "seal-detached") assertScopeBlocker(result.substringAfter(' '))
             }
-            assertEquals(MANAGED_SCOPE_REQUIRED, assertFailsWith<IllegalStateException> { withRecoveryProbe() }.message)
+            assertScopeBlocker(assertFailsWith<IllegalStateException> { withRecoveryProbe() }.message)
         } finally {
             val child = checkNotNull(survivor)
             val identity = ManagedChildIdentity.capture(child.pid())
@@ -126,13 +126,17 @@ internal class ManagedHostRecoveryTest {
         val detached = ProcessBuilder("/usr/bin/setsid", "/bin/sleep", "60").start()
         try {
             withPeer("stopping") {}
-            assertEquals(MANAGED_SCOPE_REQUIRED, assertFailsWith<IllegalStateException> {
+            assertScopeBlocker(assertFailsWith<IllegalStateException> {
                 withRecoveryProbe()
             }.message)
         } finally {
             detached.destroyForcibly()
             assertTrue(detached.waitFor(10, TimeUnit.SECONDS))
         }
+    }
+
+    private fun assertScopeBlocker(message: String?) {
+        assertTrue(message.orEmpty().startsWith("$MANAGED_SCOPE_REQUIRED: pid="), message)
     }
 
     private fun withRecoveryProbe() {
@@ -178,7 +182,7 @@ internal class ManagedHostRecoveryTest {
     }
 
     private fun assertRefused(fixture: RecoveryFixture) {
-        assertEquals("Previous managed generation did not stop cleanly", assertFailsWith<IllegalStateException> {
+        assertEquals("Managed store identity changed", assertFailsWith<IllegalStateException> {
             fixture.open(false).close()
         }.message)
     }

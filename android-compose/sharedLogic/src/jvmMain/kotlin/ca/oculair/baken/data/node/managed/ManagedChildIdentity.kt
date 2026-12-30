@@ -28,8 +28,9 @@ internal data class ManagedChildIdentity(
     fun verifyScope() {
         if (ManagedProc.bootId() == boot) {
             check(runCatching { ManagedProc.pidNamespace() == namespace }.getOrDefault(false)) { MANAGED_NAMESPACE_REQUIRED }
-            val clear = runCatching { ManagedProc.scopeIsClear(cgroup) }.getOrDefault(false)
-            check(clear) { MANAGED_SCOPE_REQUIRED }
+            val refusal = runCatching { ManagedProc.scopeRefusal(cgroup) }
+                .getOrElse { throw IllegalStateException("$MANAGED_SCOPE_REQUIRED: scan failed: ${it.message}", it) }
+            check(refusal == null) { "$MANAGED_SCOPE_REQUIRED: $refusal" }
         }
     }
 
