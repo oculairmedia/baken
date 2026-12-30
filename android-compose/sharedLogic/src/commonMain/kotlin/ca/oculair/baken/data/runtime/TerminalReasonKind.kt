@@ -50,7 +50,10 @@ private val TERMINAL_REASON_FAMILIES = listOf(
     // exhausted quota is often sent as a 429 too, and the fix is different (top up, not wait).
     ReasonFamily(
         "credit_limit",
-        anyOf = listOf("credit_limit", "credit limit", "insufficient credit", "insufficient_quota", "out of credits", "billing", "payment required"),
+        anyOf = listOf(
+            "credit_limit", "credit limit", "insufficient credit", "insufficient_quota",
+            "out of credits", "billing", "payment required",
+        ),
     ),
     ReasonFamily(
         "context_window_exceeded",
