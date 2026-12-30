@@ -190,6 +190,10 @@ private fun statusColor(status: NowActiveStatus): Color =
 
 @Composable
 private fun StatusDot(status: NowActiveStatus) {
+    if (!ca.oculair.baken.ui.theme.LocalDecorationActive.current || ca.oculair.baken.ui.theme.LocalReducedMotion.current) {
+        LettaStatusDot(if (status == NowActiveStatus.Error) LettaStatusTone.Error else LettaStatusTone.Running)
+        return
+    }
     val transition = rememberInfiniteTransition(label = "nowActiveDot")
     val alpha by transition.animateFloat(
         initialValue = 0.35f,

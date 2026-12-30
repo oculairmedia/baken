@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -114,7 +115,9 @@ internal fun DesktopJewelWindow(
                     androidx.compose.runtime.SideEffect {
                         ingress.clipboard = ca.oculair.baken.ui.clipboard.ClipboardTransfers.forWindow(windowClipboard)
                     }
+                    val active = visible && !nucleusWindow.minimizedFlow.collectAsState().value && nucleusWindow.focusFlow.collectAsState().value
                     CompositionLocalProvider(
+                        ca.oculair.baken.ui.theme.LocalDecorationActive provides active,
                         ca.oculair.baken.ui.text.LocalSelectionHandleScale provides TOUCH_HANDLE_SCALE,
                         androidx.compose.ui.platform.LocalTextToolbar provides touchToolbar,
                         ca.oculair.baken.ui.text.LocalQuoteSink provides quoteSink,

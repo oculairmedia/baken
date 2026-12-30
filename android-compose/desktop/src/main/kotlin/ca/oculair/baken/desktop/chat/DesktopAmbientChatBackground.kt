@@ -1,6 +1,7 @@
 package ca.oculair.baken.desktop.chat
 
 import ca.oculair.baken.util.attr
+import ca.oculair.baken.ui.theme.LocalDecorationActive
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOutCubic
@@ -115,7 +116,7 @@ internal fun DesktopAmbientChatBackground(
     // popping at a loop seam. Only ticks while the glow is visible.
     var phase by remember { mutableFloatStateOf(0f) }
     val visible = tint.alpha > HiddenAlpha
-    if (visible) {
+    if (visible && LocalDecorationActive.current && !ca.oculair.baken.ui.theme.LocalReducedMotion.current) {
         LaunchedEffect(Unit) {
             var last = 0L
             while (true) {

@@ -7731,6 +7731,8 @@ final val ca.oculair.baken.ui.theme/LocalAccessibilityPolicy // ca.oculair.baken
     final fun <get-LocalAccessibilityPolicy>(): androidx.compose.runtime/ProvidableCompositionLocal<ca.oculair.baken.ui.theme/AccessibilityPolicy> // ca.oculair.baken.ui.theme/LocalAccessibilityPolicy.<get-LocalAccessibilityPolicy>|<get-LocalAccessibilityPolicy>(){}[0]
 final val ca.oculair.baken.ui.theme/LocalCustomColors // ca.oculair.baken.ui.theme/LocalCustomColors|{}LocalCustomColors[0]
     final fun <get-LocalCustomColors>(): androidx.compose.runtime/ProvidableCompositionLocal<ca.oculair.baken.ui.theme.tokens/CustomColors> // ca.oculair.baken.ui.theme/LocalCustomColors.<get-LocalCustomColors>|<get-LocalCustomColors>(){}[0]
+final val ca.oculair.baken.ui.theme/LocalDecorationActive // ca.oculair.baken.ui.theme/LocalDecorationActive|{}LocalDecorationActive[0]
+    final fun <get-LocalDecorationActive>(): androidx.compose.runtime/ProvidableCompositionLocal<kotlin/Boolean> // ca.oculair.baken.ui.theme/LocalDecorationActive.<get-LocalDecorationActive>|<get-LocalDecorationActive>(){}[0]
 final val ca.oculair.baken.ui.theme/LocalHighContrast // ca.oculair.baken.ui.theme/LocalHighContrast|{}LocalHighContrast[0]
     final fun <get-LocalHighContrast>(): androidx.compose.runtime/ProvidableCompositionLocal<kotlin/Boolean> // ca.oculair.baken.ui.theme/LocalHighContrast.<get-LocalHighContrast>|<get-LocalHighContrast>(){}[0]
 final val ca.oculair.baken.ui.theme/LocalHighContrastPreference // ca.oculair.baken.ui.theme/LocalHighContrastPreference|{}LocalHighContrastPreference[0]

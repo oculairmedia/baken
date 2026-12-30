@@ -1,11 +1,9 @@
 package ca.oculair.baken.ui.chat.surface.timeline
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.withFrameMillis
+import ca.oculair.baken.ui.theme.LocalDecorationActive
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -93,19 +91,22 @@ internal fun ThinkingStatusText(
 }
 
 @Composable
-private fun rememberThinkingSweep(): () -> Float {
-    if (LocalReducedMotion.current) return { 0f }
-    val transition = rememberInfiniteTransition(label = "thinkingSweep")
-    val phase = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(THINKING_SWEEP_MILLIS, easing = LinearEasing), RepeatMode.Restart),
-        label = "thinkingSweepPhase",
-    )
-    return { phase.value }
+internal fun rememberThinkingSweep(): (() -> Float)? {
+    val elapsed = remember { mutableLongStateOf(0L) }
+    if (!LocalDecorationActive.current || LocalReducedMotion.current) return null
+    LaunchedEffect(Unit) {
+        var previous = withFrameMillis { it }
+        while (true) {
+            withFrameMillis { now ->
+                elapsed.longValue = (elapsed.longValue + now - previous) % THINKING_SWEEP_MILLIS
+                previous = now
+            }
+        }
+    }
+    return { elapsed.longValue.toFloat() / THINKING_SWEEP_MILLIS }
 }
 
-private fun Modifier.thinkingSweep(scheme: ColorScheme, phase: () -> Float): Modifier = this
+private fun Modifier.thinkingSweep(scheme: ColorScheme, phase: (() -> Float)?): Modifier = if (phase == null) this else this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithCache {
         val band = ChatTimelineDimens.thinkingSweepBand.toPx()

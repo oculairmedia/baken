@@ -333,7 +333,7 @@ private fun conversationIconColor(thinking: Boolean, selected: Boolean): Color =
  */
 @Composable
 private fun thinkingPulseAlpha(): Float {
-    if (LocalReducedMotion.current) return 1f
+    if (!ca.oculair.baken.ui.theme.LocalDecorationActive.current || LocalReducedMotion.current) return 1f
     val pulse by rememberInfiniteTransition(label = "convThinking").animateFloat(
         initialValue = PULSE_MIN_ALPHA,
         targetValue = 1f,
