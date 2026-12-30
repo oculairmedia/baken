@@ -19,6 +19,30 @@ import kotlinx.serialization.json.JsonArray
 
 class ManagedChatDispatcherTest {
     @Test
+    fun unknownDeliveryCannotFollowAnAgentHomeOrToAnotherEpoch() = runTest {
+        val rig = RoutingRig(backgroundScope)
+        rig.result = "lost"
+        val message = input("uncertain")
+        assertEquals("delivery unknown", rig.router.send(message)?.error)
+        rig.result = null
+        rig.epoch++
+        assertEquals("delivery unknown", rig.router.send(message)?.error)
+        rig.here = true
+        assertTrue(rig.router.handles(message))
+        assertEquals("delivery unknown", rig.router.send(message)?.error)
+        assertEquals(1, rig.sent.size)
+    }
+
+    @Test
+    fun pressureDoesNotForgetUnknownDelivery() = runTest {
+        val rig = RoutingRig(backgroundScope, capacity = 1)
+        rig.result = "lost"
+        rig.router.send(input("uncertain"))
+        rig.result = null
+        assertEquals("busy", rig.router.send(input("new"))?.error)
+    }
+
+    @Test
     fun localWaitingMoveAndUnplacedAgentKeepLegacyControls(): Unit = runTest {
         val rig = RoutingRig(backgroundScope)
         rig.here = true
@@ -106,6 +130,7 @@ private fun input(conversation: String, request: String = "request") = AppServer
 
 private class RoutingRig(scope: CoroutineScope, capacity: Int = 65_536) {
     private val id = "ab".repeat(32)
+    var epoch = 4uL
     var online = true
     var here = false
     var missing = false
@@ -134,7 +159,7 @@ private class RoutingRig(scope: CoroutineScope, capacity: Int = 65_536) {
     }
 
     private fun placement() = if (missing) null else PlacementStatus(
-        "agent", if (here) "local" else id, 4uL, id, if (moving) "moving" else "active", null,
+        "agent", if (here) "local" else id, epoch, id, if (moving) "moving" else "active", null,
         if (here) "active" else "not_holder", 0uL,
     )
 }

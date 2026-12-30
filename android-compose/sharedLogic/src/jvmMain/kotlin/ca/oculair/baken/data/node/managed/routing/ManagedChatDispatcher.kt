@@ -36,29 +36,34 @@ internal class ManagedChatDispatcher(
     }
 
     override suspend fun send(input: AppServerCommand.Input): TurnInputAcknowledgement? {
-        existing(input)?.takeUnless { it.replayable }?.let { return it.ack.await() }
+        val previous = existing(input)
+        previous?.takeUnless { it.replayable }?.let { return it.ack.await() }
         val agent = AgentId(input.runtime.agentId)
         val target = resolver.resolve(agent)
+        if (previous != null && previous.target != target) return previous.ack.await()
         if (target !is HolderRoute.Remote) return rejected(if (target == HolderRoute.Here) "moving; not sent" else target.reason())
         val request = input.holderRequest(target) ?: return rejected("not supported yet")
-        return once(request.id) { ack ->
+        return once(request.id, target) { ack ->
             val refusal = dispatch(
                 target.shell, request.copy(createdAtMillis = ack.created), { ack.complete(TurnInputAcknowledgement.Started) },
             ) {
                 resolver.resolve(request.agent) == target
             }
-            ack.complete(if (refusal == null) TurnInputAcknowledgement.Started else rejected(appReason(refusal)))
+            ack.complete(if (refusal == null) TurnInputAcknowledgement.Started else ack.refused(refusal))
         }
     }
 
-    private suspend fun once(id: RequestId, action: suspend (DispatchEntry) -> Unit): TurnInputAcknowledgement {
-        val entry = DispatchEntry()
+    private suspend fun once(
+        id: RequestId, target: HolderRoute.Remote, action: suspend (DispatchEntry) -> Unit,
+    ): TurnInputAcknowledgement {
+        val entry = DispatchEntry(target)
         val current = synchronized(requests) {
             val prior = requests[id]
             when {
-                prior != null && !prior.replayable -> prior
+                prior != null && !prior.canRetry(target) -> prior
                 prior == null && !makeRoom() -> return rejected("busy")
                 else -> entry.also {
+                    it.retry = prior != null
                     it.created = prior?.created ?: it.created
                     requests[id] = it
                 }
@@ -86,12 +91,16 @@ internal class ManagedChatDispatcher(
 
     private fun makeRoom(): Boolean {
         if (requests.size < capacity) return true
-        val oldest = requests.entries.firstOrNull { it.value.settled } ?: return false
+        val oldest = requests.entries.firstOrNull { it.value.settled && !it.value.replayable } ?: return false
         requests.remove(oldest.key)
         return true
     }
 
-    private class DispatchEntry {
+    private class DispatchEntry(val target: HolderRoute.Remote) {
+        var retry = false
+        fun canRetry(route: HolderRoute.Remote) = replayable && target == route
+        fun refused(reason: String) = rejected(if (retry) "delivery unknown" else appReason(reason))
+
         var created = System.currentTimeMillis()
         val ack = CompletableDeferred<TurnInputAcknowledgement>()
         @Volatile var settled = false
