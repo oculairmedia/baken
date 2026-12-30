@@ -98,7 +98,7 @@ internal class HostLifecycle(
         val agent = owner(conversation)
         return lock.withLock {
             val joined = install()
-            if (joined == true && !replay(conversation, viewer, agent)) {
+            if (joined == true && !viewerReplay.replay(conversation, viewer, agent)) {
                 // A null agent_id is an invalidation, never an upstream request or a guessed owner.
                 send(viewer, AppServerRuntimeScope(AppServerRuntimeScope.AGENT_FREE, conversation.value), UNKNOWN)
                 scope.launch {
@@ -110,18 +110,6 @@ internal class HostLifecycle(
             }
             joined
         }
-    }
-
-    private suspend fun replay(conversation: ConversationId, viewer: ViewerHandle, agent: String?): Boolean {
-        val key = agent?.let { AppServerRuntimeScope(it, conversation.value) }
-            ?: state.keys.singleOrNull { it.conversationId == conversation.value } ?: return false
-        if (key !in state && heldAway(key)) {
-            state[key] = playback.restore(key)?.running() ?: IDLE
-        }
-        val fields = state.getOrPut(key) { UNKNOWN }
-        send(viewer, key, fields)
-        if (fields == UNKNOWN) sync(key)
-        return true
     }
 
     suspend fun apply(
@@ -272,6 +260,8 @@ internal class HostLifecycle(
     private val send = { viewer: ViewerHandle, key: AppServerRuntimeScope, fields: JsonObject ->
         writes.lifecycleFrame(viewer, key, fields, delivery.takeUnless { viewer in recipients(key) })
     }
+
+    private val viewerReplay = ViewerLifecycleReplay(state, heldAway, playback, send, ::sync)
 
     private suspend fun publish(key: AppServerRuntimeScope, fields: JsonObject) {
         state[key] = fields
