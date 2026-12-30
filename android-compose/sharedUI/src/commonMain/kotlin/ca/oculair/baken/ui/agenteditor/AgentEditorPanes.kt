@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -100,7 +100,9 @@ private fun ToolsPane(inputs: AgentEditorPaneInputs, onClose: () -> Unit) {
         ),
         callbacks = PickerCallbacks(
             onQuery = { query = it },
-            onPick = { item -> inputs.actions.update { copy(toolIds = if (item.value in toolIds) toolIds - item.value else toolIds + item.value) } },
+            onPick = { item ->
+                inputs.actions.update { copy(toolIds = if (item.value in toolIds) toolIds - item.value else toolIds + item.value) }
+            },
             onDismiss = onClose,
         ),
         pane = PickerPane(title = "Tools", testTag = AgentEditorPageTags.TOOLS_PANE),

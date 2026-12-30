@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -101,7 +101,7 @@ internal fun ProviderManagementPane(
         val (connected, available) = visible.partition { it.section.isConnected }
         // The progress bar above shows the load, so the pull only asks for it.
         LettaRefreshable(refreshing = false, onRefresh = actions.onRefresh, modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
+            WheelColumn(
                 contentPadding = PaddingValues(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.sm),
                 verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
                 modifier = Modifier.fillMaxSize(),

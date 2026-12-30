@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +39,12 @@ internal fun CanvasHistoryDialog(
     onRestoreElement: (CanvasDeletedElement) -> Unit = {},
 ) {
     if (!state.show) return
-    val spec = LettaAlertSpec("Revision History", LettaPaneButtons(confirm = LettaPaneButton("Close", onDismiss)), kind = LettaPaneKind.Modal)
+    val spec = LettaAlertSpec(
+        "Revision History",
+        LettaPaneButtons(confirm = LettaPaneButton("Close",
+        onDismiss)),
+        kind = LettaPaneKind.Modal
+    )
     LettaAlertPane(spec, onDismiss) {
         CanvasHistoryContent(state.checkpoints, onRestore, state.deletedElements, onRestoreElement)
     }
@@ -55,7 +60,7 @@ private fun CanvasHistoryContent(
     if (checkpoints.isEmpty() && deletedElements.isEmpty()) {
         Text("No revision checkpoints recorded yet.", style = MaterialTheme.typography.bodyMedium)
     } else {
-        LazyColumn(
+        WheelColumn(
             modifier = Modifier.fillMaxWidth().height(HISTORY_LIST_HEIGHT),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         ) {

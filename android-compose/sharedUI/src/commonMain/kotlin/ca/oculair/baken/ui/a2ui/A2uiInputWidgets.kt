@@ -1,7 +1,7 @@
 package ca.oculair.baken.ui.a2ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
