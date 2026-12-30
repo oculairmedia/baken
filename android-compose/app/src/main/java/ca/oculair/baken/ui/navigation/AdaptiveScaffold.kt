@@ -111,13 +111,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     }
     launch.BindFocus(workspace, graph, source) { bindAndroidFocus(workspace, graph, source, port, drawerModel, config, it) }
     val sources = drawerModel.sources
-    val roster by androidx.compose.runtime.key(graph.id, bound) {
-        androidx.compose.runtime.produceState<HomeRoster>(HomeRoster.Pending) {
-            if (bound) {
-                homeRoster(graph.channelTransport.state, graph.agentRepository::refreshAgents).collect { value = it }
-            }
-        }
-    }
+    val roster by rememberHomeRoster(graph, bound)
     val shell = WorkspaceShell(
         roster = roster,
         config = config, workspace = workspace, port = port, drawerModel = drawerModel,

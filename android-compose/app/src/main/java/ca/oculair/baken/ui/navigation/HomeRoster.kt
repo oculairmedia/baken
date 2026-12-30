@@ -1,5 +1,9 @@
 package ca.oculair.baken.ui.navigation
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import ca.oculair.baken.data.session.SessionGraph
 import ca.oculair.baken.data.model.BackendConnectionStatus
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.model.backendConnectionStatus
@@ -35,6 +39,15 @@ internal fun homeRoster(states: Flow<ChannelTransportState>, read: suspend () ->
                 HomeRoster.Failed(failure)
             }
             emit(result)
+        }
+    }
+}
+
+@Composable
+internal fun rememberHomeRoster(graph: SessionGraph, bound: Boolean) = key(graph.id, bound) {
+    produceState<HomeRoster>(HomeRoster.Pending) {
+        if (bound) {
+            homeRoster(graph.channelTransport.state, graph.agentRepository::refreshAgents).collect { value = it }
         }
     }
 }
