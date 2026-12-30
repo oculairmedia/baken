@@ -37,6 +37,14 @@ class HolderDurabilityTest : FeedJournalTestBase() {
         assertEquals(after, before.page(feed, null, 100))
     }
 
+    @Test fun fullArchiveReportsCountSizeAndDirectory() {
+        val dir = directory()
+        val archive = ca.oculair.baken.data.node.joinwriter.turn.RejectedHistory(dir.resolve("records"), 0)
+        archive.damaged(byteArrayOf(1))
+        val message = checkNotNull(archive.blocked)
+        assertTrue(message.contains("1") && message.contains("4") && message.contains(dir.toString()))
+    }
+
     @Test fun noticeNamesTheDevice() {
         assertEquals("Part of the history is only on Desk.", HolderHistoryText(java.util.Locale.ENGLISH).text("notice", "Desk"))
         assertEquals("Une partie de la conversation reste sur Desk.", HolderHistoryText(java.util.Locale.FRENCH).text("notice", "Desk"))
