@@ -215,7 +215,7 @@ private fun DesktopWindowContent(
             LocalSecondaryWindowHost provides DesktopSecondaryWindows,
         ) {
             // Raise the OS keyboard when a Windows text session starts from touch.
-            ca.oculair.baken.ui.scroll.TouchpadHost(Platform.Current == Platform.Linux) { DesktopTouchKeyboardHost { content(mascots, graphTunings) } }
+            DesktopTouchKeyboardHost { content(mascots, graphTunings) }
         }
     }
 }

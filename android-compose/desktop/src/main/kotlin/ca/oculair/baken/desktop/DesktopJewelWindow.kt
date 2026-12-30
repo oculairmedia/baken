@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import dev.nucleusframework.core.runtime.Platform
 import dev.nucleusframework.window.tao.v2.WindowState
 import dev.nucleusframework.window.macOSLargeCornerRadius
 import dev.nucleusframework.window.newFullscreenControls
@@ -126,7 +127,10 @@ internal fun DesktopJewelWindow(
                             shouldStartDragAndDrop = { ingress.accepts() }, target = ingress.dropTarget,
                         )
                         // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
-                        Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
+                        // Inside the window: it draws a node, and the application's own composition takes none.
+                        ca.oculair.baken.ui.scroll.TouchpadHost(Platform.Current == Platform.Linux) {
+                            Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
+                        }
                         ca.oculair.baken.ui.text.TouchTextToolbarHost(touchToolbar, quoteSink)
                     }
                 }
