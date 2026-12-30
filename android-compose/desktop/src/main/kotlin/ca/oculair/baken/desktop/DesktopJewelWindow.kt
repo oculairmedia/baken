@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -38,7 +37,9 @@ import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceHeaderState
 import ca.oculair.baken.ui.shell.workspace.barHeight
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.rememberHostDark
+import ca.oculair.baken.ui.window.decorationActive
 import ca.oculair.baken.ui.window.rememberDesktopDecoratedWindowStyle
+import ca.oculair.baken.ui.window.useNativePopupLayers
 import dev.nucleusframework.application.DecoratedWindow
 import dev.nucleusframework.application.NucleusDecoratedWindowScope
 import dev.nucleusframework.darkmodedetector.isSystemInDarkMode
@@ -56,17 +57,8 @@ private const val TOUCH_HANDLE_SCALE = 2f
 /** Phone-narrow: below the wide breakpoint the shell folds into its compact layout, as on a phone. */
 private val MinimumWindowSize = DpSize(360.dp, 560.dp)
 
-// Nucleus 3.0.2 attaches native sheets to a roleless Wayland surface. Draw in the mapped parent instead.
-internal fun useNativePopupLayers(
-    os: String = System.getProperty("os.name"),
-    display: String? = System.getenv("WAYLAND_DISPLAY"),
-    backend: String? = System.getenv("GDK_BACKEND"),
-): Boolean = !os.equals("Linux", ignoreCase = true) || backend == "x11" ||
-    (display.isNullOrBlank() && backend != "wayland")
-
 /**
- * Native desktop frame with the shared header in Nucleus's title bar. Nucleus supplies window
- * controls, snapping and native dragging; Main binds close-to-tray through [onCloseRequest].
+ * Native desktop frame with the shared header in Nucleus's title bar; Main binds close-to-tray.
  * [header] isolates title-only updates. [DesktopImageIngressRouter] routes drops and pastes to the registered chat.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -182,14 +174,9 @@ private fun titleBarStyle(colorScheme: ColorScheme, tabbed: Boolean, height: Dp)
 )
 
 @Composable
-private fun NucleusDecoratedWindowScope.decorationActive(visible: Boolean): Boolean =
-    visible && !nucleusWindow.minimizedFlow.collectAsState().value && nucleusWindow.focusFlow.collectAsState().value
-
-/** Compose inside the window: the application composition accepts no nodes. */
-@Composable
 private fun DesktopWindowInput(dropZone: Modifier, content: @Composable () -> Unit) {
     ca.oculair.baken.ui.scroll.TouchpadHost(Platform.Current == Platform.Linux) {
-        // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
+        // Swallows a finger's mouse echo before a mouse handler sees it. Must compose inside the window.
         Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
     }
 }
