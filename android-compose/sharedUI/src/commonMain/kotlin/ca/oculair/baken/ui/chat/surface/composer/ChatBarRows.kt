@@ -123,8 +123,9 @@ private val BarSpacing = ChatBarSpacing(
     padding = TouchComposerDimens.barPadding,
 )
 
-/** Where the open bar's text starts: on the content line, and never nearer to the corner's curve than a gap. */
+/** Where the open bar's text starts: on the content line, and its letters never nearer to the corner's curve than a gap. */
 private fun textStart(): Dp {
+    // The letters of a line start about this far below the top of its box.
     val across = TouchComposerDimens.barPadding + LettaDimens.Space.sm
     return maxOf(TouchComposerDimens.contentLine, cornerInset(TouchComposerDimens.corner, across, gap = LettaDimens.Space.md))
 }
