@@ -43,16 +43,19 @@ class HolderDurabilityTest : FeedJournalTestBase() {
     }
 
     @Test fun replaySeeds() {
+        val traces = mutableSetOf<List<Int>>()
         for (seed in 0 until 200) {
             try {
-                exercise(seed)
+                traces.add(exercise(seed))
             } catch (failure: Throwable) {
                 throw AssertionError("seed=$seed", failure)
             }
         }
+        println("Distinct holder sequences: ${traces.size}")
+        assertEquals(200, traces.size)
     }
 
-    private fun exercise(seed: Int) {
+    private fun exercise(seed: Int): List<Int> {
         val random = kotlin.random.Random(seed)
         val root = directory()
         val path = root.resolve("records")
@@ -65,6 +68,8 @@ class HolderDurabilityTest : FeedJournalTestBase() {
         if (random.nextBoolean()) blocked(path, 1) { source.acknowledged(key, 1) }
         if (reason == RecordRefusal.BAD_DELTA) source.quarantine(key, 1)
         else repeat(3) { DiskHolderRecords(path).retryOrRefuse(key) }
+        val trace = List(20) { random.nextInt(4) }
+        simulateServer(root, trace)
         val recovered = DiskHolderRecords(path)
         recovered.pendingKeys()
         val archived = recovered.archive.list().flatMap { recovered.archive.read(it) }
@@ -79,6 +84,29 @@ class HolderDurabilityTest : FeedJournalTestBase() {
             recovered.confirmed(key, 2)
             assertTrue(DiskHolderRecords(path).pendingKeys().isEmpty())
         }
+        return trace
+    }
+
+    private fun simulateServer(root: Path, events: List<Int>) {
+        val executed = mutableSetOf<HolderRoute.Remote>()
+        var server = DispatchLedger(root)
+        fun resend(route: HolderRoute.Remote) {
+            if (server.isSpent(id) || server.pending(id)?.target() != route) return
+            val journal = ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnJournal(root, { 10L })
+            if (journal.reserve(id, 10) == null) assertTrue(executed.add(route))
+        }
+        resend(target)
+        server = DispatchLedger(root)
+        resend(target)
+        events.forEach { event ->
+            when (event) {
+                0 -> server = DispatchLedger(root)
+                1 -> resend(target.copy(epoch = 2u))
+                2 -> resend(target)
+                else -> server.expire(100)
+            }
+        }
+        assertEquals(setOf(target), executed)
     }
 
     @Test fun unavailableDestinationsNeverAuthorizeLoss() {
