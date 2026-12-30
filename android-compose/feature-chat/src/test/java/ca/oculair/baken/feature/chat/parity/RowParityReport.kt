@@ -95,9 +95,12 @@ internal object RowParityReport {
     private fun cells(result: ParityResult?): String {
         val pct = result?.diffPercent?.let { String.format(Locale.US, "%.2f", it) } ?: NOT_AVAILABLE
         val heights = result?.heights() ?: NOT_AVAILABLE
-        val status = if (result == null || result.diffPercent == null || result.exceedsLimit) " **FAIL**" else ""
+        val status = if (result.passes()) "" else " **FAIL**"
         return " $pct$status | $heights |"
     }
+
+    /** A row that was not compared does not pass. */
+    private fun ParityResult?.passes(): Boolean = this?.diffPercent != null && !exceedsLimit
 
     private fun ParityResult.heights(): String? {
         val golden = goldenHeightDp ?: return null
