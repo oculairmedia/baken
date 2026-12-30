@@ -53,7 +53,13 @@ internal class RejectedHistory(private val file: Path, private val limit: Long =
         return store(text, rows.size)
     }
 
-    fun damaged(bytes: ByteArray) = store(java.util.Base64.getEncoder().encodeToString(bytes), 1, ".base64")
+    fun damaged(bytes: ByteArray): String? = try {
+        store(java.util.Base64.getEncoder().encodeToString(bytes), 1, ".base64")
+    } catch (_: java.io.IOException) {
+        ca.oculair.baken.util.Telemetry.event("HolderRecords", "archive.deferred", level = ca.oculair.baken.util.Telemetry.Level.WARN)
+        blocked = HolderHistoryText().text("retry")
+        null
+    }
 
     private fun store(text: String, count: Int, suffix: String = ""): String? {
         val bytes = text.encodeToByteArray()
@@ -67,8 +73,8 @@ internal class RejectedHistory(private val file: Path, private val limit: Long =
                 return null
             }
             AtomicJsonFile.write(path, text, requireAtomic = true)
-        } else {
-            check(Files.readString(path) == text)
+        } else if (Files.readString(path) != text) {
+            throw java.io.IOException("Archive content mismatch")
         }
         blocked = null
         return id

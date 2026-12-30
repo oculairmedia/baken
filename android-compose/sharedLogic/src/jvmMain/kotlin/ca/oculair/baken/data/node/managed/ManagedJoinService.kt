@@ -40,7 +40,7 @@ internal class ManagedJoinService(
 
     @Volatile private var recordReceiver: ManagedHolderRecords? = null
 
-    val holderTurns = HolderTurns()
+    val holderTurns = HolderTurns(placements = placements)
     val handlers = listOf(joinHandler(carrier, DEVICE_JOIN), joinHandler(carrier, DEVICE_RESUME),
         carrier.holderHandler({ authorizes(HOLDER_TURNS, it) }, ::serveHolder))
 
@@ -63,8 +63,6 @@ internal class ManagedJoinService(
         ca.oculair.baken.data.controller.node.iroh.RemoteInputDispatcher {
         val resolver = holderResolver(core, { host }, { holderTurns })
         return ManagedChatDispatcher(scope + lifetime, resolver, root = root) { peer, request, accepted, current ->
-            val key = ca.oculair.baken.data.node.carrier.turn.HolderRecordKey(request.agent, request.conversation, request.epoch)
-            placements.remember(peer, key)
             (holderTurns.ask(peer, request, accepted, current) as? HolderTurnResult.Refused)?.reason
         }
     }

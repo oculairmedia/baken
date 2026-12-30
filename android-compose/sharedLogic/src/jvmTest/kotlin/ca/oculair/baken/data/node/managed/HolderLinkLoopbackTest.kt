@@ -46,7 +46,7 @@ internal class HolderLinkLoopbackTest {
         val owner = DevicePins(nodeIdOfSecretKey(shell), nodeIdOfSecretKey(key))
         var head = genesis.opId
         val host = GenerationHost(root, owner, genesis, { key }, { 0L }, { head }) { _, op -> head = op.opId }
-        val service = ManagedJoinService(this, deviceCarrier).also { it.start(host) }
+        val service = ManagedJoinService(this, deviceCarrier, root.toPath()).also { it.start(host) }
         try {
             val device = JoiningDevice.create(root.resolve("desktop").apply { mkdir() }, owner, genesis.opId)
             val peer = TransportPeerId(device.pins.shell)
@@ -82,6 +82,9 @@ internal class HolderLinkLoopbackTest {
                         result = service.holderTurns.ask(peer.value, request)
                     }
                     assertEquals(HolderTurnResult.Answer("hello world"), result)
+                    val grant = ca.oculair.baken.data.node.managed.turn.NoticePlacements(root.toPath())
+                    val scope = ca.oculair.baken.data.node.carrier.turn.HolderRecordKey(request.agent, request.conversation, request.epoch)
+                    assertTrue(grant.has(peer.value, scope))
                     assertEquals(listOf("$deviceLabel path=direct (messages)", "ok"),
                         control.answer("status").lines().drop(1))
                 }

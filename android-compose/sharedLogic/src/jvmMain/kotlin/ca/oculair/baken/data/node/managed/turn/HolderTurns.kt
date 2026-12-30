@@ -15,7 +15,9 @@ internal sealed interface HolderTurnResult {
     data class Refused(val reason: String) : HolderTurnResult
 }
 
-internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
+internal class HolderTurns(
+    private val timeoutMillis: Long = 120_000, private val placements: NoticePlacements = NoticePlacements(null),
+) {
     private class Channel(val link: HolderLink) {
         val turn = Mutex()
     }
@@ -64,6 +66,8 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
         return try {
             link.turn { stream ->
                 if (!current()) return@turn refused("moving; not sent")
+                val key = ca.oculair.baken.data.node.carrier.turn.HolderRecordKey(request.agent, request.conversation, request.epoch)
+                placements.remember(link.peer, key)
                 sending = true
                 stream.writeHolderFrame(request)
                 stream.finish()
@@ -79,7 +83,8 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
         } catch (failure: DeviceJoinWireFailure) {
             if (request.clientMessageId == null) link.close()
             if (failure.oversized || failure.malformed) refused("invalid holder answer") else lost(sending)
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            java.util.logging.Logger.getLogger("HolderTurns").warning("Exchange failed: ${failure.javaClass.simpleName}")
             if (request.clientMessageId == null) link.close()
             lost(sending)
         }

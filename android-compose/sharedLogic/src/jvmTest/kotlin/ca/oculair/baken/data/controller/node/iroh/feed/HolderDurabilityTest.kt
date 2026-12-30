@@ -24,6 +24,17 @@ class HolderDurabilityTest : FeedJournalTestBase() {
     private val id = RequestId("message")
     private val target = HolderRoute.Remote("shell", 1u, CoreNodeId("ab".repeat(32)))
 
+    @Test fun defaultAliasesShareTheOriginalNotice() {
+        val store = start(directory())
+        val alias = key.copy(conversation = ConversationId("conv-default-agent"))
+        val canonical = key.copy(conversation = ConversationId("default"))
+        val feed = JournalKey.of(key.agent, canonical.conversation)
+        assertTrue(store.holderRecordSink.notice(alias, "peer", "Desk"))
+        val page = store.page(feed, null, 100)
+        assertTrue(store.holderRecordSink.notice(canonical, "peer", "Desk"))
+        assertEquals(page, store.page(feed, null, 100))
+    }
+
     @Test fun oneNoticePerPeerInExistingConversation() {
         val root = directory()
         val before = start(root)
