@@ -13,7 +13,7 @@ import ca.oculair.baken.ui.components.foundation.lettaClickable
 import ca.oculair.baken.ui.components.items
 import ca.oculair.baken.data.objectverbs.ObjectRef
 
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

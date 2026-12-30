@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.components.list
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.scrollBy
@@ -79,6 +80,7 @@ internal fun <T> RosterList(
     val roster = RosterScope(RosterLayouts(base, layout), spec, state, RosterFocus(focused, drag, gap))
     RevealCursor(state.cursor, layout, listState)
     LazyColumn(
+        flingBehavior = rememberListFling(),
         state = listState,
         modifier = modifier
             .onFocusChanged { focused = it.hasFocus }

@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.canvas
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +57,7 @@ private fun CanvasHistoryContent(
         Text("No revision checkpoints recorded yet.", style = MaterialTheme.typography.bodyMedium)
     } else {
         LazyColumn(
+            flingBehavior = rememberListFling(),
             modifier = Modifier.fillMaxWidth().height(HISTORY_LIST_HEIGHT),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         ) {
