@@ -45,6 +45,8 @@ import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -439,15 +441,15 @@ private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost) {
 private fun CompactBody(frame: WorkspaceFrame, inspectors: InspectorHost, floating: FloatingChrome?) {
     val drawer = frame.drawer
     val slots = frame.host.slots
-    // Keep the host as the sole owner. Only a gesture or scrim request may change it from here;
-    // a delayed observation of an animation target must not reopen the drawer after a pick.
-    val drawerState = remember(drawer) {
-        DrawerState(DrawerValue.Closed) { requested ->
-            drawer.open = requested == DrawerValue.Open
-            true
-        }
+    val drawerState = remember(drawer) { DrawerState(DrawerValue.Closed) }
+    val requested = drawer.open
+    LaunchedEffect(drawer, requested) {
+        if (requested) drawerState.open() else drawerState.close()
+        // Material also confirms programmatic animations, including intermediate anchors.
+        // Only observe a subsequent settled gesture/scrim change, never the animation we drove.
+        val settled = snapshotFlow { drawerState.isOpen }.first { it != requested }
+        if (drawer.open == requested) drawer.open = settled
     }
-    LaunchedEffect(drawer, drawer.open) { if (drawer.open) drawerState.open() else drawerState.close() }
     // Under the open drawer's scrim nothing in the page can be pressed: a snackbar slot there stands
     // down and the window draws the notice (and its Undo) over the drawer.
     val covered = remember(drawerState) {

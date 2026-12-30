@@ -120,6 +120,20 @@ class RailChatBackTest {
     }
 
     @Test
+    fun aRailPickWhileOpeningCannotBeUndoneByAnimation() {
+        compose.setContent { Workspace() }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { drawer.open = true }
+        repeat(10) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithTag(ShellAgentRailTags.orb(AGENT_NAME)).performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(Seen.Chat, seen())
+        assertFalse("the opening animation must not undo a pick", drawer.open)
+    }
+
+    @Test
     fun oneBackFromARailOpenedChatLandsOnHomeWithoutPassingTheCanvas() {
         openChatFromTheRail()
         assertEquals(Seen.Chat, seen())
