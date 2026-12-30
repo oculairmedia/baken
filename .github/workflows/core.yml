@@ -186,6 +186,24 @@ jobs:
           ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' --tests '*BakenCoreFailoverTest' \
             --tests '*ManagedHostAdmissionTest' --tests '*ManagedJoinMembershipTest' --tests '*ManagedHostRecoveryTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
+      - name: Move an agent from a phone and back (none may be skipped)
+        shell: bash
+        working-directory: android-compose
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
+        run: |
+          ./gradlew :sharedLogic:jvmTest --tests '*PhoneTransferEndToEndTest' "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          report = Path("sharedLogic/build/test-results/jvmTest").glob("*PhoneTransferEndToEndTest.xml")
+          cases = [case for file in report for case in ElementTree.parse(file).getroot().iter("testcase")]
+          bad = [case.get("name") for case in cases if any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))]
+          print(f"{len(cases)} phone cases, {len(bad)} skipped or failed")
+          if len(cases) != 20 or bad:
+              raise SystemExit(f"expected 20 passing phone cases: {bad}")
+          PY
       - name: Run managed host recovery in a dedicated cgroup v2 scope
         shell: bash
         working-directory: android-compose

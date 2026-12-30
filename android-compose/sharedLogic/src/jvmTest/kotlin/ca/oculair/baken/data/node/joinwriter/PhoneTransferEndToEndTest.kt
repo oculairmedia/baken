@@ -33,6 +33,8 @@ import java.io.File
 import java.nio.file.Path
 import java.nio.file.Files
 import java.security.SecureRandom
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.RepeatedTest
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -66,6 +68,10 @@ import org.junit.jupiter.api.io.TempDir
 class PhoneTransferEndToEndTest {
     @TempDir
     lateinit var directory: Path
+
+    /** GitHub's "core-ffi library" job has the library and fails when one of these is skipped there. */
+    @BeforeEach
+    fun needsCore() = assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run this")
 
     @RepeatedTest(5)
     fun phoneTransfersChatAndHistory() = pickerScenario(Scenario.ROUND_TRIP)
