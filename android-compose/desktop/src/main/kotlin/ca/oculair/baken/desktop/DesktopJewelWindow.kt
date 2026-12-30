@@ -85,7 +85,7 @@ internal fun DesktopJewelWindow(
                     icon = windowIcon,
                     minSize = MinimumWindowSize,
                     visible = visible,
-                    nativePopupLayers = true,
+                    nativePopupLayers = remember { useNativePopupLayers() },
                     onPreviewKeyEvent = ingress::onPreviewKeyEvent,
                     nativeContextMenu = true,
                 ) {
