@@ -222,10 +222,8 @@ object ChatSessionReducer {
     ): ChatSessionState {
         if (!state.canSelect(conversationId)) return state
         val transition = SelectionTransition.create(state, remoteBacked, hasSnapshot)
-        return state.copy(
-            selectedConversationId = conversationId,
+        return state.parked.switch(state, conversationId).copy(
             conversations = state.conversations.clearUnreadFor(conversationId),
-            composer = ChatComposerState(),
             isLoading = remoteBacked,
             connectionState = transition.connectionState,
             snapshotAvailability = transition.snapshotAvailability,
@@ -360,8 +358,7 @@ object ChatSessionReducer {
         errorMessage: String,
         statusMessage: String = "Send failed",
     ): ChatSessionState =
-        state.copy(
-            composer = ChatComposerPolicy.restoreAfterSendFailure(text, attachments),
+        state.parked.recover(state, state.selectedConversationId, ChatComposerPolicy.restoreAfterSendFailure(text, attachments)).copy(
             isSending = false,
             connectionState = ChatConnectionState.SendFailed,
             statusMessage = statusMessage,

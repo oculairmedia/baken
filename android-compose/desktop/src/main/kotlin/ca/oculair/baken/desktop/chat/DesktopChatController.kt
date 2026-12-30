@@ -299,7 +299,12 @@ class DesktopChatController(
         _thinkingConversationId.compareAndSet(attempt.conversationId, null)
         runPhases.publish(attempt.conversationId, RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Failed, errorMessage))
         _state.update {
-            val failed = ChatSessionReducer.sendFailed(it.runtimeState, attempt.text, attempt.attachments, errorMessage)
+            val failed = if (attempt.conversationId == it.selectedConversationId) {
+                ChatSessionReducer.sendFailed(it.runtimeState, attempt.text, attempt.attachments, errorMessage)
+            } else {
+                val draft = ChatComposerPolicy.restoreAfterSendFailure(attempt.text, attempt.attachments)
+                it.parked.recover(it.runtimeState, attempt.conversationId, draft)
+            }
             it.withRuntimeState(failed)
         }
     }
@@ -503,8 +508,12 @@ class DesktopChatController(
         selectJob?.cancel()
         resetTimelineBinding()
         _canonicalPresentation.value = null
-        _state.update { it.copy(selectedConversationId = target?.value, selectionGeneration = it.selectionGeneration + 1,
-            isLoading = false, isSending = false, errorMessage = null, composerText = "", pendingImageAttachments = emptyList()) }
+        _state.update {
+            it.withRuntimeState(it.parked.switch(it.runtimeState, target?.value)).copy(
+                selectionGeneration = it.selectionGeneration + 1, isLoading = false, isSending = false,
+                errorMessage = null, composerErrorMessage = null,
+            )
+        }
     }
 
     fun deleteConversation(conversationId: String) {

@@ -13,6 +13,7 @@ import ca.oculair.baken.data.chat.runtime.ChatConversationSummary
 import ca.oculair.baken.data.chat.runtime.ChatScreenStatus
 import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
 import ca.oculair.baken.data.chat.runtime.ChatSessionState
+import ca.oculair.baken.data.chat.runtime.SessionDrafts
 import ca.oculair.baken.data.chat.runtime.chatScreenStatusOf
 import ca.oculair.baken.data.chat.runtime.groupConversationsByAgentName
 import ca.oculair.baken.data.model.AgentId
@@ -47,6 +48,7 @@ data class DesktopChatSurfaceState(
     val backendLabel: String,
     val sessionGraphId: Long,
     val selectionGeneration: Long = 0L,
+    val parked: SessionDrafts = SessionDrafts(),
     val composerModelLabel: String = "Auto",
 ) {
     val composer: ChatComposerState
@@ -67,6 +69,7 @@ data class DesktopChatSurfaceState(
             isSending = isSending,
             statusMessage = statusMessage,
             errorMessage = errorMessage,
+            parked = parked,
             selectionGeneration = selectionGeneration,
         )
 
@@ -160,6 +163,7 @@ fun DesktopChatSurfaceState.withRuntimeState(runtimeState: ChatSessionState): De
         connectionState = runtimeState.connectionState,
         statusMessage = runtimeState.statusMessage,
         errorMessage = runtimeState.errorMessage,
+        parked = runtimeState.parked,
         selectionGeneration = runtimeState.selectionGeneration,
     )
 

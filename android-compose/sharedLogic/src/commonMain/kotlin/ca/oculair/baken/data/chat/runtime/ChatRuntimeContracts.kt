@@ -196,6 +196,7 @@ data class ChatSessionState(
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     val selectionGeneration: Long = 0L,
+    val parked: SessionDrafts = SessionDrafts(),
 ) {
     val selectedMessages: List<UiMessage>
         get() = selectedConversationId?.let { messagesByConversationId[it] }.orEmpty()
