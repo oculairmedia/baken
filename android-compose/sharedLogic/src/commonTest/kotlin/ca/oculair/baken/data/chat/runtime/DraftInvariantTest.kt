@@ -103,4 +103,36 @@ class DraftInvariantTest {
         assertEquals(state.inFlight.keys.any { it.origin == state.draftKey }, state.isSending)
         assertEquals(!state.isSending, ChatSessionReducer.canSend(state.copy(connectionState = ChatConnectionState.Live)))
     }
+
+    private enum class Event { Append, Enqueue, Finish, Refuse, Cancel, Close }
+
+    @Test
+    fun allBoundedSendHistories() {
+        val draft = ChatComposerState("mine", listOf(image), appContext = "selected")
+        val id = SendId(state.draftKey, draft)
+        for (route in listOf("timeline", "web", "canonical", "remote")) {
+            fun visit(current: ChatSessionState, owner: String, depth: Int) {
+                assertEquals(if (owner == "field") draft else ChatComposerState(), current.composer)
+                assertEquals(owner == "reserved" || owner == "visible", id in current.inFlight)
+                assertEquals(emptyMap(), current.parked)
+                if (depth == 0) return
+                for (event in Event.entries) {
+                    if (event == Event.Enqueue && route != "canonical") continue
+                    val next = when (event) {
+                        Event.Append, Event.Enqueue -> id.handOver(current)
+                        Event.Close -> current.forgetDrafts()
+                        else -> id.settle(current)
+                    }
+                    val expectedOwner = when {
+                        event == Event.Close -> "closed"
+                        owner == "reserved" -> if (event == Event.Append || event == Event.Enqueue) "visible" else "field"
+                        owner == "visible" && event !in listOf(Event.Append, Event.Enqueue) -> "row"
+                        else -> owner
+                    }
+                    visit(next, expectedOwner, depth - 1)
+                }
+            }
+            visit(id.reserve(state), "reserved", 5)
+        }
+    }
 }
