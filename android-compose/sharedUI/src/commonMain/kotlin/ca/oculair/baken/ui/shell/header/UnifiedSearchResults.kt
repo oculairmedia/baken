@@ -13,11 +13,17 @@ import ca.oculair.baken.data.home.conversationRecency
 import ca.oculair.baken.data.search.ConversationMessageIndex
 import ca.oculair.baken.data.search.ConversationMessageReader
 import ca.oculair.baken.data.search.IndexedConversation
-import ca.oculair.baken.data.search.MessageSearchHit
+import ca.oculair.baken.data.search.RecentResult
 import ca.oculair.baken.data.search.MessageSearchQuery
 import ca.oculair.baken.data.search.MessageSearchSource
 import ca.oculair.baken.ui.search.LettaSearchSection
-import ca.oculair.baken.ui.search.LettaSearchRow
+import org.jetbrains.compose.resources.stringResource
+import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.search_pending
+import ca.oculair.baken.sharedui.resources.search_partial
+import ca.oculair.baken.sharedui.resources.search_offline
+import ca.oculair.baken.sharedui.resources.search_unavailable
+import ca.oculair.baken.sharedui.resources.search_incomplete
 import ca.oculair.baken.data.model.AgentId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -34,25 +40,43 @@ internal fun rememberUnifiedSearchSections(query: UnifiedSearchQuery, sources: U
 
 /** The unified search's [sections], and whether the message search is still running for the query. */
 @Immutable
-internal class UnifiedSearchResults(val sections: List<LettaSearchSection>, val searchingMessages: Boolean)
+internal class UnifiedSearchResults(val sections: List<LettaSearchSection>, val searchingMessages: Boolean, val status: String?)
 
 /** [rememberUnifiedSearchSections], with whether the message search has yet to answer for the query. */
 @Composable
 internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSearchSources): UnifiedSearchResults {
-    val preparationError = rememberConversationPreparation(query, sources)
-    val messageSearch = sources.messageSearch
-    val messageQuery = messageQueryFor(query, sources).takeIf { messageSearch != null }
-    var hits by remember { mutableStateOf(MessageHits.None) }
-    LaunchedEffect(messageSearch, messageQuery) {
-        val asked = messageQuery ?: return@LaunchedEffect
+    val incomplete = rememberConversationPreparation(query, sources) != null
+    val source = sources.messageSearch
+    val asked = messageQueryFor(query, sources)
+    // Each generation owns its state cell. Even a non-cooperative old A cannot publish into a new A.
+    var answer by remember(query, source, asked) { mutableStateOf<RecentResult?>(null) }
+    LaunchedEffect(query, source, asked) {
+        if (source == null || asked == null) return@LaunchedEffect
         delay(MESSAGE_SEARCH_DEBOUNCE_MILLIS)
-        hits = MessageHits(asked, searchOrEmpty(messageSearch, asked))
+        answer = readMessages(source, asked)
     }
-    val current = hits.takeIf { it.query == messageQuery }?.hits.orEmpty()
-    val sections = remember(query, sources, current) { UnifiedShellSearch.sections(query, sources, current) }
-    val searching = messageQuery != null && hits.query != messageQuery
-    val shown = withPreparationWarning(sections, preparationError)
-    return remember(shown, searching) { UnifiedSearchResults(shown, searching) }
+    val metadata = remember(query, sources) { UnifiedShellSearch.sections(query, sources) }
+    val sections = remember(metadata, answer, sources, query) {
+        val messages = query.copy(scopeId = UnifiedSearchKind.Messages.id)
+        metadata + UnifiedShellSearch.sections(messages, sources, answer?.hits.orEmpty())
+    }
+    val pending = asked != null && source != null && answer == null
+    val status = searchStatus(incomplete, asked != null, source, answer)
+    return UnifiedSearchResults(sections, pending, status)
+}
+
+@Composable
+private fun searchStatus(incomplete: Boolean, requested: Boolean, source: MessageSearchSource?, answer: RecentResult?): String? {
+    val preparation = if (incomplete) stringResource(Res.string.search_incomplete) else null
+    val messages = when {
+        !requested -> null
+        source == null -> stringResource(Res.string.search_offline)
+        answer == null -> stringResource(Res.string.search_pending)
+        answer.unavailable -> stringResource(Res.string.search_unavailable)
+        answer.failedReads > 0 -> stringResource(Res.string.search_partial)
+        else -> null
+    }
+    return listOfNotNull(preparation, messages).joinToString("\n").ifEmpty { null }
 }
 
 @Composable
@@ -91,12 +115,6 @@ private suspend fun prepareWithRetry(
     } while (incomplete())
 }
 
-private fun withPreparationWarning(sections: List<LettaSearchSection>, failure: String?): List<LettaSearchSection> {
-    if (failure == null) return sections
-    val warning = LettaSearchRow("conversation-preparation-status", "Some conversations could not be searched", "$failure. Retrying...")
-    return sections + LettaSearchSection("Conversation search incomplete", listOf(warning))
-}
-
 /**
  * A host-side message index (a [ConversationMessageIndex]) over [conversations], for a backend with no
  * message search of its own (the App Server): it reads the newest conversations through [reader],
@@ -126,18 +144,10 @@ internal fun messageQueryFor(query: UnifiedSearchQuery, sources: UnifiedSearchSo
     )
 }
 
-private suspend fun searchOrEmpty(source: MessageSearchSource?, query: MessageSearchQuery): List<MessageSearchHit> {
-    source ?: return emptyList()
+private suspend fun readMessages(source: MessageSearchSource, query: MessageSearchQuery): RecentResult {
     val result = runCatching { source.search(query) }
     (result.exceptionOrNull() as? CancellationException)?.let { throw it }
-    return result.getOrDefault(emptyList())
-}
-
-/** The hits of one message query, so a stale answer never shows under a newer query. */
-private class MessageHits(val query: MessageSearchQuery?, val hits: List<MessageSearchHit>) {
-    companion object {
-        val None = MessageHits(null, emptyList())
-    }
+    return result.getOrDefault(RecentResult(failedReads = 1, attemptedReads = 1))
 }
 
 private const val MESSAGE_SEARCH_DEBOUNCE_MILLIS = 200L

@@ -18,6 +18,7 @@ import ca.oculair.baken.data.chat.runtime.ChatConversationSummary
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.search.MessageSearchCapabilities
+import ca.oculair.baken.data.search.RecentResult
 import ca.oculair.baken.data.search.MessageSearchHit
 import ca.oculair.baken.data.search.MessageSearchQuery
 import ca.oculair.baken.data.search.MessageSearchSource
@@ -77,8 +78,8 @@ class CommandPalettePaneTest {
         val search = object : MessageSearchSource {
             override val capabilities = MessageSearchCapabilities.LOCAL
 
-            override suspend fun search(query: MessageSearchQuery): List<MessageSearchHit> =
-                listOf(MessageSearchHit("c1", "a1", "m1", "Ask Emmanuel about the ${query.text} release"))
+            override suspend fun search(query: MessageSearchQuery): RecentResult =
+                RecentResult(listOf(MessageSearchHit("c1", "a1", "m1", "Ask Emmanuel about the ${query.text} release")))
                     .takeIf { query.text == "emmanuel" }
                     .orEmpty()
         }

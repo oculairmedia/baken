@@ -78,7 +78,7 @@ internal fun rememberPaletteSections(
 
 /** The palette's [sections], and whether message text is still being searched for the query. */
 @Immutable
-internal class PaletteResults(val sections: List<PickerSection<LettaSearchRow>>, val searchingMessages: Boolean)
+internal class PaletteResults(val sections: List<PickerSection<LettaSearchRow>>, val searchingMessages: Boolean, val status: String?)
 
 /** [rememberPaletteSections], with whether the message search has yet to answer. */
 @Composable
@@ -91,7 +91,7 @@ internal fun rememberPaletteResults(
     val asked = UnifiedSearchQuery(query, filterToAgent = false, surface = UnifiedSearchSurface.Palette, message = message)
     val unified = rememberUnifiedSearch(asked, sources)
     val sections = remember(unified.sections, recent, sources) { paletteSections(unified.sections, recent, sources) }
-    return remember(sections, unified.searchingMessages) { PaletteResults(sections, unified.searchingMessages) }
+    return PaletteResults(sections, unified.searchingMessages, unified.status)
 }
 
 /** [sections] as picker sections; with [recent] the first agents also head the list while nothing is typed. */
@@ -147,7 +147,7 @@ internal fun CommandPalettePane(sources: UnifiedSearchSources, onOpen: (UnifiedS
             filterLocally = false,
             search = PickerSearch(COMMAND_PALETTE_PLACEHOLDER),
             load = if (results.searchingMessages) PickerLoad.Loading else PickerLoad.Ready,
-            empty = paletteEmpty(query, results.searchingMessages),
+            empty = results.status?.let { PickerEmpty(it) } ?: paletteEmpty(query, results.searchingMessages),
             tags = PaletteTags,
         ),
         callbacks = PickerCallbacks(
@@ -163,7 +163,7 @@ internal fun CommandPalettePane(sources: UnifiedSearchSources, onOpen: (UnifiedS
             leading = { PaletteRowLeading(it.value) },
             header = {
                 LettaSearchChipRows(chips)
-                if (results.searchingMessages && results.sections.isNotEmpty()) PaletteSearching()
+                if (results.sections.isNotEmpty()) results.status?.let { PaletteSearching(it) }
             },
             footer = if (pointer) ({ PaletteKeys() }) else null,
         ),
@@ -184,9 +184,9 @@ private fun paletteNoMatch(query: String): String = "No matches for “${query.t
  * own busy bar (its loading state) shows the progress; with nothing else matched, the empty state says it.
  */
 @Composable
-private fun PaletteSearching() {
+private fun PaletteSearching(status: String) {
     LettaEmptyHint(
-        PALETTE_SEARCHING,
+        status,
         Modifier
             .padding(horizontal = LettaDimens.Space.lg)
             .semantics { liveRegion = LiveRegionMode.Polite }

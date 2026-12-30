@@ -123,7 +123,7 @@ class ConversationManagement(
 
     /** A conversation's newest messages, newest first, for the unified search's message index. */
     val messageReader = ConversationMessageReader { conversationId, limit ->
-        val gateway = host.gateway.takeUnless { host.isClosed } ?: return@ConversationMessageReader emptyList()
+        val gateway = host.gateway.takeUnless { host.isClosed } ?: error("Message search unavailable")
         gateway.listConversationMessages(ConversationId(conversationId), limit = limit, after = null, order = NEWEST_FIRST)
     }
 

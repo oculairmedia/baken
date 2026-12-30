@@ -100,12 +100,15 @@ fun rememberShellSearchSlot(
         scopeId = filters.scopeId,
         message = filters.message,
     )
-    val sections = rememberUnifiedSearchSections(query, sources)
+    val results = rememberUnifiedSearch(query, sources)
+    val status = results.status
+    val sections = if (status == null) results.sections else results.sections + LettaSearchSection(status, emptyList())
     return SearchSlot(
         query = state.query,
         onQuery = search::updateQuery,
         config = if (state.showsShellResults) {
-            unifiedSearchConfig(filters, filterToAgent, sources.messageCapabilities)
+            val config = unifiedSearchConfig(filters, filterToAgent, sources.messageCapabilities)
+            if (status == null) config else config.copy(emptyText = { status })
         } else {
             HomeSearchConfig
         },

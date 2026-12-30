@@ -18,14 +18,15 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.BackendConnectionStatus
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.ui.chat.session.ChatSessionPort
-import ca.oculair.baken.ui.search.LettaSearchSection
+import ca.oculair.baken.data.search.MessageSearchHit
+import kotlinx.coroutines.CompletableDeferred
 import ca.oculair.baken.ui.shell.conversations.ShellTimelineChatBinding
 import ca.oculair.baken.ui.shell.conversations.rememberShellTimelineChat
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlin.test.assertTrue
 
 import ca.oculair.baken.data.search.MessageSearchCapabilities
-import ca.oculair.baken.data.search.MessageSearchHit
+import ca.oculair.baken.data.search.RecentResult
 import ca.oculair.baken.data.search.MessageSearchMode
 import ca.oculair.baken.data.search.MessageSearchQuery
 import ca.oculair.baken.data.search.MessageSearchRole
@@ -37,10 +38,52 @@ import kotlin.test.assertNull
 
 /** The unified search carries the requested scopes, message mode, roles and preparation status. */
 class UnifiedSearchResultsTest {
+    private class SlowSource : MessageSearchSource {
+        override val capabilities = MessageSearchCapabilities.LOCAL
+        val answer = CompletableDeferred<RecentResult>()
+        override suspend fun search(query: MessageSearchQuery): RecentResult = answer.await()
+    }
+
+    @Test
+    fun metadataBeforeSlowMessages() = runComposeUiTest {
+        val slow = SlowSource()
+        val inputs = UnifiedSearchSources(settings = listOf(UnifiedSettingsOption("g", "s", "Ada")), messageSearch = slow)
+        lateinit var results: UnifiedSearchResults
+        setContent { results = rememberUnifiedSearch(UnifiedSearchQuery("Ada"), inputs) }
+        runOnIdle {
+            assertEquals("Ada", results.sections.single().rows.single().label)
+            assertTrue(results.searchingMessages)
+            slow.answer.complete(RecentResult(listOf(MessageSearchHit("c", null, "m", "Ada message"))))
+        }
+        mainClock.advanceTimeBy(500)
+        runOnIdle { assertEquals(listOf("Settings", "Messages"), results.sections.map { it.title }) }
+    }
+
+    @Test
+    fun lateABAAndSourceSwap() = runComposeUiTest {
+        val original = SlowSource()
+        val source = mutableStateOf(original)
+        val text = mutableStateOf("A")
+        lateinit var results: UnifiedSearchResults
+        mainClock.autoAdvance = false
+        setContent { results = rememberUnifiedSearch(UnifiedSearchQuery(text.value), sources.copy(messageSearch = source.value)) }
+        original.answer.complete(RecentResult(listOf(MessageSearchHit("c", null, "m", "A"))))
+        mainClock.advanceTimeBy(500)
+        runOnIdle { assertTrue(results.sections.isNotEmpty()); text.value = "B" }
+        mainClock.advanceTimeByFrame()
+        runOnIdle { text.value = "A" }
+        mainClock.advanceTimeByFrame()
+        runOnIdle { assertTrue(results.sections.isEmpty()) }
+        mainClock.advanceTimeBy(500)
+        runOnIdle { source.value = SlowSource() }
+        mainClock.advanceTimeByFrame()
+        runOnIdle { assertTrue(results.sections.isEmpty()) }
+    }
+
     private val search = object : MessageSearchSource {
         override val capabilities = MessageSearchCapabilities.LOCAL
 
-        override suspend fun search(query: MessageSearchQuery): List<MessageSearchHit> = emptyList()
+        override suspend fun search(query: MessageSearchQuery): RecentResult = RecentResult()
     }
     private val sources = UnifiedSearchSources(agentId = "a-1", messageSearch = search)
 
@@ -80,15 +123,15 @@ class UnifiedSearchResultsTest {
     fun preparationFailureIsVisibleAlongsideSearchResults() = runComposeUiTest(
         effectContext = CoroutineExceptionHandler { _, _ -> },
     ) {
-        var sections = emptyList<LettaSearchSection>()
+        var status: String? = null
         val prepare: suspend (AgentId?) -> Unit = { error("Temporary conversation outage") }
         mainClock.autoAdvance = false
         setContent {
-            sections = rememberUnifiedSearchSections(UnifiedSearchQuery("needle"), UnifiedSearchSources(prepareConversations = prepare))
+            status = rememberUnifiedSearch(UnifiedSearchQuery("needle"), UnifiedSearchSources(prepareConversations = prepare)).status
         }
         mainClock.advanceTimeBy(500)
         waitForIdle()
-        assertTrue(sections.any { it.title == "Conversation search incomplete" }, "partial search needs a visible warning")
+        assertTrue(status.orEmpty().contains("Some conversations"), "partial search needs a visible warning")
     }
 
     @Test
