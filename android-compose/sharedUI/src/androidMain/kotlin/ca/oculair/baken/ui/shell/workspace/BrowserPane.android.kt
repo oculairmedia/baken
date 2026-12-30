@@ -30,6 +30,7 @@ internal actual fun BrowserPane(
     modifier: Modifier,
     onClose: (() -> Unit)?,
     controls: BrowserPaneControls,
+    appMessage: ((String) -> Unit)?,
 ) {
     key(url, controls) {
         val navigation = remember { BrowserPaneNavigation() }
@@ -50,6 +51,7 @@ internal actual fun BrowserPane(
                             client.progressChanged(view, newProgress)
                         }
                     }
+                    if (appMessage != null) installAppMessageListener(this, url, appMessage)
                     navigation.attach(this, url)
                     client.refresh(this)
                 }
@@ -107,3 +109,15 @@ private fun WebView.toolbarActions(stop: () -> Unit) = BrowserToolbarActions(
     stop = stop,
     navigate = ::loadUrl,
 )
+
+private fun installAppMessageListener(view: WebView, url: String, onMessage: (String) -> Unit) {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+    val uri = android.net.Uri.parse(url)
+    val scheme = uri.scheme?.lowercase() ?: return
+    val host = uri.host ?: return
+    if (scheme !in setOf("http", "https") || uri.userInfo != null) return
+    val port = uri.port.takeIf { it != -1 }?.let { ":$it" }.orEmpty()
+    WebViewCompat.addWebMessageListener(view, "BakenApp", setOf("$scheme://$host$port")) { _, message, _, main, _ ->
+        if (main && message.type == androidx.webkit.WebMessageCompat.TYPE_STRING) message.data?.let(onMessage)
+    }
+}

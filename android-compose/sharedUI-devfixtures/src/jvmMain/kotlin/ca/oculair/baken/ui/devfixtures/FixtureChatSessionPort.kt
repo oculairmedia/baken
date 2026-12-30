@@ -47,11 +47,12 @@ class FixtureChatSessionPort(
     private inner class Actions : ChatActions by IgnoredChatActions {
         override fun updateComposerText(text: String) = draft.update { it.copy(text = text) }
 
-        override fun send() {
-            if (!draft.value.hasPayload) return
+        override fun send(appContext: String): Boolean {
+            if (!draft.value.hasPayload) return false
             val prompt = promptFromDraft()
             ui.update { it.copy(messages = (it.messages + prompt).toPersistentList(), isStreaming = true, isAgentTyping = true) }
             draft.update { it.copy(text = "", attachments = persistentListOf()) }
+            return true
         }
 
         override fun attachImage(image: MessageContentPart.Image) =

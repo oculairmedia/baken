@@ -94,13 +94,16 @@ internal expect fun BrowserPane(
     modifier: Modifier,
     onClose: (() -> Unit)?,
     controls: BrowserPaneControls,
+    appMessage: ((String) -> Unit)? = null,
 )
+
+internal val LocalAppMessage = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 private val LocalBrowserControls = staticCompositionLocalOf { BrowserPaneControls() }
 
 @Composable
 internal fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?) {
-    BrowserPane(url, modifier, onClose, LocalBrowserControls.current)
+    BrowserPane(url, modifier, onClose, LocalBrowserControls.current, LocalAppMessage.current)
 }
 
 // Keeps the native webview out of shell placement tests.

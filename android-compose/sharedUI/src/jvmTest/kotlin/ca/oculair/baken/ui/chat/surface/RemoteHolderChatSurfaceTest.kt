@@ -57,7 +57,7 @@ class RemoteHolderChatSurfaceTest {
             ))
             override val composer = draft
             override val actions = object : ChatActions by recorded {
-                override fun send() { messages += draft.value.text }
+                override fun send(appContext: String): Boolean = messages.add(draft.value.text)
             }
         }
         try {
