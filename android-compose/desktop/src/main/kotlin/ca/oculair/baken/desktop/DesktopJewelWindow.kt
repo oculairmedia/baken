@@ -36,6 +36,7 @@ import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceHeader
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceHeaderState
 import ca.oculair.baken.ui.shell.workspace.barHeight
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.LocalDecorationActive
 import ca.oculair.baken.ui.theme.rememberHostDark
 import ca.oculair.baken.ui.window.decorationActive
 import ca.oculair.baken.ui.window.rememberDesktopDecoratedWindowStyle
@@ -92,12 +93,13 @@ internal fun DesktopJewelWindow(
                 ) {
                     // The title bar shares the pointer host so header search opens as a popover.
                     val lettaHost = remember { LettaHost.desktopPointer(::hoverTimeLabel) }
+                    val decorates = decorationActive(visible) // for the title bar and the content
                     BasicTitleBar(
                         modifier = Modifier.newFullscreenControls().macOSLargeCornerRadius(),
                         style = titleBarStyle,
                         layoutPolicy = TitleBarLayoutPolicy.FillCenter,
                     ) {
-                        DesktopHostedTitleBarHeader(title, header, lettaHost)
+                        DesktopHostedTitleBarHeader(title, header, lettaHost, decorates)
                     }
                     // Menu actions outlive the dismissed popup.
                     val windowScope = rememberCoroutineScope()
@@ -114,7 +116,7 @@ internal fun DesktopJewelWindow(
                         ingress.clipboard = ca.oculair.baken.ui.clipboard.ClipboardTransfers.forWindow(windowClipboard)
                     }
                     CompositionLocalProvider(
-                        ca.oculair.baken.ui.theme.LocalDecorationActive provides decorationActive(visible),
+                        LocalDecorationActive provides decorates,
                         ca.oculair.baken.ui.text.LocalSelectionHandleScale provides TOUCH_HANDLE_SCALE,
                         androidx.compose.ui.platform.LocalTextToolbar provides touchToolbar,
                         ca.oculair.baken.ui.text.LocalQuoteSink provides quoteSink,
@@ -134,8 +136,11 @@ internal fun DesktopJewelWindow(
     }
 }
 @Composable
-private fun DesktopHostedTitleBarHeader(title: String, header: State<ShellWorkspaceHeaderState?>, host: LettaHost) {
-    CompositionLocalProvider(LocalLettaHost provides host) {
+internal fun DesktopHostedTitleBarHeader(
+    title: String,
+    header: State<ShellWorkspaceHeaderState?>, host: LettaHost, decorates: Boolean,
+) {
+    CompositionLocalProvider(LocalLettaHost provides host, LocalDecorationActive provides decorates) {
         DesktopTitleBarHeader(title, header, Modifier.fillMaxWidth().padding(start = LettaDimens.Space.sm))
     }
 }
