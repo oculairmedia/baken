@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.settings.layout
+package ca.oculair.baken.ui.settings
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.Modifier

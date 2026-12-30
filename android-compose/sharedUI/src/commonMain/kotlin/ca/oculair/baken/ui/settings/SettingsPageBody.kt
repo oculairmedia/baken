@@ -46,7 +46,6 @@ import ca.oculair.baken.ui.host.LocalOverlayHost
 import ca.oculair.baken.ui.host.showPasteBlockedHint
 import ca.oculair.baken.ui.pairing.InstallAndPairContent
 import ca.oculair.baken.ui.pairing.PairingStrings
-import ca.oculair.baken.ui.settings.layout.OpeningAnchor
 import ca.oculair.baken.ui.theme.LettaDimens
 import kotlin.math.roundToInt
 
@@ -136,7 +135,7 @@ internal class SettingsPageModel(
     private fun Groups() {
         groups.groups.forEach { (group, contributions) ->
             val place = Modifier.onGloballyPositioned { anchors[group] = it.positionInParent().y.roundToInt() }
-            inputs.Block(group, GroupExtras(contributions, anchor), place)
+            inputs.Block(group, contributions, anchor, place)
         }
     }
 }
@@ -194,10 +193,6 @@ private fun rememberAfterFirstFrame(): Boolean {
     return after
 }
 
-/** A group's platform sections and the page's anchor. */
-@OptIn(ExperimentalFoundationApi::class)
-internal class GroupExtras(val contributions: List<SettingsContribution>, val anchor: OpeningAnchor)
-
 /** What the standard sections read, and how a group draws them. */
 @OptIn(ExperimentalFoundationApi::class)
 internal class StandardSectionInputs(
@@ -224,16 +219,16 @@ internal class StandardSectionInputs(
      * group scrolls into view. While no host is connected, the sections that need one are locked.
      */
     @Composable
-    fun Block(group: SettingsGroup, extras: GroupExtras, modifier: Modifier) {
+    fun Block(group: SettingsGroup, contributions: List<SettingsContribution>, anchor: OpeningAnchor, modifier: Modifier) {
         Column(
             modifier = modifier
-                .anchoredTo(extras.anchor, SettingsAnchors.scrollsTo(state.section, group))
+                .anchoredTo(anchor, SettingsAnchors.scrollsTo(state.section, group))
                 .testTag(SettingsPageTags.GROUP_PREFIX + group.name),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         ) {
             SettingsGroupHeader(group)
-            Section(group, extras.anchor)
-            extras.contributions.forEach { contribution ->
+            Section(group, anchor)
+            contributions.forEach { contribution ->
                 CompositionLocalProvider(LocalSettingsLock provides hostLock?.takeIf { contribution.needsHost }) {
                     SettingsContributionSection(contribution)
                 }
