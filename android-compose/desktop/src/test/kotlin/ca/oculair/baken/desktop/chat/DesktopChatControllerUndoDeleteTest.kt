@@ -97,6 +97,35 @@ class DesktopChatControllerUndoDeleteTest {
     }
 
     @Test
+    fun cancelledBeforeRemoteAppendReturnsTextToItsChat() = runTest {
+        val loop = FakeDesktopTimelineLoop("conv-1").also { it.completeHydrate() }
+        val gate = CompletableDeferred<Unit>()
+        loop.sendGate = gate
+        val controller = DesktopChatController(
+            defaultDesktopBootstrapState(), backgroundScope, rosterProvider = TEST_ROSTER,
+            gatewayFactory = { ArchivingGateway(ConversationDeleteBehavior.Permanent) },
+            loopFactory = { _, row, _ ->
+                if (row.id == "conv-1") loop else FakeDesktopTimelineLoop(row.id).also { it.completeHydrate() }
+            },
+        )
+        controller.start()
+        runCurrent()
+        controller.selectConversation("conv-1")
+        runCurrent()
+        controller.updateComposerText("my words")
+        assertTrue(controller.send("<system-reminder>hidden</system-reminder>"))
+        runCurrent()
+        controller.selectConversation("conv-2")
+        gate.cancel()
+        runCurrent()
+        assertEquals("", controller.state.value.composerText)
+        controller.selectConversation("conv-1")
+        runCurrent()
+        assertEquals("my words", controller.state.value.composerText)
+        controller.close()
+    }
+
+    @Test
     fun selectionLeavesSendingLoopAliveUntilDelivery() = runTest {
         val loop = FakeDesktopTimelineLoop("conv-1").also { it.completeHydrate() }
         val gate = CompletableDeferred<Unit>()

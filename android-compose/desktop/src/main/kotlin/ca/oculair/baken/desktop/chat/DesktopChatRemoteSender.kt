@@ -17,6 +17,7 @@ internal data class RemoteSendAttempt(
     val id: SendId,
 ) {
     var appended = false
+    lateinit var accepted: () -> Unit
     var refusal: String? = null
 }
 
@@ -37,9 +38,10 @@ internal class DesktopChatRemoteSender(
                     content = MessageBody(attempt.text),
                     attachments = attempt.attachments,
                     localMessageId = attempt.localMessageId,
-                    onAppended = { attempt.appended = true },
+                    onAppended = attempt.accepted,
                 ),
             )
+            if (!attempt.appended) attempt.accepted()
             val conversationId = attempt.conversationId
             val title = attempt.titleToPersist
             if (conversationId != null && title != null) {

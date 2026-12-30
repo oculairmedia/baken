@@ -79,6 +79,29 @@ typealias SendQueues = Map<QueueConversationId, ConversationSendQueue>
  * so the UI always sees a consistent order.
  */
 internal class ChatSendQueue {
+    private val receipts = MutableStateFlow<Map<QueuedSendId, Pair<() -> Unit, () -> Unit>>>(emptyMap())
+
+    fun watch(key: QueuedSendId, receipt: Pair<() -> Unit, () -> Unit>) {
+        receipts.update { it + (key to receipt) }
+    }
+
+    fun dispatched(key: QueuedSendId) {
+        receipts.getAndUpdate { it - key }[key]?.first?.invoke()
+    }
+
+    fun refuse(key: QueuedSendId) {
+        val receipt = receipts.getAndUpdate { it - key }[key] ?: return
+        if (remove(key) != null) receipt.second()
+    }
+
+    fun retireDrafts() {
+        receipts.value.keys.toList().forEach(::refuse)
+    }
+
+    fun forget(key: QueuedSendId) {
+        receipts.update { it - key }
+    }
+
     private val _state = MutableStateFlow<SendQueues>(emptyMap())
     val state: StateFlow<SendQueues> = _state.asStateFlow()
 
@@ -88,7 +111,7 @@ internal class ChatSendQueue {
 
     /** Appends [item] behind everything already queued for its conversation; returns its position. */
     fun enqueue(item: QueuedChatSend): Int =
-        updateQueue(item.conversationId) { it.copy(items = it.items + item) }.items.size
+        updateQueue(item.conversationId) { it.copy(items = it.items + item) }.items.size.also { receipts.value[item.id]?.first?.invoke() }
 
     /** The conversation that holds [id], if any. */
     fun conversationOf(id: QueuedSendId): QueueConversationId? =

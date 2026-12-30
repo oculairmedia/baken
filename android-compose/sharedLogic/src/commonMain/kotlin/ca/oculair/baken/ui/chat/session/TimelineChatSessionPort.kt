@@ -53,7 +53,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -170,19 +169,14 @@ class TimelineChatSessionPort(
 ) : ChatSessionPort {
     private val presenter = ChatTimelinePresenter()
     private val memory = options.memory ?: MutableStateFlow(ChatSessionState())
-    private val draft = MutableStateFlow(TimelineComposerDraft(memory.value.forTarget().composer))
+    private val hostError = MutableStateFlow<String?>(null)
+    private val draft = combine(memory, hostError) { state, error -> TimelineComposerDraft(state.forTarget().composer, error) }
 
-    // Opening a port is only a preview. Claim the field atomically on edit or send.
     private fun ChatSessionState.forTarget() = switchDraft(target.conversationId, target.agentId)
-
-    private fun rememberDraft() {
-        val state = draft.value.state
-        memory.update { it.forTarget().copy(composer = state) }
-    }
+    private fun currentDraft() = TimelineComposerDraft(memory.value.forTarget().composer, hostError.value)
 
     private fun finishDraft(id: SendId, refusal: String?) {
-        val restored = memory.updateAndGet { id.settle(it, refusal) }
-        draft.update { it.copy(state = restored.forTarget().composer) }
+        memory.update { id.settle(it, refusal) }
     }
 
     /** Mirrors [draft]'s text to the host; null when the owner keeps no drafts there. */
@@ -245,7 +239,7 @@ class TimelineChatSessionPort(
     }.stateIn(
         scope,
         SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        timelineComposerUiState(draft.value, sendGate(runInFlight = false), options).withChrome(extensions.chrome.value),
+        timelineComposerUiState(currentDraft(), sendGate(runInFlight = false), options).withChrome(extensions.chrome.value),
     )
 
     override val capabilities: StateFlow<ChatSurfaceCapabilities> = extensions.facts
@@ -289,7 +283,10 @@ class TimelineChatSessionPort(
     private suspend fun restoreDraft(autosave: ComposerDraftAutosave) {
         val saved = autosave.saved()?.takeIf { it.isNotBlank() } ?: return
         if (!autosave.untouched) return
-        draft.update { current -> if (current.state.text.isEmpty()) current.withText(saved) else current }
+        memory.update { state ->
+            val current = state.forTarget()
+            if (current.composer.text.isEmpty()) current.copy(composer = current.composer.copy(text = saved)) else state
+        }
     }
 
     private suspend fun load() {
@@ -339,32 +336,41 @@ class TimelineChatSessionPort(
 
     /** Changes the draft; a change of its text is mirrored to the host after the autosave's debounce. */
     internal fun updateDraft(transform: (TimelineComposerDraft) -> TimelineComposerDraft) {
-        val before = draft.value.state.text
-        draft.update(transform)
-        rememberDraft()
-        val after = draft.value.state.text
-        if (after != before) autosave?.onTextChanged(after)
+        while (true) {
+            val before = memory.value
+            val owner = before.forTarget()
+            val next = transform(TimelineComposerDraft(owner.composer, hostError.value))
+            if (!memory.compareAndSet(before, owner.copy(composer = next.state))) continue
+            hostError.value = next.hostError
+            if (owner.composer.text != next.state.text) autosave?.onTextChanged(next.state.text)
+            return
+        }
     }
 
     internal fun updateRun(transform: (TimelineRunState) -> TimelineRunState) = run.update(transform)
 
     internal fun sendDraft(appContext: String = ""): Boolean {
-        if (options.branching?.runBranchCommand(draft.value.state.text) == true) {
-            draft.update { it.withText("") }
-            rememberDraft()
+        if (options.branching?.runBranchCommand(currentDraft().state.text) == true) {
+            updateDraft { it.withText("") }
             autosave?.clear()
             return false
         }
         val gate = sendGate()
         if (gate.blocked) return false
-        val sendDraft = ChatComposerPolicy.beginSend(draft.value.state) ?: return false
-        val reservation = ChatComposerPolicy.restoreAfterSendFailure(sendDraft.text, sendDraft.attachments)
-        val id = SendId(memory.value.forTarget().draftKey, reservation)
-        val next = memory.updateAndGet { id.reserve(it.forTarget().takeDraft()) }
-        draft.value = TimelineComposerDraft(next.composer)
-        val text = ca.oculair.baken.ui.chat.render.withAppContext(sendDraft.text, appContext)
-        launchSend(TimelineSend(text, sendDraft.attachments), queued = gate.runInFlight, id = id)
-        return text != sendDraft.text || appContext.isEmpty()
+        val id = reserveDraft() ?: return false
+        val text = ca.oculair.baken.ui.chat.render.withAppContext(id.draft.text, appContext)
+        launchSend(TimelineSend(text, id.draft.pendingImageAttachments), queued = gate.runInFlight, id = id)
+        return text != id.draft.text || appContext.isEmpty()
+    }
+
+    private fun reserveDraft(): SendId? {
+        while (true) {
+            val before = memory.value
+            val owner = before.forTarget()
+            val outgoing = ChatComposerPolicy.beginSend(owner.composer) ?: return null
+            val id = SendId(owner.draftKey, ChatComposerPolicy.restoreAfterSendFailure(outgoing.text, outgoing.attachments))
+            if (memory.compareAndSet(before, id.reserve(owner.takeDraft()))) return id
+        }
     }
 
     /** What clears the host's saved draft once the send that just took it went out; nothing without an autosave. */
@@ -393,8 +399,10 @@ class TimelineChatSessionPort(
         }
         val tracked = (session as? TimelineSyncLoopSession)?.takeIf { id != null }
         val job = scope.launch {
-            if (id != null) memory.update(id::handOver)
-            deliver(send, tracked, receipt, delivered)
+            deliver(send, tracked, receipt) {
+                if (id != null) memory.update(id::handOver)
+                delivered?.invoke()
+            }
         }
         job.invokeOnCompletion { cause ->
             // After local acceptance only the processor knows when the transport has finished.
@@ -597,10 +605,8 @@ class TimelineChatSessionPort(
     }
 
     internal fun attachImage(image: MessageContentPart.Image) {
-        val updated = memory.updateAndGet {
-            ChatSessionReducer.attachImage(it.forTarget().copy(composer = draft.value.state), image, options.attachmentLimits)
-        }
-        draft.update { it.copy(state = updated.composer, hostError = null) }
+        memory.update { ChatSessionReducer.attachImage(it.forTarget(), image, options.attachmentLimits) }
+        hostError.value = null
     }
 
     private data class TimelineInputs(

@@ -16,6 +16,19 @@ class TimelineDraftLifetimeTest {
     private fun image() = MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
 
     @Test
+    fun refusalReturnsTypedTextWithoutAppContext() = runTest {
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val options = TimelineChatSessionOptions(memory = memory)
+        val session = FakeTimelineChatSession(sendFailure = IllegalArgumentException("refused"))
+        val port = TimelineChatSessionPort(session, target, backgroundScope, options)
+        port.actions.updateComposerText("my words")
+        assertTrue(port.actions.send("<system-reminder>hidden</system-reminder>"))
+        runCurrent()
+        assertEquals("my words", memory.value.composer.text)
+        assertTrue(memory.value.inFlight.isEmpty())
+    }
+
+    @Test
     fun typingDoesNotConsumeParkedFailure() = runTest {
         val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
         val port = TimelineChatSessionPort(FakeTimelineChatSession(), target, backgroundScope, TimelineChatSessionOptions(memory = memory))
@@ -33,7 +46,7 @@ class TimelineDraftLifetimeTest {
         val scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + job)
         val port = TimelineChatSessionPort(FakeTimelineChatSession(), target, scope, TimelineChatSessionOptions(memory = memory))
         port.actions.updateComposerText("reserved")
-        port.actions.send()
+        port.actions.send("<system-reminder>hidden</system-reminder>")
         job.cancel()
         runCurrent()
         assertTrue(memory.value.inFlight.isEmpty())
@@ -50,7 +63,7 @@ class TimelineDraftLifetimeTest {
         }
         val port = TimelineChatSessionPort(session, target, scope, TimelineChatSessionOptions(memory = memory))
         port.actions.updateComposerText("accepted")
-        port.actions.send()
+        port.actions.send("<system-reminder>hidden</system-reminder>")
         runCurrent()
         job.cancel()
         runCurrent()
@@ -73,7 +86,7 @@ class TimelineDraftLifetimeTest {
         val options = TimelineChatSessionOptions(memory = memory)
         val port = TimelineChatSessionPort(TimelineSyncLoopSession(loop), target, portScope, options)
         port.actions.attachImage(image())
-        port.actions.send()
+        port.actions.send("<system-reminder>hidden</system-reminder>")
         runCurrent()
         assertTrue(memory.value.inFlight.isNotEmpty())
         job.cancel()

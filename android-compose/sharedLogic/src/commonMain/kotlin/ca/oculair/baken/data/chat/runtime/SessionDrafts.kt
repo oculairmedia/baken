@@ -25,6 +25,7 @@ fun ChatSessionState.handOverDraft(target: String): ChatSessionState {
 enum class SendPhase { Reserved, HandedOver }
 
 /**
+ * Queued text is lost when the app quits. Queue ownership lasts only for this session.
  * One opaque attempt, never compared by payload. The in-flight map stores its handoff flag.
  *
  * State | Event | Next | Visible result

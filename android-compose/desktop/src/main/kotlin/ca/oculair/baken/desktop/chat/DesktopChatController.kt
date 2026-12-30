@@ -32,6 +32,7 @@ import ca.oculair.baken.data.chat.runtime.replaceUnsentChat
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.chat.runtime.switchDraft
 import ca.oculair.baken.data.chat.runtime.SendId
+import ca.oculair.baken.data.chat.runtime.recoverDraft
 import ca.oculair.baken.data.chat.runtime.forgetDrafts
 import ca.oculair.baken.data.chat.runtime.handOverDraft
 import ca.oculair.baken.data.chat.runtime.selectFocusedConversation
@@ -347,10 +348,14 @@ class DesktopChatController(
     private var timelineJob: Job? = null
     private var loadJob: Job? = null
     private var selectJob: Job? = null
+    private val queueOwners = ConcurrentHashMap.newKeySet<ca.oculair.baken.data.chat.send.ChatSendCoordinator>()
+    private val sendingLoops = ConcurrentHashMap<Job, DesktopTimelineLoop>()
     private val sendJobs = ConcurrentHashMap<Job, String>()
     private fun trackSend(id: SendId, job: Job, attempt: RemoteSendAttempt? = null) {
         sendJobs[job] = requireNotNull(id.origin.conversation)
+        if (attempt != null) sendingLoops[job] = attempt.loop
         job.invokeOnCompletion {
+            sendingLoops.remove(job)
             sendJobs.remove(job)
             _state.update { current ->
                 if (id !in current.inFlight) current
@@ -374,7 +379,14 @@ class DesktopChatController(
     private fun closeActiveLoopAsync() {
         val loop = activeLoop ?: return
         activeLoop = null
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { loop.closeAndAwait() }
+        val owners = sendingLoops.filterValues { it === loop }.keys
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                owners.forEach { it.join() }
+            } finally {
+                loop.closeAndAwait()
+            }
+        }
     }
 
     private fun resetTimelineBinding() {
@@ -406,6 +418,8 @@ class DesktopChatController(
         if (closed) return
         loadJob?.cancel()
         selectJob?.cancel()
+        queueOwners.forEach { it.retireDrafts() }
+        queueOwners.clear()
         cancelSends()
         timelineJob?.cancel()
         closeActiveLoopAsync()
@@ -441,6 +455,8 @@ class DesktopChatController(
         connectionWatcher.stop()
         loadJob?.cancel()
         selectJob?.cancel()
+        queueOwners.forEach { it.retireDrafts() }
+        queueOwners.clear()
         cancelSends()
         createConversationJob?.cancel()
         timelineJob?.cancel()
@@ -818,9 +834,18 @@ class DesktopChatController(
         clearUnsentIfMatching(conversationId)
         val id = SendId(_state.value.draftKey, ChatComposerPolicy.restoreAfterSendFailure(visibleAppPrompt(draft.text), draft.attachments))
         _state.update { it.withRuntimeState(ChatSessionReducer.beginSend(it.runtimeState, draft, id = id)) }
-        // The coordinator accepts the input synchronously; its Job has no per-send refusal signal.
-        _state.update { it.withRuntimeState(id.handOver(it.runtimeState)) }
-        trackSend(id, coordinator.send(draft.text, draft.attachments))
+        queueOwners.add(coordinator)
+        val job = try {
+            coordinator.sendTracked(draft.text, draft.attachments,
+                visible = { _state.update { it.withRuntimeState(id.handOver(it.runtimeState)) } },
+                dropped = { if (!closed) _state.update { it.withRuntimeState(it.runtimeState.recoverDraft(id.origin, id.draft)) } },
+            )
+        } catch (failure: Exception) {
+            _state.update { it.withRuntimeState(id.settle(it.runtimeState)) }
+            onRefused(failure.message ?: CANONICAL_SEND_UNAVAILABLE_MESSAGE)
+            return false
+        }
+        trackSend(id, job)
         return true
     }
 
@@ -839,9 +864,12 @@ class DesktopChatController(
         val attempt = RemoteSendAttempt(
             loop, text, attachments, sendingConversationId, titleToPersist, LocalMessageId(identity), id,
         )
+        attempt.accepted = {
+            attempt.appended = true
+            _state.update { it.withRuntimeState(id.handOver(it.runtimeState)) }
+        }
         val job = scope.launch(start = CoroutineStart.LAZY) {
-            val handed = _state.updateAndGet { it.withRuntimeState(id.handOver(it.runtimeState)) }
-            if (id in handed.inFlight) remoteSender.runRemoteSendAttempt(attempt)
+            if (id in _state.value.inFlight) remoteSender.runRemoteSendAttempt(attempt)
         }
         trackSend(id, job, attempt)
         job.start()
