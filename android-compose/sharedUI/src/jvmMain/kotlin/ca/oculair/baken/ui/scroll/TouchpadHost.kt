@@ -58,8 +58,6 @@ private fun debugConfig(): CoastConfig {
         value("window", defaults.window.toFloat()).toLong().coerceIn(32, 500),
         value("gain", defaults.gain), value("limit", defaults.limit),
         quiet = System.getProperty("baken.touchpad.quiet")?.toLongOrNull()?.coerceIn(8L, 50L) ?: defaults.quiet,
-        start = CoastStart.entries.firstOrNull { it.name.lowercase() == System.getProperty("baken.touchpad.start") }
-            ?: defaults.start,
         friction = value("friction", defaults.friction).coerceAtLeast(1f), minimum = value("minimum", defaults.minimum),
     )
 }
