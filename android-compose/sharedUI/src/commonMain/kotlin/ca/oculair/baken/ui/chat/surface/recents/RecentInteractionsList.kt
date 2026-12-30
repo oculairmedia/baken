@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.recents
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,7 +82,10 @@ internal fun RecentInteractionsList(
         if (content.rows.isEmpty()) {
             RecentsEmpty()
         } else {
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {
+            LazyColumn(
+                flingBehavior = rememberListFling(),
+                modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
+            ) {
                 items(content.rows, key = { it.id }) { row ->
                     RecentInteractionRow(row, avatar = { RecentRowAvatar(content, row) }) { actions.openConversation(row.id) }
                 }

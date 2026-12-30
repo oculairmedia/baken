@@ -1,7 +1,8 @@
 package ca.oculair.baken.ui.shell.pages.memfs
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,7 +69,10 @@ internal fun MemfsCommitList(page: MemfsPageScope) {
         if (history.hasNoCommits) {
             MemfsDetailHint(NO_COMMITS)
         }
-        LazyColumn(contentPadding = HistoryPadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair)) {
+        LazyColumn(
+            flingBehavior = rememberListFling(),
+            contentPadding = HistoryPadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
+        ) {
             items(history.commits, key = { it.sha }) { commit ->
                 CommitRow(commit, selected = commit.sha == history.selectedSha) { page.actions.selectCommit(commit.sha) }
             }
@@ -115,7 +119,10 @@ internal fun MemfsDiffPane(page: MemfsPageScope) {
         if (history.diffLoading) LettaBusyBar()
         history.diffError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(LettaDimens.Space.lg)) }
         if (history.hasEmptyDiff) MemfsDetailHint(EMPTY_COMMIT)
-        LazyColumn(contentPadding = HistoryPadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
+        LazyColumn(
+            flingBehavior = rememberListFling(),
+            contentPadding = HistoryPadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+        ) {
             items(history.diff, key = { it.path }) { file -> MemfsFileDiffView(file) }
         }
     }

@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.pairing
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -128,6 +129,7 @@ private fun AgentMatches(matches: List<AgentChoice>, selected: Set<String>, quer
         return
     }
     LazyColumn(
+        flingBehavior = rememberListFling(),
         contentPadding = PaddingValues(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
         modifier = Modifier
             .fillMaxWidth()
