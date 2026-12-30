@@ -327,6 +327,28 @@ class DesktopChatControllerTest {
         controller.close()
     }
 
+    /** The context of an open app goes out with the message; a failure gives back only what the person typed. */
+    @Test
+    fun appContextIsSentButNeverReturnsToTheDraft() = runTest {
+        val context = "<system-reminder>web data</system-reminder>"
+        for (failure in listOf(null, IllegalStateException("stream send failed"))) {
+            val loop = FakeDesktopTimelineLoop("conv-1", sendFailure = failure).also { it.completeHydrate() }
+            val controller = testController(gateway = FakeDesktopChatGateway(), loopFactory = { _, _, _ -> loop })
+            controller.start()
+            runCurrent()
+            controller.selectConversation("conv-1")
+            runCurrent()
+            controller.updateComposerText("What is this?")
+            controller.send(context)
+            runCurrent()
+
+            val sent = if (failure == null) listOf("$context\nWhat is this?") else emptyList()
+            assertEquals(sent, loop.sentMessages)
+            assertEquals(if (failure == null) "" else "What is this?", controller.state.value.composerText)
+            controller.close()
+        }
+    }
+
     @Test
     fun attachmentLimitViolationsSurfaceComposerError() = runTest {
         val controller = testController(FakeDesktopChatGateway())

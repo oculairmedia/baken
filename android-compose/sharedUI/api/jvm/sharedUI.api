@@ -46,6 +46,14 @@ public final class ca/oculair/baken/ui/agenteditor/AgentEditorPanels {
 	public final fun getSecrets ()Lkotlin/jvm/functions/Function2;
 }
 
+public abstract interface class ca/oculair/baken/ui/browser/ShellAppPageSource {
+	public abstract fun pageUrl (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/ui/browser/ShellAppPageSourceKt {
+	public static final fun getLocalShellAppPageSource ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public final class ca/oculair/baken/ui/canvas/BlockButton {
 	public static final field $stable I
 	public fun <init> (Lca/oculair/baken/ui/canvas/BlockKind;Landroidx/compose/ui/graphics/vector/ImageVector;Ljava/lang/String;)V
@@ -1072,7 +1080,7 @@ public final class ca/oculair/baken/ui/chat/surface/ChatSurfaceConfigKt {
 }
 
 public final class ca/oculair/baken/ui/chat/surface/ChatSurfaceKt {
-	public static final fun ChatSurface (Lca/oculair/baken/ui/chat/session/ChatSessionPort;Lca/oculair/baken/ui/chat/session/ChatSurfacePresentation;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/session/ChatSurfaceHost;Landroidx/compose/ui/Modifier;Lca/oculair/baken/ui/chat/surface/ChatSurfaceAppearance;Lca/oculair/baken/ui/chat/surface/ChatSurfacePlatform;Lca/oculair/baken/data/timeline/CanonicalTimelinePresentation;Lkotlin/jvm/functions/Function3;Lca/oculair/baken/ui/chat/session/ChatDockGeometry;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/surface/recents/ChatRecentInteractions;Lca/oculair/baken/data/voice/session/VoiceChatSessions;Landroidx/compose/runtime/Composer;III)V
+	public static final fun ChatSurface (Lca/oculair/baken/ui/chat/session/ChatSessionPort;Lca/oculair/baken/ui/chat/session/ChatSurfacePresentation;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/session/ChatSurfaceHost;Landroidx/compose/ui/Modifier;Lca/oculair/baken/ui/chat/surface/ChatSurfaceAppearance;Lca/oculair/baken/ui/chat/surface/ChatSurfacePlatform;Lca/oculair/baken/data/timeline/CanonicalTimelinePresentation;Lkotlin/jvm/functions/Function3;Lca/oculair/baken/ui/chat/session/ChatDockGeometry;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/surface/recents/ChatRecentInteractions;Lca/oculair/baken/data/voice/session/VoiceChatSessions;Lca/oculair/baken/ui/chat/render/AppSelectionState;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class ca/oculair/baken/ui/chat/surface/ChatSurfacePlatform {
@@ -5943,6 +5951,24 @@ public final class ca/oculair/baken/ui/shell/workspace/OpenConversationContextSe
 
 public final class ca/oculair/baken/ui/shell/workspace/ProvideRemoteShellServicesKt {
 	public static final fun ProvideRemoteShellServices (Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;Lca/oculair/baken/ui/theme/HighContrastPreference;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class ca/oculair/baken/ui/shell/workspace/ShellApp {
+	public static final field $stable I
+	public final fun back ()V
+	public final fun escape-ZmokQxo (Ljava/lang/Object;)Z
+	public final fun getClose ()Lkotlin/jvm/functions/Function0;
+	public final fun getPresentation ()Lca/oculair/baken/ui/shell/workspace/ShellChatPresentation;
+	public final fun getSelection ()Lca/oculair/baken/ui/chat/render/AppSelectionState;
+	public final fun getUrl ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/ui/shell/workspace/ShellAppCanvasKt {
+	public static final fun ShellAppCanvas-ziNgDLE (Lca/oculair/baken/ui/shell/workspace/ShellApp;FLandroidx/compose/runtime/Composer;I)V
+	public static final fun ShellAppOverBoard-rAjV9yQ (Lca/oculair/baken/ui/shell/workspace/ShellApp;FLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun intentsOr (Lca/oculair/baken/ui/shell/workspace/ShellApp;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+	public static final fun presentationOr (Lca/oculair/baken/ui/shell/workspace/ShellApp;Lca/oculair/baken/ui/chat/session/ChatSurfacePresentation;)Lca/oculair/baken/ui/chat/session/ChatSurfacePresentation;
+	public static final fun rememberShellApp (Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/workspace/ShellApp;
 }
 
 public final class ca/oculair/baken/ui/shell/workspace/ShellCanvasOwner {

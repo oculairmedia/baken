@@ -73,7 +73,8 @@ jobs:
   api-contract-windows:
     runs-on: windows-latest
     if: github.event_name != 'schedule'
-    timeout-minutes: 45
+    # 35 to 39 minutes on a good day; it was cut off at 45 on 2026-12-30.
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: android-compose
@@ -164,7 +165,7 @@ jobs:
             ${{ runner.os }}-konan-
       - name: Check Windows public API contracts
         if: steps.win_api.outputs.run == 'true'
-        run: ./gradlew.bat --no-daemon --no-parallel --max-workers=1 "-Pkotlin.compiler.execution.strategy=in-process" apiCheck
+        run: ./gradlew.bat "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED" --no-daemon --no-parallel --max-workers=1 "-Pkotlin.compiler.execution.strategy=in-process" apiCheck
       - name: Save Konan (Kotlin/Native) toolchain
         # Windows saver: klib apiCheck pulls the full Windows K/N toolchain.
         # success(), not always(): a failed or cancelled build must not save a
@@ -253,10 +254,12 @@ jobs:
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
           cache-cleanup: on-success
+      # In-process compiles share Gradle's heap; the project's 4 GB ran out in compileTestKotlinJvm (2026-12-30).
       - name: Run the node host, tools socket and embedded node tests on Windows
         if: steps.win_node.outputs.run == 'true'
         run: >-
           ./gradlew.bat --no-daemon --max-workers=2 "-Pkotlin.compiler.execution.strategy=in-process"
+          "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED"
           :sharedLogic:jvmTest
           --tests "ca.oculair.baken.data.node.host.*"
           --tests "ca.oculair.baken.data.meridian.socket.*"

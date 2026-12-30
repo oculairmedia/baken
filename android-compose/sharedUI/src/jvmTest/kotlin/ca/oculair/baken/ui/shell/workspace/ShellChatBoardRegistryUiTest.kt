@@ -1,6 +1,11 @@
 package ca.oculair.baken.ui.shell.workspace
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.onNodeWithContentDescription
+import ca.oculair.baken.data.shell.layout.ModuleSlot
+import ca.oculair.baken.data.shell.layout.ShellLayoutConfigStore
+import ca.oculair.baken.data.shell.layout.ShellViews
+import ca.oculair.baken.data.storage.InMemorySecureSettingsStore
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -48,6 +53,8 @@ class ShellChatBoardRegistryUiTest {
     fun theMountedBoardIsTheSessionTheRegistryHandsOutUntilThePageLeaves() = runComposeUiTest {
         val registry = CanvasSessionRegistry()
         val shown = mutableStateOf(true)
+        val slot = mutableStateOf<ModuleSlot?>(null)
+        val layout = ShellLayoutConfigStore(InMemorySecureSettingsStore(), "app-board-test")
         val canvasId = CanvasId.forConversation(ConversationId(CONVERSATION))
         val page = ShellChatPage(
             port = Port(),
@@ -59,7 +66,12 @@ class ShellChatBoardRegistryUiTest {
         var shownBoard: CanvasId? = null
         setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalCanvasSessionRegistry provides registry) {
+                CompositionLocalProvider(
+                    LocalCanvasSessionRegistry provides registry,
+                    LocalBrowserLayout provides layout,
+                    LocalBrowserSupport provides { false },
+                    LocalShellAppSlot provides slot.value,
+                ) {
                     if (shown.value) {
                         ShellChatDestination(
                             page = page,
@@ -73,6 +85,16 @@ class ShellChatBoardRegistryUiTest {
 
         waitUntil(timeoutMillis = TIMEOUT_MILLIS) { registry.get(canvasId) != null && shownBoard == canvasId }
         assertEquals(canvasId, registry.get(canvasId)?.canvasId)
+
+        val mounted = registry.get(canvasId)
+        runOnIdle { slot.value = ModuleSlot(ShellViews.APP, "https://example.com") }
+        onNodeWithContentDescription("Close app").assertExists()
+        runOnIdle {
+            kotlin.test.assertSame(mounted, registry.get(canvasId))
+            slot.value = null
+        }
+        waitUntil(timeoutMillis = TIMEOUT_MILLIS) { shownBoard == canvasId }
+        kotlin.test.assertSame(mounted, registry.get(canvasId))
 
         runOnIdle { shown.value = false }
         waitUntil(timeoutMillis = TIMEOUT_MILLIS) { registry.get(canvasId) == null }

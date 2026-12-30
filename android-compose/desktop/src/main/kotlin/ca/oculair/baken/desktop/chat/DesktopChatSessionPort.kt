@@ -209,7 +209,7 @@ internal class DesktopChatActions(
     private val onSetFontScale: (Float) -> Unit = {},
 ) : ChatExtensionActions(options, state) {
     override fun updateComposerText(text: String) { if (controller.canEditDraft()) controller.updateComposerText(text) }
-    override fun send() = controller.sendOrBranch()
+    override fun send(appContext: String) = controller.sendOrBranch(appContext)
     override fun sendText(text: String) = controller.sendText(text)
     override fun attachImage(image: MessageContentPart.Image) { if (controller.canEditDraft()) controller.attachImage(image) }
     override fun removeAttachment(index: Int) { if (controller.canEditDraft()) controller.removeImageAttachment(index) }

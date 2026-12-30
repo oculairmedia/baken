@@ -113,7 +113,7 @@ class PluginTrustTest {
 
     private suspend fun PluginHostRuntime.running(id: String = ID, mode: String = "normal") {
         assertIs<PluginHostResult.Done>(install(pkg(mode = mode, id = id)))
-        assertIs<PluginHostResult.Done>(consent(PluginId(id), canvasOnly, emptySet()))
+        assertIs<PluginHostResult.Done>(consent(PluginId(id), canvasOnly, emptySet(), reviewed(PluginId(id))))
         assertIs<PluginHostResult.Done>(enable(PluginId(id)))
     }
 
@@ -373,4 +373,6 @@ class PluginTrustTest {
     private companion object {
         const val OTHER = "letta.other"
     }
+
+    private fun PluginHostRuntime.reviewed(id: PluginId) = requireNotNull(state.value[id]).packageSha256
 }
