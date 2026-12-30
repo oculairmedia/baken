@@ -198,7 +198,7 @@ internal class JoinedSession(
             val remainingMs = { TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()).coerceAtLeast(0) }
             val source = records
             if (source != null && !kotlinx.coroutines.runBlocking { source.awaitCommitted(agent, remainingMs(), commitIdleMs) }) {
-                error("joined holder records not committed before checkpoint")
+                error(source.checkpointFailure(agent))
             }
             writer.drain(pending, remainingMs())
             drained = true

@@ -54,7 +54,14 @@ private suspend fun deliverHolderBatch(
             cursors.remove(key)
         }
         is HolderImport.Gap -> cursors[key] = result.expected - 1
-        is HolderImport.Rejected -> refuseKey(source, key)
+        is HolderImport.Rejected -> {
+            cursors.remove(key)
+            when (result.reason) {
+                "invalid or out-of-scope feed record" -> source.quarantine(key, result.seq)
+                "foreign conversation", "invalid holder batch", "invalid holder sequence" -> refuseKey(source, key)
+                else -> Unit // Placement refusals can clear after the next synchronization.
+            }
+        }
         HolderImport.Unavailable -> Unit
     }
 }

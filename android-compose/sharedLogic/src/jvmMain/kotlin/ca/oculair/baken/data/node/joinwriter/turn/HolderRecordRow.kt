@@ -96,7 +96,7 @@ internal class HolderRecordState(private val closedLimit: Int) {
     }
 }
 
-private fun HolderRecord.row(key: HolderRecordKey): HolderRecordRow = when (this) {
+internal fun HolderRecord.row(key: HolderRecordKey): HolderRecordRow = when (this) {
     is HolderRecord.Delta -> HolderRecordRow.delta(key, turn, seq, json)
     is HolderRecord.Closed -> HolderRecordRow.start(key, turn).closure(seq, terminalObserved)
 }

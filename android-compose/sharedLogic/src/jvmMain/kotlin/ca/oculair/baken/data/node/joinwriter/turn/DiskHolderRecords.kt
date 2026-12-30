@@ -115,7 +115,28 @@ internal class DiskHolderRecords(
     fun pendingKeys(): List<HolderRecordKey> = states.keys.filter { it !in refused && states.getValue(it).records.isNotEmpty() }
 
     @Synchronized
-    fun refuse(key: HolderRecordKey): Boolean = refused.add(key)
+    fun refuse(key: HolderRecordKey): Boolean {
+        if (key in refused) return false
+        states.getValue(key).records.archive(file, key)
+        return refused.add(key)
+    }
+
+    @Synchronized
+    fun checkpointFailure(agent: AgentId): String = if (refused.any { it.agent == agent }) {
+        "holder history rejected; archived on this device, repair history before moving"
+    } else {
+        "joined holder records not committed before checkpoint"
+    }
+
+    @Synchronized
+    fun quarantine(key: HolderRecordKey, seq: Long) {
+        val state = states.getValue(key)
+        val replacements = state.archiveRejectedTurn(file, key, seq) ?: return
+        storage.compact(replacements = key to replacements)
+        state.records.replaceAll { replacements[it.seq] ?: it }
+        replacements.values.forEach { if (it.turn in state.closed) state.closed[it.turn] = it }
+        changed()
+    }
 
     private fun changed() { revision.value++ }
 
@@ -161,12 +182,21 @@ internal class DiskHolderRecords(
         private set
 
     private inner class RecordFile {
-        fun compact(advancing: HolderRecordKey? = null, watermark: Long = 0, excluding: Set<HolderRecordKey> = emptySet()) {
+        fun compact(
+            advancing: HolderRecordKey? = null,
+            watermark: Long = 0,
+            excluding: Set<HolderRecordKey> = emptySet(),
+            replacements: Pair<HolderRecordKey, Map<Long, HolderRecord.Closed>>? = null,
+        ) {
             val text = buildString {
                 states.forEach { (key, state) ->
                     if (key in excluding) return@forEach
                     val floor = if (key == advancing) watermark else state.watermark
-                    state.compacted(key, floor).forEach { append(it.line().decodeToString()) }
+                    val interrupted = replacements?.takeIf { it.first == key }?.second.orEmpty()
+                    state.compacted(key, floor).forEach { row ->
+                        val saved = interrupted[row.seq]?.let { row.copy(json = null, terminal = false) } ?: row
+                        append(saved.line().decodeToString())
+                    }
                 }
             }
             AtomicJsonFile.write(file, text, requireAtomic = true)

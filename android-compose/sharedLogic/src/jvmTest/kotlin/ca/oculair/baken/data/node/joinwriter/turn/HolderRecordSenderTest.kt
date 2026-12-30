@@ -4,6 +4,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.node.carrier.turn.HolderImport
+import ca.oculair.baken.data.node.carrier.turn.HolderRecord
 import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
 import java.nio.file.Path
 import kotlin.test.Test
@@ -15,6 +16,38 @@ import org.junit.jupiter.api.io.TempDir
 
 internal class HolderRecordSenderTest {
     @TempDir lateinit var directory: Path
+
+    @Test
+    fun stalePlacementRetriesWhenTheRouteRecovers() = runTest {
+        val source = DiskHolderRecords(directory.resolve("records"))
+        val key = HolderRecordKey(AgentId("agent"), ConversationId("chat"), 1u)
+        source.close(key, RequestId("turn"), false)
+        var attempts = 0
+        backgroundScope.launch {
+            sendPendingHolderRecords(source) { _, _ ->
+                if (attempts++ == 0) HolderImport.Rejected(0, "holder placement refused") else HolderImport.Committed(1)
+            }
+        }
+        assertEquals(true, source.awaitCommitted(key.agent, 1000))
+    }
+
+    @Test
+    fun permanentRejectionArchivesAndCommitsInterruptedClosure() = runTest {
+        val source = DiskHolderRecords(directory.resolve("records"))
+        val key = HolderRecordKey(AgentId("agent"), ConversationId("chat"), 1u)
+        val turn = RequestId("turn")
+        source.append(key, turn, "bad")
+        source.close(key, turn, true)
+        backgroundScope.launch {
+            sendPendingHolderRecords(source) { _, next ->
+                val batch = next(0)
+                if (batch.first() is HolderRecord.Delta) HolderImport.Rejected(1, "invalid or out-of-scope feed record")
+                else HolderImport.Committed(batch.last().seq)
+            }
+        }
+        assertEquals(true, source.awaitCommitted(key.agent, 1000))
+        assertEquals(true, java.nio.file.Files.list(directory).use { paths -> paths.anyMatch { "rejected" in it.toString() } })
+    }
 
     @Test
     fun durableAppendWakesIdleSenderAndRetryDoesNotAcknowledge() = runTest {
