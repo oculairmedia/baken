@@ -189,13 +189,19 @@ class TouchpadScrollTest {
             // timeout varies; find the first frame beyond the eight input steps.
             val step = sign * (6 * delta + end) * 20f / 7
             val input = sign * (7 * delta + end) * 20f
-            mainClock.advanceTimeUntil(2000) { position() > input + 1 }
+            waitUntil(timeoutMillis = 2000) {
+                mainClock.advanceTimeByFrame()
+                position() > input + 1
+            }
             assertEquals(step, position() - input, maxOf(2f, step * 0.1f))
         } else {
             mainClock.advanceTimeBy(160)
             if (click) {
                 val before = position()
-                mainClock.advanceTimeUntil(2000) { position() > before }
+                waitUntil(timeoutMillis = 2000) {
+                    mainClock.advanceTimeByFrame()
+                    position() > before
+                }
             }
         }
         val start = position()

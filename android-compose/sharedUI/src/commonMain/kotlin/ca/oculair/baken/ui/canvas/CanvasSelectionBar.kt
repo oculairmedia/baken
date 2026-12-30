@@ -1,7 +1,6 @@
 package ca.oculair.baken.ui.canvas
 
 import ca.oculair.baken.ui.scroll.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -78,8 +77,7 @@ internal fun CanvasSelectionBar(
     ) {
         // Scrolls rather than clips when the board is narrower than the bar, as on a phone.
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-                .padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
+            modifier = canvasToolStripModifier(),
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
