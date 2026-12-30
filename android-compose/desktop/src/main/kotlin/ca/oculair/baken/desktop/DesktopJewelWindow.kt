@@ -64,9 +64,7 @@ private val MinimumWindowSize = DpSize(360.dp, 560.dp)
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun DesktopJewelWindow(
-    title: String,
-    state: WindowState,
-    visible: Boolean,
+    title: String, state: WindowState, visible: Boolean,
     onCloseRequest: () -> Unit,
     header: State<ShellWorkspaceHeaderState?>,
     content: @Composable NucleusDecoratedWindowScope.() -> Unit,
@@ -81,11 +79,8 @@ internal fun DesktopJewelWindow(
             NucleusDecoratedWindowTheme(isDark = dark, windowStyle = windowStyle, titleBarStyle = titleBarStyle) {
                 DecoratedWindow(
                     onCloseRequest = onCloseRequest,
-                    state = state,
-                    title = title,
-                    icon = windowIcon,
-                    minSize = MinimumWindowSize,
-                    visible = visible,
+                    state = state, title = title, icon = windowIcon,
+                    minSize = MinimumWindowSize, visible = visible,
                     nativePopupLayers = remember { useNativePopupLayers() },
                     onPreviewKeyEvent = ingress::onPreviewKeyEvent,
                     nativeContextMenu = true,
@@ -100,14 +95,8 @@ internal fun DesktopJewelWindow(
                     ) {
                         DesktopHostedTitleBarHeader(title, header, lettaHost, decorates)
                     }
-                    // Menu actions outlive the dismissed popup.
-                    val windowScope = rememberCoroutineScope()
-                    // Only touch selection gets finger-sized handles and a Copy / Quote bar.
-                    val touchToolbar = remember {
-                        ca.oculair.baken.ui.text.TouchTextToolbar {
-                            ca.oculair.baken.desktop.touch.DesktopTouchOrigin.wasTouch(System.currentTimeMillis())
-                        }
-                    }
+                    val windowScope = rememberCoroutineScope() // Menu actions outlive the dismissed popup.
+                    val touchToolbar = rememberTouchToolbar()
                     val quoteSink = remember { ca.oculair.baken.ui.text.QuoteSink() }
                     // Image paste reads this window's clipboard: on the Linux native image only Tao's (GTK) answers.
                     val windowClipboard = androidx.compose.ui.platform.LocalClipboard.current
@@ -124,13 +113,19 @@ internal fun DesktopJewelWindow(
                         LocalDesktopImageIngress provides ingress,
                     ) {
                         val dropZone = Modifier.dragAndDropTarget({ ingress.accepts() }, ingress.dropTarget)
-                        // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
                         Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
                         ca.oculair.baken.ui.text.TouchTextToolbarHost(touchToolbar, quoteSink)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun rememberTouchToolbar() = remember {
+    ca.oculair.baken.ui.text.TouchTextToolbar {
+        ca.oculair.baken.desktop.touch.DesktopTouchOrigin.wasTouch(System.currentTimeMillis())
     }
 }
 @Composable
