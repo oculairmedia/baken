@@ -7505,7 +7505,7 @@ abstract interface ca.oculair.baken.data.search/MessageSearchSource { // ca.ocul
     abstract val capabilities // ca.oculair.baken.data.search/MessageSearchSource.capabilities|{}capabilities[0]
         abstract fun <get-capabilities>(): ca.oculair.baken.data.search/MessageSearchCapabilities // ca.oculair.baken.data.search/MessageSearchSource.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
 
-    abstract suspend fun search(ca.oculair.baken.data.search/MessageSearchQuery): kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> // ca.oculair.baken.data.search/MessageSearchSource.search|search(ca.oculair.baken.data.search.MessageSearchQuery){}[0]
+    abstract suspend fun search(ca.oculair.baken.data.search/MessageSearchQuery): ca.oculair.baken.data.search/RecentResult // ca.oculair.baken.data.search/MessageSearchSource.search|search(ca.oculair.baken.data.search.MessageSearchQuery){}[0]
 }
 
 abstract interface ca.oculair.baken.data.secrets.client/SecretRequestClient { // ca.oculair.baken.data.secrets.client/SecretRequestClient|null[0]
@@ -55028,7 +55028,7 @@ final class ca.oculair.baken.data.search/ConversationMessageIndex : ca.oculair.b
     final val capabilities // ca.oculair.baken.data.search/ConversationMessageIndex.capabilities|{}capabilities[0]
         final fun <get-capabilities>(): ca.oculair.baken.data.search/MessageSearchCapabilities // ca.oculair.baken.data.search/ConversationMessageIndex.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
 
-    final suspend fun search(ca.oculair.baken.data.search/MessageSearchQuery): kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> // ca.oculair.baken.data.search/ConversationMessageIndex.search|search(ca.oculair.baken.data.search.MessageSearchQuery){}[0]
+    final suspend fun search(ca.oculair.baken.data.search/MessageSearchQuery): ca.oculair.baken.data.search/RecentResult // ca.oculair.baken.data.search/ConversationMessageIndex.search|search(ca.oculair.baken.data.search.MessageSearchQuery){}[0]
 }
 
 final class ca.oculair.baken.data.search/IndexedConversation { // ca.oculair.baken.data.search/IndexedConversation|null[0]
@@ -55179,6 +55179,27 @@ final class ca.oculair.baken.data.search/MessageSearchSelection { // ca.oculair.
     final fun keeps(ca.oculair.baken.data.search/MessageSearchRole?): kotlin/Boolean // ca.oculair.baken.data.search/MessageSearchSelection.keeps|keeps(ca.oculair.baken.data.search.MessageSearchRole?){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.search/MessageSearchSelection.toString|toString(){}[0]
     final fun toggled(ca.oculair.baken.data.search/MessageSearchRole): ca.oculair.baken.data.search/MessageSearchSelection // ca.oculair.baken.data.search/MessageSearchSelection.toggled|toggled(ca.oculair.baken.data.search.MessageSearchRole){}[0]
+}
+
+final class ca.oculair.baken.data.search/RecentResult { // ca.oculair.baken.data.search/RecentResult|null[0]
+    constructor <init>(kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> = ..., kotlin/Int = ..., kotlin/Int = ...) // ca.oculair.baken.data.search/RecentResult.<init>|<init>(kotlin.collections.List<ca.oculair.baken.data.search.MessageSearchHit>;kotlin.Int;kotlin.Int){}[0]
+
+    final val attemptedReads // ca.oculair.baken.data.search/RecentResult.attemptedReads|{}attemptedReads[0]
+        final fun <get-attemptedReads>(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.attemptedReads.<get-attemptedReads>|<get-attemptedReads>(){}[0]
+    final val failedReads // ca.oculair.baken.data.search/RecentResult.failedReads|{}failedReads[0]
+        final fun <get-failedReads>(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.failedReads.<get-failedReads>|<get-failedReads>(){}[0]
+    final val hits // ca.oculair.baken.data.search/RecentResult.hits|{}hits[0]
+        final fun <get-hits>(): kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> // ca.oculair.baken.data.search/RecentResult.hits.<get-hits>|<get-hits>(){}[0]
+    final val unavailable // ca.oculair.baken.data.search/RecentResult.unavailable|{}unavailable[0]
+        final fun <get-unavailable>(): kotlin/Boolean // ca.oculair.baken.data.search/RecentResult.unavailable.<get-unavailable>|<get-unavailable>(){}[0]
+
+    final fun component1(): kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> // ca.oculair.baken.data.search/RecentResult.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.component3|component3(){}[0]
+    final fun copy(kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> = ..., kotlin/Int = ..., kotlin/Int = ...): ca.oculair.baken.data.search/RecentResult // ca.oculair.baken.data.search/RecentResult.copy|copy(kotlin.collections.List<ca.oculair.baken.data.search.MessageSearchHit>;kotlin.Int;kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.search/RecentResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.search/RecentResult.toString|toString(){}[0]
 }
 
 final class ca.oculair.baken.data.secrets.client/SecretBuffer { // ca.oculair.baken.data.secrets.client/SecretBuffer|null[0]
@@ -75115,6 +75136,7 @@ final fun (kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.context/ContextRea
 final fun (kotlinx.coroutines/CoroutineScope).ca.oculair.baken.data.context/observeContextReadings(kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.transport/ServerFrame>, ca.oculair.baken.data.context/ContextTokenReadings): kotlinx.coroutines/Job // ca.oculair.baken.data.context/observeContextReadings|observeContextReadings@kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.flow.Flow<ca.oculair.baken.data.transport.ServerFrame>;ca.oculair.baken.data.context.ContextTokenReadings){}[0]
 final fun (kotlinx.serialization.json/JsonObject).ca.oculair.baken.data.canvas/followsCanvasTheme(): kotlin/Boolean // ca.oculair.baken.data.canvas/followsCanvasTheme|followsCanvasTheme@kotlinx.serialization.json.JsonObject(){}[0]
 final fun <#A: kotlin/Any> (#A).ca.oculair.baken.data.backend/bound(): ca.oculair.baken.data.backend/RemoteRoute<#A> // ca.oculair.baken.data.backend/bound|bound@0:0(){0§<kotlin.Any>}[0]
+final fun <#A: kotlin/Any?> (kotlin.collections/List<#A>).ca.oculair.baken.data.search/rankCatalog(kotlin/String, kotlin/Int, kotlin/Function1<#A, kotlin/String>): kotlin.collections/List<#A> // ca.oculair.baken.data.search/rankCatalog|rankCatalog@kotlin.collections.List<0:0>(kotlin.String;kotlin.Int;kotlin.Function1<0:0,kotlin.String>){0§<kotlin.Any?>}[0]
 final fun <#A: kotlin/Any?> ca.oculair.baken.ui.common/groupMessages(kotlin.collections/List<#A>, kotlin/Function1<#A, kotlin/String>, kotlin/Function1<#A, kotlin/String>): kotlin.collections/List<kotlin/Pair<#A, ca.oculair.baken.ui.common/GroupPosition>> // ca.oculair.baken.ui.common/groupMessages|groupMessages(kotlin.collections.List<0:0>;kotlin.Function1<0:0,kotlin.String>;kotlin.Function1<0:0,kotlin.String>){0§<kotlin.Any?>}[0]
 final fun ca.oculair.baken.data.a2ui/decodeA2uiMessages(kotlinx.serialization.json/Json, kotlinx.serialization.json/JsonElement): kotlin.collections/List<ca.oculair.baken.data.a2ui/A2uiMessage> // ca.oculair.baken.data.a2ui/decodeA2uiMessages|decodeA2uiMessages(kotlinx.serialization.json.Json;kotlinx.serialization.json.JsonElement){}[0]
 final fun ca.oculair.baken.data.a2ui/resolveA2uiActionContext(kotlinx.serialization.json/JsonElement?, ca.oculair.baken.data.a2ui/A2uiSurfaceState): kotlinx.serialization.json/JsonObject // ca.oculair.baken.data.a2ui/resolveA2uiActionContext|resolveA2uiActionContext(kotlinx.serialization.json.JsonElement?;ca.oculair.baken.data.a2ui.A2uiSurfaceState){}[0]
