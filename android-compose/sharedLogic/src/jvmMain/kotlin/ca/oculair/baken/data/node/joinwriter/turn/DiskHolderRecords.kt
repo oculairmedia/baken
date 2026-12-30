@@ -199,21 +199,7 @@ internal class DiskHolderRecords(
 
     suspend fun awaitCommitted(agent: AgentId, timeoutMs: Long, idleMs: Long = COMMIT_IDLE_MS): Boolean {
         if (commitProgress(agent).settled) return true
-        return withTimeoutOrNull(timeoutMs) { awaitProgress(agent, idleMs) } ?: false
-    }
-
-    private suspend fun awaitProgress(agent: AgentId, idleMs: Long): Boolean {
-        var current = commitProgress(agent)
-        while (!current.settled) {
-            val previous = current
-            withTimeoutOrNull(idleMs) {
-                revision.first {
-                    current = commitProgress(agent)
-                    current.settled || current.watermark > previous.watermark
-                }
-            } ?: return false
-        }
-        return true
+        return withTimeoutOrNull(timeoutMs) { revision.awaitProgress(idleMs) { commitProgress(agent) } } ?: false
     }
 
     @Synchronized
@@ -299,3 +285,17 @@ private fun hasTerminal(json: String): Boolean {
 
 private data class CommitProgress(val watermark: Long, val settled: Boolean)
 internal const val COMMIT_IDLE_MS = 10_000L
+
+private suspend fun MutableStateFlow<Long>.awaitProgress(idleMs: Long, progress: () -> CommitProgress): Boolean {
+    var current = progress()
+    while (!current.settled) {
+        val previous = current
+        withTimeoutOrNull(idleMs) {
+            first {
+                current = progress()
+                current.settled || current.watermark > previous.watermark
+            }
+        } ?: return false
+    }
+    return true
+}
