@@ -55,13 +55,13 @@ internal suspend fun serveHolderRecords(
         val refusal = placement(key).refusal()
         if (refusal != null) {
             write(encodeImport(refusal))
-            continue
+        } else {
+            val watermark = sink.watermark(key)
+            write(encodeImport(HolderImport.Committed(watermark)))
+            val records = readRecordBatch(read)
+            val result = placement(key).refusal() ?: importRecords(sink, key, watermark, records)
+            write(encodeImport(result))
         }
-        val watermark = sink.watermark(key)
-        write(encodeImport(HolderImport.Committed(watermark)))
-        val records = readRecordBatch(read)
-        val result = placement(key).refusal() ?: importRecords(sink, key, watermark, records)
-        write(encodeImport(result))
     }
 }
 

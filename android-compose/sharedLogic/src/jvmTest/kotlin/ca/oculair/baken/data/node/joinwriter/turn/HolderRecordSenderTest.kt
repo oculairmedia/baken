@@ -45,7 +45,7 @@ internal class HolderRecordSenderTest {
         repeat(3) { DiskHolderRecords(path).retryOrRefuse(key) }
         val source = DiskHolderRecords(path)
         assertEquals(emptyList(), source.pendingKeys())
-        assertEquals(1, source.notices().size)
+        assertEquals(1, source.notices.size)
         source.confirmed(key, 1)
         assertEquals(true, DiskHolderRecords(path).awaitCommitted(key.agent, 10))
     }

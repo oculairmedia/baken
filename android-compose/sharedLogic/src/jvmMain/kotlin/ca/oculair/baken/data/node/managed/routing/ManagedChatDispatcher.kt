@@ -52,9 +52,11 @@ internal class ManagedChatDispatcher(
 
     override suspend fun send(input: AppServerCommand.Input): TurnInputAcknowledgement? {
         val previous = existing(input)
-        previous?.takeUnless { it.replayable }?.let { return it.ack.await() }
+
         val id = input.holderRequestId()
-        if (id != null && synchronized(requests) { ledger.isSpent(id) }) return rejected("already sent or delivery unknown")
+        if (previous?.replayable == false || id != null && synchronized(requests) { ledger.isSpent(id) }) {
+            return previous?.ack?.await() ?: rejected("delivery unknown")
+        }
         val agent = AgentId(input.runtime.agentId)
         val target = resolver.resolve(agent)
         if (target !is HolderRoute.Remote || previous?.target?.let { it != target } == true) {
@@ -78,8 +80,8 @@ internal class ManagedChatDispatcher(
         val current = synchronized(requests) {
             val prior = requests[id]
             val pinned = ledger.pending(id)
-            if (prior == null && ledger.isSpent(id)) return rejected("already sent or delivery unknown")
-            if (pinned != null && pinned.target() != target) return rejected("delivery unknown")
+            val spent = prior == null && ledger.isSpent(id)
+            if (spent || pinned != null && pinned.target() != target) return rejected("delivery unknown")
             when {
                 prior != null && !prior.canRetry(target) -> prior
                 prior == null && !makeRoom() -> return rejected("busy")

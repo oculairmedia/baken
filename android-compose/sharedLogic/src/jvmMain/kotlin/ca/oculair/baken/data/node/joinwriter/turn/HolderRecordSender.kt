@@ -54,7 +54,7 @@ private suspend fun pumpRecords(
             deliverHolderBatch(source, key, cursors, exchange)
             progressed = progressed || source.revision.value != revision
         }
-        val notices = source.notices()
+        val notices = source.notices
         for ((key, item) in notices) {
             if (notice(key, item.first)) localRecordWrite { source.confirmed(key, item.second) }
         }

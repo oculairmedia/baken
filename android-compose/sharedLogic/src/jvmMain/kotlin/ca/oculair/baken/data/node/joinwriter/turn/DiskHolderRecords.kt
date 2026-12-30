@@ -135,16 +135,15 @@ internal class DiskHolderRecords(
         }
     }
 
-    private fun retryId(key: HolderRecordKey): String {
-        val first = states.getValue(key).records.first()
-        return Json.encodeToString(HolderRecordRow.watermark(key, first.seq))
+    private val retryId: (HolderRecordKey) -> String = { key ->
+        Json.encodeToString(HolderRecordRow.watermark(key, states.getValue(key).records.first().seq))
     }
 
     @Synchronized
     fun retryOrRefuse(key: HolderRecordKey) {
         val id = retryId(key)
         val count = (retries.getOrDefault(id, 0) + 1).coerceAtMost(3)
-        val next = states.keys.filter { states.getValue(it).records.isNotEmpty() }.map(::retryId).toSet()
+        val next = states.keys.filter { states.getValue(it).records.isNotEmpty() }.map(retryId).toSet()
         val saved = retries.filterKeys { it in next } + (id to count)
         AtomicJsonFile.write(retryFile, Json.encodeToString(saved), requireAtomic = true)
         retries = saved
@@ -161,8 +160,7 @@ internal class DiskHolderRecords(
         return true
     }
 
-    @Synchronized
-    fun notices() = refused.toMap()
+    val notices get() = synchronized(this) { refused.toMap() }
 
     @Synchronized
     fun confirmed(key: HolderRecordKey, seq: Long) {
@@ -171,11 +169,10 @@ internal class DiskHolderRecords(
         revision.value++
     }
 
-    @Synchronized
-    fun checkpointFailure(agent: AgentId): String = archive.blocked ?: if (refused.keys.any { it.agent == agent }) {
-        HolderHistoryText().text("connect")
-    } else {
-        HolderHistoryText().text("wait")
+    val checkpointFailure: (AgentId) -> String = { agent ->
+        synchronized(this) {
+            archive.blocked ?: HolderHistoryText().text(if (refused.keys.any { it.agent == agent }) "connect" else "wait")
+        }
     }
 
     @Synchronized
