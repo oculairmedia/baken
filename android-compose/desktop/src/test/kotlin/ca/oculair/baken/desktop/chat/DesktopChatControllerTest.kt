@@ -21,6 +21,7 @@ import ca.oculair.baken.data.timeline.TimelineNoActiveRunException
 import ca.oculair.baken.data.timeline.TimelineStreamFrame
 import ca.oculair.baken.desktop.defaultDesktopBootstrapState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -43,6 +44,22 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopChatControllerTest {
+    @Test
+    fun committedRowSurvivesCancellationBeforeReturn() = runTest {
+        val chat = DesktopConversationSummary("conv-1", "A", "A", "", "", agentId = "agent-1")
+        val loop = RealDesktopTimelineLoop(FakeDesktopChatGateway(), chat, backgroundScope)
+        var appended = false
+        val request = DesktopTimelineSendRequest(MessageBody("mine"), localMessageId = LocalMessageId("mine")) { appended = true }
+        val caller = backgroundScope.launch { loop.send(request) }
+        backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) {
+            loop.state.collect { if (it.events.isNotEmpty()) caller.cancel() }
+        }
+        runCurrent()
+        assertTrue(caller.isCancelled)
+        assertTrue(appended)
+        loop.close()
+    }
+
     @Test
     fun oldSendEndingCannotSettleAnotherChat() = runTest {
         for (outcome in RemoteSendOutcome.entries) {

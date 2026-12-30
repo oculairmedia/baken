@@ -104,6 +104,15 @@ class DraftInvariantTest {
         assertEquals(!state.isSending, ChatSessionReducer.canSend(state.copy(connectionState = ChatConnectionState.Live)))
     }
 
+    @Test
+    fun canonicalRefusalKeepsReportedReason() {
+        val id = SendId(state.draftKey, ChatComposerState("mine"))
+        val failed = id.reserve(state).copy(connectionState = ChatConnectionState.Sending, errorMessage = "offline")
+        val settled = id.settle(failed)
+        assertEquals("offline", settled.errorMessage)
+        assertEquals(id.draft, settled.composer)
+    }
+
     private enum class Event { Append, Enqueue, Finish, Refuse, Cancel, Close }
 
     @Test

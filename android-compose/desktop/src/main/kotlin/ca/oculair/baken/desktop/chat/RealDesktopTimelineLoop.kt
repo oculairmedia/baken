@@ -62,9 +62,11 @@ internal class RealDesktopTimelineLoop(
         val completion = CompletableDeferred<Unit>()
         completions[otid] = completion
         try {
-            delegate.appendOptimisticLocalSync(otid, request.content.value, request.attachments)
-            delegate.sendWithOtid(otid, request.content.value, request.attachments)
-            request.onAppended()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                delegate.appendOptimisticLocalSync(otid, request.content.value, request.attachments)
+                request.onAppended()
+                delegate.sendWithOtid(otid, request.content.value, request.attachments)
+            }
             completion.await()
             return otid
         } finally {

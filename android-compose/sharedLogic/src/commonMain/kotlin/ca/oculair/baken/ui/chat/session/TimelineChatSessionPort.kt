@@ -371,7 +371,10 @@ class TimelineChatSessionPort(
             val outgoing = ChatComposerPolicy.beginSend(owner.composer) ?: return null
             val restored = ChatComposerPolicy.restoreAfterSendFailure(outgoing.text, outgoing.attachments)
             val id = SendId(owner.draftKey, restored.copy(appContext = appContext.ifEmpty { owner.composer.appContext }))
-            if (memory.compareAndSet(before, id.reserve(owner.takeDraft()))) return id
+            if (memory.compareAndSet(before, id.reserve(owner.takeDraft()))) {
+                hostError.value = null
+                return id
+            }
         }
     }
 

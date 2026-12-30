@@ -97,7 +97,11 @@ class ChatSendCoordinator(
     }
 
     /** Return still queued drafts when a gateway is retired, without replaying them. */
-    fun retireDrafts() = queuedSends.retireDrafts()
+    fun retireDrafts() {
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            turnStateMutex.withLock { queuedSends.retireDrafts() }
+        }
+    }
     private val queueTurns = CoordinatorQueueTurns(
         turnStateMutex, wsChatBridge, ::dispatchPendingSend,
         stopReply = { stopRunningReply(ConversationId(it.value)) },
@@ -535,14 +539,20 @@ class ChatSendCoordinator(
 
         // A queued message gets its timeline row only now that it runs, so it lands after the
         // reply it waited behind rather than above it.
-        timelineRepository.appendExternalTransportLocal(
-            agentId = agentId,
-            conversationId = pending.conversationId.value,
-            content = pending.text,
-            otid = pending.id.value,
-            attachments = pending.attachments,
-        )
-        queuedSends.dispatched(pending.id)
+        try {
+            timelineRepository.appendExternalTransportLocal(
+                agentId = agentId,
+                conversationId = pending.conversationId.value,
+                content = pending.text,
+                otid = pending.id.value,
+                attachments = pending.attachments,
+            )
+        } catch (failure: Exception) {
+            queuedSends.remove(pending.id)
+            foreground.sendFailed(ConversationId(pending.conversationId.value), "Message accepted; refresh to see it.")
+            if (failure is CancellationException) throw failure
+            return true
+        }
         if (clearComposer) foreground.clearComposer(ConversationId(pending.conversationId.value))
         postSendReconciler.schedule(pending.conversationId.value, pending.id.value)
         foreground.dispatched(ConversationId(pending.conversationId.value))
@@ -567,6 +577,7 @@ class ChatSendCoordinator(
                         )
                     },
                     onAccepted = {
+                        queuedSends.dispatched(pending.id)
                         pending.conversationId.value.takeIf { it.isNotBlank() }?.let { turnRegistry.lastActiveConversationId = it }
                     },
                 )

@@ -57,7 +57,7 @@ class SendId(
         val released = state.copy(inFlight = state.inFlight - this)
         val next = if (dispatched == SendPhase.Reserved || refusal != null) released.recoverDraft(origin, draft) else released
         if (origin != next.draftKey || next.isSending) return next
-        return next.withOutcome(refusal)
+        return next.withOutcome(refusal ?: next.errorMessage)
     }
 
     private fun ChatSessionState.withOutcome(refusal: String?): ChatSessionState {

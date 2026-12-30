@@ -21,6 +21,36 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Foreground UI follows the current selection; timeline ownership follows the frame. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorConversationFixture() {
+    @Test fun acceptedAppendFailureIsReportedNotRestored() = runTest {
+        val writer = RecordingTimelineWriter()
+        writer.appendRelease = CompletableDeferred<Unit>().also { it.completeExceptionally(IllegalStateException("append")) }
+        val ui = RecordingUiSink()
+        val sender = coordinator(writer, ui, FakeChannelTransport(mutableListOf(true)), backgroundScope) { CONV_A }
+        var visible = false
+        sender.sendTracked("mine", emptyList(), { visible = true }, { error("returned") }).join()
+        assertTrue(visible)
+        assertTrue(ui.currentError()?.contains("accepted") == true)
+    }
+
+    @Test fun retireDuringDrainCannotReturnCapturedHead() = runTest {
+        val writer = RecordingTimelineWriter()
+        val transport = FakeChannelTransport(mutableListOf(true, true))
+        val sender = coordinator(writer, RecordingUiSink(), transport, backgroundScope) { CONV_A }
+        sender.send("first").join()
+        sender.handleEvent(WsTimelineEvent.TurnStarted("turn-a", AGENT_ID, CONV_A, "run-a"))
+        var dropped = false
+        sender.sendTracked("second", emptyList(), {}, { dropped = true }).join()
+        writer.appendRelease = CompletableDeferred()
+        val status = ca.oculair.baken.data.transport.BridgeTurnStatus.Completed
+        backgroundScope.launch { sender.handleEvent(WsTimelineEvent.TurnDone("turn-a", "run-a", status)) }
+        runCurrent()
+        sender.retireDrafts()
+        writer.appendRelease?.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("first", "second"), transport.sentTexts)
+        assertFalse(dropped)
+    }
+
     @Test fun queueDropsOnlyUndeliveredDrafts() {
         for (reason in listOf("refused", "retired", "removed", "dispatched")) {
             val queue = ChatSendQueue()

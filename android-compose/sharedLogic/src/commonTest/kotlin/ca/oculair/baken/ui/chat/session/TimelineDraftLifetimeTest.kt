@@ -3,6 +3,7 @@ package ca.oculair.baken.ui.chat.session
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.MessageContentPart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -12,6 +13,20 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimelineDraftLifetimeTest {
+    @Test
+    fun onlyReservationClearsHostError() = runTest {
+        val port = TimelineChatSessionPort(FakeTimelineChatSession(), target, backgroundScope)
+        backgroundScope.launch { port.composer.collect {} }
+        port.actions.reportComposerError("unreadable")
+        port.actions.send()
+        runCurrent()
+        assertEquals("unreadable", port.composer.value.error)
+        port.actions.updateComposerText("send")
+        port.actions.send()
+        runCurrent()
+        assertEquals(null, port.composer.value.error)
+    }
+
     private val target = TimelineChatTarget("agent-1", "Nora", "conv-1")
     private fun image() = MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
 
