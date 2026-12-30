@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -46,7 +46,9 @@ private val pagePadding = PaddingValues(horizontal = LettaDimens.Space.lg, verti
 @Composable
 internal fun AccountsPage(lists: ProviderSettingsLists, context: ProviderPageContext, modifier: Modifier) {
     val voice = rememberVoiceProviderEntry()
-    LazyColumn(modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+    WheelColumn(
+        modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
         accountsSection(lists.accounts, context)
         connectedSection(lists.connected, context, voice?.takeIf { it.connected })
         otherSection(lists.other, context, voice?.takeUnless { it.connected })
@@ -150,7 +152,9 @@ internal fun CredentialsPage(
     context: ProviderPageContext,
     modifier: Modifier,
 ) {
-    LazyColumn(modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+    WheelColumn(
+        modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
         item("subtitle") { Hint(kind.subtitle) }
         items(providers, key = { "cred-${it.id}" }) { provider -> CredentialCard(kind, provider, context) }
         if (kind == CredentialsKind.ENDPOINTS) item("named-note") { Hint(ModelControlStrings.NAMED_ENDPOINTS_UNSUPPORTED) }
@@ -184,7 +188,9 @@ private fun CredentialAction(kind: CredentialsKind, provider: ConnectableProvide
     OutlinedButton(
         onClick = { if (editsEndpoint) context.actions.onEdit(provider) else context.actions.management.onConnect(provider) },
         enabled = !context.state.busy,
-        modifier = Modifier.testTag("${if (connected) ProviderSettingsTags.EDIT_PREFIX else ProviderSettingsTags.ADD_PREFIX}${provider.id}"),
+        modifier = Modifier.testTag(
+            "${if (connected) ProviderSettingsTags.EDIT_PREFIX else ProviderSettingsTags.ADD_PREFIX}${provider.id}"
+        ),
     ) { Text(if (connected) kind.replaceLabel else kind.addLabel) }
 }
 
