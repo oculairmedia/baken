@@ -122,7 +122,7 @@ class HolderDurabilityTest : FeedJournalTestBase() {
         val root = directory()
         val ops = FileOps(replaceChecked = { _, _ -> throw IOException("full") })
         val sink = FeedJournalStore(root, FeedRetention(), ::nextClock, ops).holderRecordSink
-        repeat(attempts) { assertEquals(false, sink.notice(key.agent, "a".repeat(64), "tablet")) }
-        repeat(2) { assertTrue(start(root).holderRecordSink.notice(key.agent, "a".repeat(64), "tablet")) }
+        repeat(attempts) { assertEquals(false, sink.notice(key, "a".repeat(64), "tablet")) }
+        repeat(2) { assertTrue(start(root).holderRecordSink.notice(key, "a".repeat(64), "tablet")) }
     }
 }

@@ -28,6 +28,7 @@ internal class HolderRecordExchangeTest {
         val delta = HolderRecord.Delta(5, RequestId("turn"), "x".repeat(200_000))
         val closed = HolderRecord.Closed(6, delta.turn, true)
         val sink = object : HolderRecordSink {
+            override fun notice(key: HolderRecordKey, peer: String, device: String) = true
             override fun watermark(key: HolderRecordKey) = 4L
             override fun import(key: HolderRecordKey, records: List<HolderRecord>): HolderImport {
                 assertEquals(listOf(delta, closed), records)
@@ -54,6 +55,9 @@ internal class HolderRecordExchangeTest {
         assertEquals(HolderImport.Unavailable, client.exchange(key.copy(epoch = 3u)) {
             error("unknown placement revealed a watermark")
         })
+        val denied = client.notice(key.copy(epoch = 1u), "a".repeat(64))
+        assertEquals(HolderImport.Rejected(0, RecordRefusal.STALE), denied)
+        assertEquals(HolderImport.Committed(0), client.notice(key, "b".repeat(64)))
         requests.close()
         server.join()
     }

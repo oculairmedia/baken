@@ -24,9 +24,9 @@ internal const val HOLDER_RECORD_BATCH_COUNT = 32
 private const val BATCH_BYTES = 262_144
 
 internal class HolderRecordExchange(private val read: suspend () -> String?, private val write: suspend (String) -> Unit) {
-    suspend fun notice(key: HolderRecordKey, id: String): Boolean {
-        write("notice\n${key.agent}\n$id")
-        return read() == "saved"
+    suspend fun notice(key: HolderRecordKey, id: String): HolderImport {
+        write("notice\n$id\n${key.agent}\n${key.conversation}\n${key.epoch}")
+        return readImport(read())
     }
 
     suspend fun exchange(key: HolderRecordKey, next: (Long) -> List<HolderRecord>): HolderImport {
@@ -42,13 +42,13 @@ internal class HolderRecordExchange(private val read: suspend () -> String?, pri
 
 internal suspend fun serveHolderRecords(
     read: suspend () -> String?, write: suspend (String) -> Unit, sink: HolderRecordSink,
-    device: String = "device",
+    holder: NoticeHolder = NoticeHolder("device"),
     placement: suspend (HolderRecordKey) -> HolderRecordPlacement,
 ) {
     while (true) {
         val text = read() ?: return
         if (text.startsWith("notice\n")) {
-            write(sink.saveNotice(text, device))
+            write(encodeImport(sink.saveNotice(text, holder, placement)))
             continue
         }
         val key = decodeRecordKey(text)
@@ -151,10 +151,20 @@ internal fun classifyHolderPlacement(
     else -> HolderRecordPlacement.Unknown
 }
 
-private fun HolderRecordSink.saveNotice(text: String, device: String): String {
-    val fields = text.split('\n')
+internal class NoticeHolder(
+    val peer: String,
+    val name: String = peer.take(12),
+    val previous: (HolderRecordKey) -> Boolean = { false },
+)
+
+private suspend fun HolderRecordSink.saveNotice(
+    text: String, holder: NoticeHolder, placement: suspend (HolderRecordKey) -> HolderRecordPlacement,
+): HolderImport {
+    val fields = text.split('\n', limit = 3)
     if (fields.size != 3) malformedRecords()
-    if (!holderWireId.matches(fields[1])) malformedRecords()
-    if (!Regex("[a-f0-9]{64}").matches(fields[2])) malformedRecords()
-    return if (notice(AgentId(fields[1]), fields[2], device)) "saved" else "unavailable"
+    if (!Regex("[a-f0-9]{64}").matches(fields[1])) malformedRecords()
+    val key = decodeRecordKey(fields[2])
+    val refusal = placement(key).refusal()
+    if (refusal != null && !holder.previous(key)) return refusal
+    return if (notice(key, holder.peer, holder.name)) HolderImport.Committed(0) else HolderImport.Unavailable
 }

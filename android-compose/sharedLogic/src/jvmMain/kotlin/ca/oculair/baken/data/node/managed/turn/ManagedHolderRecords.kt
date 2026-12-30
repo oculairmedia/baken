@@ -11,13 +11,14 @@ import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.device.GenerationHost
 import ca.oculair.baken.data.node.core.device.JournalPhase
 import ca.oculair.baken.data.node.core.device.snapshot
+import ca.oculair.baken.data.node.carrier.turn.NoticeHolder
 import kotlinx.coroutines.CancellationException
 
 internal class ManagedHolderRecords(private val core: CoreNodeHandle, private val sink: HolderRecordSink) {
     suspend fun receive(link: HolderLink, host: GenerationHost) = link.records { stream ->
         serveHolderRecords({ stream.readFrame(HOLDER_RECORD_FRAME_BYTES) }, {
             stream.writeFrame(it, HOLDER_RECORD_FRAME_BYTES)
-        }, sink, link.peer.take(12)) { key -> placement(host, link.peer, key) }
+        }, sink, NoticeHolder(link.peer)) { key -> placement(host, link.peer, key) }
     }
 
     private suspend fun placement(host: GenerationHost, peer: String, key: HolderRecordKey): HolderRecordPlacement {

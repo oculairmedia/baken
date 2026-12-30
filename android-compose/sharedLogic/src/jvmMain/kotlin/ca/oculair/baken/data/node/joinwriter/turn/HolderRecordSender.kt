@@ -15,7 +15,7 @@ private val recordLog = Logger.getLogger("JoinedHolderRecords")
 
 internal suspend fun sendPendingHolderRecords(
     source: DiskHolderRecords,
-    notice: suspend (HolderRecordKey, String) -> Boolean = { _, _ -> false },
+    notice: suspend (HolderRecordKey, String) -> HolderImport = { _, _ -> HolderImport.Unavailable },
     exchange: suspend (HolderRecordKey, (Long) -> List<HolderRecord>) -> HolderImport,
 ) {
     var delayMs = FIRST_RETRY
@@ -40,7 +40,7 @@ private inline fun <T> localRecordWrite(action: () -> T): T = try {
 
 private suspend fun pumpRecords(
     source: DiskHolderRecords,
-    notice: suspend (HolderRecordKey, String) -> Boolean = { _, _ -> false },
+    notice: suspend (HolderRecordKey, String) -> HolderImport = { _, _ -> HolderImport.Unavailable },
     exchange: suspend (HolderRecordKey, (Long) -> List<HolderRecord>) -> HolderImport,
 ) {
     val cursors = mutableMapOf<HolderRecordKey, Long>()
@@ -56,7 +56,7 @@ private suspend fun pumpRecords(
         }
         val notices = source.notices
         for ((key, item) in notices) {
-            if (notice(key, item.first)) localRecordWrite { source.confirmed(key, item.second) }
+            if (notice(key, item.first) is HolderImport.Committed) localRecordWrite { source.confirmed(key, item.second) }
         }
         backoff = when {
             progressed -> FIRST_RETRY

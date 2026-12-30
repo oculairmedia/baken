@@ -108,7 +108,10 @@ class FeedJournalStore internal constructor(
 
         private val importEditor = FeedLogEditor(FeedLogFiles(null, 0), retention, FeedEpoch(epoch))
 
-        override fun notice(agent: AgentId, id: String, device: String): Boolean {
+        override fun notice(key: HolderRecordKey, peer: String, device: String): Boolean {
+            val agent = key.agent
+            val identity = "${agent.value}:${key.conversation.value}:$peer"
+            val id = java.util.UUID.nameUUIDFromBytes(identity.encodeToByteArray())
             val feed = JournalKey.of(agent, ConversationId(IdFormats.DEFAULT_CONVERSATION_ID))
             val turn = journalTurn("notice-$id")
             val head = try {
