@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
-import ca.oculair.baken.data.controller.node.iroh.nodeIdOfSecretKey
+import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.data.node.core.device.DevicePins
 import ca.oculair.baken.data.node.core.device.JoiningDevice
 import java.nio.file.Files
@@ -9,14 +9,19 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.TempDir
 
 /** A first setup that stopped before owner.json was saved must not block every later start. */
 class JoinedOwnerStoreTest {
     @TempDir lateinit var temp: Path
 
-    private val pins = DevicePins(nodeIdOfSecretKey(ByteArray(32) { 1 }), nodeIdOfSecretKey(ByteArray(32) { 2 }))
-    private val server = JoinedServer(pins, "b".repeat(64), "ticket", "unused")
+    private val pins by lazy { DevicePins(nodeIdOfSecretKey(ByteArray(32) { 1 }), nodeIdOfSecretKey(ByteArray(32) { 2 })) }
+    private val server by lazy { JoinedServer(pins, "b".repeat(64), "ticket", "unused") }
+
+    @BeforeEach
+    fun needsCore() = assumeTrue(System.getProperty("bakenCore.libraryDir") != null, "build core-ffi to run this")
 
     private fun <T> withRoot(use: (JoinedRoot) -> T): T = JoinedRoot.open(temp, create = true).use(use)
 
