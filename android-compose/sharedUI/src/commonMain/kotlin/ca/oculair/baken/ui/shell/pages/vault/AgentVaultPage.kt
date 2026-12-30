@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.shell.pages.vault
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import ca.oculair.baken.ui.scroll.verticalScroll
@@ -189,8 +188,7 @@ private fun VaultBodyContent(page: AgentVaultPageScope) {
             OutlinedButton(onClick = page.actions::refresh) { Text(RETRY_LABEL) }
         }
         empty != null -> VaultMessage(empty, Modifier.testTag(AgentVaultPageTags.EMPTY))
-        else -> LazyColumn(
-            flingBehavior = rememberListFling(),
+        else -> WheelColumn(
             modifier = Modifier.fillMaxSize().testTag(AgentVaultPageTags.LIST),
             contentPadding = ListPadding,
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),

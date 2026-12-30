@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.schedules
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,8 +32,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextAccents
 /** Shows reliability and recorded wake reasons, with run times in [zone]. */
 @Composable
 internal fun HistoryView(summary: HistorySummary, zone: TimeZone = TimeZone.currentSystemDefault()) {
-    LazyColumn(
-        flingBehavior = rememberListFling(),
+    WheelColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = LettaDimens.Space.xxl),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
     ) {

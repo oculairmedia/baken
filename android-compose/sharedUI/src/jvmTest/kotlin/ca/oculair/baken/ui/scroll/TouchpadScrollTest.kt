@@ -1,10 +1,7 @@
 package ca.oculair.baken.ui.scroll
 
-import androidx.compose.foundation.gestures.FlingBehavior
-import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -14,7 +11,6 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.currentCoroutineContext
 import java.io.File
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -106,10 +102,10 @@ class TouchpadScrollTest(private val run: Int) {
     fun smallTailRealList() = checkBurst(0.75f, glide = true, end = 0.01f)
 
     @Test
-    fun zeroVelocityDown() = checkBurst(0.75f, glide = true, end = 0.01f, zero = true)
+    fun reverseDuringHandoff() = checkBurst(0.75f, replacement = -0.75f)
 
     @Test
-    fun zeroVelocityUp() = checkBurst(-0.75f, glide = true, end = -0.01f, zero = true)
+    fun negativeTail() = checkBurst(-0.75f, glide = true, end = -0.01f)
 
     @Test
     fun slowScrollPreservesDistance() {
@@ -130,7 +126,7 @@ class TouchpadScrollTest(private val run: Int) {
             val state = LazyListState(50)
             setContent {
                 TouchpadHost(enabled) {
-                    LazyColumn(state = state, flingBehavior = rememberListFling()) {
+                    WheelColumn(state = state) {
                         items(500) { Box(Modifier.size(100.dp)) }
                     }
                 }
@@ -156,31 +152,18 @@ class TouchpadScrollTest(private val run: Int) {
         return distance
     }
 
-    private class Probe(
-        val delegate: FlingBehavior,
-        val zero: Boolean,
-        val frame: () -> Long,
-        val clock: () -> String,
-    ) : FlingBehavior {
-        override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
-            println("Compose velocity=$initialVelocity forceZero=$zero ${clock()}")
-            val dispatcher = currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor]
-            println("dispatcher=$dispatcher thread=${Thread.currentThread().name}")
-            val source = this
-            val callbackFrame = frame()
-            val scope = object : ScrollScope {
-                var first = true
-                override fun scrollBy(pixels: Float): Float {
-                    if (first) {
-                        println("coast step=$pixels ${clock()}")
-                        assertTrue(frame() - callbackFrame <= 32, "More than two frames after Foundation released the wheel")
-                    }
-                    first = false
-                    return source.scrollBy(pixels)
-                }
-            }
-            return with(delegate) { scope.performFling(if (zero) 0f else initialVelocity) }
+    @Test
+    fun resumeDuringHandoff() = checkBurst(0.75f, replacement = 0.25f)
+
+    @Test
+    fun stationaryTail() {
+        val wheel = WheelBurst()
+        repeat(18) {
+            val delta = if (it < 7) 0.75f else 0.01f
+            wheel.record(it * 10L, delta, false)
+            wheel.measure(delta * 20)
         }
+        assertEquals(0f, wheel.launchVelocity(1f, false))
     }
 
     private fun checkBurst(
@@ -189,17 +172,13 @@ class TouchpadScrollTest(private val run: Int) {
         glide: Boolean = false,
         click: Boolean = false,
         end: Float = delta,
-        zero: Boolean = false,
+        replacement: Float? = null,
     ) = runDesktopComposeUiTest(width = 400, height = 400) {
         val state = LazyListState(50)
         var started = System.nanoTime()
         setContent {
             TouchpadHost(enabled) {
-                val wheel = LocalWheel.current
-                val probe = Probe(rememberListFling(), zero, { mainClock.currentTime }) {
-                    "run=$run version=${wheel?.version} frame=${mainClock.currentTime} elapsed=${System.nanoTime() - started}"
-                }
-                LazyColumn(state = state, flingBehavior = probe) {
+                WheelColumn(state = state) {
                     items(500) { Box(Modifier.size(100.dp)) }
                 }
             }
@@ -219,36 +198,25 @@ class TouchpadScrollTest(private val run: Int) {
         }
         val sign = if (delta < 0) -1 else 1
         fun position() = sign * ((state.firstVisibleItemIndex - 50) * 100 + state.firstVisibleItemScrollOffset)
-        if (glide) {
-            // Linux sqrt(400) and Windows 400/20 both give 20 px/unit. The wheel
-            // timeout varies; find the first frame beyond the eight input steps.
-            val step = sign * (6 * delta + end) * 20f / 7
-            val input = sign * (7 * delta + end) * 20f
-            val deadline = System.nanoTime() + 2_000_000_000L
-            val lastEvent = mainClock.currentTime
-            // In stress runs replay the former tight virtual-clock loop before yielding to desktop dispatch.
-            if (zero && run > 1) {
-                val until = mainClock.currentTime + 2000
-                while (mainClock.currentTime < until && position() <= input + 1) mainClock.advanceTimeByFrame()
-                println("tight run=$run frame=${mainClock.currentTime} elapsed=${System.nanoTime() - started} pos=${position()}")
-            }
-            waitUntil(timeoutMillis = (deadline - System.nanoTime()) / 1_000_000L) {
-                if (position() <= input + 1) mainClock.advanceTimeByFrame()
-                position() > input + 1
-            }
-            assertEquals(step, position() - input, maxOf(2f, step * 0.1f))
-            println("last=$lastEvent first=${mainClock.currentTime} wallNs=${System.nanoTime() - started}")
-        } else {
-            mainClock.advanceTimeBy(160)
-            if (click) {
-                val before = position()
-                waitUntil(timeoutMillis = 2000) {
-                    mainClock.advanceTimeByFrame()
-                    position() > before
-                }
-            }
+        mainClock.advanceTimeByFrame()
+        val input = position()
+        if (replacement != null) runOnUiThread {
+            scene.sendPointerEvent(
+                PointerEventType.Scroll, point, scrollDelta = Offset(0f, replacement),
+                type = PointerType.Mouse, timeMillis = mainClock.currentTime,
+            )
         }
+        mainClock.advanceTimeByFrame()
         val start = position()
+        println("run=$run input=$input start=$start wallNs=${System.nanoTime() - started}")
+        if (replacement != null) {
+            assertEquals(20f * replacement, (start - input).toFloat(), 1f)
+            return@runDesktopComposeUiTest
+        }
+        if (glide || click) {
+            val step = sign * (6 * delta + end) * 20f / 7
+            assertEquals(step, (start - input).toFloat(), step * 0.1f)
+        }
         assertTrue(start > 0)
         if (click) runOnUiThread { scene.sendPointerEvent(PointerEventType.Press, point) }
         mainClock.advanceTimeBy(96)

@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.shell.workspace
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import ca.oculair.baken.ui.scroll.verticalScroll
@@ -257,8 +256,7 @@ private class NoteActions(val open: (SharedNote) -> Unit, val more: () -> Unit)
 @Composable
 private fun NoteRows(notes: List<SharedNote>, more: MoreNotes?, enabled: Boolean, capped: Boolean, actions: NoteActions) {
     val untitled = stringResource(Res.string.shared_notes_untitled)
-    LazyColumn(
-        flingBehavior = rememberListFling(),
+    WheelColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = LettaDimens.Space.sm).testTag(ShellDocumentTags.LIST),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
     ) {

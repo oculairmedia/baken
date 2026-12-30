@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.modelcontrol
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import ca.oculair.baken.ui.components.foundation.LettaCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -79,8 +78,7 @@ private val pagePadding = PaddingValues(horizontal = LettaDimens.Space.lg, verti
 @Composable
 internal fun ServicesPage(binding: ServiceCredentialsBinding, modifier: Modifier = Modifier) {
     val state = binding.state
-    LazyColumn(
-        flingBehavior = rememberListFling(),
+    WheelColumn(
         modifier = modifier.testTag(ServiceCredentialTags.PAGE),
         contentPadding = pagePadding,
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),

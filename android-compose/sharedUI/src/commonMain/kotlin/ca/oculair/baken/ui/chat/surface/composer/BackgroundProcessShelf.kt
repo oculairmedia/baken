@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -8,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,8 +93,7 @@ internal fun RunningTasksDisclosure(
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (expanded) {
-            LazyColumn(
-                flingBehavior = rememberListFling(),
+            WheelColumn(
                 modifier = Modifier.heightIn(max = 176.dp),
             ) {
                 items(remaining, key = { "process:${it.id}" }) { process ->

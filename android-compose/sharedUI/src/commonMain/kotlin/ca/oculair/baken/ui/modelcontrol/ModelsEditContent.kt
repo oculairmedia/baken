@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.modelcontrol
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -10,7 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
@@ -97,8 +96,7 @@ internal fun ColumnScope.ModelsEditContent(
         )
         if (state.loading) LettaBusyBar()
         ModelControlNotice(error = state.error, message = null)
-        LazyColumn(
-            flingBehavior = rememberListFling(),
+        WheelColumn(
             modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
         ) {
             exposureSections(state, actions.onExposedChange)

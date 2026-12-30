@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.shell.rail
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.Image
 import androidx.compose.ui.semantics.Role
 import ca.oculair.baken.ui.shell.tokens.ShellDimens
@@ -29,7 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -227,8 +226,7 @@ private fun RailHeaderRow(onClick: () -> Unit, label: String?, icon: @Composable
 @Composable
 private fun ColumnScope.ShellRailOrbList(entries: List<ShellRailEntry>, actions: ShellAgentRailActions) {
     val listState = rememberLazyListState()
-    LazyColumn(
-        flingBehavior = rememberListFling(),
+    WheelColumn(
         state = listState,
         modifier = Modifier
             .weight(1f)

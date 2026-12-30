@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.shell.pages.memfs
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.background
 import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
@@ -69,8 +68,7 @@ internal fun MemfsCommitList(page: MemfsPageScope) {
         if (history.hasNoCommits) {
             MemfsDetailHint(NO_COMMITS)
         }
-        LazyColumn(
-            flingBehavior = rememberListFling(),
+        WheelColumn(
             contentPadding = HistoryPadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
         ) {
             items(history.commits, key = { it.sha }) { commit ->
@@ -119,8 +117,7 @@ internal fun MemfsDiffPane(page: MemfsPageScope) {
         if (history.diffLoading) LettaBusyBar()
         history.diffError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(LettaDimens.Space.lg)) }
         if (history.hasEmptyDiff) MemfsDetailHint(EMPTY_COMMIT)
-        LazyColumn(
-            flingBehavior = rememberListFling(),
+        WheelColumn(
             contentPadding = HistoryPadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
         ) {
             items(history.diff, key = { it.path }) { file -> MemfsFileDiffView(file) }

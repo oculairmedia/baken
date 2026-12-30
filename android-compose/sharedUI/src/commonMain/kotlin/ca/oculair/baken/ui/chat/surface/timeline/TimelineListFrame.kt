@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface.timeline
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import ca.oculair.baken.avatar.core.gaze.AttentionKey
 import ca.oculair.baken.avatar.core.gaze.AttentionKind
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
@@ -141,8 +140,7 @@ internal fun TimelineListFrame(
             LocalStickyPrompt provides sticky,
             LocalTimelineBreakoutLane provides breakoutLane,
         ) {
-            LazyColumn(
-                flingBehavior = rememberListFling(),
+            WheelColumn(
                 state = listState,
                 reverseLayout = true,
                 // Replaces the platform's stretch, so the two never bounce together.

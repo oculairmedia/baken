@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.canvas
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,7 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -61,8 +60,7 @@ private fun CanvasHistoryContent(
     if (checkpoints.isEmpty() && deletedElements.isEmpty()) {
         Text("No revision checkpoints recorded yet.", style = MaterialTheme.typography.bodyMedium)
     } else {
-        LazyColumn(
-            flingBehavior = rememberListFling(),
+        WheelColumn(
             modifier = Modifier.fillMaxWidth().height(HISTORY_LIST_HEIGHT),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         ) {

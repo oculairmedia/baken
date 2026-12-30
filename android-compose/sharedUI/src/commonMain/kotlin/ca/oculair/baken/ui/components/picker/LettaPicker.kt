@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.components.picker
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -227,8 +226,7 @@ private class PickerListModel<T>(
 @Composable
 private fun <T> PickerList(model: PickerListModel<T>, callbacks: PickerCallbacks<T>, slots: PickerSlots<T>, modifier: Modifier) {
     val spec = model.spec
-    LazyColumn(
-        flingBehavior = rememberListFling(),
+    WheelColumn(
         state = model.listState,
         contentPadding = PaddingValues(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
         modifier = modifier.fillMaxWidth().testTag(spec.tags.list),

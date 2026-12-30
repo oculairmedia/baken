@@ -2,7 +2,24 @@ package ca.oculair.baken.ui.scroll
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.FlingBehavior
-import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.OverscrollEffect
+import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.horizontalScroll as foundationHorizontal
 import androidx.compose.foundation.verticalScroll as foundationVertical
@@ -20,46 +37,91 @@ import kotlin.math.ln
 internal val LocalWheel = staticCompositionLocalOf<WheelBurst?> { null }
 
 internal fun Modifier.verticalScroll(state: ScrollState): Modifier = composed {
-    foundationVertical(state, flingBehavior = rememberListFling())
+    wheelTarget(state).foundationVertical(state, flingBehavior = rememberListFling())
 }
 
 internal fun Modifier.horizontalScroll(state: ScrollState): Modifier = composed {
-    foundationHorizontal(state, flingBehavior = rememberListFling())
+    wheelTarget(state, horizontal = true).foundationHorizontal(state, flingBehavior = rememberListFling())
 }
 
 @Composable
 internal fun rememberListFling(): FlingBehavior {
     val decay = ScrollableDefaults.flingBehavior()
-    val wheel = LocalWheel.current ?: return decay
-    val reduced = LocalLettaReducedMotion.current
-    return remember(decay, wheel, reduced) { WheelFling(decay, wheel, reduced) }
+    return decay
 }
 
-// Foundation skips its default marker for mouse wheels. Keep its decay and nested scroll scope.
-private class WheelFling(
-    private val decay: FlingBehavior,
-    private val wheel: WheelBurst,
-    private val reduced: Boolean,
-) : FlingBehavior {
-    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
-        if (wheel.touch) return with(decay) { performFling(initialVelocity) }
-        val velocity = wheel.launchVelocity(initialVelocity, reduced)
-        val version = wheel.version
-        var speed = velocity
-        var previous = if (speed != 0f) withFrameNanos { it } else 0L
-        while (abs(speed) > STOP && version == wheel.version) {
-            val now = withFrameNanos { it }
-            if (version != wheel.version) return 0f
-            val next = speed * exp(-wheel.config.friction * (now - previous) / 1e9f)
-            val step = (speed - next) / wheel.config.friction
-            if (abs(scrollBy(step) - step) > 0.5f) break
-            wheel.remaining = next
-            speed = next
-            previous = now
+@Composable
+internal fun WheelColumn(
+    modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    reverseLayout: Boolean = false,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    verticalArrangement: Arrangement.Vertical = if (reverseLayout) Arrangement.Bottom else Arrangement.Top,
+    overscrollEffect: OverscrollEffect? = rememberOverscrollEffect(),
+    content: LazyListScope.() -> Unit,
+) = LazyColumn(
+    modifier = modifier.wheelTarget(state, reverseLayout), state = state, contentPadding = contentPadding,
+    horizontalAlignment = horizontalAlignment, reverseLayout = reverseLayout,
+    verticalArrangement = verticalArrangement, overscrollEffect = overscrollEffect,
+    content = content,
+)
+
+@Composable
+internal fun WheelRow(
+    modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
+    verticalAlignment: Alignment.Vertical = Alignment.Top,
+    content: LazyListScope.() -> Unit,
+) = LazyRow(
+    modifier = modifier.wheelTarget(state, horizontal = true), state = state, contentPadding = contentPadding,
+    horizontalArrangement = horizontalArrangement, verticalAlignment = verticalAlignment, content = content,
+)
+
+// Leave Foundation's default marker in place: touch keeps its native decay and wheel
+// completion after ScrollProgressTimeout cannot launch a second fling.
+@Composable
+internal fun Modifier.wheelTarget(
+    state: ScrollableState,
+    reverse: Boolean = false,
+    horizontal: Boolean = false,
+): Modifier {
+    val wheel = LocalWheel.current ?: return this
+    if (LocalLettaReducedMotion.current) return this
+    val scope = rememberCoroutineScope()
+    return nestedScroll(remember(wheel, state, reverse, horizontal, scope) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val movement = if (horizontal) consumed.x else consumed.y
+                if (source == NestedScrollSource.UserInput && movement != 0f && wheel.active) {
+                    val ticket = ++wheel.ticket
+                    scope.launch { wheel.coast(ticket, state, if (reverse) movement else -movement) }
+                }
+                return Offset.Zero
+            }
         }
-        if (version == wheel.version) wheel.remaining = 0f
-        return 0f
+    })
+}
+
+private suspend fun WheelBurst.coast(owner: Long, state: ScrollableState, direction: Float) {
+    var previous = withFrameNanos { it }
+    if (ticket != owner) return
+    var now = withFrameNanos { it }
+    if (ticket != owner) return
+    var speed = launchVelocity(direction, false)
+    val generation = version
+    while (abs(speed) > STOP && generation == version) {
+        val next = speed * exp(-config.friction * (now - previous) / 1e9f)
+        val step = (speed - next) / config.friction
+        if (abs(state.dispatchRawDelta(step) - step) > 0.5f) break
+        remaining = next
+        speed = next
+        previous = now
+        now = withFrameNanos { it }
     }
+    if (generation == version) remaining = 0f
 }
 
 private const val STOP = 15f
@@ -77,6 +139,8 @@ internal data class CoastConfig(
 private data class Sample(val time: Long, val delta: Float)
 
 internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val log: ((String) -> Unit)? = null) {
+    var ticket = 0L
+    val active get() = samples.size >= MIN_SAMPLES
     var version = 0L
         private set
     var touch = false
@@ -91,6 +155,7 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
     private val trace = log?.let { StringBuilder() }
 
     fun interrupt(isTouch: Boolean = false) {
+        ticket++
         version++
         touch = isTouch
         samples.clear()
@@ -121,6 +186,7 @@ internal class WheelBurst(val config: CoastConfig = CoastConfig(), private val l
             carry = residual
         }
         if (ctrl || delta % 1f == 0f) return interrupt()
+        if (!subpixelTail(delta)) ticket++
         touch = false
         version++
         direction = delta

@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
+import ca.oculair.baken.ui.scroll.WheelRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -184,8 +183,7 @@ private fun TouchCommandChips(
     onUninstall: (ChatComposerCommand) -> Unit,
 ) {
     if (commands.isEmpty()) return
-    LazyRow(
-        flingBehavior = rememberListFling(),
+    WheelRow(
         modifier = Modifier.fillMaxWidth().testTag(ComposerTestTags.COMMAND_SUGGESTIONS),
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         contentPadding = PaddingValues(vertical = LettaDimens.Space.xs),

@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.shell.pages.skills
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,7 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -261,8 +260,7 @@ private fun CompactSkillsLayout(page: SkillsPageScope) {
 @Composable
 private fun SkillsBody(page: SkillsPageScope, contentPadding: PaddingValues) {
     LettaRefreshable(refreshing = page.refreshing, onRefresh = page::refresh, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            flingBehavior = rememberListFling(),
+        WheelColumn(
             state = page.listState,
             modifier = Modifier.fillMaxSize().testTag(SkillsPageTags.LIST),
             verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),

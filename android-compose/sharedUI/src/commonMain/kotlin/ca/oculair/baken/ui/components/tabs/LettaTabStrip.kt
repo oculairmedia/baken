@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.components.tabs
 
-import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
@@ -14,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
+import ca.oculair.baken.ui.scroll.WheelRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -119,8 +118,7 @@ internal fun LettaTabStrip(
         }
     }
     Row(modifier = modifier.padding(end = dragLaneWidth).testTag(LettaTabStripTags.STRIP), verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(
-            flingBehavior = rememberListFling(),
+        WheelRow(
             state = lazyListState,
             modifier = Modifier.weight(1f, fill = false).fillMaxHeight(),
             // Room for the open tab's fillets at both ends of the strip, which would otherwise cut them off.
